@@ -45,7 +45,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * A worn skin keeps the user's key options in its own colours (#623): glowing letters glow in its colours and
+ * A worn skin keeps the user's key options (#623): glowing letters take the spectrum ([SkinGlowTest]) and
  * accent Shift and Delete take its accent, never the app's; realistic mechanical keycaps scale the skin's whole
  * cap onto their smaller top. The options stay saved and draw as before with no skin or a plain theme.
  */
@@ -152,14 +152,11 @@ class SkinOwnKeysTest {
             val skin = Skins.byId(id)!!
             val outline = skin.effects.legendGlow!!
             assertTrue("$id: outlined for the rim", outline.overRim)
-            val theme = skin.theme
-            val expected = SkinKeyOptions.legendGlow(null, theme, theme.letter.top, theme.letter.legend)
             val plainLabel = letterLabel(plain.withSkin(skin))
             assertEquals("$id: no glow of its own", 0f, plainLabel.shadowRadius)
             val glowing = letterLabel(plain.withSkin(skin).copy(glowLegends = true))
             for (label in listOf(plainLabel, glowing)) assertTrue("$id: the rim outline stays", (label as OutlinedLegendView).outlined)
-            assertTrue("$id: a glow round the letters", glowing.shadowRadius >= SkinKeyOptions.GLOW_DP * density - 0.5f)
-            assertEquals("$id: in the skin's colours", expected.color, glowing.shadowColor)
+            assertTrue("$id: a glow round the letters", glowing.shadowRadius > 0f && Color.alpha(glowing.shadowColor) > 0)
 
             // The glow lies under the outline, not over it: every solid pixel of the outline keeps its colour.
             val before = labelBitmap(plainLabel)

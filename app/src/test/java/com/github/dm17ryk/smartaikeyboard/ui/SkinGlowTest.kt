@@ -17,12 +17,10 @@ import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
-import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
-import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
-import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
-import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
@@ -38,7 +36,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Glowing letters under every skin (#623), measured on the letter and digit keys as the keyboard draws them. */
+/** Glowing spectrum letters under every skin (#623), measured on the letter and digit keys as the keyboard draws them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,74 +47,114 @@ class SkinGlowTest {
     private val density get() = context.resources.displayMetrics.density
 
     @Test
-    fun `every skin's letters and digits glow in light and still read`() {
+    fun `letters and digits take the spectrum under every skin, and read in their glow`() {
         val bad = mutableListOf<String>()
+        val report = StringBuilder()
         for (skin in Skins.ALL) {
-            val style = plain.withSkin(skin).copy(glowLegends = true)
-            for (label in labels(style)) {
+            val worn = plain.withSkin(skin)
+            val own = labels(worn).map { label -> measure(worn, label).lit.contrast }
+            var lowest = Double.MAX_VALUE
+            val hues = mutableListOf<Int>()
+            labels(worn.copy(glowLegends = true)).forEachIndexed { i, label ->
                 val what = "${skin.id} ${label.text}"
-                val cell = label.parent as View
-                val color = label.shadowColor; val radius = label.shadowRadius; val dy = label.shadowDy
-                val lit = draw(cell, label, style.theme.deck, letters = true)
-                val bare = draw(cell, label, style.theme.deck, letters = false)
-                label.setShadowLayer(0f, 0f, 0f, 0)
-                val off = draw(cell, label, style.theme.deck, letters = true)
-                label.setShadowLayer(radius, 0f, dy, color)
-                val unlit = ring(bare, off, off).contrast
-                val glow = ring(bare, off, lit)
-                if (skin.id == KEEPS_SHADOW) {
-                    if (glow.contrast < ThemeColors.MIN_CONTRAST) bad += "$what: %.2f in its shadow".format(glow.contrast)
-                    continue
-                }
-                // Light, never a dark halo, and seen: a tint on a near-white face is a little darker than it.
-                if (glow.light < MIN_LIGHT) bad += "$what: a dark halo, %.2f of its face".format(glow.light)
-                if (glow.distance < MIN_SEEN_DE) bad += "$what: not seen, dE %.1f".format(glow.distance)
-                // 4.5:1 beside the strokes; a skin whose letters have little more than that unlit loses a little of it.
-                val reads = glow.contrast >= ThemeColors.MIN_CONTRAST ||
-                    (unlit < LITTLE_TO_SPARE && glow.contrast >= MIN_LARGE_TEXT && glow.contrast >= unlit * MAX_LOSS)
-                if (!reads) bad += "$what: %.2f, unlit %.2f".format(glow.contrast, unlit)
+                val shown = measure(worn, label)
+                lowest = minOf(lowest, shown.lit.contrast)
+                if (i < DIGITS) hues += label.currentTextColor
+                val least = if (skin.id in TIGHT) minOf(ThemeColors.MIN_CONTRAST, own[i]) * TIGHT_SHARE else ThemeColors.MIN_CONTRAST
+                if (shown.lit.contrast < least) bad += "$what: %.2f, its own colour %.2f".format(shown.lit.contrast, own[i])
+                // Never a dark halo round dark letters on a light face: a light tint of the hue, or nothing.
+                val light = ThemeColors.luminance(label.currentTextColor) < shown.face
+                if (light && shown.lit.light < MIN_LIGHT) bad += "$what: a dark halo, %.2f of its face".format(shown.lit.light)
             }
+            // From warm to violet across the row, not the skin's one colour.
+            val spread = hues.zipWithNext { x, y -> SkinKeyOptions.distance(x, y) }.sum()
+            val least = if (skin.id in PALE) PALE_SPREAD else SPREAD
+            if (hues.size != DIGITS || spread < least) bad += "${skin.id}: no spectrum, dE $spread over ${hues.size} digits"
+            report.append("${skin.id} lowest %.2f spread %.0f\n".format(lowest, spread))
         }
+        println(report)
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
     @Test
-    fun `a skin's dark shadow is not its glow`() {
-        // Its own glow stays, at least as wide as the option's.
-        val laser = Skins.byId("laser")!!
-        val laserGlow = glowOf(laser, laser.theme.letter)
-        assertEquals(laser.effects.legendGlow!!.color, laserGlow.color)
-        assertTrue(laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
-        for (id in listOf("smoked_amber", "blueprint")) {
-            val skin = Skins.byId(id)!!
-            val glow = glowOf(skin, skin.theme.letter)
-            assertEquals("$id: light round its light letters", skin.theme.letter.legend and 0xFFFFFF, glow.color and 0xFFFFFF)
-        }
-        // Alien crystal's white letters need theirs on the light facets: it stays, and is not widened.
-        val crystal = Skins.byId(KEEPS_SHADOW)!!
-        assertEquals(crystal.effects.legendGlow, glowOf(crystal, crystal.theme.letter))
-    }
-
-    @Test
-    fun `a glow is lighter than the face of the key it is on, not of another key`() {
-        // New Year night: its theme's letter palette is the punctuation's; its wine Enter is no light on any jewel.
-        for (id in listOf("newyear_night", "newyear_night_snow")) {
-            val skin = Skins.byId(id)!!
-            assertTrue(skin.theme.letters.size > 1)
-            for (key in skin.theme.letters) {
-                assertEquals("$id on #%08X".format(key.top), key.legend and 0xFFFFFF, glowOf(skin, key).color and 0xFFFFFF)
+    fun `each letter glows in its own hue on a dark skin`() {
+        for (id in listOf("space_mission", "watch_dial", "smoked_amber", "newyear_night", "crystal_rose", "blueprint")) {
+            for (label in labels(plain.withSkin(Skins.byId(id)!!).copy(glowLegends = true))) {
+                assertTrue("$id ${label.text}: a glow", label.shadowRadius >= SkinKeyOptions.SPECTRUM_GLOW_DP * density - 0.5f && Color.alpha(label.shadowColor) > 0x80)
+                val letter = hue(label.currentTextColor)
+                val glow = hue(label.shadowColor)
+                val apart = abs(letter - glow).let { minOf(it, 360f - it) }
+                assertTrue("$id ${label.text}: hue $glow round a letter of $letter", apart < SAME_HUE)
             }
         }
     }
 
-    private fun glowOf(skin: Skin, key: KeyPalette): LegendGlow {
-        val face = SkinKeyOptions.faceAsDrawn(key, skin.theme, skin.effects, KeyRole.LETTER, skin.shape)
-        val lightest = SkinKeyOptions.lightestFace(face, skin.effects, KeyRole.LETTER, skin.shape)
-        return SkinKeyOptions.legendGlow(skin.effects.legendGlow, skin.theme, face, key.legend, lightest)
+    @Test
+    fun `a skin's dark shadow never becomes a wide halo`() {
+        // Alien crystal's white letters need theirs on the light facets: it stays as it is, not widened.
+        val shadow = Skins.byId("alien_crystal")!!.effects.legendGlow!!
+        for (label in labels(plain.withSkin(Skins.byId("alien_crystal")!!).copy(glowLegends = true))) {
+            assertEquals(shadow.color, label.shadowColor)
+            assertEquals(shadow.radiusDp * density, label.shadowRadius, 0.01f)
+        }
+        for (id in listOf("smoked_amber", "blueprint")) {
+            val skin = Skins.byId(id)!!
+            val face = ThemeColors.luminance(skin.theme.letter.top)
+            for (label in labels(plain.withSkin(skin).copy(glowLegends = true))) {
+                assertTrue("$id ${label.text}", ThemeColors.luminance(label.shadowColor) >= face)
+            }
+        }
+    }
+
+    @Test
+    fun `only the letters and digits take the spectrum, and only with the switch on`() {
+        for (id in listOf("space_mission", "newyear_red_gold", "sweet_mix")) {
+            val worn = plain.withSkin(Skins.byId(id)!!).copy(showHints = true)
+            fun others(style: KeyboardStyle) = all(style).filterNot { it.text.length == 1 && it.text[0].isLetterOrDigit() }
+                .filter { it is Button || it.text.toString() in setOf(",", ".", "En") }.map { "${it.text} ${it.currentTextColor} ${it.shadowColor}" }
+            assertTrue("$id: page keys and punctuation to compare", others(worn).size >= 3)
+            assertEquals("$id: they keep the skin's colours", others(worn), others(worn.copy(glowLegends = true)))
+            for (label in labels(worn)) {
+                val theme = worn.theme
+                val colors = theme.letters + theme.letter + theme.roles.values
+                assertTrue("$id ${label.text}: the skin's colour with the switch off", colors.any { it.legend == label.currentTextColor })
+            }
+        }
+    }
+
+    @Test
+    fun `the glow goes out with a backlight turned down, and the letter styles glow too`() {
+        val worn = plain.withSkin(Skins.byId("space_mission")!!).copy(glowLegends = true)
+        val dark = labels(worn.copy(lighting = worn.lighting.copy(backlightPct = 0)))
+        assertTrue(dark.all { Color.alpha(it.shadowColor) == 0 })
+        val block = labels(worn.copy(letterStyle = LetterStyle.BLOCK))
+        assertTrue(block.all { it is StyledLegendView && Color.alpha(it.shadowColor) > 0 })
+        assertEquals(labels(worn).map { it.currentTextColor }, block.map { it.currentTextColor })
+    }
+
+    private fun hue(color: Int): Float = FloatArray(3).also { Color.colorToHSV(color or 0xFF000000.toInt(), it) }[0]
+
+    /** [label] as its key draws it in [style]: the ground round its strokes, and its bare face's luminance. */
+    private class Shown(val lit: Ring, val face: Double)
+
+    private fun measure(style: KeyboardStyle, label: TextView): Shown {
+        val cell = label.parent as View
+        val deck = style.theme.deck
+        val color = label.shadowColor; val radius = label.shadowRadius; val dy = label.shadowDy
+        val lit = draw(cell, label, deck, letters = true)
+        val bare = draw(cell, label, deck, letters = false)
+        label.setShadowLayer(0f, 0f, 0f, 0)
+        val off = draw(cell, label, deck, letters = true)
+        label.setShadowLayer(radius, 0f, dy, color)
+        return Shown(ring(bare, off, lit), ThemeColors.luminance(bare.getPixel(bare.width / 2, bare.height / 2)))
     }
 
     /** The labels of the letter and digit keys of the English letters drawn in [style]. */
-    private fun labels(style: KeyboardStyle): List<TextView> {
+    private fun labels(style: KeyboardStyle): List<TextView> =
+        all(style).filter { it !is Button && it.text.length == 1 && it.text[0].isLetterOrDigit() }
+
+    /** Every text on the English letters drawn in [style]. */
+    private fun all(style: KeyboardStyle): List<TextView> {
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
         val keyboard = DynamicKeyboardView(activity) { }
@@ -124,8 +162,7 @@ class SkinGlowTest {
         keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
         keyboard.pauseLights()
         idle()
-        return descendants(container).filterIsInstance<TextView>()
-            .filter { it !is Button && it.text.length == 1 && it.text[0].isLetterOrDigit() }.toList()
+        return descendants(container).filterIsInstance<TextView>().toList()
     }
 
     private fun draw(cell: View, label: TextView, deck: Int, letters: Boolean): Bitmap {
@@ -179,16 +216,18 @@ class SkinGlowTest {
     private companion object {
         /** How far round a letter's strokes the ground it reads against is measured. */
         const val NEAR_DP = 1f
-        /** The skin whose letters keep their dark shadow with Glowing letters on. */
-        const val KEEPS_SHADOW = "alien_crystal"
+        const val DIGITS = 10
+        /** Candy pink's white letters have 4.3:1 on its face, Alien crystal's 3.6 on its light facets: they keep nearly that. */
+        val TIGHT = setOf("sweet_candy", "alien_crystal")
+        /** Skins whose mid-tone faces leave nearly white letters: the hue shows mostly in the glow. */
+        val PALE = setOf("sweet_candy", "teal_jelly")
+        const val TIGHT_SHARE = 0.9
         /** How much darker than its face a light tint may draw the ground round a letter. */
         const val MIN_LIGHT = 0.88
-        /** About the smallest colour difference seen side by side is 2.3 (CIE76). */
-        const val MIN_SEEN_DE = 2.3
-        /** Letters under this contrast unlit (Hazard lab, Candy pink) have too little to keep 4.5:1 with a glow seen. */
-        const val LITTLE_TO_SPARE = 5.2
-        /** WCAG AA for large text: the letters are 22sp, bold in both of those skins. */
-        const val MIN_LARGE_TEXT = 3.0
-        const val MAX_LOSS = 0.8
+        /** The colour differences (CIE76 dE) from digit to digit across the row, summed: one colour gives 0. */
+        const val SPREAD = 130.0
+        const val PALE_SPREAD = 25.0
+        /** Degrees: the pale and the deep shade of one hue. */
+        const val SAME_HUE = 12f
     }
 }
