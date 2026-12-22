@@ -94,6 +94,25 @@ class ProperNounsTest {
         assertEquals("Москве", ru.correct("москвк", "в").autoCorrection)
     }
 
+    /**
+     * Wikidata lists other spellings of a brand as aliases (#678): with no Russian label to go by, the
+     * misspelt ones ("Фольцваген", "Уайлдберрид") came in as names and dictionary words, so the keyboard
+     * kept the typo. Only the spelling to trust goes in (tools/make_proper_nouns.py trusted_spellings).
+     */
+    @Test
+    fun `a misspelt alias of a brand is no word, and is put right to the brand`() {
+        for (word in listOf("фольцваген", "уайлдберрид", "микрософт", "люфтганза", "интэл")) {
+            assertFalse(word, ru.isKnown(word))
+        }
+        for (word in listOf("фольксваген", "вайлдберриз", "майкрософт", "люфтханза", "интел")) {
+            assertTrue(word, ru.isKnown(word))
+        }
+        // Put right, or first on the strip; "Фольксваген" is only offered as a name (" ?"), so its case may stay.
+        val result = ru.correct("фольцваген", "мой")
+        val fixed = result.autoCorrection ?: result.suggestions.first().text
+        assertEquals(result.suggestions.toString(), "фольксваген", fixed.lowercase())
+    }
+
     @Test
     fun `words that are also ordinary words are never capitalised by themselves`() {
         for (word in listOf("turkey", "apple", "bill", "may", "will", "march", "mark", "rose", "hope", "china", "polish")) {

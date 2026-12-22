@@ -113,8 +113,14 @@ and SNAPSHOT.txt); it is read as data only.
     when it is one word of the language's letters (BRAND_LETTERS), at least LEXICON_MIN_LENGTH long, with
     a capital and not all in capitals (an abbreviation), and not in WIKIDATA_DENY. A Russian one must
     spell the English name in Russian letters (NAME_LIKENESS: "Ватсап" of WhatsApp, not "Яблочники", a
-    nickname of Apple), and not be another spelling of the item's Russian label (VARIANT_LIKENESS:
-    "Тамогочи" of "Тамагочи"). Of several items with one spelling, the one with the most sitelinks
+    nickname of Apple), and not be the Latin name in look-alike letters (LOOKALIKE: "Орега" for Opera).
+    Of an item's spellings that are one word written two ways (VARIANT_LIKENESS: "Тамогочи" of
+    "Тамагочи", "Фольцваген" beside "Фольксваген"; or two letters swapped: "Авалар" of "Алавар") only
+    one is taken: its Russian label
+    when that is in Russian letters, else one the hand list has, else the one the dictionary ranks
+    first, else the one most like the English name by VARIANT_TIE or more; with none of these, none
+    is taken (trusted_spellings). The others are left out everywhere, as misspellings for the keyboard
+    to fix, and printed as notes. Of several items with one spelling, the one with the most sitelinks
     gives the written form; the hand list BRANDS still says how its brands are written.
     A spelling is an ordinary word too when the spelling dictionary has it in lower case, Tatoeba writes
     it in lower case after a word more than LEXICON_LOWER_SHARE of the times, the rules above only
@@ -125,7 +131,8 @@ and SNAPSHOT.txt); it is read as data only.
     dictionary lacks, and no ordinary word, is a name and is added to the dictionary too, after the
     WIKIDATA_MARKER line at its end (scored as its rarest word, like tools/dict_paradigms' forms), and
     so is a brand of the hand list BRANDS the dictionary lacks ("Авито", "Venmo").
-    Run this after tools/dict_paradigms, which rewrites every line after the first "#generated" line.
+    tools/dict_paradigms reads no form from these words and writes them back as they are; run this
+    after it all the same, so that a brand that has become one of its forms is listed once.
   - Russian family names (surnames_ru.tsv): a surname alone that Tatoeba never writes with a capital
     (see above) is offered (" ?") when Wikidata has its lemma as a family name (Q101352): the sentences
     cannot tell it from an ordinary word ("вагине"), so it is never put in by itself. The lemmas checked
@@ -392,6 +399,12 @@ NAME_LIKENESS = 0.6
 # A Russian alias this like the item's Russian label (difflib's ratio) is another spelling of it
 # ("Тамогочи", "Тамагоччи" of "Тамагочи"): left out, as the keyboard should fix it.
 VARIANT_LIKENESS = 0.8
+# Of two such spellings of an item with no Russian label, the one more like the English name is taken
+# only when it is at least this much more like it; else neither is (trusted_spellings).
+VARIANT_TIE = 0.05
+# The Russian letters that look like Latin ones: an alias written with them for the Latin name ("Орега"
+# for Opera) is no Russian spelling of it (looks_latin).
+LOOKALIKE = str.maketrans('авекмнорстухг', 'abekmhopctyxr')
 TRANSLIT = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
                     ['a', 'b', 'v', 'g', 'd', 'e', 'e', 'zh', 'z', 'i', 'y', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's',
                      't', 'u', 'f', 'h', 'ts', 'ch', 'sh', 'sch', '', 'y', '', 'e', 'yu', 'ya']))
@@ -605,12 +618,68 @@ def transliterated(word):
     return ''.join(TRANSLIT.get(ch, ch) for ch in word.lower())
 
 
-def sounds_like(form, name):
-    """Whether [form] (Russian) spells [name] (Latin) in Russian letters: see NAME_LIKENESS."""
+def likeness(form, name):
+    """How like [name] (Latin) [form] (Russian) is in Latin letters: difflib's ratio to the whole name or its first word."""
     letters = re.sub(r'[^a-z]', '', name.lower())
     first = re.sub(r'[^a-z]', '', name.lower().split()[0]) if name.split() else ''
     t = transliterated(form)
-    return any(n and SequenceMatcher(None, t, n).ratio() >= NAME_LIKENESS for n in (letters, first))
+    return max((SequenceMatcher(None, t, n).ratio() for n in (letters, first) if n), default=0.0)
+
+
+def sounds_like(form, name):
+    """Whether [form] (Russian) spells [name] (Latin) in Russian letters: see NAME_LIKENESS."""
+    return likeness(form, name) >= NAME_LIKENESS
+
+
+def is_variant(a, b):
+    """
+    Whether [a] and [b] are two spellings of one word: see VARIANT_LIKENESS. Not two cases of one
+    ("БелАз", "Белаз"), nor a name and one made of it and a part with its own capital ("Пепси",
+    "ПепсиКо"; "Урал", "УралАЗ").
+    """
+    short, long_ = sorted((a, b), key=len)
+    if long_.startswith(short) and long_[len(short):][:1].isupper():
+        return False
+    x, y = a.lower(), b.lower()
+    if x != y and sorted(x) == sorted(y):
+        return True  # the same letters in another order: two swapped ("Авалар" of "Алавар")
+    return x != y and SequenceMatcher(None, x, y).ratio() >= VARIANT_LIKENESS
+
+
+def looks_latin(form, name):
+    """Whether [form] is [name] written with the Russian letters that look like Latin ones ("Орега": Opera)."""
+    return form.lower().translate(LOOKALIKE) == re.sub(r'[^a-z]', '', name.lower())
+
+
+def trusted_spellings(forms, label, en, rank, hand):
+    """
+    The spellings of one item to take from [forms] (the Russian ones that passed the other rules), and
+    {form: why} of those left out (#678). Other spellings of one word ("Фольцваген", "Фольксваген") are
+    a typo and its fix: only the one most to be trusted is taken. That is the item's Russian label, when
+    it has one in Russian letters; else one the hand list BRANDS has; else the one the dictionary ranks
+    first; else the one most like the English name, unless another is nearly as like it (VARIANT_TIE):
+    then none of them is trusted.
+    """
+    by_trust = sorted(forms, key=lambda f: (f.lower() not in hand, rank.get(f.lower(), len(rank)), -likeness(f, en)))
+    kept, left = [], {}
+    anchors = [label] if label else []
+    for i, form in enumerate(by_trust):
+        if form in left or any(form.lower() == k.lower() for k in kept):
+            continue  # the same word in another case: the first one kept says how it is written
+        if label and form.lower() == label.lower() and form != label:
+            continue  # the label says how the word is written ("КАМАЗ", an abbreviation, not "КамАЗ")
+        rival = next((a for a in anchors + kept if is_variant(form, a)), None)
+        if rival is not None:
+            left[form] = 'another spelling of %s' % rival
+            continue
+        others = [f for f in by_trust[i + 1:] if f not in left and is_variant(form, f)]
+        sure = label or form.lower() in hand or form.lower() in rank
+        if not sure and any(likeness(form, en) - likeness(f, en) < VARIANT_TIE for f in others):
+            for f in [form] + others:
+                left[f] = 'no spelling to trust among %s' % ', '.join([form] + others)
+            continue
+        kept.append(form)
+    return kept, left
 
 
 def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling):
@@ -620,6 +689,7 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling):
     """
     hand = {b.split(' ', 1)[0].lower() for b in BRANDS.get(lang, ())}
     best = {}  # word -> (sitelinks, written form)
+    variants = []  # (form, why) of the other spellings left out
     for row in read_tsv(folder, 'brands.tsv'):
         links, en, ru, aliases = int(row[1]), row[2], row[3], row[4].split('|') if len(row) > 4 and row[4] else []
         if links < MIN_SITELINKS[lang]:
@@ -627,6 +697,7 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling):
         if not en or en == en.lower() or ru == ru.lower() and ru:
             continue  # a kind of thing ("blouse", "блузка"), not a brand
         label = ru if lang == 'ru' and BRAND_LETTERS['ru'].match(ru) else None
+        forms = []
         for form in {'en': [en], 'ru': [ru] + aliases}.get(lang, []):
             if not BRAND_LETTERS[lang].match(form) or len(form) < LEXICON_MIN_LENGTH:
                 continue
@@ -634,13 +705,26 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling):
                 continue  # a thing ("самолёт"), or an abbreviation ("IKEA": they have their own list)
             if lang == 'ru' and not sounds_like(form, en):
                 continue  # a nickname or a description ("Яблочники" of Apple), not the name
-            if label and form != label and SequenceMatcher(None, form.lower(), label.lower()).ratio() >= VARIANT_LIKENESS:
-                continue  # another spelling of the label ("Тамогочи" of "Тамагочи"): a misspelling to fix
+            if lang == 'ru' and looks_latin(form, en):
+                continue  # the Latin name in look-alike letters ("Орега" for Opera)
             key = form.lower()
             if key in WIKIDATA_DENY.get(lang, ()) or key in DENY.get(lang, ()) or key in LEXICON_DENY.get(lang, ()):
                 continue
+            if form not in forms:
+                forms.append(form)
+        if lang == 'ru':
+            # Other spellings of one word ("Тамогочи" of "Тамагочи", "Фольцваген" beside "Фольксваген"):
+            # misspellings for the keyboard to fix, not names.
+            forms, left = trusted_spellings(forms, label, en, rank, hand)
+            variants += sorted(left.items())
+        for form in forms:
+            key = form.lower()
             if key not in best or links > best[key][0]:
                 best[key] = (links, form)
+    # A spelling one item left out as a variant is no name, though another item may give it ("Вайлдбериз").
+    for form, why in variants:
+        best.pop(form.lower(), None)
+        print('note: %s: Wikidata spelling "%s" left out: %s' % (lang, form, why), file=sys.stderr)
     # Russian: OpenCorpora reads an ordinary word too ("дзен", "сбербанк"), not only a name.
     morph = None
     if lang == 'ru':
