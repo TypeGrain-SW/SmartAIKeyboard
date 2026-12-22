@@ -514,12 +514,15 @@ class CorrectorRepository(
         private const val MB = 1024L * 1024L
 
         /**
-         * The heap one corrector of each language takes, in MB, as CorrectorSwitchBackTest prints it: used
-         * heap after a collection, before and after one load. A JVM measurement, not an ART one: the phone's
-         * numbers may differ, so they are only a guide. Measured 2026-12-21; measure again when a
-         * language's files grow.
+         * The heap one corrector of each language takes, in MB, rounded up: the "whole corrector, word
+         * list mapped" of CorrectorFootprintTest (`FOOTPRINT=1`), which CorrectorSwitchBackTest's print
+         * agrees with (used heap after a collection, before and after one load). A JVM measurement, not
+         * an ART one: the phone's numbers may differ, so they are only a guide. Measured 2026-12-22 with
+         * the word lists mapped off the heap (#644): ru 49.4, en 48.1, he 28.3 (from the text they were
+         * 100, 77 and 53, as a language read from its text after a failed open still takes). Measure
+         * again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 100L, "en" to 77L, "he" to 53L)
+        private val CORRECTOR_MB = mapOf("ru" to 50L, "en" to 49L, "he" to 29L)
 
         /**
          * How much more the heap needs to build a corrector than it holds once built: the build's own
@@ -531,7 +534,7 @@ class CorrectorRepository(
 
         /**
          * The heap left over that a spare needs while [lang] is built (#625): [BUILD_FACTOR] times its
-         * corrector ([CORRECTOR_MB]): ru 160 MB, en about 123 MB, he about 85 MB. A language not measured
+         * corrector ([CORRECTOR_MB]): ru 80 MB, en about 78 MB, he about 46 MB. A language not measured
          * counts as the largest one.
          */
         fun need(lang: String): Long = (size(lang) * BUILD_FACTOR).toLong()
