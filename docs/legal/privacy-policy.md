@@ -25,7 +25,8 @@ A keyboard sees everything you type, including passwords and private messages. Y
 ## What happens to what you type
 
 - Autocorrect, suggestions and learning run on your phone. The text goes nowhere, unless you turn on **Also send corrected words** or Debug mode (see [Typing logs](#typing-logs)).
-- In **password fields** and in fields that ask for privacy (for example a browser's incognito mode), the keyboard does not learn and does not store anything. The AI features are switched off there.
+- In **password fields** and in fields that ask for privacy (for example a browser's incognito mode), the keyboard does not learn and does not store anything.
+- In **password fields** the AI features are switched off: the text of such a field never goes to the on-device AI. In a field that only asks for privacy, the AI features work when you tap them, as anywhere else; they run on your phone, and nothing is learned or kept from that field.
 - The **on-device AI** (styles and AI translation) runs on your phone. Text you give it stays in the phone's memory while it works and is not saved.
 - **Translate with Google ML Kit** also translates on your phone. Google says ML Kit does not send the text or the translation to Google.
 - The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
