@@ -176,6 +176,7 @@ jobs:
             -PversionCode="$VERSION_CODE" \
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play.apk
+          python3 tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
 
       - name: Upload Play bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

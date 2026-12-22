@@ -60,7 +60,7 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
     addView(ctx.section(ctx.getString(R.string.sound_heading)))
     // Follow the skin, None and the phone's click; then the user's own sounds and the way to make them
     // (#542), near the top where they are found; then the packs under their headings (#529).
-    val byGroup = SoundProfile.entries.groupBy { it.group }
+    val byGroup = SoundProfile.offered.groupBy { it.group }
     addView(ctx.twoColumns(listOf(follow) + byGroup[SoundGroup.BASIC].orEmpty().map(::card)))
     if (own.isNotEmpty()) {
         addView(ctx.subheading(ctx.getString(R.string.my_sounds_yours)))
