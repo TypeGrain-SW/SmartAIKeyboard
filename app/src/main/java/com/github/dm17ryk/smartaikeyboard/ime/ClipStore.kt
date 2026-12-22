@@ -110,6 +110,10 @@ object ClipStore {
     /** See [ClipBook.dismiss]. */
     fun dismiss(context: Context, key: String?) = book(context).dismiss(key)
 
+    fun chip(context: Context) = book(context).chip()
+
+    fun saveChip(context: Context, progress: ClipChip.Progress?) = book(context).saveChip(progress)
+
     private var generation = 0
 
     /** Clear also cancels pictures whose stream was still being copied. */
@@ -118,9 +122,9 @@ object ClipStore {
         book(context).update(ClipHistory::clear)
     }
 
-    fun forget(context: Context) {
+    fun forgetHistory(context: Context) {
         generation++
-        book(context).forget()
+        book(context).forgetHistory()
     }
 
     /** Mark before dispatch so opening the keyboard twice never opens the same stream twice. */
@@ -298,11 +302,32 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
         items = next
     }
     /**
-     * The copy whose card the user deleted or cleared, or that was pasted from the toolbar chip or its
-     * card (#405), in the same form as [lastSeen] (its time and length, never its text), so the chip
+     * The copy whose card the user deleted or cleared, or whose preview reached a limit, in the
+     * same form as [lastSeen] (its time and length, never its text), so the chip
      * does not offer it again after the keyboard restarts ([ClipChip.offered]). Null when there is none.
      */
     private var dismissed: String? = null
+    private var progress: ClipChip.Progress? = null
+
+    fun chip(): ClipChip.Progress? {
+        load()
+        return progress
+    }
+
+    /** Only a system event key can reach disk, even with history off. No text or URI. */
+    fun saveChip(value: ClipChip.Progress?) = edit {
+        if (value == progress) return@edit false
+        progress = value
+        true
+    }
+
+    private fun readChip(line: String): ClipChip.Progress? {
+        val fields = line.drop(1).split(' ')
+        if (fields.size !in 3..4 || !EVENT_KEY.matches(fields[0])) return null
+        val first = fields[1].takeUnless { it == "-" }?.let { it.toLongOrNull()?.takeIf { n -> n >= 0 } ?: return null }
+        val count = fields[2].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        return ClipChip.Progress(fields[0], first, count, fields.getOrNull(3)?.toLongOrNull())
+    }
 
     fun items(): List<ClipItem> {
         load()
@@ -357,14 +382,24 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
     }
 
     /**
-     * Erases everything, pinned items, the last copy seen and the dismissed one too, and deletes the
-     * file (the history was turned off).
+     * Turning history off erases every card, including pins. Keep the independent preview limits
+     * so a copy already dismissed does not reappear when the keyboard restarts.
      */
+    fun forgetHistory() {
+        val active = chip()
+        val hidden = dismissed()
+        forget()
+        progress = active
+        dismissed = hidden
+        if (active != null || hidden != null) save()
+    }
+
     fun forget() {
         replace(emptyList())
         pictureSeen = null
         lastSeen = null
         dismissed = null
+        progress = null
         unsaved.clear()
         loaded = true // nothing is left to read
         storage.delete()
@@ -435,6 +470,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
         items = emptyList()
         lastSeen = null
         dismissed = null
+        progress = null
         var missingPicture = false
         if (saved != null) {
             val lines = saved.split('\n', limit = 3)
@@ -445,6 +481,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
                 if (second != null && second.startsWith(DISMISSED)) dismissed = second.drop(1).ifEmpty { null }
             }
             pictureSeen = saved.lineSequence().firstOrNull { it.startsWith(PICTURE) }?.drop(1)?.toLongOrNull()
+            progress = saved.lineSequence().firstOrNull { it.startsWith(CHIP) }?.let(::readChip)
             val decoded = ClipHistory.decode(saved)
             items = decoded.filter { it.image == null || storage.exists(it.image) }
             missingPicture = items.size != decoded.size
@@ -460,21 +497,26 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
      * Writes the history back, but only once it was read: writing after a failed read would replace
      * the saved history with only the copies made since. Until then changes wait in [unsaved].
      *
-     * Two header lines come before the cards: [SEEN] with [lastSeen], then [DISMISSED] with
-     * [dismissed], only when there is one. Neither has a tab, so [ClipHistory.decode] skips both, and
-     * an older build reading the file still finds [lastSeen] on the first line.
+     * Keep [SEEN] first and [DISMISSED] second when present, followed by optional picture and
+     * chip markers. No header contains tabs, so older readers skip them when decoding cards.
      */
     private fun save() {
         if (!loaded) return
         val header = "$SEEN${lastSeen.orEmpty()}\n" + dismissed?.let { "$DISMISSED$it\n" }.orEmpty()
         val picture = pictureSeen?.let { "$PICTURE$it\n" }.orEmpty()
-        storage.write(header + picture + ClipHistory.encode(items))
+        val chip = progress?.takeIf { EVENT_KEY.matches(it.key) }?.let {
+            val unpinned = it.unpinnedAt?.let { at -> " $at" }.orEmpty()
+            "$CHIP${it.key} ${it.firstShown ?: "-"} ${it.pastes}$unpinned\n"
+        }.orEmpty()
+        storage.write(header + picture + chip + ClipHistory.encode(items))
     }
 
     private companion object {
         const val SEEN = "@"
         const val DISMISSED = "!"
         const val PICTURE = "%"
+        const val CHIP = "+"
+        val EVENT_KEY = Regex("[0-9]+:(-1|[0-9]+)")
         /** Changes kept at most while the file cannot be read ([unsaved]). */
         const val MAX_UNSAVED = 100
     }

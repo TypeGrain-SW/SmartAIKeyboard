@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PersistableBundle
 import android.text.InputType
 import android.view.View
@@ -29,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,6 +39,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -243,7 +248,156 @@ class ClipChipServiceTest {
         assertEquals(2, ClipStore.items(app).size)
     }
 
+    @Test
+    fun `the chip and card share a count across a restart and a new copy starts over`() {
+        prefs.clipPastes = ClipPastes.TWO
+        copy("blue kettle", ago = 120_000)
+        tapChip()
+        assertEquals("blue kettle", chipLabel())
+        keyboard.close()
+        restartClipStore()
+        startKeyboard()
+        assertEquals("blue kettle", chipLabel())
+        call("pasteFromHistory", ClipStore.items(app).single())
+        assertNull(chipLabel())
+        assertEquals("blue kettle", ClipStore.items(app).single().text)
+        copy("blue kettle")
+        tapChip()
+        assertEquals("blue kettle", chipLabel())
+    }
+
+    @Test
+    fun `a covered copy starts only on display and expires without typing, leaving its card`() {
+        keyboard.toolbar.showNotice("Busy", null)
+        copy("blue kettle", ago = 120_000)
+        assertNull(ClipStore.chip(app)?.firstShown)
+        keyboard.toolbar.showNotice(null, null)
+        idle()
+        assertEquals("blue kettle", chipLabel())
+        assertTrue(ClipStore.chip(app)?.firstShown != null)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
+        assertNull(chipLabel())
+        assertEquals("blue kettle", ClipStore.items(app).single().text)
+        refresh()
+        assertNull(chipLabel())
+    }
+
+    @Test
+    fun `history off keeps only the timing and count across a restart`() {
+        prefs.clipboardHistory = false
+        prefs.clipPastes = ClipPastes.TWO
+        copy("blue kettle", ago = 120_000)
+        tapChip()
+        val first = checkNotNull(ClipStore.chip(app)?.firstShown)
+        assertTrue(saved.text?.contains("blue kettle") == false)
+        keyboard.close()
+        restartClipStore()
+        startKeyboard()
+        assertEquals(first, ClipStore.chip(app)?.firstShown)
+        tapChip()
+        assertNull(chipLabel())
+        assertTrue(ClipStore.items(app).isEmpty())
+    }
+
+    @Test
+    fun `turning the chip off still keeps cards and never starts a clock`() {
+        prefs.clipChip = false
+        copy("blue kettle")
+        assertNull(chipLabel())
+        assertNull(ClipStore.chip(app)?.firstShown)
+        assertEquals("blue kettle", ClipStore.items(app).single().text)
+    }
+
+    @Test
+    fun `sensitive copies stay masked with unlimited pastes and still time out`() {
+        prefs.clipTime = ClipTime.SEC_30
+        prefs.clipPastes = ClipPastes.NEVER
+        copy("open sesame", sensitive = true)
+        repeat(6) { tapChip() }
+        assertEquals(ClipChip.HIDDEN, chipLabel())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
+        assertNull(chipLabel())
+        assertTrue(saved.text?.contains("open sesame") == false)
+    }
+
+    @Test
+    fun `covering the chip cancels its callback but never restarts its time`() {
+        copy("kettle")
+        val bar = keyboard.toolbar
+        assertTrue(chip().isShown)
+        assertTrue("visible chip needs an active slot", bar.clipSlotVisible)
+        assertTrue("visible chip needs a timer", expiryPending())
+        val first = checkNotNull(ClipStore.chip(app)?.firstShown)
+        keyboard.toolbar.setTyping(true)
+        assertFalse(expiryPending())
+        keyboard.toolbar.setTyping(false)
+        assertTrue(expiryPending())
+        assertEquals(first, ClipStore.chip(app)?.firstShown)
+        keyboard.service.onWindowHidden()
+        assertFalse(expiryPending())
+        keyboard.toolbar.collapse()
+        assertFalse(expiryPending())
+    }
+
+    @Test
+    fun `time that elapsed while the keyboard was closed counts after restarting`() {
+        copy("kettle", ago = 120_000)
+        keyboard.close()
+        // Simulate a minute passing between processes using the persisted wall clock.
+        val progress = checkNotNull(ClipStore.chip(app))
+        ClipStore.saveChip(app, progress.copy(firstShown = System.currentTimeMillis() - 60_000))
+        restartClipStore()
+        startKeyboard()
+        assertNull(chipLabel())
+        assertFalse(expiryPending())
+        prefs.clipTime = ClipTime.HOUR_1
+        refresh()
+        assertNull("a longer setting must not revive a dismissed copy", chipLabel())
+        assertEquals("kettle", ClipStore.items(app).single().text)
+    }
+
+    @Test
+    fun `a rejected commit leaves the paste available`() {
+        copy("kettle")
+        serviceField("mStartedInputConnection", object : InputConnectionWrapper(field.onCreateInputConnection(EditorInfo()), false) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int) = false
+        })
+        tapChip()
+        assertEquals("kettle", chipLabel())
+        assertEquals(0, ClipStore.chip(app)?.pastes)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `a picture and its card share the two paste limit`() {
+        prefs.clipPastes = ClipPastes.TWO
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        serviceField("mStartedInputConnection", object : InputConnectionWrapper(field.onCreateInputConnection(EditorInfo()), false) {
+            override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?) = true
+        })
+        checkNotNull(keyboard.service.currentInputEditorInfo).contentMimeTypes = arrayOf("image/*")
+        ClipPictureFixture.set(app)
+        call("refreshClipChip", true)
+        fun picture() = descendants(keyboard.toolbar).filterIsInstance<ClipThumbnail>().singleOrNull()
+        idleUntil("picture on toolbar") { picture()?.drawable != null }
+        checkNotNull(picture()).performClick()
+        idle()
+        assertTrue(picture() != null)
+        assertTrue(expiryPending())
+        call("pasteFromHistory", ClipStore.items(app).single())
+        assertNull(picture())
+        assertFalse(expiryPending())
+        assertEquals(960, ClipStore.items(app).single().image?.width)
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private fun expiryPending(): Boolean {
+        fun member(name: String) = LlmKeyboardService::class.java.getDeclaredField(name)
+            .apply { isAccessible = true }.get(keyboard.service)
+        return (member("mainHandler") as Handler).hasCallbacks(member("clipExpiry") as Runnable)
+    }
 
     private fun longCopy() = "crash report line\n".repeat(ClipHistory.MAX_CHARS / 18 + 50)
         .also { check(it.length > ClipHistory.MAX_CHARS) }

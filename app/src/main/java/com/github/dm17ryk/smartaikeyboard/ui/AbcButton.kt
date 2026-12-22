@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -86,11 +87,12 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
         val density = resources.displayMetrics.density
         setTextColor(styled.functionLegend(theme.function))
         val role = capRole(styled)
-        val cap = styled.keycap(theme.function, density, role)
+        // Its label stays: no New Year picture (123's bell) in its place.
+        val cap = styled.keycap(theme.function, density, role).apply { newYearPicture = false }
         cap.wearSeed = text.hashCode()
         followPress(cap)
         this.cap = cap
-        probe = styled.keycap(theme.function, density, role)
+        probe = styled.keycap(theme.function, density, role).apply { newYearPicture = false }
         roomForCapH = -1
         sinkLabel(0f)
         background = InsetDrawable(cap, dp(INSET_H_DP), dp(INSET_V_DP), dp(INSET_H_DP), dp(INSET_V_DP))
@@ -100,10 +102,15 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
     /**
      * The kind of key ABC's cap is drawn as: a letter key's, as before (the skins' looks for it are made so),
      * but a mode key's on a skin whose 123 is a typewriter plate (#522), so ABC is the same plate and not a
-     * round cap: a round cap would leave the probe's wide room as padding beside a small face.
+     * round cap: a round cap would leave the probe's wide room as padding beside a small face. Also a mode
+     * key's on a New Year ornament skin (#680), whose letters stay circles however wide: ABC, as wide as its
+     * label, is a pill as 123 is, with its glass light inside it.
      */
-    private fun capRole(style: KeyboardStyle): KeyRole =
-        if (style.effects.capsFor(KeyRole.MODE).any { it is CapEffect.TypeCap && it.plate }) KeyRole.MODE else KeyRole.LETTER
+    private fun capRole(style: KeyboardStyle): KeyRole = when {
+        style.effects.capsFor(KeyRole.MODE).any { it is CapEffect.TypeCap && it.plate } -> KeyRole.MODE
+        style.keysDrawn().outline == KeyOutline.BAUBLE -> KeyRole.MODE
+        else -> KeyRole.LETTER
+    }
 
     /** Puts the label on the cap's face at the bar's height, then measures as a [FittedButton]. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
