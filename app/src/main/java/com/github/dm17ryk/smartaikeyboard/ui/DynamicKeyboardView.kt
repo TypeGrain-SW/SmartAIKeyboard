@@ -506,7 +506,7 @@ class DynamicKeyboardView(
     private val lens = LensController(
         container = { root },
         targets = { lensTargets },
-        holdMs = { style.longPressMs.toLong() },
+        holdMs = { style.lensHoldMs.toLong() },
         offsetPx = { style.lensOffsetDp * density },
         deck = { style.theme.deck },
         extrasLook = {
