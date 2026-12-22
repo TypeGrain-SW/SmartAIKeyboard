@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 
 /**
  * Records the user's own key sounds (#542) in Settings, and only there: the keyboard never records. The
@@ -16,9 +17,10 @@ import android.os.Looper
  * are up; it is never written to a file. [onTick] gets the seconds recorded so far, once a second. Both
  * are called on the main thread.
  */
-class SoundRecorder(private val onTick: (Int) -> Unit, private val onDone: (Pcm?) -> Unit) {
+class SoundRecorder(private val onTick: (Int) -> Unit, private val onDone: (Recording?) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopping = false
+    @Volatile private var touchedAt: Long? = null
     @Volatile var running = false
         private set
 
@@ -45,14 +47,20 @@ class SoundRecorder(private val onTick: (Int) -> Unit, private val onDone: (Pcm?
             record.release()
             return false
         }
+        touchedAt = null
         stopping = false
         running = true
         Thread({ loop(record, rate) }, "own-sounds-record").apply { isDaemon = true }.start()
         return true
     }
 
-    /** Ends the recording; [onDone] follows with what was recorded. */
-    fun stop() {
+    /**
+     * Ends the recording; [onDone] follows with what was recorded. [touchedAt] is when the finger touched Stop
+     * ([SystemClock.uptimeMillis]), so the tap can be left out (#665); null when no finger ended it.
+     */
+    fun stop(touchedAt: Long? = null) {
+        if (stopping) return
+        this.touchedAt = touchedAt
         stopping = true
     }
 
@@ -60,11 +68,13 @@ class SoundRecorder(private val onTick: (Int) -> Unit, private val onDone: (Pcm?
         val data = ShortArray(rate * RecordingCleanup.MAX_SECONDS)
         var size = 0
         var second = 0
+        var readAt = SystemClock.uptimeMillis()
         try {
             while (!stopping && size < data.size) {
                 val n = record.read(data, size, minOf(rate / 20, data.size - size))
                 if (n < 0) break
                 size += n
+                readAt = SystemClock.uptimeMillis()
                 if (size / rate > second) {
                     second = size / rate
                     val s = second
@@ -77,16 +87,21 @@ class SoundRecorder(private val onTick: (Int) -> Unit, private val onDone: (Pcm?
         } finally {
             record.release()
         }
-        val pcm = if (size == 0) null else Pcm(FloatArray(size) { data[it] / 32768f }, rate)
+        val stopAt = touchedAt?.let { sampleAt(it, readAt, size, rate) }
+        val recording = if (size == 0) null else Recording(Pcm(FloatArray(size) { data[it] / 32768f }, rate), stopAt)
         data.fill(0) // the raw recording does not linger in memory
         main.post {
             running = false
-            onDone(pcm)
+            onDone(recording)
         }
     }
 
     companion object {
         /** 48 kHz, the usual output rate of phone audio; 44.1 kHz where the microphone does not offer it. */
         private val RATES = listOf(48_000, 44_100)
+
+        /** The sample recorded at [time], when the last of [size] samples at [rate] was read at [readAt] (both in ms). */
+        internal fun sampleAt(time: Long, readAt: Long, size: Int, rate: Int): Int =
+            (size - (readAt - time) * rate / 1000).coerceIn(0L, size.toLong()).toInt()
     }
 }

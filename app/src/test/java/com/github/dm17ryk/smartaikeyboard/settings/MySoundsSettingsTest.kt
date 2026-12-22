@@ -1,10 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.Manifest
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -17,6 +21,8 @@ import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
+import com.github.dm17ryk.smartaikeyboard.sound.Recording
+import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
@@ -26,14 +32,18 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowDialog
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * My sounds (#542) in Settings: an own pack is a card among the sounds; a file is cleaned and cut into
@@ -156,6 +166,76 @@ class MySoundsSettingsTest {
             assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_file_failed) })
             MySounds.noMicrophone()
             assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_no_mic) })
+        }
+    }
+
+    /** The microphone gives [x], then stays quiet until the recording is ended. */
+    private fun microphone(x: FloatArray) {
+        val at = AtomicInteger()
+        shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowAudioRecord.setSource(object : ShadowAudioRecord.AudioRecordSource {
+            override fun readInShortArray(audioData: ShortArray, offsetInShorts: Int, sizeInShorts: Int, isBlocking: Boolean): Int {
+                val n = minOf(sizeInShorts, x.size - at.get())
+                if (n == 0) Thread.sleep(2)
+                for (i in 0 until n) audioData[offsetInShorts + i] = (x[at.get() + i] * 32767).toInt().toShort()
+                at.addAndGet(n)
+                return n
+            }
+        })
+        heard = { at.get() == x.size }
+    }
+
+    private var heard: () -> Boolean = { true }
+
+    /** Runs the main thread until [done], as the recording ends on its own thread. */
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val until = System.nanoTime() + 20_000_000_000
+        while (!done()) {
+            check(System.nanoTime() < until) { "never: $what" }
+            Thread.sleep(5)
+            idle()
+        }
+    }
+
+    private fun touch(view: View, action: Int) {
+        val now = SystemClock.uptimeMillis()
+        MotionEvent.obtain(now, now, action, view.width / 2f, view.height / 2f, 0).also { view.dispatchTouchEvent(it); it.recycle() }
+    }
+
+    @Test
+    fun `the tap on Stop ends the recording and is not one of its sounds`() {
+        // The microphone's click, three sounds, and the finger's tap as the screen reports it, at the end.
+        val x = OwnSoundSignals.noise(2.0, rms = 0.002f)
+        listOf(10, 500, 900, 1300, 1980).forEach { OwnSoundSignals.click(x, it, 0.6f, seed = it.toLong()) }
+        microphone(x)
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.record(activity)
+            assertTrue(MySounds.recording)
+            waitFor("all of it recorded") { heard() }
+            idle()
+            val stop = button(activity, R.string.my_sounds_stop)
+            touch(stop, MotionEvent.ACTION_DOWN)
+            // The seconds change while the finger is down: the button must stay under it.
+            MySounds.tickForTests(2)
+            assertSame(stop, button(activity, R.string.my_sounds_stop))
+            val time = activity.getString(R.string.my_sounds_recording, 2, RecordingCleanup.MAX_SECONDS)
+            assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == time })
+            touch(stop, MotionEvent.ACTION_UP)
+            idle()
+            waitFor("the sounds") { MySounds.draft != null }
+            assertEquals(3, MySounds.draft!!.pieces.size)
+        }
+    }
+
+    @Test
+    fun `a recording with nothing played says that no sounds were found`() {
+        val x = OwnSoundSignals.noise(2.0, rms = 0.002f)
+        listOf(10, 1980).forEach { OwnSoundSignals.click(x, it, 0.6f, seed = it.toLong()) }
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.recorded(Recording(Pcm(x, OwnSoundSignals.RATE), stopAt = x.size))
+            idle()
+            assertNull(MySounds.draft)
+            assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_none_found) })
         }
     }
 
