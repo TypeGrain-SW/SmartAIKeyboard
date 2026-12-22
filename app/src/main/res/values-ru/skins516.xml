@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skin_red_brick">Красный кирпич</string>
+    <string name="skin_red_brick_description">Кирпичи с крупинками песка на сером растворе и чёрная от сажи клавиша ввода.</string>
+    <string name="skin_jerusalem_stone">Иерусалимский камень</string>
+    <string name="skin_jerusalem_stone_description">Светлый известняк со следами резца и розовая клавиша ввода.</string>
+    <string name="skin_megalith">Мегалит</string>
+    <string name="skin_megalith_description">Светлая инкрустация на плотно подогнанных блоках тёмного андезита.</string>
+    <string name="skin_forged_steel">Кованая сталь</string>
+    <string name="skin_forged_steel_description">Воронёная сталь со следами молота и заклёпками по углам.</string>
+    <string name="skin_forged_copper">Кованая медь</string>
+    <string name="skin_forged_copper_description">Полированные следы молота и глубокая тёмная гравировка.</string>
+    <string name="skin_verdigris">Медная патина</string>
+    <string name="skin_verdigris_description">Потёртая медь с зелёной патиной в углублениях и на клавише ввода.</string>
+    <string name="skin_bronze">Бронза</string>
+    <string name="skin_bronze_description">Тёмная литая бронза с полированными краями и золотистыми буквами.</string>
+    <string name="skin_brass">Латунь</string>
+    <string name="skin_brass_description">Шлифованная жёлтая латунь с винтами под плоскую отвёртку на широких клавишах.</string>
+</resources>
