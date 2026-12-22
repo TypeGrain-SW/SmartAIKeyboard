@@ -564,6 +564,12 @@
     <string name="skin_bubble_pastel">בועות פסטל</string>
     <string name="skin_bubble_soap">בועות סבון</string>
     <string name="skin_bubble_sculpted">שורות מפוסלות</string>
+    <string name="skin_steam_walnut">מכונת כתיבה מעץ אגוז</string>
+    <string name="skin_steam_walnut_description">מקשים עגולים בטבעות פליז, עם ראש מנייר ישן ואותיות סריף, על לוח עץ אגוז.</string>
+    <string name="skin_steam_black_gold">לכה שחורה וזהב</string>
+    <string name="skin_steam_black_gold_description">מקשים בטבעות כרום עם ראש מזכוכית שחורה, על לכה שחורה במסגרת זהב. למקש הרווח טבעת זהב.</string>
+    <string name="skin_steam_rose_copper">נחושת ורודה ועור</string>
+    <string name="skin_steam_rose_copper_description">טבעות נחושת ורודה סביב ראש שחור, על עור שחור מחוספס, ומקשים רחבים בצורת גלולה.</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>

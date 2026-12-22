@@ -2882,6 +2882,10 @@ class Corrector(
     // the first unknown word, and a Space that waits for that word on the main thread.
     private val gluedPairs: GluedPairs? = buildGluedPairs()
 
+    /** The glued pairs as (letters, first word id, second word id), in their order: what a test compares (#644 stage 2). */
+    internal fun gluedPairList(): List<Triple<String, Int, Int>> =
+        gluedPairs?.let { g -> (0 until g.words.size).map { Triple(g.words.word(it), g.left(it), g.right(it)) } }.orEmpty()
+
     private fun buildGluedPairs(): GluedPairs? {
         val model = bigrams ?: return null
         val counts = HashMap<String, Long>()

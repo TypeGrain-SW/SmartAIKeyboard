@@ -24,11 +24,13 @@ class LexiconFormatException(message: String) : IOException(message)
 
 /**
  * The word list of one language compiled at build time (#644 stage 1): its words, frequencies, trie,
- * word index and the words left out, in one file that is mapped into memory, so none of it takes
- * Java heap. The text dictionary (assets/dict/<lang>.txt) stays the source: the Gradle task
- * buildLexicons runs [Lexicon.load] on it, with the language's misspellings left out as the app
- * leaves them out, and writes the result with [write]. The app maps the file ([open]) and reads the
- * very words, ids and trie that [Lexicon.load] would have built.
+ * word index and the words left out, and its word pairs with their endings (stage 2), in one file
+ * that is mapped into memory, so none of it takes Java heap. The text dictionary
+ * (assets/dict/<lang>.txt) and pair list (<lang>.bigrams.txt) stay the source: the Gradle task
+ * buildLexicons runs [Lexicon.load] on the one, with the language's misspellings left out as the
+ * app leaves them out, and [BigramModel.load] on the other, and writes the result with [write]. The
+ * app maps the file ([open]) and reads the very words, ids, trie, pair counts and endings that the
+ * text would have given ([BigramModel.compiled]).
  *
  * **Format, version [VERSION].** Little-endian throughout. A header of [HEADER_SIZE] bytes:
  *
@@ -50,20 +52,35 @@ class LexiconFormatException(message: String) : IOException(message)
  * | 52 | CRC-32 of the excluded words ([excludedHash]) |
  * | 56 | floor: log P of the rarest word ([Lexicon.floorLogProb]), a double |
  * | 64 | section count |
- * | 68 | reserved, 0 |
- * | 72 | the section table: per [Section], its offset and its size in bytes |
+ * | 68 | flags: bit 0, the file has word pairs |
+ * | 72 | contexts of the word pairs: the word count and one more (the sentence start), or 0 |
+ * | 76 | endings ([Endings.followerKey]) |
+ * | 80 | UTF-16 code units of the endings |
+ * | 84 | context classes ([Endings.contextKey]) |
+ * | 88 | per [Table], the slots of its map (a power of two, or 0) |
+ * | 100 | per [Table], the longest probe of its map ([LongIntMap.longestProbe]: 0 to its slots) |
+ * | 112 | the section table: per [Section], its offset and its size in bytes |
  *
  * Every section starts at a multiple of [ALIGN] bytes, in [Section] order, after the header. Ids are
- * frequency ranks (0 = most frequent); a node or word id of -1 means none. The reader checks the
- * magic, the version, every count and section bound, the CRC, and that the file left out the same
- * words as the app ([excludedHash]); any mismatch is a [LexiconFormatException].
+ * frequency ranks (0 = most frequent); a node or word id of -1 means none; the sentence start is
+ * context id = the word count. The reader checks the magic, the version, every count and section
+ * bound, the CRC, and that the file left out the same words as the app ([excludedHash]); any
+ * mismatch is a [LexiconFormatException].
+ *
+ * The word pairs and their endings are the tables [BigramModel.load] and [Endings.build] make from
+ * the text, copied as they are: each [LongIntMap] slot by slot ([MappedLongIntMap]: keys, values
+ * and a bit per slot for whether it holds an entry), each array whole. A pair is looked up as the
+ * map looks it up and the pairs are walked in the map's order, so every count, total and frequent
+ * pair (BigramModel.frequentPairs, which the corrector's glued pairs are made from) is the text's,
+ * ties and their order included. Each language's file stands alone: its own version, counts,
+ * sizes and checks, nothing shared with another language's.
  */
 object LexiconFile {
     /** "TGLX" read as a little-endian int. */
     const val MAGIC = 0x584C4754
 
     /** The format version this code writes and reads. A change to the layout or to [CompactWordIndex]'s rules needs a new one. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** The file extension of a compiled word list: assets/dict/<lang>.lex. */
     const val EXTENSION = "lex"
@@ -71,8 +88,28 @@ object LexiconFile {
     /** Sections start at multiples of this many bytes. */
     const val ALIGN = 8
 
+    /** The maps of the word pairs ([MappedLongIntMap]); each has its slot count in the header. */
+    internal enum class Table {
+        /** Pair counts by (context, second word): BigramModel's map. */
+        PAIRS,
+        /** Pair counts by (context class, ending of the second word): [Endings.HeapEndings.byClass]. */
+        BY_CLASS,
+        /** Pair counts by (context word, ending of the second word): [Endings.HeapEndings.byWord]. */
+        BY_WORD,
+    }
+
+    /** The parts of a [Table]'s map: each a section of its own. */
+    internal enum class Part {
+        /** long per slot: its key. */
+        KEYS,
+        /** int per slot: its value. */
+        COUNTS,
+        /** bit per slot (64 to a long, slot % 64 the bit): whether it holds an entry. */
+        USED,
+    }
+
     /** The sections, in file order. */
-    internal enum class Section {
+    internal enum class Section(val table: Table? = null, val part: Part? = null) {
         /** int per word, and one more: where its UTF-16 code units start in [WORD_CHARS]. */
         WORD_STARTS,
         WORD_CHARS,
@@ -95,7 +132,36 @@ object LexiconFile {
         /** int per word left out, and one more: where it starts in [LEFT_OUT_CHARS]. */
         LEFT_OUT_STARTS,
         LEFT_OUT_CHARS,
+        /** int per context: all the pairs counted after it. */
+        PAIR_TOTALS,
+        /** int per context: how many different words came after it. */
+        PAIR_TYPES,
+        PAIR_KEYS(Table.PAIRS, Part.KEYS),
+        PAIR_COUNTS(Table.PAIRS, Part.COUNTS),
+        PAIR_USED(Table.PAIRS, Part.USED),
+        /** int per word: its ending id. */
+        ENDING_OF_WORD,
+        /** int per ending, and one more: where its letters start in [ENDING_KEY_CHARS]; by ending id. */
+        ENDING_KEY_STARTS,
+        ENDING_KEY_CHARS,
+        /** double per ending: its share of the second words of all pairs. */
+        ENDING_SHARES,
+        /** int per context: its class id. */
+        CLASS_OF_CONTEXT,
+        /** int per class: the pairs counted after its contexts. */
+        CLASS_TOTALS,
+        BY_CLASS_KEYS(Table.BY_CLASS, Part.KEYS),
+        BY_CLASS_COUNTS(Table.BY_CLASS, Part.COUNTS),
+        BY_CLASS_USED(Table.BY_CLASS, Part.USED),
+        /** int per context: its pairs when it has enough to judge it by its own, else 0. */
+        WORD_TOTALS,
+        BY_WORD_KEYS(Table.BY_WORD, Part.KEYS),
+        BY_WORD_COUNTS(Table.BY_WORD, Part.COUNTS),
+        BY_WORD_USED(Table.BY_WORD, Part.USED),
     }
+
+    /** The section of [part] of [table]. */
+    internal fun sectionOf(table: Table, part: Part): Section = Section.entries.first { it.table == table && it.part == part }
 
     private const val MAGIC_AT = 0
     private const val VERSION_AT = 4
@@ -113,7 +179,22 @@ object LexiconFile {
     private const val EXCLUDED_AT = 52
     private const val FLOOR_AT = 56
     private const val SECTIONS_AT = 64
-    private const val TABLE_AT = 72
+    private const val FLAGS_AT = 68
+    private const val CONTEXTS_AT = 72
+    private const val ENDINGS_AT = 76
+    private const val ENDING_CHARS_AT = 80
+    private const val CLASSES_AT = 84
+    private const val CAPACITIES_AT = 88
+    private const val PROBES_AT = 100
+
+    /** Where the section table starts: per [Section], its offset and its size in bytes. */
+    internal const val TABLE_AT = 112
+
+    /** The most slots a map of the file may have. */
+    private const val MAX_CAPACITY = 1 shl 28
+
+    /** [FLAGS_AT]: the file has word pairs. */
+    private const val HAS_PAIRS = 1
 
     /** The header, the section table included. */
     val HEADER_SIZE: Int = TABLE_AT + Section.entries.size * 2 * Int.SIZE_BYTES
@@ -125,23 +206,81 @@ object LexiconFile {
         return crc.value.toInt()
     }
 
+    /** The counts of the word pairs' sections ([Section.PAIR_TOTALS] on); all 0 in a file without pairs. */
+    internal class PairCounts(
+        val hasPairs: Boolean, val contexts: Int, val endings: Int, val endingChars: Int, val classes: Int,
+        /** Slots of the map of each [Table]. */
+        val capacities: List<Int>,
+        /** The longest probe of the map of each [Table] ([LongIntMap.longestProbe]). */
+        val probes: List<Int>,
+    ) {
+        fun capacity(table: Table): Int = capacities[table.ordinal]
+        fun probe(table: Table): Int = probes[table.ordinal]
+
+        companion object {
+            val NONE = PairCounts(false, 0, 0, 0, 0, Table.entries.map { 0 }, Table.entries.map { 0 })
+        }
+    }
+
+    /** The pairs of [model] read from their text, with their endings: what [write] copies. */
+    private class HeapPairTables(model: BigramModel, lexicon: Lexicon) {
+        val pairs: BigramModel.HeapPairs = model.pairs as? BigramModel.HeapPairs
+            ?: throw IllegalArgumentException("only word pairs read from their text are compiled")
+        val endings = model.endings as Endings.HeapEndings
+
+        /** Ending letters by ending id. */
+        val endingKeys: List<String> =
+            arrayOfNulls<String>(endings.shares.size).also { keys -> for ((key, id) in endings.endingIds) keys[id] = key }.map { it!! }
+
+        init {
+            require(model.isOver(lexicon)) { "the word pairs are of another word list" }
+            require(pairs.totals.size == lexicon.size + 1 && endings.classOfContext.size == lexicon.size + 1)
+        }
+
+        fun maps(): List<LongIntMap> = listOf(pairs.map, endings.byClass, endings.byWord)
+
+        fun counts(): PairCounts = PairCounts(
+            true, pairs.totals.size, endingKeys.size, checkedSize(endingKeys.sumOf { it.length.toLong() }),
+            endings.classTotals.size, maps().map { it.capacity }, maps().map { it.longestProbe() },
+        )
+    }
+
     /** The counts a file's sizes follow from. */
     private class Counts(
         val words: Int, val wordChars: Int, val nodes: Int, val slotBits: Int,
-        val leftOut: Int, val leftOutChars: Int,
+        val leftOut: Int, val leftOutChars: Int, val pairs: PairCounts,
     ) {
         /** The size in bytes of each [Section]; a Long, so that a damaged count cannot overflow. */
-        fun bytes(section: Section): Long = when (section) {
-            Section.WORD_STARTS -> 4L * (words + 1L)
-            Section.WORD_CHARS -> 2L * wordChars
-            Section.LOG_PROBS -> 8L * words
-            Section.GENERATED -> 8L * ((words + 63L) / 64)
-            Section.NODE_CHARS -> 2L * nodes
-            Section.FIRST_CHILD, Section.NEXT_SIBLING, Section.WORD_AT -> 4L * nodes
-            Section.TOP -> 4L * nodes * Lexicon.TOP_PER_NODE
-            Section.INDEX -> 4L shl slotBits
-            Section.LEFT_OUT_STARTS -> 4L * (leftOut + 1L)
-            Section.LEFT_OUT_CHARS -> 2L * leftOutChars
+        fun bytes(section: Section): Long {
+            val table = section.table
+            if (table != null) {
+                val slots = pairs.capacity(table).toLong()
+                return when (section.part!!) {
+                    Part.KEYS -> 8L * slots
+                    Part.COUNTS -> 4L * slots
+                    Part.USED -> 8L * ((slots + 63) / 64)
+                }
+            }
+            return when (section) {
+                Section.WORD_STARTS -> 4L * (words + 1L)
+                Section.WORD_CHARS -> 2L * wordChars
+                Section.LOG_PROBS -> 8L * words
+                Section.GENERATED -> 8L * ((words + 63L) / 64)
+                Section.NODE_CHARS -> 2L * nodes
+                Section.FIRST_CHILD, Section.NEXT_SIBLING, Section.WORD_AT -> 4L * nodes
+                Section.TOP -> 4L * nodes * Lexicon.TOP_PER_NODE
+                Section.INDEX -> 4L shl slotBits
+                Section.LEFT_OUT_STARTS -> 4L * (leftOut + 1L)
+                Section.LEFT_OUT_CHARS -> 2L * leftOutChars
+                Section.PAIR_TOTALS, Section.PAIR_TYPES, Section.CLASS_OF_CONTEXT, Section.WORD_TOTALS -> 4L * pairs.contexts
+                // Every word but the sentence start.
+                Section.ENDING_OF_WORD -> 4L * maxOf(0, pairs.contexts - 1)
+                Section.ENDING_KEY_STARTS -> 4L * (pairs.endings + 1L)
+                Section.ENDING_KEY_CHARS -> 2L * pairs.endingChars
+                Section.ENDING_SHARES -> 8L * pairs.endings
+                Section.CLASS_TOTALS -> 4L * pairs.classes
+                else -> throw IllegalStateException("section $section belongs to a table")
+            }
         }
     }
 
@@ -149,16 +288,19 @@ object LexiconFile {
 
     /**
      * The compiled file of [lexicon], a word list built from its text ([Lexicon.load]) with
-     * [exclude] left out: the bytes to write as assets/dict/<lang>.lex.
+     * [exclude] left out, and of [pairs], its word pairs read from their text ([BigramModel.load])
+     * when the language has them: the bytes to write as assets/dict/<lang>.lex.
      */
-    fun write(lexicon: Lexicon, exclude: Set<String>): ByteArray {
+    fun write(lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null): ByteArray {
         val s = lexicon.store as? HeapLexiconStore
             ?: throw IllegalArgumentException("only a word list built from its text is compiled")
         val index = s.index
         val leftOut = s.leftOut.sorted()
+        val tables = pairs?.let { HeapPairTables(it, lexicon) }
         val counts = Counts(
             s.size, checkedSize(s.wordArray.sumOf { it.length.toLong() }), s.nodeCount, index.bits,
             leftOut.size, checkedSize(leftOut.sumOf { it.length.toLong() }),
+            tables?.counts() ?: PairCounts.NONE,
         )
         val offsets = LongArray(Section.entries.size)
         var end = HEADER_SIZE.toLong()
@@ -182,6 +324,7 @@ object LexiconFile {
         b.putInt(EXCLUDED_AT, excludedHash(exclude))
         b.putDouble(FLOOR_AT, s.floorLogProb)
         b.putInt(SECTIONS_AT, Section.entries.size)
+        putPairCounts(b, counts.pairs)
         for (section in Section.entries) {
             b.putInt(TABLE_AT + 8 * section.ordinal, offsets[section.ordinal].toInt())
             b.putInt(TABLE_AT + 8 * section.ordinal + 4, counts.bytes(section).toInt())
@@ -200,8 +343,45 @@ object LexiconFile {
         for (k in s.tops.indices) b.putInt(at(Section.TOP) + 4 * k, s.tops[k])
         for (k in index.table.indices) b.putInt(at(Section.INDEX) + 4 * k, index.table[k])
         putStrings(b, at(Section.LEFT_OUT_STARTS), at(Section.LEFT_OUT_CHARS), leftOut)
+        // Without pairs every count is 0 and every pair section empty but the ending offsets' single 0.
+        if (tables != null) putPairs(b, tables, ::at)
         b.putInt(CRC_AT, bodyCrc(b, b.capacity()))
         return b.array()
+    }
+
+    private fun putPairCounts(b: ByteBuffer, p: PairCounts) {
+        b.putInt(FLAGS_AT, if (p.hasPairs) HAS_PAIRS else 0)
+        b.putInt(CONTEXTS_AT, p.contexts)
+        b.putInt(ENDINGS_AT, p.endings)
+        b.putInt(ENDING_CHARS_AT, p.endingChars)
+        b.putInt(CLASSES_AT, p.classes)
+        for (table in Table.entries) b.putInt(CAPACITIES_AT + 4 * table.ordinal, p.capacity(table))
+        for (table in Table.entries) b.putInt(PROBES_AT + 4 * table.ordinal, p.probe(table))
+    }
+
+    private fun readPairCounts(b: ByteBuffer): PairCounts = PairCounts(
+        b.getInt(FLAGS_AT) and HAS_PAIRS != 0, b.getInt(CONTEXTS_AT),
+        b.getInt(ENDINGS_AT), b.getInt(ENDING_CHARS_AT), b.getInt(CLASSES_AT),
+        Table.entries.map { b.getInt(CAPACITIES_AT + 4 * it.ordinal) },
+        Table.entries.map { b.getInt(PROBES_AT + 4 * it.ordinal) },
+    )
+
+    /** Writes the word pairs and endings of [t] into their sections ([at]), each map slot by slot. */
+    private fun putPairs(b: ByteBuffer, t: HeapPairTables, at: (Section) -> Int) {
+        fun ints(section: Section, values: IntArray) { for ((k, v) in values.withIndex()) b.putInt(at(section) + 4 * k, v) }
+        ints(Section.PAIR_TOTALS, t.pairs.totals)
+        ints(Section.PAIR_TYPES, t.pairs.typeCounts)
+        ints(Section.ENDING_OF_WORD, t.endings.endingOfWord)
+        putStrings(b, at(Section.ENDING_KEY_STARTS), at(Section.ENDING_KEY_CHARS), t.endingKeys)
+        for ((k, share) in t.endings.shares.withIndex()) b.putDouble(at(Section.ENDING_SHARES) + 8 * k, share)
+        ints(Section.CLASS_OF_CONTEXT, t.endings.classOfContext)
+        ints(Section.CLASS_TOTALS, t.endings.classTotals)
+        ints(Section.WORD_TOTALS, t.endings.wordTotals)
+        for ((table, map) in Table.entries.zip(t.maps())) {
+            MappedLongIntMap.put(
+                b, map, at(sectionOf(table, Part.KEYS)), at(sectionOf(table, Part.COUNTS)), at(sectionOf(table, Part.USED)),
+            )
+        }
     }
 
     private fun checkedSize(n: Long): Int {
@@ -320,10 +500,17 @@ object LexiconFile {
         expect(b.getInt(SECTIONS_AT) == Section.entries.size) { "${b.getInt(SECTIONS_AT)} sections, not ${Section.entries.size}" }
         val counts = Counts(
             b.getInt(WORDS_AT), b.getInt(WORD_CHARS_AT), b.getInt(NODES_AT), b.getInt(SLOT_BITS_AT),
-            b.getInt(LEFT_OUT_AT), b.getInt(LEFT_OUT_CHARS_AT),
+            b.getInt(LEFT_OUT_AT), b.getInt(LEFT_OUT_CHARS_AT), readPairCounts(b),
         )
         expect(counts.words in 0..CompactWordIndex.MAX_WORDS && counts.wordChars >= 0 && counts.nodes >= 1 &&
             counts.leftOut >= 0 && counts.leftOutChars >= 0) { "a negative or too large count" }
+        val p = counts.pairs
+        expect(p.endings >= 0 && p.endingChars >= 0 && p.classes >= 0 &&
+            p.contexts == (if (p.hasPairs) counts.words + 1 else 0) &&
+            p.capacities.all { it in 0..MAX_CAPACITY && it and (it - 1) == 0 } &&
+            Table.entries.all { p.probe(it) in 0..p.capacity(it) }) {
+            "a negative or impossible count of the word pairs"
+        }
         expect(counts.slotBits == CompactWordIndex.slotBits(counts.words)) { "${counts.slotBits} slot bits for ${counts.words} words" }
         val idBits = b.getInt(ID_BITS_AT)
         expect(idBits == CompactWordIndex.idBitsFor(counts.words)) { "$idBits id bits for ${counts.words} words" }
@@ -344,9 +531,10 @@ object LexiconFile {
             expect(crc == b.getInt(CRC_AT)) { "damaged: CRC 0x${Integer.toHexString(crc)}, not 0x${Integer.toHexString(b.getInt(CRC_AT))}" }
         }
         expect(b.getInt(EXCLUDED_AT) == excludedHash(exclude)) { "compiled with other misspellings left out than this app's ${exclude.size}" }
-        val store = MappedLexiconStore(sections, counts.words, counts.nodes, counts.slotBits, idBits, b.getDouble(FLOOR_AT), counts.leftOut)
+        val store = MappedLexiconStore(sections, counts.words, counts.nodes, counts.slotBits, idBits, b.getDouble(FLOOR_AT), counts.leftOut, p)
         expect(store.stringsEndAt(Section.WORD_STARTS, counts.words, counts.wordChars) &&
             store.stringsEndAt(Section.LEFT_OUT_STARTS, counts.leftOut, counts.leftOutChars)) { "word offsets do not match the letters" }
+        expect(store.stringsEndAt(Section.ENDING_KEY_STARTS, p.endings, p.endingChars)) { "ending offsets do not match the letters" }
         return Lexicon(store)
     }
 
@@ -368,8 +556,40 @@ internal class MappedLexiconStore(
     private val idBits: Int,
     override val floorLogProb: Double,
     leftOutCount: Int,
+    /** The counts of the word pairs' sections. */
+    private val pairCounts: LexiconFile.PairCounts,
 ) : LexiconStore {
     private fun view(section: LexiconFile.Section): ByteBuffer = sections[section.ordinal]
+
+    private fun ints(section: LexiconFile.Section): IntBuffer = view(section).asIntBuffer()
+
+    private fun map(table: LexiconFile.Table): MappedLongIntMap {
+        fun part(part: LexiconFile.Part) = view(LexiconFile.sectionOf(table, part))
+        return MappedLongIntMap(
+            part(LexiconFile.Part.KEYS).asLongBuffer(), part(LexiconFile.Part.COUNTS).asIntBuffer(),
+            part(LexiconFile.Part.USED).asLongBuffer(), pairCounts.capacity(table), pairCounts.probe(table),
+        )
+    }
+
+    /**
+     * The word pairs and endings of the file (#644 stage 2), or null for a file without pairs. Views
+     * only, but the ending letters, a few thousand short strings read into a map.
+     */
+    fun compiledPairs(): CompiledPairs? {
+        if (!pairCounts.hasPairs) return null
+        val contexts = pairCounts.contexts
+        return CompiledPairs(
+            MappedPairs(map(LexiconFile.Table.PAIRS), ints(LexiconFile.Section.PAIR_TOTALS), ints(LexiconFile.Section.PAIR_TYPES), contexts),
+            MappedEndings(
+                ints(LexiconFile.Section.ENDING_OF_WORD),
+                ints(LexiconFile.Section.ENDING_KEY_STARTS), view(LexiconFile.Section.ENDING_KEY_CHARS).asCharBuffer(),
+                view(LexiconFile.Section.ENDING_SHARES).asDoubleBuffer(),
+                ints(LexiconFile.Section.CLASS_OF_CONTEXT), map(LexiconFile.Table.BY_CLASS), ints(LexiconFile.Section.CLASS_TOTALS),
+                map(LexiconFile.Table.BY_WORD), ints(LexiconFile.Section.WORD_TOTALS),
+                contexts, pairCounts.endings, pairCounts.classes,
+            ),
+        )
+    }
 
     private val wordStarts: IntBuffer = view(LexiconFile.Section.WORD_STARTS).asIntBuffer()
     private val wordChars: CharBuffer = view(LexiconFile.Section.WORD_CHARS).asCharBuffer()

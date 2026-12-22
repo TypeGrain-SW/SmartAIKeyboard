@@ -1,3 +1,4 @@
+import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
@@ -17,13 +18,14 @@ import org.gradle.api.tasks.TaskAction
 
 /**
  * Compiles the word list of every bundled language (#644 stage 1): assets/dict/<lang>.txt, with the
- * words of assets/misspell/<lang>.txt left out as the app leaves them out, into
- * [output]/dict/<lang>.lex ([LexiconFile]), which the app maps into memory. The text stays the
- * source and is still bundled: the app reads it when a compiled file cannot be used.
+ * words of assets/misspell/<lang>.txt left out as the app leaves them out, and its word pairs,
+ * assets/dict/<lang>.bigrams.txt when there are some (stage 2), into [output]/dict/<lang>.lex
+ * ([LexiconFile]), which the app maps into memory. The text stays the source and is still bundled:
+ * the app reads it when a compiled file cannot be used.
  */
 @CacheableTask
 abstract class BuildLexicons : DefaultTask() {
-    /** The word lists, assets/dict/<lang>.txt (not the word pairs). */
+    /** The word lists, assets/dict/<lang>.txt, and their word pairs, <lang>.bigrams.txt. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val wordLists: ConfigurableFileCollection
@@ -49,12 +51,16 @@ abstract class BuildLexicons : DefaultTask() {
             val table = File(misspellings.get().asFile, "$lang.txt")
             val exclude = if (table.isFile) table.bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) }.words else emptySet()
             val lexicon = dict.bufferedReader(Charsets.UTF_8).use { Lexicon.load(it, exclude) }
+            // The pairs are read over the words as the app reads them from the text, so the file keeps
+            // their counts and the order of the frequent ones (BigramModel.frequentPairs).
+            val pairsFile = File(dict.parentFile, "$lang.bigrams.txt")
+            val pairs = if (pairsFile.isFile) pairsFile.bufferedReader(Charsets.UTF_8).use { BigramModel.load(it, lexicon) } else null
             val target = File(out, "$lang.${LexiconFile.EXTENSION}")
             // Written whole, then renamed: a build cut off never leaves half a file under the name.
             val tmp = File(out, "${target.name}.tmp")
-            tmp.writeBytes(LexiconFile.write(lexicon, exclude))
+            tmp.writeBytes(LexiconFile.write(lexicon, exclude, pairs))
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            logger.info("lexicon $lang: ${lexicon.size} words, ${target.length()} bytes")
+            logger.info("lexicon $lang: ${lexicon.size} words, pairs ${pairs != null}, ${target.length()} bytes")
         }
     }
 

@@ -4,6 +4,9 @@ import java.io.BufferedReader
 import kotlin.math.exp
 import kotlin.math.ln
 
+// Compiled into buildSrc as well (the dictionary compiler, #644 stage 2): it loads the pairs from
+// their text with [load] and writes them into the compiled file. Kotlin and Java libraries only.
+
 /**
  * Word bigram model P(word | previous word), Witten-Bell interpolated with the lexicon's
  * unigram probabilities:
@@ -13,17 +16,20 @@ import kotlin.math.ln
  * where c(v) is the number of pair occurrences that start with v and T(v) the number of
  * different words seen after v. A previous word with no pairs falls back to P(w).
  * [START] stands for the beginning of a sentence.
+ *
+ * The pairs are read from their text onto the heap ([load]) or from the language's compiled file,
+ * mapped ([compiled], #644 stage 2); both give the same counts, totals and frequent pairs.
  */
 class BigramModel private constructor(
     private val lexicon: Lexicon,
-    private val pairs: LongIntMap,
-    private val followerTotal: IntArray,
-    private val followerTypes: IntArray,
+    internal val pairs: PairTable,
+    /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
+    internal val endings: Endings,
 ) {
     private val startId get() = lexicon.size
 
-    /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
-    private val endings = Endings.build(lexicon, pairs, followerTotal)
+    /** Whether these are the pairs of [dictionary] (its ids). */
+    internal fun isOver(dictionary: Lexicon): Boolean = dictionary === lexicon
 
     /** Context id for [previous] ([START] at a sentence start); null when the word is unknown. */
     fun contextId(previous: String): Int? =
@@ -55,10 +61,10 @@ class BigramModel private constructor(
     }
 
     fun logProb(contextId: Int, id: Int): Double {
-        val total = followerTotal[contextId]
+        val total = pairs.total(contextId)
         if (total == 0) return lexicon.logProb(id)
-        val types = followerTypes[contextId]
-        val count = pairs[key(contextId, id)]
+        val types = pairs.types(contextId)
+        val count = pairs.count(contextId, id)
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 
@@ -71,10 +77,10 @@ class BigramModel private constructor(
      */
     fun formLogProb(contextId: Int, id: Int): Double {
         val unseen = lexicon.logProb(id) + endings.logRatio(contextId, id)
-        val total = followerTotal[contextId]
+        val total = pairs.total(contextId)
         if (total == 0) return unseen
-        val types = followerTypes[contextId]
-        val count = pairs[key(contextId, id)]
+        val types = pairs.types(contextId)
+        val count = pairs.count(contextId, id)
         return ln((count + types * exp(unseen)) / (total + types))
     }
 
@@ -82,23 +88,14 @@ class BigramModel private constructor(
     fun endingLogRatio(contextId: Int, word: String): Double = endings.logRatio(contextId, word)
 
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
-    fun hasPair(contextId: Int, id: Int): Boolean = pairs[key(contextId, id)] > 0
+    fun hasPair(contextId: Int, id: Int): Boolean = pairs.count(contextId, id) > 0
 
     /**
      * The pairs of two words ([START] left out) that make up at least [minShare] of the count of
-     * all such pairs, each as (first word id, second word id, count) (#414).
+     * all such pairs, each as (first word id, second word id, count) (#414), in the order of the
+     * pair table built from the text: the glued pairs built from them depend on it where two tie.
      */
-    fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
-        var total = 0L
-        for (contextId in 0 until startId) total += followerTotal[contextId]
-        val minCount = minShare * total
-        val out = ArrayList<Triple<Int, Int, Int>>()
-        pairs.forEach { key, count ->
-            val first = (key ushr 32).toInt()
-            if (first != startId && count >= minCount) out += Triple(first, key.toInt(), count)
-        }
-        return out
-    }
+    fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> = pairs.frequentPairs(minShare)
 
     /**
      * [logProb] with the pair count lowered by [share] of the context's pairs. The word pair data
@@ -106,10 +103,10 @@ class BigramModel private constructor(
      * was a hyphenated word is no evidence for the two separate words.
      */
     fun logProbWithout(contextId: Int, id: Int, share: Double): Double {
-        val total = followerTotal[contextId]
+        val total = pairs.total(contextId)
         if (total == 0) return lexicon.logProb(id)
-        val types = followerTypes[contextId]
-        val count = maxOf(0.0, pairs[key(contextId, id)] - share * total)
+        val types = pairs.types(contextId)
+        val count = maxOf(0.0, pairs.count(contextId, id) - share * total)
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 
@@ -118,14 +115,71 @@ class BigramModel private constructor(
      * The fewer different words follow a context, the less likely an unknown word is after it.
      */
     fun unseenLogWeight(contextId: Int): Double {
-        val total = followerTotal[contextId]
+        val total = pairs.total(contextId)
         if (total == 0) return 0.0
-        val types = followerTypes[contextId]
+        val types = pairs.types(contextId)
         return ln(types.toDouble() / (total + types))
+    }
+
+    /**
+     * The pair counts of the contexts: a dictionary word id, or [Lexicon.size] for the sentence start.
+     * The counts are a [LongIntTable] keyed by (context, word): the [LongIntMap] read from the text,
+     * or its copy in the compiled file, slot for slot, so both list the pairs in the same order.
+     */
+    internal abstract class PairTable {
+        /** The counts by (context id << 32 | word id). */
+        abstract val map: LongIntTable
+
+        /** The contexts: the dictionary's words and the sentence start after them. */
+        abstract val contexts: Int
+
+        /** All the pairs counted after [contextId]: c(v). */
+        abstract fun total(contextId: Int): Int
+
+        /** How many different words came after [contextId]: T(v). */
+        abstract fun types(contextId: Int): Int
+
+        /** How many times the word [id] came right after [contextId]; 0 when never. */
+        fun count(contextId: Int, id: Int): Int = map[key(contextId, id)]
+
+        /**
+         * [BigramModel.frequentPairs]: in the order of [map]'s slots. A pair whose word ids are not the
+         * dictionary's (a damaged key of a compiled file; never one read from the text) is skipped, so
+         * its words can be looked up.
+         */
+        fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
+            val startId = contexts - 1
+            var total = 0L
+            for (contextId in 0 until startId) total += total(contextId)
+            val minCount = minShare * total
+            val out = ArrayList<Triple<Int, Int, Int>>()
+            map.forEach { key, count ->
+                val first = (key ushr 32).toInt()
+                val second = key.toInt()
+                if (first in 0 until startId && second in 0 until startId && count >= minCount) out += Triple(first, second, count)
+            }
+            return out
+        }
+    }
+
+    /** The pairs read from their text ([load]): the table the compiled file is written from. */
+    internal class HeapPairs(override val map: LongIntMap, val totals: IntArray, val typeCounts: IntArray) : PairTable() {
+        override val contexts: Int get() = totals.size
+        override fun total(contextId: Int): Int = totals[contextId]
+        override fun types(contextId: Int): Int = typeCounts[contextId]
     }
 
     companion object {
         const val START = "<s>"
+
+        /**
+         * The pairs and endings compiled into [lexicon]'s file (#644 stage 2), read through its map;
+         * null when [lexicon] is not mapped or its file holds no pairs (the caller reads the text).
+         */
+        fun compiled(lexicon: Lexicon): BigramModel? {
+            val compiled = (lexicon.store as? MappedLexiconStore)?.compiledPairs() ?: return null
+            return BigramModel(lexicon, compiled.pairs, compiled.endings)
+        }
 
         /** Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. */
         fun load(reader: BufferedReader, lexicon: Lexicon): BigramModel {
@@ -148,9 +202,9 @@ class BigramModel private constructor(
                 total[a] += count
                 types[a]++
             }
-            return BigramModel(lexicon, pairs, total, types)
+            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total))
         }
 
-        private fun key(a: Int, b: Int): Long = (a.toLong() shl 32) or b.toLong()
+        internal fun key(a: Int, b: Int): Long = (a.toLong() shl 32) or b.toLong()
     }
 }
