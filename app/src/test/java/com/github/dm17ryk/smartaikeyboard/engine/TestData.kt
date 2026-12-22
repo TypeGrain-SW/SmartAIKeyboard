@@ -155,9 +155,17 @@ object TestData {
 
     fun geometry(lang: String): KeyGeometry = KeyGeometry(letterRows(lang), shiftKey(lang))
 
+    /**
+     * The app's word pairs of [lang] as the app reads them: from the compiled file of [lexicon],
+     * mapped (#644 stage 2). Fails when that file has none, rather than test the text instead.
+     */
     fun bigrams(lang: String): BigramModel = bigramModels.getOrPut(lang) {
-        required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon(lang)) }
+        checkNotNull(BigramModel.compiled(lexicon(lang))) { "the compiled word list of '$lang' has no word pairs" }
     }
+
+    /** The word pairs of [lang] read from their text over [lexicon], as before #644 stage 2: what [bigrams] must equal. */
+    fun textBigrams(lang: String, lexicon: Lexicon = textLexicon(lang)): BigramModel =
+        required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon) }
 
     /** The app's abbreviation list of [lang] (assets/abbrev). */
     fun abbreviations(lang: String): Abbreviations =

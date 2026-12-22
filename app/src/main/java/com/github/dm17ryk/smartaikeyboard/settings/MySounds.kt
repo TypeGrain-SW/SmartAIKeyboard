@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.AudioDecoder
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
 import com.github.dm17ryk.smartaikeyboard.sound.MediaDecoder
+import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
@@ -50,6 +51,13 @@ internal object MySounds {
     var messageArg: String? = null
         private set
 
+    /**
+     * Grows each time the page has something new to tell: a message, work begun, a recording begun, sounds found.
+     * The page brings that into view once (#691); a page drawn again for another reason stays where it is.
+     */
+    var news = 0
+        private set
+
     private var recorder: SoundRecorder? = null
     val recording: Boolean get() = recorder != null
 
@@ -69,6 +77,12 @@ internal object MySounds {
         listener?.get()?.invoke()
     }
 
+    /** As [changed], with something new for the user in it ([news]). */
+    private fun tell() {
+        news++
+        changed()
+    }
+
     private fun say(@StringRes text: Int, arg: String? = null) {
         message = text
         messageArg = arg
@@ -82,7 +96,7 @@ internal object MySounds {
         say(0)
         seconds = 0
         if (r.start(ctx)) recorder = r else say(R.string.my_sounds_mic_failed)
-        changed()
+        tell()
     }
 
     private fun tick(second: Int) {
@@ -99,7 +113,7 @@ internal object MySounds {
         recorder = null
         if (recording == null) {
             say(R.string.my_sounds_mic_failed)
-            changed()
+            tell()
         } else {
             cut { limit -> SoundDraft.ofRecording(recording, limit) }
         }
@@ -108,21 +122,27 @@ internal object MySounds {
     /** The microphone was not allowed: nothing is recorded. */
     fun noMicrophone() {
         say(R.string.my_sounds_no_mic)
-        changed()
+        tell()
     }
 
-    /** Reads the sound file at [uri] with [decoder], then cleans and cuts it. */
+    /** Reads the sound of the sound or video file at [uri] with [decoder], then cleans and cuts it. */
     fun importFile(ctx: Context, uri: Uri, decoder: AudioDecoder = MediaDecoder) {
         if (recording || working) return
         val app = ctx.applicationContext
         start()
         worker.execute {
-            val pcm = decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            var failed = R.string.my_sounds_file_failed
+            val pcm = try {
+                decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            } catch (e: NoSoundTrackException) {
+                failed = R.string.my_sounds_no_track
+                null
+            }
             if (pcm == null) {
                 main.post {
                     working = false
-                    say(R.string.my_sounds_file_failed)
-                    changed()
+                    say(failed)
+                    tell()
                 }
             } else {
                 main.post { cut { limit -> SoundDraft.of(pcm, limit) } }
@@ -132,9 +152,11 @@ internal object MySounds {
 
     private fun start() {
         PiecePlayer.stop()
+        // A file read is cut next: still the same work, told once.
+        val more = working
         working = true
         say(0)
-        changed()
+        if (more) changed() else tell()
     }
 
     /** Shows the sounds [make] finds, cut to the length chosen; a message when it finds nothing was played. */
@@ -148,7 +170,7 @@ internal object MySounds {
                 if (d == null) say(R.string.my_sounds_none_found)
                 draft = d
                 name = ""
-                changed()
+                tell()
             }
         }
     }
@@ -169,7 +191,7 @@ internal object MySounds {
                     draft = SoundDraft.ofSaved(id, pack.name, pieces.first, pieces.second)
                     name = pack.name.orEmpty()
                 }
-                changed()
+                tell()
             }
         }
     }
@@ -201,7 +223,7 @@ internal object MySounds {
         if (working) return
         if (!d.hasLetter) {
             say(R.string.my_sounds_need_letter)
-            changed()
+            tell()
             return
         }
         val app = ctx.applicationContext
@@ -223,7 +245,7 @@ internal object MySounds {
                     KeySoundPlayer.get(app).packChanged()
                     say(R.string.my_sounds_saved, packName)
                 }
-                changed()
+                tell()
             }
         }
     }

@@ -6,10 +6,13 @@ import android.app.Application
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
+import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
@@ -39,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowDialog
@@ -169,6 +174,27 @@ class MySoundsSettingsTest {
         }
     }
 
+    @Test
+    fun `a video without sound has its own message (#701)`() {
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.importFile(activity, Uri.parse("content://test/silent.mp4"), decoder = { _, _, _ -> throw NoSoundTrackException() })
+            idle()
+            assertNull(MySounds.draft)
+            assertEquals(R.string.my_sounds_no_track, MySounds.message)
+            assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_no_track) })
+        }
+    }
+
+    @Test
+    fun `the picker offers sound and video files (#701)`() {
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            button(activity, R.string.my_sounds_pick_file).performClick()
+            val asked = shadowOf(activity).nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.action)
+            assertEquals(listOf("audio/*", "video/*"), asked.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)!!.toList())
+        }
+    }
+
     /** The microphone gives [x], then stays quiet until the recording is ended. */
     private fun microphone(x: FloatArray) {
         val at = AtomicInteger()
@@ -239,6 +265,118 @@ class MySoundsSettingsTest {
         }
     }
 
+    /** The line with [text], checked to be whole in the visible part of the page, above the keyboard. */
+    private fun assertInView(activity: Activity, text: String, on: String) {
+        val line = views(activity).filterIsInstance<TextView>().first { it.text.toString() == text }
+        val page = generateSequence(line.parent) { it.parent }.filterIsInstance<PageScrollView>().first()
+        val seen = Rect()
+        val part = Rect()
+        assertTrue("$on: \"$text\" is out of view", line.getGlobalVisibleRect(seen))
+        assertTrue(page.getGlobalVisibleRect(part))
+        assertEquals("$on: \"$text\" is cut off, $seen in $part", line.height, seen.height())
+        assertTrue("$on: $seen in $part", part.contains(seen))
+        assertTrue("$on: the keyboard is under the page", part.bottom < activity.window.decorView.height - 100)
+    }
+
+    /** How many times TalkBack was told that a line of text changed by itself (a live region), since the last call. */
+    private fun announced(): Int {
+        val events = shadowOf(app.getSystemService(AccessibilityManager::class.java)).sentAccessibilityEvents
+        val new = events.drop(eventsSeen)
+        eventsSeen = events.size
+        // Any other view's change is reported by the page around it, not by the view.
+        return new.count { it.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && it.className == TextView::class.java.name }
+    }
+
+    private var eventsSeen = 0
+
+    @Test
+    fun `each message comes into view above the keyboard, on a small phone too, and TalkBack reads it (#691)`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).setEnabled(true)
+        for (phone in listOf("w411dp-h891dp-420dpi", SMALL_PHONE)) {
+            RuntimeEnvironment.setQualifiers(phone)
+            MySounds.reset()
+            root.deleteRecursively()
+            savedPack("Desk")
+            open(SettingsPage.MY_SOUNDS) { activity ->
+                // After work, "Working..." was told first.
+                fun check(text: String, afterWork: Boolean = false) {
+                    idle()
+                    assertInView(activity, text, phone)
+                    assertEquals("$phone: \"$text\" is read out once", if (afterWork) 2 else 1, announced())
+                    // The next message is brought back into view from the top.
+                    views(activity).filterIsInstance<PageScrollView>().first().scrollTo(0, 0)
+                }
+                val quiet = OwnSoundSignals.noise(2.0, rms = 0.002f)
+                announced()
+                MySounds.recorded(Recording(Pcm(quiet, OwnSoundSignals.RATE), stopAt = quiet.size))
+                check(activity.getString(R.string.my_sounds_none_found), afterWork = true)
+                MySounds.recorded(null)
+                check(activity.getString(R.string.my_sounds_mic_failed))
+                MySounds.noMicrophone()
+                check(activity.getString(R.string.my_sounds_no_mic))
+                MySounds.importFile(activity, Uri.parse("content://test/broken"), decoder = { _, _, _ -> null })
+                check(activity.getString(R.string.my_sounds_file_failed), afterWork = true)
+                MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
+                check(activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4), afterWork = true)
+                val draft = checkNotNull(MySounds.draft)
+                MySounds.update(draft.withGroup(0, PieceGroup.SPACE).without(1).without(1).without(1))
+                MySounds.save(activity, "Pen")
+                check(activity.getString(R.string.my_sounds_need_letter))
+                MySounds.update(draft)
+                MySounds.save(activity, "Pen")
+                check(activity.getString(R.string.my_sounds_saved, "Pen"), afterWork = true)
+            }
+        }
+    }
+
+    @Test
+    fun `new sounds are shown from the top of the page, wherever it was scrolled (#691)`() {
+        RuntimeEnvironment.setQualifiers(SMALL_PHONE)
+        savedPack("Desk")
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            val page = views(activity).filterIsInstance<PageScrollView>().first()
+            page.scrollTo(0, 10_000)
+            assertTrue(page.scrollY > 0)
+            MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
+            idle()
+            assertInView(activity, activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4), "small phone")
+        }
+    }
+
+    @Test
+    fun `the time of a recording comes into view, and is not read out into it (#691)`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).setEnabled(true)
+        RuntimeEnvironment.setQualifiers(SMALL_PHONE)
+        microphone(OwnSoundSignals.noise(1.0, rms = 0.002f))
+        savedPack("Desk")
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            announced()
+            MySounds.record(activity)
+            waitFor("all of it recorded") { heard() }
+            idle()
+            MySounds.tickForTests(5)
+            idle()
+            assertInView(activity, activity.getString(R.string.my_sounds_recording, 5, RecordingCleanup.MAX_SECONDS), "small phone")
+            assertEquals("nothing said into the recording", 0, announced())
+        }
+    }
+
+    @Test
+    fun `a page drawn again with an old message stays where the user scrolled it (#691)`() {
+        RuntimeEnvironment.setQualifiers(SMALL_PHONE)
+        savedPack("Desk")
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.noMicrophone()
+            idle()
+            val page = views(activity).filterIsInstance<PageScrollView>().first()
+            assertTrue(page.scrollY > 0)
+            page.scrollTo(0, 0)
+            button(activity, R.string.my_sounds_use).performClick()
+            idle()
+            assertEquals(0, page.scrollY)
+        }
+    }
+
     @Test
     fun `deleting the pack in use takes the keys back to Follow the skin`() {
         val pack = savedPack("Desk")
@@ -253,5 +391,10 @@ class MySoundsSettingsTest {
             assertEquals(SoundChoice.FOLLOW_SKIN, SoundPrefs(app).choice)
             assertNull(KeySoundPlayer.get(app).mine)
         }
+    }
+
+    private companion object {
+        /** The smallest screen the settings show the keyboard on (a shorter one leaves it out), and a narrow one. */
+        const val SMALL_PHONE = "w320dp-h640dp-mdpi"
     }
 }

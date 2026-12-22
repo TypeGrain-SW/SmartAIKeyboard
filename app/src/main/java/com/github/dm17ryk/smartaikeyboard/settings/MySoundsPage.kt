@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.annotation.SuppressLint
+import android.graphics.Rect
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -52,6 +53,11 @@ private class MySoundsScreen(private val host: SettingsHost) {
     private val plays = mutableListOf<View>()
     /** The line with the seconds recorded, while [MySounds.recording]; null otherwise. */
     private var recordingLine: TextView? = null
+    /** What the page tells the user now (#691): the last message, or what was found; null for none. */
+    private var newsLine: TextView? = null
+    /** The [MySounds.news] shown last: what is newer is brought into view, once. */
+    private var newsShown = MySounds.news
+    private val showNews = Runnable { showNews() }
     /** When the finger last touched Stop (#665): the tap is heard from then on. */
     private var stopTouchedAt: Long? = null
     val root: LinearLayout = ctx.column().apply {
@@ -78,9 +84,31 @@ private class MySoundsScreen(private val host: SettingsHost) {
             return
         }
         recordingLine = null
+        newsLine = null
         root.removeAllViews()
         val draft = MySounds.draft
         if (draft != null) renderDraft(draft) else renderHome()
+        if (newsShown != MySounds.news) {
+            newsShown = MySounds.news
+            // Work that ends at once has its result to show by now: only that.
+            root.removeCallbacks(showNews)
+            root.post(showNews)
+        }
+    }
+
+    /**
+     * Brings the news into view (#691): the keyboard at the bottom of the page would hide it, and it looked as if
+     * nothing had happened. TalkBack reads it, but for the time of a recording: that would be recorded.
+     * At once, not sliding: a button is not to move under the finger. Posted, so that the page is laid out.
+     */
+    private fun showNews() {
+        val line = newsLine
+        // New sounds with their heading: from the top of the page to the line saying how many.
+        val top = if (MySounds.draft != null && !hasStatus) 0 else (line ?: recordingLine ?: return).top
+        val bottom = (line ?: recordingLine ?: root.getChildAt(0) ?: return).bottom
+        root.requestRectangleOnScreen(Rect(0, top, root.width, bottom + ctx.dp(8)), true)
+        // Made live only now: TalkBack is told as a line on the page becomes live, not as a live one is added.
+        line?.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
     // The saved packs, then a new one.
@@ -187,14 +215,14 @@ private class MySoundsScreen(private val host: SettingsHost) {
         val heading = if (d.editing != null) MySounds.name.ifBlank { ctx.getString(R.string.my_sounds_default_name) } else ctx.getString(R.string.my_sounds_new)
         root.addView(ctx.section(heading))
         if (d.noPause) {
-            root.addView(ctx.note(ctx.getString(R.string.my_sounds_no_pause)))
+            root.addView(ctx.note(ctx.getString(R.string.my_sounds_no_pause)).also { newsLine = it })
             root.addView(ctx.button(ctx.getString(R.string.my_sounds_even_cut)) {
                 MySounds.update(d.cutEvenly())
                 render()
             })
         } else if (d.editing == null) {
             val n = d.pieces.size
-            root.addView(ctx.statusLine(ctx.resources.getQuantityString(R.plurals.my_sounds_found, n, n)))
+            root.addView(ctx.statusLine(ctx.resources.getQuantityString(R.plurals.my_sounds_found, n, n)).also { newsLine = it })
         }
         d.audio?.let { audio ->
             val ink = TextView(ctx).currentTextColor
@@ -301,6 +329,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
         filters = arrayOf(android.text.InputFilter.LengthFilter(SoundPack.MAX_NAME))
     }
 
+    private val hasStatus: Boolean get() = MySounds.working || MySounds.message != 0
+
     /** What is going on, or the last message. */
     private fun addStatus() {
         val text = when {
@@ -308,7 +338,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
             MySounds.message != 0 -> ctx.getString(MySounds.message, MySounds.messageArg)
             else -> return
         }
-        root.addView(ctx.statusLine(text))
+        root.addView(ctx.statusLine(text).also { newsLine = it })
     }
 
     private fun cardParams() = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) }

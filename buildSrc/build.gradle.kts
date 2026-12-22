@@ -15,7 +15,11 @@ val engine = "com/github/dm17ryk/smartaikeyboard/engine"
 // A copy, not a source folder of its own: a folder shared by two modules confuses the IDE.
 val sharedEngineSources by tasks.registering(Sync::class) {
     from(rootDir.resolve("../app/src/main/java")) {
-        include("$engine/Lexicon.kt", "$engine/WordIndex.kt", "$engine/LexiconFile.kt", "$engine/Misspellings.kt")
+        include(
+            "$engine/Lexicon.kt", "$engine/WordIndex.kt", "$engine/LexiconFile.kt", "$engine/Misspellings.kt",
+            // The word pairs and their endings (#644 stage 2).
+            "$engine/BigramModel.kt", "$engine/Endings.kt", "$engine/LongIntMap.kt", "$engine/CompiledPairs.kt",
+        )
     }
     into(layout.buildDirectory.dir("shared-engine"))
 }

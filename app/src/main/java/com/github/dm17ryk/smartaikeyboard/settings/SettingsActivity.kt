@@ -212,7 +212,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     /**
-     * A sound file for the user's own key sounds (#542): ACTION_OPEN_DOCUMENT, no storage permission; it is
+     * A sound or video file (#701) for the user's own key sounds (#542): ACTION_OPEN_DOCUMENT, no storage permission; it is
      * read, cleaned and cut off the main thread ([MySounds.importFile]).
      */
     private val soundFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -220,7 +220,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     override fun pickSoundFile() {
-        soundFilePicker.launch(arrayOf("audio/*"))
+        soundFilePicker.launch(arrayOf("audio/*", "video/*"))
     }
 
     /** The microphone (#542): asked for only when the user taps Record on My sounds. */

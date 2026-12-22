@@ -36,6 +36,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.TypeCapPainter
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -123,14 +124,14 @@ class KeycapDrawable(
     /** Whether a letter with a tail sits a little higher on this face, its tail off the edge (#598). */
     val liftsTails: Boolean get() = skinCap?.liftsTails == true
 
-    /**
-     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
-     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
-     */
     /** The label's box last reported ([setLegendInk]), a copy; null when the face does not follow the label. */
     @VisibleForTesting
     internal fun legendInk(): RectF? = skinCap?.legendInk?.let { RectF(it) }
 
+    /**
+     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
+     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
+     */
     fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
         val skin = skinCap ?: return
         val ink = skin.reportedInk
@@ -185,6 +186,10 @@ class KeycapDrawable(
 
     /** A skin's glints on a rimmed key's face (#494). */
     private val roundGlint: GlintPainter? = look?.takeIf { shape.rimmed }?.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+
+    /** A skin's typewriter cap (#522), drawn on a rimmed key in place of its own rim and wall. */
+    private val typeCap: TypeCapPainter? = look?.takeIf { shape.rimmed && !morph }?.cap<CapEffect.TypeCap>()
+        ?.let { TypeCapPainter(it, palette, density, look?.seed ?: 0) }
 
     /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
     @VisibleForTesting
@@ -302,7 +307,7 @@ class KeycapDrawable(
     private val shading = FaceShading(shape, palette, density)
     private val ramps = FaceRamps()
     /** Fills or strokes the face as it is now: the rounded rectangle or a skin's outline. */
-    private val facePart = FacePart { c, p -> part(c, CapOutline.FACE, face, radius(face), p) }
+    private val facePart = FacePart { c, p -> part(c, CapOutline.FACE, face, typeCap?.faceRadius ?: radius(face), p) }
     private val rect = RectF()
     private val face = RectF()
     private val body = RectF()
@@ -571,7 +576,7 @@ class KeycapDrawable(
         } else if (keepToCurve) {
             // Rounded corners: keep to the rectangle whose corners touch the curve (the point at 45 degrees),
             // so a corner hint stays on the key. On a pill or round key the rectangle's own corner is outside it.
-            val r = if (shape.rimmed) face.height() / 2f * roundness() else radius(face)
+            val r = typeCap?.faceRadius ?: if (shape.rimmed) face.height() / 2f * roundness() else radius(face)
             val k = r * (1f - SQRT_HALF)
             out.inset(k, k)
         }
@@ -604,6 +609,7 @@ class KeycapDrawable(
     /** Lays out [cap] (the outside of the rim), [face] (the top inside the rim) and [foot] for the current press. */
     private fun typewriterGeometry() {
         val b = bounds
+        typeCap?.let { foot = it.layout(b, press, cap, face); return }
         val m = TYPE_MARGIN_DP * density
         val width = b.width() - 2 * m
         val wall = rimWall
@@ -625,6 +631,7 @@ class KeycapDrawable(
      */
     private fun drawTypewriter(canvas: Canvas) {
         typewriterGeometry()
+        typeCap?.let { drawTypeCap(canvas, it); return }
         val painter = rimPainter ?: return
         val p = press.coerceIn(0f, 1f)
         // The glow keeps to the key's size; only the metal takes the corner setting (#434).
@@ -655,6 +662,21 @@ class KeycapDrawable(
         lip.strokeWidth = density
         lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
         canvas.drawRoundRect(face, fr, fr, lip)
+        drawLight(canvas, fr)
+        drawLed(canvas)
+    }
+
+    /**
+     * A skin's typewriter cap (#522): the key light on the plate round it, the cap [painter] lays out and paints
+     * (shadow, stem, ring and top), then what every face carries.
+     */
+    private fun drawTypeCap(canvas: Canvas, painter: TypeCapPainter) {
+        drawHalo(canvas, cap.height() / 2f)
+        painter.draw(canvas, cap, face, foot, press.coerceIn(0f, 1f))
+        val fr = painter.faceRadius
+        decor?.draw(canvas, face, fr)
+        roundGlint?.draw(canvas, face)
+        drawReflections(canvas, fr)
         drawLight(canvas, fr)
         drawLed(canvas)
     }
@@ -1120,7 +1142,7 @@ class KeycapDrawable(
         try {
             val out = RectF()
             restingFace(out, keepToCurve = false)
-            return RoundFace(out.width() / 2f, out.height() / 2f, radius(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
+            return RoundFace(out.width() / 2f, out.height() / 2f, faceCorner(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
         } finally {
             b.set(saved)
         }
@@ -1179,8 +1201,11 @@ class KeycapDrawable(
         val b = bounds
         if (!shape.rimmed || morph || b.isEmpty) return null
         typewriterGeometry()
-        return RoundFace(face.width() / 2f, face.height() / 2f, radius(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
+        return RoundFace(face.width() / 2f, face.height() / 2f, faceCorner(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
     }
+
+    /** The corner radius of a rimmed key's [face] as drawn: a steampunk cap's own (#522, a plate's is not half its height), or the shape's. */
+    private fun faceCorner(face: RectF): Float = typeCap?.faceRadius ?: radius(face)
 
     /**
      * A rimmed key at rest as it is drawn: the corner radius of its cap and the height of its metal wall

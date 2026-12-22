@@ -148,7 +148,7 @@ class MappedLexiconTest {
         assertEquals(LexiconFile.HEADER_SIZE, b.getInt(8))
         assertEquals(bytes.size, b.getInt(12))
         for (k in LexiconFile.Section.entries.indices) {
-            assertEquals("section $k", 0, b.getInt(72 + 8 * k) % LexiconFile.ALIGN)
+            assertEquals("section $k", 0, b.getInt(LexiconFile.TABLE_AT + 8 * k) % LexiconFile.ALIGN)
         }
     }
 
@@ -165,7 +165,7 @@ class MappedLexiconTest {
         assertTrue(broken("old version") { it.putInt(4, 0) }.contains("format version 0"))
         assertTrue(broken("a flipped bit") { it.put(good.size - 3, (good[good.size - 3].toInt() xor 4).toByte()) }.contains("damaged"))
         assertTrue(broken("word count") { it.putInt(20, 1_000_000) }.contains("slot bits"))
-        assertTrue(broken("section offset") { it.putInt(72 + 8, good.size) }.contains("section WORD_CHARS"))
+        assertTrue(broken("section offset") { it.putInt(LexiconFile.TABLE_AT + 8, good.size) }.contains("section WORD_CHARS"))
         assertTrue(broken("negative count") { it.putInt(28, -1) }.contains("count"))
         val cut = failure("cut off") { LexiconFile.open(ByteBuffer.wrap(good.copyOf(good.size - 8)), EXCLUDE) }
         assertTrue(cut, cut.contains("cut off"))
@@ -198,7 +198,7 @@ class MappedLexiconTest {
     fun `a trie link that does not move forward ends the walk`() {
         val bytes = smallFile()
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        fun section(s: LexiconFile.Section) = b.getInt(LexiconFile.TABLE_AT + 8 * s.ordinal)
         val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
         val c = read.firstChild(Lexicon.ROOT) // "cat", "cats" and "the": 'c' first
         assertEquals('c', read.nodeChar(c))
@@ -216,7 +216,7 @@ class MappedLexiconTest {
     fun `a word id out of the list reads as no word`() {
         val bytes = smallFile()
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        fun section(s: LexiconFile.Section) = b.getInt(LexiconFile.TABLE_AT + 8 * s.ordinal)
         val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
         val cat = read.nodeFor("cat")!!
         assertEquals("cat", read.word(read.wordAt(cat)))
@@ -233,7 +233,7 @@ class MappedLexiconTest {
     fun `damaged word offsets read as no word`() {
         val bytes = smallFile()
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val starts = b.getInt(72 + 8 * LexiconFile.Section.WORD_STARTS.ordinal)
+        val starts = b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.WORD_STARTS.ordinal)
         b.putInt(starts + 4 * 1, 1_000_000) // where "cat" starts and "the" ends: past the letters
         val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
         assertEquals("", damaged.word(0))
@@ -260,7 +260,7 @@ class MappedLexiconTest {
         val bytes = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
         assertEquals(exclude, LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), exclude).leftOut)
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val starts = b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal)
+        val starts = b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal)
         // "alot", "teh", "wrod": offsets 0, 4, 7, 11. The middle ones are not checked by the counts.
         b.putInt(starts + 4 * 1, 1_000_000)
         val past = failure("past the letters") { LexiconFile.open(ByteBuffer.wrap(bytes), exclude, checkBody = false) }
@@ -330,7 +330,8 @@ class MappedLexiconTest {
         return Languages.buildCorrector(
             TestData.source(lang).rules, lexicon, TestData.letterRows(lang), TestData.shiftKey(lang),
             charModel = Languages.charModel(lexicon, misspellings),
-            bigrams = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) },
+            // The mapped list's own pairs (#644 stage 2), the text's for the text-built list.
+            bigrams = Languages.bigrams(TestData.source(lang), lexicon),
             abbreviations = TestData.abbreviations(lang),
             misspellings = misspellings,
             properNouns = TestData.properNouns(lang),
