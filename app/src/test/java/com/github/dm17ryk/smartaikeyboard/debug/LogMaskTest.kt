@@ -111,6 +111,38 @@ class LogMaskTest {
         assertEquals("the next word is typed as before", "h", key("h").getString("k"))
     }
 
+    private fun keyLine(k: String, t: Long = 1766400000123L) =
+        """{"t":$t,"e":"key","k":"$k","mode":"ALPHA","dx":0.5,"dy":-1.25,"hold":80,"row":"top"}"""
+
+    @Test
+    fun `a sixteen digit number typed key by key is not in the keys`() {
+        val mask = LogMask()
+        val typed = "4111111111111111"
+        val written = typed.map { JSONObject(mask.maskLine(keyLine(it.toString()))) }
+        assertEquals(List(16) { "*" }, written.map { it.getString("k") })
+        assertEquals(List(16) { "digit" }, written.map { it.getString("kc") })
+        assertEquals("what the analysis needs stays", 0.5, written[7].getDouble("dx"), 0.0)
+        assertEquals(80, written[7].getInt("hold"))
+        assertEquals("top", written[7].getString("row"))
+        assertEquals(1766400000123L, written[7].getLong("t"))
+        assertEquals("a letter before or after is as it was", "a", JSONObject(mask.maskLine(keyLine("a"))).getString("k"))
+    }
+
+    @Test
+    fun `name@site typed key by key keeps the part before the at sign and hides the rest`() {
+        val mask = LogMask()
+        val written = "name@site".map { JSONObject(mask.maskLine(keyLine(it.toString()))).getString("k") }
+        // The part before the @ is already written when the @ comes: the limit that the policy states.
+        assertEquals(listOf("n", "a", "m", "e", "@", "*", "*", "*", "*"), written)
+    }
+
+    @Test
+    fun `a digit key is hidden outside an address and does not end or start one`() {
+        val mask = LogMask()
+        assertEquals("*", JSONObject(mask.maskLine(keyLine("7"))).getString("k"))
+        assertEquals("a letter after a digit is not in an address", "x", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+    }
+
     @Test
     fun `a text event ends an address, so the next field starts clean`() {
         val mask = LogMask()

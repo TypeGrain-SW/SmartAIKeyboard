@@ -25,7 +25,7 @@ class LogMask {
     fun maskLine(line: String): String {
         if (line.contains(TEXT_EVENT)) inAddress = false // a field closed: no address goes on in the next one
         // A key is looked at only while an address is going on or when it is the `@`: most key presses cost a scan.
-        val typesKey = line.contains(KEY_EVENT) && (inAddress || line.contains(AT_KEY))
+        val typesKey = line.contains(KEY_EVENT) && (inAddress || line.contains(AT_KEY) || isDigitKey(line))
         if (!typesKey && !mayHold(line)) return line
         val json = try {
             JSONObject(line)
@@ -51,10 +51,13 @@ class LogMask {
     }
 
     /**
-     * The letters and digits typed after an `@` key are the address's domain, which the `key` events
-     * would spell one by one: they become [HIDDEN_KEY] with their class beside it, as for the Never suggest
-     * words (#45), until a key that cannot be in an address. The part before the `@` was already logged
-     * when the `@` came, so it stays, and so do the `@`, the dots, the offsets and the times.
+     * What the `key` events would spell one key at a time, which the text events no longer hold. Every
+     * digit key becomes [HIDDEN_KEY] with its class beside it, as for the Never suggest words (#45), so a
+     * phone or card number typed by hand is not in the log; the typing analysis only needs a digit's
+     * class (a digit ends a word), not which digit it was. The letters typed after an `@` key are the
+     * address's domain and become the same, until a key that cannot be in an address. The part before the
+     * `@` was already logged when the `@` came, so it stays, and so do the `@`, the dots, the offsets
+     * and the times.
      */
     private fun keyAfterAt(event: JSONObject): Boolean {
         val k = event.optString(KEY, "")
@@ -62,16 +65,15 @@ class LogMask {
             inAddress = true
             return false
         }
-        if (!inAddress) return false
         val single = k.length == 1 || (k.length == 2 && k[0].isHighSurrogate())
         val letter = single && k.any(Char::isLetter)
         val digit = single && k.any(Char::isDigit)
-        if (letter || digit) {
+        if (digit || (inAddress && letter)) {
             event.put(KEY, HIDDEN_KEY)
             event.put(DumpScrubber.KEY_CLASS_FIELD, if (letter) "letter" else "digit")
             return true
         }
-        if (k != "." && k != "-" && k != "_") inAddress = false
+        if (inAddress && k != "." && k != "-" && k != "_") inAddress = false
         return false
     }
 
@@ -109,6 +111,7 @@ class LogMask {
         private const val TEXT_EVENT = "\"e\":\"text\""
         private const val KEY_EVENT = "\"e\":\"key\""
         private const val AT_KEY = "\"k\":\"@\""
+        private const val KEY_FIELD = "\"k\":\""
         private const val KEY = "k"
         private const val HIDDEN_KEY = "*"
         private const val MASK = '*'
@@ -126,6 +129,15 @@ class LogMask {
         private val NUMBER = Regex("(?<![\\p{L}\\p{N}])\\+?[\\d(][\\d ()\\-]*\\d")
 
         private val ISO_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+        /** Whether the key event [line] is a press of one digit key: `"k":"5"`, checked without parsing the line. */
+        private fun isDigitKey(line: String): Boolean {
+            val at = line.indexOf(KEY_FIELD)
+            if (at < 0) return false
+            val from = at + KEY_FIELD.length
+            val end = line.indexOf('"', from)
+            return end > from && end - from <= 2 && line.substring(from, end).let { it.codePointCount(0, it.length) == 1 && Character.isDigit(it.codePointAt(0)) }
+        }
 
         /** [text] with every address, phone number and long digit run as stars of the same length. */
         fun maskText(text: String): String {
