@@ -80,6 +80,7 @@
     <string name="dict_forget_title">Forget everything learned?</string>
     <string name="dict_forget_message">Your saved words and everything learned from your typing will be deleted from this phone. This cannot be undone.</string>
     <string name="dict_forget_yes">Forget</string>
+    <string name="dict_forget_failed">Not everything could be deleted. Try again.</string>
 
     <!-- Learned words page (#604) -->
     <string name="learned_intro">The words the keyboard learned from you, and where each came from. Tap a word to delete, edit or keep it. A kept word is never taken out by a clean-up.</string>
@@ -98,6 +99,9 @@
     <string name="learned_edit">Edit</string>
     <string name="learned_delete">Delete</string>
     <string name="learned_deleted">Deleted. You can restore it under Removed.</string>
+    <string name="learned_deleted_pending">Deleted. The rest is cleaned up in the background.</string>
+    <string name="learned_delete_failed">Could not delete the word: the phone\'s storage did not take the change. It is still in your words.</string>
+    <string name="learned_loading">Loading your words…</string>
     <string name="learned_edit_title">Edit word</string>
     <string name="learned_save">Save</string>
     <string name="learned_change_failed">Could not change the word.</string>
