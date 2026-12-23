@@ -24,8 +24,8 @@ import java.io.IOException
  * log and never the word. A line of a newer version (written by a newer build, then an older one was
  * installed) is kept as it is, for the build that knows it.
  *
- * The list is kept in memory too: a deletion the file could not take (a full disk) is still made, and
- * still held back in this run until the store holds it; only a kill then loses it.
+ * The list is kept in memory too: a deletion the file could not take (a full disk) is still made; only
+ * a kill before the store makes it loses it.
  */
 internal class PendingDeletions(private val file: File) {
     enum class Action(val code: String, val hasWord: Boolean) {
@@ -80,8 +80,8 @@ internal class PendingDeletions(private val file: File) {
     /**
      * The store holds [d]: it leaves the list, and the file goes once the list is empty. When the file
      * cannot be written, [d] stays in the list here too, as it stays in the file: memory never differs
-     * from the file, so this run makes it again (and tries the write again) before saving over it,
-     * instead of the next start replaying it over a word added again since.
+     * from the file. The store knows it made [d] (by its id), so neither this run nor the next makes it
+     * again over a word added since; the next use tries the write again.
      */
     @Synchronized
     fun done(d: Deletion): Boolean {
@@ -150,8 +150,9 @@ internal class PendingDeletions(private val file: File) {
 
     private fun writeFile(list: List<Deletion>): Boolean {
         if (list.isEmpty() && foreign.isEmpty()) {
-            newFile.delete()
-            return (file.delete() || !file.exists()) && !newFile.exists()
+            // A false leaves the file as it was: memory keeps the list as the file has it.
+            if (!newFile.delete() && newFile.exists()) return false
+            return file.delete() || !file.exists()
         }
         return try {
             file.parentFile?.mkdirs()

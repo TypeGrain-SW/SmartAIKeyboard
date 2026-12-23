@@ -443,22 +443,126 @@ class PersonalStoreSaveTest {
     }
 
     @Test
-    fun `a pending line stays while its checkpoint is owed, and a word added again is not deleted again`() {
+    fun `a deletion is on disk at its commit, so its line ends while the checkpoint is owed`() {
         val words = words()
         val model = model()
         val store = saved(words, model)
         words.forget("кот", 50L)
         model.forgetWord("кот")
         store.busyCheckpoints = 3
+        ShadowLog.clear()
         assertTrue(store.deleteWord("ru", "кот", words, model))
-        assertTrue("owed: the line stays", pendingFile.readText().contains("кот"))
+        val logged = ShadowLog.getLogs().joinToString("\n") { it.msg }
+        assertTrue(logged, logged.contains("checkpoint owed (1 in a row)"))
+        assertFalse("the line ended all the same", pendingFile.exists())
         words.add("кот", WordSource.HAND, 60L)
-        assertTrue(store.save("ru", words, model)) // the checkpoint is made; the line ends; "кот" is saved
         assertTrue(store.save("ru", words, model))
-        assertFalse(pendingFile.exists())
+        store.close()
+        assertEquals(60L, store().load("ru")!!.words.get("кот")!!.added)
+    }
+
+    @Test
+    fun `a line kept by its note never deletes the word added again, nor lets the text file bring it back`() {
+        val modelText = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("old model") }
+        File(notesFile, "x").apply { parentFile!!.mkdirs(); writeText("") } // the notes cannot be written
+        var store = textStore()
+        val words = words()
+        val model = PersonalModel("ru")
+        assertTrue(store.replaceWords("ru", words))
+        words.forget("кот", 50L)
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertTrue("kept by its note", pendingFile.readText().contains("кот"))
+        words.add("кот", WordSource.HAND, 60L)
+        assertTrue(store.save("ru", words, model))
+        assertEquals("a second load in the run", 60L, store.load("ru")!!.words.get("кот")!!.added)
+        store.close()
+
+        store = textStore()
+        val live = store.load("ru")!!
+        assertEquals("after a restart", 60L, live.words.get("кот")!!.added)
+        assertEquals(60L, store.loadWords("ru")!!.get("кот")!!.added)
+        assertTrue("the line stays for the text file", pendingFile.readText().contains("кот"))
+        assertTrue(store.moveModelIn("ru", modelText, model())) // the file is older than the deletion
+        assertEquals("its old copy stays out", 0.0, store.loadModel("ru")!!.wordCount("кот"), 0.0)
+        assertTrue(store.save("ru", live.words, live.model))
+        assertFalse("no text file left: the line ends", pendingFile.exists())
+        assertEquals(60L, store.loadWords("ru")!!.get("кот")!!.added)
+        store.close()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            assertEquals("the store forgot the id with the line", 0, count(it, "SELECT COUNT(*) FROM made_deletion"))
+        }
+    }
+
+    @Test
+    fun `a line kept by a list that cannot be written never deletes the word added again`() {
+        val words = words()
+        val model = model()
+        var store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue(store.deleteWord("ru", "кот", words, model)) // on the list, not made
+        // The list cannot be replaced from now on: a folder (not empty) takes the name of the next one.
+        val blocker = File(pendingFile.path + ".new").apply { mkdirs() }
+        blocker.resolve("x").writeText("")
+        assertTrue("made; its line stays and saves go on", store.save("ru", words, model))
+        assertTrue(pendingFile.readText().contains("кот"))
+        assertFalse("кот" in store.loadWords("ru")!!)
+        words.add("кот", WordSource.HAND, 60L)
+        assertTrue(store.save("ru", words, model))
+        assertEquals("a second load in the run", 60L, store.load("ru")!!.words.get("кот")!!.added)
+        store.close()
+
+        store = store()
+        assertEquals("after a restart", 60L, store.load("ru")!!.words.get("кот")!!.added)
+        assertTrue(pendingFile.readText().contains("кот"))
+        blocker.deleteRecursively()
+        assertEquals(60L, store.load("ru")!!.words.get("кот")!!.added)
+        assertFalse("the line ended", pendingFile.exists())
         assertEquals(60L, store.loadWords("ru")!!.get("кот")!!.added)
     }
 
+    @Test
+    fun `a line a kill left alone is made at the next start and noted for the text files`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+        var store = textStore()
+        assertTrue(store.replaceWords("ru", words()))
+        store.close()
+        // The line is written first; the run was killed right after it.
+        val line = PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот", PendingDeletions.newId())
+        assertTrue(PendingDeletions(pendingFile).add(line))
+
+        store = textStore()
+        val loaded = store.load("ru")!!
+        assertFalse("кот" in loaded.words)
+        assertTrue(loaded.words.isRemoved("кот"))
+        assertFalse("кот" in store.loadWords("ru")!!)
+        assertFalse(pendingFile.exists())
+        assertTrue("noted for the text file", notesFile.readText().contains("кот"))
+        assertTrue(store.moveWordsIn("ru", wordsText, words()))
+        assertFalse("кот" in store.loadWords("ru")!!)
+        assertFalse(notesFile.exists())
+    }
+
+    @Test
+    fun `the notes follow the order of the pending list, also when one is written late`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+        File(notesFile, "x").apply { parentFile!!.mkdirs(); writeText("") } // the notes cannot be written
+        var store = textStore()
+        assertTrue(store.clearRemoved("ru"))
+        assertTrue("kept by its note", pendingFile.exists())
+        store.close()
+        notesFile.deleteRecursively() // the notes can be written again
+
+        store = textStore()
+        assertTrue(store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+        assertFalse(pendingFile.exists())
+        assertTrue(store.moveWordsIn("ru", wordsText, words()))
+        val stored = store.loadWords("ru")!!
+        assertFalse("кот" in stored)
+        assertTrue("the deletion after the clear stays on the Removed list", stored.isRemoved("кот"))
+        assertFalse("the clear came first", stored.isRemoved("ёлка"))
+    }
     @Test
     fun `a text file that is never moved holds back neither the deletion nor the saves`() {
         val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("cannot be read") }

@@ -59,13 +59,17 @@ internal object StoreRows {
         // Which text files were moved in ([PersonalStore.WORDS], [PersonalStore.MODEL]), with how many rows.
         "CREATE TABLE migration(lang TEXT NOT NULL, file TEXT NOT NULL, rows INTEGER NOT NULL, " +
             "done_at INTEGER NOT NULL, PRIMARY KEY(lang, file)) WITHOUT ROWID",
+        // The pending deletions ([PendingDeletions]) the store made, by their random id (never a word):
+        // written in the deletion's own transaction, so the store knows what it did; dropped when the
+        // line is taken off the list.
+        "CREATE TABLE made_deletion(id TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID",
     )
 
     /** Every table that holds data of a language: [PersonalStore.deleteLanguage] empties them. */
     val DATA_TABLES = listOf("learned_word", "removed_word", "personal_count", "touch", "personal_value", "learned_capital")
 
     /** Every table. */
-    val TABLES = DATA_TABLES + "migration"
+    val TABLES = DATA_TABLES + "migration" + "made_deletion"
 
     private const val BOLDNESS = "boldness"
 
@@ -128,7 +132,24 @@ internal object StoreRows {
     fun isMoved(db: SQLiteDatabase, lang: String, file: String): Boolean =
         db.rawQuery("SELECT 1 FROM migration WHERE lang = ? AND file = ?", arrayOf(lang, file)).use { it.moveToFirst() }
 
+    /** Whether the store made the pending deletion [id] ([markMade]). */
+    fun isMade(db: SQLiteDatabase, id: String): Boolean =
+        db.rawQuery("SELECT 1 FROM made_deletion WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+
     // ------------------------------------------------------------ writing
+
+    /** Notes the pending deletion [id] made, inside its transaction. */
+    fun markMade(db: SQLiteDatabase, id: String) {
+        db.compileStatement("INSERT OR IGNORE INTO made_deletion(id) VALUES (?)").use {
+            it.bindString(1, id)
+            it.executeInsert()
+        }
+    }
+
+    /** Drops the note of the pending deletion [id]: its line is off the list. */
+    fun forgetMade(db: SQLiteDatabase, id: String) {
+        db.delete("made_deletion", "id = ?", arrayOf(id))
+    }
 
     /**
      * Puts [words] in place of the learned and removed words of [lang], writing only what changed.
