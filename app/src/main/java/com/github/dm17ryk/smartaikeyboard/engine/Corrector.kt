@@ -183,6 +183,19 @@ class Corrector(
          */
         val autoMaxCost: Double = 3.0,
         /**
+         * The most a word may cost to count as a near reading when the best word is too far to be
+         * applied ([autoMaxCost], #724): 1.2 stands for one near slip without touch data (one key
+         * next to the intended one costs about 1.0; a touch near the key's edge makes it cheaper,
+         * 0.1 to 0.5 on the phone). "Коччит" -> "косит" costs 1.9 and stays outside.
+         */
+        val nearBehindCost: Double = 1.2,
+        /**
+         * Score lead over the typed word that such a near word needs ([nearBehindCost]) to be judged
+         * in place of the far word that is too costly to replace the typed word: "печкой" for
+         * "печеой" leads by 9.9, "печки" for "печкт" by 7.7.
+         */
+        val nearBehindLead: Double = 5.0,
+        /**
          * Typed letters up to which [autoMaxCost] holds as it is. Each further letter raises it by
          * [autoMaxCostPerLetter], but only for a correction that leads every other reading by
          * [longWordLead]: three slips leave a short word many words it could be, and a long one
@@ -2301,9 +2314,17 @@ class Corrector(
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
+    /** For tests: the pick of [pickAutoCorrection] for a ranked list, as (text, kept tag). */
+    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): Pair<String?, String?> {
+        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore)
+        return p.text to p.kept?.tag
+    }
+
     /**
      * [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final.
      * [farRivals]: completions outside [pool] that a word several slips away must still lead (#648).
+     * [retried]: [pool] is already the one left once the words too costly to go in were dropped
+     * (#724); it is judged as it is, and the costly top word does not drop words a second time.
      */
     private fun pickFrom(
         typed: String,
@@ -2315,6 +2336,7 @@ class Corrector(
         noRival: Set<String>,
         completionPrefixes: Set<String>,
         farRivals: List<Suggestion> = emptyList(),
+        retried: Boolean = false,
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
@@ -2329,7 +2351,19 @@ class Corrector(
         // The lead counts every other reading, a lost-letter one included.
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
-        if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) return Pick(null, Kept.COST)
+        if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) {
+            // A top word too costly to go in must not hide a near one behind it (#724): when a word
+            // one near slip away leads the typed word clearly, the pool is judged again without the
+            // words that cost too much, by the usual rules (lead, margin: two near words stay a
+            // close call). Otherwise the costly word stays the top and the typed word is kept.
+            val nearBehind = !retried && pool.any {
+                it !== top && it.kind != Kind.SPLIT && it.cost <= config.nearBehindCost &&
+                    it.score - typedScore >= config.nearBehindLead
+            }
+            val affordable = if (nearBehind) pool.filter { it.cost <= maxCost && it.cost <= config.autoMaxCost } else emptyList()
+            if (affordable.isEmpty()) return Pick(null, Kept.COST)
+            return pickFrom(typed, affordable, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, retried = true)
+        }
         val scriptNext = if (top.text in noRival) next else pool.firstOrNull {
             it !== top && spellingKey(it.text) != topKey && it.text !in noRival
         }
