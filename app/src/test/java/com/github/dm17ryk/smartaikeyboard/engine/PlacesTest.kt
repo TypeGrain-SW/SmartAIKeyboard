@@ -66,20 +66,21 @@ class PlacesTest {
     }
 
     /**
-     * A place that is an ordinary noun as well ("курган", "атлас", "рубикон", "чад") stays small inside a
-     * sentence; one with capitals enough in the corpus gets its capital, as its table row says (#752 review).
+     * A place that is an ordinary noun as well: a well-known one gets its capital ("на волге", "к берлину",
+     * "из ханоя"), unless the noun is in use too ("на кургане", "в панаме"); a less known one gets it only
+     * by its own capitals in the corpus ("через рубикон") (#752 review).
      */
     @Test
-    fun `a place that is an ordinary noun as well gets its capital only by the evidence`() {
-        for ((before, typed) in listOf("на" to "кургане", "с" to "атласом", "через" to "рубикон", "с" to "бутаном")) {
+    fun `a well-known place that is an ordinary noun as well gets its capital, a noun in use does not`() {
+        for ((before, typed, want) in listOf(
+            Triple("на", "волге", "Волге"), Triple("в", "калуге", "Калуге"), Triple("в", "дамаске", "Дамаске"),
+            Triple("к", "берлину", "Берлину"), Triple("из", "ханоя", "Ханоя"),
+        )) {
+            assertEquals("$before $typed", want, ru.correct(typed, before).autoCorrection)
+        }
+        for ((before, typed) in listOf("на" to "кургане", "с" to "атласом", "через" to "рубикон", "в" to "панаме")) {
             assertEquals(typed, true, names.lookup(typed)?.ambiguous)
             assertNull("$before $typed", ru.correct(typed, before).autoCorrection)
-        }
-        val rows = tableRows().associateBy { it[0].lowercase() }
-        for (typed in listOf("дамаске", "панаме", "катара", "чада")) {
-            val row = rows.getValue(typed)
-            val want = if (row[5] == "sure") row[0] else null
-            assertEquals("в $typed (${row[6]})", want, ru.correct(typed, "в").autoCorrection)
         }
     }
 

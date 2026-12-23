@@ -662,10 +662,22 @@ PLACE_SURE = {
                  'the prior to go on',
     },
 }
-# Forms of places checked by hand that are ordinary words all the same: only offered.
+# Well-known places (WELL_KNOWN_POP, WELL_KNOWN_LINKS) that are an ordinary noun in use as well, checked
+# by hand (#752 review), by their nominative, with the word's meaning: sure only by their forms' own
+# capitals, as the other places that are ordinary nouns. "surname": OpenCorpora reads the town as a
+# surname, whose forms are not the town's ("Гириной").
 PLACE_OFFER = {
-    'ru': set(),
+    'ru': {
+        'амур': 'Cupid', 'атлас': 'maps', 'бурса': 'seminary', 'бутан': 'gas', 'галлия': 'metal',
+        'гирин': 'surname', 'гурия': 'houri', 'инн': 'tax-number', 'йоркшир': 'dog', 'кали': 'potash',
+        'кришна': 'god', 'курган': 'mound', 'одра': 'deathbed', 'остин': 'surname', 'панама': 'hat',
+        'телин': 'surname', 'уайт': 'surname', 'фес': 'hat', 'чад': 'fumes', 'шумер': 'people',
+        'щербинка': 'chip',
+    },
 }
+# A well-known place whose forms the corpus writes in lower case this many times as often as with a
+# capital, and at least NAME_MIN_USE times, is no surer than the ordinary noun it is too.
+PLACE_LOWER_CLEAR = 2
 # Labels of the snapshot checked by hand that are no place to put in: left out.
 PLACE_DENY = {
     'ru': set(),
@@ -1206,7 +1218,8 @@ HUSHING_VELAR = 'гкхжшчщ'
 # its nominative ending and the endings of the other cases, by gender.
 ADJECTIVE_PLACE = re.compile(r'(ский|цкий|ской|цкой|ный|ной|(ск|цк|н|ов|ев)(ая|ое))$')
 # A place named by an everyday adjective ("Лозовая", "Мирный", "Видное"): every form of it is the
-# adjective's too, so only offered; not one in -ский or -цкий, made from a name ("Кропивницкий").
+# adjective's too, so only offered; not one in -ский or -цкий, made from a name ("Кропивницкий"), nor one
+# that declines as a noun ("Ханой", "Ханоя").
 EVERYDAY_ADJECTIVE_PLACE = re.compile(r'(ов|ев|н)(ая|ое|ый|ой|ий)$')
 
 
@@ -1391,7 +1404,7 @@ def ordinary_reading(lang, key, rank, capital, lower, morph, name_words, counts,
     """
     What makes [key], a form of a first name or a place whose forms are [name_words], an ordinary word
     too (see the docstring), as (kind, text): ("offer", ...) for the hand list [offer] (its name and
-    {lang: words}: GIVEN_OFFER, PLACE_OFFER), Tatoeba's lower case or a rule above that only offers it;
+    {lang: words}: GIVEN_OFFER, none for places), Tatoeba's lower case or a rule above that only offers it;
     ("reading", ...) for OpenCorpora's readings of it as a word, not a gerund ("юля" of "юлить" is none),
     whose lemma has another form among the counted words [counts] ("паши" of "пахать"); ("unused", ...)
     when none has ("иры" of "ир"); ("", "") for nothing.
@@ -1699,9 +1712,10 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     adjective's too ("омском" of "омский", "слуцком" by its ending) is only offered, however seldom the
     adjective is counted; one the app takes for a misspelling ([misspelt]: "ухты" of "ух ты") is left out.
     A place that is an ordinary word as well ("курган", "чад") is sure only by its form's own capitals (#752
-    review). A place none of whose forms is counted and that is not well known (WELL_KNOWN_POP,
-    WELL_KNOWN_LINKS) gives way to any slip of SLIP_UNCOUNTED or more; when a place's nominative is left
-    out, so are its other forms.
+    review), unless it is well known and the word a noun that is no hand list's (PLACE_OFFER) and the
+    corpus does not write in lower case clearly more often (PLACE_LOWER_CLEAR): "Волга". A place none of
+    whose forms is counted and that is not well known (WELL_KNOWN_POP, WELL_KNOWN_LINKS) gives way to any
+    slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms.
     """
     if lang != 'ru':
         return {}, set(), [], {}, [], set()
@@ -1730,7 +1744,7 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     for label, words in forms_of.items():
         for word in words:
             readings.setdefault(word, ordinary_reading(lang, word, rank, capital, lower, morph, set(words), counts,
-                                                       ('PLACE_OFFER', PLACE_OFFER)))
+                                                       ('', {})))
     # A form that is an adjective's too ("омском" of "омский", "днепропетровском"): an ordinary word, however
     # seldom the corpus has the adjective, so only offered.
     place_word_set = {w for lemma in PLACE_WORDS.get(lang, ()) for w in place_word_forms(morph, lemma)}
@@ -1745,10 +1759,13 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
             readings[word] = ('offer', '%s (ADJF): a form of an adjective too' % (adjective or word))
     # A place OpenCorpora reads only as an ordinary word ("курган", "чад", "атлас"): that word is its
     # ordinary reading, whatever the corpus counts of its other forms; sure only by its own capitals.
+    nouns = {}  # label -> its forms whose ordinary reading here is a noun's
     for label, ordinary in read_as.items():
         for word in forms_of.get(label, ()):
             if first[word] == label and readings[word][0] != 'offer':
                 readings[word] = ('reading', ordinary + ': the place is read as this word')
+                if ordinary.endswith('(NOUN)'):
+                    nouns.setdefault(label, []).append(word)
     # A place that is an ordinary word as well ("курган", "чад", "панама"): ordinary_reading finds no
     # other form of the word counted, since all its forms are the place's own; that word is still its
     # ordinary reading, and only the form's own capitals can make it sure (#752 review).
@@ -1763,10 +1780,29 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
                        None)
             if own:
                 readings[word] = ('reading', own + ': the place is this word as well')
-        if EVERYDAY_ADJECTIVE_PLACE.search(nominative) and '-' not in nominative:
+                if own.endswith('(NOUN)'):
+                    nouns.setdefault(label, []).append(word)
+        declines_as_adjective = any('gent' in cases and word.endswith(('ого', 'его', 'ой', 'ей'))
+                                    for word, cases in words.items())
+        if EVERYDAY_ADJECTIVE_PLACE.search(nominative) and '-' not in nominative and declines_as_adjective:
             for word in words:
                 if first[word] == label and readings[word][0] in ('', 'unused'):
                     readings[word] = ('offer', '%s: an everyday adjective\'s form too, by its ending' % nominative)
+    # A well-known place that is an ordinary noun as well ("Волга", "Калуга", "Дамаск") is what the word
+    # means to most who type it: sure, unless the noun is in use too (PLACE_OFFER) or the corpus writes
+    # the place's forms in lower case clearly more often than with a capital (#752 review).
+    for label, words in nouns.items():
+        if label not in well_known:
+            continue
+        hand = PLACE_OFFER.get(lang, {}).get(label.lower())
+        caps = sum(capital[w] for w in forms_of[label])
+        low = sum(lower[w] for w in forms_of[label])
+        for word in words:
+            reading = readings[word][1]
+            if hand:
+                readings[word] = ('reading', '%s; hand list PLACE_OFFER (%s)' % (reading, hand))
+            elif low < NAME_MIN_USE or low < PLACE_LOWER_CLEAR * caps:
+                readings[word] = ('known', reading + '; a well-known place')
     # The forms of the places that are no ordinary word ("Омске"): how often each case is meant.
     anchors = {w: c for words in forms_of.values() for w, c in words.items()
                if w in counts and w not in misspelt and readings[w][0] in ('', 'unused')}
@@ -1793,11 +1829,11 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
             table.append((written, caps, low, reading or '-', '-', '-', 'not taken: a known misspelling (misspell/)', label))
             continue
         by_hand = word in PLACE_SURE.get(lang, {})
-        sure = by_hand or kind in ('', 'unused') \
+        sure = by_hand or kind in ('', 'unused', 'known') \
             or kind == 'reading' and caps >= NAME_MIN_USE and caps >= NAME_SHARE * (caps + low)
         mark = '' if sure else '?'
         outcome, slip = 'name, by hand' if by_hand else 'name' if sure else 'offered', ''
-        if kind in ('offer', 'reading') and rank.get(word, OFFER_MIN_RANK) < OFFER_MIN_RANK:
+        if kind in ('offer', 'reading', 'known') and rank.get(word, OFFER_MIN_RANK) < OFFER_MIN_RANK:
             outcome = 'not listed: one of the %d most frequent words' % OFFER_MIN_RANK  # "или", the river Ili
         elif word not in rank and not by_hand:
             measure = slip_measure(word, forms_of[label], anchors, shares, common, near, letters, counts, capital, scale)
@@ -1841,7 +1877,7 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
         geox = any(p.is_known and 'Geox' in p.tag.grammemes for p in morph.parse(word))
         if by_hand:
             proof[word] = 'hand list PLACE_SURE (%s), %s' % (PLACE_SURE[lang][word], numbers)
-        elif kind == 'reading':
+        elif kind in ('reading', 'known'):
             proof[word] = '%s; also %s' % (numbers, reading)
         elif kind == 'unused':
             proof[word] = 'OpenCorpora: its other reading %s, %s' % (reading, numbers)

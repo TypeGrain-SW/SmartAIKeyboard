@@ -311,11 +311,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Алчевском	0	0	алчевский (ADJF): a form of an adjective too	-	?	offered	Алчевск
 Алчевску	0	0	-	-	sure	name	Алчевск
 Аль-Фарабийский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Аль-Фарабийский район
-Альберт	7	0	альберт (NOUN): the place is read as this word	-	-	listed by another rule	Альберт
-Альберта	7	0	альберт (NOUN): the place is read as this word	-	-	listed by another rule	Альберт
-Альберте	1	0	альберт (NOUN): the place is read as this word	-	-	listed by another rule	Альберт
-Альбертом	0	0	альберт (NOUN): the place is read as this word	-	-	listed by another rule	Альберт
-Альберту	0	0	альберт (NOUN): the place is read as this word	-	-	listed by another rule	Альберт
+Альберт	7	0	альберт (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Альберт
+Альберта	7	0	альберт (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Альберт
+Альберте	1	0	альберт (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Альберт
+Альбертом	0	0	альберт (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Альберт
+Альберту	0	0	альберт (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Альберт
 Алькатрас	1	0	-	-	sure	name	Алькатрас
 Алькатраса	0	0	-	-	sure	name	Алькатрас
 Алькатрасе	0	0	-	-	sure	name	Алькатрас
@@ -380,13 +380,13 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Амударью	0	0	-	-	sure	name	Амударья
 Амударья	0	0	-	-	sure	name	Амударья
 Амударьёй	0	0	-	-	sure	name	Амударья
-Амур	1	0	амур (NOUN): the place is this word as well	-	?	offered	Амур
-Амура	0	0	амур (NOUN): the place is this word as well	-	?	offered	Амур
-Амуре	1	0	амур (NOUN): the place is this word as well	-	?	offered	Амур
-Амуром	0	0	амур (NOUN): the place is this word as well	-	?	offered	Амур
+Амур	1	0	амур (NOUN): the place is this word as well; hand list PLACE_OFFER (Cupid)	-	?	offered	Амур
+Амура	0	0	амур (NOUN): the place is this word as well; hand list PLACE_OFFER (Cupid)	-	?	offered	Амур
+Амуре	1	0	амур (NOUN): the place is this word as well; hand list PLACE_OFFER (Cupid)	-	?	offered	Амур
+Амуром	0	0	амур (NOUN): the place is this word as well; hand list PLACE_OFFER (Cupid)	-	?	offered	Амур
 Амурская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Амурская область
 Амурский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Амурский район
-Амуру	0	0	амур (NOUN): the place is this word as well	-	?	offered	Амур
+Амуру	0	0	амур (NOUN): the place is this word as well; hand list PLACE_OFFER (Cupid)	-	?	offered	Амур
 Анапа	1	0	-	-	sure	name	Анапа
 Анапе	0	0	-	канапе 0.2 / 20.7	sure	name	Анапа
 Анапой	0	0	-	-	sure	name	Анапа
@@ -665,7 +665,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Астана	1	0	-	сатана 0.8 / 123.7	sure	name	Астана
 Астане	11	0	-	сатане 0.1 / 169.8	sure	name	Астана
 Астаной	0	0	-	сатаной 0.1 / 18.6	sure	name	Астана
-Астану	1	0	-	встану 1.5 / 118.4	sure	name	Астана
+Астану	1	0	-	встану 1.5 / 118.5	sure	name	Астана
 Астаны	7	0	-	сатаны 0.5 / 112.9	sure	name	Астана
 Астаринский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Астаринский район
 Астрахани	4	0	-	-	sure	name	Астрахань
@@ -691,9 +691,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Атланты	0	0	атлант (NOUN) 23	-	?	offered	Атланта
 Атлас	0	5	Tatoeba in lower case	-	?	offered	Атлас
 Атласа	0	1	Tatoeba in lower case	-	?	offered	Атлас
-Атласе	0	0	атлас (NOUN): the place is read as this word	-	?	offered	Атлас
-Атласом	0	0	атлас (NOUN): the place is read as this word	-	?	offered	Атлас
-Атласу	0	0	атлас (NOUN): the place is read as this word	-	?	offered	Атлас
+Атласе	0	0	атлас (NOUN): the place is read as this word; hand list PLACE_OFFER (maps)	-	?	offered	Атлас
+Атласом	0	0	атлас (NOUN): the place is read as this word; hand list PLACE_OFFER (maps)	-	?	offered	Атлас
+Атласу	0	0	атлас (NOUN): the place is read as this word; hand list PLACE_OFFER (maps)	-	?	offered	Атлас
 Атлит	0	0	-	атли 0.0 / 5.9	sure	name	Атлит
 Атлита	0	0	-	-	sure	name	Атлит
 Атлите	0	0	-	-	sure	name	Атлит
@@ -1048,7 +1048,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Басре	0	0	-	-	-	listed by another rule	Басра
 Басрой	0	0	-	-	sure	name	Басра
 Басру	0	0	-	бару 0.0 / 25.0	sure	name	Басра
-Басры	0	0	-	бары 0.1 / 23.9	sure	name	Басра
+Басры	0	0	-	бары 0.1 / 23.8	sure	name	Басра
 Бат-Ям	0	0	-	-	sure	name	Бат-Ям
 Бат-Яма	0	0	-	-	sure	name	Бат-Ям
 Бат-Яме	0	0	-	-	sure	name	Бат-Ям
@@ -1208,11 +1208,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бельгии	50	0	-	-	-	listed by another rule	Бельгия
 Бельгию	14	0	-	-	-	listed by another rule	Бельгия
 Бельгия	2	0	-	-	-	listed by another rule	Бельгия
-Бельцам	0	0	белец (NOUN): the place is this word as well	-	?	offered	Бельцы
-Бельцами	0	0	белец (NOUN): the place is this word as well	-	?	offered	Бельцы
-Бельцах	0	0	белец (NOUN): the place is this word as well	-	?	offered	Бельцы
-Бельцов	0	0	белец (NOUN): the place is this word as well	дельцов 0.0 / 2.8	?	offered	Бельцы
-Бельцы	0	0	белец (NOUN): the place is this word as well	дельцы 0.0 / 5.9	?	offered	Бельцы
+Бельцам	0	0	белец (NOUN): the place is this word as well; a well-known place	-	sure	name	Бельцы
+Бельцами	0	0	белец (NOUN): the place is this word as well; a well-known place	-	sure	name	Бельцы
+Бельцах	0	0	белец (NOUN): the place is this word as well; a well-known place	-	sure	name	Бельцы
+Бельцов	0	0	белец (NOUN): the place is this word as well; a well-known place	дельцов 0.0 / 2.8	sure	name	Бельцы
+Бельцы	0	0	белец (NOUN): the place is this word as well; a well-known place	дельцы 0.0 / 5.9	sure	name	Бельцы
 Беляевский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Беляевский район
 Бен-Невис	0	0	-	-	sure	name	Бен-Невис
 Бен-Невиса	0	0	-	-	sure	name	Бен-Невис
@@ -1227,7 +1227,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бендерам	0	0	-	-	sure	name	Бендеры
 Бендерами	0	0	-	-	sure	name	Бендеры
 Бендерах	0	0	-	-	sure	name	Бендеры
-Бендеры	0	0	-	бендеру 0.0 / 1985.7	sure	name	Бендеры
+Бендеры	0	0	-	бендеру 0.0 / 1986.5	sure	name	Бендеры
 Бенин	0	0	-	-	-	listed by another rule	Бенин
 Бенин-Сити	0	0	-	-	sure	name	Бенин-Сити
 Бенина	2	0	-	бензина 1.2 / 15.4	sure	name	Бенин
@@ -1274,11 +1274,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Берингово море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Берингово море
 Бериславский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бериславский район
 Беркарарлыкский этрап	0	0	-	-	-	not taken: several words, each typed as a word of its own	Беркарарлыкский этрап
-Берлин	71	0	берлина (NOUN): the place is this word as well	-	-	listed by another rule	Берлин
-Берлина	41	0	берлина (NOUN): the place is this word as well	-	-	listed by another rule	Берлин
-Берлине	122	0	берлина (NOUN): the place is this word as well	-	-	listed by another rule	Берлин
+Берлин	71	0	берлина (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Берлин
+Берлина	41	0	берлина (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Берлин
+Берлине	122	0	берлина (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Берлин
 Берлином	4	0	-	-	-	listed by another rule	Берлин
-Берлину	2	0	берлина (NOUN): the place is this word as well	-	?	offered	Берлин
+Берлину	2	0	берлина (NOUN): the place is this word as well; a well-known place	-	sure	name	Берлин
 Бермудский треугольник	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бермудский треугольник
 Берн	1	0	-	-	-	listed by another rule	Берн
 Берна	0	0	-	-	-	listed by another rule	Берн
@@ -1445,11 +1445,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Большой Водораздельный хребет	0	0	-	-	-	not taken: several words, each typed as a word of its own	Большой Водораздельный хребет
 Большой Донецк	0	0	-	-	-	not taken: several words, each typed as a word of its own	Большой Донецк
 Большой Кавказ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Большой Кавказ
-Бонн	3	0	бонна (NOUN): the place is this word as well	-	sure	name	Бонн
-Бонна	0	0	бонна (NOUN): the place is this word as well	-	?	offered	Бонн
-Бонне	3	0	бонна (NOUN): the place is this word as well	-	sure	name	Бонн
+Бонн	3	0	бонна (NOUN): the place is this word as well; a well-known place	-	sure	name	Бонн
+Бонна	0	0	бонна (NOUN): the place is this word as well; a well-known place	-	sure	name	Бонн
+Бонне	3	0	бонна (NOUN): the place is this word as well; a well-known place	-	sure	name	Бонн
 Бонном	0	0	-	боном 0.0 / 5.9	sure	name	Бонн
-Бонну	0	0	бонна (NOUN): the place is this word as well	-	?	offered	Бонн
+Бонну	0	0	бонна (NOUN): the place is this word as well; a well-known place	-	sure	name	Бонн
 Бор	8	11	Tatoeba in lower case	-	?	offered	Бор
 Бора	5	0	a frequent word's form (offer_only)	-	-	listed by another rule	Бор
 Бордо	7	0	a frequent word's form (offer_only)	-	-	listed by another rule	Бордо
@@ -1500,11 +1500,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Босния и Герцеговина	0	0	-	-	-	not taken: several words, each typed as a word of its own	Босния и Герцеговина
 Бостандыкский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бостандыкский район
 Бостанлыкский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бостанлыкский район
-Бостон	3233	0	бостон (NOUN): the place is this word as well	-	-	listed by another rule	Бостон
-Бостона	732	0	бостон (NOUN): the place is this word as well	-	-	listed by another rule	Бостон
-Бостоне	3360	0	бостон (NOUN): the place is this word as well	-	-	listed by another rule	Бостон
-Бостоном	8	0	бостон (NOUN): the place is this word as well	-	-	listed by another rule	Бостон
-Бостону	42	0	бостон (NOUN): the place is this word as well	-	-	listed by another rule	Бостон
+Бостон	3233	0	бостон (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Бостон
+Бостона	732	0	бостон (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Бостон
+Бостоне	3360	0	бостон (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Бостон
+Бостоном	8	0	бостон (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Бостон
+Бостону	42	0	бостон (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Бостон
 Ботаника	0	2	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Ботаника
 Ботлихский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ботлихский район
 Ботсвана	0	0	-	-	sure	name	Ботсвана
@@ -1651,11 +1651,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бурабайский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бурабайский район
 Буркина-Фасо	0	0	-	-	sure	name	Буркина-Фасо
 Бурлинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бурлинский район
-Бурса	0	0	бурса (NOUN): the place is this word as well	-	?	offered	Бурса
-Бурсе	0	0	бурса (NOUN): the place is this word as well	-	?	offered	Бурса
-Бурсой	0	0	бурса (NOUN): the place is this word as well	-	?	offered	Бурса
-Бурсу	0	0	бурса (NOUN): the place is this word as well	-	?	offered	Бурса
-Бурсы	0	0	бурса (NOUN): the place is this word as well	-	?	offered	Бурса
+Бурса	0	0	бурса (NOUN): the place is this word as well; hand list PLACE_OFFER (seminary)	-	?	offered	Бурса
+Бурсе	0	0	бурса (NOUN): the place is this word as well; hand list PLACE_OFFER (seminary)	-	?	offered	Бурса
+Бурсой	0	0	бурса (NOUN): the place is this word as well; hand list PLACE_OFFER (seminary)	-	?	offered	Бурса
+Бурсу	0	0	бурса (NOUN): the place is this word as well; hand list PLACE_OFFER (seminary)	-	?	offered	Бурса
+Бурсы	0	0	бурса (NOUN): the place is this word as well; hand list PLACE_OFFER (seminary)	-	?	offered	Бурса
 Бурунди	4	0	-	-	-	listed by another rule	Бурунди
 Бурятией	0	0	-	-	sure	name	Бурятия
 Бурятии	0	0	-	-	sure	name	Бурятия
@@ -1667,11 +1667,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бустан-аль-Мардже	0	0	-	-	sure	name	Бустан-аль-Мардж
 Бустан-аль-Марджем	0	0	-	-	sure	name	Бустан-аль-Мардж
 Бустан-аль-Марджу	0	0	-	-	sure	name	Бустан-аль-Мардж
-Бутан	0	0	бутан (NOUN): the place is this word as well	-	?	offered	Бутан
-Бутана	2	0	бутан (NOUN): the place is this word as well	-	?	offered	Бутан
-Бутане	1	0	бутан (NOUN): the place is this word as well	-	?	offered	Бутан
-Бутаном	1	0	бутан (NOUN): the place is this word as well	-	?	offered	Бутан
-Бутану	0	0	бутан (NOUN): the place is this word as well	-	?	offered	Бутан
+Бутан	0	0	бутан (NOUN): the place is this word as well; hand list PLACE_OFFER (gas)	-	?	offered	Бутан
+Бутана	2	0	бутан (NOUN): the place is this word as well; hand list PLACE_OFFER (gas)	-	?	offered	Бутан
+Бутане	1	0	бутан (NOUN): the place is this word as well; hand list PLACE_OFFER (gas)	-	?	offered	Бутан
+Бутаном	1	0	бутан (NOUN): the place is this word as well; hand list PLACE_OFFER (gas)	-	?	offered	Бутан
+Бутану	0	0	бутан (NOUN): the place is this word as well; hand list PLACE_OFFER (gas)	-	?	offered	Бутан
 Бутурлинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бутурлинский район
 Бутырский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бутырский район
 Бухара	0	0	-	-	sure	name	Бухара
@@ -1764,7 +1764,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ванкувером	0	0	-	-	sure	name	Ванкувер
 Ванкуверу	0	0	-	-	sure	name	Ванкувер
 Ваном	0	0	-	-	-	listed by another rule	Ван
-Вану	0	0	-	ванну 8.7 / 656.3	sure	name	Ван
+Вану	0	0	-	ванну 8.7 / 656.0	sure	name	Ван
 Вануату	1	0	-	-	sure	name	Вануату
 Варанаси	0	0	-	-	sure	name	Варанаси
 Варашская городская община	0	0	-	-	-	not taken: several words, each typed as a word of its own	Варашская городская община
@@ -1902,10 +1902,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Видным	0	2	Tatoeba in lower case	-	?	offered	Видное
 Вижницкий район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Вижницкий район
 ВИЗ (Екатеринбург)	0	0	-	-	-	not taken: several words, each typed as a word of its own	ВИЗ (Екатеринбург)
-Викторией	1	0	виктория (NOUN): the place is this word as well	-	-	listed by another rule	Виктория
-Виктории	4	0	виктория (NOUN): the place is this word as well	-	-	listed by another rule	Виктория
-Викторию	1	0	виктория (NOUN): the place is this word as well	-	-	listed by another rule	Виктория
-Виктория	7	0	виктория (NOUN): the place is this word as well	-	-	listed by another rule	Виктория
+Викторией	1	0	виктория (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Виктория
+Виктории	4	0	виктория (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Виктория
+Викторию	1	0	виктория (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Виктория
+Виктория	7	0	виктория (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Виктория
 Виленская и Литовская епархия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Виленская и Литовская епархия
 Вилкавишкское районное самоуправление	0	0	-	-	-	not taken: several words, each typed as a word of its own	Вилкавишкское районное самоуправление
 Вильнюс	0	0	-	-	sure	name	Вильнюс
@@ -1945,14 +1945,14 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Виннипеге	0	0	-	-	-	listed by another rule	Виннипег
 Виннипегом	0	0	-	-	sure	name	Виннипег
 Виннипегу	0	0	-	-	sure	name	Виннипег
-Винница	0	0	винница (NOUN): the place is this word as well	-	?	offered	Винница
-Виннице	0	0	винница (NOUN): the place is this word as well	-	?	offered	Винница
-Винницей	0	0	винница (NOUN): the place is this word as well	-	?	offered	Винница
+Винница	0	0	винница (NOUN): the place is this word as well; a well-known place	-	sure	name	Винница
+Виннице	0	0	винница (NOUN): the place is this word as well; a well-known place	-	sure	name	Винница
+Винницей	0	0	винница (NOUN): the place is this word as well; a well-known place	-	sure	name	Винница
 Винницкая городская община	0	0	-	-	-	not taken: several words, each typed as a word of its own	Винницкая городская община
 Винницкая область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Винницкая область
 Винницкий район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Винницкий район
-Винницу	0	0	винница (NOUN): the place is this word as well	-	?	offered	Винница
-Винницы	0	0	винница (NOUN): the place is this word as well	-	?	offered	Винница
+Винницу	0	0	винница (NOUN): the place is this word as well; a well-known place	-	sure	name	Винница
+Винницы	0	0	винница (NOUN): the place is this word as well; a well-known place	-	sure	name	Винница
 Виноградовская городская община	0	0	-	-	-	not taken: several words, each typed as a word of its own	Виноградовская городская община
 Виноградовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Виноградовский район
 Винсон	0	0	-	винстон 0.5 / 5.9	sure	name	Винсон
@@ -2019,9 +2019,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Вознесеновский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Вознесеновский район
 Вознесенский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Вознесенский район
 Войковский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Войковский район
-Волга	8	1	волга (NOUN): the place is this word as well	-	?	offered	Волга
-Волге	4	0	волга (NOUN): the place is this word as well	-	sure	name	Волга
-Волги	4	0	волга (NOUN): the place is this word as well	-	sure	name	Волга
+Волга	8	1	волга (NOUN): the place is this word as well; a well-known place	-	sure	name	Волга
+Волге	4	0	волга (NOUN): the place is this word as well; a well-known place	-	sure	name	Волга
+Волги	4	0	волга (NOUN): the place is this word as well; a well-known place	-	sure	name	Волга
 Волгоград	0	0	-	-	sure	name	Волгоград
 Волгограда	0	0	-	-	sure	name	Волгоград
 Волгограде	1	0	-	-	sure	name	Волгоград
@@ -2057,8 +2057,8 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Волгодонске	0	0	-	-	sure	name	Волгодонск
 Волгодонском	0	0	волгодонский (ADJF): a form of an adjective too	-	?	offered	Волгодонск
 Волгодонску	0	0	-	-	sure	name	Волгодонск
-Волгой	0	0	волга (NOUN): the place is this word as well	волной 0.5 / 14.9	?	offered	Волга
-Волгу	0	0	волга (NOUN): the place is this word as well	-	?	offered	Волга
+Волгой	0	0	волга (NOUN): the place is this word as well; a well-known place	волной 0.5 / 14.9	sure	name	Волга
+Волгу	0	0	волга (NOUN): the place is this word as well; a well-known place	-	sure	name	Волга
 Волжск	0	0	-	-	sure	name	Волжск
 Волжска	0	0	-	-	sure	name	Волжск
 Волжске	0	0	-	-	sure	name	Волжск
@@ -2277,10 +2277,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Галилеи	1	0	-	-	-	listed by another rule	Галилея
 Галилею	1	0	-	-	-	listed by another rule	Галилея
 Галилея	4	0	-	-	-	listed by another rule	Галилея
-Галлией	0	0	галлия (NOUN): the place is read as this word	-	?	offered	Галлия
-Галлии	7	0	галлия (NOUN): the place is read as this word	-	-	listed by another rule	Галлия
+Галлией	0	0	галлия (NOUN): the place is read as this word; hand list PLACE_OFFER (metal)	-	?	offered	Галлия
+Галлии	7	0	галлия (NOUN): the place is read as this word; hand list PLACE_OFFER (metal)	-	-	listed by another rule	Галлия
 Галлипольский полуостров	0	0	-	-	-	not taken: several words, each typed as a word of its own	Галлипольский полуостров
-Галлия	6	0	галлия (NOUN): the place is read as this word	-	-	listed by another rule	Галлия
+Галлия	6	0	галлия (NOUN): the place is read as this word; hand list PLACE_OFFER (metal)	-	-	listed by another rule	Галлия
 Гальский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Гальский район
 Гамбией	0	0	-	-	sure	name	Гамбия
 Гамбии	2	0	-	гамбит 0.3 / 34.5	sure	name	Гамбия
@@ -2297,7 +2297,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ганга	0	0	-	-	-	listed by another rule	Ганг
 Ганге	0	0	-	ранге 0.0 / 32.8	sure	name	Ганг
 Гангом	0	0	-	ганном 0.1 / 5.0	sure	name	Ганг
-Гангу	0	0	-	рангу 0.0 / 13.2	sure	name	Ганг
+Гангу	0	0	-	рангу 0.0 / 13.1	sure	name	Ганг
 Гане	1	0	-	-	-	listed by another rule	Гана
 Ганей-Тиква	0	0	-	-	sure	name	Ганей-Тиква
 Ганей-Тикве	0	0	-	-	sure	name	Ганей-Тиква
@@ -2410,9 +2410,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Георгиевску	0	0	-	-	sure	name	Георгиевск
 Геранбойский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Геранбойский район
 Германией	29	0	-	-	-	listed by another rule	Германия
-Германии	631	0	германий (NOUN): the place is this word as well	-	-	listed by another rule	Германия
-Германию	115	0	германий (NOUN): the place is this word as well	-	-	listed by another rule	Германия
-Германия	52	0	германий (NOUN): the place is this word as well	-	-	listed by another rule	Германия
+Германии	631	0	германий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Германия
+Германию	115	0	германий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Германия
+Германия	52	0	германий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Германия
 Герцлией	0	0	-	-	sure	name	Герцлия
 Герцлии	0	0	-	-	sure	name	Герцлия
 Герцлию	0	0	-	-	sure	name	Герцлия
@@ -2463,12 +2463,12 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Гиндукуше	0	0	-	-	sure	name	Гиндукуш
 Гиндукушем	0	0	-	-	sure	name	Гиндукуш
 Гиндукушу	0	0	-	-	sure	name	Гиндукуш
-Гирин	0	0	гирин (NOUN): the place is read as this word	-	?	offered	Гирин
-Гирина	0	0	гирин (NOUN): the place is read as this word	ширина 0.3 / 8.7	?	offered	Гирин
-Гирине	0	0	гирин (NOUN): the place is read as this word	ширине 0.1 / 3.0	?	offered	Гирин
-Гириной	0	0	гирин (NOUN): the place is read as this word	шириной 0.3 / 7.3	?	offered	Гирин
-Гирину	0	0	гирин (NOUN): the place is read as this word	ширину 0.4 / 1.2	?	offered	Гирин
-Гириным	0	0	гирин (NOUN): the place is read as this word	-	?	offered	Гирин
+Гирин	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Гирин
+Гирина	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширина 0.3 / 8.7	?	offered	Гирин
+Гирине	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширине 0.1 / 3.0	?	offered	Гирин
+Гириной	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	шириной 0.3 / 7.3	?	offered	Гирин
+Гирину	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширину 0.4 / 1.2	?	offered	Гирин
+Гириным	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Гирин
 Гиссарский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Гиссарский район
 Глазго	4	0	-	-	-	listed by another rule	Глазго
 Глазов	0	0	-	глазок 0.0 / 5.9	sure	name	Глазов
@@ -2933,10 +2933,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Гунчжулином	0	0	-	-	sure	name	Гунчжулин
 Гунчжулину	0	0	-	-	sure	name	Гунчжулин
 Гурджаанский муниципалитет	0	0	-	-	-	not taken: several words, each typed as a word of its own	Гурджаанский муниципалитет
-Гурией	0	0	гурия (NOUN): the place is this word as well	-	?	offered	Гурия
-Гурии	0	0	гурия (NOUN): the place is this word as well	гури 0.0 / 6.9	?	offered	Гурия
-Гурию	0	0	гурия (NOUN): the place is this word as well	-	?	offered	Гурия
-Гурия	0	0	гурия (NOUN): the place is this word as well	-	?	offered	Гурия
+Гурией	0	0	гурия (NOUN): the place is this word as well; hand list PLACE_OFFER (houri)	-	?	offered	Гурия
+Гурии	0	0	гурия (NOUN): the place is this word as well; hand list PLACE_OFFER (houri)	гури 0.0 / 6.9	?	offered	Гурия
+Гурию	0	0	гурия (NOUN): the place is this word as well; hand list PLACE_OFFER (houri)	-	?	offered	Гурия
+Гурия	0	0	гурия (NOUN): the place is this word as well; hand list PLACE_OFFER (houri)	-	?	offered	Гурия
 Гурон	1	0	-	гаурон 0.1 / 17.7	sure	name	Гурон
 Гурона	0	0	-	гаурона 0.1 / 8.3	sure	name	Гурон
 Гуроне	0	0	-	-	sure	name	Гурон
@@ -3016,11 +3016,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Далянь	0	0	-	-	sure	name	Далянь
 Даляню	0	0	-	-	sure	name	Далянь
 Даляня	0	0	-	-	sure	name	Далянь
-Дамаск	2	0	дамаск (NOUN): the place is this word as well	-	?	offered	Дамаск
-Дамаска	1	0	дамаск (NOUN): the place is this word as well	-	?	offered	Дамаск
-Дамаске	2	0	дамаск (NOUN): the place is this word as well	-	?	offered	Дамаск
+Дамаск	2	0	дамаск (NOUN): the place is this word as well; a well-known place	-	sure	name	Дамаск
+Дамаска	1	0	дамаск (NOUN): the place is this word as well; a well-known place	-	sure	name	Дамаск
+Дамаске	2	0	дамаск (NOUN): the place is this word as well; a well-known place	-	sure	name	Дамаск
 Дамаском	0	0	дамаский (ADJF): a form of an adjective too	-	?	offered	Дамаск
-Дамаску	1	0	дамаск (NOUN): the place is this word as well	-	?	offered	Дамаск
+Дамаску	1	0	дамаск (NOUN): the place is this word as well; a well-known place	-	sure	name	Дамаск
 Дананг	0	0	-	-	sure	name	Дананг
 Дананга	0	0	-	-	sure	name	Дананг
 Дананге	0	0	-	-	sure	name	Дананг
@@ -3244,10 +3244,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Дилосе	0	0	-	-	sure	name	Дилос
 Дилосом	0	0	-	-	sure	name	Дилос
 Дилосу	0	0	-	-	sure	name	Дилос
-Диль	0	0	диля (NOUN): the place is read as this word	жиль 0.8 / 2.8	-	left out: its nominative "Дили" is	Дили
-Дилям	0	0	диля (NOUN): the place is read as this word	-	-	left out: its nominative "Дили" is	Дили
-Дилями	0	0	диля (NOUN): the place is read as this word	-	-	left out: its nominative "Дили" is	Дили
-Дилях	0	0	диля (NOUN): the place is read as this word	-	-	left out: its nominative "Дили" is	Дили
+Диль	0	0	диля (NOUN): the place is read as this word; a well-known place	жиль 0.8 / 2.8	-	left out: its nominative "Дили" is	Дили
+Дилям	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
+Дилями	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
+Дилях	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
 Димитровград	0	0	-	-	sure	name	Димитровград
 Димитровграда	0	0	-	-	sure	name	Димитровград
 Димитровграде	0	0	-	-	sure	name	Димитровград
@@ -3626,11 +3626,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 ереванцу	0	0	-	-	-	word added	ереванец
 ереванцы	0	0	-	-	-	word added	ереванец
 Есильский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Есильский район
-Ессентукам	0	0	ессентуки (NOUN): the place is this word as well	-	?	offered	Ессентуки
-Ессентуками	0	0	ессентуки (NOUN): the place is this word as well	-	?	offered	Ессентуки
-Ессентуках	0	0	ессентуки (NOUN): the place is this word as well	-	?	offered	Ессентуки
-Ессентуки	0	0	ессентуки (NOUN): the place is this word as well	-	?	offered	Ессентуки
-Ессентуков	0	0	ессентуки (NOUN): the place is this word as well	-	?	offered	Ессентуки
+Ессентукам	0	0	ессентуки (NOUN): the place is this word as well; a well-known place	-	sure	name	Ессентуки
+Ессентуками	0	0	ессентуки (NOUN): the place is this word as well; a well-known place	-	sure	name	Ессентуки
+Ессентуках	0	0	ессентуки (NOUN): the place is this word as well; a well-known place	-	sure	name	Ессентуки
+Ессентуки	0	0	ессентуки (NOUN): the place is this word as well; a well-known place	-	sure	name	Ессентуки
+Ессентуков	0	0	ессентуки (NOUN): the place is this word as well; a well-known place	-	sure	name	Ессентуки
 Ефремовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ефремовский район
 Ехегнадзорский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ехегнадзорский район
 Жайыльский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Жайыльский район
@@ -3854,12 +3854,12 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Зихрон-Яакове	0	0	-	-	sure	name	Зихрон-Яаков
 Зихрон-Яаковом	0	0	-	-	sure	name	Зихрон-Яаков
 Зихрон-Яакову	0	0	-	-	sure	name	Зихрон-Яаков
-Златоуст	0	0	златоуст (NOUN): the place is this word as well	-	?	offered	Златоуст
-Златоуста	0	0	златоуст (NOUN): the place is this word as well	-	?	offered	Златоуст
-Златоусте	0	0	златоуст (NOUN): the place is this word as well	-	?	offered	Златоуст
+Златоуст	0	0	златоуст (NOUN): the place is this word as well; a well-known place	-	sure	name	Златоуст
+Златоуста	0	0	златоуст (NOUN): the place is this word as well; a well-known place	-	sure	name	Златоуст
+Златоусте	0	0	златоуст (NOUN): the place is this word as well; a well-known place	-	sure	name	Златоуст
 Златоустовский городской округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Златоустовский городской округ
 Златоустом	0	0	златоустый (ADJF): a form of an adjective too	-	?	offered	Златоуст
-Златоусту	0	0	златоуст (NOUN): the place is this word as well	-	?	offered	Златоуст
+Златоусту	0	0	златоуст (NOUN): the place is this word as well; a well-known place	-	sure	name	Златоуст
 Змиёвский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Змиёвский район
 Золотоношский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Золотоношский район
 Золочевский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Золочевский район
@@ -4025,10 +4025,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Индигиркой	0	0	-	-	sure	name	Индигирка
 Индигирку	0	0	-	-	sure	name	Индигирка
 Индией	4	0	-	-	-	listed by another rule	Индия
-Индии	145	0	индий (NOUN): the place is this word as well	-	-	listed by another rule	Индия
+Индии	145	0	индий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Индия
 Индийский океан	0	0	-	-	-	not taken: several words, each typed as a word of its own	Индийский океан
-Индию	29	0	индий (NOUN): the place is this word as well	-	-	listed by another rule	Индия
-Индия	14	0	индий (NOUN): the place is this word as well	-	-	listed by another rule	Индия
+Индию	29	0	индий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Индия
+Индия	14	0	индий (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Индия
 Индокитае	0	0	-	-	-	listed by another rule	Индокитай
 Индокитаем	0	0	-	-	sure	name	Индокитай
 Индокитай	0	0	-	-	sure	name	Индокитай
@@ -4042,7 +4042,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Инду	0	0	-	индус 0.2 / 5.9	sure	name	Инд
 Индустриальный район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Индустриальный район
 Инкоу	0	0	-	инков 0.1 / 13.3	sure	name	Инкоу
-Инн	0	0	инн (NOUN): the place is read as this word	-	?	offered	Инн
+Инн	0	0	инн (NOUN): the place is read as this word; hand list PLACE_OFFER (tax-number)	-	?	offered	Инн
 Инсбрук	0	0	-	-	sure	name	Инсбрук
 Инсбрука	0	0	-	-	sure	name	Инсбрук
 Инсбруке	0	0	-	-	sure	name	Инсбрук
@@ -4227,11 +4227,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Йокнеам-Илите	0	0	-	-	sure	name	Йокнеам-Илит
 Йокнеам-Илитом	0	0	-	-	sure	name	Йокнеам-Илит
 Йокнеам-Илиту	0	0	-	-	sure	name	Йокнеам-Илит
-Йоркшир	0	0	йоркшир (NOUN): the place is this word as well	-	?	offered	Йоркшир
-Йоркшира	0	0	йоркшир (NOUN): the place is this word as well	-	?	offered	Йоркшир
-Йоркшире	0	0	йоркшир (NOUN): the place is this word as well	-	?	offered	Йоркшир
-Йоркширом	0	0	йоркшир (NOUN): the place is this word as well	-	?	offered	Йоркшир
-Йоркширу	0	0	йоркшир (NOUN): the place is this word as well	-	?	offered	Йоркшир
+Йоркшир	0	0	йоркшир (NOUN): the place is this word as well; hand list PLACE_OFFER (dog)	-	?	offered	Йоркшир
+Йоркшира	0	0	йоркшир (NOUN): the place is this word as well; hand list PLACE_OFFER (dog)	-	?	offered	Йоркшир
+Йоркшире	0	0	йоркшир (NOUN): the place is this word as well; hand list PLACE_OFFER (dog)	-	?	offered	Йоркшир
+Йоркширом	0	0	йоркшир (NOUN): the place is this word as well; hand list PLACE_OFFER (dog)	-	?	offered	Йоркшир
+Йоркширу	0	0	йоркшир (NOUN): the place is this word as well; hand list PLACE_OFFER (dog)	-	?	offered	Йоркшир
 Йоханнесбург	0	0	-	-	sure	name	Йоханнесбург
 Йоханнесбурга	0	0	-	-	sure	name	Йоханнесбург
 Йоханнесбурге	1	0	-	-	sure	name	Йоханнесбург
@@ -4253,11 +4253,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Кабардино-Балкарию	0	0	-	-	sure	name	Кабардино-Балкария
 Кабардино-Балкария	0	0	-	-	sure	name	Кабардино-Балкария
 Кабо-Верде	0	0	-	-	sure	name	Кабо-Верде
-Кабул	1	0	кабул (NOUN): the place is this word as well	-	?	offered	Кабул
-Кабула	0	0	кабул (NOUN): the place is this word as well	-	?	offered	Кабул
-Кабуле	0	0	кабул (NOUN): the place is this word as well	-	?	offered	Кабул
-Кабулом	0	0	кабул (NOUN): the place is this word as well	-	?	offered	Кабул
-Кабулу	0	0	кабул (NOUN): the place is this word as well	-	?	offered	Кабул
+Кабул	1	0	кабул (NOUN): the place is this word as well; a well-known place	-	sure	name	Кабул
+Кабула	0	0	кабул (NOUN): the place is this word as well; a well-known place	-	sure	name	Кабул
+Кабуле	0	0	кабул (NOUN): the place is this word as well; a well-known place	-	sure	name	Кабул
+Кабулом	0	0	кабул (NOUN): the place is this word as well; a well-known place	-	sure	name	Кабул
+Кабулу	0	0	кабул (NOUN): the place is this word as well; a well-known place	-	sure	name	Кабул
 Каваратти	0	0	-	-	sure	name	Каваратти
 Кавказ	0	0	-	-	-	listed by another rule	Кавказ
 Кавказа	5	0	-	-	-	listed by another rule	Кавказ
@@ -4350,7 +4350,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Калачинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Калачинский район
 Калачёвский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Калачёвский район
 Калгари	1	0	-	-	-	listed by another rule	Калгари
-Кали	1	0	кали (NOUN): the place is read as this word	-	?	offered	Кали
+Кали	1	0	кали (NOUN): the place is read as this word; hand list PLACE_OFFER (potash)	-	?	offered	Кали
 Калининград	8	0	-	-	sure	name	Калининград
 Калининграда	2	0	-	-	sure	name	Калининград
 Калининграде	10	0	-	-	sure	name	Калининград
@@ -4365,18 +4365,18 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Калинковичский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Калинковичский район
 Калиновский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Калиновский район
 Калифорнией	0	0	-	-	-	listed by another rule	Калифорния
-Калифорнии	36	0	калифорний (NOUN): the place is this word as well	-	-	listed by another rule	Калифорния
-Калифорнию	13	0	калифорний (NOUN): the place is this word as well	-	-	listed by another rule	Калифорния
-Калифорния	3	0	калифорний (NOUN): the place is this word as well	-	sure	name	Калифорния
+Калифорнии	36	0	калифорний (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Калифорния
+Калифорнию	13	0	калифорний (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Калифорния
+Калифорния	3	0	калифорний (NOUN): the place is this word as well; a well-known place	-	sure	name	Калифорния
 Калмыкией	1	0	-	-	sure	name	Калмыкия
 Калмыкии	2	0	-	-	sure	name	Калмыкия
 Калмыкию	0	0	-	-	sure	name	Калмыкия
 Калмыкия	0	0	-	-	sure	name	Калмыкия
-Калуга	2	0	калуга (NOUN): the place is this word as well	-	?	offered	Калуга
-Калуге	0	0	калуга (NOUN): the place is this word as well	-	?	offered	Калуга
-Калуги	2	0	калуга (NOUN): the place is this word as well	-	?	offered	Калуга
-Калугой	0	0	калуга (NOUN): the place is this word as well	-	?	offered	Калуга
-Калугу	1	0	калуга (NOUN): the place is this word as well	-	?	offered	Калуга
+Калуга	2	0	калуга (NOUN): the place is this word as well; a well-known place	-	sure	name	Калуга
+Калуге	0	0	калуга (NOUN): the place is this word as well; a well-known place	-	sure	name	Калуга
+Калуги	2	0	калуга (NOUN): the place is this word as well; a well-known place	-	sure	name	Калуга
+Калугой	0	0	калуга (NOUN): the place is this word as well; a well-known place	-	sure	name	Калуга
+Калугу	1	0	калуга (NOUN): the place is this word as well; a well-known place	-	sure	name	Калуга
 Калужская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Калужская область
 Калуш	0	0	-	-	sure	name	Калуш
 Калуша	0	0	-	-	sure	name	Калуш
@@ -4443,11 +4443,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Кампинасом	0	0	-	-	sure	name	Кампинас
 Кампинасу	0	0	-	-	sure	name	Кампинас
 Каму	0	0	-	карму 0.6 / 26.2	sure	name	Кама
-Камчатка	0	0	камчатка (NOUN): the place is this word as well	-	?	offered	Камчатка
-Камчатке	5	1	камчатка (NOUN): the place is this word as well	-	?	offered	Камчатка
-Камчатки	9	0	камчатка (NOUN): the place is this word as well	-	sure	name	Камчатка
-Камчаткой	0	0	камчатка (NOUN): the place is this word as well	-	?	offered	Камчатка
-Камчатку	1	0	камчатка (NOUN): the place is this word as well	-	?	offered	Камчатка
+Камчатка	0	0	камчатка (NOUN): the place is this word as well; a well-known place	-	sure	name	Камчатка
+Камчатке	5	1	камчатка (NOUN): the place is this word as well; a well-known place	-	sure	name	Камчатка
+Камчатки	9	0	камчатка (NOUN): the place is this word as well; a well-known place	-	sure	name	Камчатка
+Камчаткой	0	0	камчатка (NOUN): the place is this word as well; a well-known place	-	sure	name	Камчатка
+Камчатку	1	0	камчатка (NOUN): the place is this word as well; a well-known place	-	sure	name	Камчатка
 камчатская	0	0	-	-	-	word added	камчатский
 камчатские	0	0	-	-	-	word added	камчатский
 камчатский	0	0	-	-	-	word added	камчатский
@@ -4635,11 +4635,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Каср-аль-Сире	0	0	-	-	sure	name	Каср-аль-Сир
 Каср-аль-Сиром	0	0	-	-	sure	name	Каср-аль-Сир
 Каср-аль-Сиру	0	0	-	-	sure	name	Каср-аль-Сир
-Катар	0	0	катар (NOUN): the place is this word as well	-	?	offered	Катар
-Катара	4	0	катар (NOUN): the place is this word as well	-	sure	name	Катар
-Катаре	5	0	катар (NOUN): the place is this word as well	-	-	listed by another rule	Катар
-Катаром	0	0	катар (NOUN): the place is this word as well	катером 0.0 / 8.6	?	offered	Катар
-Катару	0	0	катар (NOUN): the place is this word as well	ватару 0.0 / 22.5	?	offered	Катар
+Катар	0	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
+Катара	4	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
+Катаре	5	0	катар (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Катар
+Катаром	0	0	катар (NOUN): the place is this word as well; a well-known place	катером 0.0 / 8.6	sure	name	Катар
+Катару	0	0	катар (NOUN): the place is this word as well; a well-known place	ватару 0.0 / 22.5	sure	name	Катар
 Катманду	1	0	-	-	-	listed by another rule	Катманду
 Катовице	2	0	-	-	sure	name	Катовице
 Каттакурганский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Каттакурганский район
@@ -4821,11 +4821,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Кинабалу	0	0	-	-	sure	name	Кинабалу
 Кингисеппский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Кингисеппский район
 Кингисеппское городское поселение	0	0	-	-	-	not taken: several words, each typed as a word of its own	Кингисеппское городское поселение
-Кингстон	0	0	кингстон (NOUN): the place is this word as well	-	?	offered	Кингстон
-Кингстона	0	0	кингстон (NOUN): the place is this word as well	-	?	offered	Кингстон
-Кингстоне	0	0	кингстон (NOUN): the place is this word as well	-	?	offered	Кингстон
-Кингстоном	0	0	кингстон (NOUN): the place is this word as well	-	?	offered	Кингстон
-Кингстону	0	0	кингстон (NOUN): the place is this word as well	-	?	offered	Кингстон
+Кингстон	0	0	кингстон (NOUN): the place is this word as well; a well-known place	-	sure	name	Кингстон
+Кингстона	0	0	кингстон (NOUN): the place is this word as well; a well-known place	-	sure	name	Кингстон
+Кингстоне	0	0	кингстон (NOUN): the place is this word as well; a well-known place	-	sure	name	Кингстон
+Кингстоном	0	0	кингстон (NOUN): the place is this word as well; a well-known place	-	sure	name	Кингстон
+Кингстону	0	0	кингстон (NOUN): the place is this word as well; a well-known place	-	sure	name	Кингстон
 Кинерет	0	0	-	-	sure	name	Кинерет
 Кинерета	0	0	-	-	sure	name	Кинерет
 Кинерете	0	0	-	-	sure	name	Кинерет
@@ -5374,10 +5374,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Критское море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Критское море
 Криту	0	0	-	-	sure	name	Крит
 Криулянский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Криулянский район
-Кришна	0	0	кришна (NOUN): the place is read as this word	-	-	listed by another rule	Кришна
-Кришне	1	0	кришна (NOUN): the place is read as this word	-	?	offered	Кришна
-Кришной	0	0	кришна (NOUN): the place is read as this word	-	?	offered	Кришна
-Кришны	0	0	кришна (NOUN): the place is read as this word	-	?	offered	Кришна
+Кришна	0	0	кришна (NOUN): the place is read as this word; hand list PLACE_OFFER (god)	-	-	listed by another rule	Кришна
+Кришне	1	0	кришна (NOUN): the place is read as this word; hand list PLACE_OFFER (god)	-	?	offered	Кришна
+Кришной	0	0	кришна (NOUN): the place is read as this word; hand list PLACE_OFFER (god)	-	?	offered	Кришна
+Кришны	0	0	кришна (NOUN): the place is read as this word; hand list PLACE_OFFER (god)	-	?	offered	Кришна
 Крк	0	0	-	крик 10.3 / 5.9	-	left out: a slip of "крик" types it, and no form of the place is counted	Крк
 Крка	0	0	-	кирка 2.2 / 2.8	-	left out: a slip of "кирка" types it, and no form of the place is counted	Крк
 Крке	0	0	-	крике 0.5 / 3.0	-	left out: its nominative "Крк" is	Крк
@@ -5510,16 +5510,16 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Купянский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Купянский район
 Кура	0	0	a frequent word's form (offer_only)	-	?	offered	Кура
 Курагинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Курагинский район
-Курган	1	0	курган (NOUN): the place is this word as well	-	?	offered	Курган
+Курган	1	0	курган (NOUN): the place is this word as well; hand list PLACE_OFFER (mound)	-	?	offered	Курган
 Курган-Тюбинская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Курган-Тюбинская область
-Кургана	0	0	курган (NOUN): the place is this word as well	-	?	offered	Курган
-Кургане	1	0	курган (NOUN): the place is this word as well	-	?	offered	Курган
+Кургана	0	0	курган (NOUN): the place is this word as well; hand list PLACE_OFFER (mound)	-	?	offered	Курган
+Кургане	1	0	курган (NOUN): the place is this word as well; hand list PLACE_OFFER (mound)	-	?	offered	Курган
 Курганинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Курганинский район
 Курганинское городское поселение	0	0	-	-	-	not taken: several words, each typed as a word of its own	Курганинское городское поселение
-Курганом	0	0	курган (NOUN): the place is this word as well	-	?	offered	Курган
+Курганом	0	0	курган (NOUN): the place is this word as well; hand list PLACE_OFFER (mound)	-	?	offered	Курган
 Курганская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Курганская область
 Кургантепинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Кургантепинский район
-Кургану	0	0	курган (NOUN): the place is this word as well	-	?	offered	Курган
+Кургану	0	0	курган (NOUN): the place is this word as well; hand list PLACE_OFFER (mound)	-	?	offered	Курган
 Курдистан	3	0	-	-	-	listed by another rule	Курдистан
 Курдистана	1	0	-	-	sure	name	Курдистан
 Курдистане	1	0	-	-	sure	name	Курдистан
@@ -5814,15 +5814,15 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ливийское море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ливийское море
 Ливию	5	0	-	-	-	listed by another rule	Ливия
 Ливия	2	0	-	-	-	listed by another rule	Ливия
-Лида	0	0	лид (NOUN): the place is this word as well	-	-	listed by another rule	Лида
-Лиде	0	0	лид (NOUN): the place is this word as well	-	-	listed by another rule	Лида
-Лидией	0	0	лидия (NOUN): the place is read as this word	-	-	listed by another rule	Лидия
-Лидии	2	0	лидия (NOUN): the place is read as this word	-	-	listed by another rule	Лидия
-Лидия	5	0	лидия (NOUN): the place is read as this word	-	-	listed by another rule	Лидия
+Лида	0	0	лид (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Лида
+Лиде	0	0	лид (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Лида
+Лидией	0	0	лидия (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Лидия
+Лидии	2	0	лидия (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Лидия
+Лидия	5	0	лидия (NOUN): the place is read as this word; a well-known place	-	-	listed by another rule	Лидия
 Лидой	0	0	-	-	-	listed by another rule	Лида
 Лидский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Лидский район
-Лиду	0	0	лид (NOUN): the place is this word as well	-	-	listed by another rule	Лида
-Лиды	0	0	лид (NOUN): the place is this word as well	-	-	listed by another rule	Лида
+Лиду	0	0	лид (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Лида
+Лиды	0	0	лид (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Лида
 Лиепайская епархия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Лиепайская епархия
 Лиепайский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Лиепайский район
 Лиепая	0	0	-	-	sure	name	Лиепая
@@ -6222,10 +6222,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Майкопский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Майкопский район
 Майкопу	0	0	-	-	sure	name	Майкоп
 Майн	0	5	Tatoeba in lower case	-	?	offered	Майн
-Майна	1	0	майна (NOUN): the place is this word as well	-	?	offered	Майн
-Майне	2	0	майна (NOUN): the place is this word as well	-	?	offered	Майн
+Майна	1	0	майна (NOUN): the place is this word as well; a well-known place	-	sure	name	Майн
+Майне	2	0	майна (NOUN): the place is this word as well; a well-known place	-	sure	name	Майн
 Майном	0	0	-	-	sure	name	Майн
-Майну	1	0	майна (NOUN): the place is this word as well	-	?	offered	Майн
+Майну	1	0	майна (NOUN): the place is this word as well; a well-known place	-	sure	name	Майн
 Майнц	0	0	-	-	sure	name	Майнц
 Майнца	0	0	-	-	sure	name	Майнц
 Майнце	0	0	-	-	sure	name	Майнц
@@ -6238,7 +6238,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Майону	0	0	-	майору 0.2 / 1.2	-	left out: its nominative "Майон" is	Майон
 Мак-Кинли	0	0	-	-	sure	name	Мак-Кинли
 Макалу	0	0	-	-	sure	name	Макалу
-Макао	3	0	макао (NOUN): the place is read as this word	-	sure	name	Макао
+Макао	3	0	макао (NOUN): the place is read as this word; a well-known place	-	sure	name	Макао
 Макеевка	0	0	-	-	sure	name	Макеевка
 Макеевке	0	0	-	-	sure	name	Макеевка
 Макеевки	0	0	-	-	sure	name	Макеевка
@@ -6373,11 +6373,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Марракеше	0	0	-	-	-	listed by another rule	Марракеш
 Марракешем	0	0	-	-	sure	name	Марракеш
 Марракешу	0	0	-	-	sure	name	Марракеш
-Марселе	4	0	марсель (NOUN): the place is this word as well	-	sure	name	Марсель
-Марселем	0	0	марсель (NOUN): the place is this word as well	-	?	offered	Марсель
-Марсель	10	0	марсель (NOUN): the place is this word as well	-	-	listed by another rule	Марсель
-Марселю	0	0	марсель (NOUN): the place is this word as well	-	?	offered	Марсель
-Марселя	5	0	марсель (NOUN): the place is this word as well	-	-	listed by another rule	Марсель
+Марселе	4	0	марсель (NOUN): the place is this word as well; a well-known place	-	sure	name	Марсель
+Марселем	0	0	марсель (NOUN): the place is this word as well; a well-known place	-	sure	name	Марсель
+Марсель	10	0	марсель (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Марсель
+Марселю	0	0	марсель (NOUN): the place is this word as well; a well-known place	-	sure	name	Марсель
+Марселя	5	0	марсель (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Марсель
 Мартунинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Мартунинский район
 Марупский край	0	0	-	-	-	not taken: several words, each typed as a word of its own	Марупский край
 Мархаматский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Мархаматский район
@@ -6879,11 +6879,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Мурманский городской округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Мурманский городской округ
 Мурманском	0	0	мурманский (ADJF): a form of an adjective too	-	?	offered	Мурманск
 Мурманску	0	0	-	-	sure	name	Мурманск
-Муром	0	0	мурома (NOUN): the place is this word as well	-	?	offered	Муром
-Мурома	0	0	мурома (NOUN): the place is this word as well	-	?	offered	Муром
-Муроме	0	0	мурома (NOUN): the place is this word as well	-	?	offered	Муром
+Муром	0	0	мурома (NOUN): the place is this word as well; a well-known place	-	sure	name	Муром
+Мурома	0	0	мурома (NOUN): the place is this word as well; a well-known place	-	sure	name	Муром
+Муроме	0	0	мурома (NOUN): the place is this word as well; a well-known place	-	sure	name	Муром
 Муромом	0	0	-	-	sure	name	Муром
-Мурому	0	0	мурома (NOUN): the place is this word as well	мудрому 0.0 / 1.2	?	offered	Муром
+Мурому	0	0	мурома (NOUN): the place is this word as well; a well-known place	мудрому 0.0 / 1.2	sure	name	Муром
 Муррее	0	0	-	-	sure	name	Муррей
 Мурреем	0	0	-	-	sure	name	Муррей
 Муррей	0	0	-	суррей 0.1 / 5.9	sure	name	Муррей
@@ -6921,7 +6921,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Навассу	0	0	-	-	sure	name	Навасса
 Навассы	0	0	-	-	sure	name	Навасса
 Нави Мумбаи	0	0	-	-	-	not taken: several words, each typed as a word of its own	Нави Мумбаи
-Навои	1	0	навой (NOUN): the place is this word as well	наводи 0.1 / 39.8	?	offered	Навои
+Навои	1	0	навой (NOUN): the place is this word as well; a well-known place	наводи 0.1 / 39.8	sure	name	Навои
 Навоийская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Навоийская область
 Нагарией	0	0	-	-	sure	name	Нагария
 Нагарии	0	0	-	-	sure	name	Нагария
@@ -7497,10 +7497,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Нуакшоте	0	0	-	-	sure	name	Нуакшот
 Нуакшотом	0	0	-	-	sure	name	Нуакшот
 Нуакшоту	0	0	-	-	sure	name	Нуакшот
-Нубией	0	0	нубия (NOUN): the place is read as this word	-	?	offered	Нубия
-Нубии	0	0	нубия (NOUN): the place is read as this word	-	?	offered	Нубия
-Нубию	0	0	нубия (NOUN): the place is read as this word	-	?	offered	Нубия
-Нубия	0	0	нубия (NOUN): the place is read as this word	-	?	offered	Нубия
+Нубией	0	0	нубия (NOUN): the place is read as this word; a well-known place	-	sure	name	Нубия
+Нубии	0	0	нубия (NOUN): the place is read as this word; a well-known place	-	sure	name	Нубия
+Нубию	0	0	нубия (NOUN): the place is read as this word; a well-known place	-	sure	name	Нубия
+Нубия	0	0	нубия (NOUN): the place is read as this word; a well-known place	-	sure	name	Нубия
 Нукус	0	0	-	-	sure	name	Нукус
 Нукуса	0	0	-	-	sure	name	Нукус
 Нукусе	0	0	-	-	sure	name	Нукус
@@ -7607,10 +7607,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Одинцовский городской округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Одинцовский городской округ
 Одинцовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Одинцовский район
 Одинцову	0	0	-	-	sure	name	Одинцово
-Одра	0	0	одр (NOUN): the place is this word as well	-	?	offered	Одра
+Одра	0	0	одр (NOUN): the place is this word as well; hand list PLACE_OFFER (deathbed)	-	?	offered	Одра
 Одре	0	5	Tatoeba in lower case	-	?	offered	Одра
 Одрой	0	0	-	одной 16.7 / 0.5	-	left out: a slip of "одной" more often than meant	Одра
-Одру	0	0	одр (NOUN): the place is this word as well	-	?	offered	Одра
+Одру	0	0	одр (NOUN): the place is this word as well; hand list PLACE_OFFER (deathbed)	-	?	offered	Одра
 Одры	0	1	Tatoeba in lower case	орды 0.2 / 2.8	?	offered	Одра
 Озаску	0	0	-	-	sure	name	Озаску
 Озеро Долгое	0	0	-	-	-	not taken: several words, each typed as a word of its own	Озеро Долгое
@@ -7792,17 +7792,17 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Осака	7	0	-	-	-	listed by another rule	Осака
 Осаке	78	0	-	-	-	listed by another rule	Осака
 Осаки	29	0	-	-	-	listed by another rule	Осака
-Осакой	9	0	-	осанкой 0.0 / 18.4	sure	name	Осака
+Осакой	9	0	-	осанкой 0.0 / 18.3	sure	name	Осака
 Осаку	30	0	-	-	-	listed by another rule	Осака
 Осло	14	1	-	-	-	listed by another rule	Осло
 Основянский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Основянский район
 Останкинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Останкинский район
-Остин	1	0	остин (NOUN): the place is read as this word	-	-	listed by another rule	Остин
-Остина	0	0	остин (NOUN): the place is read as this word	-	-	listed by another rule	Остин
-Остине	0	0	остин (NOUN): the place is read as this word	-	-	listed by another rule	Остин
-Остиной	0	0	остин (NOUN): the place is read as this word	гостиной 3.3 / 22.0	?	offered	Остин
-Остину	0	0	остин (NOUN): the place is read as this word	-	-	listed by another rule	Остин
-Остиным	0	0	остин (NOUN): the place is read as this word	-	?	offered	Остин
+Остин	1	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
+Остина	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
+Остине	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
+Остиной	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	гостиной 3.3 / 22.0	?	offered	Остин
+Остину	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
+Остиным	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Остин
 Остров Буве	0	0	-	-	-	not taken: several words, each typed as a word of its own	Остров Буве
 остров Вознесения	0	0	-	-	-	not taken: several words, each typed as a word of its own	остров Вознесения
 Остров Врангеля	0	0	-	-	-	not taken: several words, each typed as a word of its own	Остров Врангеля
@@ -7876,11 +7876,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Памире	1	0	-	-	sure	name	Памир
 Памиром	0	0	-	-	sure	name	Памир
 Памиру	0	0	-	-	sure	name	Памир
-Панама	0	0	панама (NOUN): the place is this word as well	-	?	offered	Панама
-Панаме	1	0	панама (NOUN): the place is this word as well	-	?	offered	Панама
-Панамой	0	0	панама (NOUN): the place is this word as well	-	?	offered	Панама
-Панаму	2	0	панама (NOUN): the place is this word as well	-	?	offered	Панама
-Панамы	2	0	панама (NOUN): the place is this word as well	-	?	offered	Панама
+Панама	0	0	панама (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Панама
+Панаме	1	0	панама (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Панама
+Панамой	0	0	панама (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Панама
+Панаму	2	0	панама (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Панама
+Панамы	2	0	панама (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Панама
 Паневежис	0	0	-	-	sure	name	Паневежис
 Паневежиса	0	0	-	-	sure	name	Паневежис
 Паневежисе	0	0	-	-	sure	name	Паневежис
@@ -8259,9 +8259,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Преспу	0	0	-	прессу 0.2 / 2.9	sure	name	Преспа
 Преспы	0	0	-	прессы 0.3 / 2.8	sure	name	Преспа
 Преторией	0	0	-	-	sure	name	Претория
-Претории	3	0	преторий (NOUN): the place is this word as well	-	sure	name	Претория
-Преторию	0	0	преторий (NOUN): the place is this word as well	-	?	offered	Претория
-Претория	0	0	преторий (NOUN): the place is this word as well	-	?	offered	Претория
+Претории	3	0	преторий (NOUN): the place is this word as well; a well-known place	-	sure	name	Претория
+Преторию	0	0	преторий (NOUN): the place is this word as well; a well-known place	-	sure	name	Претория
+Претория	0	0	преторий (NOUN): the place is this word as well; a well-known place	-	sure	name	Претория
 Прибалтика	0	0	-	-	sure	name	Прибалтика
 Прибалтике	0	0	-	-	sure	name	Прибалтика
 Прибалтики	1	0	-	-	sure	name	Прибалтика
@@ -8633,7 +8633,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Роне	1	0	-	-	-	listed by another rule	Рона
 Роной	0	0	-	родной 3.9 / 32.4	sure	name	Рона
 Рону	0	0	-	-	-	listed by another rule	Рона
-Роны	0	0	-	дроны 0.7 / 197.1	sure	name	Рона
+Роны	0	0	-	дроны 0.7 / 197.0	sure	name	Рона
 Ропажский край	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ропажский край
 Рорайма	0	0	-	-	sure	name	Рорайма
 Рорайме	0	0	-	-	sure	name	Рорайма
@@ -9049,11 +9049,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Сахалином	0	0	-	-	sure	name	Сахалин
 Сахалинская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сахалинская область
 Сахалину	0	0	-	-	sure	name	Сахалин
-Сахеле	0	0	сахель (NOUN): the place is read as this word	-	?	offered	Сахель
-Сахелем	0	0	сахель (NOUN): the place is read as this word	-	?	offered	Сахель
-Сахель	1	0	сахель (NOUN): the place is read as this word	-	?	offered	Сахель
-Сахелю	0	0	сахель (NOUN): the place is read as this word	-	?	offered	Сахель
-Сахеля	1	0	сахель (NOUN): the place is read as this word	-	?	offered	Сахель
+Сахеле	0	0	сахель (NOUN): the place is read as this word; a well-known place	-	sure	name	Сахель
+Сахелем	0	0	сахель (NOUN): the place is read as this word; a well-known place	-	sure	name	Сахель
+Сахель	1	0	сахель (NOUN): the place is read as this word; a well-known place	-	sure	name	Сахель
+Сахелю	0	0	сахель (NOUN): the place is read as this word; a well-known place	-	sure	name	Сахель
+Сахеля	1	0	сахель (NOUN): the place is read as this word; a well-known place	-	sure	name	Сахель
 Сахнин	0	0	-	-	sure	name	Сахнин
 Сахнина	0	0	-	-	sure	name	Сахнин
 Сахнине	0	0	-	-	sure	name	Сахнин
@@ -9359,13 +9359,13 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Скандинавия	0	0	-	-	sure	name	Скандинавия
 Скандинавские горы	0	0	-	-	-	not taken: several words, each typed as a word of its own	Скандинавские горы
 Скандинавский полуостров	0	0	-	-	-	not taken: several words, each typed as a word of its own	Скандинавский полуостров
-Скаю	0	0	-	скаж 0.0 / 195.9	sure	name	Скай
+Скаю	0	0	-	скаж 0.0 / 195.8	sure	name	Скай
 Ская	0	0	-	-	sure	name	Скай
 Сковородинский муниципальный округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сковородинский муниципальный округ
-Скопье	3	0	скопье (NOUN): the place is read as this word	-	sure	name	Скопье
-Скопьем	0	0	скопье (NOUN): the place is read as this word	-	?	offered	Скопье
-Скопью	0	0	скопье (NOUN): the place is read as this word	скоплю 0.0 / 8.3	?	offered	Скопье
-Скопья	0	0	скопье (NOUN): the place is read as this word	-	?	offered	Скопье
+Скопье	3	0	скопье (NOUN): the place is read as this word; a well-known place	-	sure	name	Скопье
+Скопьем	0	0	скопье (NOUN): the place is read as this word; a well-known place	-	sure	name	Скопье
+Скопью	0	0	скопье (NOUN): the place is read as this word; a well-known place	скоплю 0.0 / 8.3	sure	name	Скопье
+Скопья	0	0	скопье (NOUN): the place is read as this word; a well-known place	-	sure	name	Скопье
 Славяносербский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Славяносербский район
 Славянск	0	0	-	-	sure	name	Славянск
 Славянск-на-Кубани	0	0	-	-	sure	name	Славянск-на-Кубани
@@ -10018,12 +10018,12 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Текстильщики	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Текстильщики
 Телавский муниципалитет	0	0	-	-	-	not taken: several words, each typed as a word of its own	Телавский муниципалитет
 Теленештский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Теленештский район
-Телин	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
-Телина	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
-Телине	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
-Телиной	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
-Телину	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
-Телиным	0	0	телин (NOUN): the place is read as this word	-	?	offered	Телин
+Телин	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
+Телина	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
+Телине	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
+Телиной	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
+Телину	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
+Телиным	0	0	телин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Телин
 Тель-Авив	0	0	-	-	sure	name	Тель-Авив
 Тель-Авива	0	0	-	-	sure	name	Тель-Авив
 Тель-Авиве	0	0	-	-	sure	name	Тель-Авив
@@ -10379,11 +10379,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Тячевский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Тячевский район
 Тёплый Стан	0	0	-	-	-	not taken: several words, each typed as a word of its own	Тёплый Стан
 Уагадугу	1	0	-	-	sure	name	Уагадугу
-Уайт	16	0	уайт (NOUN): the place is read as this word	-	-	listed by another rule	Уайт
-Уайта	4	0	уайт (NOUN): the place is read as this word	-	-	listed by another rule	Уайт
-Уайте	1	0	уайт (NOUN): the place is read as this word	уайет 0.0 / 144.8	?	offered	Уайт
-Уайтом	2	0	уайт (NOUN): the place is read as this word	-	-	listed by another rule	Уайт
-Уайту	1	0	уайт (NOUN): the place is read as this word	-	-	listed by another rule	Уайт
+Уайт	16	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
+Уайта	4	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
+Уайте	1	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	уайет 0.0 / 144.8	?	offered	Уайт
+Уайтом	2	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
+Уайту	1	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
 Убанги	0	0	-	-	sure	name	Убанги
 Увэе	0	0	-	-	sure	name	Увэй
 Увэем	0	0	-	-	sure	name	Увэй
@@ -10647,11 +10647,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ферганская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ферганская область
 Фергану	0	0	-	-	sure	name	Фергана
 Ферганы	0	0	-	-	sure	name	Фергана
-Фес	0	0	фес (NOUN): the place is this word as well	йес 0.3 / 5.9	?	offered	Фес
-Феса	0	0	фес (NOUN): the place is this word as well	фема 0.1 / 2.8	?	offered	Фес
-Фесе	0	0	фес (NOUN): the place is this word as well	-	?	offered	Фес
-Фесом	0	0	фес (NOUN): the place is this word as well	-	?	offered	Фес
-Фесу	0	0	фес (NOUN): the place is this word as well	-	?	offered	Фес
+Фес	0	0	фес (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	йес 0.3 / 5.9	?	offered	Фес
+Феса	0	0	фес (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	фема 0.1 / 2.8	?	offered	Фес
+Фесе	0	0	фес (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Фес
+Фесом	0	0	фес (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Фес
+Фесу	0	0	фес (NOUN): the place is this word as well; hand list PLACE_OFFER (hat)	-	?	offered	Фес
 Фиджи	3	0	-	-	-	listed by another rule	Фиджи
 Физулинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Физулинский район
 Фили-Давыдково	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Фили-Давыдково
@@ -10701,9 +10701,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Франкфуртом-на-Майне	0	0	-	-	sure	name	Франкфурт-на-Майне
 Франкфурту-на-Майне	0	0	-	-	sure	name	Франкфурт-на-Майне
 Францией	38	0	-	-	-	listed by another rule	Франция
-Франции	528	0	франций (NOUN): the place is this word as well	-	-	listed by another rule	Франция
-Францию	199	0	франций (NOUN): the place is this word as well	-	-	listed by another rule	Франция
-Франция	34	3	франций (NOUN): the place is this word as well	-	-	listed by another rule	Франция
+Франции	528	0	франций (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Франция
+Францию	199	0	франций (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Франция
+Франция	34	3	франций (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Франция
 Фритаун	0	0	-	-	sure	name	Фритаун
 Фритауна	0	0	-	-	sure	name	Фритаун
 Фритауне	1	0	-	-	sure	name	Фритаун
@@ -10815,11 +10815,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Хальмахерой	0	0	-	-	sure	name	Хальмахера
 Хальмахеру	0	0	-	-	sure	name	Хальмахера
 Хальмахеры	0	0	-	-	sure	name	Хальмахера
-Хамовникам	0	0	хамовник (NOUN): the place is this word as well	-	?	offered	Хамовники
-Хамовниками	0	0	хамовник (NOUN): the place is this word as well	-	?	offered	Хамовники
-Хамовниках	0	0	хамовник (NOUN): the place is this word as well	-	?	offered	Хамовники
-Хамовники	0	0	хамовник (NOUN): the place is this word as well	-	?	offered	Хамовники
-Хамовников	0	0	хамовник (NOUN): the place is this word as well	-	?	offered	Хамовники
+Хамовникам	0	0	хамовник (NOUN): the place is this word as well; a well-known place	-	sure	name	Хамовники
+Хамовниками	0	0	хамовник (NOUN): the place is this word as well; a well-known place	-	sure	name	Хамовники
+Хамовниках	0	0	хамовник (NOUN): the place is this word as well; a well-known place	-	sure	name	Хамовники
+Хамовники	0	0	хамовник (NOUN): the place is this word as well; a well-known place	-	sure	name	Хамовники
+Хамовников	0	0	хамовник (NOUN): the place is this word as well; a well-known place	-	sure	name	Хамовники
 Хан-Тенгри	0	0	-	-	sure	name	Хан-Тенгри
 Ханаан	3	0	-	-	sure	name	Ханаан
 Ханаана	1	0	-	-	sure	name	Ханаан
@@ -10833,11 +10833,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Хангану	0	0	-	-	sure	name	Ханган
 Ханка	0	0	-	-	-	listed by another rule	Ханка
 Ханкенди	0	0	-	-	sure	name	Ханкенди
-Ханое	4	0	ханой: an everyday adjective's form too, by its ending	-	-	listed by another rule	Ханой
-Ханоем	1	0	ханой: an everyday adjective's form too, by its ending	-	?	offered	Ханой
-Ханой	3	0	ханой: an everyday adjective's form too, by its ending	-	-	listed by another rule	Ханой
-Ханою	0	0	ханой: an everyday adjective's form too, by its ending	-	?	offered	Ханой
-Ханоя	1	0	ханой: an everyday adjective's form too, by its ending	ханов 0.0 / 52.3	?	offered	Ханой
+Ханое	4	0	-	-	-	listed by another rule	Ханой
+Ханоем	1	0	-	-	sure	name	Ханой
+Ханой	3	0	-	-	-	listed by another rule	Ханой
+Ханою	0	0	-	-	sure	name	Ханой
+Ханоя	1	0	-	ханов 0.0 / 19.9	sure	name	Ханой
 Ханты-Мансийск	0	0	-	-	sure	name	Ханты-Мансийск
 Ханты-Мансийска	0	0	-	-	sure	name	Ханты-Мансийск
 Ханты-Мансийская епархия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ханты-Мансийская епархия
@@ -11268,11 +11268,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Цюрихом	0	0	-	-	sure	name	Цюрих
 Цюрихское озеро	0	0	-	-	-	not taken: several words, each typed as a word of its own	Цюрихское озеро
 Цюриху	0	0	-	-	sure	name	Цюрих
-Чад	2	0	чадо (NOUN): the place is this word as well	-	?	offered	Чад
-Чада	3	0	чадо (NOUN): the place is this word as well	-	sure	name	Чад
-Чаде	2	0	чадо (NOUN): the place is this word as well	-	?	offered	Чад
-Чадом	0	0	чадо (NOUN): the place is this word as well	-	?	offered	Чад
-Чаду	0	0	чадо (NOUN): the place is this word as well	-	?	offered	Чад
+Чад	2	0	чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)	-	?	offered	Чад
+Чада	3	0	чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)	-	sure	name	Чад
+Чаде	2	0	чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)	-	?	offered	Чад
+Чадом	0	0	чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)	-	?	offered	Чад
+Чаду	0	0	чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)	-	?	offered	Чад
 Чайковский	0	0	чайковский (ADJF): a form of an adjective too	-	?	offered	Чайковский
 Чайковский городской округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Чайковский городской округ
 Чайковским	0	0	чайковский (ADJF): a form of an adjective too	-	?	offered	Чайковский
@@ -11774,11 +11774,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Шумавой	0	0	-	-	sure	name	Шумава
 Шумаву	0	0	-	-	sure	name	Шумава
 Шумавы	0	0	-	-	sure	name	Шумава
-Шумер	0	0	шумер (NOUN): the place is read as this word	-	?	offered	Шумер
-Шумера	1	0	шумер (NOUN): the place is read as this word	-	?	offered	Шумер
-Шумере	0	0	шумер (NOUN): the place is read as this word	-	?	offered	Шумер
-Шумером	0	0	шумер (NOUN): the place is read as this word	-	?	offered	Шумер
-Шумеру	0	0	шумер (NOUN): the place is read as this word	-	?	offered	Шумер
+Шумер	0	0	шумер (NOUN): the place is read as this word; hand list PLACE_OFFER (people)	-	?	offered	Шумер
+Шумера	1	0	шумер (NOUN): the place is read as this word; hand list PLACE_OFFER (people)	-	?	offered	Шумер
+Шумере	0	0	шумер (NOUN): the place is read as this word; hand list PLACE_OFFER (people)	-	?	offered	Шумер
+Шумером	0	0	шумер (NOUN): the place is read as this word; hand list PLACE_OFFER (people)	-	?	offered	Шумер
+Шумеру	0	0	шумер (NOUN): the place is read as this word; hand list PLACE_OFFER (people)	-	?	offered	Шумер
 Шуский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Шуский район
 Шушары	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Шушары
 Шую	0	0	a frequent word's form (offer_only)	щую 0.1 / 29.7	?	offered	Шуя
@@ -11816,11 +11816,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Щелково	0	0	-	-	sure	name	Щёлково
 Щелковом	0	0	-	шелковом 0.1 / 0.5	sure	name	Щёлково
 Щелкову	0	0	-	-	sure	name	Щёлково
-Щербинка	0	0	щербинка (NOUN): the place is this word as well	-	?	offered	Щербинка
-Щербинке	0	0	щербинка (NOUN): the place is this word as well	-	?	offered	Щербинка
-Щербинки	0	0	щербинка (NOUN): the place is this word as well	-	?	offered	Щербинка
-Щербинкой	0	0	щербинка (NOUN): the place is this word as well	-	?	offered	Щербинка
-Щербинку	0	0	щербинка (NOUN): the place is this word as well	-	?	offered	Щербинка
+Щербинка	0	0	щербинка (NOUN): the place is this word as well; hand list PLACE_OFFER (chip)	-	?	offered	Щербинка
+Щербинке	0	0	щербинка (NOUN): the place is this word as well; hand list PLACE_OFFER (chip)	-	?	offered	Щербинка
+Щербинки	0	0	щербинка (NOUN): the place is this word as well; hand list PLACE_OFFER (chip)	-	?	offered	Щербинка
+Щербинкой	0	0	щербинка (NOUN): the place is this word as well; hand list PLACE_OFFER (chip)	-	?	offered	Щербинка
+Щербинку	0	0	щербинка (NOUN): the place is this word as well; hand list PLACE_OFFER (chip)	-	?	offered	Щербинка
 Щукино	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Щукино
 Щёкино	0	0	-	-	sure	name	Щёкино
 Щёкинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Щёкинский район
@@ -11898,7 +11898,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Эйн-Махелю	0	0	-	-	sure	name	Эйн-Махель
 Эйн-Махеля	0	0	-	-	sure	name	Эйн-Махель
 Эйр	1	0	-	-	sure	name	Эйр
-Эйра	0	0	-	эфра 0.1 / 201.5	sure	name	Эйр
+Эйра	0	0	-	эфра 0.1 / 201.4	sure	name	Эйр
 Эйре	0	0	-	-	sure	name	Эйр
 Эйром	0	0	-	-	sure	name	Эйр
 Эйру	0	0	-	-	sure	name	Эйр
@@ -11979,7 +11979,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Эльяхином	0	0	-	-	sure	name	Эльяхин
 Эльяхину	0	0	-	-	sure	name	Эльяхин
 Эмс	0	0	-	-	sure	name	Эмс
-Эмса	0	0	-	эймса 0.2 / 108.7	sure	name	Эмс
+Эмса	0	0	-	эймса 0.2 / 108.6	sure	name	Эмс
 Эмсе	0	0	-	эссе 1.7 / 116.6	sure	name	Эмс
 Эмсом	0	0	-	-	sure	name	Эмс
 Эмсу	0	0	-	эму 0.0 / 46.8	sure	name	Эмс
