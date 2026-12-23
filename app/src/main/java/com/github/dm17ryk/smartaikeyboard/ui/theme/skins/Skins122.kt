@@ -54,14 +54,18 @@ internal object Skins122 {
             // A jelly pill: the bright oval highlight on its top, the face deepening toward its bottom edge,
             // and its soft moulded edge.
             CapEffect.Gloss(alpha = 0.95f, share = 0.42f, insetDp = 5f),
-            CapEffect.FaceShade(top = 0x1EFFFFFF, bottom = 0x2A3C1E46),
+            // On a large key its light reaches a little further down, where the letters' feet (Д) stand (#669).
+            CapEffect.FaceShade(top = 0x1EFFFFFF, bottom = 0x2A3C1E46, largeSpan = PASTEL_LARGE_SPAN),
             CapEffect.Bevel(light = 0x5AFFFFFF, dark = 0x28000000, widthDp = 1f),
         )),
         deck = DeckLook(0xFFFCF6F0.toInt(), 0xFFF2E8E2.toInt()),
         font = SkinFont(LegendFont.NUNITO, LegendWeight.BOLD),
     )
 
-    private val SOAP_FACE = KeyPalette(0xFF32286E.toInt(), 0xFF141032.toInt(), 0xFFFFFFFF.toInt())
+    /** How far down a large pastel key's face shade runs, in its face's heights ([CapEffect.FaceShade.largeSpan], #669). */
+    private const val PASTEL_LARGE_SPAN = 1.07f
+
+    private val SOAP_FACE =KeyPalette(0xFF32286E.toInt(), 0xFF141032.toInt(), 0xFFFFFFFF.toInt())
 
     /** The keys that type a character, whose legend the bubble's clearer middle sets off (#598). */
     private val LEGEND_KEYS = setOf(KeyRole.LETTER, KeyRole.DIGIT, KeyRole.PUNCT)

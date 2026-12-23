@@ -44,9 +44,10 @@ import kotlin.math.max
 /**
  * Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols.
  * [letters] is the letters layout whose language the space bar names: the page's own, or on the digits and
- * symbols the one the keyboard was on before; Russian there, the longest name. The English letters are seen on
- * the Large keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift
- * ([capital]: one of the capitals then shown), its capitals, lower still.
+ * symbols the one the keyboard was on before; Russian there, the longest name. The letters are seen on the Large
+ * keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift ([capital]:
+ * one of the capitals then shown), its capitals, lower still: the English and Russian ones, and the Hebrew
+ * letters, which have no capitals and no Shift.
  */
 enum class LegendPage(
     val id: String,
@@ -55,6 +56,8 @@ enum class LegendPage(
     val letters: Int = xml,
     val large: Boolean = false,
     val capital: String? = null,
+    /** Whether the keys show their corner hints, as most people's do: the Large keys pages are seen both ways (#669). */
+    val hints: Boolean = false,
 ) {
     EN("en", R.xml.layout_en_qwerty, "en"),
     RU("ru", R.xml.layout_ru_jcuken, "ru"),
@@ -63,6 +66,14 @@ enum class LegendPage(
     SYMBOLS("symbols", R.xml.symbols, letters = R.xml.layout_ru_jcuken),
     LARGE("large", R.xml.layout_en_qwerty, "en", large = true),
     LARGE_SHIFT("large_shift", R.xml.layout_en_qwerty, "en", large = true, capital = "Q"),
+    RU_LARGE("ru_large", R.xml.layout_ru_jcuken, "ru", large = true),
+    RU_LARGE_SHIFT("ru_large_shift", R.xml.layout_ru_jcuken, "ru", large = true, capital = "Й"),
+    HE_LARGE("he_large", R.xml.layout_he_hebrew, "he", large = true),
+    LARGE_HINTS("large_hints", R.xml.layout_en_qwerty, "en", large = true, hints = true),
+    LARGE_SHIFT_HINTS("large_shift_hints", R.xml.layout_en_qwerty, "en", large = true, capital = "Q", hints = true),
+    RU_LARGE_HINTS("ru_large_hints", R.xml.layout_ru_jcuken, "ru", large = true, hints = true),
+    RU_LARGE_SHIFT_HINTS("ru_large_shift_hints", R.xml.layout_ru_jcuken, "ru", large = true, capital = "Й", hints = true),
+    HE_LARGE_HINTS("he_large_hints", R.xml.layout_he_hebrew, "he", large = true, hints = true),
     ;
 
     /** Whether the page is shown with Shift on. */
@@ -92,7 +103,8 @@ enum class LegendPage(
  *
  * A legend passes when all but the [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle
  * may come that close, a gloss or a facet under the strokes may not. A legend that cannot be measured fails.
- * Only the space bar's swipe arrows are left out: they are its hints.
+ * Only the space bar's swipe arrows are left out: they are its hints. So are the keys' corner hints on the pages
+ * that show them (#669): those pages measure the labels with the hints round them.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -130,8 +142,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
                 // A known page keeps its known labels no lower than its floor, and no other label under 4.5:1, until
                 // its issue is fixed; once it passes, it comes off the list.
                 val worse = low.filter { m -> m.label !in known.labels || m.contrast < known.floor }
-                assertTrue("$skinId ${page.id}: legends lower than KNOWN_LOW allows ($KNOWN_LOW_ISSUE): ${worse.joinToString()}", worse.isEmpty())
-                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW ($KNOWN_LOW_ISSUE)", low.isNotEmpty())
+                assertTrue("$skinId ${page.id}: legends lower than KNOWN_LOW allows (${known.issue}): ${worse.joinToString()}", worse.isEmpty())
+                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW (${known.issue})", low.isNotEmpty())
                 return@use
             }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
@@ -147,7 +159,7 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
     private fun build(activity: Activity, keys: LinearLayout, language: String) {
         DynamicKeyboardView(activity) { }.apply {
-            val look = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false)).withSkin(skin)
+            val look = KeyboardStyle(entrance = false, showHints = page.hints, lighting = LightingStyle(reflections = false)).withSkin(skin)
             style = (if (page.large) look.withLargeKeys() else look).shown(systemNight = true)
             langLabel = language
             if (page.language == null) {
@@ -177,7 +189,18 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
      */
     private fun isLegend(tv: TextView): Boolean =
         tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() && Color.alpha(tv.currentTextColor) > 0 &&
-            !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS)
+            !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS) && !isCornerHint(tv)
+
+    /**
+     * A key's corner hint, on a page with hints ([LegendPage.hints], #669): not measured, as no page measured hints
+     * before; it is what the page's labels are read against where they come near it, a gem's plate under it too.
+     * The hint is the view beside its key's label, which fills the key.
+     */
+    private fun isCornerHint(tv: TextView): Boolean {
+        val cell = tv.parent as? FrameLayout ?: return false
+        if (cell is SpaceBarView || tv.layoutParams.width == MATCH_PARENT) return false
+        return (0 until cell.childCount).map { cell.getChildAt(it) }.any { it !== tv && it is TextView && it.layoutParams.width == MATCH_PARENT }
+    }
 
     /** One legend's contrast: [contrast] with all but the [SPARE] share of the ground round its strokes. */
     private data class Measured(val label: String, val contrast: Double, val worst: Double) {
@@ -342,22 +365,33 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** Any page has at least this many keys with a legend. */
         private const val MIN_LEGENDS = 20
 
-        /** The issue that fixes the pages of [KNOWN_LOW]. */
-        private const val KNOWN_LOW_ISSUE = "#663"
+        /** The issue that fixes the neon skins' Large keys pages with hints in [KNOWN_LOW]. */
+        private const val HINT_GLOW_ISSUE = "#728"
 
-        /** A known page's labels under 4.5:1, and the lowest contrast any of them may come to ([floor]). */
-        private class Known(val floor: Double, vararg labels: String) {
+        /** The issue that fixes Clear diamond's Hebrew Large keys pages in [KNOWN_LOW]. */
+        private const val DIAMOND_HE_ISSUE = "#739"
+
+        /** A known page's labels under 4.5:1, the lowest contrast any of them may come to ([floor]), and the [issue] that fixes them. */
+        private class Known(val floor: Double, vararg labels: String, val issue: String) {
             val labels: Set<String> = labels.toSet()
         }
 
         /**
-         * Pages known to have legends under 4.5:1 ([KNOWN_LOW_ISSUE] fixes them), each with its low labels and the
-         * lowest contrast they may come to (a little under the lowest measured). None now: the gem skins of #611,
-         * whose wide letters and long labels reached past the stone's table onto its lit facets, hold them on a
-         * table that grows round them (#663). A label not listed under 4.5:1, or a listed one under the floor, fails
-         * the test; so does a listed page that passes, so the list never keeps a page that is fixed.
+         * Pages known to have legends under 4.5:1, each with its low labels, the lowest contrast they may come to (a
+         * little under the lowest measured) and the issue that fixes them. Clear diamond's Hebrew Large keys
+         * ([DIAMOND_HE_ISSUE], pages measured first by #669): the tails of ק, ן and ץ reach its lit facets. Laser and
+         * Alien membrane with hints on ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. The gem skins of #611,
+         * whose wide letters and long labels reached past the stone's table onto its lit facets, are off the list:
+         * their table grows round the label (#663). A label not listed under 4.5:1, or a listed one under the floor,
+         * fails the test; so does a listed page that passes, so the list never keeps a page that is fixed.
          */
-        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = emptyMap()
+        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
+            ("diamond_platinum" to LegendPage.HE_LARGE) to Known(3.35, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
+            ("diamond_platinum" to LegendPage.HE_LARGE_HINTS) to Known(3.22, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
+            ("laser" to LegendPage.LARGE_HINTS) to Known(1.21, "d", issue = HINT_GLOW_ISSUE),
+            ("laser" to LegendPage.HE_LARGE_HINTS) to Known(1.21, "ר", "־", issue = HINT_GLOW_ISSUE),
+            ("alien_membrane" to LegendPage.HE_LARGE_HINTS) to Known(2.03, "׳", issue = HINT_GLOW_ISSUE),
+        )
 
         private val SWIPE_ARROWS = setOf("‹", "›")
         private const val BLACK = 0xFF000000.toInt()
