@@ -153,11 +153,12 @@ and SNAPSHOT.txt); it is read as data only.
     least GIVEN_MIN_PEOPLE of those people have ("Дмитрий", "Юлия"), and the short and affectionate forms
     of the hand list HAND_NAMES, which Wikidata has no item for ("Дима", "Юля"). Each in every singular
     case form of its OpenCorpora first-name reading (name_forms: not the vocative "Юль" nor "Димою"), also
-    with "е" for "ё" ("Лёша", "Леша"). A form is a name, put in by itself, and added to the dictionary
+    with "е" for "ё" ("Лёша", "Леша"); a short form of the hand list OpenCorpora lacks declines by the usual
+    endings (regular_name_forms: "Ляля"). A form is a name, put in by itself, and added to the dictionary
     when it lacks it; but a form that is an ordinary word too (given_ordinary: Tatoeba writes it in lower
     case, a rule above only offers it, OpenCorpora reads it as a word other than a gerund one of whose
     forms, not a form of the name too, is among the GIVEN_ORDINARY_RANK most frequent words, or the hand
-    list GIVEN_OFFER says so: "поля", "соня") is only
+    list GIVEN_OFFER says so: "поля", "соня"; the hand list GIVEN_SURE overrules these: "васе") is only
     offered (" ?", with the mark of AMBIGUOUS_NAMES), never when it is one of the OFFER_MIN_RANK most
     frequent words ("любой" of "Люба"), and is not added. A form another rule listed keeps its entry.
     The hand list SURE_NAMES lists places and well-known people's surnames that are names in every case
@@ -496,7 +497,7 @@ HAND_NAMES = {
         'Лида', 'Лиза', 'Лиля', 'Люба', 'Люда', 'Макс', 'Маша', 'Миша', 'Мотя', 'Надя', 'Настя', 'Наташа',
         'Нюра', 'Оля', 'Паша', 'Петя', 'Поля', 'Рая', 'Рита', 'Рома', 'Саня', 'Саша', 'Света', 'Серёжа',
         'Сеня', 'Сима', 'Слава', 'Соня', 'Стас', 'Стёпа', 'Таня', 'Тёма', 'Толя', 'Тома', 'Тоня', 'Тося',
-        'Уля', 'Федя', 'Шура', 'Юля', 'Юра', 'Яша', 'Яся',
+        'Уля', 'Федя', 'Шура', 'Юля', 'Юра', 'Яша', 'Яся', 'Ляля',
         'Ульяна', 'Милана', 'Оксана', 'Василиса', 'Зоя',
     ],
 }
@@ -510,6 +511,14 @@ GIVEN_OFFER = {
         'лева', 'леве', 'леву',                   # "лева" (on the left) beside "Лёва"
         'тема', 'темы', 'теме', 'тему', 'темой',  # a topic, beside "Тёма"
         'сани', 'саней',                          # a sledge
+    },
+}
+# Forms of first names checked by hand that the rules above take for ordinary words wrongly: names.
+GIVEN_SURE = {
+    'ru': {
+        'аля',   # the sentences' one "аля" is "а-ля" written without its hyphen
+        'васе',  # "вас" + "е" to the ending rule, but no form of "вас"
+        'уле',   # no ordinary word ("улей", a beehive, is "улье")
     },
 }
 # Places and well-known people's surnames checked by hand that must be known with their capital, in
@@ -986,12 +995,29 @@ def name_forms(morph, lemma, tag):
     return out
 
 
+def regular_name_forms(lemma):
+    """
+    The singular case forms of a first name in -а or -я that OpenCorpora lacks ("Аля", "Ляля"), by the
+    usual endings, with the grammemes name_forms gives: [] for any other name.
+    """
+    word = lemma.lower()
+    if len(word) < 3 or word[-1] not in 'ая':
+        return []
+    stem, soft = word[:-1], word[-1] == 'я'
+    hush, velar = stem[-1] in 'жшчщ', stem[-1] in 'гкх'
+    endings = [('nomn', word[-1]), ('gent', 'и' if soft or hush or velar else 'ы'), ('datv', 'е'),
+               ('accs', 'ю' if soft else 'у'), ('ablt', 'ей' if soft or hush else 'ой'), ('loct', 'е')]
+    return [(stem + ending, frozenset({case, 'femn', 'Name'})) for case, ending in endings]
+
+
 def given_ordinary(lang, key, rank, capital, lower, morph, name_words):
     """
     Whether [key], a form of a first name whose forms are [name_words], is an ordinary word too (see the
     docstring). How frequent the word is: the rank of its most frequent form that is no form of the name
     ("марта" of "март" is also the name's: "Марта"; the lemma alone, "март", is rarer than its forms).
     """
+    if key in GIVEN_SURE.get(lang, ()):
+        return False
     if key in GIVEN_OFFER.get(lang, ()):
         return True
     caps, low = capital[key], lower[key]
@@ -1020,8 +1046,10 @@ def given_names(lang, folder, rank, entries, capital, lower):
     lemmas += [(n, 'Name') for n in HAND_NAMES.get(lang, ())]
     lemmas += [(n, tag) for tag, names in SURE_NAMES.get(lang, {}).items() for n in names]
     listed, added, unknown = {}, set(), []
+    hand = set(HAND_NAMES.get(lang, ()))
     for lemma, tag in lemmas:
-        forms = name_forms(morph, lemma, tag)
+        # A short form checked by hand that OpenCorpora lacks declines as usual ("Аля": "Али", "Але").
+        forms = name_forms(morph, lemma, tag) or (regular_name_forms(lemma) if lemma in hand else [])
         if not forms:
             unknown.append(lemma)
             continue
