@@ -12,6 +12,7 @@
 #   tell: нравиться, получиться, приходиться, будишь, течении, вмести, туже, сутра, снами,
 #   небыли (plural of "небыль"), толи (genitive of the name "Толя"), растроен and растроена
 #   (forms of "растроить", to divide into three);
+# - words with "б" or "бы" that are written as one: чтоб, чтобы, кабы, дабы, либо (#753);
 # - spellings the dictionaries accept: ненарочно (one word, as an adverb, in Lopatin's and
 #   Ushakov's dictionaries);
 # - hyphenated forms the dictionary already restores ("помоему" -> "по-моему", "изза" -> "из-за").
@@ -217,6 +218,18 @@
 # Reported misspellings the dictionary does not have (#497): reviewed by hand like the rest. The
 # spelling slips (assets/spelling) put such words right too; a word listed here needs no lead.
 дезайнер	дизайнер
+# A particle glued on (#753): "еслиб" was typed and kept on the phone. Without the table it was put in
+# as "если", the particle lost, or kept once learned.
+хотяб	хотя б
+еслиб	если б
+еслибы	если бы
+когдаб	когда б
+ктоб	кто б
+былоб	было б
+какбы	как бы
+вродебы	вроде бы
+будтобы	будто бы
+какбудто	как будто
 
 # More spelling mistakes (#445), found the same way: "черезвычайно" was offered as the
 # completion of "через". Words one edit from a far more common word are mostly real words

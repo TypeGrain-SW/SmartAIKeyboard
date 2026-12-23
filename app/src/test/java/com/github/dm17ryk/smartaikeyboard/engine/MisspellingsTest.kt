@@ -46,8 +46,12 @@ class MisspellingsTest {
 
     // ------------------------------------------------------------ the tables themselves
 
-    /** Table words the dictionary file never had: misspellings reported from the phone (#497). */
-    private val reported = mapOf("ru" to setOf("дезайнер"))
+    /** Table words the dictionary file never had: misspellings reported from the phone (#497, #753). */
+    private val reported = mapOf(
+        "ru" to setOf(
+            "дезайнер", "хотяб", "еслиб", "еслибы", "когдаб", "ктоб", "былоб", "какбы", "вродебы", "будтобы", "какбудто",
+        ),
+    )
 
     @Test
     fun `every wrong word was in the dictionary and has left it`() {
@@ -375,7 +379,7 @@ class MisspellingsTest {
     @Test
     fun `a word the user kept wins over the table`() {
         val c = TestData.corrector("ru")
-        assertTrue(c.addUserWord("вобщем"))
+        assertTrue(c.addUserWord("вобщем", WordSource.HAND))
         assertTrue(c.isKnown("вобщем"))
         val result = c.correct("вобщем")
         assertNull(result.autoCorrection)
@@ -384,6 +388,118 @@ class MisspellingsTest {
         // Forgotten again: the table applies again.
         assertTrue(c.removeUserWord("вобщем"))
         assertEquals("в общем", c.correct("вобщем").autoCorrection)
+    }
+
+    /**
+     * "еслиб" is no word of the dictionary: before #753 a fresh corrector put in "если" (the particle
+     * lost), and only a learned word kept it as typed (why=known in the logs). Now its right form goes
+     * in, with or without a capital; so do its neighbours. The words with "б" written as one stay.
+     */
+    @Test
+    fun `a particle glued on is put apart (753)`() {
+        assertFalse(TestData.lexicon("ru").contains("еслиб"))
+        for (before in listOf(null, BigramModel.START, "и", "ну")) {
+            val result = ru.correct("еслиб", before)
+            assertFalse(result.typedIsKnown)
+            assertEquals("$before еслиб", "если б", result.autoCorrection)
+        }
+        assertEquals("Если б", ru.correct("Еслиб", BigramModel.START).autoCorrection)
+        assertEquals("Если б", ru.correct("Еслиб", "и").autoCorrection)
+        // Each of the table's ten after a word: the two words go in, never the first alone ("когда" for "когдаб").
+        for ((before, typed, right) in listOf(
+            Triple("ну", "еслиб", "если б"), Triple("ну", "еслибы", "если бы"), Triple("и", "хотяб", "хотя б"),
+            Triple("вот", "когдаб", "когда б"), Triple("а", "ктоб", "кто б"), Triple("и", "былоб", "было б"),
+            Triple("и", "какбы", "как бы"), Triple("он", "вродебы", "вроде бы"), Triple("он", "будтобы", "будто бы"),
+            Triple("и", "какбудто", "как будто"),
+        )) {
+            assertEquals("$before $typed", right, ru.correct(typed, before).autoCorrection)
+        }
+        for (word in listOf("чтоб", "чтобы", "кабы", "дабы", "либо")) assertNull(word, ru.correct(word, "и").autoCorrection)
+    }
+
+    /**
+     * A misspelling learned only by use (typed often and left alone, or learned before the keyboard saved
+     * where a word came from) is still put right; one the user marked to keep, added by hand or put back
+     * after a fix stays theirs (#753).
+     */
+    @Test
+    fun `a misspelling learned by use only is still put right`() {
+        for (source in listOf(WordSource.TYPED, WordSource.UNKNOWN)) {
+            val c = TestData.corrector("ru")
+            assertTrue(c.addUserWord("еслиб", source))
+            assertTrue(c.isKnown("еслиб"))
+            assertEquals("$source", "если б", c.correct("еслиб", "и").autoCorrection)
+            assertEquals("$source", "Если б", c.correct("Еслиб", BigramModel.START).autoCorrection)
+            c.mayForget = { false }
+            assertNull("$source, marked to keep", c.correct("еслиб", "и").autoCorrection)
+        }
+        for (source in listOf(WordSource.HAND, WordSource.UNDO, WordSource.EDITED, WordSource.PICKED)) {
+            val c = TestData.corrector("ru")
+            assertTrue(c.addUserWord("еслиб", source))
+            assertNull("$source", c.correct("еслиб", "и").autoCorrection)
+        }
+    }
+
+    /** Undoing the correction of a misspelling learned by use makes it the user's: it stays as typed from then on (#753). */
+    @Test
+    fun `after an undo a misspelling learned by use stays as typed`() {
+        val c = TestData.corrector("ru")
+        val learned = mutableListOf<Pair<String, WordSource>>()
+        c.onWordLearned = { word, source, _ -> learned += word to source }
+        assertTrue(c.addUserWord("еслиб", WordSource.TYPED))
+        assertEquals("если б", c.correct("еслиб", "и").autoCorrection)
+        assertTrue(c.addUserWord("еслиб", WordSource.UNDO, inUse = true))
+        assertEquals(listOf("еслиб" to WordSource.TYPED, "еслиб" to WordSource.UNDO), learned)
+        assertNull(c.correct("еслиб", "и").autoCorrection)
+        // Once the user's, another insisting adds nothing.
+        assertFalse(c.addUserWord("еслиб", WordSource.UNDO))
+        // Its saved source says so, and a rebuilt corrector reads it as the user's (CorrectorRepository).
+        val words = LearnedWords()
+        assertTrue(words.add("еслиб", WordSource.TYPED, 1L))
+        assertTrue(words.insist("еслиб", WordSource.UNDO))
+        assertEquals(WordSource.UNDO, words.get("еслиб")?.source)
+        assertFalse(words.insist("еслиб", WordSource.HAND))
+        assertNull(restored(words).correct("еслиб", "и").autoCorrection)
+    }
+
+    /** The saved learned words, learned back as CorrectorRepository does: by use, earlier, kept, the user's own (#753). */
+    @Test
+    fun `a rebuilt corrector tells the misspellings learned by use from the user's own`() {
+        for ((source, kept, fixed) in listOf(
+            Triple(WordSource.TYPED, false, true), Triple(WordSource.UNKNOWN, false, true),
+            Triple(WordSource.TYPED, true, false), Triple(WordSource.UNKNOWN, true, false),
+            Triple(WordSource.UNDO, false, false), Triple(WordSource.HAND, false, false),
+        )) {
+            val words = LearnedWords()
+            assertTrue(words.add("еслиб", source, 1L))
+            if (kept) assertTrue(words.setKept("еслиб", true))
+            val c = restored(words)
+            c.mayForget = { w -> words.get(w)?.kept != true }
+            assertEquals("$source kept=$kept", if (fixed) "если б" else null, c.correct("еслиб", "и").autoCorrection)
+        }
+    }
+
+    /**
+     * An old word of unknown source may have been the user's wish, from an undo made before sources were
+     * saved: it is put right once, one undo makes it theirs, and so it stays after a restart (#753).
+     */
+    @Test
+    fun `an old word of unknown source is put right once, then an undo makes it the user's for good`() {
+        val store = LearnedWords()
+        assertTrue(store.add("еслиб", WordSource.UNKNOWN, 1L))
+        val c = restored(store)
+        // As CorrectorRepository saves what the corrector learns.
+        c.onWordLearned = { word, source, _ -> assertTrue(store.add(word, source, 2L) || store.insist(word, source)) }
+        assertEquals("если б", c.correct("еслиб", "ну").autoCorrection)
+        assertTrue(c.addUserWord("еслиб", WordSource.UNDO, inUse = true))
+        assertEquals(WordSource.UNDO, store.get("еслиб")?.source)
+        assertNull(c.correct("еслиб", "ну").autoCorrection)
+        assertNull(restored(store).correct("еслиб", "ну").autoCorrection)
+    }
+
+    /** A corrector built from [words] as CorrectorRepository builds it. */
+    private fun restored(words: LearnedWords): Corrector = TestData.corrector("ru").also { c ->
+        words.list().forEach { c.addUserWord(it.word, com.github.dm17ryk.smartaikeyboard.ime.CorrectorRepository.restoredSource(it)) }
     }
 
     /**

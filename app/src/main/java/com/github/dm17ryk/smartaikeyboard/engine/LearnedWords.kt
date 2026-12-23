@@ -104,6 +104,18 @@ class LearnedWords {
         return true
     }
 
+    /**
+     * The user insisted on a word learned only by use ([WordSource.TYPED], [WordSource.UNKNOWN]): it is
+     * theirs now, from [source] ([Corrector.addUserWord], #753). Returns false when nothing changed.
+     */
+    @Synchronized fun insist(word: String, source: WordSource): Boolean {
+        val w = normalize(word)
+        val e = words[w] ?: return false
+        if (e.source !in UNCLAIMED || source in UNCLAIMED) return false
+        setWord(w, e.copy(source = source))
+        return true
+    }
+
     /** The word was used once more. Returns false when it is not a learned word. */
     @Synchronized fun bump(word: String, now: Long): Boolean {
         val w = normalize(word)
@@ -385,6 +397,8 @@ class LearnedWords {
         const val MAX_REMOVED = 500
         /** Longer "words" are not words. */
         const val MAX_WORD_LENGTH = 64
+        /** A word learned only by use, or before the source was saved: the user has not insisted on it ([insist]). */
+        private val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
 
         fun normalize(word: String): String = word.trim().lowercase()
 
