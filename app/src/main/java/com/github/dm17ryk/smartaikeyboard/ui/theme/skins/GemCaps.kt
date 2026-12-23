@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
 import kotlin.math.abs
@@ -75,6 +76,10 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
 
     /** The label the table was last built round; empty for none. */
     private val builtInk = RectF()
+
+    /** How many times it built its paths and shaders (a test counts them: once per size and label, never per frame). */
+    var builds = 0
+        private set
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
@@ -175,21 +180,11 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
         builtW = w
         builtH = h
         builtInk.set(ink ?: EMPTY)
-        // The setting is the key's own outline; the stone lies a rim inside it, its corners cut parallel.
-        val shape = OutlineGeometry.shape(outline, 0f, 0f, w, h, 0f, seed)
-        val c0 = if (shape is OutlineShape.Polygon && shape.points.size == SIDES * 2) shape.points[0] else min(w, h) * CUT
+        builds++
+        val c0 = settingCut(w, h)
         poly(setting, octagon(0f, 0f, w, h, c0))
         metalPaint.shader = LinearGradient(0f, 0f, 0f, h, g.metal.toIntArray(), METAL_STOPS, Shader.TileMode.CLAMP)
-        val rim = g.rimDp * density
-        val sl = rim; val st = rim; val sr = w - rim; val sb = h - rim
-        val cs = max(MIN_CUT * density, c0 - rim * PARALLEL)
-        val m = min(sr - sl, sb - st)
-        val rings = arrayOf(
-            octagon(sl, st, sr, sb, cs),
-            ring(sl, st, sr, sb, cs, m * g.ringOuter),
-            ring(sl, st, sr, sb, cs, m * g.ringInner),
-        )
-        if (ink != null) holdLabel(rings, ink, w, h, cs, m * g.ringInner, g.ringOuter / g.ringInner)
+        val rings = stoneRings(g, w, h, c0, ink)
         poly(stone, rings[0])
         poly(table, rings[2])
         val rng = SeededRandom(seed * 29 + SALT)
@@ -269,6 +264,38 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
             glowPaint.shader = RadialGradient(sx, sy, s, ColorUtils.setAlphaComponent(g.sparkle, GLOW_ALPHA), 0, Shader.TileMode.CLAMP)
         }
     }
+
+    /** How deep the setting's corners are cut on a face [w] x [h]: the setting is the key's own outline. */
+    private fun settingCut(w: Float, h: Float): Float {
+        val shape = OutlineGeometry.shape(outline, 0f, 0f, w, h, 0f, seed)
+        return if (shape is OutlineShape.Polygon && shape.points.size == SIDES * 2) shape.points[0] else min(w, h) * CUT
+    }
+
+    /**
+     * The stone's three octagons on a face [w] x [h] whose setting is cut [c0] deep: its outline a rim inside the
+     * setting, its corners cut parallel; the step; and the table, grown round [ink] when there is one ([holdLabel]).
+     */
+    private fun stoneRings(g: GemCut, w: Float, h: Float, c0: Float, ink: RectF?): Array<FloatArray> {
+        val rim = g.rimDp * density
+        val sl = rim; val st = rim; val sr = w - rim; val sb = h - rim
+        val cs = max(MIN_CUT * density, c0 - rim * PARALLEL)
+        val m = min(sr - sl, sb - st)
+        val rings = arrayOf(
+            octagon(sl, st, sr, sb, cs),
+            ring(sl, st, sr, sb, cs, m * g.ringOuter),
+            ring(sl, st, sr, sb, cs, m * g.ringInner),
+        )
+        if (ink != null) holdLabel(rings, ink, w, h, cs, m * g.ringInner, g.ringOuter / g.ringInner)
+        return rings
+    }
+
+    /**
+     * The stone, its step and its table (as [stoneRings]) on a face [w] x [h] with the label at [ink] (px from the
+     * face's middle; null or empty for none), for a test of the table's geometry (#663); null with no stone.
+     */
+    @VisibleForTesting
+    internal fun ringsFor(w: Float, h: Float, ink: RectF?): Array<FloatArray>? =
+        gem?.let { stoneRings(it, w, h, settingCut(w, h), ink?.takeUnless { r -> r.isEmpty }) }
 
     /**
      * Grows the table ([rings] 2) round the label drawn at [ink] (px from the face's middle) on a face [w] x [h], so

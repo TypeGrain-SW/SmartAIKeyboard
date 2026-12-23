@@ -10,7 +10,9 @@ Test:
 - Open emoji and the clipboard: the ABC key's label sits on the flat face.
 - Turn on Large keys and try English, Russian and Hebrew, with Shift on and off and corner hints on and off: every letter, Q's tail and the tails of ק, ן and ץ sit on the flat face, and the stone looks centred on each key (E and B do not lean).
 - Try a 200% font size and the one-handed layout.
+- Turn on the mechanical key style with Large keys: press and release Щ and Q, and press Shift a few times. The stone's flat face and facets stay where they are.
 
 Watch for:
 - A rim with a piece missing, or a stone that looks off-centre.
 - A letter that touches the bright facets or the metal.
+- Facets that jump when Shift is pressed, or a stone that flickers while a mechanical key goes down.
