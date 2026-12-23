@@ -118,6 +118,18 @@ class KeycapDrawable(
             invalidateSelf()
         }
 
+    /**
+     * Whether the key is one of the Large keys layout's (#387): a skin's washes may reach its larger letters
+     * further ([SkinCapPainter.largeKey], #669).
+     */
+    var largeKey: Boolean = false
+        set(value) {
+            if (value == field) return
+            field = value
+            skinCap?.largeKey = value
+            invalidateSelf()
+        }
+
     /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
     val followsLegend: Boolean get() = skinCap?.followsLegend == true
 
@@ -138,6 +150,19 @@ class KeycapDrawable(
         if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
         ink.set(left, top, right, bottom)
         skin.scaleLabel() // a mechanical key scales it when it draws ([drawScaledSkinFace])
+        invalidateSelf()
+    }
+
+    /**
+     * The box every form of the key's label takes (the letter and its capital), as [setLegendInk] takes one: a
+     * skin's glint dot keeps clear of it on both, so Shift does not make it come and go (#669).
+     */
+    fun setLegendExtent(left: Float, top: Float, right: Float, bottom: Float) {
+        val skin = skinCap ?: return
+        val box = skin.reportedExtent
+        if (box.left == left && box.top == top && box.right == right && box.bottom == bottom) return
+        box.set(left, top, right, bottom)
+        skin.scaleLabel()
         invalidateSelf()
     }
 

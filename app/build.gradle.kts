@@ -413,10 +413,13 @@ tasks.withType<Test>().configureEach {
         // A picture that differs prints one line with its count and box (ExactCompare.kt, #681); the
         // console gets that line with the name of the test, which holds the picture's path. A picture
         // of another size never reaches the comparator: Roborazzi says so in its own line, repeated too.
+        // The listener holds its own logger, not the task's (a task captured by it would not suit the
+        // configuration cache), and the mark is ExactImageComparator.DIFF_MARK (ExactCompare.kt): keep both equal.
+        val diffLog = org.gradle.api.logging.Logging.getLogger("screenshots")
         addTestOutputListener(
             org.gradle.api.tasks.testing.TestOutputListener { test, event ->
                 if (event.message.startsWith("SCREENSHOT DIFF: ") || event.message.contains("The image size is changed")) {
-                    logger.lifecycle("${test.className}.${test.name}: ${event.message.trim()}")
+                    diffLog.lifecycle("${test.className}.${test.name}: ${event.message.trim()}")
                 }
             },
         )

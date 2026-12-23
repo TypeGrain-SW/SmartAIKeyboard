@@ -15,7 +15,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  *
  * To make the files again, on purpose (a new split after a number here has steered a change):
  * `FROZEN_REGEN=1 FROZEN_SEED=<a new seed> ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*"`;
- * commit the files. The seed must differ from the one in the files' header, or the spent split comes back.
+ * commit the files. The seed must differ from every seed of [FrozenEval.SPENT_SEEDS], or a spent split comes
+ * back; add it there in the same commit.
  */
 class FrozenEvalTest {
 
@@ -95,7 +96,7 @@ class FrozenEvalTest {
     @Test
     fun `regenerate the frozen cases (opt in)`() {
         assumeTrue("set FROZEN_REGEN=1 to make the frozen files again", System.getenv("FROZEN_REGEN") == "1")
-        val seed = FrozenEval.newSplitSeed(System.getenv("FROZEN_SEED"), LANGUAGES.map(FrozenEval::seedOf))
+        val seed = FrozenEval.newSplitSeed(System.getenv("FROZEN_SEED"), FrozenEval.SPENT_SEEDS + LANGUAGES.map(FrozenEval::seedOf))
         for (lang in LANGUAGES) {
             FrozenEval.file(lang).apply { parentFile.mkdirs() }.writeText(FrozenEval.generate(lang, seed), Charsets.UTF_8)
         }
@@ -106,6 +107,17 @@ class FrozenEvalTest {
     fun `every frozen file records its seed`() {
         val seeds = LANGUAGES.map(FrozenEval::seedOf)
         assertEquals("all languages of a split share one seed: $seeds", 1, seeds.toSet().size)
+    }
+
+    /** The seed of the files is the last spent one, so every older seed stays spent (#752 review). */
+    @Test
+    fun `every spent seed is kept`() {
+        assertEquals(FrozenEval.SPENT_SEEDS.last(), FrozenEval.seedOf(LANGUAGES.first()))
+        assertEquals("a seed is listed once", FrozenEval.SPENT_SEEDS.size, FrozenEval.SPENT_SEEDS.toSet().size)
+        assertTrue(FrozenEval.FIRST_SEED in FrozenEval.SPENT_SEEDS)
+        for (old in FrozenEval.SPENT_SEEDS) {
+            assertFails { FrozenEval.newSplitSeed(old.toString(), FrozenEval.SPENT_SEEDS) }
+        }
     }
 
     @Test

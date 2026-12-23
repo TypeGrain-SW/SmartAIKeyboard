@@ -17,6 +17,9 @@ private const val COMMON_RANK = 20000
 /** tools/make_proper_nouns.py WIKIDATA_MARKER: the brand names after it (#678). */
 private const val BRAND_MARKER = "#generated brand names"
 
+/** tools/make_proper_nouns.py PLACE_WORDS_START: the ordinary words of places after it (#731), which end the dictionary. */
+private const val PLACE_WORDS_MARKER = "#generated words of places"
+
 /**
  * Proper nouns typed in lower case get their capitals (#370): countries, cities, companies, people's
  * names, and in English weekdays, months, languages and nationalities. Words that are also ordinary
@@ -149,11 +152,15 @@ class ProperNounsTest {
         for (lang in listOf("en", "ru")) {
             val words = HashSet<String>()
             val block = HashSet<String>()
+            val placeWords = HashSet<String>()
             var inBlock = false
+            var inPlaceWords = false
             File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").forEachLine(Charsets.UTF_8) { line ->
                 when {
                     line.startsWith(BRAND_MARKER) -> inBlock = true
+                    line.startsWith(PLACE_WORDS_MARKER) -> inPlaceWords = true
                     line.startsWith("#") || line.isBlank() -> Unit
+                    inPlaceWords -> placeWords += line.substringBefore('\t')
                     inBlock -> block += line.substringBefore('\t')
                     else -> words += line.substringBefore('\t')
                 }
@@ -177,6 +184,12 @@ class ProperNounsTest {
             for (word in block) {
                 assertFalse("$lang: $word of the brand block is a word of the list", word in words)
                 assertTrue("$lang: $word of the brand block is listed", word in entries)
+            }
+            // The words of places (#731) are ordinary words: in lower case, new, and on no list.
+            for (word in placeWords) {
+                assertEquals("$lang: $word", word.lowercase(), word)
+                assertFalse("$lang: $word of the places' words is a word of the dictionary", word in words || word in block)
+                assertFalse("$lang: $word of the places' words is listed", word in entries)
             }
         }
     }

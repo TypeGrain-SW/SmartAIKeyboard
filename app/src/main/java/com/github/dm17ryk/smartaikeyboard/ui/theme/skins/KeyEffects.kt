@@ -179,11 +179,14 @@ sealed interface CapEffect {
 
     /**
      * The face shaded from [top] at its top edge to [bottom] at its bottom edge (ARGB overlays, 0 for none):
-     * a face that is lighter at the top, as the mockups' gradient caps are.
+     * a face that is lighter at the top, as the mockups' gradient caps are. On a key of the Large keys layout
+     * (#387) the shade runs from the top over [largeSpan] times the face's height: its light reaches further down,
+     * where a large key's letters reach (#669). 1 keeps it the face's height.
      */
     data class FaceShade(
         val top: Int,
         val bottom: Int,
+        val largeSpan: Float = 1f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
@@ -199,7 +202,9 @@ sealed interface CapEffect {
      * Under a key's label as the key reports it drawn (its letters' box, from the face's middle: a large key's is
      * larger and lower, a capital lower still), a shade with [legendReach] reaches that many times the box's half
      * width and height, a pixel round it, either way of the box's middle, when the shade as sized does not: the
-     * letters lie on its dark core end to end. 0 keeps it as sized.
+     * letters lie on its dark core end to end. 0 keeps it as sized. On a key of the Large keys layout (#387) it
+     * reaches [largeReach] times instead, when that is set: a large key's wide letters (Ы, Л) reach further out to
+     * the shade's soft edge than a small key's (#669).
      */
     data class Spot(
         val color: Int,
@@ -211,6 +216,7 @@ sealed interface CapEffect {
         val middle: Boolean = false,
         val labelReach: Float = 0f,
         val legendReach: Float = 0f,
+        val largeReach: Float = 0f,
     ) : CapEffect
 
     /**
