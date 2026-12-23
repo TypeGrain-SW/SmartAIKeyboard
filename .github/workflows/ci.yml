@@ -101,22 +101,22 @@ jobs:
         with:
           cache-read-only: true
 
-      # Robolectric's Android jars, from the build job's cache (#668): only restored, since these tests
-      # need fewer of them and must not save a cache under that key that lacks some.
+      # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: these tests
+      # need fewer SDK levels, and one (Android 9) that no unit test asks for.
       - name: Robolectric cache key
         id: robolectric
         run: |
           version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test app/src/testFull; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
-          echo "prefix=robolectric-full-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-full-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+          shots=app/src/test/java/com/github/dm17ryk/smartaikeyboard/screenshots
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' "$shots"; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-screenshots-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-screenshots-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: ${{ steps.robolectric.outputs.key }}
           restore-keys: ${{ steps.robolectric.outputs.prefix }}
-
       # The keyboard and Settings drawn on phones and tablets, compared with app/src/test/screenshots
       # (#261, docs/screenshot-tests.md).
       - name: Screenshot tests
@@ -132,6 +132,7 @@ jobs:
             app/build/reports/roborazzi/
             app/build/reports/screenshots/
             app/build/test-results/roborazzi/
+            app/build/test-results/screenshots/
           if-no-files-found: ignore
 
   # The Google Play build (#180): the release build without Debug mode, the dev self-update and the
