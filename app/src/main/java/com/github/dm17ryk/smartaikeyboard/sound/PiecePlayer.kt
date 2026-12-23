@@ -16,7 +16,6 @@ object PiecePlayer {
     /** Plays [samples] at [rate], stopping the sound played before. Call on the main thread. */
     fun play(samples: FloatArray, rate: Int) {
         stop()
-        last = samples
         if (samples.isEmpty()) return
         val pcm = ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt().toShort() }
         val t = try {
@@ -52,6 +51,7 @@ object PiecePlayer {
         } catch (e: IllegalStateException) {
             stop()
         }
+        last = samples
     }
 
     /** Stops and frees the sound playing, if any. */
