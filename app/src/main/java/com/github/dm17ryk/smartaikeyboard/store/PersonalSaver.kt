@@ -43,11 +43,12 @@ class PersonalSaver(
         if (due < scheduledAt) schedule(due, demand = false)
     }
 
-    /** Saves now, whatever changed or not (the keyboard hides, is destroyed, memory is short). */
+    /**
+     * Saves now, whatever changed or not (the keyboard hides, is destroyed, memory is short). False when
+     * the save was not taken: after [stop], or with the executor shut down.
+     */
     @Synchronized
-    fun saveNow() {
-        if (!stopped) schedule(clock(), demand = true)
-    }
+    fun saveNow(): Boolean = !stopped && schedule(clock(), demand = true)
 
     /**
      * No save is scheduled from now on; [changed] and [saveNow] do nothing. A [saveNow] asked for before
@@ -62,18 +63,20 @@ class PersonalSaver(
         scheduledAt = Long.MAX_VALUE
     }
 
-    private fun schedule(at: Long, demand: Boolean) {
+    /** Schedules [run] at [at]; false when the executor is shut down (nothing can be saved any more). */
+    private fun schedule(at: Long, demand: Boolean): Boolean {
         scheduled?.cancel(false)
         scheduledAt = at
         onDemand = demand
         scheduled = try {
             executor.schedule(::run, (at - clock()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
         } catch (e: RejectedExecutionException) {
-            // The executor is shut down: nothing can be saved any more.
             stopped = true
             scheduledAt = Long.MAX_VALUE
+            onDemand = false
             null
         }
+        return scheduled != null
     }
 
     private fun run() {

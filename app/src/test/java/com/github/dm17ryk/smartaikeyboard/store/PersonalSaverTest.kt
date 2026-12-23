@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.store.PersonalSaver.Companion.IDLE_MS
 import com.github.dm17ryk.smartaikeyboard.store.PersonalSaver.Companion.MAX_WAIT_MS
 import com.github.dm17ryk.smartaikeyboard.store.PersonalSaver.Companion.RETRY_MS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,7 +95,7 @@ class PersonalSaverTest {
                 true
             }
             saver.changed()
-            saver.saveNow()
+            assertTrue(saver.saveNow())
             saver.stop() // before the executor has begun the save
             saver.changed() // late: nothing new is asked for
             saver.saveNow()
@@ -196,7 +197,7 @@ class PersonalSaverTest {
         r.at(0L)
         r.saver.stop()
         r.saver.changed()
-        r.saver.saveNow()
+        assertFalse("not taken after stop", r.saver.saveNow())
         r.at(10 * MAX_WAIT_MS)
         assertEquals(listOf(0L), r.saves)
 
@@ -216,7 +217,7 @@ class PersonalSaverTest {
         val shut = Rig()
         shut.scheduler.shutdown()
         shut.saver.changed() // no RejectedExecutionException
-        shut.saver.saveNow()
+        assertFalse("not taken by a shut executor", shut.saver.saveNow())
         assertNull(shut.scheduler.nextDue())
     }
 

@@ -339,44 +339,107 @@ class PersonalStoreSaveTest {
     private fun textStore(): PersonalStore =
         PersonalStore(dbFile, asideDir, { 1_000L }, textFile = ::textOf, pendingFile = pendingFile).also { opened += it }
 
+    private val notesFile by lazy { File(tmp.root, "no_backup/${PersonalStore.TEXT_NOTES_NAME}") }
+
     @Test
-    fun `a pending deletion stays on the list until both text files are moved in, through failures and kills`() {
-        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText(words().toText()) }
-        val modelText = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("the old model") }
-        var store = textStore()
-        // Deleted before the files were moved in: it waits, since both files hold the word.
-        assertTrue("kept to be made", store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
-        assertFalse("nothing saved over it", store.save("ru", words(), model()))
+    fun `a deletion while text files are left is made at once and kept out of them through every kill`() {
+        for (modelFirst in listOf(false, true)) for (step in PersonalStore.Step.entries) {
+            opened.forEach(PersonalStore::close)
+            opened.clear()
+            tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+            val label = "$step, ${if (modelFirst) "model" else "words"} first"
+            val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+            val modelText = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("old model") }
+            val fromWords = { s: PersonalStore -> s.moveWordsIn("ru", wordsText, words().apply { add("дом", WordSource.TYPED, 5L) }) }
+            val fromModel = { s: PersonalStore -> s.moveModelIn("ru", modelText, model()) }
+            val (first, second) = if (modelFirst) fromModel to fromWords else fromWords to fromModel
 
-        val steps = listOf(PersonalStore.Step.ROWS, PersonalStore.Step.BEFORE_COMMIT) // a failure in the transaction, a kill before its commit
-        for (step in steps) {
-            store.failAt = step
-            assertThrows(PersonalStore.InjectedFailure::class.java) { store.moveWordsIn("ru", wordsText, words()) }
+            var store = textStore()
+            assertTrue(label, store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+            assertFalse("$label: made in the store at once", pendingFile.exists())
+            assertTrue(label, notesFile.readText().contains("кот"))
+
+            store.failAt = step // the first move fails or is killed there; the store starts again
+            assertThrows(label, PersonalStore.InjectedFailure::class.java) { first(store) }
             store.close()
             store = textStore()
-            assertTrue("words $step", pendingFile.readText().contains("кот"))
-        }
-        assertTrue(store.moveWordsIn("ru", wordsText, words()))
-        assertFalse(wordsText.exists())
-        assertTrue("the model's file holds it still", pendingFile.readText().contains("кот"))
-        store.close() // killed between the two moves
-        store = textStore()
-        assertTrue(pendingFile.readText().contains("кот"))
+            assertTrue(label, first(store))
+            assertTrue("$label: the other file holds it still", notesFile.readText().contains("кот"))
 
-        for (step in steps) {
+            // A second deletion while one file is left, as the user makes it on what is loaded.
+            val live = store.load("ru")!!
+            live.words.forget("мама", 60L)
+            live.model.forgetWord("мама")
+            assertTrue(label, store.deleteWord("ru", "мама", live.words, live.model))
+            store.close() // killed between the two moves
+            store = textStore()
+
             store.failAt = step
-            assertThrows(PersonalStore.InjectedFailure::class.java) { store.moveModelIn("ru", modelText, model()) }
+            assertThrows(label, PersonalStore.InjectedFailure::class.java) { second(store) }
             store.close()
             store = textStore()
-            assertTrue("model $step", pendingFile.readText().contains("кот"))
+            assertTrue(label, second(store))
+            assertFalse("$label: every text file moved in, the notes are done", notesFile.exists())
+            assertFalse(label, pendingFile.exists())
+
+            val loaded = store.load("ru")!!
+            for (gone in listOf("кот", "мама")) {
+                assertFalse("$label $gone", gone in loaded.words)
+                assertTrue("$label $gone", loaded.words.isRemoved(gone))
+                assertEquals("$label $gone", 0.0, loaded.model.wordCount(gone), 0.0)
+            }
+            assertTrue(label, "дом" in loaded.words)
         }
-        assertTrue(store.moveModelIn("ru", modelText, model()))
-        assertFalse("every text file moved in: the list is done", pendingFile.exists())
-        val loaded = store.load("ru")!!
-        assertFalse("кот" in loaded.words)
-        assertTrue(loaded.words.isRemoved("кот"))
-        assertEquals(0.0, loaded.model.wordCount("кот"), 0.0)
-        assertTrue("мама" in loaded.words)
+    }
+
+    @Test
+    fun `a text file that is never moved holds back neither the deletion nor the saves`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("cannot be read") }
+        textOf("ru", PersonalStore.MODEL).mkdirs() // a folder with the file's name is not a file
+        val store = textStore()
+        val words = words()
+        val model = model()
+        assertTrue(store.replaceWords("ru", words))
+        assertTrue(store.replaceModel("ru", model))
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertFalse("made at once", pendingFile.exists())
+        assertTrue("noted for the words file only", notesFile.readText().contains("кот"))
+        assertFalse("кот" in store.loadWords("ru")!!)
+
+        words.add("кот", WordSource.HAND, 60L) // added again by hand: the note never touches the store
+        assertTrue("saves go on", store.save("ru", words, model))
+        assertEquals(60L, store.load("ru")!!.words.get("кот")!!.added)
+
+        wordsText.delete() // the file is gone: its note is done at the next use
+        assertTrue(store.save("ru", words, model))
+        assertFalse(notesFile.exists())
+    }
+
+    @Test
+    fun `a left-over that cannot be deleted fails no deletion and is counted in the log`() {
+        val stuck = object : File(textOf("ru", PersonalStore.WORDS).path) {
+            override fun isFile() = true
+            override fun delete() = false
+        }
+        val store = PersonalStore(
+            dbFile, asideDir, { 1_000L }, textFile = { _, what -> stuck.takeIf { what == PersonalStore.WORDS } }, pendingFile = pendingFile,
+        ).also { opened += it }
+        val words = words()
+        val model = model()
+        assertFalse("moved, the file not deleted", store.moveWordsIn("ru", stuck, words))
+        assertTrue(store.replaceModel("ru", model))
+        ShadowLog.clear()
+        for (word in listOf("кот", "мама")) {
+            words.forget(word, 50L)
+            model.forgetWord(word)
+            assertTrue(word, store.deleteWord("ru", word, words, model))
+        }
+        assertFalse(pendingFile.exists())
+        assertFalse(notesFile.exists())
+        val logged = ShadowLog.getLogs().joinToString("\n") { it.msg }
+        assertTrue(logged, logged.contains("left-over text files not deleted, 2 deletions in a row"))
     }
 
     @Test
