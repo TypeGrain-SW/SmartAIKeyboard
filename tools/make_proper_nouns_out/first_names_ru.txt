@@ -1,0 +1,278 @@
+# Forms of first names that are ordinary words too or slips of one (#725). Written by
+# tools/make_proper_nouns.py; read by FirstNamesTest. Columns: form, Tatoeba with a capital, in
+# lower case (inside sentences), the ordinary reading, the slip measure ("word slips / meant":
+# how often slips of frequent words, the likeliest first, type it, and how often it is meant), the
+# mark ("sure": put in by itself; "?": only offered) and what became of it.
+Ада	0	20	Tatoeba in lower case	-	?f	offered
+Аде	0	0	ад (NOUN) 6443	-	?d	offered
+Аду	0	64	Tatoeba in lower case	-	?o	offered
+Ады	0	0	hand list GIVEN_OFFER	-	?o	offered
+Акселе	0	0	аксель (NOUN): no other form counted	-	sure	name
+Акселем	0	0	аксель (NOUN): no other form counted	-	sure	name
+Аксель	0	1	Tatoeba in lower case	-	?m	offered
+Акселю	0	0	аксель (NOUN): no other form counted	-	sure	name
+Акселя	0	0	аксель (NOUN): no other form counted	-	sure	name
+Алана	2	0	алан (NOUN) 21	-	?o	offered
+Алане	0	0	алан (NOUN) 21	-	?o	offered
+Аланом	3	0	алан (NOUN) 21	-	sure	name
+Алану	0	0	алан (NOUN) 21	-	?d	offered
+Але	0	0	алло (INTJ) 25182	-	?d	offered
+Алей	0	0	алый (COMP) 2234	налей 2.9 / 1048.1	?o	offered
+Алле	0	0	алле (INTJ): no other form counted	-	sure	name
+Ане	3	0	ана (NOUN) 1943	-	sure	name
+Арам	0	0	ар (NOUN) 520	-	?m	offered
+Аркадии	0	0	аркадия (NOUN): no other form counted	-	sure	name
+Аркадий	2	0	аркадия (NOUN): no other form counted	-	sure	name
+Аркадию	3	0	аркадия (NOUN): no other form counted	-	sure	name
+Аркадия	2	0	аркадия (NOUN): no other form counted	-	sure	name
+Арменом	0	0	-	барменом 0.6 / 0.8	sure	name, a slip close
+Асе	0	0	ас (NOUN) 1074	-	?d	offered
+Асей	0	0	-	всей 25.7 / 7.3	-	left out: a slip of "всей" more often than meant
+Асю	0	0	-	всю 73.1 / 10.2	-	left out: a slip of "всю" more often than meant
+Бен	13	4	Tatoeba in lower case	-	?m	offered
+Бена	6	2	Tatoeba in lower case	-	?o	offered
+Бене	1	1	Tatoeba in lower case	-	?o	offered
+Боре	1	0	бор (NOUN) 383, бора (NOUN) 265	-	?d	offered
+Борей	0	0	борей (NOUN): no other form counted	борец 0.9 / 4.7	sure	name
+Бори	1	0	-	борт 10.2 / 7.7	sure	name, a slip close
+Вале	0	0	вал (NOUN) 562	-	?d	offered
+Валей	0	0	-	вашей 13.6 / 6.5	-	left out: a slip of "вашей" more often than meant
+Валериан	0	0	валериана (NOUN) 20	валерианы 0.0 / 8.8	?m	offered
+Валериана	0	0	валериана (NOUN) 20	-	?o	offered
+Валериане	0	0	валериана (NOUN) 20	-	?o	offered
+Валериану	0	0	валериана (NOUN) 20	-	?d	offered
+Вали	0	19	Tatoeba in lower case	-	?o	offered
+Валю	0	1	Tatoeba in lower case	-	?o	offered
+Варвара	2	2	Tatoeba in lower case	-	?f	offered
+Варваре	1	0	варвар (NOUN) 391	-	?d	offered
+Варвару	0	0	варвар (NOUN) 391	-	?o	offered
+Варвары	0	2	Tatoeba in lower case	-	?o	offered
+Варе	0	0	вар (NOUN): no other form counted	вере 0.6 / 8.5	sure	name
+Вари	0	5	Tatoeba in lower case	-	?o	offered
+Варю	0	28	Tatoeba in lower case	-	?o	offered
+Васе	1	0	-	все 300.0 / 33.1	-	left out: a slip of "все" more often than meant
+Васи	3	0	-	вами 123.9 / 39.2	-	left out: a slip of "вами" more often than meant
+Васю	1	0	-	всю 19.5 / 33.2	sure	name, a slip close
+Вероника	3	0	вероника (NOUN) 26	-	sure	name
+Веронике	0	0	вероника (NOUN) 26	-	?d	offered
+Вероники	1	0	вероника (NOUN) 26	-	?o	offered
+Вероникой	1	0	вероника (NOUN) 26	-	?o	offered
+Веронику	1	0	вероника (NOUN) 26	-	?o	offered
+Вики	1	3	Tatoeba in lower case	-	?o	offered
+Викторией	1	0	виктория (NOUN): no other form counted	-	sure	name
+Виктории	4	0	виктория (NOUN): no other form counted	-	sure	name
+Викторию	1	0	виктория (NOUN): no other form counted	-	sure	name
+Витей	0	0	витой (COMP): no other form counted	-	sure	name
+Вове	0	0	-	вовсе 18.5 / 8.1	-	left out: a slip of "вовсе" more often than meant
+Галя	0	1	Tatoeba in lower case	-	?f	offered
+Гена	1	3	Tatoeba in lower case	-	?m	offered
+Гене	0	0	a frequent word's form (offer_only)	-	?d	offered
+Геной	0	0	-	герой 3.2 / 2.5	sure	name, a slip close
+Гену	0	0	a frequent word's form (offer_only)	-	?o	offered
+Гены	0	11	Tatoeba in lower case	-	?o	offered
+Дана	1	17	Tatoeba in lower case	-	?f	offered
+Даны	0	7	Tatoeba in lower case	-	?o	offered
+Даши	0	0	-	дали 4.9 / 5.8	sure	name, a slip close
+Диме	1	0	дим (NOUN): no other form counted	димео 0.2 / 7.7	sure	name
+Диму	0	0	дим (NOUN): no other form counted	зиму 0.5 / 7.7	sure	name
+Димы	0	0	дим (NOUN): no other form counted	зимы 0.4 / 9.1	sure	name
+Дина	0	2	Tatoeba in lower case	-	?f	offered
+Дине	0	0	дина (NOUN): no other form counted	-	sure	name
+Диной	0	0	дина (NOUN): no other form counted	-	sure	name
+Дину	0	0	дина (NOUN): no other form counted	-	sure	name
+Дины	0	0	дина (NOUN): no other form counted	-	sure	name
+Жене	0	300	Tatoeba in lower case	-	?d	offered
+Жени	0	0	женить (VERB) 148	-	?o	offered
+Женю	0	0	женить (VERB) 148	-	?o	offered
+Жора	0	0	жор (NOUN): no other form counted	жопа 2.4 / 26.4	sure	name
+Жоре	0	0	жор (NOUN): no other form counted	жопе 2.0 / 3.4	sure	name, a slip close
+Жору	0	0	жор (NOUN): no other form counted	жопу 4.8 / 3.4	sure	name, a slip close
+Жоры	1	0	жор (NOUN): no other form counted	жопы 0.9 / 4.1	sure	name
+Иду	0	657	Tatoeba in lower case	-	-	not listed: one of the 1000 most frequent words
+Иды	0	2	Tatoeba in lower case	-	?o	offered
+Ильи	0	0	-	или 49.3 / 57.6	sure	name, a slip close
+Инну	0	0	инну (NOUN): no other form counted	финну 0.2 / 3.7	sure	name
+Ира	1	0	ир (NOUN): no other form counted	-	sure	name
+Ире	0	0	ир (NOUN): no other form counted	-	sure	name
+Иру	1	0	ир (NOUN): no other form counted	-	sure	name
+Иры	1	0	ир (NOUN): no other form counted	игры 24.1 / 57.8	sure	name
+Карле	0	0	карла (NOUN) 231	-	?o	offered
+Карлу	1	0	карла (NOUN) 231	-	?d	offered
+Кате	1	0	кат (NOUN) 58	-	?d	offered
+Кати	4	0	катить (VERB) 252	-	sure	name
+Коле	0	1	Tatoeba in lower case	-	?d	offered
+Колей	0	0	колея (NOUN) 563	-	?o	offered
+Коли	0	5	Tatoeba in lower case	-	?o	offered
+Колю	2	1	Tatoeba in lower case	-	?o	offered
+Костей	0	86	Tatoeba in lower case	-	?o	offered
+Кости	2	118	Tatoeba in lower case	-	?o	offered
+Костю	0	0	-	костюм 13.2 / 22.2	sure	name, a slip close
+Лева	0	0	hand list GIVEN_OFFER	-	?m	offered
+Леве	0	0	hand list GIVEN_OFFER	левее 2.5 / 3.4	?d	offered, a slip close
+Левой	1	125	Tatoeba in lower case	-	?o	offered
+Леву	0	0	hand list GIVEN_OFFER	левую 3.2 / 3.4	?o	offered, a slip close
+Левы	0	0	лев (NOUN) 2088, левый (ADJS) 7790	-	?o	offered
+Лелей	0	0	лелеять (VERB) 262	-	?o	offered
+Лели	0	0	-	леди 34.8 / 59.1	sure	name, a slip close
+Лене	2	0	лен (NOUN) 29	-	?d	offered
+Леней	0	0	лень (NOUN) 439	-	?o	offered
+Лени	0	15	Tatoeba in lower case	-	?o	offered
+Лену	1	0	лен (NOUN) 29	-	?o	offered
+Лены	1	0	лен (NOUN) 29	-	?o	offered
+Лида	0	0	лид (NOUN): no other form counted	-	sure	name
+Лиде	0	0	лид (NOUN): no other form counted	-	sure	name
+Лиду	0	0	лид (NOUN): no other form counted	лижу 0.1 / 7.2	sure	name
+Лиды	0	0	лид (NOUN): no other form counted	-	sure	name
+Лине	1	0	линь (NOUN) 208	-	?d	offered
+Люба	0	0	люб (ADJS) 64	-	?f	offered
+Любе	0	0	-	любое 14.9 / 1.1	-	left out: a slip of "любое" more often than meant
+Любой	0	565	Tatoeba in lower case	-	-	not listed: one of the 1000 most frequent words
+Любу	0	0	-	любую 7.7 / 1.1	-	left out: a slip of "любую" more often than meant
+Любы	0	0	люб (ADJS) 64	любые 9.6 / 1.4	-	left out: a slip of "любые" more often than meant
+Люда	0	1	Tatoeba in lower case	-	?f	offered
+Люде	0	0	люд (NOUN) 268	-	?d	offered
+Людой	0	0	-	любой 10.4 / 0.8	-	left out: a slip of "любой" more often than meant
+Люду	0	1	Tatoeba in lower case	блюду 0.2 / 1.1	?o	offered
+Люды	0	0	люд (NOUN) 268	-	?o	offered
+Макс	2	0	hand list GIVEN_OFFER	-	?m	offered
+Максе	0	0	макса (NOUN): no other form counted	-	sure	name
+Максим	3	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name
+Максима	1	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name
+Максиме	0	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name
+Максимом	0	0	максим (NOUN): no other form counted	-	sure	name
+Максиму	0	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name
+Максу	0	0	макса (NOUN): no other form counted	-	sure	name
+Маргарита	3	2	Tatoeba in lower case	-	?f	offered
+Маргарите	0	0	маргарит (NOUN) 109	-	?d	offered
+Маргариту	0	0	маргарит (NOUN) 109	-	?o	offered
+Маргариты	1	0	маргарит (NOUN) 109	-	?o	offered
+Марта	9	59	Tatoeba in lower case	-	?f	offered
+Марте	4	48	Tatoeba in lower case	-	?d	offered
+Марту	7	1	март (NOUN) 306	-	?o	offered
+Маше	72	5	маш (NOUN) 43	машет 1.0 / 821.5	sure	name
+Мирон	1	0	мирон (NOUN): no other form counted	-	sure	name
+Мирона	0	0	мирон (NOUN): no other form counted	мирна 0.0 / 13.9	sure	name
+Мироне	0	0	мирон (NOUN): no other form counted	мирное 0.4 / 2.8	sure	name
+Мироном	0	0	мирон (NOUN): no other form counted	мирном 0.0 / 4.6	sure	name
+Мирону	0	0	мирон (NOUN): no other form counted	-	sure	name
+Моте	0	0	мот (NOUN) 25	мое 9.3 / 1.1	-	left out: a slip of "мое" more often than meant
+Мотей	0	0	-	моей 17.0 / 0.8	-	left out: a slip of "моей" more often than meant
+Моти	0	1	Tatoeba in lower case	-	?o	offered
+Мотю	0	0	-	мою 10.3 / 1.1	-	left out: a slip of "мою" more often than meant
+Мотя	0	0	-	моя 27.9 / 8.8	-	left out: a slip of "моя" more often than meant
+Наде	1	0	a frequent word's form (offer_only)	-	?d	offered
+Насте	0	0	наст (NOUN): no other form counted	пасте 0.0 / 17.8	sure	name
+Ноам	1	0	a frequent word's form (offer_only)	-	?m	offered
+Одеда	0	0	-	одежда 10.2 / 12.2	sure	name, a slip close
+Одеде	0	0	-	одежде 4.0 / 2.5	sure	name, a slip close
+Одеду	0	0	-	одежду 13.3 / 3.1	-	left out: a slip of "одежду" more often than meant
+Олене	0	0	олень (NOUN) 2080	-	?d	offered
+Олену	0	0	-	одену 0.6 / 1.1	sure	name, a slip close
+Олены	0	0	-	оленя 0.7 / 1.4	sure	name, a slip close
+Омера	0	0	-	номера 11.0 / 16.2	sure	name, a slip close
+Омере	0	0	-	номере 4.8 / 3.3	sure	name, a slip close
+Омером	0	0	-	номером 3.4 / 5.4	sure	name, a slip close
+Осип	0	1	Tatoeba in lower case	-	?m	offered
+Оскар	4	0	оскар (NOUN) 28	-	sure	name
+Оскара	0	0	оскар (NOUN) 28	-	?o	offered
+Оскаре	0	0	оскар (NOUN) 28	-	?o	offered
+Оскаром	0	0	оскар (NOUN) 28	-	?o	offered
+Оскару	0	0	оскар (NOUN) 28	-	?d	offered
+Отар	0	0	отара (NOUN): no other form counted	-	sure	name
+Отара	0	0	отара (NOUN): no other form counted	-	sure	name
+Отаре	0	1	Tatoeba in lower case	-	?o	offered
+Отару	1	1	Tatoeba in lower case	-	?d	offered
+Паши	0	0	пахать (VERB) 672	-	?o	offered
+Пашу	0	4	Tatoeba in lower case	-	?o	offered
+Поле	2	287	Tatoeba in lower case	-	?d	offered
+Полей	0	22	Tatoeba in lower case	-	?o	offered
+Поли	0	1	Tatoeba in lower case	-	?o	offered
+Полю	3	14	Tatoeba in lower case	-	?o	offered
+Поля	4	148	Tatoeba in lower case	-	?f	offered
+Рае	0	0	рай (NOUN) 3254	-	?d	offered
+Раи	0	0	-	ради 85.2 / 1.4	-	left out: a slip of "ради" more often than meant
+Раю	0	31	Tatoeba in lower case	-	?o	offered
+Рая	0	14	Tatoeba in lower case	-	?f	offered
+Рое	0	0	рой (NOUN): no other form counted	-	sure	name
+Роем	0	1	Tatoeba in lower case	-	?o	offered
+Рой	1	12	Tatoeba in lower case	-	?m	offered
+Рома	2	5	Tatoeba in lower case	-	?m	offered
+Роме	1	0	ром (NOUN) 1059	-	?d	offered
+Рому	0	1	Tatoeba in lower case	-	?o	offered
+Ромы	0	0	ром (NOUN) 1059	росы 0.2 / 9.5	?o	offered
+Рою	0	5	Tatoeba in lower case	-	?d	offered
+Роя	1	1	Tatoeba in lower case	-	?o	offered
+Рустам	0	0	руст (NOUN): no other form counted	-	sure	name
+Рут	1	2	Tatoeba in lower case	-	?f	offered
+Сане	0	1	Tatoeba in lower case	-	?d	offered
+Саней	0	2	hand list GIVEN_OFFER	-	?o	offered
+Сани	0	8	hand list GIVEN_OFFER	-	?o	offered
+Саше	1	0	саше (NOUN): no other form counted	-	sure	name
+Семена	0	45	Tatoeba in lower case	-	?o	offered
+Сене	0	7	Tatoeba in lower case	-	?d	offered
+Сеней	0	1	Tatoeba in lower case	сенсей 0.7 / 5.8	?o	offered
+Сени	0	3	Tatoeba in lower case	-	?o	offered
+Сеню	0	0	-	меню 5.5 / 8.0	sure	name, a slip close
+Сеня	3	0	-	меня 2103.4 / 61.5	-	left out: a slip of "меня" more often than meant
+Сержу	1	0	сердить (VERB) 250	-	?d	offered
+Симу	0	1	Tatoeba in lower case	сниму 2.6 / 10.0	?o	offered
+Соне	1	0	hand list GIVEN_OFFER	-	?d	offered
+Соней	1	1	hand list GIVEN_OFFER	-	?o	offered
+Соню	0	0	hand list GIVEN_OFFER	-	?o	offered
+Соня	5	15	hand list GIVEN_OFFER	-	?f	offered
+Степа	0	0	степ (NOUN) 86	-	?m	offered
+Степе	0	0	степ (NOUN) 86	стене 1.9 / 30.8	?d	offered
+Степу	0	0	степ (NOUN) 86	стену 1.9 / 30.9	?o	offered
+Степы	0	0	степ (NOUN) 86	стены 2.2 / 36.5	?o	offered
+Тане	1	0	тан (NOUN) 894	-	?d	offered
+Тема	0	162	hand list GIVEN_OFFER	-	?m	offered
+Теме	0	130	hand list GIVEN_OFFER	-	?d	offered
+Темой	0	30	hand list GIVEN_OFFER	-	?o	offered
+Тему	0	530	hand list GIVEN_OFFER	-	?o	offered
+Темы	0	172	hand list GIVEN_OFFER	-	?o	offered
+Толе	0	0	толь (NOUN) 40	столе 12.1 / 3.4	-	left out: a slip of "столе" more often than meant
+Толей	0	0	толь (NOUN) 40	тощей 0.1 / 2.5	?o	offered
+Толи	0	0	толь (NOUN) 40	-	?o	offered
+Толю	0	0	толь (NOUN) 40	-	?o	offered
+Толя	1	0	толь (NOUN) 40	-	?m	offered
+Том	27385	3497	a frequent word's form (offer_only)	-	-	not listed: one of the 1000 most frequent words
+Тома	23554	6	a frequent word's form (offer_only)	-	?o	offered
+Тому	10769	1014	a frequent word's form (offer_only)	-	-	not listed: one of the 1000 most frequent words
+Томы	1	0	a frequent word's form (offer_only)	атомы 0.9 / 94756.0	?o	offered
+Тоне	0	24	Tatoeba in lower case	-	?d	offered
+Тоней	0	0	тоня (NOUN): no other form counted	-	sure	name
+Тоню	0	0	тоня (NOUN): no other form counted	-	sure	name
+Тоня	1	0	тоня (NOUN): no other form counted	-	sure	name
+Тоси	1	0	-	тост 6.5 / 5.4	sure	name, a slip close
+Уле	0	0	-	пуле 1.8 / 1.1	sure	name, a slip close
+Улей	0	8	Tatoeba in lower case	-	?o	offered
+Ули	0	0	-	ушли 29.6 / 1.4	-	left out: a slip of "ушли" more often than meant
+Улю	0	0	-	пулю 6.2 / 1.1	-	left out: a slip of "пулю" more often than meant
+Уля	0	0	-	пуля 9.4 / 8.8	sure	name, a slip close
+Хана	1	13	Tatoeba in lower case	-	?f	offered
+Хане	0	0	хан (NOUN) 4106	-	?d	offered
+Хану	1	1	Tatoeba in lower case	-	?o	offered
+Ханы	0	0	хан (NOUN) 4106	-	?o	offered
+Шоте	0	0	hand list GIVEN_OFFER	-	?d	offered
+Шоту	0	0	hand list GIVEN_OFFER	шоу 3.5 / 14.8	?o	offered
+Шуры	0	1	Tatoeba in lower case	шкуры 0.7 / 10.3	?o	offered
+Эли	1	0	эль (NOUN) 2015	-	?m	offered
+Эльдар	0	1	Tatoeba in lower case	-	?m	offered
+Эране	0	0	-	экране 2.1 / 0.5	-	left out: a slip of "экране" more often than meant
+Эрика	4	0	эрика (NOUN) 351	-	sure	name
+Эрике	0	0	эрика (NOUN) 351	-	?o	offered
+Эрику	0	0	эрика (NOUN) 351	-	?d	offered
+Эрих	1	0	a frequent word's form (offer_only)	-	?m	offered
+Юли	1	3	Tatoeba in lower case	-	?o	offered
+Юля	0	0	-	для 168.5 / 43.9	-	left out: a slip of "для" more often than meant
+Юра	2	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name
+Юре	0	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name
+Юрой	0	0	юра (NOUN): no other form counted	юной 0.3 / 13.1	sure	name
+Юру	0	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name
+Юры	1	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name
+Яан	0	0	-	чан 8.4 / 8.8	sure	name, a slip close
+Яков	3	0	як (NOUN) 369	-	sure	name
+Ясе	0	0	яс (NOUN) 122	все 265.1 / 1.1	-	left out: a slip of "все" more often than meant
+Ясей	0	0	-	всей 6.2 / 0.8	-	left out: a slip of "всей" more often than meant
+Ясю	0	0	-	всю 17.1 / 1.1	-	left out: a slip of "всю" more often than meant
+Яся	0	0	-	вся 8.2 / 8.8	sure	name, a slip close

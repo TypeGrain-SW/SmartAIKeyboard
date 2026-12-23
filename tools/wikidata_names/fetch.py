@@ -17,8 +17,8 @@ Usage (Python 3, standard library only), from the repository root:
       Runs given_names_ru.rq for each country on its COUNTRIES line, then given_labels_ru.rq for the names
       it found, and writes given_names_ru.tsv (#725):
       "<Russian label>\t<people>", the given names (P735) of the people of those countries with a
-      Russian label of one word, and how many people of all of them have it (a person of two of them
-      counts twice), most first.
+      Russian label of one word in Russian letters (not "Јелена", with the Serbian "ј"), and how many
+      people of all of them have it (a person of two of them counts twice), most first.
 
 A failed or cut-off fetch never replaces the snapshot: the run stops, writing nothing, when a class of
 brands returns no item or when the new file would keep less than KEEP of the rows the old one had (for
@@ -52,6 +52,8 @@ RETRIES = 3
 BATCH = 200
 ITEM = re.compile(r'^http://www\.wikidata\.org/entity/(Q\d+)$')
 ONE_WORD = re.compile(r'^[^\W\d_]+$')
+# A given name's Russian label: one word in Russian letters, as make_proper_nouns.py's RUSSIAN_NAME.
+RUSSIAN_NAME = re.compile(r'^[А-ЯЁ][а-яё]+$')
 # What a label or alias may hold: letters, digits, spaces and common punctuation, no tabs or newlines.
 TEXT = re.compile(r'^[^\t\r\n\x00-\x1f]{1,200}$')
 
@@ -199,7 +201,7 @@ def given():
         values = ' '.join('wd:%s' % q for q in items[i:i + BATCH])
         for b in query(labels.replace('%VALUES%', values)):
             m, label = ITEM.match(b['name']['value']), value(b, 'label')
-            if m and ONE_WORD.match(label):
+            if m and RUSSIAN_NAME.match(label):
                 by_label[label] = by_label.get(label, 0) + people.get(m.group(1), 0)
         time.sleep(2)
     rows = ['%s\t%d' % (label, n) for label, n in sorted(by_label.items(), key=lambda x: (-x[1], x[0]))]

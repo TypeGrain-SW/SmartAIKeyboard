@@ -1,7 +1,7 @@
 title: Russian first names and their short forms are known in every case, with their capitals
 issue: 725
 ---
-The keyboard now knows the common Russian first names and the short forms people call each other by ("Юля", "Дима", "Серёжа", "Аркаша"), in every case form ("Юле", "Диме", "Серёжу"), and writes them with their capital. It no longer corrects them into another word, except a name one key from a very common word: `юля` typed in lower case, or at the start of a sentence, still becomes `для` for now. A name that is an ordinary word as well ("поля", "соня", "тема") is only offered on the strip. Some sure names ("Урал", "Лукашенко") and a few brands ("Старлинк", "Starlink") are known too.
+The keyboard now knows the common Russian first names and the short forms people call each other by ("Юля", "Дима", "Серёжа", "Аркаша"), in every case form ("Юле", "Диме", "Серёжу"), and writes them with their capital. It no longer corrects them into another word. A name that a slip of a very common word types more often than people mean it ("юля" of "для", "сеня" of "меня") is not added yet, so the keyboard treats it as before. A name that is an ordinary word as well ("поля", "соня", "тема") is only offered on the strip, unless the sentences show the name clearly wins. The list also has a few places and well-known people's surnames ("Урал", "Лукашенко") and a few brands ("Старлинк", "Starlink").
 
 Test:
 - In Russian, type `позвони юле` and press Space: `Юле`.
