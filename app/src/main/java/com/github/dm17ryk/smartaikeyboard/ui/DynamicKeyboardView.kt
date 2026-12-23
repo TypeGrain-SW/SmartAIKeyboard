@@ -1143,8 +1143,7 @@ class DynamicKeyboardView(
         }
         if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         cap.onFaceMoved = { dy ->
-            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)
-            corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
+            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)            corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
         }
 
         // The hint as written and as Shift shows it (a letter becomes a capital).
@@ -1629,8 +1628,7 @@ class DynamicKeyboardView(
         // A lifted letter (a negative drop) takes bottom padding instead: centred, it moves up by half of it.
         val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * maxOf(drop, 0), 0, 2 * maxOf(-drop, 0)); return }
         tv.translationY += drop - shift
-        capitalShift[tv] = drop
-    }
+        capitalShift[tv] = drop    }
 
     /**
      * How much lower [shown] sits on [tv]'s key than a small letter, in px, before a large key's lift ([pageLift]): a
@@ -1755,8 +1753,9 @@ class DynamicKeyboardView(
             Gravity.LEFT -> lp.leftMargin.toFloat()
             else -> cell.width - lp.rightMargin - width
         }
-        // Its line from its top, no font padding.
-        val baseline = lp.topMargin + hint.translationY + hint.paddingTop - p.fontMetrics.ascent
+        // Its line from its top, no font padding, raised as [raiseLargeHints] put it: where it rests. Not its
+        // translation now, which follows the face while it moves (onFaceMoved) and may not have reached it yet.
+        val baseline = lp.topMargin - (hintRaise[hint] ?: 0f) + hint.paddingTop - p.fontMetrics.ascent
         val x = left + hint.translationX + hint.paddingLeft
         return RectF(x + r.left, baseline + r.top, x + r.right, baseline + r.bottom)
     }
