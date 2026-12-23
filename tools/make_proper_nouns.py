@@ -148,6 +148,21 @@ and SNAPSHOT.txt); it is read as data only.
     (see above) is offered (" ?") when Wikidata has its lemma as a family name (Q101352): the sentences
     cannot tell it from an ordinary word, so it is never put in by itself. The lemmas checked are written
     to OUT_DIR/surname_candidates_ru.txt, which fetch.py copies into the snapshot and sends to Wikidata.
+  - Russian first names (given_names_ru.tsv, #725): the given names of the people of Russia, the Soviet
+    Union, the Russian Empire, Ukraine, Belarus, Kazakhstan and Israel, with their Russian label, that at
+    least GIVEN_MIN_PEOPLE of those people have ("Дмитрий", "Юлия"), and the short and affectionate forms
+    of the hand list HAND_NAMES, which Wikidata has no item for ("Дима", "Юля"). Each in every singular
+    case form of its OpenCorpora first-name reading (name_forms: not the vocative "Юль" nor "Димою"), also
+    with "е" for "ё" ("Лёша", "Леша"). A form is a name, put in by itself, and added to the dictionary
+    when it lacks it; but a form that is an ordinary word too (given_ordinary: Tatoeba writes it in lower
+    case, a rule above only offers it, OpenCorpora reads it as a word other than a gerund one of whose
+    forms, not a form of the name too, is among the GIVEN_ORDINARY_RANK most frequent words, or the hand
+    list GIVEN_OFFER says so: "поля", "соня") is only
+    offered (" ?", with the mark of AMBIGUOUS_NAMES), never when it is one of the OFFER_MIN_RANK most
+    frequent words ("любой" of "Люба"), and is not added. A form another rule listed keeps its entry.
+    The hand list SURE_NAMES lists places and well-known people's surnames that are names in every case
+    form ("Урал", "Лукашенко"): a real name is never changed into another word, so they are not checked
+    against slips of frequent words (one_slip is for brands only). #731 takes the other places.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 """
@@ -244,6 +259,8 @@ OFFER_ONLY = {
 # counts. The dictionary has "зоя" only as the name; Tatoeba writes "Зою" once and the others never (#464).
 EXTRA_NAMES = {
     'ru': {'Зоя', 'Зои', 'Зое'},
+    # Common first names the other rules miss (#725).
+    'en': {'Liam', 'Ava', 'Jen', 'Donna'},
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
 # "сила в один ньютон"), so only offered, whatever the counts (Tatoeba writes about Newton and Tesla,
@@ -343,6 +360,7 @@ AMBIGUOUS_NAMES = {
         'sue', 'gene', 'guy', 'rich', 'art', 'chase', 'hunter', 'lance', 'wade', 'rusty', 'sandy', 'ginger',
         'mike', 'nick', 'rocky', 'buck', 'sonny', 'teddy', 'kitty', 'sally', 'willy', 'jimmy', 'mickey',
         'randy', 'destiny', 'harmony', 'melody', 'charity', 'grant', 'miles', 'jade', 'angel', 'jay',
+        'billy', 'bobby', 'molly',  # a billy goat, a policeman, a fish (#725)
     },
 }
 # Well-known brands and apps as they are written; " ?" when also an ordinary word.
@@ -360,9 +378,12 @@ BRANDS = {
         'Филипс ?', 'Ситроен ?', 'Шкода ?',
         # Written in lower case too: "в дикси", "аякс" (a cleaner), "путинка" (a vodka); "волт" beside "вольт".
         'Дикси ?', 'Аякс ?', 'Путинка ?', 'Волт ?',
-        # Spellings checked in use, of a pair Wikidata gives (#678 review): Цессна, not "Сессна"; Фудзицу,
-        # the maker's own, not "Фуджитсу".
-        'Цессна', 'Фудзицу',
+        # Spellings checked in use, of a pair Wikidata gives (#678 review): Фудзицу, the maker's own, not
+        # "Фуджитсу". Цессна and Сессна are both in use: both known, neither changed (#725).
+        'Цессна', 'Сессна', 'Фудзицу', 'Старлинк',
+        # One slip from a word people type, so Wikidata alone does not add them (one_slip); checked by
+        # hand: names people type every day, only offered (#725).
+        'Рутуб ?', 'Аркиа ?', 'Тредс ?', 'Швеппс ?', 'Катерпиллар ?',
     ],
     'en': [
         'iPhone', 'iPad', 'iPod', 'iOS', 'iTunes', 'iCloud', 'YouTube', 'WhatsApp', 'Facebook', 'Instagram',
@@ -375,6 +396,10 @@ BRANDS = {
         # Ordinary words or verbs as well: "the intel", "an adobe house", "an android", "uber cool",
         # "skype me", "photoshop it".
         'Intel ?', 'Adobe ?', 'Android ?', 'Uber ?', 'Skype ?', 'Photoshop ?',
+        'Starlink',
+        # One slip from a word people type, so Wikidata alone does not add them (one_slip); checked by
+        # hand: names people type every day, only offered (#725).
+        'Wolt ?', 'DeepL ?', 'Bluesky ?', 'Wildberries ?', 'Oneworld ?',
     ],
 }
 # The words after which a name of AMBIGUOUS_NAMES is the person (see the docstring): class -> words.
@@ -405,7 +430,10 @@ CUES = {
 }
 
 # Wikidata (#678): see the docstring.
-WIKIDATA_MARKER = '#generated brand names (Wikidata, CC0, and the hand list), added by tools/make_proper_nouns.py (#678), not counted in the corpus'
+WIKIDATA_MARKER = ('#generated brand names, first names and places (Wikidata, CC0; OpenCorpora; the hand lists), '
+                   'added by tools/make_proper_nouns.py (#678, #725), not counted in the corpus')
+# What every marker line of this script starts with, this one and those of older runs: what follows is made anew.
+MARKER_START = '#generated brand names'
 # The count a word added to the dictionary is given: the keyboard scores it as the dictionary's rarest word.
 WIKIDATA_COUNT = 1
 BRAND_LETTERS = {'en': re.compile(r'^[A-Za-z]+$'), 'ru': re.compile(r'^[А-Яа-яЁё]+$')}
@@ -454,6 +482,47 @@ WIKIDATA_DENY = {
 SLIP_RANK = 10000
 # The keyboard's letter rows: a brand one near key from a frequent word is a typo of it (one_slip).
 KEY_ROWS = {'en': ('qwertyuiop', 'asdfghjkl', 'zxcvbnm'), 'ru': ('йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю')}
+
+# First names and the hand list of sure names (#725): see the docstring.
+# The people of the snapshot's countries (given_names_ru.tsv) a first name needs.
+GIVEN_MIN_PEOPLE = 30
+# Short and affectionate forms people call each other by, which Wikidata has no item for, and common
+# names it counts too few people for (the last line): the nominative, checked by hand.
+HAND_NAMES = {
+    'ru': [
+        'Аля', 'Аня', 'Ася', 'Аркаша', 'Андрюша', 'Боря', 'Валя', 'Варя', 'Ваня', 'Вася', 'Вика', 'Витя',
+        'Вова', 'Галя', 'Гена', 'Гоша', 'Гриша', 'Даша', 'Дима', 'Дуня', 'Дуся', 'Женя', 'Жора', 'Зина',
+        'Илюша', 'Ира', 'Катя', 'Кира', 'Коля', 'Костя', 'Ксюша', 'Лена', 'Лёва', 'Лёля', 'Лёня', 'Лёша',
+        'Лида', 'Лиза', 'Лиля', 'Люба', 'Люда', 'Макс', 'Маша', 'Миша', 'Мотя', 'Надя', 'Настя', 'Наташа',
+        'Нюра', 'Оля', 'Паша', 'Петя', 'Поля', 'Рая', 'Рита', 'Рома', 'Саня', 'Саша', 'Света', 'Серёжа',
+        'Сеня', 'Сима', 'Слава', 'Соня', 'Стас', 'Стёпа', 'Таня', 'Тёма', 'Толя', 'Тома', 'Тоня', 'Тося',
+        'Уля', 'Федя', 'Шура', 'Юля', 'Юра', 'Яша', 'Яся',
+        'Ульяна', 'Милана', 'Оксана', 'Василиса', 'Зоя',
+    ],
+}
+# A form of a first name is an ordinary word too when OpenCorpora reads it as a word, not a gerund
+# ("юля" of "юлить" is none), of a lemma among this many most frequent words of the dictionary.
+GIVEN_ORDINARY_RANK = 10000
+# Forms of first names checked by hand that are ordinary words all the same: only offered.
+GIVEN_OFFER = {
+    'ru': {
+        'соня', 'сони', 'соне', 'соню', 'соней',  # a sleepyhead, a dormouse
+        'лева', 'леве', 'леву',                   # "лева" (on the left) beside "Лёва"
+        'тема', 'темы', 'теме', 'тему', 'темой',  # a topic, beside "Тёма"
+        'сани', 'саней',                          # a sledge
+    },
+}
+# Places and well-known people's surnames checked by hand that must be known with their capital, in
+# every case form, by their OpenCorpora tag (#725): a real name is never changed into another word
+# ("урал", not "врал"). The one-slip rule is for brands only.
+SURE_NAMES = {
+    'ru': {
+        'Geox': ['Урал'],
+        # Surnames in -енко and others that do not decline, of people in the news.
+        'Surn': ['Лукашенко', 'Тимошенко', 'Порошенко', 'Шевченко', 'Кравченко', 'Коваленко', 'Бондаренко',
+                 'Ткаченко', 'Литвиненко', 'Кличко'],
+    },
+}
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -897,12 +966,91 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling, pairs
     return listed, added
 
 
+def name_forms(morph, lemma, tag):
+    """
+    The singular case forms of [lemma]'s OpenCorpora reading tagged [tag] ("Name", "Geox") whose lemma it
+    is ("Арина", not a form of "Арин"), with the grammemes of each: none for no such reading. Not the
+    vocative ("Юль") nor the instrumental's old ending ("Димою").
+    """
+    parse = next((p for p in morph.parse(lemma.lower()) if tag in p.tag.grammemes and p.normal_form == lemma.lower()), None)
+    if parse is None:
+        return []
+    out = []
+    for form in parse.lexeme:
+        grammemes = form.tag.grammemes
+        if 'plur' in grammemes or 'voct' in grammemes or 'V-oy' in grammemes or 'V-ey' in grammemes:
+            continue
+        out.append((form.word, grammemes))
+        if 'ё' in form.word:
+            out.append((form.word.replace('ё', 'е'), grammemes))  # people often type "е" for "ё"
+    return out
+
+
+def given_ordinary(lang, key, rank, capital, lower, morph, name_words):
+    """
+    Whether [key], a form of a first name whose forms are [name_words], is an ordinary word too (see the
+    docstring). How frequent the word is: the rank of its most frequent form that is no form of the name
+    ("марта" of "март" is also the name's: "Марта"; the lemma alone, "март", is rarer than its forms).
+    """
+    if key in GIVEN_OFFER.get(lang, ()):
+        return True
+    caps, low = capital[key], lower[key]
+    if low > LEXICON_LOWER_SHARE * (caps + low) or offer_only(lang, key, rank, capital, lower):
+        return True
+    for p in morph.parse(key):
+        if not p.is_known or NAME_TAGS & set(p.tag.grammemes) or p.tag.POS == 'GRND':
+            continue
+        best = min((rank.get(f.word, COMMON_RANK) for f in p.lexeme if f.word not in name_words), default=COMMON_RANK)
+        if best < GIVEN_ORDINARY_RANK:
+            return True
+    return False
+
+
+def given_names(lang, folder, rank, entries, capital, lower):
+    """
+    The forms of the first names of the Wikidata snapshot and HAND_NAMES, and of SURE_NAMES (see the
+    docstring): {word (lower case): (written form, mark)} of those to list, the set of those the
+    dictionary lacks, to add to it, and the lemmas OpenCorpora has no reading for.
+    """
+    if lang != 'ru':
+        return {}, set(), []
+    import pymorphy3
+    morph = pymorphy3.MorphAnalyzer()
+    lemmas = [(row[0], 'Name') for row in read_tsv(folder, 'given_names_ru.tsv') if int(row[1]) >= GIVEN_MIN_PEOPLE]
+    lemmas += [(n, 'Name') for n in HAND_NAMES.get(lang, ())]
+    lemmas += [(n, tag) for tag, names in SURE_NAMES.get(lang, {}).items() for n in names]
+    listed, added, unknown = {}, set(), []
+    for lemma, tag in lemmas:
+        forms = name_forms(morph, lemma, tag)
+        if not forms:
+            unknown.append(lemma)
+            continue
+        gender = 'f' if 'femn' in forms[0][1] else 'm'
+        name_words = {w for w, _ in forms}
+        for word, grammemes in forms:
+            if word in entries or word in listed:
+                continue  # the counts, the other sources or the hand lists said already
+            written = word[:1].upper() + word[1:]
+            if tag == 'Name' and given_ordinary(lang, word, rank, capital, lower, morph, name_words):
+                # An ordinary word too: only offered, with the mark for the context rule (CUES), and
+                # never for one of the most frequent words ("любой" of "Люба") or one the dictionary lacks.
+                if rank.get(word, 0) >= OFFER_MIN_RANK:
+                    mark = gender if 'nomn' in grammemes else 'd' if 'datv' in grammemes else 'o'
+                    listed[word] = (written, '?' + mark)
+                continue
+            listed[word] = (written, '')
+            if word not in rank:
+                added.add(word)
+    return listed, added, unknown
+
+
 def write_dictionary_names(dictionary, added):
     """[dictionary] with [added] after its WIKIDATA_MARKER line, which ends it (made anew)."""
     with open(dictionary, encoding='utf-8') as f:
         lines = f.read().split('\n')
-    if WIKIDATA_MARKER in lines:
-        lines = lines[:lines.index(WIKIDATA_MARKER)]
+    start = next((i for i, l in enumerate(lines) if l.startswith(MARKER_START)), None)
+    if start is not None:
+        lines = lines[:start]
     while lines and not lines[-1]:
         lines.pop()
     if added:
@@ -917,7 +1065,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
     rank = {}
     with open(dictionary, encoding='utf-8') as f:
         for i, line in enumerate(f):
-            if line.rstrip('\n') == WIKIDATA_MARKER:
+            if line.startswith(MARKER_START):
                 break  # the words this script added before (see the docstring)
             rank.setdefault(line.split('\t', 1)[0].strip(), i)
     # The app takes a known misspelling ("ухты", of "ух ты") out of the dictionary: it is no name either.
@@ -1015,6 +1163,17 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             spelling = Dictionary.from_files(hunspell)
         listed, added = wikidata_brands(lang, wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary))
         entries.update(listed)
+        # First names and sure places (#725), after the brands: a brand of the same spelling is listed once.
+        given, given_added, unknown = given_names(lang, wikidata, rank, entries, capital, lower)
+        for lemma in unknown:
+            print('note: %s: name "%s" left out: OpenCorpora has no reading of it' % (lang, lemma), file=sys.stderr)
+        entries.update(given)
+        added |= given_added
+        for key, (_, mark) in given.items():
+            if not mark:
+                proof.setdefault(key, 'OpenCorpora: a form of a first name or place of the Wikidata snapshot or a hand list')
+        print('%s: %d forms of first names and places (%d offered only), %d of them added to the dictionary'
+              % (lang, len(given), sum(1 for _, m in given.values() if m), len(given_added)))
         print('%s: %d from Wikidata (%d of them surnames), %d added to the dictionary'
               % (lang, len(listed) + sum(1 for k in lemmas if k in entries and lemmas[k] & family_names),
                  sum(1 for k in lemmas if k in entries and lemmas[k] & family_names), len(added)))

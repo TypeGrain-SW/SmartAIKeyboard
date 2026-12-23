@@ -19,6 +19,8 @@
 Линукс	counts: 12 with a capital, 0 in lower case
 Майкрософт	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
 Макдональдс	counts: 8 with a capital, 0 in lower case
+Макс	OpenCorpora: a form of a first name or place of the Wikidata snapshot or a hand list
+Максим	OpenCorpora: a form of a first name or place of the Wikidata snapshot or a hand list
 Москва	counts: 34 with a capital, 0 in lower case
 Найк	hand list BRANDS
 Нетфликс	hand list BRANDS

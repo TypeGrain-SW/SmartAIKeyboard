@@ -1,4 +1,4 @@
-"""Fetches the Wikidata snapshot that tools/make_proper_nouns.py reads (#678): brands and Russian family names.
+"""Fetches the Wikidata snapshot that tools/make_proper_nouns.py reads (#678, #725): brands, Russian family names and given names.
 
 Wikidata's data is CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing). The snapshot is kept small and
 pinned in this folder; SNAPSHOT.txt records when it was fetched and the SHA-256 of every query and data
@@ -13,6 +13,12 @@ Usage (Python 3, standard library only), from the repository root:
       Copies tools/make_proper_nouns_out/surname_candidates_ru.txt (written by make_proper_nouns.py) into
       this folder, runs surnames_ru.rq for its words and writes surnames_ru.tsv: the candidates Wikidata
       has as a family name (Q101352), one per line.
+  python tools/wikidata_names/fetch.py given
+      Runs given_names_ru.rq for each country on its COUNTRIES line, then given_labels_ru.rq for the names
+      it found, and writes given_names_ru.tsv (#725):
+      "<Russian label>\t<people>", the given names (P735) of the people of those countries with a
+      Russian label of one word, and how many people of all of them have it (a person of two of them
+      counts twice), most first.
 
 A failed or cut-off fetch never replaces the snapshot: the run stops, writing nothing, when a class of
 brands returns no item or when the new file would keep less than KEEP of the rows the old one had (for
@@ -164,6 +170,45 @@ def brands():
     print('brands.tsv: %d items of %d' % (len(rows), len(items)))
 
 
+GIVEN_QUERIES = ('given_names_ru.rq', 'given_labels_ru.rq')
+# The people a given name needs in one country to be counted there; make_proper_nouns.py sets its own,
+# higher limit on the sum of the countries (GIVEN_MIN_PEOPLE).
+GIVEN_MIN_PEOPLE = 10
+
+
+def given():
+    template = read(GIVEN_QUERIES[0])
+    people = {}  # item -> the people of all the countries
+    for country in re.search(r'^# COUNTRIES: (.+)$', template, re.M).group(1).split():
+        if not re.match(r'^Q\d+$', country):
+            sys.exit('unexpected country: %r' % country)
+        print('querying %s for %s' % (GIVEN_QUERIES[0], country), file=sys.stderr)  # progress: one country takes up to a minute
+        bindings = query(template.replace('%COUNTRY%', country).replace('%MIN_PEOPLE%', str(GIVEN_MIN_PEOPLE)))
+        if not bindings:
+            sys.exit('%s returned no name for %s; stopping, the snapshot is unchanged' % (GIVEN_QUERIES[0], country))
+        for b in bindings:
+            m, count = ITEM.match(b['name']['value']), value(b, 'people')
+            if not m or not count.isdigit():
+                sys.exit('unexpected name or count: %r %r' % (b['name']['value'][:80], count))
+            people[m.group(1)] = people.get(m.group(1), 0) + int(count)
+        time.sleep(2)
+    labels = read(GIVEN_QUERIES[1])
+    by_label = {}  # Russian label -> the people of all its items
+    items = sorted(people, key=lambda q: int(q[1:]))
+    for i in range(0, len(items), BATCH):
+        values = ' '.join('wd:%s' % q for q in items[i:i + BATCH])
+        for b in query(labels.replace('%VALUES%', values)):
+            m, label = ITEM.match(b['name']['value']), value(b, 'label')
+            if m and ONE_WORD.match(label):
+                by_label[label] = by_label.get(label, 0) + people.get(m.group(1), 0)
+        time.sleep(2)
+    rows = ['%s\t%d' % (label, n) for label, n in sorted(by_label.items(), key=lambda x: (-x[1], x[0]))]
+    check_kept('given_names_ru.tsv', len(rows), len(old_rows('given_names_ru.tsv')))
+    write('given_names_ru.tsv', rows)
+    record('given', list(GIVEN_QUERIES) + ['given_names_ru.tsv'])
+    print('given_names_ru.tsv: %d names of %d items' % (len(rows), len(items)))
+
+
 def surnames():
     if not os.path.isfile(CANDIDATES):
         sys.exit('%s is missing: run tools/make_proper_nouns.py ru first' % os.path.normpath(CANDIDATES))
@@ -188,6 +233,6 @@ def surnames():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2 or sys.argv[1] not in ('brands', 'surnames'):
+    if len(sys.argv) != 2 or sys.argv[1] not in ('brands', 'surnames', 'given'):
         sys.exit(__doc__)
-    {'brands': brands, 'surnames': surnames}[sys.argv[1]]()
+    {'brands': brands, 'surnames': surnames, 'given': given}[sys.argv[1]]()
