@@ -121,7 +121,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Category | Utility, Productivity, Communication or Other |
 | Violence, blood, fear | No |
 | Sexual content, nudity | No |
-| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). |
+| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
 | Crude or toilet humor | **Yes, mild:** the sounds Little toots, Real toots and Piggy grunts |
 | Drugs, alcohol, tobacco | No |
 | Gambling, real or simulated | No. Playing cards and Mahjong tiles are only key sounds and looks. |
@@ -163,5 +163,5 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 ## After publishing
 
 - The GitHub Releases APK and the Play app share the application id and the signing key (#454), so either one updates the other. Both updaters must not fight: a Play install never updates itself (#180), a GitHub install updates from the Releases (#335).
-- **Feedback messages: someone has to delete them after one year.** The privacy policy promises it (decided 2026-12-22), and nothing does it today: the relay deletes only its own records after 90 days, and no workflow deletes an issue in the private repository. #694 is to automate it. Until then, an admin of that repository deletes the issues older than a year by hand. The first ones are due in December 2027.
+- **Feedback messages: someone has to delete them after one year.** The privacy policy promises it (decided 2026-12-22), and the relay's daily job does it (#694) once it is switched on: deploy the relay, watch the dry run's count, then set `FEEDBACK_EXPIRY = "delete"` (steps in `server/crash-relay/README.md`, "Deleting old feedback"). Until it is on, an admin of that repository deletes the issues older than a year by hand. The first ones are due in December 2027.
 - Answer the Data safety form again whenever a change adds a network call or a data type. The inventory's "changes to watch" list is the trigger.

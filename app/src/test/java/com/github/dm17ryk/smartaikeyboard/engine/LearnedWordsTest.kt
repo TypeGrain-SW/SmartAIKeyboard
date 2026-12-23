@@ -89,6 +89,35 @@ class LearnedWordsTest {
     }
 
     @Test
+    fun `forgetting a word removes every form of it, and no note names it`() {
+        val s = LearnedWords()
+        s.add("ещё", WordSource.TYPED, now = 100L)
+        s.add("Еще", WordSource.HAND, now = 200L)
+        s.add("ещёк", WordSource.TYPED, now = 300L)
+        s.add("превед", WordSource.TYPED, now = 400L)
+        s.rename("превед", "ещё", now = 500L) // merged into "ещё"; "превед" removed with the note "ещё"
+        assertEquals(listOf("ещё", "еще"), s.forget("ЕЩЁ", now = 600L))
+        assertNull(s.get("ещё"))
+        assertNull(s.get("еще"))
+        assertTrue(s.isRemoved("ещё") && s.isRemoved("еще")) // not learned back on its own, in either form
+        assertEquals(RemovedReason.DELETED, s.removedList().first { it.word == "еще" }.reason)
+        assertNull(s.removedList().single { it.word == "превед" }.note)
+        assertEquals(listOf("ещёк"), s.list().map { it.word })
+    }
+
+    @Test
+    fun `dropping a removed word takes it out of the notes too`() {
+        val s = LearnedWords()
+        s.add("helo", WordSource.TYPED, now = 100L)
+        s.rename("helo", "hello", now = 200L)
+        s.remove("hello", RemovedReason.DELETED, now = 300L)
+        assertEquals("hello", s.removedList().single { it.word == "helo" }.note)
+        assertTrue(s.dropRemoved("Hello"))
+        assertNull(s.removedList().single { it.word == "helo" }.note)
+        assertEquals(listOf("helo"), s.removedList().map { it.word }) // its place and the rest stay
+    }
+
+    @Test
     fun `renaming keeps the count, source and kept mark and removes the old spelling`() {
         val s = LearnedWords()
         s.add("helo", WordSource.TYPED, now = 100L, count = 5)

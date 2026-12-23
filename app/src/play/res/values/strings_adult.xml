@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stand-in for the 18+ sound pack's texts (#695): the Play build has no such pack, SoundProfile.HUMOR only needs the names to compile and is never offered. -->
+<resources>
+    <string name="sound_humor" translatable="false"></string>
+    <string name="sound_humor_desc" translatable="false"></string>
+</resources>
