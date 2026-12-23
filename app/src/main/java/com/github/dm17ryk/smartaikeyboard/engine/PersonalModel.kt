@@ -466,26 +466,54 @@ class PersonalModel(val lang: String) {
      * holds it as a whole word. Words compare as [ForgottenWord] folds them (case, "ё", apostrophes),
      * as the Never suggest words do. Where the keys are touched and the boldness are no word's, and stay.
      */
-    fun forgetWord(word: String) {
+    fun forgetWord(word: String): List<Entry> {
         val gone = ForgottenWord(word)
+        val taken = ArrayList<Entry>()
         changing {
-            drop(WORD, words, gone::isWord)
-            drop(PAIR, pairs, gone::inKey)
-            fixes.keys.filter(gone::inKey).forEach { forgetFix(it.substringBefore('\t'), it.substringAfter('\t')) }
-            drop(KEPT, keptOverCorrection, gone::isWord)
-            if (drop(PHRASE, phrases, gone::inPhrase)) phraseChanges.incrementAndGet()
+            drop(WORD, words, gone::isWord, taken)
+            drop(PAIR, pairs, gone::inKey, taken)
+            fixes.keys.filter(gone::inKey).forEach { key ->
+                fixes[key]?.let { taken += Entry(FIX, key, doubleArrayOf(it)) }
+                forgetFix(key.substringBefore('\t'), key.substringAfter('\t'))
+            }
+            drop(KEPT, keptOverCorrection, gone::isWord, taken)
+            if (drop(PHRASE, phrases, gone::inPhrase, taken)) phraseChanges.incrementAndGet()
+        }
+        return taken
+    }
+
+    /**
+     * Puts back what [forgetWord] gave ([taken]): a deletion that was neither made nor kept (#736). Each
+     * count is added to what the model learned since, a fix with its letter confusions; every entry is
+     * noted changed, so the next save writes it back. The caps apply at the next learning (#733).
+     */
+    fun putBack(taken: List<Entry>) = changing {
+        for (e in taken) {
+            when (e.tag) {
+                FIX -> {
+                    val typed = e.key.substringBefore('\t')
+                    val intended = e.key.substringAfter('\t')
+                    fixes.merge(e.key, e.value, Double::plus)
+                    adjustConfusions(typed, intended, e.value)
+                    fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
+                }
+                else -> countTable(e.tag)?.let { (it as MutableMap<String, Double>).merge(e.key, e.value, Double::plus) } ?: continue
+            }
+            changed(e.tag, e.key)
+            if (e.tag == PHRASE) phraseChanges.incrementAndGet()
         }
     }
 
     /**
-     * Removes the keys of [table] that [match], each noted changed: the next flush deletes their rows,
-     * also when it took their earlier change already ([rowsOf] reads the model as it is then).
+     * Removes the keys of [table] that [match], each noted changed and added to [taken] with its count:
+     * the next flush deletes their rows, also when it took their earlier change already ([rowsOf] reads
+     * the model as it is then).
      */
-    private fun drop(tag: Char, table: MutableMap<String, Double>, match: (String) -> Boolean): Boolean {
+    private fun drop(tag: Char, table: MutableMap<String, Double>, match: (String) -> Boolean, taken: MutableList<Entry>): Boolean {
         val keys = table.keys.filter(match)
-        keys.forEach {
-            table.remove(it)
-            changed(tag, it)
+        keys.forEach { key ->
+            table.remove(key)?.let { taken += Entry(tag, key, doubleArrayOf(it)) }
+            changed(tag, key)
         }
         return keys.isNotEmpty()
     }

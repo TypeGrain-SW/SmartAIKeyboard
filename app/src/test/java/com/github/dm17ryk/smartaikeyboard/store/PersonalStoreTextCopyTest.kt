@@ -150,6 +150,25 @@ class PersonalStoreTextCopyTest {
     }
 
     @Test
+    fun `a copy made at a time ahead of now goes at once, never outliving its days`() {
+        now = TimeUnit.DAYS.toMillis(30)
+        val store = store()
+        moveBoth(store)
+        now = TimeUnit.DAYS.toMillis(30) - 1 // the clock set back: the copy's time lies ahead
+        store.load("ru")
+        assertFalse(copyDir.exists())
+    }
+
+    @Test
+    fun `an import deletes the copy - the pending deletions it drops are never made on it`() {
+        val store = store()
+        moveBoth(store)
+        assertTrue(copyDir.exists())
+        assertTrue(store.replaceAll(mapOf("ru" to LearnedWords()), emptyMap()))
+        assertFalse(copyDir.exists())
+    }
+
+    @Test
     fun `a file whose copy cannot be kept is not moved, and is at the next try`() {
         noBackup.mkdirs()
         copyDir.writeText("") // a file takes the folder's name: nothing can be kept in it

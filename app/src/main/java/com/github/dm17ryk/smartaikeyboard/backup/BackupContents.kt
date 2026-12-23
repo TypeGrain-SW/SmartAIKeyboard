@@ -249,9 +249,12 @@ object BackupContents {
     /**
      * Writes [plan] to [store], all or nothing: what it changes is read first, and put back if any
      * write fails ([BackupProblem.NOT_WRITTEN]). The words and what was learned go in at once, one
-     * transaction of the personal store ([BackupStore.replaceWordTexts]).
+     * transaction of the personal store ([BackupStore.replaceWordTexts]). All of it runs as one step of
+     * the personal data's owner ([BackupStore.exclusive]): no word learned or deleted between the read
+     * and the write is undone by a rollback. A word deleted after the backup was made comes back with it,
+     * on purpose: the user asked for what the backup holds.
      */
-    fun apply(store: BackupStore, plan: RestorePlan) {
+    fun apply(store: BackupStore, plan: RestorePlan) = store.exclusive {
         // The files the plan restores: a backup's, and for a move [moveExtras] too.
         val restored = moved.filterKeys { it in plan.settings }
         val before = Snapshot(
@@ -339,4 +342,10 @@ interface BackupStore {
 
     /** Whether this phone has its own background photo. */
     fun hasPhoto(): Boolean
+
+    /**
+     * Runs [work] as one step of whatever owns the words (the personal data's thread, #736): nothing
+     * else reads or writes them in between. A store of its own runs it at once.
+     */
+    fun <T> exclusive(work: () -> T): T = work()
 }

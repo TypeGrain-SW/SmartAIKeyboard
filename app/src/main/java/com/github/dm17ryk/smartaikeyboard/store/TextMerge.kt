@@ -14,7 +14,9 @@ import kotlin.math.max
  * How a text file written after its language moved into the store (by a build without the store, the
  * user went back to: #736) is merged into what the store holds. That build found no text file and
  * started from empty, so the file holds only what was learned and deleted there, after the store's
- * data. A deletion wins over learning, from either side:
+ * data. A file the store holds newer rows than (its first move failed and the run learned into the
+ * store, or the language was learned or imported there first) is merged the same way: the two hold
+ * different uses, so the counts add. A deletion wins over learning, from either side:
  * - a word on the store's Removed list stays removed: the file's learning of it is dropped, but for a
  *   word the user added by hand there ([WordSource.HAND]), which comes back off the list;
  * - a word on the file's Removed list is deleted from the store as the user deletes one

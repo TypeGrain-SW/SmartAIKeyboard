@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
 import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
@@ -330,6 +331,24 @@ class AppMoveTest {
         assertFalse(words.contains("hello"))
         assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
         assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `the new app never answers RESULT_OK while its personal data cannot be read (#736)`() {
+        handOff(backupWithWords())
+        PersonalStore.of(app).failingReads = 1 // which languages it has: so whether it has words of its own
+        val activity = moveIn(caller = old)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        assertTrue(NeverSuggest(app).words().isEmpty())
+        assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `the move's backup is never made without the words it could not read (#736)`() {
+        PersonalData.of(app).editWords("en", { it.add("mine", WordSource.TYPED, 3L) }) {}
+        PersonalData.of(app).await()
+        PersonalStore.of(app).failingReads = 1
+        assertThrows(java.io.IOException::class.java) { AppBackupStore.collect(app, move = true) }
     }
 
     // ------------------------------------------------------------------ the bridge's hand-over

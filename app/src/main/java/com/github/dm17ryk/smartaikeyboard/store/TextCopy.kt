@@ -45,7 +45,11 @@ internal class TextCopy(private val dir: File, private val clock: () -> Long) {
         }
     }
 
-    /** Deletes the copy once it is [DAYS] days old (or its time cannot be read). True when none is left that old. */
+    /**
+     * Deletes the copy once it is [DAYS] days old, or when its time cannot be read or lies ahead of now
+     * (the clock was set back, or was wrong when it was made): such a copy could otherwise outlive its
+     * days. True when none is left that old.
+     */
     fun expire(): Boolean {
         if (!dir.exists()) return true
         val made = try {
@@ -53,7 +57,8 @@ internal class TextCopy(private val dir: File, private val clock: () -> Long) {
         } catch (e: IOException) {
             null
         }
-        if (made != null && clock() - made < TimeUnit.DAYS.toMillis(DAYS)) return true
+        val age = made?.let { clock() - it }
+        if (age != null && age >= 0 && age < TimeUnit.DAYS.toMillis(DAYS)) return true
         return deleteAll()
     }
 

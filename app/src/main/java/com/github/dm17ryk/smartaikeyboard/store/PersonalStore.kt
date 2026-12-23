@@ -23,8 +23,8 @@ import java.security.MessageDigest
  * one SQLite database ([NAME] in the app's databases folder) instead of the text files of
  * `files/userdict/` and `files/personal/`. It is the durable copy only: a language is read once into
  * [LearnedWords] and [PersonalModel], which answer every lookup; nothing is queried on a key press.
- * Nothing in the app uses it yet: the learned words and the model move in by the next steps of #644.
- * The app has one store per process ([of]).
+ * The app reaches it only through the owner of the personal data ([PersonalData], #736), on its
+ * thread; it has one store per process ([of]).
  *
  * Privacy:
  * - A word the user deletes ([deleteWord]) is deleted from every table in one transaction (Dmitry on
@@ -182,9 +182,31 @@ class PersonalStore(
 
     // ------------------------------------------------------------ reading
 
-    /** The learned words of [lang]: empty when none are stored; null when the store cannot be used this run. */
+    /** The next this many reads (a language's words, or the languages stored) fail in the database, as on an I/O error. */
+    @VisibleForTesting
+    internal var failingReads = 0
+
+    /** Every read of this language's words fails in the database while it is set, as on an I/O error. */
+    @VisibleForTesting
+    internal var failingLanguage: String? = null
+
+    private fun failRead(lang: String? = null) {
+        if (lang != null && lang == failingLanguage) throw android.database.sqlite.SQLiteDiskIOException("injected")
+        if (failingReads > 0) {
+            failingReads--
+            throw android.database.sqlite.SQLiteDiskIOException("injected")
+        }
+    }
+
+    /**
+     * The learned words of [lang]: empty when none are stored; null when the store cannot be used this
+     * run, or could not read them this time (then not [broken]).
+     */
     @Synchronized
-    fun loadWords(lang: String): LearnedWords? = using(null) { StoreRows.readWords(it, lang) }
+    fun loadWords(lang: String): LearnedWords? = using(null) {
+        failRead(lang)
+        StoreRows.readWords(it, lang)
+    }
 
     /** The personal model of [lang]: empty when none is stored; null when the store cannot be used this run. */
     @Synchronized
@@ -311,7 +333,7 @@ class PersonalStore(
         /** The language's first: its rows put in place of the store's, the language marked moved. */
         MOVED,
 
-        /** Written after the language moved in (a build without the store): merged ([TextMerge]). */
+        /** The store has rows of it (a build without the store wrote the file, or the store is newer): merged ([TextMerge]). */
         MERGED,
 
         /** Moved or merged before (its hash is known): only deleted. */
@@ -401,8 +423,10 @@ class PersonalStore(
     /**
      * Takes the text [file] of [what] of [lang] in, by its SHA-256 (the clock never tells files apart):
      * - a hash moved or merged before: a left-over of a kill before its delete; only deleted;
-     * - else, the language's first: [move] puts its rows in place of the store's and it is marked moved;
-     * - else, a file a build without the store wrote since: [merge] merges it.
+     * - else, the language's first, with nothing in the store it would replace ([firstMove]): [move]
+     *   puts its rows in the store and it is marked moved;
+     * - else (a file a build without the store wrote since, or one the store has newer rows than):
+     *   [merge] merges it, the store's Removed list holding.
      * The rows and the file's hash are written in one transaction, made durable (synchronous FULL,
      * then a checkpoint) before [file] is deleted. A kill at any point leaves either the file with
      * nothing of it stored (the rows, if any, roll back), or all of it stored with its hash, the file
@@ -425,7 +449,7 @@ class PersonalStore(
         val taken = using(false) { db ->
             when {
                 StoreRows.knownFile(db, lang, what, text.sha256) -> lastTook = Took.LEFT_OVER
-                !StoreRows.isMoved(db, lang, what) -> {
+                firstMove(db, lang, what) -> {
                     // The file as it was, kept before the first move, with what was deleted since made on it.
                     if (!keepCopy(lang, what, text, made)) return@using false
                     val data = read(text.text, made)
@@ -444,6 +468,19 @@ class PersonalStore(
         }
         finishNotes(lang)
         return taken
+    }
+
+    /**
+     * Whether a text file of [what] of [lang] may be moved in place of the store's rows: never moved
+     * before, and the store holds nothing it would replace, neither rows of [what] nor, for the model, a
+     * Removed list that must hold over the file's counts. Otherwise it is merged (#736): the store's
+     * rows may be newer than the file (a language learned in the store before a build without it wrote
+     * the file, an import, or a run after a first move that failed), and a file never replaces them.
+     */
+    private fun firstMove(db: SQLiteDatabase, lang: String, what: String): Boolean {
+        if (StoreRows.isMoved(db, lang, what)) return false
+        val tables = if (what == WORDS) StoreRows.WORD_TABLES else StoreRows.MODEL_TABLES + "removed_word"
+        return !StoreRows.hasRows(db, lang, tables)
     }
 
     /**
@@ -708,25 +745,27 @@ class PersonalStore(
     private fun scrubCopy(d: PendingDeletions.Deletion): Boolean = textCopy?.scrub(d) ?: true
 
     /**
-     * Deletes the database files and the copy set aside ([ASIDE_DIR]). The store makes a new database
-     * when it is used again, also after a run it was [broken] in.
+     * Deletes the database files, the copy set aside ([ASIDE_DIR]), the copy of the text files and the
+     * notes for them, and every pending line (they hold the words) but a forget all's ([markForgetAll]):
+     * that one stays until the caller has deleted everything else too ([forgetAllDone]). The store makes
+     * a new database when it is used again, also after a run it was [broken] in.
      */
     @Synchronized
     fun deleteAll(): Boolean {
         close()
         val deleted = SQLiteDatabase.deleteDatabase(file) || FILE_SUFFIXES.none { File(file.path + it).exists() }
         val asideGone = deleteAside() && textCopy?.deleteAll() != false
-        // Nothing is left to delete: the pending list goes too (it holds the words).
-        val pendingGone = pending?.clear() ?: true
         val notesGone = textNotes?.clear() ?: true
+        val pendingGone = pending?.clearBut { it.action == PendingDeletions.Action.ALL } ?: true
         broken = false
         return deleted && asideGone && pendingGone && notesGone
     }
 
     /**
      * Forget everything learned starts (#736): its line goes into the pending list first, synced, so a
-     * kill before [deleteAll] finished is followed by another one at the next start ([forgetAllPending]).
-     * False when the list could not take it; the forget all goes on all the same.
+     * kill before everything is deleted is followed by another forget all at the next start
+     * ([forgetAllPending]). The line ends only with [forgetAllDone]. False when the list could not take
+     * it; the forget all goes on all the same.
      */
     @Synchronized
     fun markForgetAll(): Boolean =
@@ -736,20 +775,35 @@ class PersonalStore(
     @Synchronized
     fun forgetAllPending(): Boolean = pending?.all().orEmpty().any { it.action == PendingDeletions.Action.ALL }
 
-    /** The languages with anything stored; null when the store cannot be used. */
+    /**
+     * A forget all deleted everything, the store ([deleteAll]) and what lies outside it: its line ends,
+     * the last step, with every other line. False when the list could not be written: the next start
+     * makes the forget all again.
+     */
     @Synchronized
-    fun languages(): Set<String>? = using(null) { StoreRows.languages(it) }
+    fun forgetAllDone(): Boolean = pending?.clear() ?: true
+
+    /** The languages with anything stored; null when the store cannot be used, or could not read them this time. */
+    @Synchronized
+    fun languages(): Set<String>? = using(null) {
+        failRead()
+        StoreRows.languages(it)
+    }
 
     /**
      * A backup import (#736): [words] and [models] in place of everything stored, in one transaction;
      * the words of a language [words] does not have are deleted, and so is the model of one [models]
      * does not have. The pending deletions are dropped with it: none may delete a word the backup brings
-     * back, and every row they named is replaced. Then the file is scrubbed. False when nothing changed.
+     * back, and every row they named is replaced. A deletion made after the backup was made is undone by
+     * it on purpose: the user asked for what the backup holds. The write is durable before this returns
+     * (synchronous FULL, then a checkpoint, as a move); then the copy set aside and the copy of the text
+     * files go (they may hold a word the dropped lines deleted), and the file is scrubbed. False when
+     * nothing changed.
      */
     @Synchronized
     fun replaceAll(words: Map<String, LearnedWords>, models: Map<String, PersonalModel>): Boolean {
         val written = using(false) { db ->
-            db.inTransaction {
+            durably(db) {
                 val now = clock()
                 val stored = StoreRows.languages(db)
                 for (lang in stored - words.keys) StoreRows.WORD_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
@@ -762,8 +816,11 @@ class PersonalStore(
         if (!written) return false
         words.values.forEach { it.takeChanges() }
         models.values.forEach { it.takeChanges() }
+        // A forget all left unfinished is made before any import ([PersonalData]): every line goes.
         pending?.clear()
+        textNotes?.clear()
         deleteAside()
+        if (textCopy?.deleteAll() == false) Log.w(TAG, "the copy of the text files could not be deleted after an import")
         using(false) { db -> scrub(db) }
         return true
     }
@@ -1043,20 +1100,33 @@ class PersonalStore(
 
         @Volatile private var instance: PersonalStore? = null
 
+        /** The app [instance] belongs to. */
+        @Volatile private var instanceApp: Context? = null
+
         /**
          * The app's one store: one connection, one owed checkpoint, for the whole process. Throws in any
-         * process but the app's main one ([MainProcess]).
+         * process but the app's main one ([MainProcess]). It belongs to the app it was opened for: a
+         * test's new app closes the store of the app before and opens its own (#751).
          */
-        fun of(context: Context): PersonalStore = instance ?: synchronized(this) {
-            instance ?: run {
-                MainProcess.require(context, "The personal store")
-                val app = context.applicationContext ?: context
-                PersonalStore(
-                    app.getDatabasePath(NAME), File(app.noBackupFilesDir, ASIDE_DIR),
-                    textFile = { lang, what -> PersonalData.textFileOf(app.filesDir, lang, what) },
-                    pendingFile = File(app.noBackupFilesDir, PENDING_NAME),
-                    textCopyDir = File(app.noBackupFilesDir, TEXT_COPY_DIR),
-                ).also { instance = it }
+        fun of(context: Context): PersonalStore {
+            val app = context.applicationContext ?: context
+            instance?.takeIf { instanceApp === app }?.let { return it }
+            return synchronized(this) {
+                instance?.takeIf { instanceApp === app } ?: run {
+                    instance?.close()
+                    instance = null
+                    instanceApp = null
+                    MainProcess.require(context, "The personal store")
+                    PersonalStore(
+                        app.getDatabasePath(NAME), File(app.noBackupFilesDir, ASIDE_DIR),
+                        textFile = { lang, what -> PersonalData.textFileOf(app.filesDir, lang, what) },
+                        pendingFile = File(app.noBackupFilesDir, PENDING_NAME),
+                        textCopyDir = File(app.noBackupFilesDir, TEXT_COPY_DIR),
+                    ).also {
+                        instance = it
+                        instanceApp = app
+                    }
+                }
             }
         }
 
@@ -1065,6 +1135,7 @@ class PersonalStore(
         internal fun resetForTest() = synchronized(this) {
             instance?.close()
             instance = null
+            instanceApp = null
         }
 
         private fun query(db: SQLiteDatabase, sql: String) {

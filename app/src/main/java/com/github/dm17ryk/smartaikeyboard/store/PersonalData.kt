@@ -14,9 +14,13 @@ import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 import java.io.StringReader
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 
 /**
@@ -24,7 +28,8 @@ import java.util.concurrent.ScheduledExecutorService
  * personal model of each language loaded so far ([PersonalStore.Loaded]), which the keyboard and the
  * settings pages change, the [store] that keeps them, and the one thread ([executor]) that runs every
  * open, move, merge, load, save and delete, and the [saver]'s timer. Nothing waits for it on the main
- * thread: [get] answers on the [executor]'s thread.
+ * thread: [get] answers on the [executor]'s thread. Every task answers, with its error when it has one
+ * (a [Result]): nobody waits for ever, and the keyboard's retries (#625, #698) run.
  *
  * Loading order, so the move from the text files never delays corrections ([get]):
  * 1. the store opens (finishing a checkpoint a run that died owed);
@@ -35,10 +40,17 @@ import java.util.concurrent.ScheduledExecutorService
  * 5. only then the other languages with text files are taken in, one per task, so a save or a delete
  *    can run between two of them.
  *
+ * A language the store fails to read ([Unreadable]: an error that does not make the store unusable) is
+ * never handed over as empty data, nor kept: the one who asked hears the error, and the next ask reads
+ * it again. So nothing empty is ever saved over the rows the store has, by any path (the timer, a hide,
+ * a page, a deletion, a pass at a cap): only languages loaded whole are saved. The keyboard types on
+ * meanwhile, without corrections for that language until its next try ([CorrectorRepository][com.github.dm17ryk.smartaikeyboard.ime.CorrectorRepository]):
+ * nothing is learned in that time.
+ *
  * Before the first unlock the storage is closed: nothing is opened ([unlocked]); what is asked for
  * waits for [onUnlocked], and a closed storage is never taken for a broken database. A store that
  * cannot be used this run ([PersonalStore.broken]) gives empty data: the keyboard learns in memory for
- * that run and nothing is saved.
+ * that run and nothing is saved; a backup or a move refuses then ([exportTexts]).
  */
 class PersonalData @VisibleForTesting internal constructor(
     private val store: PersonalStore,
@@ -51,6 +63,12 @@ class PersonalData @VisibleForTesting internal constructor(
     private val unlocked: () -> Boolean = { true },
     /** The [saver]'s clock: the time since boot, which never jumps with the wall clock. */
     clock: () -> Long = android.os.SystemClock::elapsedRealtime,
+    /**
+     * The folders of the text files, emptied whole by Forget all and after an import: a temporary file
+     * a build without the store left there (`<lang>.txt.tmp`, `<lang>.tmp`, `<lang>.restore.tmp`) holds
+     * words in plain text too.
+     */
+    private val textDirs: List<File> = emptyList(),
     /** What Forget all also clears outside the store (the long-press picks, #120). */
     private val alsoForget: () -> Unit = {},
 ) {
@@ -65,6 +83,9 @@ class PersonalData @VisibleForTesting internal constructor(
     /** Whether the other languages' text files were taken in, or are queued to be. On [executor] only. */
     private var restQueued = false
 
+    /** The personal data of a language could not be read this time: nothing is kept, the next ask reads it again. */
+    class Unreadable : IOException("the personal store could not be read")
+
     /** The data of [lang], when it is loaded. */
     fun loadedOrNull(lang: String): PersonalStore.Loaded? = loaded[lang]
 
@@ -72,12 +93,11 @@ class PersonalData @VisibleForTesting internal constructor(
     val saving: Boolean get() = !store.broken
 
     /**
-     * The data of [lang], loaded on [executor] in the order above, handed to [ready] there. Always the
-     * same objects for a language, for the life of the process.
+     * The data of [lang], loaded on [executor] in the order above, handed to [ready] there: always the
+     * same objects for a language, for the life of the process; or the error, [Unreadable] when the
+     * store could not read it.
      */
-    fun get(lang: String, ready: (PersonalStore.Loaded) -> Unit) {
-        executor.execute { whenUnlocked { ready(load(lang)) } }
-    }
+    fun get(lang: String, ready: (Result<PersonalStore.Loaded>) -> Unit) = task(ready) { load(lang) }
 
     /** Something learned changed: it is saved soon ([PersonalSaver]). */
     fun changed() = saver.changed()
@@ -96,12 +116,33 @@ class PersonalData @VisibleForTesting internal constructor(
         if (unlocked()) work() else waiting += work
     }
 
-    /** Steps 2 to 5 for [lang]; on [executor]. */
+    /**
+     * Runs [work] on [executor] once the storage is open, and hands [done] its answer there, its error
+     * too. The calls of this class that wait for the owner run inside it at once ([onExecutor]).
+     */
+    private fun <T> task(done: (Result<T>) -> Unit, work: () -> T) {
+        executor.execute { whenUnlocked { done(inside(work)) } }
+    }
+
+    /** [work] run as the owner's task now running ([runningOn]); its error, if any, is its answer. */
+    private fun <T> inside(work: () -> T): Result<T> {
+        val outer = runningOn
+        runningOn = Thread.currentThread()
+        return try {
+            runCatching(work).onFailure { Log.w(TAG, "a task failed: ${it.javaClass.simpleName}") }
+        } finally {
+            runningOn = outer
+        }
+    }
+
+    /** Steps 2 to 5 for [lang]; on [executor]. Throws [Unreadable] when the store could not read it. */
     private fun load(lang: String): PersonalStore.Loaded {
         loaded[lang]?.let { return it }
         finishForgetAll()
         takeIn(lang)
-        val data = store.load(lang) ?: PersonalStore.Loaded(LearnedWords(), PersonalModel(lang))
+        // A store that cannot be used this run gives empty data, never saved; one that failed to read
+        // it this time gives nothing: empty data saved later would replace what it holds.
+        val data = store.load(lang) ?: if (store.broken) PersonalStore.Loaded(LearnedWords(), PersonalModel(lang)) else throw Unreadable()
         // A table past its cap is pruned here, not in the learn call on the typing thread (#733).
         data.model.pruneLater = { pruneOnOwner(data.model) }
         loaded[lang] = data
@@ -120,7 +161,7 @@ class PersonalData @VisibleForTesting internal constructor(
     private fun pruneOnOwner(model: PersonalModel) {
         try {
             executor.execute(model::pruneOverCaps)
-        } catch (e: java.util.concurrent.RejectedExecutionException) {
+        } catch (e: RejectedExecutionException) {
             Log.i(TAG, "owner stopped: the pass at the cap is dropped")
         }
     }
@@ -128,12 +169,17 @@ class PersonalData @VisibleForTesting internal constructor(
     /**
      * Logs how many text files the start left (one that cannot be read, or a store that failed): never
      * which words, nor which files. Such a file blocks nothing (deletions and saves go on, a note keeps
-     * what it must not bring back) and is never deleted: the next start tries it again.
+     * what it must not bring back) and is never deleted: the next start tries it again, and merges it
+     * with what the store learned meanwhile ([PersonalStore.moveWordsIn]).
      */
     private fun logLeft() {
-        val left = textLanguages().sumOf { lang -> listOf(PersonalStore.WORDS, PersonalStore.MODEL).count { textFile(lang, it).isFile } }
+        val left = textFilesLeft()
         if (left > 0) Log.w(TAG, "$left text files not taken in: kept, tried again at the next start")
     }
+
+    /** How many text files are still there, not taken in. */
+    private fun textFilesLeft(): Int =
+        textLanguages().sumOf { lang -> WHATS.count { textFile(lang, it).isFile } }
 
     /**
      * Takes the text files of [lang] in, the model first; one that fails stays for the next start (the
@@ -153,77 +199,138 @@ class PersonalData @VisibleForTesting internal constructor(
 
     /**
      * Runs [work] on [executor] with the data of [lang], loaded as for the keyboard, and hands its
-     * answer to [done] there. The store is never called while [work] runs: a lock [work] takes on the
-     * words is let go before anything is written.
+     * answer, or the error of the load or of [work], to [done] there. The store is never called while
+     * [work] runs: a lock [work] takes on the words is let go before anything is written.
      */
-    fun <T> with(lang: String, work: (PersonalStore.Loaded) -> T, done: (T) -> Unit) {
-        executor.execute { whenUnlocked { done(work(load(lang))) } }
+    fun <T> with(lang: String, work: (PersonalStore.Loaded) -> T, done: (Result<T>) -> Unit) = task(done) { work(load(lang)) }
+
+    /** What a page's change to the learned words came to ([editWords]). */
+    enum class Edited {
+        /** The change changed nothing. */
+        UNCHANGED,
+
+        /** Changed and written. */
+        SAVED,
+
+        /**
+         * Changed, the keyboard follows, but not written: the store failed (it is tried again by the
+         * timer) or cannot be used this run (then the change lasts until the app stops).
+         */
+        NOT_SAVED,
     }
 
     /**
      * A page's change to the learned words of [lang] ([change] true when it changed them): written at
-     * once, not by the timer. [done] hears whether it changed anything.
+     * once, not by the timer. [done] hears what it came to, or the error.
      */
-    fun editWords(lang: String, change: (LearnedWords) -> Boolean, done: (Boolean) -> Unit) =
+    fun editWords(lang: String, change: (LearnedWords) -> Boolean, done: (Result<Edited>) -> Unit) =
         with(lang, { data ->
-            val changed = change(data.words)
-            if (changed && !store.broken) store.save(lang, data.words, data.model)
-            changed
+            when {
+                !change(data.words) -> Edited.UNCHANGED
+                store.broken -> Edited.NOT_SAVED
+                store.save(lang, data.words, data.model) -> Edited.SAVED
+                else -> {
+                    saver.changed() // the changes were given back: the timer writes them
+                    Edited.NOT_SAVED
+                }
+            }
         }, done)
 
     /**
      * The user deleted [word] of [lang] on a page: forgotten in the words (into the Removed list, as the
      * form typed) and in the model, and deleted in the store, also when the words did not hold it (the
      * model or a stored row may). [done] hears what the deletion came to. One that is neither made nor
-     * kept ([PersonalStore.Deleted.FAILED]) puts the word back in the words, where the page shows it
-     * still; its counts in the model stay forgotten for this run.
+     * kept ([PersonalStore.Deleted.FAILED]), or that threw, puts the word back as it was, in the words
+     * (where the page shows it still) and with its counts in the model. Not put back: the notes of other
+     * removed words that named it, which the forgetting cleared (#750).
      */
-    fun deleteWord(lang: String, word: String, now: Long, done: (PersonalStore.Deleted) -> Unit) =
+    fun deleteWord(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
             val forms = data.words.forget(word, now)
-            data.model.forgetWord(word)
-            store.deleteWord(lang, word, data.words, data.model).also { deleted ->
-                if (deleted == PersonalStore.Deleted.FAILED) forms.forEach { data.words.restore(it) }
+            val counts = data.model.forgetWord(word)
+            var deleted = PersonalStore.Deleted.FAILED
+            try {
+                deleted = store.deleteWord(lang, word, data.words, data.model)
+            } finally {
+                if (deleted == PersonalStore.Deleted.FAILED) {
+                    forms.forEach { data.words.restore(it) }
+                    data.model.putBack(counts)
+                }
             }
+            deleted
         }, done)
 
     /**
      * The learned words of every language a page lists: [known] first, then any other with data in
-     * the store or a text file left. [done] hears them, by language, in that order.
+     * the store or a text file left. [done] hears them, by language, in that order, or the error when
+     * the store, or one of them, could not be read.
      */
-    fun allWords(known: List<String>, done: (Map<String, LearnedWords>) -> Unit) {
-        executor.execute {
-            whenUnlocked {
-                finishForgetAll()
-                val others = (store.languages().orEmpty() + textLanguages() + loaded.keys).sorted()
-                done((known + others).distinct().associateWith { load(it).words })
-            }
-        }
+    fun allWords(known: List<String>, done: (Result<Map<String, LearnedWords>>) -> Unit) = task(done) {
+        finishForgetAll()
+        val others = (storedLanguages() + textLanguages() + loaded.keys).sorted()
+        (known + others).distinct().associateWith { load(it).words }
     }
 
+    /** The languages the store has data of: none while it cannot be used this run; [Unreadable] when it failed to say. */
+    private fun storedLanguages(): Set<String> = store.languages() ?: if (store.broken) emptySet() else throw Unreadable()
+
     /**
-     * Forget everything learned (#736): the forget-all line goes into the pending list first; then every
-     * language loaded is let go (the keyboard asks again after the stamp), the database, the copy set aside
-     * and the pending list are deleted, any text file left too, and [alsoForget] runs (the long-press
-     * picks). [done] hears whether all of it was deleted. A kill on the way leaves the line: the next
-     * start makes the forget all again before anything is loaded.
+     * Forget everything learned (#736). In this order, so a kill at any point leaves the forget all to
+     * be made again at the next start, before anything is loaded:
+     * 1. the forget-all line goes into the pending list ([PersonalStore.markForgetAll]);
+     * 2. every language loaded is let go (the keyboard asks again after the stamp);
+     * 3. the text files are deleted, with every other file of their folders ([textDirs]: temporary ones);
+     * 4. the store: the database, the copy set aside, the copy of the text files, the other pending lines;
+     * 5. what lies outside the store ([alsoForget]: the long-press picks);
+     * 6. last, once everything is gone, the forget-all line ([PersonalStore.forgetAllDone]).
+     * [done] hears whether all of it was deleted.
      */
-    fun forgetAll(done: (Boolean) -> Unit) {
-        executor.execute { done(forgetAllNow()) }
+    fun forgetAll(done: (Boolean) -> Unit) = task({ r: Result<Boolean> -> done(r.getOrDefault(false)) }) { forgetAllNow() }
+
+    /** The steps of [forgetAllNow] a test kills the app at. */
+    @VisibleForTesting
+    internal enum class ForgetStep { TEXTS, STORE, OUTSIDE, LINE }
+
+    @VisibleForTesting
+    internal var killForgetAt: ForgetStep? = null
+
+    @VisibleForTesting
+    internal class Killed(step: ForgetStep) : RuntimeException("killed at $step")
+
+    private fun step(at: ForgetStep) {
+        if (killForgetAt == at) throw Killed(at)
     }
 
     private fun forgetAllNow(): Boolean {
         store.markForgetAll()
         loaded.clear()
         restQueued = false
-        var all = store.deleteAll()
+        step(ForgetStep.TEXTS)
+        var all = deleteTexts()
+        step(ForgetStep.STORE)
+        all = store.deleteAll() && all
+        step(ForgetStep.OUTSIDE)
+        alsoForget()
+        step(ForgetStep.LINE)
+        if (!all) {
+            Log.w(TAG, "forget all not finished: made again at the next start")
+            return false
+        }
+        return store.forgetAllDone()
+    }
+
+    /** Deletes every text file and everything else in their folders. True when nothing is left. */
+    private fun deleteTexts(): Boolean {
+        var all = true
         for (lang in textLanguages()) {
-            for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
+            for (what in WHATS) {
                 val file = textFile(lang, what)
                 all = (file.delete() || !file.exists()) && all
             }
         }
-        alsoForget()
+        for (dir in textDirs) {
+            for (file in dir.listFiles().orEmpty()) all = (file.deleteRecursively() || !file.exists()) && all
+        }
         return all
     }
 
@@ -241,15 +348,22 @@ class PersonalData @VisibleForTesting internal constructor(
 
     /**
      * The words and models of every language, as a backup takes them ([BackupContents][com.github.dm17ryk.smartaikeyboard.backup.BackupContents]):
-     * saved first, then written in the text formats of the files, by language. Blocks the calling
-     * thread, never the main one, until [executor] answers.
+     * saved first, then written in the text formats of the files, by language. Throws, so a backup or
+     * a move fails loudly, when the store cannot be used this run or cannot be read, when a language
+     * cannot be read or saved, and while a text file is left that was not taken in (its words would be
+     * missing). Left out, as harmless: a language with no word and no removed word (its words restore
+     * as none either way), and a model that holds nothing but the starting boldness (the same as none).
+     * Blocks the calling thread, never the main one, until [executor] answers.
      */
     fun exportTexts(): Pair<Map<String, String>, Map<String, String>> = onExecutor {
-        val langs = (store.languages().orEmpty() + textLanguages() + loaded.keys).sorted()
+        if (store.broken) throw IOException("the personal store cannot be used this run")
+        val langs = (storedLanguages() + textLanguages() + loaded.keys).sorted()
         val data = langs.associateWith { load(it) }
-        saveAll()
+        if (!saveAll()) throw IOException("the personal data could not be saved")
+        if (textFilesLeft() > 0) throw IOException("a text file of the personal data was not taken in")
         val words = data.filterValues { it.words.size + it.words.removedSize > 0 }.mapValues { it.value.words.toText() }
-        val models = data.filterValues { it.model.entries().count() > 1 }.mapValues { (_, d) -> StringBuilder().also(d.model::save).toString() }
+        val models = data.filterValues { d -> d.model.boldness != 0.0 || d.model.entries().any { it.tag != PersonalModel.BOLDNESS } }
+            .mapValues { (_, d) -> StringBuilder().also(d.model::save).toString() }
         words to models
     }
 
@@ -261,10 +375,11 @@ class PersonalData @VisibleForTesting internal constructor(
      */
     fun importAll(words: Map<String, LearnedWords>, models: Map<String, PersonalModel>): Boolean = onExecutor {
         // Text files a build without the store left: taken in first, so a failed import loses none of
-        // them; once the backup is in, one still there (unreadable) goes, never to be taken in over it.
+        // them; once the backup is in, one still there (unreadable) goes, never to be taken in over it,
+        // with any temporary file beside them (a restore of a build without the store left those).
         for (lang in textLanguages()) if (!loaded.containsKey(lang)) takeIn(lang)
         val done = store.replaceAll(words, models)
-        if (done) for (lang in textLanguages()) listOf(PersonalStore.WORDS, PersonalStore.MODEL).forEach { textFile(lang, it).delete() }
+        if (done && !deleteTexts()) Log.w(TAG, "a text file left after an import could not be deleted")
         loaded.clear()
         restQueued = false
         done
@@ -273,42 +388,43 @@ class PersonalData @VisibleForTesting internal constructor(
     /**
      * Runs [work] on the owner's thread and waits for it: no load, save or deletion runs in between, and
      * the calls of this class that wait for the owner ([exportTexts], [importAll]) run inside it at once.
-     * A move checks that this app has no words of its own and restores in one step with it (#456).
-     * Never on the main thread.
+     * A move checks that this app has no words of its own and restores in one step with it (#456); a
+     * restore from a file reads what it may have to put back and writes in one step too. Never on the
+     * main thread.
      */
     fun <T> exclusive(work: () -> T): T = onExecutor(work)
 
-    /** The thread an [onExecutor] task runs on, while it runs: a call from inside it runs at once. */
+    /**
+     * The thread a task of the owner runs on, while it runs ([inside]): a call that waits for the owner
+     * made from inside one runs at once, never waiting for itself.
+     */
     @Volatile private var runningOn: Thread? = null
 
-    /** Runs [work] on [executor] and waits for it. Never on the main thread; inside an [onExecutor] task, at once. */
+    /** Runs [work] on [executor] and waits for it. Never on the main thread; inside a task of the owner, at once. */
     private fun <T> onExecutor(work: () -> T): T {
         if (Thread.currentThread() === runningOn) return work()
-        val answer = java.util.concurrent.CompletableFuture<T>()
+        val answer = CompletableFuture<T>()
         executor.execute {
-            runningOn = Thread.currentThread()
-            try {
+            inside {
                 if (!unlocked()) throw IllegalStateException("storage locked")
                 finishForgetAll()
-                answer.complete(work())
-            } catch (e: Throwable) {
-                answer.completeExceptionally(e)
-            } finally {
-                runningOn = null
-            }
+                work()
+            }.fold(answer::complete, answer::completeExceptionally)
         }
-        return try {
-            answer.get()
-        } catch (e: java.util.concurrent.ExecutionException) {
-            throw e.cause ?: e
-        }
+        return answerOf(answer)
     }
 
-    /** The data of [lang] for a thread that may wait (the keyboard's loader): never the main thread. */
+    /** The data of [lang] for a thread that may wait (the keyboard's loader): never the main thread. Throws what [get] answers. */
     fun getBlocking(lang: String): PersonalStore.Loaded {
-        val answer = java.util.concurrent.CompletableFuture<PersonalStore.Loaded>()
-        get(lang) { answer.complete(it) }
-        return answer.get()
+        val answer = CompletableFuture<PersonalStore.Loaded>()
+        get(lang) { it.fold(answer::complete, answer::completeExceptionally) }
+        return answerOf(answer)
+    }
+
+    private fun <T> answerOf(answer: CompletableFuture<T>): T = try {
+        answer.get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
     }
 
     /** Saves every language loaded; true when all of it is written, or the store is not used this run. */
@@ -328,13 +444,33 @@ class PersonalData @VisibleForTesting internal constructor(
     companion object {
         private const val TAG = "PersonalData"
 
+        private val WHATS = listOf(PersonalStore.WORDS, PersonalStore.MODEL)
+
         @Volatile private var instance: PersonalData? = null
 
-        /** The process's one owner. Throws in any process but the app's main one ([MainProcess]). */
-        fun of(context: Context): PersonalData = instance ?: synchronized(this) {
-            instance ?: run {
-                MainProcess.require(context, "The personal data")
-                val app = context.applicationContext ?: context
+        /** The app [instance] belongs to. */
+        @Volatile private var instanceApp: Context? = null
+
+        /**
+         * The process's one owner. Throws in any process but the app's main one ([MainProcess]).
+         * The owner belongs to the app it was made for. A process has one app, so it is made once; a
+         * test gets a new app each time, and the owner of the app before (its words, its files) is let
+         * go here instead of answering the next test with what the last one learned (#751).
+         */
+        fun of(context: Context): PersonalData {
+            val app = context.applicationContext ?: context
+            instance?.takeIf { instanceApp === app }?.let { return it }
+            return synchronized(this) { instance?.takeIf { instanceApp === app } ?: make(context, app) }
+        }
+
+        /** A new owner for [app], the one of another app let go first. Under the companion's lock. */
+        private fun make(context: Context, app: Context): PersonalData {
+            if (instance != null) {
+                Log.i(TAG, "a new app: the owner of the one before is let go")
+                letGo()
+            }
+            MainProcess.require(context, "The personal data")
+            return run {
                 val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "personal-data") }
                 val data = PersonalData(
                     PersonalStore.of(app),
@@ -342,6 +478,7 @@ class PersonalData @VisibleForTesting internal constructor(
                     textLanguages = { textLanguagesIn(app.filesDir) },
                     executor = executor,
                     unlocked = { UserManagerCompat.isUserUnlocked(app) },
+                    textDirs = textDirsIn(app.filesDir),
                     alsoForget = { LongPressPicks.of(app).clear() },
                 )
                 if (!UserManagerCompat.isUserUnlocked(app)) {
@@ -354,7 +491,10 @@ class PersonalData @VisibleForTesting internal constructor(
                     }
                     ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)
                 }
-                data.also { instance = it }
+                data.also {
+                    instance = it
+                    instanceApp = app
+                }
             }
         }
 
@@ -364,13 +504,19 @@ class PersonalData @VisibleForTesting internal constructor(
          */
         @VisibleForTesting
         internal fun resetForTest() = synchronized(this) {
+            letGo()
+            PersonalStore.resetForTest()
+        }
+
+        /** The owner stopped and let go; its store goes when [PersonalStore.of] is asked for another app. */
+        private fun letGo() {
             instance?.let { old ->
                 old.saver.stop() // a save left on the timer is dropped, not waited for
                 old.executor.shutdown()
                 old.executor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
             }
             instance = null
-            PersonalStore.resetForTest()
+            instanceApp = null
         }
 
         /** Everything personal of [context]'s app gone (a test's clean phone): the owner and its store let go first. */
@@ -380,17 +526,20 @@ class PersonalData @VisibleForTesting internal constructor(
             val app = context.applicationContext ?: context
             app.deleteDatabase(PersonalStore.NAME)
             listOf(PersonalStore.ASIDE_DIR, PersonalStore.TEXT_COPY_DIR, PersonalStore.PENDING_NAME).forEach { File(app.noBackupFilesDir, it).deleteRecursively() }
-            listOf(UserWords.DICT_DIR, UserWords.PERSONAL_DIR).forEach { File(app.filesDir, it).deleteRecursively() }
+            textDirsIn(app.filesDir).forEach(File::deleteRecursively)
         }
 
         /** `files/userdict/<lang>.txt` for the words, `files/personal/<lang>.txt` for the model. */
         internal fun textFileOf(filesDir: File, lang: String, what: String): File =
             File(File(filesDir, if (what == PersonalStore.WORDS) UserWords.DICT_DIR else UserWords.PERSONAL_DIR), "$lang.txt")
 
+        /** The folders of the text files: `files/userdict/` and `files/personal/`. */
+        internal fun textDirsIn(filesDir: File): List<File> = listOf(UserWords.DICT_DIR, UserWords.PERSONAL_DIR).map { File(filesDir, it) }
+
         /** The languages with a text file in either folder. */
         internal fun textLanguagesIn(filesDir: File): Set<String> =
-            listOf(UserWords.DICT_DIR, UserWords.PERSONAL_DIR).flatMap { dir ->
-                File(filesDir, dir).listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".txt") }.map { it.name.removeSuffix(".txt") }
+            textDirsIn(filesDir).flatMap { dir ->
+                dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".txt") }.map { it.name.removeSuffix(".txt") }
             }.toSet()
     }
 }

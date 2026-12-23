@@ -1,13 +1,16 @@
 package com.github.dm17ryk.smartaikeyboard.store
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.MergedManifest
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,8 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -48,22 +53,37 @@ class PersonalDataTest {
     private fun write(lang: String, what: String, text: String) =
         text(lang, what).apply { parentFile!!.mkdirs(); writeText(text) }
 
-    private fun data(unlocked: () -> Boolean = { true }): PersonalData {
-        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, { lang, what -> text(lang, what) }, File(tmp.root, "pending.txt"))
-        stores += store
-        return PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, unlocked) { 1_000L }
-    }
+    private val pendingFile by lazy { File(tmp.root, "pending.txt") }
+
+    private fun newStore() = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, { lang, what -> text(lang, what) }, pendingFile)
+        .also { stores += it }
+
+    private fun data(unlocked: () -> Boolean = { true }, store: PersonalStore = newStore()): PersonalData =
+        PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, unlocked, textDirs = PersonalData.textDirsIn(filesDir))
 
     private fun PersonalData.getNow(lang: String, onReady: (PersonalStore.Loaded) -> Unit = {}): PersonalStore.Loaded {
         var got: PersonalStore.Loaded? = null
         val done = CountDownLatch(1)
         get(lang) {
-            onReady(it)
-            got = it
+            got = it.getOrThrow()
+            onReady(got!!)
             done.countDown()
         }
         assertTrue(done.await(10, TimeUnit.SECONDS))
         return got!!
+    }
+
+    /** What a task of the owner answers, waited for (never for ever). */
+    private fun <T> answer(ask: ((Result<T>) -> Unit) -> Unit): Result<T> {
+        val got = CompletableFuture<Result<T>>()
+        ask { got.complete(it) }
+        return got.get(10, TimeUnit.SECONDS)
+    }
+
+    /** The words of [lang] as a store opened anew over the same files finds them. */
+    private fun storedWords(lang: String): LearnedWords? {
+        stores.forEach(PersonalStore::close)
+        return newStore().loadWords(lang)
     }
 
     private fun wordsFile(vararg words: String) = "learned-words v1\n" + words.joinToString("") { "w\t$it\ttyped\t2\t10\t10\t0\n" }
@@ -156,12 +176,12 @@ class PersonalDataTest {
         // Deletions and saves of its language go on.
         val en = data.getNow("en")
         en.words.add("кот", WordSource.TYPED, 5L)
-        var edited: Boolean? = null
-        data.editWords("en", { it.add("пёс", WordSource.HAND, 6L); true }) { edited = it }
+        var edited: PersonalData.Edited? = null
+        data.editWords("en", { it.add("пёс", WordSource.HAND, 6L); true }) { edited = it.getOrNull() }
         var deleted: PersonalStore.Deleted? = null
-        data.deleteWord("en", "кот", 7L) { deleted = it }
+        data.deleteWord("en", "кот", 7L) { deleted = it.getOrNull() }
         data.await()
-        assertEquals(true, edited)
+        assertEquals(PersonalData.Edited.SAVED, edited)
         assertEquals(PersonalStore.Deleted.MADE, deleted)
         stores.first().close()
         val stored = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }).also { stores += it }.loadWords("en")!!
@@ -191,13 +211,197 @@ class PersonalDataTest {
         val ru = data.getNow("ru")
         ru.words.add("ещё", WordSource.TYPED, 5L)
         ru.words.add("еще", WordSource.TYPED, 6L)
+        ru.model.apply {
+            learnWord(null, "ещё")
+            learnWord("уже", "ещё")
+            learnFix("исчо", "ещё")
+            learnPhrase("ещё раз")
+            learnKeptOverCorrection("ещё")
+        }
+        val before = modelText(ru.model)
         store.failingDeletions = 1
         var deleted: PersonalStore.Deleted? = null
-        data.deleteWord("ru", "ещё", 7L) { deleted = it }
+        data.deleteWord("ru", "ещё", 7L) { deleted = it.getOrNull() }
         data.await()
         assertEquals(PersonalStore.Deleted.FAILED, deleted)
         assertTrue("both forms are back", "ещё" in ru.words && "еще" in ru.words)
         assertFalse(ru.words.isRemoved("ещё") || ru.words.isRemoved("еще"))
+        assertEquals("the model's counts are back, the letter confusions with them", before, modelText(ru.model))
+
+        // And the next save writes them back: no row of it is lost without a deletion recorded.
+        data.saver.saveNow()
+        data.await()
+        assertEquals(before, modelText(newStore().loadModel("ru")!!))
+    }
+
+    private fun modelText(model: com.github.dm17ryk.smartaikeyboard.engine.PersonalModel) =
+        model.entries().map { "${it.tag}\t${it.key}\t${it.values.joinToString(",")}" }.sorted().joinToString("\n")
+
+    @Test
+    fun `a language the store fails to read is never handed over empty, never saved over, and read again`() {
+        val first = data()
+        first.getNow("ru").words.add("слово", WordSource.TYPED, 5L)
+        first.saver.saveNow()
+        first.await()
+
+        // A new start: the first read fails (an I/O error, the store still usable).
+        val store = newStore()
+        val data = data(store = store)
+        store.failingReads = 1
+        val failed = answer<PersonalStore.Loaded> { data.get("ru", it) }
+        assertTrue(failed.exceptionOrNull() is PersonalData.Unreadable)
+        assertEquals(null, data.loadedOrNull("ru"))
+        // Nothing empty is saved over the rows, by any path: the timer or a hide, a page, a deletion.
+        data.changed()
+        data.saver.saveNow()
+        store.failingReads = 2
+        assertTrue(answer<PersonalData.Edited> { data.editWords("ru", { w -> w.add("другое", WordSource.HAND, 6L) }, it) }.isFailure)
+        assertTrue(answer<PersonalStore.Deleted> { data.deleteWord("ru", "слово", 7L, it) }.isFailure)
+        data.await()
+        assertEquals(listOf("слово"), storedWords("ru")!!.entries().map { it.word })
+
+        // The next ask reads it again, whole.
+        assertEquals(listOf("слово"), data.getNow("ru").words.entries().map { it.word })
+    }
+
+    @Test
+    fun `the pages hear an error, never loading for ever, when the store or one language cannot be read`() {
+        val store = newStore()
+        val data = data(store = store)
+        store.failingReads = 1 // the languages stored
+        assertTrue(answer<Map<String, LearnedWords>> { data.allWords(listOf("en"), it) }.exceptionOrNull() is PersonalData.Unreadable)
+        store.failingReads = 1 // the words of "en"
+        assertTrue(answer<Map<String, LearnedWords>> { data.allWords(listOf("en"), it) }.exceptionOrNull() is PersonalData.Unreadable)
+        assertTrue(answer<Map<String, LearnedWords>> { data.allWords(listOf("en"), it) }.isSuccess)
+    }
+
+    @Test
+    fun `a task that throws anything answers with it, and the keyboard's wait ends`() {
+        val data = PersonalData(newStore(), ::text, { throw IllegalStateException("broken listing") }, executor)
+        val waited = CompletableFuture.supplyAsync { runCatching { data.getBlocking("en") } }.get(10, TimeUnit.SECONDS)
+        assertTrue(waited.exceptionOrNull() is IllegalStateException)
+        val worked = answer<Int> { data.with("en", { error("a page's work failed") }, it) }
+        assertTrue(worked.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
+    fun `a backup fails loudly when the store, or one language, cannot be read, or a text file is left`() {
+        val first = data()
+        first.getNow("ru").words.add("слово", WordSource.TYPED, 5L)
+        first.getNow("en").words.add("word", WordSource.TYPED, 5L)
+        first.saver.saveNow()
+        first.await()
+
+        val store = newStore()
+        val data = data(store = store)
+        store.failingReads = 1 // the languages stored
+        assertThrows(PersonalData.Unreadable::class.java) { data.exportTexts() }
+        store.failingLanguage = "ru" // the languages are read, one of them is not
+        assertThrows(PersonalData.Unreadable::class.java) { data.exportTexts() }
+        store.failingLanguage = null
+        store.failingSaves = 1
+        data.getNow("ru").words.add("новое", WordSource.TYPED, 6L)
+        assertThrows(java.io.IOException::class.java) { data.exportTexts() }
+        assertEquals(setOf("en", "ru"), data.exportTexts().first.keys)
+
+        // A text file that could not be taken in: its words would be missing from the backup.
+        val stuck = text("he", PersonalStore.WORDS).apply { mkdirs() }.also { it.resolve("x").writeText("") }
+        val unreadable = object : File(stuck.path) {
+            override fun isFile() = true
+            override fun exists() = true
+        }
+        val textOf = { lang: String, what: String -> if (lang == "he" && what == PersonalStore.WORDS) unreadable else text(lang, what) }
+        val withFile = PersonalData(newStore(), textOf, { setOf("he") }, executor)
+        assertThrows(java.io.IOException::class.java) { withFile.exportTexts() }
+    }
+
+    @Test
+    fun `a backup refuses while the store cannot be used this run`() {
+        dbFile.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { it.version = 99 }
+        val data = data()
+        data.getNow("ru")
+        assertThrows(java.io.IOException::class.java) { data.exportTexts() }
+    }
+
+    @Test
+    fun `a page's change the store could not write says so, and the timer writes it`() {
+        val store = newStore()
+        val data = data(store = store)
+        data.getNow("en")
+        store.failingSaves = 1
+        assertEquals(PersonalData.Edited.NOT_SAVED, answer<PersonalData.Edited> { data.editWords("en", { w -> w.add("quokka", WordSource.HAND, 6L) }, it) }.getOrThrow())
+        assertEquals(PersonalData.Edited.UNCHANGED, answer<PersonalData.Edited> { data.editWords("en", { false }, it) }.getOrThrow())
+        data.saver.saveNow()
+        data.await()
+        assertTrue("quokka" in storedWords("en")!!)
+    }
+
+    @Test
+    fun `a call that waits for the owner, made from inside its task, runs at once`() {
+        val data = data()
+        data.getNow("en").words.add("word", WordSource.TYPED, 5L)
+        val exported = answer<Set<String>> { data.with("en", { data.exportTexts().first.keys }, it) }
+        assertEquals(setOf("en"), exported.getOrThrow())
+    }
+
+    @Test
+    fun `Forget all deletes the temporary files beside the text files too`() {
+        write("en", PersonalStore.WORDS, wordsFile("word"))
+        val leftovers = listOf("userdict/en.txt.tmp", "personal/en.tmp", "userdict/de.restore.tmp", "personal/en.restore.tmp")
+            .map { File(filesDir, it).apply { parentFile!!.mkdirs(); writeText("w\tsecret\n") } }
+        val data = data()
+        assertTrue(answer<Boolean> { r -> data.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertEquals(emptyList<File>(), leftovers.filter { it.exists() })
+        assertFalse(text("en", PersonalStore.WORDS).exists())
+    }
+
+    @Test
+    fun `a save the keyboard queued before Forget all with the old objects writes nothing`() {
+        val data = data()
+        val old = data.getNow("en")
+        old.words.add("before", WordSource.TYPED, 5L)
+        data.saver.saveNow()
+        data.await()
+        old.words.add("queued", WordSource.TYPED, 6L)
+        data.changed() // on the timer
+        assertTrue(answer<Boolean> { r -> data.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        old.words.add("after", WordSource.TYPED, 7L)
+        data.changed()
+        data.saver.saveNow()
+        data.await()
+        assertEquals(0, storedWords("en")!!.size)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `Forget all killed at any step is made again at the next start, its line last`() {
+        for (step in PersonalData.ForgetStep.values()) {
+            stores.forEach(PersonalStore::close)
+            stores.clear()
+            tmp.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            val first = data()
+            first.getNow("en").words.add("word", WordSource.TYPED, 5L)
+            first.saver.saveNow()
+            first.await()
+            write("ru", PersonalStore.WORDS, wordsFile("слово"))
+            val tmpFile = File(filesDir, "personal/ru.tmp").apply { parentFile!!.mkdirs(); writeText("w\tслово\n") }
+
+            first.killForgetAt = step
+            assertEquals(step.name, false, answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+            // The process dies here: its store goes with it (an open one keeps the database file on Windows).
+            stores.forEach(PersonalStore::close)
+            stores.clear()
+            assertTrue(step.name, newStore().let { s -> s.forgetAllPending().also { s.close() } })
+
+            // The next start: a new owner over the same files makes the forget all again first.
+            val next = data()
+            assertEquals(step.name, 0, next.getNow("en").words.size)
+            assertEquals(step.name, 0, next.getNow("ru").words.size)
+            assertFalse(step.name, text("ru", PersonalStore.WORDS).exists())
+            assertFalse(step.name, tmpFile.exists())
+            assertFalse(step.name, newStore().forgetAllPending())
+        }
     }
 
     @Test
@@ -219,6 +423,25 @@ class PersonalDataTest {
         // component is ML Kit's discovery service: metadata only, never started.
         val early = MergedManifest.directBootAware().filterNot { it.endsWith(".MlKitComponentDiscoveryService") }
         assertEquals(emptyList<String>(), early)
+    }
+
+    @Test
+    fun `the owner belongs to its app - a new app gets its own and the one before is let go (#751)`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        PersonalData.wipeForTest(app)
+        val first = PersonalData.of(app)
+        val firstStore = PersonalStore.of(app)
+        assertSame(first, PersonalData.of(app))
+        // The next test's app, as Robolectric makes one per test: never answered with the last one's words.
+        val next = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+        }
+        val second = PersonalData.of(next)
+        assertNotSame(first, second)
+        assertSame(second, PersonalData.of(next))
+        assertNotSame(firstStore, PersonalStore.of(next))
+        assertThrows(RejectedExecutionException::class.java) { first.await() }
+        PersonalData.wipeForTest(app)
     }
 
     @Test

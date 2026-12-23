@@ -99,6 +99,11 @@ internal object StoreRows {
     /** Every table. */
     val TABLES = DATA_TABLES + "migration" + "moved_file" + "made_deletion"
 
+    /** Whether [lang] has a row in any of [tables]. */
+    fun hasRows(db: SQLiteDatabase, lang: String, tables: List<String>): Boolean = tables.any { table ->
+        db.rawQuery("SELECT 1 FROM $table WHERE lang = ? LIMIT 1", arrayOf(lang)).use { it.moveToFirst() }
+    }
+
     /** The languages with data in any of [tables]. */
     fun languages(db: SQLiteDatabase, tables: List<String> = DATA_TABLES): Set<String> {
         val out = HashSet<String>()

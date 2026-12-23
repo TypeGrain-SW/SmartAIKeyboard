@@ -61,6 +61,9 @@ class AppBackupStore(
 
     override fun hasPhoto(): Boolean = BackdropPhoto.exists(app)
 
+    /** On the personal data's thread ([PersonalData.exclusive]): a restore reads, writes and rolls back in one step. */
+    override fun <T> exclusive(work: () -> T): T = PersonalData.of(app).exclusive(work)
+
     companion object {
         /**
          * The backup of this phone now; with [move], the move's to the new application id (#456,

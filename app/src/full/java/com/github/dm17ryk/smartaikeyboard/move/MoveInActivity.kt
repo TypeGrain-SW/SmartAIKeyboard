@@ -59,17 +59,17 @@ class MoveInActivity : ComponentActivity() {
         working = true
         main.postDelayed(watchdog, WATCHDOG_MS)
         work.execute {
-            // The fast path first; takeOver checks again, in one step with the restore.
-            val early = AppMove.refusal(app)
-            val taken = if (early == null) runCatching { AppMove.takeOver(app, uri) } else null
-            val refusal = early ?: taken?.getOrNull()
+            // The fast path first; takeOver checks again, in one step with the restore. Personal data
+            // that cannot be read or saved fails either (#736): never RESULT_OK then.
+            val taken = runCatching { AppMove.refusal(app) ?: AppMove.takeOver(app, uri) }
+            val refusal = taken.getOrNull()
             runOnUiThread {
                 main.removeCallbacks(watchdog)
                 working = false
                 when {
                     refusal == TakeOverRefusal.ALREADY_MOVED -> answer(AppMove.RESULT_ALREADY_MOVED, R.string.move_in_already)
                     refusal == TakeOverRefusal.IN_USE -> answer(AppMove.RESULT_IN_USE, R.string.move_in_has_words)
-                    taken?.isSuccess == true -> if (answered.compareAndSet(false, true)) {
+                    taken.isSuccess -> if (answered.compareAndSet(false, true)) {
                         setResult(RESULT_OK)
                         AppMove.arrived(this)
                         finish()
@@ -80,7 +80,7 @@ class MoveInActivity : ComponentActivity() {
                         Toast.makeText(app, R.string.move_done, Toast.LENGTH_LONG).show()
                     }
                     else -> {
-                        Log.w(TAG, "hand-off not taken", taken?.exceptionOrNull())
+                        Log.w(TAG, "hand-off not taken", taken.exceptionOrNull())
                         answer(RESULT_CANCELED, R.string.move_in_failed)
                     }
                 }

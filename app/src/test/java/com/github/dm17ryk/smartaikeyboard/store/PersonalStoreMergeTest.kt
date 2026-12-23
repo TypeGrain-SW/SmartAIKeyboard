@@ -80,6 +80,89 @@ class PersonalStoreMergeTest {
 
     private fun PersonalModel.count(tag: Char, key: String): Double? = entries().firstOrNull { it.tag == tag && it.key == key }?.value
 
+    /** The store after the later files of a build without it were taken in, as in the merge after a move. */
+    private fun assertMergedLater(store: PersonalStore) {
+        val words = store.loadWords("ru")!!
+        assertEquals(listOf("ёлка", "новое"), words.entries().map { it.word })
+        assertEquals("the counts add", 5, words.get("ёлка")!!.count)
+        assertTrue("the store's deletion holds", words.isRemoved("кот"))
+        assertTrue("the file's deletion holds", words.isRemoved("пёс"))
+        val model = store.loadModel("ru")!!
+        assertEquals(2.0, model.count(PersonalModel.WORD, "ёлка")!!, 0.0)
+        assertEquals("a word on the store's Removed list is not learned back", null, model.count(PersonalModel.WORD, "кот"))
+        assertEquals(1.0, model.count(PersonalModel.WORD, "новое")!!, 0.0)
+        assertEquals(null, model.count(PersonalModel.PAIR, "мой\tпёс"))
+    }
+
+    @Test
+    fun `a file never replaces what the store learned without a move - both are merged (#736)`() {
+        // A new install, or a new language, learns in the store: nothing is ever marked moved. Then a build
+        // without the store writes its files, and the user comes back.
+        val store = store()
+        assertTrue(store.save("ru", firstWords(), firstModel()))
+        assertTrue(store.moveModelIn("ru", write(PersonalStore.MODEL, "later model")) { laterModel() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertTrue(store.moveWordsIn("ru", write(PersonalStore.WORDS, "later words")) { laterWords() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertMergedLater(store)
+    }
+
+    @Test
+    fun `a file after an import into a fresh install is merged, never put in place of the import (#736)`() {
+        val store = store()
+        assertTrue(store.replaceAll(mapOf("ru" to firstWords()), mapOf("ru" to firstModel())))
+        assertTrue(store.moveModelIn("ru", write(PersonalStore.MODEL, "later model")) { laterModel() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertTrue(store.moveWordsIn("ru", write(PersonalStore.WORDS, "later words")) { laterWords() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertMergedLater(store)
+    }
+
+    @Test
+    fun `only the model moved, then the words learned in the store - the words file is merged (#736)`() {
+        val store = store()
+        assertTrue(store.moveModelIn("ru", write(PersonalStore.MODEL, "first model")) { firstModel() })
+        assertEquals(PersonalStore.Took.MOVED, store.lastTook)
+        assertTrue(store.save("ru", LearnedWords().apply { add("новое", WordSource.TYPED, 200L) }, PersonalModel("ru")))
+        assertTrue(store.moveWordsIn("ru", write(PersonalStore.WORDS, "first words")) { firstWords() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        val words = store.loadWords("ru")!!
+        assertTrue("what the store learned stays", "новое" in words)
+        assertTrue("ёлка" in words && "пёс" in words)
+        assertTrue(words.isRemoved("кот"))
+    }
+
+    @Test
+    fun `a first move that failed is merged at its next try, keeping what the run learned meanwhile (#736)`() {
+        val store = store()
+        // Killed inside the first moves: nothing of them is stored, both files stay.
+        store.failAt = PersonalStore.Step.ROWS
+        assertThrows(PersonalStore.InjectedFailure::class.java) {
+            store.moveModelIn("ru", write(PersonalStore.MODEL, "first model")) { firstModel() }
+        }
+        assertThrows(PersonalStore.InjectedFailure::class.java) {
+            store.moveWordsIn("ru", write(PersonalStore.WORDS, "first words")) { firstWords() }
+        }
+        store.failAt = null
+        // The run types on without the files, and saves what it learned into the store.
+        val runWords = LearnedWords().apply { add("новое", WordSource.TYPED, 200L, count = 4) }
+        val runModel = PersonalModel("ru").apply { learnWord(null, "новое"); learnWord(null, "ёлка") }
+        assertTrue(store.save("ru", runWords, runModel))
+
+        assertTrue(store.moveModelIn("ru", textFile("ru", PersonalStore.MODEL)) { firstModel() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertTrue(store.moveWordsIn("ru", textFile("ru", PersonalStore.WORDS)) { firstWords() })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        val words = store.loadWords("ru")!!
+        assertEquals(4, words.get("новое")!!.count)
+        assertEquals(3, words.get("ёлка")!!.count)
+        assertTrue(words.isRemoved("кот"))
+        val model = store.loadModel("ru")!!
+        assertEquals("the run's count and the file's added", 2.0, model.count(PersonalModel.WORD, "ёлка")!!, 0.0)
+        assertEquals(1.0, model.count(PersonalModel.WORD, "новое")!!, 0.0)
+        assertEquals(1.0, model.count(PersonalModel.PAIR, "мой\tпёс")!!, 0.0)
+    }
+
     @Test
     fun `a later file is merged once, and a deletion wins from either side`() {
         val store = moved()
@@ -264,7 +347,8 @@ class PersonalStoreMergeTest {
         val store = store()
         assertEquals(firstWords().toText(), store.loadWords("ru")!!.toText())
         assertTrue(store.moveModelIn("ru", write(PersonalStore.MODEL, "first model")) { firstModel() })
-        assertEquals(PersonalStore.Took.MOVED, store.lastTook)
+        // The store already has a Removed list ("кот"): the file is merged under it, never moved over it.
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
         store.close()
         SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use {
             assertEquals(StoreRows.SCHEMA_VERSION, it.version)

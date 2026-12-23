@@ -469,7 +469,7 @@ class LlmKeyboardService : InputMethodService() {
             Triple(prev, curr, next)
         }
 
-        correctors = CorrectorRepository(this) { typingPrefs.dictionaryChangedAt }
+        correctors = CorrectorRepository(this)
         correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).

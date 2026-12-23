@@ -135,6 +135,24 @@ internal class PendingDeletions(private val file: File) {
         return write(emptyList())
     }
 
+    /**
+     * Empties the list but the lines [keep] takes, with one write: the store was deleted whole, and a
+     * forget all keeps its own line until everything else is gone too. The lines of a newer version go.
+     * When the file cannot be written, the list stays as the file has it.
+     */
+    @Synchronized
+    fun clearBut(keep: (Deletion) -> Boolean): Boolean {
+        val before = loaded().toList()
+        val kept = before.filter(keep)
+        val foreignBefore = foreign
+        list = ArrayList(kept)
+        foreign = emptyList()
+        if (write(kept)) return true
+        list = ArrayList(before)
+        foreign = foreignBefore
+        return false
+    }
+
     private fun loaded(): MutableList<Deletion> = list ?: read().also { list = it }
 
     private fun read(): MutableList<Deletion> {

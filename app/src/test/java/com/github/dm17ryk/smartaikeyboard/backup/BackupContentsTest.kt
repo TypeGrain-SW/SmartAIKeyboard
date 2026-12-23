@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Modifier
@@ -285,6 +286,45 @@ class BackupContentsTest {
         }
         assertTrue(refused)
         assertEquals(before, includedState() to excludedState())
+    }
+
+    @Test
+    fun `a restore sweeps staging and temporary files an earlier build left behind`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        listOf("userdict/de.restore.tmp", "personal/en.restore.tmp", "userdict/en.txt.tmp", "personal/en.tmp")
+            .forEach { File(ctx.filesDir, it).apply { parentFile!!.mkdirs() }.writeText("half a fi") }
+        AppBackupStore.restore(ctx, plan)
+        assertEquals(emptyList<String>(), textFolderFiles())
+    }
+
+    private fun textFolderFiles() = listOf("userdict", "personal").flatMap { dir ->
+        File(ctx.filesDir, dir).listFiles().orEmpty().map { "$dir/${it.name}" }
+    }
+
+    @Test
+    fun `a restore is one step of the owner - a word learned while it runs is not undone by its rollback (#736)`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        val inner = AppBackupStore(ctx)
+        var first = true
+        val store = object : BackupStore by inner {
+            override fun replaceWordTexts(texts: WordTexts) {
+                if (!first) return inner.replaceWordTexts(texts)
+                first = false
+                // The keyboard learns a word now, between the read of what to put back and the rollback.
+                PersonalData.of(ctx).editWords("en", { it.add("meanwhile", WordSource.HAND, 1L) }) {}
+                throw java.io.IOException("not written")
+            }
+        }
+        try {
+            BackupContents.apply(store, plan)
+            fail("restored")
+        } catch (e: BackupException) {
+            assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+        }
+        PersonalData.of(ctx).await()
+        assertTrue("meanwhile" in PersonalData.of(ctx).getBlocking("en").words)
     }
 
     @Test

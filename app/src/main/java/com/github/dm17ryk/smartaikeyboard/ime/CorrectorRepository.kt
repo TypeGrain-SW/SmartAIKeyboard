@@ -41,8 +41,6 @@ class CorrectorRepository(
     private val freeHeap: () -> Long = ::heapHeadroom,
     /** The one owner of what was learned (#736), which loads, saves and deletes it on its own thread. */
     private val personalData: () -> PersonalData = { PersonalData.of(context) },
-    /** The settings' stamp of the last change to the saved words (TypingPrefs.dictionaryChangedAt). */
-    @Suppress("unused") private val changeStamp: () -> Long,
 ) {
 
     /** Loads and saves, in order. Saves queued before [shutdown] are still written. */
@@ -469,6 +467,8 @@ class CorrectorRepository(
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         // The owner's objects, shared with the settings pages (#736): loaded on its thread, this one waits.
+        // A store that could not read them throws (PersonalData.Unreadable): the build fails as an ERROR,
+        // the language types without corrections and nothing is learned until it is built again (#698).
         val data = personalData().getBlocking(lang)
         val personal = cached(personalModels, lang, gen) { data.model }.also { it.blocked = blocked }
         personal.largeKeys = wanted.large

@@ -379,17 +379,23 @@ class PersonalStoreTest {
                 store.close()
 
                 val next = store(crashed)
-                val moved = next.isMoved("ru", what)!!
                 val label = "$step $what"
-                if (moved) {
-                    if (what == PersonalStore.WORDS) assertEquals(label, words.toText(), next.loadWords("ru")!!.toText())
-                    else assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
+                val taken = step >= PersonalStore.Step.AFTER_COMMIT
+                if (taken) {
+                    // The words meet the store's own "старое": merged with it, never moved over it (#736).
+                    if (what == PersonalStore.WORDS) {
+                        val merged = (listOf("старое") + words.entries().map { it.word }).sorted()
+                        assertEquals(label, merged, next.loadWords("ru")!!.entries().map { it.word }.sorted())
+                    } else {
+                        assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
+                    }
                 } else {
                     assertEquals(label, "the old file", text.readText())
                     assertEquals(label, listOf("старое"), next.loadWords("ru")!!.entries().map { it.word })
                     assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
                 }
-                assertEquals(label, step >= PersonalStore.Step.AFTER_COMMIT, moved)
+                // Only a first move (the model here: the store has no rows of it) marks the file moved.
+                assertEquals(label, what == PersonalStore.MODEL && taken, next.isMoved("ru", what))
                 assertTrue(label, text.exists())
                 next.close()
             }
