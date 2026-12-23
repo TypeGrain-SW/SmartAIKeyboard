@@ -228,13 +228,15 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a checkpoint a reader holds up is reported and finished at the next use`() {
+    fun `a checkpoint a reader holds up does not stop the deletion and is finished at the next use`() {
         val words = words()
         val store = store()
         store.replaceWords("ru", words)
         store.busyCheckpoints = 3
         words.remove("мама", RemovedReason.DELETED, 70L)
-        assertFalse("the word may still be in the log", store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        // Made: the owed checkpoint is made at the next use and at every open.
+        assertTrue(store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        assertTrue("owed", File(dbFile.path + "-wal").length() > 0)
         assertNotNull(store.loadWords("ru")) // the next use finishes the checkpoint
         assertEquals(0L, File(dbFile.path + "-wal").length())
         assertTrue(store.dropRemoved("ru", "мама"))
@@ -242,7 +244,21 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a real reader on an older snapshot makes the checkpoint busy, and the deletion is not reported done`() {
+    fun `a checkpoint owed again and again is counted, and the count ends when it finishes`() {
+        val store = store()
+        store.replaceWords("ru", words())
+        store.busyCheckpoints = 6 // two rounds of tries
+        assertTrue(store.dropRemoved("ru", "кот"))
+        assertEquals(1, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // owed again at this use
+        assertEquals(2, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // finished
+        assertEquals(0, store.owedInARow)
+        assertEquals(0L, File(dbFile.path + "-wal").length())
+    }
+
+    @Test
+    fun `a real reader on an older snapshot makes the checkpoint busy, so it is owed and finished at the next use`() {
         val words = words()
         val store = store()
         store.replaceWords("ru", words)
@@ -253,7 +269,9 @@ class PersonalStoreTest {
             reader.beginTransactionReadOnly()
             reader.rawQuery("SELECT count(*) FROM learned_word", null).use { assertTrue(it.moveToFirst()) }
             words.remove("мама", RemovedReason.DELETED, 70L)
-            assertFalse("the checkpoint did not finish", store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+            // Made all the same (#727): the checkpoint is owed, and made at the next use and at every open.
+            assertTrue(store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+            assertEquals("the checkpoint did not finish", 1, store.owedInARow)
             assertTrue("the log was not truncated", File(dbFile.path + "-wal").length() > 0)
             reader.endTransaction()
         } finally {
@@ -304,7 +322,7 @@ class PersonalStoreTest {
         val store = store()
         store.replaceWords("ru", words)
         store.busyCheckpoints = 3
-        assertFalse(store.dropRemoved("ru", "кот")) // the checkpoint is owed: "кот" is still in the log
+        assertTrue(store.dropRemoved("ru", "кот")) // the checkpoint is owed: "кот" is still in the log
         val crashed = crashCopy()
         store.close()
         assertTrue("the log holds the word", bytesOnDisk(crashed).holdsAny("кот"))
