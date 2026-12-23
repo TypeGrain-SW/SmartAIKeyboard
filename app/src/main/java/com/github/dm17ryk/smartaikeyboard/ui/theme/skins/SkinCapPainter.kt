@@ -145,8 +145,18 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      */
     val reportedExtent = RectF()
     private val legendExtent = RectF()
+
+    /**
+     * The box a gem's table is built round (#663), in px from the face's middle: every form of a large key's label
+     * ([reportedExtent]), so Shift does not move the facets, else the label as reported ([reportedInk]); on a
+     * mechanical key, as on its top at rest ([scaleLabel]), so the stone stays as it is while the key goes down.
+     */
+    val tableInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
-    private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
+    private val extras = CapExtras(look, density, legendInk, tableInk).takeUnless { it.isEmpty }
+
+    /** How many times a gem's stone was built ([GemCaps.builds]); 0 with none. */
+    val gemBuilds: Int get() = extras?.gemBuilds ?: 0
     /** The dome, glass block, ridges and shimmer of #613. */
     private val beauty = BeautyCaps(look, density).takeUnless { it.isEmpty }
     private val spot = look.cap<CapEffect.Spot>()
@@ -433,7 +443,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     /**
      * Whether something on the face follows the key's label as drawn, so the key reports it ([legendInk], #598):
      * the shade under the legend ([CapEffect.Spot.legendReach]), the rim's color under a letter's tail
-     * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
+     * ([CapEffect.Rim.underTail]), a dial's hour mark under it, or a gem's table round it (#663).
      */
     val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
         (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
@@ -442,18 +452,21 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
      * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
      */
-    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
+    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.liftsTails == true
 
     private var labelX = 1f
 
     /**
      * Tells the label ([reportedInk], [labelHalf]) on the face as it is laid out: [x] times as wide and [y] times as
-     * tall as the top it is reported on (#623). A flat key's face is drawn as laid out: 1.
+     * tall as the top it is reported on (#623), and [restY] times as tall as the top at rest, which a mechanical key's
+     * press squeezes: the gem's table ([tableInk]) keeps to that. A flat key's face is drawn as laid out: 1.
      */
-    fun scaleLabel(x: Float = 1f, y: Float = 1f) {
+    fun scaleLabel(x: Float = 1f, y: Float = 1f, restY: Float = y) {
         labelX = x
         legendInk.set(reportedInk.left * x, reportedInk.top * y, reportedInk.right * x, reportedInk.bottom * y)
         legendExtent.set(reportedExtent.left * x, reportedExtent.top * y, reportedExtent.right * x, reportedExtent.bottom * y)
+        val held = if (reportedExtent.isEmpty) reportedInk else reportedExtent
+        tableInk.set(held.left * x, held.top * restY, held.right * x, held.bottom * restY)
     }
 
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */

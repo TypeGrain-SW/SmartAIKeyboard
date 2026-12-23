@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
@@ -482,13 +483,13 @@ class CorrectorRepository(
         val personal = cached(personalModels, lang, gen) { data.model }.also { it.blocked = blocked }
         personal.largeKeys = wanted.large
         val learned = cached(learnedWords, lang, gen) { data.words }
-        learned.list().forEach { built.addUserWord(it.word, if (!it.kept && it.source == WordSource.TYPED) WordSource.TYPED else WordSource.UNKNOWN) }
+        learned.list().forEach { built.addUserWord(it.word, restoredSource(it)) }
         // Set after loading: only what changes from now on is saved.
         built.onWordLearned = { word, source, inUse ->
             // Its uses so far (a word typed often was counted before it joined), plus the one being
             // put in now when it was learned before the message was finished (a pick, an undo).
             val uses = personal.wordCount(word).roundToInt() + if (inUse) 1 else 0
-            if (learned.add(word, source, clock(), count = uses)) saveLearned(lang, learned)
+            if (learned.add(word, source, clock(), count = uses) || learned.insist(word, source, clock(), inUse)) saveLearned(lang, learned)
         }
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }
@@ -574,6 +575,16 @@ class CorrectorRepository(
     internal companion object {
         private const val TAG = "CorrectorRepository"
         private const val NANOS_PER_MS = 1_000_000L
+        /** Sources of words the user has not insisted on (#753). */
+        private val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
+
+        /**
+         * The source a saved word is learned back with: one learned only by use, or before its source was
+         * saved, as such (a known misspelling among them is put right, #753); any other, or one the user
+         * marked to keep, as the user's own.
+         */
+        internal fun restoredSource(word: LearnedWord): WordSource =
+            if (!word.kept && word.source in UNCLAIMED) word.source else WordSource.HAND
 
         /**
          * The waits after a build that ran out of memory, the first, second and third time in a row:
