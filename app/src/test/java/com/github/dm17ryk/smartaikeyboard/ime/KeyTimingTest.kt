@@ -145,6 +145,21 @@ class KeyTimingTest {
     }
 
     @Test
+    fun `a slow key typed into a panel is written without its text, and a special key keeps its name (#662)`() {
+        val letter = com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.KeyEvent(text = "q")
+        val space = com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.KeyEvent(special = com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey.SPACE)
+        val hidden = com.github.dm17ryk.smartaikeyboard.engine.BlockedWords.of(listOf("qqzz"))
+        for (list in listOf(com.github.dm17ryk.smartaikeyboard.engine.BlockedWords.EMPTY, hidden)) {
+            val panel = LlmKeyboardService.slowKeyFields(letter, intoPanel = true, ms = 70L, waitMs = null, timing = null, device = null, hidden = list)
+            assertEquals(list.toString(), listOf("ms" to 70L), panel)
+            val plain = LlmKeyboardService.slowKeyFields(letter, intoPanel = false, ms = 70L, waitMs = null, timing = null, device = null, hidden = list)
+            assertEquals(if (list.isEmpty) "q" else "*", plain.toMap()["k"])
+        }
+        val special = LlmKeyboardService.slowKeyFields(space, intoPanel = true, ms = 70L, waitMs = null, timing = null, device = null)
+        assertEquals("SPACE", special.toMap()["k"])
+    }
+
+    @Test
     fun `a timed slow key carries each step in whole milliseconds`() {
         timing.start()
         timing.editorCall(read = true) { clock.ms += 81 }

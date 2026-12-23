@@ -66,7 +66,7 @@ class BuiltInPacksTest {
 
     @Test
     fun `ids name the profiles both ways`() {
-        for (p in SoundProfile.entries) assertEquals(p, BuiltInPacks.byId(BuiltInPacks.id(p)))
+        for (p in SoundProfile.offered) assertEquals(p, BuiltInPacks.byId(BuiltInPacks.id(p)))
         assertEquals("clicky", BuiltInPacks.id(SoundProfile.CLICKY))
         assertNull(BuiltInPacks.byId(SoundChoice.FOLLOW_SKIN))
         assertNull(BuiltInPacks.byId(null))

@@ -23,7 +23,8 @@ data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
  * - the short phrases they type often, offered whole in the suggestion strip (#140).
  *
  * Written by the typing session (main thread), read by [Corrector] on the suggestion thread, saved
- * as plain text lines. Counts are halved when a table grows too big, so old habits fade.
+ * as plain text lines. A table that grows past its cap has its counts halved, so old habits fade, and
+ * its lowest counts dropped down to 90% of the cap ([prune]).
  */
 class PersonalModel(val lang: String) {
     private val words = ConcurrentHashMap<String, Double>()
@@ -72,6 +73,19 @@ class PersonalModel(val lang: String) {
 
     /** Grows with every change to what was learned, so a result computed earlier is reused only while it still holds. */
     val version: Long get() = changes.get()
+
+    /**
+     * Held by every change ([changing]) and by the personal store's reads of what changed ([takeChanges],
+     * [rowsOf]), so a flush sees each change whole. Never held for disk work: a flush holds it only to
+     * copy the values out, so typing waits for it at most that long (#727). Readers do not take it.
+     */
+    private val lock = Any()
+
+    /** The entries changed since the last [takeChanges], removed ones too; guarded by [lock]. */
+    private val changedKeys = HashSet<Key>()
+
+    /** The tags of the tables changed as a whole (pruned at a cap, [prune]) since the last [takeChanges]; guarded by [lock]. */
+    private val changedTables = HashSet<Char>()
 
     /**
      * The user's Never suggest words (#45): never learned. No count, pair, fix or kept word is kept
@@ -198,11 +212,16 @@ class PersonalModel(val lang: String) {
     fun learnWord(previous: String?, word: String) {
         if (word.isEmpty() || word in blocked) return
         changing {
-            boldness *= 1 - BOLDNESS_DRIFT
+            setBoldness(boldness * (1 - BOLDNESS_DRIFT))
             words.merge(word, 1.0, Double::plus)
-            if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
-            if (words.size > MAX_WORDS) halve(words)
-            if (pairs.size > MAX_PAIRS) halve(pairs)
+            changed(WORD, word)
+            val pair = if (previous != null && previous !in blocked) pairKey(previous, word) else null
+            if (pair != null) {
+                pairs.merge(pair, 1.0, Double::plus)
+                changed(PAIR, pair)
+            }
+            if (words.size > MAX_WORDS) prune(WORD, words, MAX_WORDS, word)
+            if (pairs.size > MAX_PAIRS) prune(PAIR, pairs, MAX_PAIRS, pair)
         }
     }
 
@@ -216,7 +235,8 @@ class PersonalModel(val lang: String) {
         if (blocked.hits(phrase)) return
         changing {
             phrases.merge(phrase, 1.0, Double::plus)
-            if (phrases.size > MAX_PHRASES) halve(phrases)
+            changed(PHRASE, phrase)
+            if (phrases.size > MAX_PHRASES) prune(PHRASE, phrases, MAX_PHRASES, phrase)
             phraseChanges.incrementAndGet()
         }
     }
@@ -231,12 +251,14 @@ class PersonalModel(val lang: String) {
         if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
         if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
-            fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
+            val fix = pairKey(typed, intended)
+            fixes.merge(fix, 1.0, Double::plus)
+            changed(FIX, fix)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
-            keptOverCorrection.remove(typed)
+            if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
             adjustConfusions(typed, intended, 1.0)
-            if (fixes.size > MAX_FIXES) halveFixes()
+            if (fixes.size > MAX_FIXES) pruneFixes(pairKey(typed, intended))
         }
     }
 
@@ -252,19 +274,20 @@ class PersonalModel(val lang: String) {
         val near = neighbours
         for (i in diffs) {
             if (near != null && !near(typed[i], intended[i])) continue
-            confusions.compute("${typed[i]}${intended[i]}") { _, old ->
-                ((old ?: 0.0) + delta).takeIf { it > 0.0 }
-            }
+            val key = "${typed[i]}${intended[i]}"
+            confusions.compute(key) { _, old -> ((old ?: 0.0) + delta).takeIf { it > 0.0 } }
+            changed(CONFUSION, key)
         }
     }
 
-    private fun halveFixes() {
-        fixes.forEach { (key, count) ->
-            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
-            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
-            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
-        }
+    /**
+     * [prune] for the fixes: the confusions they counted change with them, and [fixTargets] follows.
+     * Both tables change as a whole.
+     */
+    private fun pruneFixes(learned: String) {
+        prune(FIX, fixes, MAX_FIXES, learned) { key, delta -> adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta) }
         rebuildTargets()
+        changedWhole(CONFUSION)
     }
 
     private fun rebuildTargets() {
@@ -281,6 +304,7 @@ class PersonalModel(val lang: String) {
         // A moving average: once there are many touches, older ones weigh less.
         val keep = if (old[0] >= MAX_TOUCHES) (MAX_TOUCHES - 1) / old[0] else 1.0
         table[ch] = doubleArrayOf(old[0] * keep + 1, old[1] * keep + touch.dx, old[2] * keep + touch.dy)
+        changed(if (large) LARGE_TOUCH else TOUCH, ch.toString())
     }
 
     /**
@@ -288,7 +312,7 @@ class PersonalModel(val lang: String) {
      * gentler, and a learned habit of that fix is forgotten, so it does not come back on its own.
      */
     fun learnRejectedCorrection(typed: String? = null, corrected: String? = null) = changing {
-        boldness = (boldness - BOLDNESS_DOWN).coerceAtLeast(MIN_BOLDNESS)
+        setBoldness((boldness - BOLDNESS_DOWN).coerceAtLeast(MIN_BOLDNESS))
         if (typed != null && corrected != null) forgetFix(typed, corrected)
     }
 
@@ -301,35 +325,64 @@ class PersonalModel(val lang: String) {
         if (typed in blocked) return keptOverCorrectionCount(typed)
         changing {
             keptOverCorrection.merge(typed, 1.0, Double::plus)
-            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) halve(keptOverCorrection)
+            changed(KEPT, typed)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) prune(KEPT, keptOverCorrection, MAX_KEPT_OVER_CORRECTION, typed)
         }
         return keptOverCorrectionCount(typed)
     }
 
     /** [typed] joined the user's words: its count of fields kept over a correction is done with. */
-    fun forgetKeptOverCorrection(typed: String) = changing { keptOverCorrection.remove(typed) }
+    fun forgetKeptOverCorrection(typed: String) = changing {
+        if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
+    }
 
     private fun forgetFix(typed: String, intended: String) {
-        val count = fixes.remove(pairKey(typed, intended)) ?: return
+        val fix = pairKey(typed, intended)
+        val count = fixes.remove(fix) ?: return
+        changed(FIX, fix)
         adjustConfusions(typed, intended, -count)
         fixTargets.computeIfPresent(typed) { _, targets -> (targets - intended).ifEmpty { null } }
     }
 
     /** The user had to fix a typo the keyboard left alone. */
     fun learnMissedCorrection() = changing {
-        boldness = (boldness + BOLDNESS_UP).coerceAtMost(MAX_BOLDNESS)
+        setBoldness((boldness + BOLDNESS_UP).coerceAtMost(MAX_BOLDNESS))
+    }
+
+    private fun setBoldness(value: Double) {
+        boldness = value
+        changed(BOLDNESS, "")
     }
 
     /**
-     * Runs a change, then moves [version] on. A reader that sees the new version also sees the
-     * change; a result computed from the old version during the change is never reused after it.
+     * Runs a change under [lock], then moves [version] on. A reader that sees the new version also sees
+     * the change; a result computed from the old version during the change is never reused after it.
      */
     private inline fun changing(change: () -> Unit) {
-        try {
-            change()
-        } finally {
-            changes.incrementAndGet()
+        synchronized(lock) {
+            try {
+                change()
+            } finally {
+                changes.incrementAndGet()
+            }
         }
+    }
+
+    /**
+     * Notes an entry changed or removed, for the next flush; called under [lock]. Not when its table is
+     * noted whole already: the flush writes that table as it is then, its keys with it.
+     */
+    private fun changed(tag: Char, key: String) {
+        if (tag !in changedTables) changedKeys += Key(tag, key)
+    }
+
+    /**
+     * Notes the table [tag] changed as a whole, its keys noted so far dropped: the flush writes the table
+     * as it is then. So the notes never outgrow the tables, also while nothing takes them (#727: a build
+     * that still saves to the text files).
+     */
+    private fun changedWhole(tag: Char) {
+        if (changedTables.add(tag)) changedKeys.removeAll { it.tag == tag }
     }
 
     /**
@@ -342,13 +395,98 @@ class PersonalModel(val lang: String) {
     fun forgetWord(word: String) {
         val gone = ForgottenWord(word)
         changing {
-            words.keys.removeIf(gone::isWord)
-            pairs.keys.removeIf(gone::inKey)
+            drop(WORD, words, gone::isWord)
+            drop(PAIR, pairs, gone::inKey)
             fixes.keys.filter(gone::inKey).forEach { forgetFix(it.substringBefore('\t'), it.substringAfter('\t')) }
-            keptOverCorrection.keys.removeIf(gone::isWord)
-            if (phrases.keys.removeIf(gone::inPhrase)) phraseChanges.incrementAndGet()
+            drop(KEPT, keptOverCorrection, gone::isWord)
+            if (drop(PHRASE, phrases, gone::inPhrase)) phraseChanges.incrementAndGet()
         }
     }
+
+    /**
+     * Removes the keys of [table] that [match], each noted changed: the next flush deletes their rows,
+     * also when it took their earlier change already ([rowsOf] reads the model as it is then).
+     */
+    private fun drop(tag: Char, table: MutableMap<String, Double>, match: (String) -> Boolean): Boolean {
+        val keys = table.keys.filter(match)
+        keys.forEach {
+            table.remove(it)
+            changed(tag, it)
+        }
+        return keys.isNotEmpty()
+    }
+
+    // ---------------------------------------------------------------- what changed (#727)
+
+    /** One entry of the model by its [tag] and [key], as [Entry] has them; it may be gone from the model. */
+    data class Key(val tag: Char, val key: String)
+
+    /** What changed between two flushes: these [keys], and the [tables] (by tag) changed as a whole. */
+    class Changes(val keys: Set<Key>, val tables: Set<Char>) {
+        val isEmpty: Boolean get() = keys.isEmpty() && tables.isEmpty()
+    }
+
+    /**
+     * What [changes] hold, as the model has it at the moment of the call: the [tables] whole, the
+     * [entries] still there, and the keys [gone] from it. A key of a table given whole is in that table only.
+     */
+    class Rows(val tables: Map<Char, List<Entry>>, val entries: List<Entry>, val gone: List<Key>)
+
+    /** Whether anything changed since the last [takeChanges]: no flush is needed when not. */
+    val hasChanges: Boolean get() = synchronized(lock) { changedKeys.isNotEmpty() || changedTables.isNotEmpty() }
+
+    /** What changed since the last call, which starts noting anew. */
+    fun takeChanges(): Changes = synchronized(lock) {
+        Changes(changedKeys.toHashSet(), changedTables.toHashSet()).also {
+            changedKeys.clear()
+            changedTables.clear()
+        }
+    }
+
+    /** [changes] were not written: they are noted again, for the next flush. */
+    fun giveBack(changes: Changes) = synchronized(lock) {
+        changes.tables.forEach(::changedWhole)
+        changes.keys.forEach { changed(it.tag, it.key) }
+    }
+
+    /**
+     * The rows of [changes] as the model holds them now, not when they were taken: a word forgotten since
+     * is [Rows.gone], so a deletion wins over a change taken before it. Holds [lock] only while copying
+     * the keys. A table changed whole (20,000 rows and more) is copied without it, so typing never waits
+     * for that copy (47 ms on the emulator): its maps take changes while they are read, and a change made
+     * meanwhile is noted again, so the next save writes it as it is then.
+     */
+    fun rowsOf(changes: Changes): Rows {
+        val entries = ArrayList<Entry>()
+        val gone = ArrayList<Key>()
+        synchronized(lock) {
+            val start = System.nanoTime()
+            for (k in changes.keys) {
+                if (k.tag in changes.tables) continue
+                val e = entryOf(k)
+                if (e == null) gone += k else entries += e
+            }
+            lastLockNanos = System.nanoTime() - start
+        }
+        return Rows(changes.tables.associateWith(::tableEntries), entries, gone)
+    }
+
+    /** How long the last [rowsOf] held [lock], for the store's bench. */
+    @Volatile var lastLockNanos = 0L
+        private set
+
+    private fun entryOf(k: Key): Entry? = when (k.tag) {
+        BOLDNESS -> Entry(BOLDNESS, "", doubleArrayOf(boldness))
+        TOUCH, LARGE_TOUCH -> k.key.singleOrNull()?.let { touches(k.tag == LARGE_TOUCH)[it] }?.let { Entry(k.tag, k.key, it.copyOf()) }
+        else -> countTable(k.tag)?.get(k.key)?.let { Entry(k.tag, k.key, doubleArrayOf(it)) }
+    }
+
+    private fun tableEntries(tag: Char): List<Entry> = when (tag) {
+        TOUCH, LARGE_TOUCH -> touches(tag == LARGE_TOUCH).map { (ch, a) -> Entry(tag, ch.toString(), a.copyOf()) }
+        else -> countTable(tag)?.map { (k, c) -> Entry(tag, k, doubleArrayOf(c)) }.orEmpty()
+    }
+
+    private fun countTable(tag: Char): Map<String, Double>? = counts().firstOrNull { it.first == tag }?.second
 
     // ---------------------------------------------------------------- saving
 
@@ -394,23 +532,69 @@ class PersonalModel(val lang: String) {
      * the checks of a saved line, whether it was read from the text or from the personal store.
      */
     private fun put(e: Entry) {
-        if (e.values.size != valueCount(e.tag)) return
-        val parts = e.key.split('\t')
-        when (e.tag) {
-            BOLDNESS -> boldness = e.value.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS)
-            WORD -> if (parts.size == 1) words[e.key] = e.value
-            PAIR -> if (parts.size == 2) pairs[e.key] = e.value
-            FIX -> if (parts.size == 2 && !isLetterSwap(parts[0], parts[1]) && !isCompletion(parts[0], parts[1])) fixes[e.key] = e.value
-            KEPT -> if (parts.size == 1) keptOverCorrection[e.key] = e.value
-            CONFUSION -> if (e.key.length == 2 && parts.size == 1) confusions[e.key] = e.value
-            PHRASE -> if (parts.size == 1 && isPhrase(e.key)) phrases[e.key] = e.value
-            TOUCH, LARGE_TOUCH -> if (e.key.length == 1) touches(e.tag == LARGE_TOUCH)[e.key[0]] = e.values.copyOf()
-        }
+        // A stored row the model does not keep is noted changed: the next flush deletes it (#727).
+        if (!take(e)) synchronized(lock) { changed(e.tag, e.key) }
     }
 
-    private fun halve(map: ConcurrentHashMap<String, Double>) {
-        map.replaceAll { _, c -> c / 2 }
-        map.values.removeIf { it < MIN_KEPT_COUNT }
+    /**
+     * Takes [e] into its table; false when the model does not keep it. A value that is not finite
+     * ("NaN", "Infinity": a damaged file) is not kept, like any broken line: counts that are not
+     * numbers would stop [prune] from dropping anything at the cap (#733).
+     */
+    private fun take(e: Entry): Boolean {
+        if (e.values.size != valueCount(e.tag) || e.values.any { !it.isFinite() }) return false
+        val parts = e.key.split('\t')
+        val table: MutableMap<String, Double> = when (e.tag) {
+            BOLDNESS -> {
+                boldness = e.value.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS)
+                return true
+            }
+            TOUCH, LARGE_TOUCH -> {
+                if (e.key.length != 1) return false
+                touches(e.tag == LARGE_TOUCH)[e.key[0]] = e.values.copyOf()
+                return true
+            }
+            WORD -> words.takeIf { parts.size == 1 }
+            PAIR -> pairs.takeIf { parts.size == 2 }
+            FIX -> fixes.takeIf { parts.size == 2 && !isLetterSwap(parts[0], parts[1]) && !isCompletion(parts[0], parts[1]) }
+            KEPT -> keptOverCorrection.takeIf { parts.size == 1 }
+            CONFUSION -> confusions.takeIf { e.key.length == 2 && parts.size == 1 }
+            PHRASE -> phrases.takeIf { parts.size == 1 && isPhrase(e.key) }
+            else -> null
+        } ?: return false
+        table[e.key] = e.value
+        return true
+    }
+
+    /**
+     * Brings [map] of the table [tag], just grown past its [cap], back to its cap less one part in
+     * [CAP_DROP_PART] (#733). Every count is halved once, so old habits still fade; then the lowest
+     * counts go until that many are left, in [lowest]'s fixed order, so what is left never depends on
+     * the map's order. [learned], the key just learned, always stays and keeps its count: it is read
+     * right after (a word is learned at 3 uses). [changed] hears each change of a key's count: minus
+     * its whole count when it goes. Halving alone, as before, dropped nothing when every count was 1 or
+     * more, and then the next new key halved the table again, down to nothing. Nearly every row of the
+     * table changes, so the next flush writes it whole (#727).
+     */
+    private fun prune(
+        tag: Char,
+        map: ConcurrentHashMap<String, Double>,
+        cap: Int,
+        learned: String?,
+        changed: ((key: String, delta: Double) -> Unit)? = null,
+    ) {
+        changedWhole(tag)
+        for ((key, count) in map) {
+            if (key == learned) continue
+            map[key] = count / 2
+            changed?.invoke(key, -count / 2)
+        }
+        val excess = map.size - (cap - cap / CAP_DROP_PART)
+        if (excess <= 0) return
+        for (key in lowest(map, excess, learned)) {
+            val count = map.remove(key) ?: continue
+            changed?.invoke(key, -count)
+        }
     }
 
     companion object {
@@ -447,7 +631,8 @@ class PersonalModel(val lang: String) {
         private const val MAX_FIXES = 5_000
         private const val MAX_KEPT_OVER_CORRECTION = 5_000
         private const val MAX_PHRASES = 2_000
-        private const val MIN_KEPT_COUNT = 0.5
+        /** A table that grew past its cap is brought back to its cap less one part in this many ([prune]): 90%. */
+        private const val CAP_DROP_PART = 10
 
         /** A phrase typed as a whole in this many messages is offered (#140), as a word typed this often is learned. */
         const val PHRASE_LEARN_COUNT = 3.0
@@ -470,6 +655,67 @@ class PersonalModel(val lang: String) {
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
+        /**
+         * The [n] keys of [map] with the lowest counts, [kept] never among them. Between equal counts the
+         * order is fixed but spread out: by a mixed hash of the key ([spread]), by the key itself only on
+         * equal hashes. String order alone would drop, at every pass, the words of one script and one
+         * part of the alphabet first. Only the keys at the last count taken are sorted, so a table of
+         * mostly different counts costs little more than sorting its counts.
+         */
+        internal fun lowest(map: Map<String, Double>, n: Int, kept: String?): List<String> {
+            val counts = DoubleArray(map.size)
+            var size = 0
+            for ((key, count) in map) if (key != kept) counts[size++] = count
+            if (n >= size) return map.keys.filter { it != kept }
+            val sorted = counts.copyOf(size).apply { sort() }
+            val limit = sorted[n - 1]
+            val below = ArrayList<String>(n)
+            val ties = ArrayList<String>()
+            for ((key, count) in map) {
+                if (key == kept) continue
+                if (count < limit) below += key else if (count == limit) ties += key
+            }
+            return below + firstTies(ties, n - below.size)
+        }
+
+        /**
+         * The first [n] of [ties] by [spread], by the key on equal hashes. Each hash is worked out once
+         * and sorted with its key's index as one long: every key of a full table can be a tie (all seen
+         * once), and a comparator working the hash out per comparison took 50 to 140 ms there.
+         */
+        private fun firstTies(ties: List<String>, n: Int): List<String> {
+            val order = LongArray(ties.size) { (spread(ties[it]).toLong() shl 32) or it.toLong() }
+            order.sort()
+            val out = ArrayList<String>(n)
+            var i = 0
+            while (out.size < n && i < order.size) {
+                val hash = order[i] shr 32
+                var j = i + 1
+                while (j < order.size && order[j] shr 32 == hash) j++
+                if (j == i + 1) {
+                    out += ties[(order[i] and 0xFFFF_FFFFL).toInt()]
+                } else {
+                    // Equal hashes are rare: only then are their keys gathered and sorted.
+                    out += (i until j).map { ties[(order[it] and 0xFFFF_FFFFL).toInt()] }.sorted()
+                }
+                i = j
+            }
+            return out.take(n)
+        }
+
+        /**
+         * The key's string hash, its bits mixed (MurmurHash3's final mix), so keys that differ only in
+         * their last letters land far apart. The same on every phone and every run.
+         */
+        internal fun spread(key: String): Int {
+            var h = key.hashCode()
+            h = h xor (h ushr 16)
+            h *= -0x7a143595 // 0x85ebca6b
+            h = h xor (h ushr 13)
+            h *= -0x3d4d51cb // 0xc2b2ae35
+            return h xor (h ushr 16)
+        }
+
         /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
         private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
 
@@ -482,7 +728,7 @@ class PersonalModel(val lang: String) {
             typed.isNotEmpty() && intended.length > typed.length && intended.startsWith(typed)
 
         /**
-         * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
+         * Reads a model written by [save]; unknown or broken lines (a number that is not finite too) are skipped, and so are the fixes
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
          * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
          * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.

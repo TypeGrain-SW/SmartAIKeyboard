@@ -562,6 +562,7 @@ object DumpScrubber {
             "no change notes in this build",
             "cannot read the change notes",
             "cannot write the debug log",
+            "cannot mask the recent events",
             "logs not sent",
             "relay consent not saved: a log from before it could not be held back",
             "update check failed",

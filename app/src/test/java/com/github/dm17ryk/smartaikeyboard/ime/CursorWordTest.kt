@@ -25,6 +25,14 @@ class CursorWordTest {
     }
 
     @Test
+    fun `a word inside an address is never found (#662)`() {
+        listOf("write anna@zor|bex.qrnt ok", "write anna@zorbex.qr|nt ok", "write an|na@zorbex.qrnt ok", "write anna@|zorbex ok", "write anna@zorbex|").forEach {
+            assertNull(it, at(it))
+        }
+        assertEquals("a word next to an address is found", "ok", at("write anna@zorbex.qrnt o|k")?.word)
+    }
+
+    @Test
     fun `the cursor at the start, in the middle or at the end of a word finds the whole word`() {
         for ((text, before) in listOf("the quick |bronw fox" to 0, "the quick br|onw fox" to 2, "the quick bronw| fox" to 5)) {
             val found = at(text) ?: error("nothing found in \"$text\"")

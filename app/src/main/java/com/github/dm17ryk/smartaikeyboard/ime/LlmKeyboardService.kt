@@ -49,6 +49,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.AiReportOpener
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.MainThreadWatch
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
@@ -200,6 +201,36 @@ class LlmKeyboardService : InputMethodService() {
     private var applyingHistory = false
     /** The field as the keyboard's own edits since the last read leave it (#367); see [ExpectedField]. */
     private val expected = ExpectedField()
+    /**
+     * An address token was typed, pasted or read in this field (#662): while the keyboard's copy of the field is not known (after
+     * Backspace, a cursor key, a paste) the log hides what is typed, as it may be inside that address ([addressNow]). Main thread only.
+     */
+    private var addressInField = false
+    private var scannedText: String? = null
+    private var scannedHasAddress = false
+    /** [text] was put into the field by the keyboard (a paste): when it holds an address, the field held one ([addressInField]). */
+    private fun noteAddressText(text: CharSequence) {
+        if (AddressToken.hasAddress(text)) addressInField = true
+    }
+    /**
+     * Whether the text an event holds is part of an address: from the copy of the field as the keyboard's own edits leave it. Where
+     * that is not known, yes when the field held an address before, no when it never did, so a field without one loses nothing.
+     */
+    private fun addressNow(): Boolean {
+        val state = expected.state ?: return addressInField
+        if (AddressToken.around(state.text, state.selStart, state.selEnd)) {
+            addressInField = true
+            return true
+        }
+        if (!addressInField) {
+            if (state.text !== scannedText) {
+                scannedText = state.text
+                scannedHasAddress = AddressToken.hasAddress(state.text)
+            }
+            if (scannedHasAddress) addressInField = true
+        }
+        return false
+    }
     /** A selection report is being handled: its edits (the word being typed kept as it is) are not a key's. */
     private var handlingReport = false
     /**
@@ -464,6 +495,9 @@ class LlmKeyboardService : InputMethodService() {
         learner = FinalEditLearner { currentCorrector() }
         // "Also send corrected words" (#336): a word is kept only when the loaded dictionary calls it common.
         DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
+        // Whether the token at the cursor is an address, for the flag of every event of typed text (#662): from the keyboard's own copy of
+        // the field, no read of the editor. It is main thread state; an event logged elsewhere gets no flag.
+        DebugLog.addressProbe = { Looper.myLooper() === Looper.getMainLooper() && addressNow() }
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
@@ -628,6 +662,8 @@ class LlmKeyboardService : InputMethodService() {
         if (keyTiming.active) return handleKeyEvent(ev)
         val start = SystemClock.uptimeMillis()
         val timed = DebugLog.enabled && !DebugLog.paused
+        // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
+        val intoPanel = translateTyping || styleSearching
         if (timed) keyTiming.start()
         try {
             handleKeyEvent(ev)
@@ -637,15 +673,7 @@ class LlmKeyboardService : InputMethodService() {
         val ms = SystemClock.uptimeMillis() - start
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
-        val hide = hidesKey(ev)
-        val fields = SlowKeyReport.fields(
-            k = if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
-            keyClass = if (hide) hiddenKeyClass(ev) else null,
-            ms = ms,
-            waitMs = ev.upAt?.let { start - it },
-            timing = keyTiming.takeIf { timed },
-            device = device,
-        )
+        val fields = slowKeyFields(ev, intoPanel, ms, ev.upAt?.let { start - it }, keyTiming.takeIf { timed }, device)
         DebugLog.event("slow_key", *fields.toTypedArray())
     }
 
@@ -1041,6 +1069,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun pasteToolbarText(text: CharSequence, fromChip: Boolean = false) {
         val ic = connection ?: return
         session.reset()
+        noteAddressText(text)
         if (ic.commitText(text, 1) && fromChip) countClipPaste()
         lastSpaceAt = 0L
         updateAutoCaps()
@@ -1315,6 +1344,7 @@ class LlmKeyboardService : InputMethodService() {
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
         if (sameField) return
+        DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
         fieldWindow = null
@@ -1449,7 +1479,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun logFieldText(why: String) {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
-        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog(DebugLog.hidden))
+        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog())
     }
 
     /**
@@ -1518,6 +1548,9 @@ class LlmKeyboardService : InputMethodService() {
         historyUnsure = false
         composingNotOurs = false
         expected.fieldStarted()
+        addressInField = false
+        scannedText = null
+        scannedHasAddress = false
         // The field as it starts is what Undo goes back to: read before the first key's edit at the latest.
         readOwed = historyAllowed
         if (historyAllowed) scheduleSnapshot()
@@ -2270,6 +2303,8 @@ class LlmKeyboardService : InputMethodService() {
      * word-free fields ([WordFree]) that stay when the log drops the words (#336).
      */
     private fun logEvent(event: String, fields: List<Pair<String, Any?>>) {
+        // A word of an address was finished: the field holds one, whatever the keyboard's copy of it says now (#662, [addressNow]).
+        if (event == "word" && fields.any { it.first == "why" && it.second == "address" }) addressInField = true
         // Worked out only when something is recorded; the name still counts as a use (DebugLog.event).
         val extra = if (DebugLog.enabled && !DebugLog.paused) WordFree.extra(event, fields.toMap(), logLayout) else emptyList()
         DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
@@ -2285,6 +2320,8 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
+        // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
+        if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
@@ -4017,6 +4054,7 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection ?: return
         ic.finishComposingText()
         session.reset()
+        noteAddressText(item.text)
         if (ic.commitText(item.text, 1) && clipProgress?.matches(item) == true) countClipPaste()
         lastSpaceAt = 0L
         DebugLog.event("clip_history_paste", "chars" to item.text.length, "pinned" to item.pinned)
@@ -4548,6 +4586,24 @@ class LlmKeyboardService : InputMethodService() {
             }
         }
 
+        /**
+         * The fields of the `slow_key` event of [ev], which took [ms]. The key's text is hidden like a key event's (#45), and
+         * not written at all for a key typed into a panel ([intoPanel]: translate, style search), which writes no key event, so
+         * no address state ever starts there to hide what follows (#662). Special keys keep their names.
+         */
+        internal fun slowKeyFields(
+            ev: DynamicKeyboardView.KeyEvent, intoPanel: Boolean, ms: Long, waitMs: Long?, timing: KeyTiming?,
+            device: SlowKeyReport.DeviceState?, hidden: BlockedWords = DebugLog.hidden,
+        ): List<Pair<String, Any?>> {
+            val typedText = ev.text != null
+            val hide = hidesKey(ev, hidden)
+            return SlowKeyReport.fields(
+                k = if (intoPanel && typedText) null else if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
+                keyClass = if (hide && !(intoPanel && typedText)) hiddenKeyClass(ev) else null,
+                ms = ms, waitMs = waitMs, timing = timing, device = device,
+            )
+        }
+
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */
         const val HIDDEN_KEY = "*"
 
@@ -4558,14 +4614,14 @@ class LlmKeyboardService : InputMethodService() {
          * was typed, with those words as stars. Offsets and times stay; with no list, keys are logged as before.
          */
         fun hidesKey(ev: DynamicKeyboardView.KeyEvent, hidden: BlockedWords = DebugLog.hidden): Boolean =
-            !hidden.isEmpty && ev.text?.any(Char::isLetterOrDigit) == true
+            !hidden.isEmpty && ev.text?.codePoints()?.anyMatch { Character.isLetterOrDigit(it) } == true
 
         /**
          * The class of a key [hidesKey] hides, logged beside its star ([DumpScrubber.KEY_CLASS_FIELD]):
          * "letter" or "digit", so the anonymous stats still count it as what it is.
          */
         fun hiddenKeyClass(ev: DynamicKeyboardView.KeyEvent): String =
-            if (ev.text?.any(Char::isLetter) == true) "letter" else "digit"
+            if (ev.text?.codePoints()?.anyMatch { Character.isLetter(it) } == true) "letter" else "digit"
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)

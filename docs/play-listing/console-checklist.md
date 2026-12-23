@@ -121,7 +121,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Category | Utility, Productivity, Communication or Other |
 | Violence, blood, fear | No |
 | Sexual content, nudity | No |
-| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). |
+| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
 | Crude or toilet humor | **Yes, mild:** the sounds Little toots, Real toots and Piggy grunts |
 | Drugs, alcohol, tobacco | No |
 | Gambling, real or simulated | No. Playing cards and Mahjong tiles are only key sounds and looks. |

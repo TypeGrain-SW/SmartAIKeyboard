@@ -135,11 +135,14 @@ The built-in packs (`SoundProfile`, listed in the settings under Mechanical, Mat
   (`BuiltInPacks`), so they add nothing to the APK. A new profile goes at the end of the enum: the
   synthesis seeds each take with the profile's ordinal.
 - **Recorded** by the owner (#529): Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter
-  (English and Russian) and Rude jokes. They ship in `app/src/main/assets/sound_packs/<id>/` in the pack
+  (English and Russian) and Rude jokes. They ship in `app/src/main/assets/sound_packs/<id>/` (Rude jokes: `app/src/full/assets/sound_packs/humor/`, #695) in the pack
   format (16-bit mono WAV at 48 kHz) and are copied into the cache at first use.
   `tools/import_sound_pack.py` makes such a folder from a folder of cut takes.
 - **Rude jokes** has swear words: it is marked 18+ in the list, is never a skin's pack (`SoundChoice.forSkin`
-  refuses an adult pack) and plays only when the user picks it.
+  refuses an adult pack) and plays only when the user picks it. It is not in the Google Play build (#695):
+  its files are in `app/src/full/assets`, which only the debug and release builds compile, and
+  `SoundProfile.offered` leaves it out of the list there. A stored choice of it follows the skin there and is kept
+  for a build that has it. `tools/check_play_build.py` fails a Play APK or bundle that holds an adult pack.
 
 Phone click stays the phone's own sound. Until the skins' own packs are made, each skin has the closest
 built-in one:

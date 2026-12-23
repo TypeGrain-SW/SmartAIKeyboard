@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
@@ -57,8 +58,9 @@ class SoundSettingsTest {
             }
             val adult = activity.getString(R.string.sound_adult_title, activity.getString(R.string.sound_humor))
             assertTrue(adult, adult.endsWith("(18+)"))
-            assertTrue(adult, cards.any { it.contentDescription.startsWith("$adult.") })
-            for (p in SoundProfile.entries.filter { !it.adult }) card(p.title)
+            // Only in a build that has the adult pack (the Play build leaves it out, #695).
+            assertEquals(adult, Distribution.ADULT_SOUND_PACKS, cards.any { it.contentDescription.startsWith("$adult.") })
+            for (p in SoundProfile.offered.filter { !it.adult }) card(p.title)
 
             card(R.string.sound_wood).performClick()
             idle()

@@ -675,8 +675,6 @@
     <string name="sound_alien_desc">Пришелец болтает, пока вы печатаете.</string>
     <string name="sound_say_letters">Назови букву</string>
     <string name="sound_say_letters_desc">Каждая буква называет себя, по-русски или по-английски; остальные клавиши щёлкают.</string>
-    <string name="sound_humor">Грубые шутки</string>
-    <string name="sound_humor_desc">Смешные русские фразы с матом. Для взрослых.</string>
     <string name="sound_adult_title">%1$s (18+)</string>
     <string name="sound_try_letter_sample">а</string>
     <string name="sound_volume">Громкость звука</string>
