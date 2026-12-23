@@ -1,4 +1,4 @@
-"""Fetches the Wikidata snapshot that tools/make_proper_nouns.py reads (#678, #725): brands, Russian family names and given names.
+"""Fetches the Wikidata snapshot that tools/make_proper_nouns.py reads (#678, #725, #731): brands, Russian family names, given names and places.
 
 Wikidata's data is CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing). The snapshot is kept small and
 pinned in this folder; SNAPSHOT.txt records when it was fetched and the SHA-256 of every query and data
@@ -19,6 +19,13 @@ Usage (Python 3, standard library only), from the repository root:
       "<Russian label>\t<people>", the given names (P735) of the people of those countries with a
       Russian label of one word in Russian letters (not "Јелена", with the Serbian "ј"), and how many
       people of all of them have it (a person of two of them counts twice), most first.
+
+  python tools/wikidata_names/fetch.py places
+      Runs places_settlements.rq for each country on its COUNTRIES line (country:least people), places_geo.rq
+      for each kind on its CLASSES line (class:least sitelinks) and places_cities.rq for the cities of the
+      world (CITY_MIN_POP people or CITY_MIN_LINKS sitelinks), and writes places.tsv (#731): one place per
+      line, "<item>\t<kinds, ,-separated>\t<people>\t<sitelinks>\t<ru label>\t<en label>\t<he label>", by
+      item number. A kind is "in:<country>" for a town or region of that country, a class or "city".
 
 A failed or cut-off fetch never replaces the snapshot: the run stops, writing nothing, when a class of
 brands returns no item or when the new file would keep less than KEEP of the rows the old one had (for
@@ -211,6 +218,59 @@ def given():
     print('given_names_ru.tsv: %d names of %d items' % (len(rows), len(items)))
 
 
+PLACE_QUERIES = ('places_settlements.rq', 'places_geo.rq', 'places_cities.rq')
+# The cities of the world places_cities.rq takes: this many people, or this many Wikipedia articles.
+CITY_MIN_POP = 1000000
+CITY_MIN_LINKS = 150
+NUMBER = re.compile(r'^\d+(\.\d+)?$')
+
+
+def places():
+    items = {}  # item -> {'kinds', 'pop', 'links', 'ru', 'en', 'he'}
+
+    def take(bindings, kind):
+        for b in bindings:
+            m = ITEM.match(b['item']['value'])
+            links, pop = value(b, 'links'), value(b, 'pop') or '0'
+            if not m or not links.isdigit() or not NUMBER.match(pop):
+                sys.exit('unexpected item, sitelinks or population: %r %r %r' % (b['item']['value'][:80], links, pop))
+            item = items.setdefault(m.group(1), {'kinds': set(), 'pop': 0, 'links': 0, 'ru': '', 'en': '', 'he': ''})
+            item['kinds'].add(kind)
+            item['pop'] = max(item['pop'], int(float(pop)))
+            item['links'] = max(item['links'], int(links))
+            for lang in ('ru', 'en', 'he'):
+                item[lang] = item[lang] or value(b, lang)
+
+    def run(name, kind, text):
+        print('querying %s for %s' % (name, kind), file=sys.stderr)  # progress: one query takes up to a few minutes
+        bindings = query(text)
+        if not bindings:
+            sys.exit('%s returned no place for %s; stopping, the snapshot is unchanged' % (name, kind))
+        take(bindings, kind)
+        time.sleep(2)
+
+    template = read(PLACE_QUERIES[0])
+    for pair in re.search(r'^# COUNTRIES: (.+)$', template, re.M).group(1).split():
+        country, _, least = pair.partition(':')
+        if not re.match(r'^Q\d+$', country) or not least.isdigit():
+            sys.exit('unexpected country: %r' % pair)
+        run(PLACE_QUERIES[0], 'in:' + country, template.replace('%COUNTRY%', country).replace('%MIN_POP%', least))
+    template = read(PLACE_QUERIES[1])
+    for pair in re.search(r'^# CLASSES: (.+)$', template, re.M).group(1).split():
+        cls, _, least = pair.partition(':')
+        if not re.match(r'^Q\d+$', cls) or not least.isdigit():
+            sys.exit('unexpected class: %r' % pair)
+        run(PLACE_QUERIES[1], cls, template.replace('%CLASS%', cls).replace('%MIN_LINKS%', least))
+    run(PLACE_QUERIES[2], 'city', read(PLACE_QUERIES[2]).replace('%MIN_POP%', str(CITY_MIN_POP))
+        .replace('%MIN_LINKS%', str(CITY_MIN_LINKS)))
+    rows = ['\t'.join([q, ','.join(sorted(it['kinds'])), str(it['pop']), str(it['links']), it['ru'], it['en'], it['he']])
+            for q, it in sorted(items.items(), key=lambda x: int(x[0][1:]))]
+    check_kept('places.tsv', len(rows), len(old_rows('places.tsv')))
+    write('places.tsv', rows)
+    record('places', list(PLACE_QUERIES) + ['places.tsv'])
+    print('places.tsv: %d places' % len(rows))
+
+
 def surnames():
     if not os.path.isfile(CANDIDATES):
         sys.exit('%s is missing: run tools/make_proper_nouns.py ru first' % os.path.normpath(CANDIDATES))
@@ -235,6 +295,6 @@ def surnames():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2 or sys.argv[1] not in ('brands', 'surnames', 'given'):
+    if len(sys.argv) != 2 or sys.argv[1] not in ('brands', 'surnames', 'given', 'places'):
         sys.exit(__doc__)
-    {'brands': brands, 'surnames': surnames, 'given': given}[sys.argv[1]]()
+    {'brands': brands, 'surnames': surnames, 'given': given, 'places': places}[sys.argv[1]]()

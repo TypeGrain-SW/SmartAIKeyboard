@@ -1,0 +1,12 @@
+# Countries, rivers, mountains, lakes, seas, islands, peninsulas and regions of the world (#731) with at
+# least %MIN_LINKS% Wikipedia articles (sitelinks): their labels in Russian, English and Hebrew. fetch.py
+# runs it for each kind on the CLASSES line (class:least sitelinks), by the item's own class.
+# CLASSES: Q6256:40 Q3624078:40 Q4022:60 Q46831:50 Q8502:60 Q23397:50 Q165:50 Q23442:60 Q34763:50 Q5107:40 Q82794:80 Q1620908:80
+SELECT DISTINCT ?item ?ru ?en ?he ?links WHERE {
+  ?item wdt:P31 wd:%CLASS% ;
+        wikibase:sitelinks ?links .
+  FILTER(?links >= %MIN_LINKS%)
+  ?item rdfs:label ?ru . FILTER(LANG(?ru) = "ru")
+  OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
+  OPTIONAL { ?item rdfs:label ?he . FILTER(LANG(?he) = "he") }
+}

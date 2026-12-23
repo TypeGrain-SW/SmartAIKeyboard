@@ -1,0 +1,17 @@
+# Towns, cities and regions of one country with at least %MIN_POP% people (#731): their labels in
+# Russian, English and Hebrew. fetch.py runs it for each country of the COUNTRIES line, with that
+# country's limit. A settlement (Q486972) or an administrative region (Q56061), by its class.
+# COUNTRIES: Q159:50000 Q212:50000 Q184:50000 Q232:50000 Q399:30000 Q227:30000 Q230:30000 Q217:30000 Q211:30000 Q37:30000 Q191:30000 Q265:100000 Q813:50000 Q863:50000 Q874:50000 Q801:2000
+SELECT DISTINCT ?item ?ru ?en ?he ?pop ?links WHERE {
+  ?item wdt:P17 wd:%COUNTRY% ;
+        wdt:P1082 ?pop .
+  FILTER(?pop >= %MIN_POP%)
+  ?item wdt:P31 ?type .
+  ?type wdt:P279* ?kind .
+  hint:Prior hint:gearing "forward" .
+  VALUES ?kind { wd:Q486972 wd:Q56061 }
+  ?item wikibase:sitelinks ?links .
+  ?item rdfs:label ?ru . FILTER(LANG(?ru) = "ru")
+  OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
+  OPTIONAL { ?item rdfs:label ?he . FILTER(LANG(?he) = "he") }
+}
