@@ -12,8 +12,8 @@ import java.util.Locale
  * Hebrew places and names (#748): the towns of Israel, the countries, the places of the world and a
  * hand list of names that he.txt lacked, from the Wikidata snapshot (tools/wikidata_names), added after
  * its "#generated places and names" line by tools/make_proper_nouns.py. A word one plausible slip of a
- * more frequent word away is left out, unless it is a town of Israel of 20000 people or more or on the
- * hand lists; the tool's table (make_proper_nouns_out/places_he.txt) says what became of each word.
+ * more frequent word away is left out, unless it is a country, a town of Israel of 20000 people or more or
+ * on the hand lists; the tool's table (make_proper_nouns_out/places_he.txt) says what became of each word.
  */
 class HebrewPlacesTest {
 
@@ -70,8 +70,18 @@ class HebrewPlacesTest {
         for (word in listOf("סנקט", "סיודאד", "גורנו", "ימלו", "ננץ", "פרבט", "גהט", "אויו", "אונגה")) {
             assertFalse(word, word in added)
         }
-        // One letter more than a frequent word: "דאקה" of "דקה" (a minute).
-        assertFalse("דאקה" in added)
+    }
+
+    /**
+     * A country is always taken, like a town of Israel ("גאנה", one letter more than "אנה"; "גיאנה", one key
+     * from "דיאנה"); another place loses to one letter more only against one of the 1000 most frequent
+     * words ("בנגי" of "בני"), not a rarer one ("סקופיה", "טירנה") (#748 review).
+     */
+    @Test
+    fun `countries are always taken, one letter more counts only against the most frequent words`() {
+        val added = addedWords()
+        for (word in listOf("גאנה", "גיאנה", "סקופיה", "טירנה")) assertTrue(word, word in added && he.isKnown(word))
+        assertFalse("בנגי" in added)
     }
 
     /** "הוד השרון", "רמת השרון": "השרון" is known by its prefix, and the pair is there for the next word. */

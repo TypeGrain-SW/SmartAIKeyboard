@@ -182,12 +182,13 @@ names list, and Tatoeba's counts cannot tell a town from a word. The words are t
 places of the snapshot (places.tsv), split at spaces, hyphens and the maqaf, a word after the first without
 the "ו" (and) it starts with when it is no word of the dictionary ("יהודה ושומרון", he_words), and the hand
 lists:
-  - every word of a town of Israel of ISRAEL_SURE_POP people or more, and the towns of HE_HAND_PLACES,
-    are sure: changing the town somebody lives in, typed right, is the worse fault;
-  - every word of a country and of a town of Israel with SETTLEMENT_MIN_LINKS sitelinks or more, and
-    another place with WELL_KNOWN_LINKS or more whose name is one word, are taken unless one slip from one
-    of the SLIP_RANK most frequent words (one_slip, with the Hebrew rows of KEY_ROWS; for a place outside
-    Israel also one letter more anywhere: one_letter_more);
+  - every word of a town of Israel of ISRAEL_SURE_POP people or more, the towns of HE_HAND_PLACES and
+    every word of a country are sure: changing the town somebody lives in, or a country, typed right, is
+    the worse fault;
+  - every word of a town of Israel with SETTLEMENT_MIN_LINKS sitelinks or more, and another place with
+    WELL_KNOWN_LINKS or more whose name is one word (or names joined by "ו"), are taken unless one slip
+    from one of the SLIP_RANK most frequent words (one_slip, with the Hebrew rows of KEY_ROWS; for a place
+    outside Israel also one letter more than one of the HE_EXTRA_LETTER_RANK most frequent: one_letter_more);
   - never a district or a council (HE_NOT_A_PLACE), a word of fewer than HE_MIN_LENGTH letters, a word with
     a geresh (the dictionary has none, #761), nor one known already: a word of the dictionary, or one of
     the language's attached prefixes and a word of HE_MIN_STEM letters or more ("השרון"). Only the base
@@ -2194,6 +2195,9 @@ HE_HAND_PLACES = ['לוד', 'ערד', 'צפת', 'עכו', 'רהט']
 HE_HAND_NAMES = ['אורית', 'רונית', 'אפרת', 'דהן', 'אגבריה', 'סעדה']
 # Common names of the issue's check list the dictionary lacks: taken unless one slip from a frequent word.
 HE_NAMES = ['ראניה', 'דסטה', 'טדסה', 'ברהנו', 'מלקמו', 'אדיסו', 'וורקו']
+# One letter more is a slip only of one of this many most frequent words ("דאקה" of "דקה", a minute): an extra
+# letter typed by mistake is much rarer than a wrong key (#748 review).
+HE_EXTRA_LETTER_RANK = 1000
 # Words left out by hand, with the reason: none so far (the slip rule leaves out the others).
 HE_DENY = {}
 
@@ -2270,6 +2274,7 @@ def hebrew(dictionary, folder):
             rank.setdefault(line.split('\t', 1)[0].strip(), len(rank))
     prefixes = he_prefixes(dictionary)
     common = {w for w, r in rank.items() if r < SLIP_RANK}
+    extra_common = {w for w, r in rank.items() if r < HE_EXTRA_LETTER_RANK}
     near = near_keys('he')
 
     def known(word, added=()):
@@ -2295,7 +2300,7 @@ def hebrew(dictionary, folder):
             outcome = 'sure: ' + why_sure
         else:
             slip = one_slip(word, 'he', common, set(), near) or (
-                one_letter_more(word, common) if group in ('country', 'world') else None)
+                one_letter_more(word, extra_common) if group == 'world' else None)
             outcome = 'not taken: ' + slip if slip else 'taken'
         if outcome.startswith(('sure', 'taken')):
             taken[word] = outcome
@@ -2326,7 +2331,8 @@ def hebrew(dictionary, folder):
         if group == 'israel' and len(words) > 1:
             pair_labels.append(words)
         for word in words:
-            consider(word, group, pop, links, label, group == 'israel', 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
+            consider(word, group, pop, links, label, group in ('israel', 'country'),
+                     'a town of Israel of %d people or more' % ISRAEL_SURE_POP if group == 'israel' else 'a country')
     for name in HE_NAMES:
         consider(name, 'name', 0, 0, name, False, '')
 
