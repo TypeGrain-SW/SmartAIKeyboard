@@ -69,25 +69,48 @@ fun findPixelBox(width: Int, height: Int, differs: (x: Int, y: Int) -> Boolean):
     return if (count == 0) null else PixelBox(count, left, top, right, bottom, width, height)
 }
 
+/** The answer of [compareExactly]: Roborazzi's [result] and, when the pictures differ, a [line] that says how. */
+class ExactResult(val result: ImageComparator.ComparisonResult, val line: String?)
+
 /**
  * Exact comparison: one changed channel of one pixel is a difference, no shift, no distance (#681).
- * CI's Linux and Windows draw the same pictures pixel for pixel, so no tolerance is needed. A
- * difference is written to the test output with its box before Roborazzi fails the check and names the
- * picture, which the failure text of the check then carries.
+ * Pictures of two sizes differ in every pixel (Roborazzi does not call a comparator for them, but this
+ * must not depend on it). The pixels that differ are marked in [diff], as the library's own comparator does.
+ */
+fun compareExactly(left: Image, right: Image, diff: Mask? = null): ExactResult {
+    if (left.width != right.width || left.height != right.height) {
+        val all = maxOf(left.width * left.height, right.width * right.height)
+        return ExactResult(
+            ImageComparator.ComparisonResult(all, all, maxOf(left.width, right.width), maxOf(left.height, right.height)),
+            "size ${left.width}x${left.height} vs ${right.width}x${right.height}",
+        )
+    }
+    val box = findPixelBox(left.width, left.height) { x, y ->
+        val a = left.getPixel(x, y)
+        val b = right.getPixel(x, y)
+        val differs = a.r != b.r || a.g != b.g || a.b != b.b || a.a != b.a
+        if (differs && diff != null && x < diff.width && y < diff.height) diff.setValue(x, y, 1f)
+        differs
+    }
+    return ExactResult(
+        ImageComparator.ComparisonResult(box?.count ?: 0, left.width * left.height, left.width, left.height),
+        box?.describe(),
+    )
+}
+
+/**
+ * The comparator of [screenshotOptions]. A difference is written to the test output as one line
+ * "SCREENSHOT DIFF: ..." before Roborazzi fails the check and names the picture; `app/build.gradle.kts`
+ * repeats that line on the console, with the name of the test, which holds the picture's path.
  */
 class ExactImageComparator : ImageComparator {
     override fun compare(left: Image, right: Image, diff: Mask?): ImageComparator.ComparisonResult {
-        val box = findPixelBox(left.width, left.height) { x, y ->
-            val a = left.getPixel(x, y)
-            val b = right.getPixel(x, y)
-            a.r != b.r || a.g != b.g || a.b != b.b || a.a != b.a
-        }
-        if (box != null) System.err.println("SCREENSHOT DIFF: ${box.describe()}")
-        return ImageComparator.ComparisonResult(
-            pixelDifferences = box?.count ?: 0,
-            pixelCount = left.width * left.height,
-            width = left.width,
-            height = left.height,
-        )
+        val exact = compareExactly(left, right, diff)
+        exact.line?.let { System.err.println("$DIFF_MARK$it") }
+        return exact.result
+    }
+
+    companion object {
+        const val DIFF_MARK = "SCREENSHOT DIFF: "
     }
 }

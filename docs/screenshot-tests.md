@@ -46,10 +46,19 @@ there is no tolerance (`screenshotOptions` and `ExactImageComparator` in `ExactC
 measured on 1013 images that Windows and CI's Linux draw every picture pixel for pixel alike, and that
 two full records on one machine are byte-identical. The old tolerance (0.2% of the pixels, a distance
 and a one-pixel shift) let real changes through: a key that turned from a pill into a circle, a comma
-key without its microphone mark (a box of 11x15 pixels). A failing check writes a line to the test
-output with the count and the box, for example
-`SCREENSHOT DIFF: 36 px differ in a 6x6 box at the bottom right (x 576..581, y 1306..1311 of 616x1336)`,
-and Roborazzi names the image. `ExactCompareTest` keeps the rule: one changed pixel fails.
+key without its microphone mark (a box of 11x15 pixels). A failing check prints a line with the count
+and the box on the console of the Gradle run, with the test, which holds the picture's path:
+
+```
+...SettingsScreenshotTest.settings[settings/ai/phone_dark]: SCREENSHOT DIFF: 36 px differ in a 6x6 box at the bottom right (x 500..505, y 1000..1005 of 616x1336)
+```
+
+The same line is in the test report (`reports/screenshots/index.html`, the test's standard error), and
+Roborazzi writes the `*_compare.png` of the image. A picture of another size (a page that grew) is
+stopped by Roborazzi itself before it compares: its line "The image size is changed. actual = ...,
+golden = ..." goes to the console too. `ExactCompareTest` keeps the rule: one changed pixel fails, a
+larger or a smaller picture fails. Measured on Windows and on CI's Linux only; macOS was not
+measured, so a macOS record may differ in some pixels: take CI's images then.
 
 If CI fails on an image you recorded on another system, take CI's image: the `screenshot-diffs`
 artifact of the failed run has `*_actual.png` for each changed image, next to `*_compare.png` (golden,
