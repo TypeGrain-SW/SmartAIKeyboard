@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 object PiecePlayer {
     private var track: AudioTrack? = null
 
-    /** What was to be played last; for tests. */
+    /** What is played, until it is stopped, as on leaving the page; for tests. */
     internal var last: FloatArray? = null
         private set
 
@@ -65,5 +65,6 @@ object PiecePlayer {
             it.release()
         }
         track = null
+        last = null
     }
 }

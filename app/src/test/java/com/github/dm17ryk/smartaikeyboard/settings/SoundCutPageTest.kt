@@ -224,6 +224,8 @@ class SoundCutPageTest {
         assertArrayEquals("to the sample", draft.pieces[1].samples, PiecePlayer.last, 0f)
         idle()
         assertEquals("still picked", 1, cuts.picked)
+        PiecePlayer.stop()
+        assertNull("not kept", PiecePlayer.last)
         assertEquals("the marker stays", marker, cuts.marker)
         // No sound picked: nothing to hear.
         tapAt(activity, draft.cuts[5].end + rate / 2)
