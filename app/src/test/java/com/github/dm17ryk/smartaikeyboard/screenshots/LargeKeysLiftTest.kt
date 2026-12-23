@@ -30,22 +30,29 @@ import kotlin.math.abs
 
 /**
  * The letters of the Large keys layout (#387) keep room on their faces under their tails (#669): they sat low, under
- * the room kept for a corner hint, and a tail (ק, ן, Щ, Д) ran onto the face's lower edge. Without hints every
- * letter keeps [DynamicKeyboardView.LARGE_TAIL_MARGIN] of its size above its face's lower edge, Shift on or off.
- * With hints they go up only as far as the hints let them: never into a hint, and on the skins of #669 that is far
- * enough to keep them on their faces. Never past the middle, a Shift press moves them no more than before, and
- * with Shift a row's capitals keep one baseline.
- * Guards of the new design, which master meets too: never past the middle, one baseline per row, and a Shift press
- * moving a letter by 0 to its capital's drop. What fails on master: letters on their faces, hints raised, room under
- * the tails, and the hint's gap only where Pearl rose's and Watch dial's Q and Ц touch their hints.
+ * the room kept for a corner hint, and a tail (ק, ן, Щ, Д) ran onto the face's lower edge.
+ *
+ * What #669 changes, which master fails: without hints every letter keeps [DynamicKeyboardView.LARGE_TAIL_MARGIN] of
+ * its size above its face's lower edge, Shift on or off; with hints the hints go up, and the letters as far as the
+ * hints let them, which on the skins of #669 keeps them on their faces.
+ *
+ * Guards of the new design, which master meets too: never past the middle, with Shift a row's capitals on one
+ * baseline, a Shift press moving a letter by 0 to its capital's drop, and every letter clear of its hint (master
+ * misses this one only where Pearl rose's and Watch dial's Q and Ц touch their hints).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage, private val hints: Boolean) {
+class LargeKeysLiftTest(
+    private val skinId: String,
+    private val page: LegendPage,
+    private val hints: Boolean,
+    private val device: Device,
+    private val look: Look,
+) {
 
     @Test
     fun lettersKeepRoomUnderTheirTails() {
-        applyScreen(Device.PHONE, Look.DARK)
+        applyScreen(device, look)
         page.language?.let { RuntimeEnvironment.setQualifiers("+${if (it == "he") "iw" else it}") }
         Robolectric.buildActivity(Activity::class.java).use { controller ->
             val activity = controller.setup().get()
@@ -82,8 +89,12 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
                     assertTrue("$this: too little room under '${l.text}' ($room px at ${l.size} px)", room >= TAIL_MARGIN * l.size - SLACK_PX)
                 }
             }
-            // A guard again, last: it turns Shift off.
-            if (page.shift) staysWithoutShift(board, keys, letters)
+            // Last, as they turn Shift off: a guard, and with hints the capitals rise until something stops them.
+            if (page.shift) {
+                val small = withoutShift(board, keys, letters)
+                staysWithoutShift(letters, small)
+                if (hints) capitalsRiseTillStopped(letters, small, density)
+            }
         }
         idle()
     }
@@ -91,6 +102,7 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
     /**
      * Each letter keeps [LEGEND_GAP_DP] from its hint, beside it or under it, as the fit keeps a label: within the
      * slack of rounding, as the fit measures a label a little differently (a small f beside its hint, 1.5 px).
+     * [SLACK_PX] is 2 px, so at density 3 this checks 1 px of the 3 px gap, not a full dp.
      */
     private fun keepClearOfHints(letters: List<Letter>, density: Float) {
         val gap = LEGEND_GAP_DP * density
@@ -136,11 +148,7 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
      * before: a capital may need a smaller one, #598.) Keys whose cap lifts tails are left out: a tail moves its
      * letter by itself. The hints stay where they are.
      */
-    private fun staysWithoutShift(view: DynamicKeyboardView, keys: ViewGroup, shifted: List<Letter>) {
-        view.setAutoShift(false)
-        idle()
-        val small = labels(keys)
-        assertTrue("$this: the keys changed with Shift", small.size == shifted.size)
+    private fun staysWithoutShift(shifted: List<Letter>, small: List<Letter>) {
         shifted.zip(small).forEach { (cap, low) ->
             if (cap.liftsTails) return@forEach
             // A key Shift does not change (a page of capitals at rest) keeps its place.
@@ -149,6 +157,33 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
             assertTrue("$this: '${low.text}' moved $moved px with Shift off, its capital's drop $drop px", moved >= 0f && moved <= drop + ONE_PX)
             assertTrue("$this: the hint over '${low.text}' moved with Shift (${cap.hintAt} to ${low.hintAt})", abs(cap.hintAt - low.hintAt) <= SLACK_PX)
         }
+    }
+
+    /** The page's letters with Shift turned off again (as after a sentence's first letter), key for key as [shifted]. */
+    private fun withoutShift(view: DynamicKeyboardView, keys: ViewGroup, shifted: List<Letter>): List<Letter> {
+        view.setAutoShift(false)
+        idle()
+        return labels(keys).also { assertTrue("$this: the keys changed with Shift", it.size == shifted.size) }
+    }
+
+    /**
+     * With hints and Shift, the page's capitals go up together (#669) until every tail keeps its room, or the
+     * capitals stand where their small letters do (their drop used up), or one comes [LEGEND_GAP_DP] under its hint:
+     * when tails still lack room, one of them stands under its hint at the gap. A capital BESIDE its hint, however
+     * near, does not stop them: going up does not bring it nearer (a T or F a pixel inside the gap once kept a whole
+     * page's Щ and Ц low, on a 7 inch tablet and with a large font).
+     */
+    private fun capitalsRiseTillStopped(shifted: List<Letter>, small: List<Letter>, density: Float) {
+        val capitals = shifted.zip(small).filter { (cap, low) -> !cap.liftsTails && cap.text != low.text }
+        val short = capitals.filter { (cap, _) -> cap.face.bottom - cap.ink.bottom < TAIL_MARGIN * cap.size - SLACK_PX }
+        if (short.isEmpty()) return
+        if (capitals.any { (cap, low) -> cap.dy - low.dy <= ONE_PX }) return
+        val gap = LEGEND_GAP_DP * density
+        val stopped = capitals.any { (cap, _) ->
+            val hint = cap.hint
+            hint != null && cap.ink.right > hint.left && cap.ink.left < hint.right && cap.ink.top - hint.bottom <= gap + SLACK_PX
+        }
+        assertTrue("$this: ${short.joinToString("") { it.first.text }} lack room under their tails, yet no capital is under its hint at the gap", stopped)
     }
 
     /**
@@ -218,7 +253,8 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
         }
     }
 
-    override fun toString() = "$skinId ${page.id}${if (hints) " with hints" else ""}"
+    override fun toString() = "$skinId ${page.id}${if (hints) " with hints" else ""}" +
+        if (device == Device.PHONE && look == Look.DARK) "" else " (${device.id} ${look.id})"
 
     companion object {
         /** A pixel each way for rounding the lift, and one for the views' own rounding. */
@@ -246,8 +282,21 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
         private val SKINS = listOf("none") + Skins.ALL.filter { it.letterStyle != LetterStyle.RINGS }.map { it.id }
         private val PAGES = listOf(LegendPage.LARGE, LegendPage.LARGE_SHIFT, LegendPage.RU_LARGE, LegendPage.RU_LARGE_SHIFT, LegendPage.HE_LARGE)
 
+        /**
+         * Other screens, with no skin and a New Year one, with hints and Shift, where the page's capitals rise only as
+         * far as a hint lets them: a 7 inch tablet and a phone with a large font, whose letters stand otherwise beside
+         * their hints.
+         */
+        private val SCREENS = listOf(Device.TABLET7 to Look.DARK, Device.PHONE to Look.LARGE_FONT)
+
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} hints={2}")
-        fun cases(): List<Array<Any>> = SKINS.flatMap { s -> PAGES.flatMap { p -> listOf(arrayOf<Any>(s, p, false), arrayOf<Any>(s, p, true)) } }
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} hints={2} {3} {4}")
+        fun cases(): List<Array<Any>> =
+            SKINS.flatMap { s -> PAGES.flatMap { p -> listOf(false, true).map { arrayOf<Any>(s, p, it, Device.PHONE, Look.DARK) } } } +
+                SCREENS.flatMap { (d, l) ->
+                    listOf("none", "newyear_night_snow").flatMap { s ->
+                        listOf(LegendPage.LARGE_SHIFT, LegendPage.RU_LARGE_SHIFT).map { arrayOf<Any>(s, it, true, d, l) }
+                    }
+                }
     }
 }

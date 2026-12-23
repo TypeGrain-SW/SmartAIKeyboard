@@ -110,6 +110,15 @@ data class KeyFit(
             } ?: Float.MAX_VALUE
 
         /**
+         * How far up, px, a label drawn at [ink] can move and stay [gap] clear under its hint drawn at [hint], both in
+         * one key's px, y down (#669); negative when it is nearer already. Null when the label stands beside the hint,
+         * not under it: going up does not bring it nearer, so the hint does not stop it, even when it stands beside the
+         * hint by less than [gap], as the fit and the views measure a label a pixel or so apart.
+         */
+        fun roomUnderHint(ink: Ink, hint: Ink, gap: Float): Float? =
+            if (ink.right > hint.left && ink.left < hint.right) ink.top - hint.bottom - gap else null
+
+        /**
          * The largest share of their size the [inks] (each form's letters at full size, from the label's centre,
          * px) fit inside [face] at, [gap] px clear of its edge, the label's centre [dx], [dy] px from the face's
          * (#598): on a round typewriter key a letter that fits the key's box may still run over the rim, as a

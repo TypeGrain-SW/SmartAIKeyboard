@@ -71,6 +71,22 @@ class LegendFitTest {
     }
 
     @Test
+    fun `a capital beside its hint is not stopped by it, however near (#669)`() {
+        // The hint's letters from 80 to 90, 10 to 40; a 3 px gap (1 dp at density 3).
+        val hint = KeyFit.Ink(80f, 10f, 90f, 40f)
+        // Under the hint, its top at 48: up 5 px, to 3 px under the hint's foot.
+        assertEquals(5f, KeyFit.roomUnderHint(KeyFit.Ink(60f, 48f, 85f, 70f), hint, 3f)!!, 1e-6f)
+        // Under it and nearer than the gap already: negative, so it does not go up.
+        assertEquals(-1f, KeyFit.roomUnderHint(KeyFit.Ink(60f, 42f, 85f, 70f), hint, 3f)!!, 1e-6f)
+        // Beside it, 1.5 px left of it and its top above the hint's foot (the fit and the views a pixel or so
+        // apart): going up does not bring it nearer, so it does not stop the page's capitals. Counting the gap
+        // across as well, as b62304b3 did, made this -21 px and every capital of the page lost its room.
+        assertEquals(null, KeyFit.roomUnderHint(KeyFit.Ink(60f, 22f, 78.5f, 70f), hint, 3f))
+        // Exactly at the hint's left edge: beside, too.
+        assertEquals(null, KeyFit.roomUnderHint(KeyFit.Ink(60f, 22f, 80f, 70f), hint, 3f))
+    }
+
+    @Test
     fun `the page takes the smallest share of its keys but not below the floor`() {
         val keys = listOf(key(right = 20f, top = -20f), key(right = 40f, top = -40f))
         // The second key allows 0.75 beside its full hint; with its hint at half size, 35 / 40.

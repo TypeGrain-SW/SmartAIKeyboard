@@ -1784,8 +1784,8 @@ class DynamicKeyboardView(
      * lets the tail of every capital (Щ, Q) keep [LARGE_TAIL_MARGIN] of its size above its face's lower edge, at
      * the page's size with Shift ([shiftShare]). One amount for the page, so its capitals keep one baseline; never
      * more than a capital's drop, so a Shift press moves a letter between none and its capital's drop, all alike;
-     * and never so much that any capital comes closer to its corner hint than [LEGEND_GAP_DP], as a small letter
-     * keeps. Measured once every key is laid out.
+     * and never so much that a capital under its corner hint comes closer to it than [LEGEND_GAP_DP], as a small
+     * letter keeps ([KeyFit.roomUnderHint]: one beside its hint does not stop them). Measured once every key is laid out.
      */
     private fun pageCapitalUp(shiftShare: Float): Int {
         if (largeCaps.isEmpty()) return 0
@@ -1804,11 +1804,12 @@ class DynamicKeyboardView(
             val ink = largeInk(tv, legend, form, paint, restDrop(tv, form, paint) - largeLift) ?: continue
             val short = ink.bottom + LARGE_TAIL_MARGIN * paint.textSize - faceRect.bottom
             if (short > 0f) need = maxOf(need, ceil(short).toInt())
-            // Up no further than leaves this capital as clear of its hint as a small letter is ([LEGEND_GAP_DP], [KeyFit]).
-            val hint = hintInk(legend)
-            if (hint != null && ink.right > hint.left - gap && ink.left < hint.right + gap) {
-                room = minOf(room, floor(ink.top - hint.bottom - gap).toInt())
-            }
+            // Up no further than leaves this capital, when under its hint, as clear of it as a small letter is
+            // ([LEGEND_GAP_DP], [KeyFit]). One beside its hint does not stop the page, however near: going up does
+            // not bring it nearer.
+            val hint = hintInk(legend) ?: continue
+            KeyFit.roomUnderHint(KeyFit.Ink(ink.left, ink.top, ink.right, ink.bottom), KeyFit.Ink(hint.left, hint.top, hint.right, hint.bottom), gap)
+                ?.let { room = minOf(room, floor(it).toInt()) }
         }
         return minOf(need, room).coerceAtLeast(0)
     }
