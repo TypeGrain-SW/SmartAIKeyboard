@@ -115,6 +115,12 @@ private class SoundCutScreen(
 
     private val title = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f) }
     private val titleLine = LiveLine(title)
+    /** After its edges moved, the picked sound is heard as its keys will play it; the big button plays the recording. */
+    private val hear = tools.icon(R.drawable.ic_part_play, R.string.cut_hear) {
+        stop()
+        playPicked()
+        update()
+    }
     private val start = tools.edge(R.string.part_start, cuts.rate / 100, R.string.cut_earlier, R.string.cut_later, ::nudgeStart, ::settled)
     private val end = tools.edge(R.string.part_end, cuts.rate / 100, R.string.cut_earlier, R.string.cut_later, ::nudgeEnd, ::settled)
     private val keys = keysRow()
@@ -191,9 +197,13 @@ private class SoundCutScreen(
         addView(leftOut)
         addView(ctx.column {
             background = ctx.outline()
-            setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(10), ctx.dp(8))
-            addView(title)
-            addView(tools.sideBySide(start.view, end.view), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
+            setPadding(ctx.dp(10), 0, ctx.dp(10), ctx.dp(8)) // the button gives the first line its room
+            addView(LinearLayout(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(hear, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
+            })
+            addView(tools.sideBySide(start.view, end.view))
             addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
         })
         addView(add, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
@@ -424,6 +434,7 @@ private class SoundCutScreen(
         add.visibility = if (i >= 0) View.GONE else View.VISIBLE
         add.isEnabled = e != null
         pickedTools.visibility = if (i >= 0) View.VISIBLE else View.GONE
+        hear.visibility = if (i >= 0) View.VISIBLE else View.INVISIBLE
         split.isEnabled = d.canSplit(i, cuts.marker)
         join.isEnabled = d.canJoin(i)
         addAnother.isEnabled = d.hasRoom && freeNear(cuts.marker) != null
