@@ -81,6 +81,13 @@ class PersonalStore(
      */
     private val textNotes = pendingFile?.let { PendingDeletions(File(it.parentFile, TEXT_NOTES_NAME)) }
 
+    /**
+     * The pending deletions (by [PendingDeletions.Deletion.id]) made in the store in this run whose line
+     * stays (its checkpoint or its note not on disk yet): not made again before the line ends, or a word
+     * the user added again since would be deleted again. A restart makes them again, before any typing.
+     */
+    private val madeThisRun = HashSet<String>()
+
     /** How many deletions in a row could not delete a left-over text file ([deleteLeftOvers]). */
     private var leftOversKeptInARow = 0
 
@@ -307,9 +314,24 @@ class PersonalStore(
      * The deletions of [lang] noted for its text files ([textNotes]) and still pending, made on [words]
      * and [model] read from a text file. The caller passes objects just read: they are changed.
      */
-    private fun textMadeOn(lang: String, words: LearnedWords, model: PersonalModel): Loaded =
-        (textNotes?.of(lang).orEmpty() + pending?.of(lang).orEmpty()).distinct()
-            .fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded) }
+    private fun textMadeOn(lang: String, words: LearnedWords, model: PersonalModel): Loaded {
+        // The notes in their order, repeats too; then the pending lines that are no note (the same
+        // deletion has the same id in both lists).
+        val notes = textNotes?.of(lang).orEmpty()
+        val noted = notes.mapNotNullTo(HashSet()) { it.id.ifEmpty { null } }
+        val unnoted = pending?.of(lang).orEmpty().filter { it.id.isEmpty() || it.id !in noted }
+        return (notes + unnoted).fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded) }
+    }
+
+    /**
+     * Whether a pending line [d] may end: a note for the text files holds it on disk, or no text file of
+     * its language is left ([textLeft]). Writes the note again when it was not written ([noteForText]).
+     */
+    private fun noteHeld(d: PendingDeletions.Deletion): Boolean {
+        val notes = textNotes ?: return true
+        if (!textLeft(d.lang)) return true
+        return if (notes.of(d.lang).any { it.id == d.id && d.id.isNotEmpty() }) notes.flush() else notes.add(d)
+    }
 
     /**
      * Notes [d] for what is still read from a text file of its language ([textLeft]): the moves make it
@@ -375,17 +397,17 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Boolean =
-        deleting(PendingDeletions.Deletion(PendingDeletions.Action.WORD, lang, word), words, model)
+        deleting(deletion(PendingDeletions.Action.WORD, lang, word), words, model)
 
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
     fun dropRemoved(lang: String, word: String): Boolean =
-        deleting(PendingDeletions.Deletion(PendingDeletions.Action.REMOVED, lang, word))
+        deleting(deletion(PendingDeletions.Action.REMOVED, lang, word))
 
     /** Empties the Removed list of [lang], leaving no trace of its words. */
     @Synchronized
     fun clearRemoved(lang: String): Boolean =
-        deleting(PendingDeletions.Deletion(PendingDeletions.Action.CLEAR_REMOVED, lang))
+        deleting(deletion(PendingDeletions.Action.CLEAR_REMOVED, lang))
 
     /**
      * Deletes everything stored for [lang] but which of its text files were moved in: those are not
@@ -393,7 +415,7 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteLanguage(lang: String): Boolean =
-        deleting(PendingDeletions.Deletion(PendingDeletions.Action.LANGUAGE, lang))
+        deleting(deletion(PendingDeletions.Action.LANGUAGE, lang))
 
     /**
      * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([runPending]) and
@@ -404,6 +426,9 @@ class PersonalStore(
      * never held while an earlier one waits, which a restart would then make over it. While a text file
      * of the language is left to move in, [d] is also noted for it ([noteForText]).
      */
+    private fun deletion(action: PendingDeletions.Action, lang: String, word: String = "") =
+        PendingDeletions.Deletion(action, lang, word, PendingDeletions.newId())
+
     private fun deleting(d: PendingDeletions.Deletion, words: LearnedWords? = null, model: PersonalModel? = null): Boolean {
         noteForText(d)
         val list = pending ?: return deleteNow(d, words, model)
@@ -419,12 +444,28 @@ class PersonalStore(
      * from the store ([deleteNow]).
      */
     private fun runPending(lang: String, words: LearnedWords?, model: PersonalModel?): Boolean {
+        if (checkpointOwed) using(Unit) { } // each use tries an owed checkpoint first
         finishNotes(lang)
         val list = pending?.of(lang).orEmpty()
+        // Lines end in their order, each once nothing else holds what it records; the ones after a line
+        // that cannot end yet are made in the store all the same, and stay, so a restart makes them again
+        // in their order.
+        var ending = true
         for (d in list) {
-            if (!deleteNow(d, words, model)) {
-                Log.w(TAG, "${list.size} pending deletions of $lang not made: nothing is saved over them")
-                return false
+            if (d.id.isEmpty() || d.id !in madeThisRun) {
+                if (!deleteNow(d, words, model)) {
+                    Log.w(TAG, "${list.size} pending deletions of $lang not made: nothing is saved over them")
+                    return false
+                }
+                if (d.id.isNotEmpty()) madeThisRun += d.id
+            }
+            if (!ending) continue
+            if (checkpointOwed || !noteHeld(d)) {
+                // Not durable yet: in a log not checkpointed (a power cut could undo it), or its note for
+                // the text files not on disk. The line is the only record: it stays; saves go on.
+                ending = false
+                Log.w(TAG, "a pending deletion of $lang stays: its checkpoint or its note is not on disk yet")
+                continue
             }
             // Not taken off the file: it stays pending, and nothing is saved over it until it is, or a
             // restart would make it again over what this run saved after it.
@@ -482,6 +523,7 @@ class PersonalStore(
         val deleted = SQLiteDatabase.deleteDatabase(file) || FILE_SUFFIXES.none { File(file.path + it).exists() }
         val asideGone = deleteAside()
         // Nothing is left to delete: the pending list goes too (it holds the words).
+        madeThisRun.clear()
         val pendingGone = pending?.clear() ?: true
         val notesGone = textNotes?.clear() ?: true
         broken = false

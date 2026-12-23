@@ -407,6 +407,59 @@ class PersonalStoreSaveTest {
     }
 
     @Test
+    fun `the notes for the text files keep their order and their repeats`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+        val store = textStore()
+        assertTrue(store.clearRemoved("ru"))
+        assertTrue(store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+        assertTrue(store.clearRemoved("ru"))
+        assertFalse(pendingFile.exists())
+        assertTrue(store.moveWordsIn("ru", wordsText, words()))
+        val stored = store.loadWords("ru")!!
+        assertFalse("кот" in stored)
+        assertFalse("the last clear holds", stored.isRemoved("кот"))
+        assertFalse("the file's Removed list was cleared too", stored.isRemoved("ёлка"))
+        assertFalse(notesFile.exists())
+    }
+
+    @Test
+    fun `a note that cannot be written keeps the pending line until the move, across a restart`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+        File(notesFile, "x").apply { parentFile!!.mkdirs(); writeText("") } // a folder takes the notes' name
+        var store = textStore()
+        assertTrue(store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+        assertTrue("the line is the only record: it stays", pendingFile.readText().contains("кот"))
+        assertTrue("saves go on", store.save("ru", LearnedWords().apply { add("дом", WordSource.HAND, 5L) }, PersonalModel("ru")))
+        store.close()
+        store = textStore()
+        assertNotNull(store.load("ru"))
+        assertTrue(pendingFile.readText().contains("кот"))
+        assertTrue(store.moveWordsIn("ru", wordsText, words()))
+        assertTrue(store.save("ru", LearnedWords(), PersonalModel("ru"))) // no text file left: the line ends
+        assertFalse(pendingFile.exists())
+        val stored = store.loadWords("ru")!!
+        assertFalse("кот" in stored)
+        assertTrue(stored.isRemoved("кот"))
+    }
+
+    @Test
+    fun `a pending line stays while its checkpoint is owed, and a word added again is not deleted again`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.busyCheckpoints = 3
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertTrue("owed: the line stays", pendingFile.readText().contains("кот"))
+        words.add("кот", WordSource.HAND, 60L)
+        assertTrue(store.save("ru", words, model)) // the checkpoint is made; the line ends; "кот" is saved
+        assertTrue(store.save("ru", words, model))
+        assertFalse(pendingFile.exists())
+        assertEquals(60L, store.loadWords("ru")!!.get("кот")!!.added)
+    }
+
+    @Test
     fun `a text file that is never moved holds back neither the deletion nor the saves`() {
         val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("cannot be read") }
         textOf("ru", PersonalStore.MODEL).mkdirs() // a folder with the file's name is not a file

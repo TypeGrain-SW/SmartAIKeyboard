@@ -15,7 +15,9 @@ import java.io.IOException
  * unless the store fails.
  *
  * One line per deletion, its fields split by tabs: the line's version ([VERSION]), the action
- * ([Action.code]), the language, and the word when the action has one. The file is replaced whole on
+ * ([Action.code]), the language, the word when the action has one, and the deletion's [Deletion.id]
+ * when it has one (the same deletion in two lists has the same id: [PersonalStore]'s notes for the
+ * text files hold the same lines). The file is replaced whole on
  * every change (written beside it, synced, then renamed over it), so a kill leaves the old list or the
  * new one: a line cut off can come only from a damaged file system. Each line is read on its own; one
  * that does not read, or a last one without its line break (cut off), is dropped, with a count in the
@@ -40,7 +42,8 @@ internal class PendingDeletions(private val file: File) {
         LANGUAGE("language", false),
     }
 
-    data class Deletion(val action: Action, val lang: String, val word: String = "")
+    /** [id]: the same in every list that holds this deletion ([newId]); "" in a line written without one. */
+    data class Deletion(val action: Action, val lang: String, val word: String = "", val id: String = "")
 
     /** The next list, written and synced beside [file] before it is renamed over it. */
     private val newFile = File(file.path + ".new")
@@ -51,6 +54,9 @@ internal class PendingDeletions(private val file: File) {
      * made nor dropped here, written back as they were, so the build that knows them makes them.
      */
     private var foreign: List<String> = emptyList()
+
+    /** The last write failed: the list in memory is not the one on disk ([flush]). */
+    private var dirty = false
 
     /** The deletions not yet held by the store, the oldest first. */
     @Synchronized
@@ -86,6 +92,14 @@ internal class PendingDeletions(private val file: File) {
         if (write(list)) return true
         list.add(at, d)
         return false
+    }
+
+    /** Whether the file holds the list as memory does, writing it again when the last write failed. */
+    @Synchronized
+    fun flush(): Boolean {
+        val list = loaded()
+        if (dirty) write(list)
+        return !dirty
     }
 
     /** Empties the list and deletes the file: the store was deleted whole. */
@@ -132,14 +146,16 @@ internal class PendingDeletions(private val file: File) {
     }
 
     /** Writes [list] in place of the file, or deletes the file when nothing is left. False when that failed. */
-    private fun write(list: List<Deletion>): Boolean {
+    private fun write(list: List<Deletion>): Boolean = writeFile(list).also { dirty = !it }
+
+    private fun writeFile(list: List<Deletion>): Boolean {
         if (list.isEmpty() && foreign.isEmpty()) {
             newFile.delete()
             return (file.delete() || !file.exists()) && !newFile.exists()
         }
         return try {
             file.parentFile?.mkdirs()
-            val text = list.filter(::encodable).joinToString("") { "$VERSION\t${it.action.code}\t${it.lang}\t${it.word}\n" } +
+            val text = list.filter(::encodable).joinToString("") { lineOf(it) + "\n" } +
                 foreign.joinToString("") { "$it\n" }
             FileOutputStream(newFile).use { out ->
                 out.write(text.toByteArray(Charsets.UTF_8))
@@ -164,9 +180,20 @@ internal class PendingDeletions(private val file: File) {
 
         private const val MAX_LANG_LENGTH = 16
 
-        /** Whether [d] can be a line: no field holds a tab or a line break, and the word is one ([LearnedWords.isValid]). */
+        /** A new [Deletion.id]: 16 hex digits, random. */
+        fun newId(): String = "%016x".format(random.nextLong())
+
+        private val random = java.security.SecureRandom()
+
+        private fun lineOf(d: Deletion): String =
+            "$VERSION\t${d.action.code}\t${d.lang}\t${d.word}" + if (d.id.isEmpty()) "" else "\t${d.id}"
+
+        /** Whether [d] can be a line: no field holds a tab or a line break, the word is one ([LearnedWords.isValid]), the id hex. */
         fun encodable(d: Deletion): Boolean =
-            isLang(d.lang) && if (d.action.hasWord) LearnedWords.isValid(d.word) else d.word.isEmpty()
+            isLang(d.lang) && (if (d.action.hasWord) LearnedWords.isValid(d.word) else d.word.isEmpty()) &&
+                d.id.length <= MAX_ID_LENGTH && d.id.all { it in '0'..'9' || it in 'a'..'f' }
+
+        private const val MAX_ID_LENGTH = 32
 
         private fun isLang(lang: String) =
             lang.isNotEmpty() && lang.length <= MAX_LANG_LENGTH && lang.all { it.isLetterOrDigit() || it == '-' || it == '_' }
@@ -174,9 +201,9 @@ internal class PendingDeletions(private val file: File) {
         /** The deletion of a [line], null when it does not read. */
         fun deletionOf(line: String): Deletion? {
             val f = line.split('\t')
-            if (f.size != 4 || f[0] != VERSION) return null
+            if (f.size !in 4..5 || f[0] != VERSION) return null
             val action = Action.entries.firstOrNull { it.code == f[1] } ?: return null
-            return Deletion(action, f[2], f[3]).takeIf(::encodable)
+            return Deletion(action, f[2], f[3], f.getOrElse(4) { "" }).takeIf { it.id.isNotEmpty() || f.size == 4 }?.takeIf(::encodable)
         }
     }
 }
