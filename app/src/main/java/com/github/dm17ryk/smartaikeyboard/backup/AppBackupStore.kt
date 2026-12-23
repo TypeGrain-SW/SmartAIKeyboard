@@ -2,19 +2,25 @@ package com.github.dm17ryk.smartaikeyboard.backup
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
-import java.io.File
+import java.io.BufferedReader
 import java.io.IOException
+import java.io.StringReader
 
 /**
- * The app's own settings and word files, as [BackupContents] reads and restores them (#58).
- * [writeText] writes one staging file; a test replaces it to fail halfway.
+ * The app's own settings and personal data, as [BackupContents] reads and restores them (#58). The
+ * words and models come from their one owner ([PersonalData], #736), on its thread: the calls block the
+ * caller, which is never the main thread (BackupFlow's and the move's workers). [importAll] is the
+ * owner's import; a test replaces it to fail.
  */
 class AppBackupStore(
     context: Context,
-    private val writeText: (File, String) -> Unit = { file, text -> file.writeText(text, Charsets.UTF_8) },
+    private val importAll: (Map<String, LearnedWords>, Map<String, PersonalModel>) -> Boolean =
+        { words, models -> PersonalData.of(context).importAll(words, models) },
 ) : BackupStore {
     private val app = context.applicationContext
 
@@ -38,56 +44,37 @@ class AppBackupStore(
         if (!editor.commit()) throw IOException("cannot write $file")
     }
 
-    override fun wordFiles(dir: String): Map<String, String> =
-        File(app.filesDir, dir).listFiles().orEmpty()
-            .filter { it.isFile && it.name.endsWith(TXT) && BackupFile.isLanguageCode(it.name.removeSuffix(TXT)) }
-            .sortedBy { it.name }
-            .associate { it.name.removeSuffix(TXT) to it.readText(Charsets.UTF_8) }
+    /** What was learned is saved first, then read in the text formats, by language (only codes a backup takes). */
+    override fun wordTexts(): WordTexts {
+        val (words, models) = PersonalData.of(app).exportTexts()
+        return WordTexts(words.filterKeys(BackupFile::isLanguageCode), models.filterKeys(BackupFile::isLanguageCode))
+    }
 
-    override fun replaceWordFiles(dir: String, files: Map<String, String>) {
-        val folder = File(app.filesDir, dir)
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("cannot make $dir")
-        // Staging files a restore stopped halfway (the app killed mid-write) left behind.
-        folder.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(STAGING) }.forEach { it.delete() }
-        files.forEach { (lang, text) ->
-            require(BackupFile.isLanguageCode(lang)) { "language code" }
-            val file = File(folder, lang + TXT)
-            val tmp = File(folder, lang + STAGING)
-            try {
-                writeText(tmp, text)
-                // A half-written file never replaces a whole one.
-                if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) throw IOException("cannot write $dir/$lang")
-            } finally {
-                // Gone after the rename; after any failure (a full disk too) the half-written file goes
-                // before the rollback, which only writes .txt files and needs the space.
-                tmp.delete()
-            }
-        }
-        folder.listFiles().orEmpty()
-            .filter { it.isFile && it.name.endsWith(TXT) && it.name.removeSuffix(TXT) !in files }
-            .forEach { if (!it.delete()) throw IOException("cannot delete $dir/${it.name}") }
+    /** Read with the keyboard's own readers, then put in the personal store in one transaction. */
+    override fun replaceWordTexts(texts: WordTexts) {
+        val langs = texts.words.keys + texts.learned.keys
+        langs.forEach { require(BackupFile.isLanguageCode(it)) { "language code" } }
+        val models = texts.learned.mapValues { (lang, text) -> PersonalModel.load(lang, BufferedReader(StringReader(text))) }
+        val words = texts.words.mapValues { (_, text) -> LearnedWords.parse(text) }
+        if (!importAll(words, models)) throw IOException("the personal store did not take the words")
     }
 
     override fun hasPhoto(): Boolean = BackdropPhoto.exists(app)
 
     companion object {
-        private const val TXT = ".txt"
-        private const val STAGING = ".restore.tmp"
-
         /**
-         * The backup of this phone now, read while no keyboard write can land halfway; with [move], the
-         * move's to the new application id (#456, [BackupContents.moveExtras]).
+         * The backup of this phone now; with [move], the move's to the new application id (#456,
+         * [BackupContents.moveExtras]). Never on the main thread: it waits for the personal data's owner.
          */
-        fun collect(context: Context, now: Long = System.currentTimeMillis(), move: Boolean = false): BackupData = synchronized(UserWords.LOCK) {
+        fun collect(context: Context, now: Long = System.currentTimeMillis(), move: Boolean = false): BackupData =
             BackupContents.collect(AppBackupStore(context), BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, now, move)
-        }
 
         /**
-         * Restores [plan], all or nothing, under the lock the keyboard's word writes take. The stamp
-         * after it makes the keyboard drop what it holds and read the restored words, and drops every
-         * word write it queued before, so none can bring the old words back (see UserWords.writeIfUnchanged).
+         * Restores [plan], all or nothing. The words go in on the personal data's thread, so no save of
+         * the keyboard lands halfway; the owner lets go of what it held, and the stamp after it makes the
+         * keyboard read the restored words. Never on the main thread.
          */
-        fun restore(context: Context, plan: RestorePlan) = synchronized(UserWords.LOCK) {
+        fun restore(context: Context, plan: RestorePlan) {
             try {
                 BackupContents.apply(AppBackupStore(context), plan)
             } finally {
