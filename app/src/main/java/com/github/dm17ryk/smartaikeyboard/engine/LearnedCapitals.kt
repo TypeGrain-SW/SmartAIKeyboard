@@ -4,18 +4,21 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How the user writes names (#679): the words they write with a capital in the middle of a sentence
- * ("Alla", "iPhone"), counted as the user's own capital uses. Once a word has two of them, from two
- * messages, the corrector writes it that way ([apply]); before, and while it is doubtful, the form is
- * only offered on the strip. One language, one object; the words are lower-case keys.
+ * ("Alla", "iPhone"), counted as the user's own capital uses. The corrector then writes such a word
+ * that way ([apply]); while it is doubtful, the form is only offered on the strip. One language, one
+ * object; the words are lower-case keys.
  *
  * It changes the case of a word the corrector already chose and nothing else: no letter, no spelling
  * fix, no word joins the user's words through it. The counting is [FinalEditLearner]'s, when a message
  * ends (never on the typing thread); only what it counts is kept here, never a sentence.
  *
- * A word is put in by itself when all hold: [MIN_CAPITAL_USES] capital uses, more of them than lower-case
- * uses (a word that is also an ordinary word, "rose", needs the user to write it with a capital more
- * often than without), and it was not undone, or has had [USES_AFTER_UNDO] new capital uses since the
- * undo. Anything else with a capital use is only offered.
+ * Whether a word is an ordinary word is the dictionary's to say ([apply]'s `ordinary`), not the user's
+ * own counts. A word that is no ordinary word ("Zorbex") is put in by itself from its second capital
+ * use (two messages), with more capital uses than lower-case ones. An ordinary word ("will", "rose",
+ * "Вера") counts both its capital and lower-case uses from its first capital use on, and is put in only
+ * from [ORDINARY_CAPITAL_USES] capital uses that are at least [ORDINARY_SHARE_PERCENT] percent of all its uses
+ * since: "will" never gets there for somebody who writes English, "Вера" does for somebody with a friend of that
+ * name. Neither is put in after the user undid a capital of ours, before [USES_AFTER_UNDO] new capital uses.
  *
  * Written by the learner on the main thread, read by the suggestion worker: rows are replaced whole.
  */
@@ -23,9 +26,9 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
 
     /**
      * What is known of one word. [forms]: how often each written form has been used ("Mark" and "MARK"
-     * cannot both stand: the one used most is the form). [lowerUses]: uses without a capital, those of
-     * before the first capital use included. [undoneAt]: when the user undid a capital of ours (0: never),
-     * [capitalsSinceUndo]: capital uses after that.
+     * cannot both stand: the one used most is the form). [lowerUses]: uses without a capital since the
+     * first capital use. [undoneAt]: when the user undid a capital of ours (0: never), [capitalsSinceUndo]:
+     * capital uses after that.
      */
     data class Row(
         val forms: Map<String, Int>,
@@ -37,10 +40,15 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     ) {
         val form: String get() = forms.maxByOrNull { it.value }!!.key
 
-        /** Whether the corrector writes the word this way by itself. */
-        val putIn: Boolean
-            get() = capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses &&
-                (undoneAt == 0L || capitalsSinceUndo >= USES_AFTER_UNDO)
+        /** Whether the corrector writes the word this way by itself; [ordinary]: the dictionary has it as an ordinary word. */
+        fun putIn(ordinary: Boolean): Boolean {
+            if (undoneAt != 0L && capitalsSinceUndo < USES_AFTER_UNDO) return false
+            return if (ordinary) {
+                capitalUses >= ORDINARY_CAPITAL_USES && capitalUses * 100 >= ORDINARY_SHARE_PERCENT * (capitalUses + lowerUses)
+            } else {
+                capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses
+            }
+        }
     }
 
     /** What the corrector gets for a word: its written [form], and whether it is [putIn] or only offered. */
@@ -53,17 +61,14 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     fun row(word: String): Row? = rows[word.lowercase()]
 
     /** The form of [word] (any case) and how it is used; null when the user never wrote it with a capital. */
-    fun entryFor(word: String): Entry? = rows[word.lowercase()]?.let { Entry(it.form, it.putIn) }
+    fun entryFor(word: String, ordinary: Boolean): Entry? = rows[word.lowercase()]?.let { Entry(it.form, it.putIn(ordinary)) }
 
-    /**
-     * The user wrote [word] (lower case) as [form], with a capital of their own. [priorUses]: how often the
-     * word was used before, all in lower case as far as is known: they are its first lower-case uses.
-     */
-    fun noteCapital(word: String, form: String, priorUses: Int = 0) {
+    /** The user wrote [word] (lower case) as [form], with a capital of their own. */
+    fun noteCapital(word: String, form: String) {
         val now = clock()
         rows.compute(word) { _, old ->
             if (old == null) {
-                Row(mapOf(form to 1), 1, priorUses.coerceAtLeast(0), 0L, 0, now)
+                Row(mapOf(form to 1), 1, 0, 0L, 0, now)
             } else {
                 old.copy(
                     forms = old.forms + (form to ((old.forms[form] ?: 0) + 1)),
@@ -76,15 +81,14 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         trim()
     }
 
-    /** The user wrote [word] (lower case) without a capital, in the middle of a sentence. Only a word with a row counts. */
-    fun noteLower(word: String) {
-        rows.computeIfPresent(word) { _, old -> old.copy(lowerUses = old.lowerUses + 1, lastUsed = clock()) }
-    }
+    /**
+     * The user wrote [word] (lower case) without a capital, in the middle of a sentence. Only a word with a
+     * row counts. True when a row changed.
+     */
+    fun noteLower(word: String): Boolean = rows.computeIfPresent(word) { _, old -> old.copy(lowerUses = old.lowerUses + 1, lastUsed = clock()) } != null
 
-    /** The user undid the capital the keyboard put in [word] (lower case): not put in again before [USES_AFTER_UNDO] new capital uses. */
-    fun noteUndone(word: String) {
-        rows.computeIfPresent(word) { _, old -> old.copy(undoneAt = clock(), capitalsSinceUndo = 0) }
-    }
+    /** The user undid the capital the keyboard put in [word] (lower case): not put in again before [USES_AFTER_UNDO] new capital uses. True when a row changed. */
+    fun noteUndone(word: String): Boolean = rows.computeIfPresent(word) { _, old -> old.copy(undoneAt = clock(), capitalsSinceUndo = 0) } != null
 
     fun forget(word: String) { rows.remove(word.lowercase()) }
 
@@ -102,21 +106,24 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     /**
-     * [result] with the names the user writes with a capital written so: [Row.putIn] ones replace the
-     * word (the typed one, or the correction) and lead the strip, the others are offered second.
-     * Only in the middle of a sentence ([previous] is a word, not [BigramModel.START] or null): the
-     * capital at a sentence start is the sentence's. [kept]: the user keeps the word (lower case) as typed,
-     * so it is only offered. A word typed in capitals ("ANNA") or with capitals of its own stays as typed.
+     * [result] with the names the user writes with a capital written so: [Entry.putIn] ones replace the
+     * word (the typed one, or the correction) and lead the strip, the others are offered second. The
+     * user's form leads the names list's: where the two differ in capitals ("McDonald", "Mcdonald") the
+     * user's is written. Only in the middle of a sentence ([previous] is a word, not [BigramModel.START] or
+     * null): the capital at a sentence start is the sentence's. A word typed in capitals ("ANNA") or with
+     * capitals of its own stays as typed. [ordinary]: the dictionary has the word as an ordinary word.
      */
-    fun apply(result: Corrector.Result, maxResults: Int, previous: String?, kept: (String) -> Boolean): Corrector.Result {
+    fun apply(result: Corrector.Result, maxResults: Int, previous: String?, ordinary: (String) -> Boolean): Corrector.Result {
         if (rows.isEmpty() || previous == null || previous == BigramModel.START) return result
+        val typed = result.typed
+        if (typed != typed.lowercase() && typed != typed.lowercase().replaceFirstChar(Char::uppercase)) return result
         val auto = result.autoCorrection
-        val target = auto ?: result.typed
-        val own = entryFor(target)
-        fun writtenAs(word: String): String? =
-            entryFor(word)?.takeIf { it.putIn && !kept(word.lowercase()) }?.let { ProperNouns.written(word, ProperNouns.Entry(it.form, false)) }
+        val target = auto ?: typed
+        fun entry(word: String): Entry? = entryFor(word, ordinary(word.lowercase()))
+        /** [word] in the user's form, when that is put in and differs from [word] only in its capitals. */
+        fun writtenAs(word: String): String? = entry(word)?.takeIf { it.putIn && it.form != word && it.form.equals(word, ignoreCase = true) }?.form
         val sure = writtenAs(target)
-        val offered = if (sure == null && own != null) ProperNouns.written(target, ProperNouns.Entry(own.form, false)) else null
+        val offered = if (sure == null) entry(target)?.takeIf { !it.putIn && it.form != target && it.form.equals(target, ignoreCase = true) }?.form else null
         val suggestions = result.suggestions.map { s -> writtenAs(s.text)?.let { s.copy(text = it) } ?: s }.distinctBy { it.text }
         val shown = when {
             sure != null && auto == null ->
@@ -142,8 +149,11 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     companion object {
-        /** Capital uses, from as many messages, before a word is put in by itself. */
+        /** Capital uses, from as many messages, before a word that is no ordinary word is put in by itself. */
         const val MIN_CAPITAL_USES = 2
+        /** Capital uses, and the share of all uses since the first one, before an ordinary word is put in. */
+        const val ORDINARY_CAPITAL_USES = 5
+        const val ORDINARY_SHARE_PERCENT = 90
         /** New capital uses after an undo before the word is put in again. */
         const val USES_AFTER_UNDO = 3
         /** Rows kept per language, the least recently used out first. */

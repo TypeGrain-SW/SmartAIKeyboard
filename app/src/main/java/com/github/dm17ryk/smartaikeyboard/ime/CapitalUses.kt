@@ -42,9 +42,25 @@ internal object CapitalUses {
         return letters >= 2 && word != word.lowercase() && word != word.uppercase()
     }
 
-    /** The keyboard put a capital on [w], which the user typed in lower case. */
-    fun keyboardCapital(w: CommittedWord): Boolean =
-        w.committed.firstOrNull()?.isUpperCase() == true && w.typed.firstOrNull()?.isUpperCase() != true
+    /**
+     * The keyboard put a capital on [w] that the user did not type: a letter of what was committed is a capital
+     * where the typed one is not ("iphone" to "iPhone", "Mcdonald" to "McDonald" too, not only a first letter).
+     * A word picked from the strip is the user's choice, unless it was the one Space would have committed.
+     */
+    fun keyboardCapital(w: CommittedWord): Boolean {
+        if (w.picked && !w.autoPick) return false
+        return capitalAdded(w)
+    }
+
+    /** What was committed has a capital where what was typed has none. */
+    fun capitalAdded(w: CommittedWord): Boolean {
+        val typed = w.typed
+        val committed = w.committed
+        if (typed == committed) return false
+        if (typed.length == committed.length) return committed.indices.any { committed[it].isUpperCase() && !typed[it].isUpperCase() }
+        // Another spelling too: the capitals typed are gone from the word as committed or it has some more.
+        return committed != committed.lowercase() && typed == typed.lowercase()
+    }
 
     /** [Source] of a word typed as [w]; [w] null: not typed in this message. */
     fun sourceOf(w: CommittedWord?): Source = when {

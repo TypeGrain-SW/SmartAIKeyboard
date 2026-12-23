@@ -7,7 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,20 +22,32 @@ class LearnedCapitalsTest {
     private val learner = FinalEditLearner { corrector }.also { it.capitals = { lang -> capitals.takeIf { lang == "en" } } }
 
     /** The user types [typed] word by word (the keyboard commits each as it is) and the message ends as [final]. */
-    private fun send(final: String, typed: String = final) {
-        typed.split(' ').filter { it.isNotEmpty() }.forEach { learner.onCommitted(CommittedWord(it, it, corrected = false, touches = null)) }
-        learner.finish(final)
+    private fun send(final: String, typed: String = final, on: FinalEditLearner = learner) {
+        typed.split(' ').filter { it.isNotEmpty() }.forEach { on.onCommitted(CommittedWord(it, it, corrected = false, touches = null)) }
+        on.finish(final)
     }
 
     private fun row(word: String) = capitals.row(word)
+    private fun entry(word: String) = capitals.entryFor(word, corrector.isOrdinaryWord(word))
 
     @Test
     fun `a name written with a capital in two messages is put in, in one it is only offered`() {
         send("we met Zorbex today")
         assertEquals(1, row("zorbex")!!.capitalUses)
-        assertFalse(capitals.entryFor("zorbex")!!.putIn)
+        assertFalse(entry("zorbex")!!.putIn)
         send("then we saw Zorbex again")
-        assertEquals(LearnedCapitals.Entry("Zorbex", putIn = true), capitals.entryFor("zorbex"))
+        assertEquals(LearnedCapitals.Entry("Zorbex", putIn = true), entry("zorbex"))
+    }
+
+    @Test
+    fun `a name the corrector goes on writing after it became one of the user's words, over five messages`() {
+        corrector.learnedCapitals = capitals
+        for (message in 1..5) {
+            send("we met Zorbex today")
+            val out = corrector.correct("zorbex", previous = "met")
+            if (message >= 2) assertEquals("message $message", "Zorbex", out.autoCorrection)
+        }
+        assertTrue("it was learned as a word meanwhile", corrector.isKnown("zorbex"))
     }
 
     @Test
@@ -85,6 +97,36 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `a capital inside the word that the keyboard put in is no use either`() {
+        repeat(3) {
+            learner.onCommitted(CommittedWord("we", "we", false, null))
+            learner.onCommitted(CommittedWord("met", "met", false, null))
+            learner.onCommitted(CommittedWord("iphone", "iPhone", corrected = true, touches = null))
+            learner.onCommitted(CommittedWord("Mcdonald", "McDonald", corrected = true, touches = null))
+            learner.finish("we met iPhone McDonald")
+        }
+        assertEquals(0, capitals.size)
+    }
+
+    @Test
+    fun `a word picked from the strip is the user's choice, the one Space would have committed is not`() {
+        repeat(2) {
+            learner.onCommitted(CommittedWord("we", "we", false, null))
+            learner.onCommitted(CommittedWord("met", "met", false, null))
+            learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = false, touches = null, picked = true))
+            learner.finish("we met Zorbex")
+        }
+        assertEquals(2, row("zorbex")!!.capitalUses)
+        repeat(3) {
+            learner.onCommitted(CommittedWord("we", "we", false, null))
+            learner.onCommitted(CommittedWord("met", "met", false, null))
+            learner.onCommitted(CommittedWord("quillan", "Quillan", corrected = false, touches = null, picked = true, autoPick = true))
+            learner.finish("we met Quillan")
+        }
+        assertNull(row("quillan"))
+    }
+
+    @Test
     fun `a lower case word fixed to a capital by hand is a use`() {
         send("we met Zorbex", typed = "we met zorbex")
         assertEquals(1, row("zorbex")!!.capitalUses)
@@ -123,29 +165,37 @@ class LearnedCapitalsTest {
     }
 
     @Test
-    fun `a language that takes no part counts nothing`() {
-        val german = FinalEditLearner { corrector }
+    fun `a language that takes no part counts nothing, one that does counts`() {
         val other = LearnedCapitals()
-        german.capitals = { null }
-        repeat(2) {
-            listOf("we", "met", "Zorbex").forEach { german.onCommitted(CommittedWord(it, it, false, null)) }
-            german.finish("we met Zorbex")
-        }
+        val ofAnotherLanguage = FinalEditLearner { corrector }.also { it.capitals = { lang -> other.takeIf { lang == "ru" } } }
+        repeat(2) { send("we met Zorbex", on = ofAnotherLanguage) }
         assertEquals(0, other.size)
+        assertEquals(0, capitals.size)
+        repeat(2) { send("we met Zorbex") }
+        assertEquals(2, row("zorbex")!!.capitalUses)
         assertFalse(LearnedCapitals.takesPart("de"))
         assertFalse(LearnedCapitals.takesPart("he"))
         assertTrue(LearnedCapitals.takesPart("ru"))
     }
 
     @Test
-    fun `a common word needs more capital uses than lower case uses`() {
-        // Used before in lower case six times: two capitals by accident do not make it a name.
-        repeat(6) { corrector.personal!!.learnWord("saw", "quillan") }
-        repeat(2) { send("we saw Quillan") }
-        val common = capitals.entryFor("quillan")!!
-        assertFalse(common.putIn)
-        repeat(5) { send("we saw Quillan") }
-        assertTrue(capitals.entryFor("quillan")!!.putIn)
+    fun `an ordinary word needs five capital uses and nine in ten of its uses, however little it was typed before`() {
+        assertTrue(corrector.isOrdinaryWord("will"))
+        repeat(2) { send("we saw Will there") }
+        assertFalse("two capitals of a common word are no name", entry("will")!!.putIn)
+        repeat(3) { send("we saw Will there") }
+        assertTrue("five of five", entry("will")!!.putIn)
+        send("we saw will there")
+        assertFalse("five of six is under nine in ten", entry("will")!!.putIn)
+        repeat(4) { send("we saw Will there") }
+        assertTrue("nine of ten", entry("will")!!.putIn)
+    }
+
+    @Test
+    fun `an ordinary word written in lower case before is not held against a name, and a name used before is not either`() {
+        repeat(30) { corrector.personal!!.learnWord("saw", "zorbex") } // the user's counts say nothing
+        repeat(2) { send("we saw Zorbex") }
+        assertTrue(entry("zorbex")!!.putIn)
     }
 
     @Test
@@ -169,19 +219,69 @@ class LearnedCapitalsTest {
     @Test
     fun `an undone capital comes back only after three new capital uses`() {
         repeat(2) { send("we met Zorbex") }
-        assertTrue(capitals.entryFor("zorbex")!!.putIn)
+        assertTrue(entry("zorbex")!!.putIn)
         // The keyboard capitalised it, the user undid that.
         learner.onCommitted(CommittedWord("we", "we", false, null))
         learner.onCommitted(CommittedWord("met", "met", false, null))
         learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = true, touches = null))
         learner.onUndone("zorbex")
         learner.finish("we met zorbex")
-        assertFalse(capitals.entryFor("zorbex")!!.putIn)
+        assertFalse(entry("zorbex")!!.putIn)
         assertEquals("the word put back is no use in lower case", 0, row("zorbex")!!.lowerUses)
         repeat(2) { send("we met Zorbex") }
-        assertFalse(capitals.entryFor("zorbex")!!.putIn)
+        assertFalse(entry("zorbex")!!.putIn)
         send("we met Zorbex")
-        assertTrue(capitals.entryFor("zorbex")!!.putIn)
+        assertTrue(entry("zorbex")!!.putIn)
+    }
+
+    @Test
+    fun `an undone capital at the start of a sentence does not block the name`() {
+        repeat(2) { send("we met Zorbex") }
+        learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = true, touches = null, startOfSentence = true))
+        learner.onUndone("zorbex")
+        learner.finish("zorbex")
+        assertEquals(0L, row("zorbex")!!.undoneAt)
+        assertTrue(entry("zorbex")!!.putIn)
+    }
+
+    @Test
+    fun `two fields count one use each`() {
+        send("we met Zorbex")
+        learner.newField()
+        send("we met Zorbex")
+        assertEquals(2, row("zorbex")!!.capitalUses)
+    }
+
+    @Test
+    fun `only the last 600 words of a long message are looked at`() {
+        val filler = List(700) { "word" }
+        send("we met Zorbex " + filler.joinToString(" ") + " and Quillan")
+        assertNull("far out of the window", row("zorbex"))
+        assertEquals(1, row("quillan")!!.capitalUses)
+    }
+
+    @Test
+    fun `a name with a form of its own capitals is kept as the user writes it`() {
+        repeat(2) { send("we met McDonald") }
+        assertEquals("McDonald", row("mcdonald")!!.form)
+        send("we met Mcdonald")
+        assertEquals("McDonald", row("mcdonald")!!.form)
+    }
+
+    // Russian, with a letter that has a second form.
+
+    @Test
+    fun `Russian names count too, with ё`() {
+        val ru = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
+        val store = LearnedCapitals()
+        val russian = FinalEditLearner { ru }.also { it.capitals = { lang -> store.takeIf { lang == "ru" } } }
+        repeat(2) { send("мы видели Алёна вчера", on = russian) }
+        repeat(2) { send("мы видели Зорбек вчера", on = russian) }
+        assertEquals("Алёна", store.row("алёна")!!.form)
+        assertEquals(2, store.row("алёна")!!.capitalUses)
+        assertEquals(LearnedCapitals.Entry("Зорбек", true), store.entryFor("зорбек", ru.isOrdinaryWord("зорбек")))
+        send("мы видели ЗОРБЕК. Зорбек пришёл", on = russian)
+        assertEquals(2, store.row("зорбек")!!.capitalUses)
     }
 
     // The corrector's side.
@@ -190,11 +290,14 @@ class LearnedCapitalsTest {
         typed, suggestions.map { Corrector.Suggestion(it, 1.0, 1.0, Corrector.Kind.CORRECTION) }, auto, typedIsKnown = false, typedScore = 0.0,
     )
 
-    private fun learned(times: Int = 2) = LearnedCapitals().also { c -> repeat(times) { c.noteCapital("zorbex", "Zorbex") } }
+    private fun learned(times: Int = 2, form: String = "Zorbex") =
+        LearnedCapitals().also { c -> repeat(times) { c.noteCapital(form.lowercase(), form) } }
+
+    private val notOrdinary: (String) -> Boolean = { false }
 
     @Test
     fun `a put in name is written with its capital in the middle of a sentence, leading the strip`() {
-        val out = learned().apply(result("zorbex", null, "zorbez"), 3, "met") { false }
+        val out = learned().apply(result("zorbex", null, "zorbez"), 3, "met", notOrdinary)
         assertEquals("Zorbex", out.autoCorrection)
         assertEquals(listOf("Zorbex", "zorbez"), out.suggestions.map { it.text })
         assertTrue(out.capitalized)
@@ -202,7 +305,7 @@ class LearnedCapitalsTest {
 
     @Test
     fun `a correction to the name is written with its capital too`() {
-        val out = learned().apply(result("zorbexx", "zorbex", "zorbex"), 3, "met") { false }
+        val out = learned().apply(result("zorbexx", "zorbex", "zorbex"), 3, "met", notOrdinary)
         assertEquals("Zorbex", out.autoCorrection)
         assertEquals("Zorbex", out.suggestions.first().text)
     }
@@ -212,7 +315,7 @@ class LearnedCapitalsTest {
         val c = learned()
         for (previous in listOf(BigramModel.START, null)) {
             val r = result("zorbex")
-            assertEquals(r, c.apply(r, 3, previous) { false })
+            assertEquals(r, c.apply(r, 3, previous, notOrdinary))
         }
     }
 
@@ -221,14 +324,15 @@ class LearnedCapitalsTest {
         val c = learned()
         for (typed in listOf("ZORBEX", "ZorBex", "Zorbex")) {
             val r = result(typed)
-            assertEquals(r, c.apply(r, 3, "met") { false })
+            assertEquals(r, c.apply(r, 3, "met", notOrdinary))
         }
     }
 
     @Test
-    fun `a name used once, or kept in lower case by the user, is only offered second`() {
-        for ((c, kept) in listOf(learned(1) to false, learned() to true)) {
-            val out = c.apply(result("zorbex", null, "zorbez", "zorbey"), 3, "met") { kept }
+    fun `a name used once, or one whose capital was undone, is only offered second`() {
+        val undone = learned().also { it.noteUndone("zorbex") }
+        for (c in listOf(learned(1), undone)) {
+            val out = c.apply(result("zorbex", null, "zorbez", "zorbey"), 3, "met", notOrdinary)
             assertNull(out.autoCorrection)
             assertEquals(listOf("zorbez", "Zorbex", "zorbey"), out.suggestions.map { it.text })
         }
@@ -236,16 +340,27 @@ class LearnedCapitalsTest {
 
     @Test
     fun `it changes the case only, never the letters`() {
-        val out = learned().apply(result("zorbex", null, "zorbez"), 3, "met") { false }
+        val out = learned().apply(result("zorbex", null, "zorbez"), 3, "met", notOrdinary)
         assertEquals("zorbex", out.autoCorrection!!.lowercase())
         assertEquals(setOf("zorbex", "zorbez"), out.suggestions.map { it.text.lowercase() }.toSet())
     }
 
     @Test
+    fun `the user's form leads the list's, McDonald and Mcdonald`() {
+        val c = learned(form = "Mcdonald")
+        // The list wrote the word as it knows it; the user writes it otherwise.
+        val out = c.apply(result("mcdonald", "McDonald", "McDonald"), 3, "met", notOrdinary)
+        assertEquals("Mcdonald", out.autoCorrection)
+        assertEquals("Mcdonald", out.suggestions.first().text)
+        // What the user typed with capitals of their own is left alone.
+        val typedSo = result("McDonald")
+        assertEquals(typedSo, c.apply(typedSo, 3, "met", notOrdinary))
+    }
+
+    @Test
     fun `the corrector uses it after a word, only with personal data and capitalize names on`() {
         corrector.learnedCapitals = learned()
-        val on = corrector.correct("zorbex", previous = "met")
-        assertEquals("Zorbex", on.autoCorrection)
+        assertEquals("Zorbex", corrector.correct("zorbex", previous = "met").autoCorrection)
         corrector.usePersonal = false
         assertNotEquals("Zorbex", corrector.correct("zorbex", previous = "met").autoCorrection)
         corrector.usePersonal = true
@@ -253,8 +368,20 @@ class LearnedCapitalsTest {
         assertNotEquals("Zorbex", corrector.correct("zorbex", previous = "met").autoCorrection)
         corrector.capitalizeNames = true
         assertNotEquals("Zorbex", corrector.correct("zorbex", previous = BigramModel.START).autoCorrection)
-        assertNotNull(corrector.learnedCapitals)
     }
 
-    private fun assertNotEquals(a: Any?, b: Any?) = org.junit.Assert.assertNotEquals(a, b)
+    // What the keyboard put in.
+
+    @Test
+    fun `what counts as a capital the keyboard put in`() {
+        fun word(typed: String, committed: String, picked: Boolean = false, autoPick: Boolean = false) =
+            CommittedWord(typed, committed, corrected = !picked, touches = null, picked = picked, autoPick = autoPick)
+        assertTrue(CapitalUses.keyboardCapital(word("anna", "Anna")))
+        assertTrue(CapitalUses.keyboardCapital(word("iphone", "iPhone")))
+        assertTrue(CapitalUses.keyboardCapital(word("Mcdonald", "McDonald")))
+        assertFalse(CapitalUses.keyboardCapital(word("iPhone", "iPhone")))
+        assertFalse(CapitalUses.keyboardCapital(word("Anna", "Anna")))
+        assertFalse(CapitalUses.keyboardCapital(word("anna", "Anna", picked = true)))
+        assertTrue(CapitalUses.keyboardCapital(word("anna", "Anna", picked = true, autoPick = true)))
+    }
 }

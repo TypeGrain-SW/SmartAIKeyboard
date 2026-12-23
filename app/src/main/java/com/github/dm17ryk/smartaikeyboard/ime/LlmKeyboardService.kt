@@ -3129,7 +3129,7 @@ class LlmKeyboardService : InputMethodService() {
         val id = session.takeWordId()
         // "skipped": why the pick is learned as no fix, a name (a completion, #488).
         logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id, "skipped" to FinalEditLearner.pickSkipped(typed, item.text)))
-        session.pick(item.text, learned, id)
+        session.pick(item.text, learned, id, automatic = item.highlighted)
     }
 
     // ------------------------------------------------------------------ emoji panel
