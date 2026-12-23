@@ -47,7 +47,8 @@ measured on 1013 images that Windows and CI's Linux draw every picture pixel for
 two full records on one machine are byte-identical. The old tolerance (0.2% of the pixels, a distance
 and a one-pixel shift) let real changes through: a key that turned from a pill into a circle, a comma
 key without its microphone mark (a box of 11x15 pixels). A failing check prints a line with the count
-and the box on the console of the Gradle run, with the test, which holds the picture's path:
+and the box on the console of the Gradle run, behind the name of the test; the picture's path is the
+bracketed parameter of that name (`[settings/ai/phone_dark]`):
 
 ```
 ...SettingsScreenshotTest.settings[settings/ai/phone_dark]: SCREENSHOT DIFF: 36 px differ in a 6x6 box at the bottom right (x 500..505, y 1000..1005 of 616x1336)
