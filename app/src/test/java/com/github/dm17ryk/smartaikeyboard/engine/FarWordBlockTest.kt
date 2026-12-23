@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -15,6 +16,7 @@ import org.junit.Test
 class FarWordBlockTest {
 
     private val ru = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+    private val he = TestData.corrector("he", Corrector.Config(maxResults = 8))
 
     private fun s(text: String, score: Double, cost: Double) = Corrector.Suggestion(text, score, cost, Corrector.Kind.CORRECTION)
 
@@ -89,20 +91,66 @@ class FarWordBlockTest {
     }
 
     @Test
-    fun `with touches on the keys the near word goes in, the two near words stay a close call`() {
-        // "печеой": к typed as е, the touch towards the left neighbour (к lies left of е).
-        val edge = Touch(-0.45f, 0f)
+    fun `typed with the touches of a phone, a near word goes in past a costly top word`() {
+        // Words from a random touch scatter (the review of #754): the rule off, the top word ("сияют",
+        // "להיות") costs 3.3 and ends it as too far; the near word leads the typed word by 6 and more.
+        val off = TestData.corrector("ru", Corrector.Config(maxResults = 8, nearBehindCost = -1.0))
+        val shone = listOf(Touch(-0.11f, 0.07f), Touch(-0.10f, -0.31f), Touch(-0.11f, 0.01f), Touch(0.46f, -0.03f), Touch(0.42f, -0.25f))
+        assertEquals("сияли", ru.correct("сиялм", "звезды", shone).autoCorrection)
+        assertNull(off.correct("сиялм", "звезды", shone).autoCorrection)
+
+        val offHe = TestData.corrector("he", Corrector.Config(maxResults = 8, nearBehindCost = -1.0))
+        val omelettes = listOf(
+            Touch(-0.09f, -0.31f), Touch(-0.29f, 0.02f), Touch(0.21f, 0.25f), Touch(0.37f, 0.11f), Touch(0.32f, 0.23f), Touch(-0.20f, -0.54f),
+        )
+        assertEquals("חביתות", he.correct("חהיתות", "להכין", omelettes).autoCorrection)
+        assertNull(offHe.correct("חהיתות", "להכין", omelettes).autoCorrection)
+    }
+
+    @Test
+    fun `two near readings behind a costly top word stay a close call with touches`() {
+        // The two near words (печки and печет) cost 0.9 and 1.0 with the touch in the middle of
+        // the key: a close call, kept as typed for the margin, where it ended as "too far" before.
         val middle = Touch(0f, 0f)
-        for (previous in listOf(null, "с", "топил", "это")) {
-            for (touch in listOf(edge, middle)) {
-                val r = ru.correct("печеой", previous, listOf(null, null, null, touch, null, null))
-                assertEquals(r.toString(), "печкой", r.autoCorrection)
-            }
-            // "печкт": и typed as т. At the edge of the key it is clear; in the middle "печет" (one
-            // near slip as well) makes a close call, as it should.
-            val clear = ru.correct("печкт", previous, listOf(null, null, null, null, edge))
-            assertEquals(clear.toString(), "печки", clear.autoCorrection)
-        }
+        val r = ru.correct("печкт", "топил", listOf(null, null, null, null, middle))
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(r.toString(), "margin", r.kept?.tag)
+    }
+
+    // #497: the retry of #724 must not take a word the keys allow before the spelling slip does.
+    private fun strong(lang: String) =
+        TestData.corrector(lang, Corrector.Config(maxResults = 8)).also { it.strength = AutocorrectStrength.STRONG.boldness }
+
+    @Test
+    fun `a spelling slip beats the retry - a red apple`() {
+        val r = ru.correct("краснои", "яблоко")
+        assertEquals(r.toString(), "красное", r.autoCorrection)
+    }
+
+    @Test
+    fun `a spelling slip beats the retry - oxygen`() {
+        val r = ru.correct("кислородо", "атома")
+        assertEquals(r.toString(), "кислорода", r.autoCorrection)
+    }
+
+    @Test
+    fun `a spelling slip beats the retry - news, strong`() {
+        val r = strong("ru").correct("новосте", "плохие")
+        assertEquals(r.toString(), "новости", r.autoCorrection)
+    }
+
+    @Test
+    fun `a spelling slip beats the retry - customer, strong`() {
+        val r = strong("en").correct("customar", "tough")
+        assertEquals(r.toString(), "customer", r.autoCorrection)
+    }
+
+    @Test
+    fun `a word of middling cost that the retry leaves in the pool does not go in`() {
+        // реки costs 3.1 (too much); печать costs 2.8 and is neither near nor far enough to be put in
+        // on the strength of "печки" (0.11) opening the gate: it stays a rival, the typed word stays.
+        val list = listOf(s("реки", -16.78, 3.1), s("печать", -18.41, 2.8), s("печки", -19.21, 0.11), s("печет", -19.41, 0.5))
+        assertEquals(null to "cost", ru.pickForTest("печкт", list, MAX_COST_5, -26.9))
     }
 
     private companion object {
