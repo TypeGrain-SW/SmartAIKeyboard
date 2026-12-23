@@ -314,6 +314,18 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         idle()
     }
 
+    /** The Fix & style panel (#133) with [answer] and [status] shown as after a run, so Report is there (#676). */
+    fun openStyleAnswer(answer: String, status: String) {
+        setEditorInfo()
+        call("openStyle")
+        val panel = (field("stylePanel") as StylePanelController).view
+        panel.showAnswer(answer)
+        panel.showStatus(status)
+        panel.setActions(running = false, actionLabel = "Rewrite", canApply = true, canUndo = true)
+        panel.setReportable(true)
+        idle()
+    }
+
     /** The field's EditorInfo, which the system sets before onStartInput; the harness calls that itself. */
     private fun setEditorInfo() {
         val info = android.inputmethodservice.InputMethodService::class.java

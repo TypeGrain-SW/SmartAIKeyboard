@@ -59,6 +59,15 @@ jobs:
           echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
           if [[ -n "${BASH_REMATCH[4]}" ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; fi
 
+      # Without the relay a build has no feedback form: a bad AI result could not be reported inside the app,
+      # which Google Play asks for (#676). The address is in the repository, so there is no secret to set. It is
+      # checked before anything is built, never printed, and looked for in what was built (Play bundle, below).
+      - name: Crash relay address
+        run: |
+          if ! grep -qE '^https://[^[:space:]"\\]+/v1/crash[[:space:]]*$' tools/crash-relay-url.txt; then
+            echo "::error::tools/crash-relay-url.txt is missing or holds no https address ending in /v1/crash"; exit 1
+          fi
+
       # Our own app signing key (#454), the one Play App Signing has too: the release APK and the Play
       # bundle are signed with it, so either installs as an update of the other. The secret
       # SIGNING_KEYSTORE_FILE holds the keystore in base64 (tools/make_signing_key.ps1 sets all four).
@@ -176,6 +185,9 @@ jobs:
             -PversionCode="$VERSION_CODE" \
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play.apk
+          python3 tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
+          python3 tools/check_play_build.py --relay app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/play/app-play.apk app/build/outputs/bundle/play/app-play.aab
 
       - name: Upload Play bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

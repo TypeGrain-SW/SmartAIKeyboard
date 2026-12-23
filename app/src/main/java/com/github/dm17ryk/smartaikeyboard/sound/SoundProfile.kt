@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
 import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.random.Random
 
@@ -85,6 +86,13 @@ enum class SoundProfile(
 
     companion object {
         val DEFAULT = NONE
+
+        /**
+         * The profiles this build lists and plays: all of them, but the [adult] ones in a build that leaves
+         * them out ([Distribution.ADULT_SOUND_PACKS], #695: the Google Play build, whose recordings are not
+         * in its assets). A stored choice of one that is not offered follows the skin ([SoundChoice]).
+         */
+        val offered: List<SoundProfile> = entries.filter { !it.adult || Distribution.ADULT_SOUND_PACKS }
 
         /** Unknown or missing values fall back to [DEFAULT]. */
         fun byName(name: String?): SoundProfile = entries.firstOrNull { it.name == name } ?: DEFAULT

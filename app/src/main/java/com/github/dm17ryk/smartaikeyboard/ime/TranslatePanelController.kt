@@ -7,7 +7,10 @@ import android.view.View
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
+import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Pick
+import com.github.dm17ryk.smartaikeyboard.translate.AiTranslator
 import com.github.dm17ryk.smartaikeyboard.translate.EncoderTranslator
 import com.github.dm17ryk.smartaikeyboard.translate.FigletFonts
 import com.github.dm17ryk.smartaikeyboard.translate.FunTargets
@@ -41,7 +44,11 @@ import java.util.Locale
  * Copy puts the answer on the clipboard; Use puts it in place of the text it came from, and nothing else.
  * Language packs are downloaded from Google only when the user taps Download.
  */
-class TranslatePanelController(private val context: Context, private val host: Host) {
+class TranslatePanelController(
+    private val context: Context,
+    private val host: Host,
+    private val llm: AiTranslator = LlmTranslator(context),
+) {
 
     /** What the panel needs from the keyboard service. */
     interface Host {
@@ -61,6 +68,8 @@ class TranslatePanelController(private val context: Context, private val host: H
         fun stopTyping()
         /** False in incognito (#36): the language pairs used are not added to the recent ones. */
         val remembers: Boolean
+        /** Opens the report of a bad AI result (#676). */
+        fun report(result: AiResult)
     }
 
     /** What the row under the answer does: download packs, or open the AI settings. */
@@ -68,7 +77,6 @@ class TranslatePanelController(private val context: Context, private val host: H
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val mlkit = MlKitTranslator()
-    private val llm = LlmTranslator(context)
     /** Runes, Morse, Braille, leet and upside-down text (#150): plain tables, never the AI model. */
     private val encoders = EncoderTranslator(context.getString(R.string.translate_encoder_note))
 
@@ -93,6 +101,8 @@ class TranslatePanelController(private val context: Context, private val host: H
     /** What Detect found in the text; null before, or when it was not sure. */
     private var detected: String? = null
     private var answer = ""
+    /** The run that made the answer, for a report of it (#676). Null unless the AI model did. */
+    private var answerRun: AiRun? = null
     /** The answer last put in at the cursor (a typed text), so a second Use does not add it twice. */
     private var insertedAnswer: String? = null
     /** The answer is being written (Stop shows; Copy and Use wait). */
@@ -133,6 +143,7 @@ class TranslatePanelController(private val context: Context, private val host: H
         v.onStop = { stop("Stopped") }
         v.onDownload = { if (rowAction == RowAction.PACKS) download() else host.openAiSettings() }
         v.onWifiOnly = { toggleWifiOnly() }
+        v.onReport = { report() }
         v.onMenuPick = { i -> pick(i) }
         v.onMenuClose = { v.hideMenu() }
         v.onMenuSearch = { startSearch() }
@@ -279,6 +290,7 @@ class TranslatePanelController(private val context: Context, private val host: H
         val forFun = FunTargets.isFan(pair.to)
         // Incognito when the request began counts too: switching it off mid-run keeps the request private.
         val mayRemember = host.remembers
+        answerRun = if (translator === llm) AiRun("${Tool.TRANSLATE.label} (in ${englishName(pair.to)})", mayRemember) else null
         running = true
         active = translator
         view.showAnswer("", hint = false)
@@ -299,6 +311,7 @@ class TranslatePanelController(private val context: Context, private val host: H
                 if (run != generation) return
                 running = false
                 busy = false
+                answerRun?.check(host.remembers)
                 this@TranslatePanelController.answer = answer
                 view.showAnswer(answer)
                 view.showStatus(if (forFun) "${context.getString(R.string.fun_note)} · $note" else note)
@@ -666,6 +679,13 @@ class TranslatePanelController(private val context: Context, private val host: H
             if (engine == Engine.FAST) "Fast: Google's language packs. Tap for the AI model" else "The on-device AI model. Tap for Fast",
         )
         view.setActions(running, canCopy = answer.isNotBlank(), canUse = answer.isNotBlank() && source != null)
+        view.setReportable(answerRun != null && answer.isNotBlank() && !running)
+    }
+
+    /** Report this result (#676): the AI model's translation on screen, its text only where it may be offered. */
+    private fun report() {
+        if (running || answer.isBlank()) return
+        answerRun?.let { host.report(it.result(answer, host.remembers)) }
     }
 
     private fun fromLabel(): String {

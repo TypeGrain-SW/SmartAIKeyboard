@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
@@ -134,6 +135,8 @@ data class CursorWord(
             val text = before.toString() + after
             val cursor = before.length
             val range = rangeAt(text, cursor) ?: return null
+            // A word of an address ("zorbex" of "anna@zorbex.qrnt") is never offered for, nor logged (#662).
+            if (AddressToken.around(text, cursor, cursor)) return null
             val start = range.first
             val end = range.last + 1
             if ((start == 0 && !beforeWhole) || (end == text.length && !afterWhole)) return null // may be cut off

@@ -122,6 +122,29 @@ object DebugLog {
     @Volatile var commonWords: DumpScrubber.CommonWords = DumpScrubber.CommonWords.NONE
     /** True in fields whose text must never be recorded. */
     @Volatile var paused: Boolean = false
+        set(value) {
+            // An address typed while the log was paused or resumed must not go on in the next field ([LogMask.reset]).
+            if (field != value) resetMask()
+            field = value
+        }
+
+    /** A new field starts: what was going on in the last one ends in the log's masking, on the writer thread. */
+    fun fieldStarted() {
+        resetMask()
+    }
+
+    /** The writer's mask on its thread, in order after the events logged so far. */
+    private fun resetMask() {
+        writer.execute { mask.reset() }
+    }
+
+    /**
+     * Whether the text of an event is part of an address ([AddressToken.around]), read from the keyboard's own copy of the
+     * field, never from the editor: set by the keyboard. It is asked for every event that holds typed text, on the thread that
+     * logs it, and only in Debug mode. While the keyboard's copy of the field is not known the answer is yes if the field held
+     * an address before and no if it never did; the key state of [LogMask] is the second line.
+     */
+    @Volatile var addressProbe: (() -> Boolean)? = null
     /**
      * The user's Never suggest words (#45), set by the keyboard: never written to a log. Every text in
      * an event has them as stars ([BlockedWords.mask]), at every level, also in the events kept for a
@@ -235,13 +258,21 @@ object DebugLog {
     private fun write(type: String, fields: List<Pair<String, Any?>>) {
         val at = level ?: return
         val line = line(type, fields)
+        // The last events go into a crash report ([recentEvents]), which masks them when it reads them.
         if (debugMode) recent.add(line)
         writer.execute { append(line, at) }
     }
 
-    /** [line] as it is kept at [at]: whole in Debug mode, through [DumpScrubber] below it; null: not kept. */
-    private fun scrubbed(line: String, at: LogLevel): String? = when (at) {
-        LogLevel.FULL -> line
+    /** Takes e-mail addresses, phone numbers and card-like digits out of Debug mode's lines (#662); touched only on the writer thread. */
+    private val mask = LogMask()
+
+    /**
+     * [line] as it is kept at [at]: in Debug mode whole, but for the addresses and numbers [LogMask] takes
+     * out (also in the file that [RelayLogs] and [LogShare] send, since they only send what is written);
+     * through [DumpScrubber] below it; null: not kept. On the writer thread. Internal for its test.
+     */
+    internal fun scrubbed(line: String, at: LogLevel): String? = when (at) {
+        LogLevel.FULL -> mask.maskLine(line)
         LogLevel.ANON -> DumpScrubber.event(line)
         LogLevel.WORDS -> DumpScrubber.event(line, DumpScrubber.Mode.WORDS, commonWords)
     }
@@ -249,8 +280,29 @@ object DebugLog {
     /** The last events logged in this process, oldest first, as their JSON lines; for a crash report (#241). */
     private val recent = RecentLines(RECENT_EVENTS)
 
-    /** The last events logged, oldest first; empty while Debug mode is off. Kept in memory only. */
-    fun recentEvents(): List<String> = if (debugMode) recent.snapshot() else emptyList()
+    /**
+     * The last events logged, oldest first, masked ([LogMask]) as they are read, not as they are logged, so the typing thread
+     * does not pay for it; empty while Debug mode is off. Kept in memory only. Every event of typed text carries its own flag
+     * ([LogMask.AD_FIELD]), so a list that begins in the middle of an address is masked as well. When masking fails, the
+     * result is one line that says so ([MASK_FAILED_EVENT]), never the unmasked events and never an exception.
+     */
+    fun recentEvents(): List<String> {
+        if (!debugMode) return emptyList()
+        val lines = recent.snapshot()
+        return try {
+            val mask = recentMasker()
+            lines.map { mask(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot mask the recent events", e)
+            listOf(JSONObject().put("t", System.currentTimeMillis()).put("e", MASK_FAILED_EVENT).toString())
+        }
+    }
+
+    /** Makes the masking function [recentEvents] runs its lines through, one per read; replaced by a test only. */
+    internal var recentMasker: () -> (String) -> String = { LogMask().let { m -> { line: String -> m.maskLine(line) } } }
+
+    /** The only line of [recentEvents] when its events could not be masked: an empty list then is told from a quiet keyboard. */
+    const val MASK_FAILED_EVENT = "recent_masking_failed"
 
     /**
      * One event as its JSON line, the [hidden] words in it as stars (#45), in every event and every text
@@ -267,15 +319,46 @@ object DebugLog {
         val starred = !words.isEmpty && fields.any { (k, v) -> k in WORD_FIELDS && tells(v, words) }
         put("t", System.currentTimeMillis())
         put("e", type)
+        if (flagsAddress(type, fields)) put(LogMask.AD_FIELD, true)
         fields.forEach { (k, v) -> put(k, if (starred && k in WORD_FIELDS) stars(v, words, candidates = k == CANDIDATES) else toJson(v, words)) }
     }.toString()
+
+    /**
+     * Whether the event [type] is flagged when the text it holds is part of an address: the Debug mode's full level only, not
+     * the start of a file, and only an event that holds text typed or read in the field ([holdsText]): one of counts, flags and the
+     * app's own names carries no flag, and costs no look at the field.
+     */
+    private fun flagsAddress(type: String, fields: List<Pair<String, Any?>>): Boolean {
+        val probe = addressProbe ?: return false
+        if (!debugMode || level != LogLevel.FULL || type == "log_start" || !holdsText(fields)) return false
+        return try {
+            probe()
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** Whether a field of [fields] other than the app's own names ([LogMask.APP_FIELDS]) holds a text, in a list or a map too. */
+    internal fun holdsText(fields: List<Pair<String, Any?>>): Boolean = fields.any { (k, v) -> k !in LogMask.APP_FIELDS && hasText(v) }
+
+    private fun hasText(v: Any?): Boolean = when (v) {
+        null -> false
+        is CharSequence -> v.isNotEmpty()
+        is Map<*, *> -> v.entries.any { hasText(it.key) || hasText(it.value) }
+        is Iterable<*> -> v.any { hasText(it) }
+        is Array<*> -> v.any { hasText(it) }
+        else -> false
+    }
+
+    /** The fields of an event that hold the word before the typed one or a word next to it: the last part of an address may be there. */
+    internal val CONTEXT_FIELDS = setOf("context", "next")
 
     /**
      * The fields of the typing events that hold the word being typed, or a word offered, put in or
      * picked for it (AutocorrectSession, FinalEditLearner, the suggestion strip): never "context" or
      * "text", the words around it, which [BlockedWords.mask] looks at on their own.
      */
-    private val WORD_FIELDS = setOf(
+    internal val WORD_FIELDS = setOf(
         "typed", "word", "picked", "committed", "candidates", "shown", "auto", "phrase", "unmixed", "restored",
         "learnsIfKept", "learned", "corrected", "final", "merged", "parts", "joined", "split",
     )

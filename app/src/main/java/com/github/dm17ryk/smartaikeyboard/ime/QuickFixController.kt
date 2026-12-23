@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
+import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
 import com.github.dm17ryk.smartaikeyboard.ime.QuickFix.Action
 import com.github.dm17ryk.smartaikeyboard.ime.QuickFix.Outcome
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Edit
@@ -41,9 +43,14 @@ class QuickFixController(
         fun showNotice(text: String?, description: String?)
         /** [tool] runs now (its button is highlighted), or none runs (any more): the tap is over. */
         fun runningChanged(tool: Tool?)
+        /** False in incognito and in a private field: a report of the fix (#676) then never offers its text. */
+        val remembers: Boolean
     }
 
     private class Applied(val edit: Edit, val original: String)
+
+    /** The last fix put in the field: the [run] and the [text] it wrote. */
+    private class Fixed(val run: AiRun, val text: String)
 
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -56,6 +63,8 @@ class QuickFixController(
     private var answer = ""
     /** The last fix put in the field, while its Undo notice is shown. */
     private var applied: Applied? = null
+    /** The last fix, for a report of it (#676): it outlives its notice, until the next tap or field. */
+    private var lastFix: Fixed? = null
     /** What a tap on the notice shown now does; null when none is shown. */
     private var noticeAction: Action? = null
 
@@ -68,6 +77,7 @@ class QuickFixController(
         // The other one-tap tool runs: it gives way to this one.
         if (running != null) stopQuietly(notify = false)
         applied = null
+        lastFix = null
         host.finishWord()
         when (val plan = QuickFix.plan(tool, readField(), language, runner.modelReady)) {
             is QuickFix.Plan.Stop -> end(tool, language, plan.outcome)
@@ -99,7 +109,23 @@ class QuickFixController(
     fun fieldChanged() {
         if (running != null) stopQuietly()
         applied = null
+        lastFix = null
         clearNotice()
+    }
+
+    /** The toolbar's Undo or Redo changed the field: the last fix may be gone, so it is no longer offered for a report. */
+    fun historyMoved() {
+        lastFix = null
+    }
+
+    /**
+     * The last fix as a result to report (#676), while the field still holds what it wrote. Null when
+     * [fieldText] does not, or when the field could not be read ([fieldText] null).
+     */
+    fun reportable(fieldText: String?): AiResult? {
+        val fix = lastFix ?: return null
+        if (fieldText == null || fix.text !in fieldText) return null
+        return fix.run.result(fix.text, host.remembers)
     }
 
     fun destroy() {
@@ -109,6 +135,7 @@ class QuickFixController(
 
     private fun start(req: QuickFix.Request) {
         answer = ""
+        val run = AiRun(req.tool.label, host.remembers)
         // Running before the start: when the model process cannot be reached, the runner ends the run
         // (onError) before start returns, and nothing after it may mark the tool running again.
         request = req
@@ -120,7 +147,7 @@ class QuickFixController(
                 answer += text
             }
 
-            override fun onDone(stats: NativeLlm.Stats?, slowed: Boolean, cutOff: Boolean) = apply(req, cutOff)
+            override fun onDone(stats: NativeLlm.Stats?, slowed: Boolean, cutOff: Boolean) = apply(req, run, cutOff)
 
             override fun onError(message: String) = end(req.tool, req.language, Outcome.ERROR, message)
 
@@ -133,7 +160,7 @@ class QuickFixController(
      * The answer came: it replaces the text it was made from, if the field still holds that text and
      * the answer is whole (not [cutOff] at its length limit).
      */
-    private fun apply(req: QuickFix.Request, cutOff: Boolean) {
+    private fun apply(req: QuickFix.Request, run: AiRun, cutOff: Boolean) {
         val clean = runner.model.format.clean(answer)
         val outcome = when (val result = QuickFix.result(req.scope, clean, host.multiLine, cutOff)) {
             QuickFix.Result.CutOff -> Outcome.CUT_OFF
@@ -150,6 +177,8 @@ class QuickFixController(
                     host.finishWord()
                     RewriteEdit.write(ic, result.edit)
                     applied = Applied(result.edit, result.original)
+                    run.check(host.remembers)
+                    lastFix = Fixed(run, result.edit.replacement)
                     Outcome.FIXED
                 }
             }
@@ -178,6 +207,7 @@ class QuickFixController(
     private fun undo() {
         val last = applied ?: return
         applied = null
+        lastFix = null
         val field = readField(RewriteEdit.windowFor(last.edit.replacement.length))
         val ic = host.inputConnection
         val outcome = if (field == null || ic == null || !RewriteEdit.canUndo(field, last.edit)) {
