@@ -96,6 +96,8 @@ class AbbreviationsTest {
         assertEquals("ארה״ב", he.correct("ארהב").autoCorrection)
         assertEquals("מנכ״ל", he.correct("מנכל").autoCorrection)
         assertEquals("בע״מ", he.correct("בעמ").autoCorrection)
+        // A town's short form (#748).
+        assertEquals("ראשל״צ", he.correct("ראשלצ").autoCorrection)
     }
 
     @Test

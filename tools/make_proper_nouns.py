@@ -175,6 +175,26 @@ and SNAPSHOT.txt); it is read as data only.
     the first names are. #731 takes the other places.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
+
+Hebrew places and names (#748): python tools/make_proper_nouns.py he app/src/main/assets/dict/he.txt
+tools/wikidata_names. Hebrew has no capitals, so a place is just a word of the dictionary: there is no
+names list, and Tatoeba's counts cannot tell a town from a word. The words are the Hebrew labels of the
+places of the snapshot (places.tsv), split at spaces, hyphens and the maqaf, and the hand lists:
+  - every word of a town of Israel of ISRAEL_SURE_POP people or more, and the towns of HE_HAND_PLACES,
+    are sure: changing the town somebody lives in, typed right, is the worse fault;
+  - a country, a town of Israel with SETTLEMENT_MIN_LINKS sitelinks or more, and another place with
+    WELL_KNOWN_LINKS or more are taken unless one slip from one of the SLIP_RANK most frequent words
+    (one_slip, with the Hebrew rows of KEY_ROWS);
+  - never a district or a council (HE_NOT_A_PLACE), a word of fewer than HE_MIN_LENGTH letters, a word with
+    a geresh (the dictionary has none, #761), nor one known already: a word of the dictionary, or one of
+    the language's attached prefixes and a word of HE_MIN_STEM letters or more ("השרון"). Only the base
+    form is added: the keyboard reads the prefixes ("בחולון");
+  - the names of HE_HAND_NAMES are sure, those of HE_NAMES taken unless one slip from a frequent word;
+    HE_DENY leaves out words a measurement showed to cost too many fixes.
+The words are added after the HE_MARKER line at the end of dict/he.txt with WIKIDATA_COUNT; the pairs of
+the words of Israel's towns of several words ("פתח תקווה") that he.bigrams.txt lacks after its
+HE_PAIRS_MARKER line with HE_PAIR_COUNT, for the next word. Every word looked at is written to
+OUT_DIR/places_he.txt with what became of it.
 """
 import bz2
 import math
@@ -492,7 +512,13 @@ WIKIDATA_DENY = {
 # words ("cherry" 4,379th, "academic" 8,472nd): it is far more often a typo of that word (one_slip).
 SLIP_RANK = 10000
 # The keyboard's letter rows: a brand one near key from a frequent word is a typo of it (one_slip).
-KEY_ROWS = {'en': ('qwertyuiop', 'asdfghjkl', 'zxcvbnm'), 'ru': ('йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю')}
+KEY_ROWS = {'en': ('qwertyuiop', 'asdfghjkl', 'zxcvbnm'), 'ru': ('йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю'),
+            'he': ('קראטוןםפ', 'שדגכעיחלך', 'זסבהנמצתץ')}
+# Rows right under the row above, not half a key right of it (layout_he_hebrew.xml: the first two letter
+# rows have ten keys of one width each), and letters that count as one key (a Hebrew final letter and its
+# usual form, as Corrector.areNeighbourKeys has them).
+ALIGNED_ROWS = {'he': (1,)}
+SAME_KEY = {'he': {'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ'}}
 
 # First names and the hand list of sure names (#725): see the docstring.
 # The people of the snapshot's countries (given_names_ru.tsv) a first name needs.
@@ -1004,16 +1030,22 @@ def english_key(name):
 
 
 def near_keys(lang):
-    """{letter: the letters on the keys next to it} of the language's KEY_ROWS (each row sits half a key right of the one above)."""
+    """
+    {letter: the letters on the keys next to it} of the language's KEY_ROWS: each row sits half a key
+    right of the one above, or right under it (ALIGNED_ROWS); the letters of one key (SAME_KEY) too.
+    """
     rows, near = KEY_ROWS.get(lang, ()), defaultdict(set)
     for r, row in enumerate(rows):
         for i, ch in enumerate(row):
             near[ch].update(row[j] for j in (i - 1, i + 1) if 0 <= j < len(row))
             if r:
-                for j in (i, i + 1):
-                    if j < len(rows[r - 1]):
+                for j in ((i - 1, i, i + 1) if r in ALIGNED_ROWS.get(lang, ()) else (i, i + 1)):
+                    if 0 <= j < len(rows[r - 1]):
                         near[ch].add(rows[r - 1][j])
                         near[rows[r - 1][j]].add(ch)
+    for a, b in SAME_KEY.get(lang, {}).items():
+        near[a].add(b)
+        near[b].add(a)
     return near
 
 
@@ -2133,6 +2165,171 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
     print('%s: %d names (%d from the second source), %d offered only' % (lang, len(entries) - offered, from_lexicon, offered))
 
 
+# Hebrew (#748): see the docstring.
+HE_MARKER = ('#generated places and names (Wikidata, CC0; the hand lists), added by tools/make_proper_nouns.py (#748), '
+             'not counted in the corpus')
+HE_MARKER_START = '#generated places and names'
+HE_PAIRS_MARKER = ('#generated pairs of the words of the names of Israel\'s towns (Wikidata, CC0), added by '
+                   'tools/make_proper_nouns.py (#748), not counted in the corpus')
+HE_PAIRS_MARKER_START = '#generated pairs'
+# The count of a pair added: below every corpus pair (they are kept from two uses on), so it never ties with
+# one for a place on the strip ("כפר גדול", "פתח קופסת" and "נס מכאן" have 2; #748 review).
+HE_PAIR_COUNT = 1
+HE_LETTERS = re.compile(r'^[א-ת]+$')
+# How a label splits into words: spaces, hyphens and the maqaf ("מודיעין־מכבים־רעות").
+HE_WORD_SPLIT = re.compile(r'[ \-־]+')
+# Labels of the snapshot that are no place to type: districts, subdistricts, councils, a church province, a region.
+HE_NOT_A_PLACE = re.compile(r'^(נפת|מחוז|מועצה|הארכיאפרכיה|גוש) ')
+# A word this long or longer is taken; a shorter one is a slip of too many words.
+HE_MIN_LENGTH = 3
+# The stem an attached prefix leaves for a word to be known already (AttachedPrefixes.MIN_STEM).
+HE_MIN_STEM = 3
+# Towns checked by hand, from the issue: sure, whatever the slip rule says.
+HE_HAND_PLACES = ['לוד', 'ערד', 'צפת', 'עכו', 'רהט']
+# Names checked by hand, from the issue: sure.
+HE_HAND_NAMES = ['אורית', 'רונית', 'אפרת', 'דהן', 'אגבריה', 'סעדה']
+# Common names of the issue's check list the dictionary lacks: taken unless one slip from a frequent word.
+HE_NAMES = ['ראניה', 'דסטה', 'טדסה', 'ברהנו', 'מלקמו', 'אדיסו', 'וורקו']
+# Words checked by measurement that are left out, with the reason (#748 review).
+HE_DENY = {}
+
+
+def he_group(row):
+    """The group of a place: Israel's towns by size, the countries, the others."""
+    kinds = row[1].split(',')
+    if 'in:Q801' in kinds and 'Q6256' not in kinds:
+        return 'israel' if int(row[2]) >= ISRAEL_SURE_POP else 'israel-small'
+    return 'country' if 'Q6256' in kinds or 'Q3624078' in kinds else 'world'
+
+
+def he_words(label, en):
+    """
+    The words of a Hebrew [label]; when its English name [en] has "and", the last word that starts with
+    "ו" (and) without it: "בוסניה והרצגובינה", "סנט וינסנט והגרנדינים".
+    """
+    words = HE_WORD_SPLIT.split(label)
+    if ' and ' in en:
+        last = max((i for i, w in enumerate(words) if i and w.startswith('ו')), default=None)
+        if last is not None:
+            words[last] = words[last][1:]
+    return words
+
+
+def he_prefixes(dictionary):
+    """The attached prefixes of the Hebrew language pack (wordPrefixes of langpacks/he/manifest.json)."""
+    import json
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(dictionary))), 'langpacks', 'he', 'manifest.json')
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)['rules']['wordPrefixes']
+
+
+def read_block_free(path, start):
+    """The lines of [path] before its first line starting with [start] (the block this script writes), blank ends dropped."""
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    cut = next((i for i, l in enumerate(lines) if l.startswith(start)), None)
+    if cut is not None:
+        lines = lines[:cut]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
+
+
+def write_block(path, start, marker, rows):
+    """[path] with [rows] after the [marker] line at its end (the block of an earlier run replaced)."""
+    lines = read_block_free(path, start)
+    if rows:
+        lines += [marker] + rows
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+
+
+def hebrew(dictionary, folder):
+    """
+    The Hebrew places and names (#748): see the docstring. Writes the block of dict/he.txt, the block of
+    he.bigrams.txt and OUT_DIR/places_he.txt.
+    """
+    check_snapshot(folder)
+    rank = {}
+    for line in read_block_free(dictionary, HE_MARKER_START):
+        if line and not line.startswith('#'):
+            rank.setdefault(line.split('\t', 1)[0].strip(), len(rank))
+    prefixes = he_prefixes(dictionary)
+    common = {w for w, r in rank.items() if r < SLIP_RANK}
+    near = near_keys('he')
+
+    def known(word, added=()):
+        return word in rank or word in added or any(
+            word.startswith(p) and len(word) - len(p) >= HE_MIN_STEM and (word[len(p):] in rank or word[len(p):] in added)
+            for p in prefixes)
+
+    table, taken, seen = [], {}, set()
+
+    def consider(word, group, pop, links, label, sure, why_sure):
+        if word in seen:
+            return
+        seen.add(word)
+        if not HE_LETTERS.match(word):
+            outcome = 'not taken: a word with a geresh (#761)'
+        elif len(word) < HE_MIN_LENGTH:
+            outcome = 'not taken: fewer than %d letters' % HE_MIN_LENGTH
+        elif known(word):
+            outcome = 'not taken: known already'
+        elif word in HE_DENY:
+            outcome = 'not taken: ' + HE_DENY[word]
+        elif sure:
+            outcome = 'sure: ' + why_sure
+        else:
+            slip = one_slip(word, 'he', common, set(), near)
+            outcome = 'not taken: ' + slip if slip else 'taken'
+        if outcome.startswith(('sure', 'taken')):
+            taken[word] = outcome
+        table.append((word, group, pop, links, label, outcome))
+
+    for name in HE_HAND_NAMES:
+        consider(name, 'name', 0, 0, name, True, 'the hand list of names')
+    for town in HE_HAND_PLACES:
+        consider(town, 'israel', 0, 0, town, True, 'the hand list of towns')
+    pair_labels = []
+    places = read_tsv(folder, 'places.tsv')
+    for row in sorted(places, key=lambda r: (-int(r[3]), r[0])):
+        label = row[6].strip() if len(row) > 6 else ''
+        if not label or HE_NOT_A_PLACE.match(label):
+            continue
+        group, pop, links = he_group(row), int(row[2]), int(row[3])
+        if group == 'israel-small' and links < SETTLEMENT_MIN_LINKS or group == 'world' and links < WELL_KNOWN_LINKS:
+            continue
+        words = he_words(label, row[5])
+        if group == 'israel' and len(words) > 1:
+            pair_labels.append(words)
+        for word in words:
+            consider(word, group, pop, links, label, group == 'israel', 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
+    for name in HE_NAMES:
+        consider(name, 'name', 0, 0, name, False, '')
+
+    pairs_path = dictionary[:-len('.txt')] + '.bigrams.txt'
+    had = {line.split('\t', 1)[0] for line in read_block_free(pairs_path, HE_PAIRS_MARKER_START)}
+    pairs = []
+    for words in pair_labels:
+        for a, b in zip(words, words[1:]):
+            pair = '%s %s' % (a, b)
+            if (a in rank or a in taken) and (b in rank or b in taken) and pair not in had and pair not in pairs:
+                pairs.append(pair)
+    write_block(dictionary, HE_MARKER_START, HE_MARKER, ['%s\t%d' % (w, WIKIDATA_COUNT) for w in sorted(taken)])
+    write_block(pairs_path, HE_PAIRS_MARKER_START, HE_PAIRS_MARKER, ['%s\t%d' % (p, HE_PAIR_COUNT) for p in sorted(pairs)])
+    lines = ['# Every Hebrew word of the places and names #748 looked at, and what became of it. Written by',
+             '# tools/make_proper_nouns.py; read by HebrewPlacesTest. Columns: word, group (israel: a town of Israel of',
+             '# %d people or more; israel-small; country; world; name), people, sitelinks, the label, the outcome.'
+             % ISRAEL_SURE_POP]
+    lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[1], r[0]))]
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'places_he.txt'), lines)
+    by = Counter((row[1], row[5].split(':')[0]) for row in table)
+    for (group, outcome), n in sorted(by.items()):
+        print('he: %s, %s: %d' % (group, outcome, n))
+    print('he: %d words added to the dictionary, %d pairs to the word pairs' % (len(taken), len(pairs)))
+
+
 def write_lines(path, lines):
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         for line in lines:
@@ -2219,6 +2416,8 @@ def write_proofs(lang, folder, entries, rank, proof, first_names=()):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) == 4 and sys.argv[1] == 'he':
+        sys.exit(hebrew(*sys.argv[2:]))
     if len(sys.argv) not in (5, 6, 7):
         sys.exit(__doc__)
     main(*sys.argv[1:])
