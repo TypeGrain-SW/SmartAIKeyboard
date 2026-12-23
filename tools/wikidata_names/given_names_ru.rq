@@ -1,0 +1,10 @@
+# The given names (P735) of the people of one country (P27, in place of the COUNTRY placeholder) and how
+# many of the country's people Wikidata gives each, for names at least MIN_PEOPLE people have (#725).
+# Run by fetch.py on https://query.wikidata.org/ once for each country: Russia, the Soviet Union, the
+# Russian Empire, Ukraine, Belarus, Kazakhstan, Israel. given_labels_ru.rq then asks for their Russian labels.
+# COUNTRIES: Q159 Q15180 Q34266 Q212 Q184 Q232 Q801
+SELECT ?name (COUNT(?person) AS ?people) WHERE {
+  ?person wdt:P27 wd:%COUNTRY% ; wdt:P735 ?name .
+}
+GROUP BY ?name
+HAVING (COUNT(?person) >= %MIN_PEOPLE%)
