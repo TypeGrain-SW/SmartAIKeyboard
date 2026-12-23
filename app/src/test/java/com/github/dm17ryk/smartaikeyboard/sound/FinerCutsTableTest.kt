@@ -37,7 +37,9 @@ class FinerCutsTableTest {
     }
 
     private fun sounds(pack: String, half: Int): List<Sound> =
-        File("src/main/assets/sound_packs/$pack").listFiles { f -> f.name.endsWith(".wav") }!!.sortedBy { it.name }
+        // One pack is not in every build (#695); as files they are all here.
+        listOf("main", "full").map { File("src/$it/assets/sound_packs/$pack") }.first { it.isDirectory }
+            .listFiles { f -> f.name.endsWith(".wav") }!!.sortedBy { it.name }
             .filterIndexed { i, _ -> i % 2 == half }
             .map { f -> Wav.decode(f.readBytes())!!.also { assertEquals(rate, it.rate) }.let { Sound(f.name, it.samples) } }
 
