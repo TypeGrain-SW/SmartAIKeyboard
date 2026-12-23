@@ -46,7 +46,9 @@ fun dictionaryPage(host: SettingsHost): PageContent {
             render()
         }
     }
-    render()
+    // Asked at once: Settings runs a page's onStart only when it comes back to the screen, not when
+    // the page is opened (#751).
+    refresh()
     val root = ctx.column {
         addView(ctx.section(R.string.dict_learning_section))
         addView(ctx.switch(R.string.dict_learn_switch, prefs.learnFromTyping) { prefs.learnFromTyping = it })

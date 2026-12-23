@@ -566,7 +566,7 @@
     <string name="backup_error_too_large">The file is too large to be a Typegrain backup. Nothing was changed.</string>
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
-    <string name="backup_error_words_unreadable">Your learned words could not be read just now, so nothing was saved or changed. Free some space on the phone, or restart it, then try again.</string>
+    <string name="backup_error_words_unreadable">Free up space or restart the phone: your learned words could not be read.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
 
     <!-- Settings > Dictionary & learning > Never suggest (#45); values-ru and values-iw have them too -->

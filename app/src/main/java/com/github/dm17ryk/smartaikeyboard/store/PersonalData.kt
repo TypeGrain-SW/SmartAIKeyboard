@@ -323,6 +323,7 @@ class PersonalData @VisibleForTesting internal constructor(
         store.markForgetAll()
         loaded.clear()
         restQueued = false
+        letGoOf() // the keyboard drops what it holds before any step can fail (#751)
         step(ForgetStep.TEXTS)
         val texts = deleteTexts()
         step(ForgetStep.STORE)
@@ -330,7 +331,7 @@ class PersonalData @VisibleForTesting internal constructor(
         step(ForgetStep.OUTSIDE)
         alsoForget()
         step(ForgetStep.LINE)
-        val stuck = textLanguages().flatMap { lang -> WHATS.map { Triple(lang, it, textFile(lang, it)) } }.filter { it.third.isFile }
+        val stuck = textFilesThere()
         if (!storeGone || !store.knowFiles(stuck)) {
             Log.w(TAG, "forget all not finished: made again at the next start")
             return false
@@ -338,6 +339,10 @@ class PersonalData @VisibleForTesting internal constructor(
         if (!texts) Log.w(TAG, "forget all left ${stuck.size} text files it could not delete: never taken in, deleted later")
         return store.forgetAllDone() && texts
     }
+
+    /** The text files there now, by language and kind ([PersonalStore.knowFiles] takes them so). */
+    private fun textFilesThere(): List<Triple<String, String, File>> =
+        textLanguages().flatMap { lang -> WHATS.map { Triple(lang, it, textFile(lang, it)) } }.filter { it.third.isFile }
 
     /** Deletes every text file and everything else in their folders. True when nothing is left. */
     private fun deleteTexts(): Boolean {
@@ -416,37 +421,41 @@ class PersonalData @VisibleForTesting internal constructor(
      * as at the start. A language the keyboard holds ([loaded]) is saved first; when that fails, nothing
      * is taken in nor let go, and this throws. Then its files are merged with what was saved
      * ([PersonalStore.moveWordsIn]), and only once the save and a merge are both committed is the
-     * language let go and the keyboard told ([letGoOf]): it reads the language anew, its learning and
-     * the file's in one, at its next input start, and no copy it still holds is ever saved over the
-     * merge. Lost: what it learns into those objects in the field still open, between the let-go and
-     * its next input start. A language with no file left is never let go.
+     * language let go and the keyboard told ([letGoOf]): the keyboard's listener on the stamp reads the
+     * language anew at once, its learning and the file's in one, and no copy it still holds is ever
+     * saved over the merge. Lost: what it learns into those objects in the moment between the let-go
+     * and that reload. A language with no file left is never let go. The keyboard is told also when a
+     * later language fails (#751): one let go before it must never be left unsaved for the rest of the run.
      */
     private fun retakeLeft() {
         var letGo = false
-        for (lang in textLanguages().sorted()) {
-            val left = WHATS.filter { store.fileLeft(lang, it, textFile(lang, it)) }
-            if (left.isEmpty()) continue
-            val held = loaded[lang]
-            if (held == null) {
+        try {
+            for (lang in textLanguages().sorted()) {
+                val left = WHATS.filter { store.fileLeft(lang, it, textFile(lang, it)) }
+                if (left.isEmpty()) continue
+                val held = loaded[lang]
+                if (held == null) {
+                    takeIn(lang)
+                    continue
+                }
+                if (!store.save(lang, held.words, held.model)) throw IOException("the personal data could not be saved")
                 takeIn(lang)
-                continue
+                // Committed once the store knows the file's hash (or the file is gone): the objects held go.
+                if (left.any { !store.fileLeft(lang, it, textFile(lang, it)) }) {
+                    loaded.remove(lang)
+                    letGo = true
+                }
             }
-            if (!store.save(lang, held.words, held.model)) throw IOException("the personal data could not be saved")
-            takeIn(lang)
-            // Committed once the store knows the file's hash (or the file is gone): the objects held go.
-            if (left.any { !store.fileLeft(lang, it, textFile(lang, it)) }) {
-                loaded.remove(lang)
-                letGo = true
-            }
+        } finally {
+            if (letGo) letGoOf()
         }
-        if (letGo) letGoOf()
     }
 
     /**
      * A backup import (#736): [words] and [models] in place of everything learned, in one store
      * transaction ([PersonalStore.replaceAll]); a language missing in [words] loses its words, one missing
-     * in [models] its model. The languages loaded are let go: the keyboard reads the new data after the
-     * stamp. A text file left stays: the restore deletes it once it is written whole ([deleteTextsLeft]),
+     * in [models] its model. The languages loaded are let go and the keyboard told ([letGoOf]): it reads
+     * the new data at once. A text file left stays: the restore deletes it once it is written whole ([deleteTextsLeft]),
      * so a rollback finds it still there (#751). Blocks the calling thread, never the main one. False
      * when the store did not take it.
      */
@@ -454,15 +463,19 @@ class PersonalData @VisibleForTesting internal constructor(
         val done = store.replaceAll(words, models)
         loaded.clear()
         restQueued = false
+        letGoOf() // told here too, not only by the caller's stamp (#751)
         done
     }
 
     /**
      * A restore is written whole: a text file still there (one that could not be taken in) goes, never
      * to be taken in over it, with any temporary file beside them (a restore of a build without the
-     * store left those). Blocks the calling thread, never the main one.
+     * store left those). Their hashes are recorded first ([PersonalStore.knowFiles]), so one that cannot
+     * be deleted is never merged into the restored words later, only deleted. After the restore only:
+     * a rollback needs the file unknown. Blocks the calling thread, never the main one.
      */
     fun deleteTextsLeft() = onExecutor {
+        if (!store.knowFiles(textFilesThere())) Log.w(TAG, "a text file left after an import could not be recorded")
         if (!deleteTexts()) Log.w(TAG, "a text file left after an import could not be deleted")
     }
 

@@ -393,6 +393,32 @@ class PersonalDataTest {
     }
 
     @Test
+    fun `a language let go before a later one fails is still told to the keyboard, and what it learns then is stored (#751)`() {
+        var letGo = 0
+        val store = newStore()
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { letGo++ })
+        val en = data.getNow("en")
+        val ru = data.getNow("ru")
+        // Files of both, written after the keyboard loaded them (an older build ran in between).
+        write("en", PersonalStore.WORDS, wordsFile("file"))
+        write("ru", PersonalStore.WORDS, wordsFile("файл"))
+        ru.words.add("своё", WordSource.TYPED, 5L)
+        store.failingSaves = 1 // en has nothing to save and is merged; the save of ru fails
+        assertThrows(java.io.IOException::class.java) { data.exportTexts() }
+        assertEquals("told about en, though ru failed", 1, letGo)
+        assertSame("ru is kept", ru, data.loadedOrNull("ru"))
+
+        // The keyboard reads en anew: what it learns into the new objects is stored.
+        val fresh = data.getNow("en")
+        assertNotSame(en, fresh)
+        assertTrue("file" in fresh.words)
+        fresh.words.add("after", WordSource.TYPED, 6L)
+        data.saver.saveNow()
+        data.await()
+        assertTrue("after" in storedWords("en")!!)
+    }
+
+    @Test
     fun `a call that waits for the owner, made from a task's answer, runs at once (#751)`() {
         val data = data()
         val got = CompletableFuture<Set<String>>()
@@ -437,6 +463,31 @@ class PersonalDataTest {
             stores.forEach(PersonalStore::close)
             stores.clear()
         }
+    }
+
+    @Test
+    fun `a text file a restore cannot delete is never taken in over the restored words (#751)`() {
+        val real = write("ru", PersonalStore.WORDS, wordsFile("старое"))
+        val stuck = object : File(real.path) {
+            override fun delete() = false
+        }
+        val textOf = { lang: String, what: String -> if (lang == "ru" && what == PersonalStore.WORDS) stuck else text(lang, what) }
+        fun start(): PersonalData {
+            val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, textOf, pendingFile).also { stores += it }
+            return PersonalData(store, textOf, { setOf("ru") }, executor)
+        }
+        val first = start()
+        val backup = LearnedWords().apply { add("restored", WordSource.TYPED, 5L) }
+        assertTrue(first.importAll(mapOf("en" to backup), emptyMap()))
+        first.deleteTextsLeft() // the restore is written whole
+        assertTrue("it could not be deleted", real.exists())
+        first.await()
+        stores.forEach(PersonalStore::close)
+        stores.clear()
+
+        val next = start()
+        assertEquals("never merged into the restored words", 0, next.getNow("ru").words.size)
+        assertEquals(listOf("restored"), next.getNow("en").words.entries().map { it.word })
     }
 
     @Test

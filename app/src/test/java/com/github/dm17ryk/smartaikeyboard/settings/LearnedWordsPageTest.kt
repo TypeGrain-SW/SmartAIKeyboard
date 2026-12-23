@@ -214,6 +214,22 @@ class LearnedWordsPageTest {
         idle()
     }
 
+    @Test
+    fun `the Dictionary page shows the counts when it opens, not only when Settings comes back (#751)`() {
+        writeWords("en", listOf("zorbly", "qwimp"))
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.DICTIONARY.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            val activity = controller.setup().get() // the first start: Settings runs no page's onStart
+            idle()
+            PersonalData.of(app).await()
+            idle()
+            val texts = texts(activity)
+            assertFalse("the counts came", texts.contains(activity.getString(R.string.learned_loading)))
+            assertTrue(texts.toString().take(500), texts.any { it.endsWith(" 2") })
+        }
+        idle()
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** Types [word] in the latest dialog and taps its action, then waits for the owner. */
