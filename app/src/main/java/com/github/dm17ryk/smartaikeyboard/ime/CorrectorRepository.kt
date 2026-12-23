@@ -19,7 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -31,16 +31,18 @@ import kotlin.math.roundToInt
  * files from its [BuiltInLanguages] source, letter model trained on the dictionary). The language in use
  * is kept in memory, and, when the heap has room for it, the one used just before it ([spare]) too, so
  * switching back is instant (#625).
- * The user's own words are saved per language in files/userdict/<lang>.txt (a [LearnedWords] list:
- * where each word came from, its uses, the words removed) and loaded with the language, so they
- * survive restarts and updates. Changes are kept in memory at once and written in the background.
+ * What the keyboard learned about the user (a [LearnedWords] list and a [PersonalModel] per language)
+ * comes from the one owner of it ([PersonalData], #736), which keeps it in the personal store and saves
+ * what changed on its own thread; the settings pages change the same objects.
  */
 class CorrectorRepository(
     private val context: Context,
     /** How many bytes the heap can still grow by now ([heapHeadroom]); tests pass their own. */
     private val freeHeap: () -> Long = ::heapHeadroom,
-    /** The settings' stamp of the last change to the saved files (TypingPrefs.dictionaryChangedAt). */
-    private val changeStamp: () -> Long,
+    /** The one owner of what was learned (#736), which loads, saves and deletes it on its own thread. */
+    private val personalData: () -> PersonalData = { PersonalData.of(context) },
+    /** The settings' stamp of the last change to the saved words (TypingPrefs.dictionaryChangedAt). */
+    @Suppress("unused") private val changeStamp: () -> Long,
 ) {
 
     /** Loads and saves, in order. Saves queued before [shutdown] are still written. */
@@ -66,8 +68,6 @@ class CorrectorRepository(
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
     }
-    /** What was learned about the user per language (see [PersonalModel]). */
-    private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
     /**
      * The copies of the compiled word lists that are mapped (#644, [BuiltInLanguages.source]): made
      * again from the APK at any time, so kept out of backups. Checked again after each update of the
@@ -105,20 +105,6 @@ class CorrectorRepository(
     /** The user's Never suggest words (#45), for every language. */
     @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
         private set
-
-    /**
-     * Queues a write of the saved files. It is dropped if the settings change the files before it
-     * runs (a word removed, everything forgotten), so it cannot bring deleted data back. One queued
-     * after [shutdown] is dropped with a warning (#400): it can no longer be written.
-     */
-    private fun queueWrite(always: () -> Unit = {}, write: () -> Unit) {
-        val queuedAt = dictionaryStamp ?: changeStamp()
-        val queued = worker.executeOrDrop {
-            always() // runs even when the write is dropped
-            UserWords.writeIfUnchanged(queuedAt, changeStamp, write)
-        }
-        if (!queued) always()
-    }
 
     /** The corrector for [lang] if it is ready, otherwise null (the keyboard then types plainly). */
     fun get(lang: String): Corrector? {
@@ -482,9 +468,11 @@ class CorrectorRepository(
             misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips,
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
-        val personal = loadPersonal(lang, gen)
+        // The owner's objects, shared with the settings pages (#736): loaded on its thread, this one waits.
+        val data = personalData().getBlocking(lang)
+        val personal = cached(personalModels, lang, gen) { data.model }.also { it.blocked = blocked }
         personal.largeKeys = wanted.large
-        val learned = loadLearned(lang, personal, gen)
+        val learned = cached(learnedWords, lang, gen) { data.words }
         learned.list().forEach { built.addUserWord(it.word, if (!it.kept && it.source == WordSource.TYPED) WordSource.TYPED else WordSource.UNKNOWN) }
         // Set after loading: only what changes from now on is saved.
         built.onWordLearned = { word, source, inUse ->
@@ -499,7 +487,6 @@ class CorrectorRepository(
         built.mayForget = { word -> learned.get(word)?.kept != true }
         built.personal = personal
         applySettings(built)
-        if (learned.migrated) saveLearned(lang, learned) // the old word list, once, in the new format
         Log.i(
             TAG,
             "corrector $lang: ${lexicon.size} words, ${learned.size} learned, ${learned.removedSize} removed, " +
@@ -532,9 +519,6 @@ class CorrectorRepository(
         }
     }
 
-    private fun loadLearned(lang: String, personal: PersonalModel, gen: Long): LearnedWords = cached(learnedWords, lang, gen) {
-        UserWords.load(context.filesDir, lang) { word -> personal.wordCount(word).takeIf { it > 0.0 } }
-    }
 
     /**
      * A use of a learned [word] of [lang] typed before a switch to another language: counted in that
@@ -546,24 +530,12 @@ class CorrectorRepository(
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }
 
-    /** Lists with a save queued and not yet started: many changes in a row are written once. */
-    private val savesQueued: MutableSet<LearnedWords> = ConcurrentHashMap.newKeySet()
-
-    /** Writes [learned] in the background, once for any number of changes made before it runs. */
-    private fun saveLearned(lang: String, learned: LearnedWords) {
-        if (!savesQueued.add(learned)) return
-        queueWrite(always = { savesQueued.remove(learned) }) {
-            // A list dropped by [reloadIfChanged] (the user changed the words) is never written back.
-            if (learnedWords[lang] !== learned) return@queueWrite
-            try {
-                UserWords.save(context.filesDir, lang, learned)
-            } catch (e: java.io.IOException) {
-                Log.w(TAG, "cannot save the learned words of $lang", e)
-            }
-        }
-    }
-
-    private fun personalFile(lang: String) = File(personalDir, "$lang.txt")
+    /**
+     * [learned] changed: the owner saves what changed soon ([PersonalSaver][com.github.dm17ryk.smartaikeyboard.store.PersonalSaver]).
+     * A list the owner let go (Forget all, an import) is not saved: its changes go with it.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun saveLearned(lang: String, learned: LearnedWords) = personalData().changed()
 
     /**
      * One model per language for the life of the keyboard: words typed before a language switch
@@ -571,35 +543,15 @@ class CorrectorRepository(
      */
     private val personalModels = java.util.concurrent.ConcurrentHashMap<String, PersonalModel>()
 
-    private fun loadPersonal(lang: String, gen: Long): PersonalModel =
-        cached(personalModels, lang, gen) { readPersonal(lang) }.also { it.blocked = blocked }
+    /** [model] learned something: the owner saves what changed soon. */
+    @Suppress("UNUSED_PARAMETER")
+    fun savePersonal(model: PersonalModel) = personalData().changed()
 
-    private fun readPersonal(lang: String): PersonalModel {
-        val file = personalFile(lang)
-        if (!file.isFile) return PersonalModel(lang)
-        return try {
-            file.bufferedReader(Charsets.UTF_8).use { PersonalModel.load(lang, it) }
-        } catch (e: java.io.IOException) {
-            Log.w(TAG, "cannot read what was learned for $lang", e)
-            PersonalModel(lang)
-        }
-    }
-
-    /** Writes [model] in the background; a half-written file never replaces the saved one. */
-    fun savePersonal(model: PersonalModel) {
-        queueWrite {
-            // A model dropped by [reloadIfChanged] (the user forgot it) is never written back.
-            if (personalModels[model.lang] !== model) return@queueWrite
-            try {
-                personalDir.mkdirs()
-                val tmp = File(personalDir, "${model.lang}.tmp")
-                tmp.bufferedWriter(Charsets.UTF_8).use { model.save(it) }
-                if (!tmp.renameTo(personalFile(model.lang))) Log.w(TAG, "cannot replace the saved model of ${model.lang}")
-            } catch (e: java.io.IOException) {
-                Log.w(TAG, "cannot save what was learned", e)
-            }
-        }
-    }
+    /**
+     * Saves what was learned now, on the owner's thread (#736): the keyboard hid, or the service ends
+     * or is asked to free memory. Never waits.
+     */
+    fun saveNow() = personalData().saver.saveNow()
 
     /**
      * Stops the worker once the saves queued so far are written (#400); dictionary loads still queued

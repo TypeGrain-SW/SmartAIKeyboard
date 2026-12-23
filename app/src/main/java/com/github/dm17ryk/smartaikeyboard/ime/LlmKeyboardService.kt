@@ -590,6 +590,8 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipPanelExpiry)
             mainHandler.removeCallbacks(clipStoreExpiry)
             mainHandler.removeCallbacks(keysCheck)
+            // The field's last learning is in (super.onDestroy): saved now, on the personal data's thread.
+            if (::correctors.isInitialized) correctors.saveNow()
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
             correctors.shutdown() // the saves queued so far are still written
@@ -615,6 +617,8 @@ class LlmKeyboardService : InputMethodService() {
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         if (low && ::correctors.isInitialized) correctors.dropSpare()
+        // The process may be killed next: what was learned is saved now (#736).
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && ::correctors.isInitialized) correctors.saveNow()
     }
 
     /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
@@ -724,6 +728,8 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         logFieldText("hidden")
         learner.finish(fieldText)
+        // What was learned is saved now, on the personal data's thread (#736): the app may be killed hidden.
+        if (::correctors.isInitialized) correctors.saveNow()
         RelayLogs.onKeyboardHidden(this)
         // The dev self-update (#338) and the release updater (#335); nothing in the Play build (#180).
         Distribution.onKeyboardHidden(this)
