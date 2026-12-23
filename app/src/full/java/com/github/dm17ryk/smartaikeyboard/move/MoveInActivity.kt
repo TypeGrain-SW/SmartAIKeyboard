@@ -10,6 +10,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.backup.BackupException
+import com.github.dm17ryk.smartaikeyboard.backup.BackupProblem
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -80,8 +82,11 @@ class MoveInActivity : ComponentActivity() {
                         Toast.makeText(app, R.string.move_done, Toast.LENGTH_LONG).show()
                     }
                     else -> {
-                        Log.w(TAG, "hand-off not taken", taken.exceptionOrNull())
-                        answer(RESULT_CANCELED, R.string.move_in_failed)
+                        val e = taken.exceptionOrNull()
+                        Log.w(TAG, "hand-off not taken", e)
+                        // This app's own learned words could not be read (#751): said in its own words.
+                        val unreadable = (e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE
+                        answer(RESULT_CANCELED, if (unreadable) R.string.backup_error_words_unreadable else R.string.move_in_failed)
                     }
                 }
             }

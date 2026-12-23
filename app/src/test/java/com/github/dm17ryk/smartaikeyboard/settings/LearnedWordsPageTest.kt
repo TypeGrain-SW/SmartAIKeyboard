@@ -191,6 +191,29 @@ class LearnedWordsPageTest {
         idle()
     }
 
+    @Test
+    fun `a change that fails after the activity was made again still says so, through the app (#751)`() {
+        Robolectric.buildActivity(SettingsActivity::class.java, pageIntent()).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            PersonalData.of(app).await()
+            idle()
+            // The owner is busy while the change waits; the phone turns meanwhile.
+            val gate = CountDownLatch(1)
+            PersonalData.of(app).with("ru", { gate.await(GATE_S, TimeUnit.SECONDS) }) {}
+            var heard = false
+            editLearnedWords(activity, "en", { throw IllegalStateException("made up") }) { heard = true }
+            controller.recreate()
+            idle()
+            gate.countDown()
+            PersonalData.of(app).await()
+            idle()
+            assertEquals(app.getString(R.string.learned_change_failed), ShadowToast.getTextOfLatestToast())
+            assertFalse("the gone page is not answered", heard)
+        }
+        idle()
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** Types [word] in the latest dialog and taps its action, then waits for the owner. */

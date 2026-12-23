@@ -104,6 +104,7 @@
     <string name="learned_loading">טוען את המילים שלכם…</string>
     <string name="learned_load_failed">לא ניתן לקרוא את המילים שלכם. נסו שוב מאוחר יותר.</string>
     <string name="learned_change_not_saved">שונה, אך עדיין לא נשמר.</string>
+    <string name="learned_change_not_kept">שונה לעת עתה, אך כרגע לא ניתן לשמור מילים בטלפון הזה: השינוי יאבד כשהמקלדת תופעל מחדש. הפעלה מחדש של הטלפון עשויה לעזור.</string>
     <string name="learned_edit_title">עריכת מילה</string>
     <string name="learned_save">שמירה</string>
     <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>

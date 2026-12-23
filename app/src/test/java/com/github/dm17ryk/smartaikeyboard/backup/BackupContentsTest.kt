@@ -328,6 +328,71 @@ class BackupContentsTest {
     }
 
     @Test
+    fun `a text file that could not be taken in blocks no restore - it goes once the restore is written, and stays after a rollback (#751)`() {
+        PersonalData.of(ctx).editWords("en", { it.add("backed", WordSource.HAND, 1L) }) {}
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        wipe()
+
+        // The first start after the update, the disk nearly full: the safety copy cannot be kept (a file
+        // stands where the folder of the words' copy goes, in a copy made now, so its time does not expire
+        // it), so the words file stays, and its language loads all the same.
+        fun noRoom() = File(ctx.noBackupFilesDir, PersonalStore.TEXT_COPY_DIR).let { copy ->
+            File(copy, PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("in the way") }
+            File(copy, "made-at").writeText(System.currentTimeMillis().toString())
+        }
+        noRoom()
+        val stuck = putText("ru", PersonalStore.WORDS, "learned-words v1\nw\tфайл\tt\t2\t1\t2\t0\n")
+        PersonalData.of(ctx).getBlocking("ru")
+        PersonalData.of(ctx).editWords("en", { it.add("mine", WordSource.HAND, 2L) }) {}
+        PersonalData.of(ctx).await()
+        assertTrue(stuck.exists())
+
+        // A backup refuses, in words of its own.
+        val refused = runCatching { AppBackupStore.collect(ctx) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, refused.problem)
+
+        // A restore whose settings fail is rolled back to the store's words; the file is still there.
+        try {
+            BackupContents.apply(FailingStore(AppBackupStore(ctx), failAt = 2), plan)
+            fail("restored")
+        } catch (e: BackupException) {
+            assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+        }
+        assertTrue("the file stays after the rollback", stuck.exists())
+        val rolledBack = PersonalData.of(ctx).getBlocking("en").words
+        assertTrue("mine" in rolledBack)
+        assertFalse("backed" in rolledBack)
+
+        // The restore goes through, still without room for the copy: the backup's words in, the file it
+        // replaced gone.
+        noRoom()
+        AppBackupStore.restore(ctx, plan)
+        assertFalse(stuck.exists())
+        val restored = PersonalData.of(ctx).getBlocking("en").words
+        assertTrue("backed" in restored)
+        assertFalse("mine" in restored)
+        assertEquals(0, PersonalData.of(ctx).getBlocking("ru").words.size)
+    }
+
+    @Test
+    fun `a backup or a restore over a store that cannot be used this run fails before anything changes, also in a cold process (#751)`() {
+        NeverSuggest(ctx).add("backed")
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        wipe()
+        ctx.getDatabasePath(PersonalStore.NAME).apply { parentFile!!.mkdirs() }.let { db ->
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(db, null).use { it.version = 99 }
+        }
+        // Nothing has opened the store yet: the backup is the first to find out it cannot be used.
+        val backup = runCatching { AppBackupStore.collect(ctx) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, backup.problem)
+
+        PersonalData.resetForTest() // a new process
+        val restore = runCatching { AppBackupStore.restore(ctx, plan) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, restore.problem)
+        assertTrue(NeverSuggest(ctx).words().isEmpty())
+    }
+
+    @Test
     fun `a damaged or wrong-password file changes nothing`() {
         fillPhone()
         val bytes = BackupFile.write(AppBackupStore.collect(ctx), "right".toCharArray())

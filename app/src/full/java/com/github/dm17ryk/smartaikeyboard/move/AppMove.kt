@@ -27,7 +27,9 @@ import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
 import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
+import com.github.dm17ryk.smartaikeyboard.backup.BackupException
 import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
+import com.github.dm17ryk.smartaikeyboard.backup.BackupProblem
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DevChannel
 import com.github.dm17ryk.smartaikeyboard.debug.DevLatest
@@ -361,7 +363,9 @@ object AppMove {
             MoveStatus.Kind.NOT_TAKEN -> context.getString(R.string.move_failed_not_taken)
             MoveStatus.Kind.DOWNLOAD_FAILED -> context.getString(R.string.move_failed_download, status.detail)
             MoveStatus.Kind.INSTALL_FAILED -> context.getString(R.string.move_failed_install, status.detail)
-            MoveStatus.Kind.HAND_OVER_FAILED -> context.getString(R.string.move_failed_hand_over, status.detail)
+            // The detail is an exception's English text: logged, never put in a translated sentence (#751).
+            MoveStatus.Kind.HAND_OVER_FAILED -> context.getString(R.string.move_failed_hand_over)
+            MoveStatus.Kind.WORDS_UNREADABLE -> context.getString(R.string.move_failed_words_unreadable)
         }
         return context.getString(R.string.move_failed, reason)
     }
@@ -453,7 +457,8 @@ object AppMove {
     private fun handOverFailed(app: Context, e: Throwable) {
         Log.w(TAG, "hand-over failed", e)
         deleteBackup(app)
-        stop(app, MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message ?: e.javaClass.simpleName))
+        val unreadable = (e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE
+        stop(app, if (unreadable) MoveStatus(MoveStatus.Kind.WORDS_UNREADABLE) else MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message ?: e.javaClass.simpleName))
         UpdateWork.changed()
     }
 

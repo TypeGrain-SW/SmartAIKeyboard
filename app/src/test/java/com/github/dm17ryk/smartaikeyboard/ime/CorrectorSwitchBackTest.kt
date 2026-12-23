@@ -424,6 +424,36 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
+    fun `learned words the store could not read are tried again at every later request, 30 s apart, without a limit (#751)`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
+        try {
+            var now = 0L
+            own.clockMs = { now }
+            var builds = 0
+            own.builder = { _, _, _ ->
+                builds++
+                throw com.github.dm17ryk.smartaikeyboard.store.PersonalData.Unreadable()
+            }
+            repeat(2) { ask(own, "en") }
+            assertEquals("one build at once", 1, builds)
+            assertEquals(CorrectorRepository.Failure.PERSONAL_UNREADABLE, own.failure("en"))
+            for (round in 2..6) {
+                now += CorrectorRepository.PERSONAL_RETRY_MS - 1
+                ask(own, "en")
+                assertEquals("not before 30 s", round - 1, builds)
+                now += 1
+                ask(own, "en")
+                assertEquals("30 s on, again: try $round", round, builds)
+            }
+            now += DAY_MS
+            ask(own, "en")
+            assertEquals("a day on, still", 7, builds)
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
     fun `a low-RAM phone keeps no spare`() {
         shadowOf(app.getSystemService(ActivityManager::class.java)).setIsLowRamDevice(true)
         val small = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) // room enough: only low RAM counts

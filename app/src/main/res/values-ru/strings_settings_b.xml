@@ -104,6 +104,7 @@
     <string name="learned_loading">Загружаем ваши слова…</string>
     <string name="learned_load_failed">Не удалось прочитать ваши слова. Попробуйте позже.</string>
     <string name="learned_change_not_saved">Изменено, но пока не сохранено.</string>
+    <string name="learned_change_not_kept">Изменено, но сейчас слова на этом телефоне не сохраняются: изменение пропадёт после перезапуска клавиатуры. Может помочь перезапуск телефона.</string>
     <string name="learned_edit_title">Изменить слово</string>
     <string name="learned_save">Сохранить</string>
     <string name="learned_change_failed">Не удалось изменить слово.</string>

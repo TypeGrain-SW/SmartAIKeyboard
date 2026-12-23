@@ -316,12 +316,127 @@ class PersonalDataTest {
     }
 
     @Test
-    fun `a backup refuses while the store cannot be used this run`() {
+    fun `a backup refuses while the store cannot be used this run, also as the first thing a cold owner does (#751)`() {
         dbFile.parentFile!!.mkdirs()
         SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { it.version = 99 }
-        val data = data()
-        data.getNow("ru")
+        // Cold: nothing opened the store before the backup, which finds it cannot be used.
+        assertThrows(java.io.IOException::class.java) { data().exportTexts() }
+        assertThrows(java.io.IOException::class.java) { data().exportTexts(keepLeft = true) }
+        val warm = data()
+        warm.getNow("ru")
+        assertThrows(java.io.IOException::class.java) { warm.exportTexts() }
+    }
+
+    @Test
+    fun `a backup takes a text file left in once there is room - the keyboard's language saved, merged and let go (#751)`() {
+        // The first start, the disk nearly full: the safety copy cannot be kept (a file stands where the
+        // folder of the words' copy goes, in a copy made now, so its time does not expire it), so the words
+        // file is not taken in, and the language loads all the same.
+        val copyDir = File(tmp.root, "copy")
+        val blocker = File(copyDir, PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("in the way") }
+        File(copyDir, "made-at").writeText("1000")
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, { lang, what -> text(lang, what) }, pendingFile, copyDir)
+            .also { stores += it }
+        val file = write("ru", PersonalStore.WORDS, "learned-words v1\nw\tфайл\ttyped\t2\t10\t10\t0\nw\tоба\ttyped\t2\t10\t10\t0\n")
+        var letGo = 0
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { letGo++ })
+        val held = data.getNow("ru")
+        assertTrue(file.exists())
+        held.words.add("до", WordSource.TYPED, 20L)
+        held.words.add("оба", WordSource.TYPED, 20L, count = 3)
+
+        // Still no room: the backup fails loudly, and the keyboard keeps its objects.
         assertThrows(java.io.IOException::class.java) { data.exportTexts() }
+        assertTrue(file.exists())
+        assertSame(held, data.loadedOrNull("ru"))
+        assertEquals(0, letGo)
+
+        // Room again, but the save of what the keyboard learned fails: nothing is taken in, nothing let go.
+        assertTrue(blocker.delete())
+        held.words.add("ещё", WordSource.TYPED, 21L)
+        store.failingSaves = 1
+        assertThrows(java.io.IOException::class.java) { data.exportTexts() }
+        assertTrue(file.exists())
+        assertSame(held, data.loadedOrNull("ru"))
+        assertEquals(0, letGo)
+
+        // The backup now: what was learned and what the file held, each once, the counts of a word in both added.
+        val backed = LearnedWords.parse(data.exportTexts().first.getValue("ru"))
+        assertEquals(listOf("до", "ещё", "оба", "файл"), backed.entries().map { it.word }.sorted())
+        assertEquals(5, backed.get("оба")!!.count)
+        assertFalse(file.exists())
+        assertEquals("the keyboard is told to read the language anew", 1, letGo)
+        val fresh = data.getNow("ru")
+        assertNotSame("the objects held are let go", held, fresh)
+        assertEquals(5, fresh.words.get("оба")!!.count)
+        // A save the keyboard makes with the objects it still holds never reaches the store.
+        held.words.add("поздно", WordSource.TYPED, 30L)
+        data.saver.saveNow()
+        data.await()
+        assertFalse("поздно" in storedWords("ru")!!)
+    }
+
+    @Test
+    fun `a backup with no text file left of its languages never costs the keyboard its objects (#751)`() {
+        var letGo = 0
+        val data = PersonalData(newStore(), ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { letGo++ })
+        val en = data.getNow("en")
+        en.words.add("word", WordSource.TYPED, 5L)
+        data.await()
+        // A file of a language the keyboard does not hold: taken in, the keyboard's language untouched.
+        val ru = write("ru", PersonalStore.WORDS, wordsFile("слово"))
+        assertEquals(setOf("en", "ru"), data.exportTexts().first.keys)
+        assertFalse(ru.exists())
+        assertSame(en, data.loadedOrNull("en"))
+        assertSame(en, data.getNow("en"))
+        assertEquals(0, letGo)
+    }
+
+    @Test
+    fun `a call that waits for the owner, made from a task's answer, runs at once (#751)`() {
+        val data = data()
+        val got = CompletableFuture<Set<String>>()
+        data.get("en") { r ->
+            r.getOrThrow().words.add("word", WordSource.TYPED, 5L)
+            got.complete(data.exportTexts().first.keys)
+        }
+        assertEquals(setOf("en"), got.get(10, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `a text file Forget all cannot delete is never taken in, and what is learned after it stays (#751)`() {
+        val real = write("ru", PersonalStore.WORDS, wordsFile("забытое"))
+        // The file can be read but not deleted (as when its folder is read-only).
+        val stuck = object : File(real.path) {
+            override fun delete() = false
+        }
+        val textOf = { lang: String, what: String -> if (lang == "ru" && what == PersonalStore.WORDS) stuck else text(lang, what) }
+        fun start(): PersonalData {
+            val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, textOf, pendingFile).also { stores += it }
+            return PersonalData(store, textOf, { setOf("ru") }, executor)
+        }
+        val first = start()
+        assertEquals(listOf("забытое"), first.getNow("ru").words.entries().map { it.word }) // moved in; the file stays
+        first.getNow("en").words.add("старое", WordSource.TYPED, 5L)
+        first.saver.saveNow()
+        assertFalse("not all of it could be deleted", answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertTrue(real.exists())
+        first.getNow("en").words.add("после", WordSource.TYPED, 6L)
+        first.saver.saveNow()
+        first.await()
+        stores.forEach(PersonalStore::close)
+        stores.clear()
+
+        // The next starts: no forget all again, the file never read in.
+        repeat(2) {
+            val next = start()
+            assertEquals(listOf("после"), next.getNow("en").words.entries().map { it.word })
+            assertEquals(0, next.getNow("ru").words.size)
+            next.await()
+            assertFalse(newStore().let { s -> s.forgetAllPending().also { s.close() } })
+            stores.forEach(PersonalStore::close)
+            stores.clear()
+        }
     }
 
     @Test
@@ -414,6 +529,8 @@ class PersonalDataTest {
         assertEquals(0, ru.words.size)
         assertFalse(data.saving)
         assertTrue(words.exists())
+        // A page's change: the keyboard follows, and the page says nothing will save it (#751).
+        assertEquals(PersonalData.Edited.NOT_KEPT, answer<PersonalData.Edited> { data.editWords("ru", { w -> w.add("пока", WordSource.HAND, 6L) }, it) }.getOrThrow())
     }
 
     @Test
@@ -436,8 +553,11 @@ class PersonalDataTest {
         val next = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
         }
+        // Learned, not saved yet (the timer has not run): the owner let go saves it first (#751).
+        first.getBlocking("en").words.add("unsaved", WordSource.TYPED, 5L)
         val second = PersonalData.of(next)
         assertNotSame(first, second)
+        assertTrue("unsaved" in PersonalStore.of(next).loadWords("en")!!)
         assertSame(second, PersonalData.of(next))
         assertNotSame(firstStore, PersonalStore.of(next))
         assertThrows(RejectedExecutionException::class.java) { first.await() }

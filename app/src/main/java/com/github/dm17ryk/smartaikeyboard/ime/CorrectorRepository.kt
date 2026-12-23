@@ -199,19 +199,26 @@ class CorrectorRepository(
         OUT_OF_MEMORY,
 
         /**
-         * Something else failed while it was built (its learned words, an error reading its file that
-         * is no damage): built once more at a request 30 s on ([ERROR_RETRIES_MS]), then only at a
+         * Something else failed while it was built (an error reading its file that is no damage): built once more at a request 30 s on ([ERROR_RETRIES_MS]), then only at a
          * switch to it.
          */
-        ERROR;
+        ERROR,
 
-        /** How long after the first, second, ... failure in a row a request of the same language builds it again. */
-        internal val retriesMs: List<Long>
-            get() = when (this) {
-                UNREADABLE -> emptyList()
-                OUT_OF_MEMORY -> OUT_OF_MEMORY_RETRIES_MS
-                ERROR -> ERROR_RETRIES_MS
-            }
+        /**
+         * The personal store could not read its learned words this time (PersonalData.Unreadable, #751):
+         * an I/O error that passes, as a full disk freed. Built again at every later request at least
+         * [PERSONAL_RETRY_MS] after the last try, with no limit: the language types without corrections
+         * until then, and the store's words are never replaced by empty ones.
+         */
+        PERSONAL_UNREADABLE;
+
+        /** How long after the first, second, ... failure in a row a request of the same language builds it again; null: no more. */
+        internal fun waitMs(inRow: Int): Long? = when (this) {
+            UNREADABLE -> null
+            OUT_OF_MEMORY -> OUT_OF_MEMORY_RETRIES_MS.getOrNull(inRow - 1)
+            ERROR -> ERROR_RETRIES_MS.getOrNull(inRow - 1)
+            PERSONAL_UNREADABLE -> PERSONAL_RETRY_MS
+        }
     }
 
     /** A language's last failure, when it came ([clockMs]), and how many of that kind came in a row. */
@@ -235,12 +242,12 @@ class CorrectorRepository(
     /**
      * Whether a request of [lang], the language asked for already, builds it again (#698): the page is
      * built for every field and more, and a build takes a second or more, so only once the wait its
-     * last failure gives ([Failure.retriesMs]) is over. Under [cacheLock].
+     * last failure gives ([Failure.waitMs]) is over. Under [cacheLock].
      */
     private fun retryDue(lang: String): Boolean {
         if (loadedLang != lang || corrector != null) return false
         val last = failures[lang] ?: return false
-        val wait = last.failure.retriesMs.getOrNull(last.inRow - 1) ?: return false
+        val wait = last.failure.waitMs(last.inRow) ?: return false
         return clockMs() - last.at >= wait
     }
 
@@ -315,6 +322,7 @@ class CorrectorRepository(
                 result != null -> null
                 attempt.exceptionOrNull() == null -> Failure.UNREADABLE // no word list it could read
                 attempt.exceptionOrNull() is OutOfMemoryError -> Failure.OUT_OF_MEMORY
+                attempt.exceptionOrNull() is PersonalData.Unreadable -> Failure.PERSONAL_UNREADABLE
                 else -> Failure.ERROR
             }
             // A layout change either reaches this load here or moves the published corrector in request().
@@ -467,8 +475,9 @@ class CorrectorRepository(
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         // The owner's objects, shared with the settings pages (#736): loaded on its thread, this one waits.
-        // A store that could not read them throws (PersonalData.Unreadable): the build fails as an ERROR,
-        // the language types without corrections and nothing is learned until it is built again (#698).
+        // A store that could not read them throws (PersonalData.Unreadable): the build fails as
+        // PERSONAL_UNREADABLE, the language types without corrections and nothing is learned until it is
+        // built again, at a later request (#698, #751).
         val data = personalData().getBlocking(lang)
         val personal = cached(personalModels, lang, gen) { data.model }.also { it.blocked = blocked }
         personal.largeKeys = wanted.large
@@ -575,6 +584,9 @@ class CorrectorRepository(
 
         /** The wait after a build that failed otherwise: one more try, half a minute on. */
         val ERROR_RETRIES_MS = listOf(30_000L)
+
+        /** The least wait between two builds of a language whose learned words the store could not read (#751). */
+        const val PERSONAL_RETRY_MS = 30_000L
         private const val MB = 1024L * 1024L
 
         /**

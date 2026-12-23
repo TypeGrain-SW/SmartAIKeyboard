@@ -140,16 +140,26 @@ internal fun forgetEverythingLearned(ctx: Context, done: (Boolean) -> Unit = {})
 
 /**
  * Applies [change] to the learned words of [lang] through their owner ([PersonalData.editWords]), on
- * its thread. The keyboard is told on the main thread when they changed, also when the page is gone by
- * then; [done] hears what it came to, null when it failed, only while the page is there ([onPage]).
+ * its thread. On the main thread, also when the page is gone by then (its activity was recreated, #751):
+ * the keyboard is told when they changed, and a change that failed or is not saved is said in a toast,
+ * through the app. [done] hears what it came to, null when it failed, only while the page is there ([onPage]).
  */
 internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit) {
     val app = ctx.applicationContext ?: ctx
     PersonalData.of(ctx).editWords(lang, change) { result ->
         val edited = result.getOrNull()
         onMain {
-            if (edited == PersonalData.Edited.SAVED || edited == PersonalData.Edited.NOT_SAVED) TypingPrefs(app).markDictionaryChanged()
+            if (edited != null && edited != PersonalData.Edited.UNCHANGED) TypingPrefs(app).markDictionaryChanged()
+            editedMessage(edited)?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
             if (!ctx.isGone()) done(edited)
         }
     }
+}
+
+/** The toast for a page's change that came to [edited] ([editLearnedWords]); null when all went well. */
+internal fun editedMessage(edited: PersonalData.Edited?): Int? = when (edited) {
+    null -> R.string.learned_change_failed
+    PersonalData.Edited.NOT_SAVED -> R.string.learned_change_not_saved
+    PersonalData.Edited.NOT_KEPT -> R.string.learned_change_not_kept
+    PersonalData.Edited.SAVED, PersonalData.Edited.UNCHANGED -> null
 }

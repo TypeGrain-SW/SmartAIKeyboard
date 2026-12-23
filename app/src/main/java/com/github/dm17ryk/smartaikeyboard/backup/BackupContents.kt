@@ -252,14 +252,17 @@ object BackupContents {
      * transaction of the personal store ([BackupStore.replaceWordTexts]). All of it runs as one step of
      * the personal data's owner ([BackupStore.exclusive]): no word learned or deleted between the read
      * and the write is undone by a rollback. A word deleted after the backup was made comes back with it,
-     * on purpose: the user asked for what the backup holds.
+     * on purpose: the user asked for what the backup holds. A text file of an older version that could not
+     * be taken in does not block it (#751): it stays until the restore is written, which then deletes it,
+     * and stays after a rollback ([BackupStore.rollbackTexts]). Words that cannot be read otherwise stop it
+     * before anything changes ([BackupProblem.WORDS_UNREADABLE]).
      */
     fun apply(store: BackupStore, plan: RestorePlan) = store.exclusive {
         // The files the plan restores: a backup's, and for a move [moveExtras] too.
         val restored = moved.filterKeys { it in plan.settings }
         val before = Snapshot(
             prefs = restored.keys.associateWith { store.prefs(it) },
-            texts = store.wordTexts(),
+            texts = store.rollbackTexts(),
         )
         try {
             store.replaceWordTexts(WordTexts(plan.words, plan.learned))
@@ -273,6 +276,9 @@ object BackupContents {
             rollBack(store, before)
             throw BackupException(BackupProblem.NOT_WRITTEN, "restore not written", e)
         }
+        // Only now, so a rollback never finds a text file gone that its snapshot left out.
+        runCatching { store.restored() }
+        Unit
     }
 
     /**
@@ -331,14 +337,27 @@ interface BackupStore {
     /** Removes [remove] and puts [put] in [file] at once; throws when it could not be written. */
     fun editPrefs(file: String, remove: Set<String>, put: Map<String, Any>)
 
-    /** Everything learned now, every language's words and model. */
+    /**
+     * Everything learned now, every language's words and model. Throws, as [BackupProblem.WORDS_UNREADABLE]
+     * for the app's store, when any of it cannot be read.
+     */
     fun wordTexts(): WordTexts
 
     /**
+     * What a restore puts back if it fails ([BackupContents.apply]): as [wordTexts], but a text file of an
+     * older version that could not be taken in (#751) is left out and stays where it is, so it never
+     * blocks a restore. Throws as [wordTexts] for anything else.
+     */
+    fun rollbackTexts(): WordTexts = wordTexts()
+
+    /**
      * Makes [texts] everything learned, all or nothing: a language missing loses its words or model.
-     * Throws when it was not written (nothing changed then).
+     * Throws when it was not written (nothing changed then). A text file left stays until [restored].
      */
     fun replaceWordTexts(texts: WordTexts)
+
+    /** The restore was written whole: what it replaced may go now (a text file left, #751). Never fails it. */
+    fun restored() {}
 
     /** Whether this phone has its own background photo. */
     fun hasPhoto(): Boolean

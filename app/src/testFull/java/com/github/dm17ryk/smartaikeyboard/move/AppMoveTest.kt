@@ -351,6 +351,22 @@ class AppMoveTest {
         assertThrows(java.io.IOException::class.java) { AppBackupStore.collect(app, move = true) }
     }
 
+    @Test
+    fun `a move over a store that cannot be used stops in a cold process, and the card says why in its own words (#751)`() {
+        // A newer version's database: nothing has opened the store yet, the move's backup is the first.
+        app.getDatabasePath(PersonalStore.NAME).apply { parentFile!!.mkdirs() }.let { db ->
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(db, null).use { it.version = 99 }
+        }
+        val activity = readyBridge()
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+        assertEquals(MoveStatus(MoveStatus.Kind.WORDS_UNREADABLE), MovePrefs(app).status)
+        assertNull("nothing handed over", shadowOf(activity).nextStartedActivityForResult)
+        assertFalse(AppMove.backupFile(app).exists())
+        val reason = app.getString(R.string.move_failed, app.getString(R.string.move_failed_words_unreadable))
+        assertEquals(reason, AppMove.statusText(app))
+    }
+
     // ------------------------------------------------------------------ the bridge's hand-over
 
     @Test
@@ -448,7 +464,8 @@ class AppMoveTest {
         assertEquals(MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, "not allowed"), MovePrefs(app).status)
         assertFalse(MovePrefs(app).requested)
         assertFalse(AppMove.backupFile(app).exists())
-        assertTrue(AppMove.statusText(app)!!.contains("not allowed"))
+        // The exception's English text is kept for the log, never put in the card's translated sentence (#751).
+        assertEquals(app.getString(R.string.move_failed, app.getString(R.string.move_failed_hand_over)), AppMove.statusText(app))
     }
 
     @Test

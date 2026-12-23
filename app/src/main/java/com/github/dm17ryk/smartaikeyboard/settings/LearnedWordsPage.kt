@@ -160,27 +160,21 @@ private class LearnedWordsScreen(private val ctx: Context) {
     /**
      * Changes the words of the shown language through their owner (the keyboard follows); [done] hears
      * what it came to, null when it failed, after the redraw. A change not saved, or one that failed, is
-     * said in a toast. Nothing of the page is touched once the activity is gone ([editLearnedWords]).
+     * said in a toast, also once the activity is gone; nothing of the page is touched then ([editLearnedWords]).
      */
     private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
         editLearnedWords(ctx, lang, edit) { edited ->
             render()
-            when (edited) {
-                null -> toast(R.string.learned_change_failed)
-                PersonalData.Edited.NOT_SAVED -> toast(R.string.learned_change_not_saved)
-                else -> Unit
-            }
             done(edited)
         }
     }
-
-    private fun toast(message: Int) = Toast.makeText(ctx.applicationContext, message, Toast.LENGTH_LONG).show()
 
     /**
      * Deletes [word] in the shown language ([PersonalData.deleteWord]). The list changes only once the
      * owner answers: made, or kept durably to be made later (at the next save or start; said in plain
      * words), the word leaves the list for Removed; not made nor kept, or failed, the page says so and the
-     * word stays. The keyboard is told also when the page is gone by then.
+     * word stays. The keyboard is told, and the toast shown through the app, also when the page is gone
+     * by then (its activity was recreated, #751).
      */
     private fun delete(word: String) {
         val app = ctx.applicationContext ?: ctx
@@ -188,14 +182,13 @@ private class LearnedWordsScreen(private val ctx: Context) {
             val deleted = result.getOrDefault(PersonalStore.Deleted.FAILED)
             onMain {
                 if (deleted != PersonalStore.Deleted.FAILED) TypingPrefs(app).markDictionaryChanged()
-                if (ctx.isGone()) return@onMain
                 val message = when (deleted) {
                     PersonalStore.Deleted.MADE -> R.string.learned_deleted
                     PersonalStore.Deleted.PENDING -> R.string.learned_deleted_pending
                     PersonalStore.Deleted.FAILED -> R.string.learned_delete_failed
                 }
-                render()
                 Toast.makeText(app, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                if (!ctx.isGone()) render()
             }
         }
     }

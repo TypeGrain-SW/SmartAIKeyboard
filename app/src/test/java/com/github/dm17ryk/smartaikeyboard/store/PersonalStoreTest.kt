@@ -362,42 +362,47 @@ class PersonalStoreTest {
 
     @Test
     fun `a move-in killed at any step leaves the text file or the whole store`() {
-        for (step in PersonalStore.Step.entries) {
-            for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
-                tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
-                val text = textFile("ru", what).apply { parentFile!!.mkdirs(); writeText("the old file") }
-                val words = words()
-                val model = model()
-                val store = store()
-                store.replaceWords("ru", LearnedWords().apply { add("старое", WordSource.TYPED, 1L) })
-                store.failAt = step
-                assertThrows(PersonalStore.InjectedFailure::class.java) {
-                    if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text) { words } else store.moveModelIn("ru", text) { model }
-                }
-                // The process dies here: no clean close, no checkpoint. The files as they are now.
-                val crashed = crashCopy()
-                store.close()
-
-                val next = store(crashed)
-                val label = "$step $what"
-                val taken = step >= PersonalStore.Step.AFTER_COMMIT
-                if (taken) {
-                    // The words meet the store's own "старое": merged with it, never moved over it (#736).
-                    if (what == PersonalStore.WORDS) {
-                        val merged = (listOf("старое") + words.entries().map { it.word }).sorted()
-                        assertEquals(label, merged, next.loadWords("ru")!!.entries().map { it.word }.sorted())
-                    } else {
-                        assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
+        // Seeded: the store has words of its own, so the words file is merged; not: the first move of both (#751).
+        for (seeded in listOf(true, false)) {
+            for (step in PersonalStore.Step.entries) {
+                for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
+                    tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+                    val text = textFile("ru", what).apply { parentFile!!.mkdirs(); writeText("the old file") }
+                    val words = words()
+                    val model = model()
+                    val store = store()
+                    val own = if (seeded) listOf("старое") else emptyList()
+                    if (seeded) store.replaceWords("ru", LearnedWords().apply { add("старое", WordSource.TYPED, 1L) })
+                    store.failAt = step
+                    assertThrows(PersonalStore.InjectedFailure::class.java) {
+                        if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text) { words } else store.moveModelIn("ru", text) { model }
                     }
-                } else {
-                    assertEquals(label, "the old file", text.readText())
-                    assertEquals(label, listOf("старое"), next.loadWords("ru")!!.entries().map { it.word })
-                    assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
+                    // The process dies here: no clean close, no checkpoint. The files as they are now.
+                    val crashed = crashCopy()
+                    store.close()
+
+                    val next = store(crashed)
+                    val label = "seeded=$seeded $step $what"
+                    val taken = step >= PersonalStore.Step.AFTER_COMMIT
+                    if (taken) {
+                        // Seeded, the words meet the store's own "старое": merged with it, never moved over it (#736).
+                        if (what == PersonalStore.WORDS) {
+                            val all = (own + words.entries().map { it.word }).sorted()
+                            assertEquals(label, all, next.loadWords("ru")!!.entries().map { it.word }.sorted())
+                        } else {
+                            assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
+                        }
+                    } else {
+                        assertEquals(label, "the old file", text.readText())
+                        assertEquals(label, own, next.loadWords("ru")!!.entries().map { it.word })
+                        assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
+                    }
+                    // Only a first move marks the file moved: the model always, the words when the store had none.
+                    val firstMove = what == PersonalStore.MODEL || !seeded
+                    assertEquals(label, firstMove && taken, next.isMoved("ru", what))
+                    assertTrue(label, text.exists())
+                    next.close()
                 }
-                // Only a first move (the model here: the store has no rows of it) marks the file moved.
-                assertEquals(label, what == PersonalStore.MODEL && taken, next.isMoved("ru", what))
-                assertTrue(label, text.exists())
-                next.close()
             }
         }
     }

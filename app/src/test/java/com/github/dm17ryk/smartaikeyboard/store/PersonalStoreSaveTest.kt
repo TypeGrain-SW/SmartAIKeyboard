@@ -357,11 +357,13 @@ class PersonalStoreSaveTest {
 
     @Test
     fun `a deletion while text files are left is made at once and kept out of them through every kill`() {
-        for (modelFirst in listOf(false, true)) for (step in PersonalStore.Step.entries) {
+        // Seeded: a deletion made before the first move, noted for the text files (the store holds no row of
+        // it, so each file is still a first move); not: the first moves alone, with nothing noted (#751).
+        for (seeded in listOf(true, false)) for (modelFirst in listOf(false, true)) for (step in PersonalStore.Step.entries) {
             opened.forEach(PersonalStore::close)
             opened.clear()
             tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
-            val label = "$step, ${if (modelFirst) "model" else "words"} first"
+            val label = "seeded=$seeded $step, ${if (modelFirst) "model" else "words"} first"
             val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
             val modelText = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("old model") }
             val fromWords = { s: PersonalStore -> s.moveWordsIn("ru", wordsText) { words().apply { add("дом", WordSource.TYPED, 5L) } } }
@@ -369,16 +371,22 @@ class PersonalStoreSaveTest {
             val (first, second) = if (modelFirst) fromModel to fromWords else fromWords to fromModel
 
             var store = textStore()
-            assertEquals(label, PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
-            assertFalse("$label: made in the store at once", pendingFile.exists())
-            assertTrue(label, notesFile.readText().contains("кот"))
+            if (seeded) {
+                assertEquals(label, PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+                assertFalse("$label: made in the store at once", pendingFile.exists())
+                assertTrue(label, notesFile.readText().contains("кот"))
+            }
 
             store.failAt = step // the first move fails or is killed there; the store starts again
             assertThrows(label, PersonalStore.InjectedFailure::class.java) { first(store) }
             store.close()
             store = textStore()
             assertTrue(label, first(store))
-            assertTrue("$label: the other file holds it still", notesFile.readText().contains("кот"))
+            // A kill after the commit leaves only the file to delete; else the try again is the first move.
+            val took = if (step >= PersonalStore.Step.AFTER_COMMIT) PersonalStore.Took.LEFT_OVER else PersonalStore.Took.MOVED
+            assertEquals(label, took, store.lastTook)
+            assertEquals(label, true, store.isMoved("ru", if (modelFirst) PersonalStore.MODEL else PersonalStore.WORDS))
+            if (seeded) assertTrue("$label: the other file holds it still", notesFile.readText().contains("кот"))
 
             // A second deletion while one file is left, as the user makes it on what is loaded.
             val live = store.load("ru")!!
@@ -397,7 +405,7 @@ class PersonalStoreSaveTest {
             assertFalse(label, pendingFile.exists())
 
             val loaded = store.load("ru")!!
-            for (gone in listOf("кот", "мама")) {
+            for (gone in if (seeded) listOf("кот", "мама") else listOf("мама")) {
                 assertFalse("$label $gone", gone in loaded.words)
                 assertTrue("$label $gone", loaded.words.isRemoved(gone))
                 assertEquals("$label $gone", 0.0, loaded.model.wordCount(gone), 0.0)
@@ -520,6 +528,30 @@ class PersonalStoreSaveTest {
         assertEquals(60L, store.load("ru")!!.words.get("кот")!!.added)
         assertFalse("the line ended", pendingFile.exists())
         assertEquals(60L, store.loadWords("ru")!!.get("кот")!!.added)
+    }
+
+    @Test
+    fun `an import is in once committed - a failure after it is no failure, and a line that stays never deletes what it brought back (#751)`() {
+        saved(words(), model()).close()
+        // A line a kill left alone, and from now on the list cannot be replaced.
+        val line = PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот", PendingDeletions.newId())
+        assertTrue(PendingDeletions(pendingFile).add(line))
+        val blocker = File(pendingFile.path + ".new").apply { mkdirs() }
+        blocker.resolve("x").writeText("")
+        var store = store()
+        store.failAt = PersonalStore.Step.AFTER_COMMIT
+        assertTrue("committed: the caller must not roll it back", store.replaceAll(mapOf("ru" to words()), mapOf("ru" to model())))
+        store.failAt = null
+        assertTrue("the line stayed", pendingFile.readText().contains("кот"))
+        assertTrue("кот" in store.load("ru")!!.words)
+        assertTrue("кот" in store.loadWords("ru")!!)
+        store.close()
+
+        store = store()
+        assertTrue("after a restart", "кот" in store.load("ru")!!.words)
+        blocker.deleteRecursively()
+        assertTrue("кот" in store.load("ru")!!.words)
+        assertTrue("кот" in store.loadWords("ru")!!)
     }
 
     @Test

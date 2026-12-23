@@ -47,7 +47,7 @@ import java.security.MessageDigest
  *   The store keeps only the length and the hash of each file it took in, never its words.
  * - [deleteAll] deletes the database files and the copy set aside; any delete of a word deletes that copy.
  * - The text files of a language are copied into `no_backup/` ([TEXT_COPY_DIR], [TextCopy]) before
- *   their first move, a safety net kept for [TextCopy.DAYS] days: every deletion is made on that copy
+ *   their first move or merge, a safety net kept for [TextCopy.DAYS] days: every deletion is made on that copy
  *   too, before it counts as made, and [deleteAll] and the deletion of its language delete it.
  * - Android backup and device transfer leave the files out (both backup rule files).
  *
@@ -392,10 +392,30 @@ class PersonalStore(
      * whose hash the store does not know (neither moved nor merged), or that cannot be read. True when
      * the store cannot tell.
      */
-    private fun textLeft(lang: String): Boolean = using(true) { db ->
-        listOf(WORDS, MODEL).any { what ->
-            val file = textFile(lang, what)
-            file != null && file.isFile && TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) }
+    private fun textLeft(lang: String): Boolean = listOf(WORDS, MODEL).any { what -> textFile(lang, what)?.let { fileLeft(lang, what, it) } ?: false }
+
+    /**
+     * Whether the text [file] of [what] of [lang] is still to be taken in: there (a folder of its name is
+     * not a file), and its hash unknown to the store (neither moved nor merged, nor one Forget all could
+     * not delete, [knowFiles]), or it cannot be read. True when the store cannot tell.
+     */
+    @Synchronized
+    internal fun fileLeft(lang: String, what: String, file: File): Boolean =
+        file.isFile && using(true) { db -> TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) } }
+
+    /**
+     * Forget all could not delete these text files (#751): their hashes go into the store (new and empty
+     * then), in one durable transaction, so a take-in only ever deletes them ([Took.LEFT_OVER]) and never
+     * reads them in: the forget all can end, and is not made again at each start over what was learned
+     * since. False when one cannot be read (its hash is not known) or the store cannot write.
+     */
+    @Synchronized
+    fun knowFiles(files: List<Triple<String, String, File>>): Boolean {
+        if (files.isEmpty()) return true
+        val texts = files.map { (lang, what, file) -> Triple(lang, what, TextFile.of(file) ?: return false) }
+        return using(false) { db ->
+            durably(db) { texts.forEach { (lang, what, t) -> StoreRows.recordFile(db, lang, what, t.sha256, t.length, clock()) } }
+            true
         }
     }
 
@@ -426,7 +446,8 @@ class PersonalStore(
      * - else, the language's first, with nothing in the store it would replace ([firstMove]): [move]
      *   puts its rows in the store and it is marked moved;
      * - else (a file a build without the store wrote since, or one the store has newer rows than):
-     *   [merge] merges it, the store's Removed list holding.
+     *   [merge] merges it, the store's Removed list holding; a language's first file is copied first
+     *   here too, and a copy that cannot be kept leaves it for the next try.
      * The rows and the file's hash are written in one transaction, made durable (synchronous FULL,
      * then a checkpoint) before [file] is deleted. A kill at any point leaves either the file with
      * nothing of it stored (the rows, if any, roll back), or all of it stored with its hash, the file
@@ -460,6 +481,11 @@ class PersonalStore(
                     lastTook = Took.MOVED
                 }
                 else -> {
+                    // A language's first file of [what] is copied before a merge too (#751): merged because
+                    // the store has rows already (a first move that failed, the run learned into the store),
+                    // it is where the copy is worth most. Not a file a build without the store wrote after
+                    // a move: the copy of the first one is kept.
+                    if (!StoreRows.isMoved(db, lang, what) && !keepCopy(lang, what, text, made)) return@using false
                     merge(db, read(text.text, made), text)
                     lastTook = Took.MERGED
                 }
@@ -515,13 +541,14 @@ class PersonalStore(
      * transaction is in the database file, or (a reader in the way) in the log for good, the checkpoint
      * owed. A test makes it fail at each [Step].
      */
-    private fun durably(db: SQLiteDatabase, write: () -> Unit) {
+    private fun durably(db: SQLiteDatabase, committed: () -> Unit = {}, write: () -> Unit) {
         db.execSQL("PRAGMA synchronous = FULL")
         try {
             db.inTransaction {
                 write()
                 step(Step.BEFORE_COMMIT)
             }
+            committed()
             step(Step.AFTER_COMMIT)
             checkpoint(db)
         } finally {
@@ -771,9 +798,13 @@ class PersonalStore(
     fun markForgetAll(): Boolean =
         pending?.add(deletion(PendingDeletions.Action.ALL, PendingDeletions.ALL_LANG)) ?: false
 
-    /** Whether a forget all a run began was left unfinished: it is made before anything is loaded. */
+    /**
+     * Whether a forget all a run began was left unfinished: it is made before anything is loaded. Not
+     * one an import came after ([replaceAll] marks the lines it supersedes made): its line may have
+     * stayed only because the list could not be written then.
+     */
     @Synchronized
-    fun forgetAllPending(): Boolean = pending?.all().orEmpty().any { it.action == PendingDeletions.Action.ALL }
+    fun forgetAllPending(): Boolean = pending?.all().orEmpty().any { it.action == PendingDeletions.Action.ALL && !madeInStore(it) }
 
     /**
      * A forget all deleted everything, the store ([deleteAll]) and what lies outside it: its line ends,
@@ -798,29 +829,46 @@ class PersonalStore(
      * it on purpose: the user asked for what the backup holds. The write is durable before this returns
      * (synchronous FULL, then a checkpoint, as a move); then the copy set aside and the copy of the text
      * files go (they may hold a word the dropped lines deleted), and the file is scrubbed. False when
-     * nothing changed.
+     * nothing changed. True once the transaction is committed, whatever fails after it (#751): the
+     * caller would roll back an import that is in. So no step after it can undo it:
+     * - the pending lines are marked made in the same transaction, so one whose line stays (the list
+     *   not written) never deletes a row the backup brought back, now or at a later start;
+     * - a checkpoint that fails is owed, as after any write;
+     * - a copy of the text files that cannot be deleted goes at the next start ([TextCopy.deleteAll]).
      */
     @Synchronized
     fun replaceAll(words: Map<String, LearnedWords>, models: Map<String, PersonalModel>): Boolean {
-        val written = using(false) { db ->
-            durably(db) {
-                val now = clock()
-                val stored = StoreRows.languages(db)
-                for (lang in stored - words.keys) StoreRows.WORD_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
-                for (lang in stored - models.keys) StoreRows.MODEL_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
-                words.forEach { (lang, w) -> StoreRows.writeWords(db, lang, w, now) }
-                models.forEach { (lang, m) -> StoreRows.writeModel(db, lang, m, now) }
+        val lines = pending?.all().orEmpty()
+        var committed = false
+        val clean = try {
+            using(false) { db ->
+                durably(db, committed = { committed = true }) {
+                    val now = clock()
+                    val stored = StoreRows.languages(db)
+                    for (lang in stored - words.keys) StoreRows.WORD_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
+                    for (lang in stored - models.keys) StoreRows.MODEL_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
+                    words.forEach { (lang, w) -> StoreRows.writeWords(db, lang, w, now) }
+                    models.forEach { (lang, m) -> StoreRows.writeModel(db, lang, m, now) }
+                    lines.filter { it.id.isNotEmpty() }.forEach { StoreRows.markMade(db, it.id) }
+                }
+                true
             }
-            true
+        } catch (e: RuntimeException) {
+            if (!committed) throw e
+            Log.w(TAG, "an import is in, a step after it failed: ${e.javaClass.simpleName}")
+            false
         }
-        if (!written) return false
+        if (!committed) return false
+        if (!clean && !checkpointOwed) owe("a step after an import failed")
         words.values.forEach { it.takeChanges() }
         models.values.forEach { it.takeChanges() }
         // A forget all left unfinished is made before any import ([PersonalData]): every line goes.
-        pending?.clear()
+        if (pending?.clear() == false && lines.any { it.id.isEmpty() }) {
+            Log.w(TAG, "pending deletions without an id stay after an import: the list could not be written")
+        }
         textNotes?.clear()
         deleteAside()
-        if (textCopy?.deleteAll() == false) Log.w(TAG, "the copy of the text files could not be deleted after an import")
+        if (textCopy?.deleteAll() == false) Log.w(TAG, "the copy of the text files could not be deleted after an import: deleted at the next start")
         using(false) { db -> scrub(db) }
         return true
     }

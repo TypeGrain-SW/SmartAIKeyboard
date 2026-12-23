@@ -44,13 +44,27 @@ class AppBackupStore(
         if (!editor.commit()) throw IOException("cannot write $file")
     }
 
-    /** What was learned is saved first, then read in the text formats, by language (only codes a backup takes). */
-    override fun wordTexts(): WordTexts {
-        val (words, models) = PersonalData.of(app).exportTexts()
+    /**
+     * What was learned is saved first, then read in the text formats, by language (only codes a backup
+     * takes). Words that cannot be read are [BackupProblem.WORDS_UNREADABLE] (#751).
+     */
+    override fun wordTexts(): WordTexts = texts(keepLeft = false)
+
+    override fun rollbackTexts(): WordTexts = texts(keepLeft = true)
+
+    private fun texts(keepLeft: Boolean): WordTexts {
+        val (words, models) = try {
+            PersonalData.of(app).exportTexts(keepLeft)
+        } catch (e: IOException) {
+            throw BackupException(BackupProblem.WORDS_UNREADABLE, "learned words not read", e)
+        }
         return WordTexts(words.filterKeys(BackupFile::isLanguageCode), models.filterKeys(BackupFile::isLanguageCode))
     }
 
-    /** Read with the keyboard's own readers, then put in the personal store in one transaction. */
+    /**
+     * Read with the keyboard's own readers, then put in the personal store in one transaction. A text
+     * file left stays ([restored] deletes it once the whole restore is written).
+     */
     override fun replaceWordTexts(texts: WordTexts) {
         val langs = texts.words.keys + texts.learned.keys
         langs.forEach { require(BackupFile.isLanguageCode(it)) { "language code" } }
@@ -58,6 +72,12 @@ class AppBackupStore(
         val words = texts.words.mapValues { (_, text) -> LearnedWords.parse(text) }
         if (!importAll(words, models)) throw IOException("the personal store did not take the words")
     }
+
+    /**
+     * The restore is written whole: a text file of an older version still there goes, never to be taken
+     * in over it, with any temporary file beside it.
+     */
+    override fun restored() = PersonalData.of(app).deleteTextsLeft()
 
     override fun hasPhoto(): Boolean = BackdropPhoto.exists(app)
 

@@ -104,6 +104,7 @@
     <string name="learned_loading">Loading your words…</string>
     <string name="learned_load_failed">Your words could not be read. Try again later.</string>
     <string name="learned_change_not_saved">Changed, but not saved yet.</string>
+    <string name="learned_change_not_kept">Changed for now, but your words cannot be saved on this phone at the moment: the change is lost when the keyboard restarts. Restarting the phone may help.</string>
     <string name="learned_edit_title">Edit word</string>
     <string name="learned_save">Save</string>
     <string name="learned_change_failed">Could not change the word.</string>

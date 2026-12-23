@@ -75,8 +75,21 @@ internal class TextCopy(private val dir: File, private val clock: () -> Long) {
         }
     }
 
-    /** Deletes the whole copy. */
-    fun deleteAll(): Boolean = !dir.exists() || dir.deleteRecursively()
+    /**
+     * Deletes the whole copy. What cannot be deleted now goes at the next [expire] (#751): its stamp goes
+     * first, or is set to the epoch, and a copy without a readable time, or that old, is past its days.
+     */
+    fun deleteAll(): Boolean {
+        if (!dir.exists() || dir.deleteRecursively()) return true
+        if (stamp.exists() && !stamp.delete()) {
+            try {
+                write(stamp, "0".toByteArray())
+            } catch (e: IOException) {
+                Log.w(TAG, "text copy not deleted, nor marked to be: ${e.javaClass.simpleName}")
+            }
+        }
+        return false
+    }
 
     private fun scrubFile(file: File, what: String, d: PendingDeletions.Deletion): Boolean {
         if (!file.isFile) return true
