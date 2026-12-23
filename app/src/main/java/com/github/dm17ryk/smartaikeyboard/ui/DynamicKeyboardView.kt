@@ -1143,7 +1143,8 @@ class DynamicKeyboardView(
         }
         if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         cap.onFaceMoved = { dy ->
-            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)            corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
+            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)
+            corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
         }
 
         // The hint as written and as Shift shows it (a letter becomes a capital).
