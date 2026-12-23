@@ -586,6 +586,7 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             // After the field ended: it may have posted some of these.
             mainHandler.removeCallbacks(snapshotRunnable)
+            mainHandler.removeCallbacks(settleRunnable)
             mainHandler.removeCallbacks(clipExpiry)
             mainHandler.removeCallbacks(clipPanelExpiry)
             mainHandler.removeCallbacks(clipStoreExpiry)
@@ -1532,6 +1533,7 @@ class LlmKeyboardService : InputMethodService() {
         historyUnsure = false
         composingNotOurs = false
         expected.fieldStarted()
+        wordSure() // a word of the old field is not checked against the new one (#763)
         addressInField = false
         scannedText = null
         scannedHasAddress = false
@@ -1862,8 +1864,10 @@ class LlmKeyboardService : InputMethodService() {
         composingNotOurs = reported != null &&
             if (expected.composingKnownNow) reported != expected.composing else reported.second - reported.first != session.currentWord.length
         // A selection the keyboard's edits did not make (a tap, the handles, a word selected, the app):
-        // its next edit goes there (#381).
+        // its next edit goes there (#381). Or a late one they did make (#763), with newer ones still to be reported.
+        val open = expected.openStates
         val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val report = expected.lastReport
         // A selection past the end of the text: the app changed it, even if the read due finds the same
         // text again (it wrote, then emptied the field): what is read next is where Undo stops (#381).
         if (historyAllowed && expected.changedElsewhere) historyUnsure = true
@@ -1879,11 +1883,13 @@ class LlmKeyboardService : InputMethodService() {
         val stepEnds = historyAllowed && (newSelStart != newSelEnd || movedByOthers || maybeCleared(newSelStart, newSelEnd))
         handlingReport = true
         try {
-            cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd) }
+            cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd, report, open) }
         } finally {
             handlingReport = false
         }
         if (stepEnds) readOwed = true
+        // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
+        if (report == ExpectedField.Report.LATE) return
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
         pickedCursor = -1
@@ -1893,15 +1899,23 @@ class LlmKeyboardService : InputMethodService() {
     private fun maybeCleared(newSelStart: Int, newSelEnd: Int): Boolean =
         historyAllowed && newSelStart == 0 && newSelEnd == 0 && history.present?.text?.isNotEmpty() == true
 
-    /** [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor. */
-    private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
+    /**
+     * [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor.
+     * [report]: what [ExpectedField] took the report for; [open]: the keyboard's selections still to be
+     * reported before it came. A late one of the keyboard's own (#763) is not where the cursor is: the
+     * editor is further on, so it moves nothing, and the reports still to come are the keyboard's.
+     */
+    private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int, report: ExpectedField.Report, open: Int) {
+        val late = report == ExpectedField.Report.LATE
         // No edit of the keyboard's own since the last report, or not where a pick at the cursor put it: the
         // user put the cursor here (a tap, a cursor handle), or the app did (#385).
         val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
         val userMoved = (!editedSinceReport || pickedElsewhere) && !awaitingCursor
-        selStart = newSelStart
-        selEnd = newSelEnd
-        selectionFresh = true
+        if (!late) {
+            selStart = newSelStart
+            selEnd = newSelEnd
+            selectionFresh = true
+        }
         // Read the text shortly after the changes stop, not on every key; right away after an edit
         // outside the keys or when the app may have cleared the field, so the undo history (#367) ends
         // its step there.
@@ -1917,11 +1931,22 @@ class LlmKeyboardService : InputMethodService() {
         updateAutoCaps()
         val composing = session.currentWord.isNotEmpty()
         if (composing && (candidatesEnd < 0 || newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
-            session.reset()
+            // A selection of the keyboard's own edits (#763): a late report, or the newest one with its
+            // composing text still to be told (an editor that reports it in a second call, or never).
+            // The word stays; the next key, or a pause, checks it against the field first ([settleWord]).
+            if (report != ExpectedField.Report.OTHER) return wordUnsure()
+            // The field emptied: the app sent the message, which ends the word and teaches as before. Any other
+            // move leaves the word unchecked: it teaches nothing ([CommittedWord.dropped]).
+            val sent = newSelStart == 0 && newSelEnd == 0 && connection?.getTextAfterCursor(1, 0)?.isEmpty() == true
+            if (!sent) DebugLog.event("word_moved", "len" to session.currentWord.length, "open" to open, "how" to "report")
+            session.reset(dropped = !sent)
             // Tapped into another word while typing: that word gets its candidates (#385).
             if (noteCursorWord(userMoved, newSelStart, newSelEnd)) showSuggestions(session.currentWord)
             return
         }
+        if (late) return
+        // The newest selection, the word composing at the cursor: the editor holds it as the keys left it.
+        if (report == ExpectedField.Report.NEWEST) wordSure()
         // Where our own last edit left the cursor; any other position means the user moved it.
         if (awaitingCursor) {
             awaitingCursor = false
@@ -2005,8 +2030,9 @@ class LlmKeyboardService : InputMethodService() {
     private fun sessionEdit(ic: InputConnection, edit: () -> Unit) {
         ic.beginBatchEdit()
         // The session's own work (recomposing on Delete, the corrector on Space) has its own step; its
-        // editor calls and the suggestions it asks for count as theirs (#292).
-        try { keyTiming.measure(KeyTiming.Phase.SESSION) { edit() } } finally { ic.endBatchEdit() }
+        // editor calls and the suggestions it asks for count as theirs (#292). A word a report let pass
+        // is checked against the field first (#763).
+        try { keyTiming.measure(KeyTiming.Phase.SESSION) { settleWord(ic, mark = true); edit() } } finally { ic.endBatchEdit() }
         awaitingCursor = session.hasPendingEdit
         bindCorrection()
     }
@@ -2440,6 +2466,64 @@ class LlmKeyboardService : InputMethodService() {
         session.reset()
     }
 
+    /**
+     * A report let the word being typed pass (#763): one of the keyboard's own edits, not showing the
+     * word composing at the cursor. Late, as reports come while the phone is busy, or of an editor that
+     * tells the composing text in a second report, or never. But a tap the editor reported just as one
+     * of them looks the same, so the word is checked against the field ([settleWord]) before a key types
+     * on it, and after [SETTLE_MS] if no key comes: a move is let pass that long at most, and nothing is
+     * written meanwhile.
+     */
+    private var wordUnsettled = false
+
+    private val settleRunnable = Runnable {
+        val ic = connection ?: return@Runnable
+        // As for a report: what the check sends (finishing a word the user moved away from) is not a key's.
+        handlingReport = true
+        try {
+            cursorText.during { settleWord(ic, mark = false) }
+        } finally {
+            handlingReport = false
+        }
+    }
+
+    private fun wordUnsure() {
+        wordUnsettled = true
+        mainHandler.removeCallbacks(settleRunnable)
+        mainHandler.postDelayed(settleRunnable, SETTLE_MS)
+    }
+
+    private fun wordSure() {
+        if (!wordUnsettled) return
+        wordUnsettled = false
+        mainHandler.removeCallbacks(settleRunnable)
+    }
+
+    /**
+     * After a report let the word being typed pass ([wordUnsettled]): the word must be right before the
+     * cursor, and the cursor where the keyboard's edits left it ([expected]), as the editor says right
+     * now. Then, with [mark] (a key is about to type on it), the word is marked composing again where
+     * it is: an editor that dropped its composing text (a tap right at the word's end) would otherwise
+     * get the next letter's whole word put in at the cursor. Otherwise the user or the app moved the
+     * cursor: the word is left as it is, as for a report of the move, and the key types where the cursor
+     * went. When that cannot be told (the field not known, an editor that does not say where its cursor
+     * is), the word is left too: a missed correction, never a letter in the wrong place.
+     */
+    private fun settleWord(ic: InputConnection, mark: Boolean) {
+        if (!wordUnsettled) return
+        val word = session.currentWord
+        if (word.isEmpty()) return wordSure()
+        val known = expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }
+        val cursor = known?.selEnd
+        val inPlace = cursor != null && reportedCursor(ic) == cursor &&
+            ic.getTextBeforeCursor(word.length, 0)?.toString() == word
+        if (inPlace && !mark) return // checked: the key to come marks it
+        if (inPlace && cursor != null && ic.setComposingRegion(cursor - word.length, cursor)) return wordSure()
+        wordSure()
+        DebugLog.event("word_moved", "len" to word.length, "open" to expected.openStates, "how" to "check")
+        session.reset(dropped = true)
+    }
+
     private fun rerender() {
         keyTiming.measure(KeyTiming.Phase.DRAW) {
             // Building the keys replaces the emoji or the Translate & style panel; typing for Translate goes on.
@@ -2528,7 +2612,8 @@ class LlmKeyboardService : InputMethodService() {
     private fun checkLateWords(): Boolean {
         val ic = connection ?: return false
         ic.beginBatchEdit()
-        val moved = try { session.onCorrectorReady() } finally { ic.endBatchEdit(); bindCorrection() } ?: return false
+        // Its fixes go before the word being typed: one a report let pass is checked against the field first (#763).
+        val moved = try { settleWord(ic, mark = true); session.onCorrectorReady() } finally { ic.endBatchEdit(); bindCorrection() } ?: return false
         // Our own edit: the cursor update it brings is not the user moving the cursor. A correction that
         // kept the length left the cursor where it was, and editors report only a change, so no update
         // may come: the next one would be the user's own move, which must still end the correction's undo.
@@ -3126,6 +3211,9 @@ class LlmKeyboardService : InputMethodService() {
             sessionEdit(ic) { session.replaceWord(item.text) }
             return
         }
+        // A word a report let pass is checked against the field first (#763): one the cursor left is not replaced.
+        connection?.let { settleWord(it, mark = true) }
+        if (session.currentWord != typed) return
         // Choosing exactly what was typed means "this is a real word": stop correcting it, once an
         // earlier message confirmed it (#89).
         val learned = item.text == typed && session.learnTypedPick()
@@ -4120,6 +4208,11 @@ class LlmKeyboardService : InputMethodService() {
         private const val TAG = "LlmKeyboardService"
         /** A key handled this slowly holds up the next touch noticeably (debug mode logs it). */
         private const val SLOW_KEY_MS = 50L
+        /**
+         * How long a word a report let pass waits for a key before it is checked against the field
+         * anyway (#763, [settleWord]): past the pause between two quick keys, short of a look elsewhere.
+         */
+        private const val SETTLE_MS = 400L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */
         private const val KEYS_CHECK_MS = 2500L
         /** The open clipboard panel checks for expired cards no more often than this. */

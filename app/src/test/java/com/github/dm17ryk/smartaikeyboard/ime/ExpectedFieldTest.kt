@@ -300,6 +300,77 @@ class ExpectedFieldTest {
         assertTrue("a read starts again", field.placementSure)
     }
 
+    @Test
+    fun `a report of an older state of the keyboard's is late only while newer ones are still to come`() {
+        field.fieldStarted()
+        read("a ")
+        field.composed("f", 1)
+        field.composed("fs", 1)
+        field.composed("fsr", 1)
+        assertEquals(3, field.openStates)
+        assertFalse(field.selectionReported(3, 3, 2, 3))
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertEquals("it and those before it leave the list", 2, field.openStates)
+        assertEquals("the field stays as the keyboard's edits leave it", FieldState("a fsr", 5, 5), field.state)
+        assertFalse(field.selectionReported(5, 5, 2, 5))
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+        // The newest one reported: the same report again is a tap there, as one in front of the word is.
+        assertTrue(field.selectionReported(3, 3))
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+        assertTrue(field.selectionReported(2, 2))
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a late report of a state from before the read keeps the newer ones and the field`() {
+        field.fieldStarted()
+        read("a")
+        field.committed(" ", 1)
+        read("a ") // before the editor's report of the space came
+        field.composed("f", 1)
+        assertTrue("the history still ends its step there", field.selectionReported(2, 2))
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertEquals(FieldState("a f", 3, 3), field.state)
+        assertFalse(field.placementSure)
+        assertFalse(field.selectionReported(3, 3, 2, 3))
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertTrue("the composing text reported is the keyboard's", field.composingKnownNow)
+        // The newest state, reported only after the read: the keyboard's own, not late.
+        read("a f")
+        field.finishedComposing()
+        field.composed("x", 1)
+        read("a fx")
+        field.selectionReported(4, 4, 3, 4)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+    }
+
+    @Test
+    fun `a word ended where it was typed is a state of its own, so its late composing report tells nothing`() {
+        // "beautifull" corrected to one letter less, and the space makes up for it: the same selection.
+        field.fieldStarted()
+        read("a ")
+        field.composed("beautifull", 1)
+        field.committed("beautiful ", 1)
+        read("a beautiful ")
+        field.composed("d", 1)
+        field.selectionReported(12, 12, 2, 12)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertTrue("not composing text the editor kept", field.composingKnownNow)
+        field.composed("da", 1)
+        assertEquals(FieldState("a beautiful da", 14, 14), field.state)
+        // Finished where it is: the report of that is the keyboard's, the one before it late.
+        field.fieldStarted()
+        read("a ")
+        field.composed("fsr", 1)
+        field.finishedComposing()
+        field.selectionReported(5, 5, 2, 5)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(5, 5)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
     /** A Delete key event sent right after [before], all the text before the cursor, was read and found as the keyboard knows it. */
     private fun checkedDelete(before: String) {
         assertTrue("\"$before\" before the cursor is as the keyboard knows it", field.beforeDelete(before, whole = true))

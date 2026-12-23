@@ -49,6 +49,13 @@ data class CommittedWord(
     val autoPick: Boolean = false,
     /** The word started a sentence (or the field): a capital put on it is the sentence's, never a name's (#679). */
     val startOfSentence: Boolean = false,
+    /**
+     * The word was left where it was typed, never checked: the cursor moved away from it, or it was no longer
+     * where the keyboard had put it (`word_moved`, #763). It may be a typo, or only the start of a word the
+     * user went on typing, so it teaches nothing: neither a word, nor a typo fixed, nor where the finger lands.
+     * Its uses of words already learned still count.
+     */
+    val dropped: Boolean = false,
 )
 
 /**
@@ -481,8 +488,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         // The words this message typed, by their place in the final text: kept as typed, or a typo fixed by
         // hand (a word rewritten into another may have been pasted).
         val typedAt = HashMap<Int, PersonalModel>()
-        for ((ti, fi) in matches) typedAt[fi] = typedTokens[ti].second.model
-        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedAt[fi] = typedTokens[ti].second.model
+        // A word dropped unchecked (#763) teaches no phrase either.
+        for ((ti, fi) in matches) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
+        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
         learnPhrases(finalText, typedAt, changed)
         changed.forEach(onModelChanged)
     }
@@ -570,7 +578,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val seen = HashSet<Triple<String, String, Boolean>>()
         val touched = LinkedHashSet<Corrector>()
         for (use in CapitalUses.scan(finalText, words, { fi -> CapitalUses.sourceOf(entryAt(fi)?.word) }, countAfterComma)) {
-            val entry = entryAt(use.index) ?: continue
+            // A word dropped unchecked (#763) may be a typo: no name is learned from it.
+            val entry = entryAt(use.index)?.takeIf { !it.word.dropped } ?: continue
             val capitals = capitals(entry.model.lang) ?: continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
             val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
@@ -592,6 +601,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         // A drawn-out word ("дааа", "Даняяя") counts as the word it draws out, never as a new one (#346).
         // As written: "ООО" is an abbreviation, "ооо" a drawn-out "о".
         val counted = c?.stretchedBase(written) ?: word
+        // A word dropped unchecked (#763) is no use of its own: counted, a typo would be learned at its third.
+        if (w.dropped) return noteUsed(entry, counted)
         model.learnWord(previous, counted)
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.
@@ -622,6 +633,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     ): Boolean {
         val w = entry.word
         if (w.committed.contains(' ') || w.typed.contains(' ')) return false // splits and merges
+        // Dropped unchecked (#763): often only the start of the word the user went on typing, never a typo fixed.
+        if (w.dropped) return false
         val typed = w.typed.lowercase()
         // The events' words are in lower case: "capital" says one of them had a capital as typed, committed
         // or sent ("Mark" to "Park"), so a log with words never keeps them (DumpScrubber, #336). "n": which

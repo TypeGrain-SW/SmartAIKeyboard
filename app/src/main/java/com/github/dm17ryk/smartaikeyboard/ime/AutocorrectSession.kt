@@ -901,8 +901,10 @@ class AutocorrectSession(
     /**
      * The cursor moved or the field changed: forget everything about the current word. The word
      * stays in the editor as typed, so it is reported as committed (for learning) like any other.
+     * [dropped]: the word was left unchecked because the cursor left it or it was no longer where the
+     * keyboard put it (#763); its entry teaches nothing ([CommittedWord.dropped]).
      */
-    fun reset() {
+    fun reset(dropped: Boolean = false) {
         keepRestored()
         spaceDue = false
         colonTook = 0
@@ -913,7 +915,7 @@ class AutocorrectSession(
             val typed = currentWord
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && typed.none(::isMark) && !code) {
-                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress))
+                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped))
             }
         }
         beforeLetters = false
