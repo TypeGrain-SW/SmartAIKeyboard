@@ -251,7 +251,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (!LearnedWords.isValid(w)) {
             report(ctx.getString(R.string.never_suggest_not_one_word))
         } else {
-            change({ it.add(w, WordSource.HAND, now()) }) { edited ->
+            // A word learned only by use becomes the user's own: a misspelling among them stays as typed (#753).
+            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) }) { edited ->
                 report(
                     when (edited) {
                         null -> ctx.getString(R.string.learned_change_failed)
