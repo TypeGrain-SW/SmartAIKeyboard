@@ -578,8 +578,12 @@ class AutocorrectSession(
      * adds it to their words when that confirms it ([learnConfirmed]). Never a fragment of a word
      * ([continuesText]), nor in private fields. Call before [pick]; returns whether it was added.
      */
-    fun learnTypedPick(): Boolean =
-        learningEnabled && correctionEnabled && word.isNotEmpty() && !attached && learnConfirmed(currentWord, WordSource.PICKED)
+    fun learnTypedPick(): Boolean {
+        if (!correctionEnabled || word.isEmpty() || attached) return false
+        // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
+        if (!learningEnabled) return false.also { corrector()?.keepWhileHere(currentWord) }
+        return learnConfirmed(currentWord, WordSource.PICKED)
+    }
 
     /**
      * Where the space presses after the previous words landed ([onSpace]), oldest first; null for one

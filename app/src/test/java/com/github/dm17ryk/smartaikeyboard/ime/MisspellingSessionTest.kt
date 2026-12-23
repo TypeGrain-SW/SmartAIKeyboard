@@ -97,6 +97,25 @@ class MisspellingSessionTest {
      * Two words typed right are never glued into a misspelling the corrector learned by use ("ктоб"
      * typed often): the list writes them apart (#753 review). One the user keeps is their spelling.
      */
+    /**
+     * "ухты" is a form of the town Ухта too, but in chat it is the interjection: put in as "ух ты", with the
+     * names on, never "Ухты" (#757 review). "из Ухты" takes one undo.
+     */
+    @Test
+    fun `the interjection ukhty is put in as two words, never the town`() {
+        val c = TestData.corrector("ru", withNames = true)
+        for ((text, want) in listOf("ну ухты, круто " to "ну ух ты, круто ", "ухты! " to "ух ты! ", "ухты какая " to "ух ты какая ")) {
+            val out = FakeEditor()
+            val s = AutocorrectSession(out) { c }
+            for (ch in text) when {
+                ch == ' ' -> s.onSpace()
+                ch.isLetter() -> s.onLetter(ch.toString())
+                else -> s.onSeparator(ch.toString())
+            }
+            assertEquals(text, want, out.toString())
+        }
+    }
+
     @Test
     fun `two words a misspelling learned by use writes apart stay apart`() {
         for (source in listOf(WordSource.TYPED, WordSource.UNKNOWN)) {
@@ -135,6 +154,23 @@ class MisspellingSessionTest {
         val otherSession = AutocorrectSession(other) { ru }.also { it.learningEnabled = false }
         for (ch in "и ктоб ") if (ch == ' ') otherSession.onSpace() else otherSession.onLetter(ch.toString())
         assertEquals("и кто б ", other.toString())
+    }
+
+    /** The same for a pick of the typed word in the strip (#757 review). */
+    @Test
+    fun `with learning off a picked misspelling learned before stays as typed in the next field`() {
+        assertTrue(ru.addUserWord("еслиб", WordSource.UNKNOWN))
+        val learned = ArrayList<String>()
+        ru.onWordLearned = { word, _, _ -> learned += word }
+        session.learningEnabled = false
+        type("и еслиб")
+        assertFalse("nothing is learned", session.learnTypedPick())
+        session.pick("еслиб")
+        val next = FakeEditor()
+        val nextSession = AutocorrectSession(next) { ru }.also { it.learningEnabled = false }
+        for (ch in "и еслиб ") if (ch == ' ') nextSession.onSpace() else nextSession.onLetter(ch.toString())
+        assertEquals("и еслиб ", next.toString())
+        assertEquals(emptyList<String>(), learned)
     }
 
     @Test

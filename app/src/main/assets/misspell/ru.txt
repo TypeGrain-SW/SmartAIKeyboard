@@ -62,6 +62,8 @@
 покрайней	по крайней
 стобой	с тобой
 оттебя	от тебя
+# "ухты" is also a form of the town Ухта ("из Ухты"); kept: the interjection is far more common, and one undo keeps the town (#757).
+ухты	ух ты
 какже	как же
 ктому	к тому
 нуда	ну да

@@ -514,19 +514,6 @@ class MisspellingsTest {
         }
     }
 
-    /**
-     * "ухты" is a form of Ухта (#752) as well as "ух ты" glued: the list leaves it alone, so "из Ухты" is
-     * never put in as "из ух ты", learned by use or not (#753 review).
-     */
-    @Test
-    fun `the town's form ukhty is no misspelling`() {
-        assertNull(TestData.misspellings("ru").fixOf("ухты"))
-        val c = TestData.corrector("ru", withNames = true)
-        assertTrue(c.isKnown("ухты"))
-        val fix = c.correct("ухты", "из").autoCorrection
-        assertTrue("из ухты -> $fix", fix == null || fix == "Ухты")
-    }
-
     /** Insisting on a word as it is put in (an undo, a pick) counts that use and its date, as adding it does (#753 review). */
     @Test
     fun `insisting on a word in use counts the use`() {
