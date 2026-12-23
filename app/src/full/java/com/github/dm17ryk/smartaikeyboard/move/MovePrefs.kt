@@ -24,8 +24,10 @@ data class MoveStatus(val kind: Kind, val detail: String = "") {
          * installed app's is checked; nothing is ever handed to it.
          */
         WRONG_SIGNER,
-        /** The backup could not be made or handed to the new app; [detail] says why. */
+        /** The backup could not be made or handed to the new app; [detail] says why, for the log only (it is not translated). */
         HAND_OVER_FAILED,
+        /** The backup could not be made: the learned words could not be read (#751). */
+        WORDS_UNREADABLE,
         /** The new app's screen is open with the backup; its answer is awaited. */
         HANDING_OVER,
         /** The new app did not take the backup (it failed, or was left before it answered). */

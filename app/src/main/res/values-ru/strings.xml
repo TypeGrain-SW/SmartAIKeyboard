@@ -464,6 +464,7 @@
     <string name="backup_error_too_large">Файл слишком большой для резервной копии Typegrain. Ничего не изменилось.</string>
     <string name="backup_error_newer">Эта копия создана более новой версией Typegrain. Обновите приложение и восстановите её. Ничего не изменилось.</string>
     <string name="backup_error_not_written">Восстановление не удалось записать, поэтому всё вернулось как было.</string>
+    <string name="backup_error_words_unreadable">Освободите место или перезапустите телефон: слова не прочитались.</string>
     <string name="backup_error_read">Не удалось прочитать файл. Ничего не изменилось.</string>
 
     <!-- Словарь и обучение > Не предлагать (#45) -->
@@ -598,7 +599,8 @@
     <string name="move_failed_check">скачанное приложение не прошло проверку и удалено.</string>
     <string name="move_failed_download">скачать не удалось (%1$s).</string>
     <string name="move_failed_install">Android его не установил (%1$s).</string>
-    <string name="move_failed_hand_over">слова и настройки не удалось передать (%1$s).</string>
+    <string name="move_failed_hand_over">слова и настройки не удалось передать.</string>
+    <string name="move_failed_words_unreadable">сейчас не удалось прочитать изученные слова. Освободите место на телефоне или перезапустите его.</string>
     <string name="move_failed_no_pins">эта версия не может проверить новое приложение.</string>
     <string name="move_failed_signer">Typegrain под новым именем подписан не ключом Typegrain, поэтому ему ничего не передано. Сначала удалите это приложение.</string>
     <string name="move_failed_not_taken">новый Typegrain не принял слова и настройки.</string>

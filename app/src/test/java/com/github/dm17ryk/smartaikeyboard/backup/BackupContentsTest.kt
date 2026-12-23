@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
-import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
@@ -19,7 +18,8 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Modifier
@@ -87,11 +88,11 @@ class BackupContentsTest {
         TypingPrefs(ctx).markDictionaryChanged()
         assertFalse(BackupContents.hasOwnWords(store))
 
-        UserWords.save(ctx.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
+        putText("en", PersonalStore.WORDS, "learned-words v1\nw\thello\tt\t3\t1\t2\t0\n")
         assertTrue("a saved word", BackupContents.hasOwnWords(store))
         wipe()
 
-        File(ctx.filesDir, BackupContents.LEARNED_DIR).apply { mkdirs() }.resolve("en.txt").writeText("personal-model v1\nb\t1.0\nw\thello\t2.0\n")
+        putText("en", PersonalStore.MODEL, "personal-model v1\nb\t1.0\nw\thello\t2.0\n")
         assertTrue("a learned word", BackupContents.hasOwnWords(store))
         wipe()
 
@@ -263,40 +264,132 @@ class BackupContentsTest {
     }
 
     @Test
-    fun `a word file that fails halfway leaves no staging file and puts everything back`() {
+    fun `a personal store that does not take the words puts everything back (#736)`() {
         fillPhone()
         val plan = BackupContents.plan(AppBackupStore.collect(ctx))
         changePhone()
         val before = includedState() to excludedState()
-        // "he" is in the backup but not on this phone, so the rollback never writes it again.
-        val diskFull = AppBackupStore(ctx) { file, text ->
-            if (file.name.startsWith("he.")) {
-                file.writeText(text.take(text.length / 2), Charsets.UTF_8)
-                throw IOException("disk full")
+        var refused = false
+        val refusing = AppBackupStore(ctx) { words, models ->
+            if (!refused) {
+                refused = true
+                false
+            } else {
+                PersonalData.of(ctx).importAll(words, models)
             }
-            file.writeText(text, Charsets.UTF_8)
         }
         try {
-            BackupContents.apply(diskFull, plan)
+            BackupContents.apply(refusing, plan)
             fail("restored")
         } catch (e: BackupException) {
             assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
         }
-        assertEquals(emptyList<String>(), stagingFiles())
+        assertTrue(refused)
         assertEquals(before, includedState() to excludedState())
     }
 
     @Test
-    fun `a restore sweeps staging files an earlier restore left behind`() {
+    fun `a restore sweeps staging and temporary files an earlier build left behind`() {
         fillPhone()
         val plan = BackupContents.plan(AppBackupStore.collect(ctx))
-        listOf("userdict/de.restore.tmp", "personal/en.restore.tmp").forEach { File(ctx.filesDir, it).writeText("half a fi") }
+        listOf("userdict/de.restore.tmp", "personal/en.restore.tmp", "userdict/en.txt.tmp", "personal/en.tmp")
+            .forEach { File(ctx.filesDir, it).apply { parentFile!!.mkdirs() }.writeText("half a fi") }
         AppBackupStore.restore(ctx, plan)
-        assertEquals(emptyList<String>(), stagingFiles())
+        assertEquals(emptyList<String>(), textFolderFiles())
     }
 
-    private fun stagingFiles() = listOf("userdict", "personal").flatMap { dir ->
-        File(ctx.filesDir, dir).listFiles().orEmpty().filter { it.name.endsWith(".restore.tmp") }.map { "$dir/${it.name}" }
+    private fun textFolderFiles() = listOf("userdict", "personal").flatMap { dir ->
+        File(ctx.filesDir, dir).listFiles().orEmpty().map { "$dir/${it.name}" }
+    }
+
+    @Test
+    fun `a restore is one step of the owner - a word learned while it runs is not undone by its rollback (#736)`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        val inner = AppBackupStore(ctx)
+        var first = true
+        val store = object : BackupStore by inner {
+            override fun replaceWordTexts(texts: WordTexts) {
+                if (!first) return inner.replaceWordTexts(texts)
+                first = false
+                // The keyboard learns a word now, between the read of what to put back and the rollback.
+                PersonalData.of(ctx).editWords("en", { it.add("meanwhile", WordSource.HAND, 1L) }) {}
+                throw java.io.IOException("not written")
+            }
+        }
+        try {
+            BackupContents.apply(store, plan)
+            fail("restored")
+        } catch (e: BackupException) {
+            assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+        }
+        PersonalData.of(ctx).await()
+        assertTrue("meanwhile" in PersonalData.of(ctx).getBlocking("en").words)
+    }
+
+    @Test
+    fun `a text file that could not be taken in blocks no restore - it goes once the restore is written, and stays after a rollback (#751)`() {
+        PersonalData.of(ctx).editWords("en", { it.add("backed", WordSource.HAND, 1L) }) {}
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        wipe()
+
+        // The first start after the update, the disk nearly full: the safety copy cannot be kept (a file
+        // stands where the folder of the words' copy goes, in a copy made now, so its time does not expire
+        // it), so the words file stays, and its language loads all the same.
+        fun noRoom() = File(ctx.noBackupFilesDir, PersonalStore.TEXT_COPY_DIR).let { copy ->
+            File(copy, PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("in the way") }
+            File(copy, "made-at").writeText(System.currentTimeMillis().toString())
+        }
+        noRoom()
+        val stuck = putText("ru", PersonalStore.WORDS, "learned-words v1\nw\tфайл\tt\t2\t1\t2\t0\n")
+        PersonalData.of(ctx).getBlocking("ru")
+        PersonalData.of(ctx).editWords("en", { it.add("mine", WordSource.HAND, 2L) }) {}
+        PersonalData.of(ctx).await()
+        assertTrue(stuck.exists())
+
+        // A backup refuses, in words of its own.
+        val refused = runCatching { AppBackupStore.collect(ctx) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, refused.problem)
+
+        // A restore whose settings fail is rolled back to the store's words; the file is still there.
+        try {
+            BackupContents.apply(FailingStore(AppBackupStore(ctx), failAt = 2), plan)
+            fail("restored")
+        } catch (e: BackupException) {
+            assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+        }
+        assertTrue("the file stays after the rollback", stuck.exists())
+        val rolledBack = PersonalData.of(ctx).getBlocking("en").words
+        assertTrue("mine" in rolledBack)
+        assertFalse("backed" in rolledBack)
+
+        // The restore goes through, still without room for the copy: the backup's words in, the file it
+        // replaced gone.
+        noRoom()
+        AppBackupStore.restore(ctx, plan)
+        assertFalse(stuck.exists())
+        val restored = PersonalData.of(ctx).getBlocking("en").words
+        assertTrue("backed" in restored)
+        assertFalse("mine" in restored)
+        assertEquals(0, PersonalData.of(ctx).getBlocking("ru").words.size)
+    }
+
+    @Test
+    fun `a backup or a restore over a store that cannot be used this run fails before anything changes, also in a cold process (#751)`() {
+        NeverSuggest(ctx).add("backed")
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        wipe()
+        ctx.getDatabasePath(PersonalStore.NAME).apply { parentFile!!.mkdirs() }.let { db ->
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(db, null).use { it.version = 99 }
+        }
+        // Nothing has opened the store yet: the backup is the first to find out it cannot be used.
+        val backup = runCatching { AppBackupStore.collect(ctx) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, backup.problem)
+
+        PersonalData.resetForTest() // a new process
+        val restore = runCatching { AppBackupStore.restore(ctx, plan) }.exceptionOrNull() as BackupException
+        assertEquals(BackupProblem.WORDS_UNREADABLE, restore.problem)
+        assertTrue(NeverSuggest(ctx).words().isEmpty())
     }
 
     @Test
@@ -336,13 +429,13 @@ class BackupContentsTest {
             learned = mapOf("ru" to "personal-model v1\nb\t0.5\nw\tкот\t4.0\nnot a line\n"),
         )
         AppBackupStore.restore(ctx, BackupContents.plan(data))
-        val en = UserWords.load(ctx.filesDir, "en") { null }
-        assertEquals(listOf("hello"), en.list().map { it.word })
-        val ru = UserWords.load(ctx.filesDir, "ru") { null }
-        assertEquals(setOf("кот", "пёс"), ru.list().map { it.word }.toSet())
-        assertEquals(4, ru.get("кот")?.count)
-        assertTrue(File(ctx.filesDir, "userdict/ru.txt").readText().startsWith(LearnedWords.HEADER))
-        assertTrue("not a line" !in File(ctx.filesDir, "personal/ru.txt").readText())
+        val en = PersonalData.of(ctx).getBlocking("en")
+        assertEquals(listOf("hello"), en.words.list().map { it.word })
+        val ru = PersonalData.of(ctx).getBlocking("ru")
+        assertEquals(setOf("кот", "пёс"), ru.words.list().map { it.word }.toSet())
+        assertEquals(4, ru.words.get("кот")?.count)
+        assertEquals(4.0, ru.model.wordCount("кот"), 0.0)
+        assertTrue("not a line" !in StringBuilder().also(ru.model::save).toString())
     }
 
     @Test
@@ -401,10 +494,10 @@ class BackupContentsTest {
         File(ctx.filesDir, "clipboard").mkdirs()
         File(ctx.filesDir, "clipboard/history").writeText("copied secret")
         // The words and what was learned.
-        UserWords.save(ctx.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
-        UserWords.save(ctx.filesDir, "he", LearnedWords.parse("learned-words v1\nw\tשלום\tt\t1\t1\t1\t1\n"))
-        File(ctx.filesDir, "personal").mkdirs()
-        File(ctx.filesDir, "personal/en.txt").writeText("personal-model v1\nb\t0.3\nw\thello\t3.0\n")
+        // As a build before the store left them: the personal data takes them in (#736).
+        putText("en", PersonalStore.WORDS, "learned-words v1\nw\thello\tt\t3\t1\t2\t0\n")
+        putText("he", PersonalStore.WORDS, "learned-words v1\nw\tשלום\tt\t1\t1\t1\t1\n")
+        putText("en", PersonalStore.MODEL, "personal-model v1\nb\t0.3\nw\thello\t3.0\n")
     }
 
     /** Another phone, or this one later: other settings, other words, its own private state. */
@@ -419,9 +512,12 @@ class BackupContentsTest {
         prefs(DebugPrefs.FILE).edit().putString("token", "ghp_other").commit()
         prefs(AppLanguages.FILE).edit().clear().putString("app:org.other", "ru").commit()
         File(ctx.filesDir, "clipboard/history").writeText("other copy")
-        UserWords.forgetAll(ctx.filesDir)
-        UserWords.save(ctx.filesDir, "ru", LearnedWords.parse("learned-words v1\nw\tкот\tt\t1\t1\t1\t0\n"))
-        File(ctx.filesDir, "personal/ru.txt").writeText("personal-model v1\nb\t0.0\n")
+        var forgot = false
+        PersonalData.of(ctx).forgetAll { forgot = it }
+        PersonalData.of(ctx).await()
+        assertTrue(forgot)
+        putText("ru", PersonalStore.WORDS, "learned-words v1\nw\tкот\tt\t1\t1\t1\t0\n")
+        putText("ru", PersonalStore.MODEL, "personal-model v1\nb\t0.0\n")
     }
 
     /** What a backup carries: the included keys of each file, the words and the learned models as the keyboard reads them. */
@@ -429,10 +525,8 @@ class BackupContentsTest {
         val settings = BackupContents.files.mapNotNull { (file, policy) ->
             (policy as? Include)?.let { file to prefs(file).all.filterKeys { it in policy.keys.keys } }
         }.toMap()
-        val words = UserWords.languages(ctx.filesDir).associateWith { UserWords.load(ctx.filesDir, it) { null }.toText() }
-            .filterValues { it.lines().size > 2 }
-        val learned = File(ctx.filesDir, "personal").listFiles().orEmpty().filter { it.name.endsWith(".txt") }
-            .associate { it.name to it.readLines().filter { l -> l.isNotEmpty() }.sorted() }
+        val (words, models) = PersonalData.of(ctx).exportTexts()
+        val learned = models.mapValues { (_, text) -> text.lines().filter { it.isNotEmpty() }.sorted() }
         return mapOf("settings" to settings, "words" to words, "learned" to learned)
     }
 
@@ -450,10 +544,15 @@ class BackupContentsTest {
 
     private fun prefs(file: String) = ctx.getSharedPreferences(file, Context.MODE_PRIVATE)
 
+    /** A text file of [lang] as a build before the store wrote it (files/userdict, files/personal). */
+    private fun putText(lang: String, what: String, text: String) =
+        PersonalData.textFileOf(ctx.filesDir, lang, what).apply { parentFile!!.mkdirs(); writeText(text) }
+
     private fun wipe() {
         BackupContents.files.keys.forEach { prefs(it).edit().clear().commit() }
         // "clips" holds the clipboard pictures (ClipPictures.DIR).
-        listOf("userdict", "personal", "clipboard", "clips", BackdropPhoto.DIR)
+        PersonalData.wipeForTest(ctx) // the store, its text files and the owner holding them
+        listOf("clipboard", "clips", BackdropPhoto.DIR)
             .forEach { File(ctx.filesDir, it).deleteRecursively() }
     }
 
@@ -467,7 +566,7 @@ class BackupContentsTest {
         private var writes = 0
         private fun count() { if (++writes == failAt) throw IOException("disk full") }
         override fun editPrefs(file: String, remove: Set<String>, put: Map<String, Any>) { count(); store.editPrefs(file, remove, put) }
-        override fun replaceWordFiles(dir: String, files: Map<String, String>) { count(); store.replaceWordFiles(dir, files) }
+        override fun replaceWordTexts(texts: WordTexts) { count(); store.replaceWordTexts(texts) }
     }
 
     private companion object {
