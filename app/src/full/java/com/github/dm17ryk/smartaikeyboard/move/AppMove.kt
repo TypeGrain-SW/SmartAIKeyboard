@@ -27,16 +27,18 @@ import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
 import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
+import com.github.dm17ryk.smartaikeyboard.backup.BackupException
 import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
+import com.github.dm17ryk.smartaikeyboard.backup.BackupProblem
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DevChannel
 import com.github.dm17ryk.smartaikeyboard.debug.DevLatest
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import com.github.dm17ryk.smartaikeyboard.settings.askFullConsentIfPending
 import com.github.dm17ryk.smartaikeyboard.settings.askWordsAgainIfPending
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.update.ApkChecksum
 import com.github.dm17ryk.smartaikeyboard.update.ApkInstaller
 import com.github.dm17ryk.smartaikeyboard.update.GithubHttp
@@ -361,7 +363,9 @@ object AppMove {
             MoveStatus.Kind.NOT_TAKEN -> context.getString(R.string.move_failed_not_taken)
             MoveStatus.Kind.DOWNLOAD_FAILED -> context.getString(R.string.move_failed_download, status.detail)
             MoveStatus.Kind.INSTALL_FAILED -> context.getString(R.string.move_failed_install, status.detail)
-            MoveStatus.Kind.HAND_OVER_FAILED -> context.getString(R.string.move_failed_hand_over, status.detail)
+            // The detail is an exception's English text: logged, never put in a translated sentence (#751).
+            MoveStatus.Kind.HAND_OVER_FAILED -> context.getString(R.string.move_failed_hand_over)
+            MoveStatus.Kind.WORDS_UNREADABLE -> context.getString(R.string.move_failed_words_unreadable)
         }
         return context.getString(R.string.move_failed, reason)
     }
@@ -453,7 +457,8 @@ object AppMove {
     private fun handOverFailed(app: Context, e: Throwable) {
         Log.w(TAG, "hand-over failed", e)
         deleteBackup(app)
-        stop(app, MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message ?: e.javaClass.simpleName))
+        val unreadable = (e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE
+        stop(app, if (unreadable) MoveStatus(MoveStatus.Kind.WORDS_UNREADABLE) else MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message ?: e.javaClass.simpleName))
         UpdateWork.changed()
     }
 
@@ -542,7 +547,7 @@ object AppMove {
         hasOwnWords = BackupContents.hasOwnWords(AppBackupStore(context)),
     )
 
-    /** For tests: runs after the backup is read and checked, just before the restore takes the words' lock. */
+    /** For tests: runs after the backup is read and checked, just before the restore goes to the personal data's thread. */
     @VisibleForTesting
     @Volatile
     var beforeRestoreForTests: (() -> Unit)? = null
@@ -551,7 +556,7 @@ object AppMove {
      * Reads the backup at [uri], checks all of it, and restores it with [BackupContents.moveExtras],
      * all or nothing; then records the move. Returns null when taken, or the refusal when this app got
      * words of its own, or a move, while the backup was read ([refusal], checked again under the
-     * words' lock, in one step with the restore: a word the keyboard saves meanwhile is never replaced).
+     * personal data's thread, in one step with the restore: a word the keyboard saves meanwhile is never replaced).
      * Throws on any problem, with nothing changed.
      */
     fun takeOver(context: Context, uri: Uri): TakeOverRefusal? {
@@ -559,9 +564,9 @@ object AppMove {
             ?: throw IOException("cannot open the backup")
         val plan = BackupContents.plan(BackupFile.read(bytes, null, BackupContents.moveSchema), move = true)
         beforeRestoreForTests?.invoke()
-        // The keyboard writes its learned words under this lock too (UserWords.writeIfUnchanged), so no
-        // word lands between the check and the restore. AppBackupStore.restore takes it again (reentrant).
-        val refused = synchronized(UserWords.LOCK) {
+        // On the personal data's own thread, where the keyboard's saves run too (#736): no word is saved
+        // between the check and the restore. Its reads and the import inside run at once there.
+        val refused = PersonalData.of(context).exclusive {
             refusal(context) ?: run {
                 AppBackupStore.restore(context, plan)
                 MovePrefs(context).markMoved(BuildConfig.OLD_APP_ID, System.currentTimeMillis())

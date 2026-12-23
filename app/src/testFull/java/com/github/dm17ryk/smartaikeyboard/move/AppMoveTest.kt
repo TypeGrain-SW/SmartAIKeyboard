@@ -17,10 +17,11 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
 import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
-import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
@@ -31,7 +32,8 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,7 +166,7 @@ class AppMoveTest {
 
         assertEquals(setOf("literally", "блин"), NeverSuggest(app).words().toSet())
         assertEquals("STRONG", prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
-        assertTrue(UserWords.load(app.filesDir, "en") { null }.toText().contains("hello"))
+        assertTrue(learnedWords().contains("hello"))
         assertEquals(id, InstallId.of(app).current())
         assertTrue(RelayPrefs(app).consent)
         assertEquals(true, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
@@ -320,15 +322,49 @@ class AppMoveTest {
         handOff(backupWithWords())
         // The first check has passed; the keyboard learns a word before the restore starts.
         AppMove.beforeRestoreForTests = {
-            UserWords.save(app.filesDir, "en", LearnedWords.parse("learned-words v1\nw\tmine\tt\t3\t1\t2\t0\n"))
+            PersonalData.of(app).editWords("en", { it.add("mine", WordSource.TYPED, 3L) }) {} // on the owner's thread, before the restore
         }
         val activity = moveIn(caller = old)
         assertEquals(AppMove.RESULT_IN_USE, shadowOf(activity).resultCode)
-        val words = UserWords.load(app.filesDir, "en") { null }.toText()
+        val words = learnedWords()
         assertTrue(words.contains("mine"))
         assertFalse(words.contains("hello"))
         assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
         assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `the new app never answers RESULT_OK while its personal data cannot be read (#736)`() {
+        handOff(backupWithWords())
+        PersonalStore.of(app).failingReads = 1 // which languages it has: so whether it has words of its own
+        val activity = moveIn(caller = old)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        assertTrue(NeverSuggest(app).words().isEmpty())
+        assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `the move's backup is never made without the words it could not read (#736)`() {
+        PersonalData.of(app).editWords("en", { it.add("mine", WordSource.TYPED, 3L) }) {}
+        PersonalData.of(app).await()
+        PersonalStore.of(app).failingReads = 1
+        assertThrows(java.io.IOException::class.java) { AppBackupStore.collect(app, move = true) }
+    }
+
+    @Test
+    fun `a move over a store that cannot be used stops in a cold process, and the card says why in its own words (#751)`() {
+        // A newer version's database: nothing has opened the store yet, the move's backup is the first.
+        app.getDatabasePath(PersonalStore.NAME).apply { parentFile!!.mkdirs() }.let { db ->
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(db, null).use { it.version = 99 }
+        }
+        val activity = readyBridge()
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+        assertEquals(MoveStatus(MoveStatus.Kind.WORDS_UNREADABLE), MovePrefs(app).status)
+        assertNull("nothing handed over", shadowOf(activity).nextStartedActivityForResult)
+        assertFalse(AppMove.backupFile(app).exists())
+        val reason = app.getString(R.string.move_failed, app.getString(R.string.move_failed_words_unreadable))
+        assertEquals(reason, AppMove.statusText(app))
     }
 
     // ------------------------------------------------------------------ the bridge's hand-over
@@ -428,7 +464,8 @@ class AppMoveTest {
         assertEquals(MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, "not allowed"), MovePrefs(app).status)
         assertFalse(MovePrefs(app).requested)
         assertFalse(AppMove.backupFile(app).exists())
-        assertTrue(AppMove.statusText(app)!!.contains("not allowed"))
+        // The exception's English text is kept for the log, never put in the card's translated sentence (#751).
+        assertEquals(app.getString(R.string.move_failed, app.getString(R.string.move_failed_hand_over)), AppMove.statusText(app))
     }
 
     @Test
@@ -585,7 +622,8 @@ class AppMoveTest {
     private fun fillPhone() {
         listOf("literally", "блин").forEach { NeverSuggest(app).add(it) }
         prefs(TypingPrefs.FILE).edit().putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").commit()
-        UserWords.save(app.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
+        // A word list a build before the store wrote: the personal data takes it in.
+        PersonalData.textFileOf(app.filesDir, "en", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n") }
         RelayPrefs(app).consent = true
         prefs(DebugPrefs.FILE).edit().putBoolean(DebugPrefs.KEY_ENABLED, true).putString("token", "ghp_secret_token").commit()
         FirstRunPrefs(app).apply {
@@ -600,9 +638,12 @@ class AppMoveTest {
     /** This phone's settings and words gone; with [backupToo], the move's backup too. */
     private fun wipe(backupToo: Boolean = true) {
         BackupContents.files.keys.forEach { prefs(it).edit().clear().commit() }
-        listOf("userdict", "personal").forEach { File(app.filesDir, it).deleteRecursively() }
+        PersonalData.wipeForTest(app)
         if (backupToo) File(app.filesDir, AppMove.MOVE_DIR).deleteRecursively()
     }
+
+    /** The English learned words as the personal data holds them (#736). */
+    private fun learnedWords(): String = PersonalData.of(app).getBlocking("en").words.toText()
 
     private fun idleMain() = shadowOf(Looper.getMainLooper()).idle()
 
