@@ -103,11 +103,11 @@ class PersonalStoreSaveTest {
     }
 
     @Test
-    fun `a halved table is written whole and the rest by key`() {
+    fun `a table pruned at its cap is written whole and the rest by key`() {
         val words = LearnedWords()
         val model = PersonalModel("ru")
         val store = saved(words, model)
-        repeat(20_001) { model.learnWord(null, name(it)) } // one past the cap: the words are halved
+        repeat(20_001) { model.learnWord(null, name(it)) } // one past the cap: the words are pruned (#733)
         model.learnTouch('а', Touch(0f, 0f))
         val changes = model.takeChanges()
         assertEquals(setOf(PersonalModel.WORD), changes.tables)

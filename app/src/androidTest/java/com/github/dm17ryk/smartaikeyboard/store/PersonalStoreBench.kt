@@ -15,7 +15,7 @@ import java.io.File
 /**
  * The personal store's saves at the model's caps, on a device (#727): the time of a save of 1, 20 and
  * 200 changed keys, the time the model's lock is held while a save copies them out, and the bytes the
- * save puts in the write-ahead log; the same for a table halved, and the whole rewrite of PR 1 as the
+ * save puts in the write-ahead log; the same for a table pruned at its cap (#733), and the whole rewrite of PR 1 as the
  * baseline. Made-up words only, in a folder of the app's cache that is deleted after.
  * Run: `adb shell am instrument -w -e class com.github.dm17ryk.smartaikeyboard.store.PersonalStoreBench \
  *   com.typegrain.keyboard.test/androidx.test.runner.AndroidJUnitRunner`; read logcat tag StoreBench.
@@ -78,10 +78,10 @@ class PersonalStoreBench {
                 }
             }
 
-            // A new word past the cap: the word table is halved and written whole.
+            // A new word past the cap: the word table is pruned (#733) and written whole.
             start = System.nanoTime()
             model.learnWord(null, "новоеслово")
-            val halving = ms(start)
+            val pass = ms(start)
             val changes = model.takeChanges()
             assertEquals(setOf(PersonalModel.WORD), changes.tables)
             start = System.nanoTime()
@@ -92,8 +92,8 @@ class PersonalStoreBench {
             start = System.nanoTime()
             assertTrue(store.save("ru", words, model))
             log(
-                "halved word table (${store.lastSavedRows} rows): save ${"%.1f".format(ms(start))} ms, halving on the " +
-                    "typing thread ${"%.1f".format(halving)} ms, copy ${"%.2f".format(copy)} ms (outside the lock), lock held ${"%.3f".format(lock)} ms, ${store.logBytesThenEmpty()} bytes in the log",
+                "word table pruned at its cap (${store.lastSavedRows} rows): save ${"%.1f".format(ms(start))} ms, the pass on the " +
+                    "typing thread ${"%.1f".format(pass)} ms, copy ${"%.2f".format(copy)} ms (outside the lock), lock held ${"%.3f".format(lock)} ms, ${store.logBytesThenEmpty()} bytes in the log",
             )
             store.close()
         } finally {

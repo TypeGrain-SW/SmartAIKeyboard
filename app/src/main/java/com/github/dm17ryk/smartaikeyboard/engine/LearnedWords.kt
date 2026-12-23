@@ -316,6 +316,15 @@ class LearnedWords {
     /** The removed words in the order [save] writes them, the oldest removal first (#719). */
     @Synchronized fun removedEntries(): List<RemovedWord> = removed.values.toList()
 
+    /** Both lists taken at one moment ([entries], [removedEntries]). */
+    class Snapshot(val learned: List<LearnedWord>, val removed: List<RemovedWord>)
+
+    /**
+     * The learned and the removed words together, under one lock: a word restored or removed while a
+     * store writes them is in exactly one of the two, never in neither or both.
+     */
+    @Synchronized fun snapshot(): Snapshot = Snapshot(words.values.toList(), removed.values.toList())
+
     private fun Appendable.appendEntry(kind: String, e: LearnedWord): Appendable =
         append(kind).append('\t').append(e.word).append('\t').append(e.source.code).append('\t')
             .append(e.count.toString()).append('\t').append(e.added.toString()).append('\t')

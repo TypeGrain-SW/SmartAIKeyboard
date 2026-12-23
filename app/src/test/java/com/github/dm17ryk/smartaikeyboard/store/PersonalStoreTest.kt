@@ -258,6 +258,65 @@ class PersonalStoreTest {
     }
 
     @Test
+    fun `a real reader on an older snapshot makes the checkpoint busy, so it is owed and finished at the next use`() {
+        val words = words()
+        val store = store()
+        store.replaceWords("ru", words)
+        // Another connection reads in a transaction: SQLite answers the TRUNCATE checkpoint with a busy
+        // row, not an exception, while it holds the snapshot from before the deletion.
+        val reader = SQLiteDatabase.openDatabase(dbFile.path, null, RAW or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)
+        try {
+            reader.beginTransactionReadOnly()
+            reader.rawQuery("SELECT count(*) FROM learned_word", null).use { assertTrue(it.moveToFirst()) }
+            words.remove("мама", RemovedReason.DELETED, 70L)
+            // Made all the same (#727): the checkpoint is owed, and made at the next use and at every open.
+            assertTrue(store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+            assertEquals("the checkpoint did not finish", 1, store.owedInARow)
+            assertTrue("the log was not truncated", File(dbFile.path + "-wal").length() > 0)
+            reader.endTransaction()
+        } finally {
+            reader.close()
+        }
+        assertNotNull(store.loadWords("ru")) // the owed checkpoint is finished at the next use
+        assertEquals(0L, File(dbFile.path + "-wal").length())
+        assertTrue(store.dropRemoved("ru", "мама"))
+        assertFalse(bytesOnDisk().holdsAny("мама"))
+    }
+
+    /** How many rows of [table] hold [word] for "ru". */
+    private fun rows(table: String, word: String): Int = SQLiteDatabase.openDatabase(dbFile.path, null, RAW).use { db ->
+        db.rawQuery("SELECT count(*) FROM $table WHERE lang = 'ru' AND word = ?", arrayOf(word)).use { it.moveToFirst(); it.getInt(0) }
+    }
+
+    /** Writes [words] with [StoreRows.writeWords], running [meanwhile] between the learned and the removed words. */
+    private fun writeWithChange(words: LearnedWords, meanwhile: () -> Unit) {
+        store().apply { replaceWords("ru", words()); close() }
+        SQLiteDatabase.openDatabase(dbFile.path, null, RAW).use { db ->
+            db.beginTransaction()
+            try {
+                StoreRows.writeWords(db, "ru", words, 2_000L, midway = meanwhile)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    @Test
+    fun `a word restored while the words are written is stored in one of the two tables, not lost`() {
+        val words = words()
+        writeWithChange(words) { assertTrue(words.restore("кот")) }
+        assertEquals("кот is in exactly one table", 1, rows("learned_word", "кот") + rows("removed_word", "кот"))
+    }
+
+    @Test
+    fun `a word removed while the words are written is stored in one of the two tables, not both`() {
+        val words = words()
+        writeWithChange(words) { assertTrue(words.remove("мама", RemovedReason.DELETED, 70L)) }
+        assertEquals("мама is in exactly one table", 1, rows("learned_word", "мама") + rows("removed_word", "мама"))
+    }
+
+    @Test
     fun `a checkpoint owed by a run that died is finished at the next open`() {
         val words = words()
         val store = store()

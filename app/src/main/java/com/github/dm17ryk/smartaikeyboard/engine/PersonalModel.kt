@@ -23,7 +23,8 @@ data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
  * - the short phrases they type often, offered whole in the suggestion strip (#140).
  *
  * Written by the typing session (main thread), read by [Corrector] on the suggestion thread, saved
- * as plain text lines. Counts are halved when a table grows too big, so old habits fade.
+ * as plain text lines. A table that grows past its cap has its counts halved, so old habits fade, and
+ * its lowest counts dropped down to 90% of the cap ([prune]).
  */
 class PersonalModel(val lang: String) {
     private val words = ConcurrentHashMap<String, Double>()
@@ -83,7 +84,7 @@ class PersonalModel(val lang: String) {
     /** The entries changed since the last [takeChanges], removed ones too; guarded by [lock]. */
     private val changedKeys = HashSet<Key>()
 
-    /** The tags of the tables changed as a whole (halved) since the last [takeChanges]; guarded by [lock]. */
+    /** The tags of the tables changed as a whole (pruned at a cap, [prune]) since the last [takeChanges]; guarded by [lock]. */
     private val changedTables = HashSet<Char>()
 
     /**
@@ -205,13 +206,13 @@ class PersonalModel(val lang: String) {
             setBoldness(boldness * (1 - BOLDNESS_DRIFT))
             words.merge(word, 1.0, Double::plus)
             changed(WORD, word)
-            if (previous != null && previous !in blocked) {
-                val pair = pairKey(previous, word)
+            val pair = if (previous != null && previous !in blocked) pairKey(previous, word) else null
+            if (pair != null) {
                 pairs.merge(pair, 1.0, Double::plus)
                 changed(PAIR, pair)
             }
-            if (words.size > MAX_WORDS) halve(WORD, words)
-            if (pairs.size > MAX_PAIRS) halve(PAIR, pairs)
+            if (words.size > MAX_WORDS) prune(WORD, words, MAX_WORDS, word)
+            if (pairs.size > MAX_PAIRS) prune(PAIR, pairs, MAX_PAIRS, pair)
         }
     }
 
@@ -226,7 +227,7 @@ class PersonalModel(val lang: String) {
         changing {
             phrases.merge(phrase, 1.0, Double::plus)
             changed(PHRASE, phrase)
-            if (phrases.size > MAX_PHRASES) halve(PHRASE, phrases)
+            if (phrases.size > MAX_PHRASES) prune(PHRASE, phrases, MAX_PHRASES, phrase)
             phraseChanges.incrementAndGet()
         }
     }
@@ -248,7 +249,7 @@ class PersonalModel(val lang: String) {
             // The user fixes the word after all: keeping it over corrections was not meant.
             if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
             adjustConfusions(typed, intended, 1.0)
-            if (fixes.size > MAX_FIXES) halveFixes()
+            if (fixes.size > MAX_FIXES) pruneFixes(pairKey(typed, intended))
         }
     }
 
@@ -270,15 +271,13 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** Halves every fix, with the confusions they added: both tables change as a whole. */
-    private fun halveFixes() {
-        fixes.forEach { (key, count) ->
-            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
-            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
-            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
-        }
+    /**
+     * [prune] for the fixes: the confusions they counted change with them, and [fixTargets] follows.
+     * Both tables change as a whole.
+     */
+    private fun pruneFixes(learned: String) {
+        prune(FIX, fixes, MAX_FIXES, learned) { key, delta -> adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta) }
         rebuildTargets()
-        changedTables += FIX
         changedTables += CONFUSION
     }
 
@@ -318,7 +317,7 @@ class PersonalModel(val lang: String) {
         changing {
             keptOverCorrection.merge(typed, 1.0, Double::plus)
             changed(KEPT, typed)
-            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) halve(KEPT, keptOverCorrection)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) prune(KEPT, keptOverCorrection, MAX_KEPT_OVER_CORRECTION, typed)
         }
         return keptOverCorrectionCount(typed)
     }
@@ -516,9 +515,13 @@ class PersonalModel(val lang: String) {
         if (!take(e)) synchronized(lock) { changed(e.tag, e.key) }
     }
 
-    /** Takes [e] into its table; false when the model does not keep it. */
+    /**
+     * Takes [e] into its table; false when the model does not keep it. A value that is not finite
+     * ("NaN", "Infinity": a damaged file) is not kept, like any broken line: counts that are not
+     * numbers would stop [prune] from dropping anything at the cap (#733).
+     */
     private fun take(e: Entry): Boolean {
-        if (e.values.size != valueCount(e.tag)) return false
+        if (e.values.size != valueCount(e.tag) || e.values.any { !it.isFinite() }) return false
         val parts = e.key.split('\t')
         val table: MutableMap<String, Double> = when (e.tag) {
             BOLDNESS -> {
@@ -542,11 +545,35 @@ class PersonalModel(val lang: String) {
         return true
     }
 
-    /** Halves every count of the table [tag]: every row of it changes, so the next flush writes it whole. */
-    private fun halve(tag: Char, map: ConcurrentHashMap<String, Double>) {
-        map.replaceAll { _, c -> c / 2 }
-        map.values.removeIf { it < MIN_KEPT_COUNT }
+    /**
+     * Brings [map] of the table [tag], just grown past its [cap], back to its cap less one part in
+     * [CAP_DROP_PART] (#733). Every count is halved once, so old habits still fade; then the lowest
+     * counts go until that many are left, in [lowest]'s fixed order, so what is left never depends on
+     * the map's order. [learned], the key just learned, always stays and keeps its count: it is read
+     * right after (a word is learned at 3 uses). [changed] hears each change of a key's count: minus
+     * its whole count when it goes. Halving alone, as before, dropped nothing when every count was 1 or
+     * more, and then the next new key halved the table again, down to nothing. Nearly every row of the
+     * table changes, so the next flush writes it whole (#727).
+     */
+    private fun prune(
+        tag: Char,
+        map: ConcurrentHashMap<String, Double>,
+        cap: Int,
+        learned: String?,
+        changed: ((key: String, delta: Double) -> Unit)? = null,
+    ) {
         changedTables += tag
+        for ((key, count) in map) {
+            if (key == learned) continue
+            map[key] = count / 2
+            changed?.invoke(key, -count / 2)
+        }
+        val excess = map.size - (cap - cap / CAP_DROP_PART)
+        if (excess <= 0) return
+        for (key in lowest(map, excess, learned)) {
+            val count = map.remove(key) ?: continue
+            changed?.invoke(key, -count)
+        }
     }
 
     companion object {
@@ -583,7 +610,8 @@ class PersonalModel(val lang: String) {
         private const val MAX_FIXES = 5_000
         private const val MAX_KEPT_OVER_CORRECTION = 5_000
         private const val MAX_PHRASES = 2_000
-        private const val MIN_KEPT_COUNT = 0.5
+        /** A table that grew past its cap is brought back to its cap less one part in this many ([prune]): 90%. */
+        private const val CAP_DROP_PART = 10
 
         /** A phrase typed as a whole in this many messages is offered (#140), as a word typed this often is learned. */
         const val PHRASE_LEARN_COUNT = 3.0
@@ -606,6 +634,67 @@ class PersonalModel(val lang: String) {
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
+        /**
+         * The [n] keys of [map] with the lowest counts, [kept] never among them. Between equal counts the
+         * order is fixed but spread out: by a mixed hash of the key ([spread]), by the key itself only on
+         * equal hashes. String order alone would drop, at every pass, the words of one script and one
+         * part of the alphabet first. Only the keys at the last count taken are sorted, so a table of
+         * mostly different counts costs little more than sorting its counts.
+         */
+        internal fun lowest(map: Map<String, Double>, n: Int, kept: String?): List<String> {
+            val counts = DoubleArray(map.size)
+            var size = 0
+            for ((key, count) in map) if (key != kept) counts[size++] = count
+            if (n >= size) return map.keys.filter { it != kept }
+            val sorted = counts.copyOf(size).apply { sort() }
+            val limit = sorted[n - 1]
+            val below = ArrayList<String>(n)
+            val ties = ArrayList<String>()
+            for ((key, count) in map) {
+                if (key == kept) continue
+                if (count < limit) below += key else if (count == limit) ties += key
+            }
+            return below + firstTies(ties, n - below.size)
+        }
+
+        /**
+         * The first [n] of [ties] by [spread], by the key on equal hashes. Each hash is worked out once
+         * and sorted with its key's index as one long: every key of a full table can be a tie (all seen
+         * once), and a comparator working the hash out per comparison took 50 to 140 ms there.
+         */
+        private fun firstTies(ties: List<String>, n: Int): List<String> {
+            val order = LongArray(ties.size) { (spread(ties[it]).toLong() shl 32) or it.toLong() }
+            order.sort()
+            val out = ArrayList<String>(n)
+            var i = 0
+            while (out.size < n && i < order.size) {
+                val hash = order[i] shr 32
+                var j = i + 1
+                while (j < order.size && order[j] shr 32 == hash) j++
+                if (j == i + 1) {
+                    out += ties[(order[i] and 0xFFFF_FFFFL).toInt()]
+                } else {
+                    // Equal hashes are rare: only then are their keys gathered and sorted.
+                    out += (i until j).map { ties[(order[it] and 0xFFFF_FFFFL).toInt()] }.sorted()
+                }
+                i = j
+            }
+            return out.take(n)
+        }
+
+        /**
+         * The key's string hash, its bits mixed (MurmurHash3's final mix), so keys that differ only in
+         * their last letters land far apart. The same on every phone and every run.
+         */
+        internal fun spread(key: String): Int {
+            var h = key.hashCode()
+            h = h xor (h ushr 16)
+            h *= -0x7a143595 // 0x85ebca6b
+            h = h xor (h ushr 13)
+            h *= -0x3d4d51cb // 0xc2b2ae35
+            return h xor (h ushr 16)
+        }
+
         /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
         private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
 
@@ -618,7 +707,7 @@ class PersonalModel(val lang: String) {
             typed.isNotEmpty() && intended.length > typed.length && intended.startsWith(typed)
 
         /**
-         * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
+         * Reads a model written by [save]; unknown or broken lines (a number that is not finite too) are skipped, and so are the fixes
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
          * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
          * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.

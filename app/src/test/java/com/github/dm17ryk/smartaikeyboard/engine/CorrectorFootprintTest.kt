@@ -162,6 +162,41 @@ class CorrectorFootprintTest {
     }
 
     /**
+     * The whole corrector when its compiled file is mapped, and when it is read into the heap instead
+     * (#698: no copy can be mapped, and the APK has no text): CorrectorRepository's CORRECTOR_MB and
+     * CORRECTOR_IN_HEAP_MB. Run with `FOOTPRINT=inheap`; written to app/build/footprint/inheap.txt.
+     */
+    @Test
+    fun `heap of the corrector with its file mapped and read into the heap (opt in)`() {
+        assumeTrue("set FOOTPRINT=inheap to measure", System.getenv("FOOTPRINT") == "inheap")
+        val text = StringBuilder("# The whole corrector, its compiled file mapped or read into the heap (JVM unit-test run)\n")
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val file = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf<Pair<String, () -> Lexicon>>(
+                "mapped" to { LexiconFile.open(LexiconFile.map(file), misspellings.words) },
+                "read into the heap" to { LexiconFile.open(file.inputStream().buffered(1 shl 16).use { LexiconFile.read(it) }, misspellings.words) },
+            )
+            text.append("\n## $lang (file ${mb(file.length())} MB)\n")
+            for ((how, load) in kinds) {
+                val heaps = (1..HEAP_ROUNDS).map {
+                    val g0 = usedAfterGc()
+                    val lexicon = load()
+                    val corrector = corrector(lang, lexicon, BigramModel.compiled(lexicon)!!)
+                    val g1 = usedAfterGc()
+                    check(corrector.inDictionary(lexicon.word(0)))
+                    g1 - g0
+                }.sorted()
+                val loads = (1..LOAD_ROUNDS).map { nanos { load() } }.drop(1).sorted()
+                text.append("- $how: whole corrector ${mb(heaps[heaps.size / 2])} MB (median of $HEAP_ROUNDS); " +
+                    "word list load %.2f ms (median of ${LOAD_ROUNDS - 1} warm)\n".format(loads[loads.size / 2] / 1e6))
+            }
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("inheap.txt").writeText(text.toString())
+        println(text)
+    }
+
+    /**
      * Lookups and pair loads on both kinds of word list of every language before anything is timed.
      * The JIT compiles a call for the kinds of word list it has seen so far, so without this the
      * order of the measurements (ru from text first) could favour one kind (#644 review).

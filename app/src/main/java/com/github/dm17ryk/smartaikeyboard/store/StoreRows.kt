@@ -18,7 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
  * text holds it: [LearnedWords.normalize] for the learned and removed words, as typed for the model.
  *
  * A save writes only the keys that changed ([writeWordChanges], [writeModelChanges], #727), reading no
- * other row. A whole write ([writeWords], [writeModel]: a move-in, a table halved) puts only what
+ * other row. A whole write ([writeWords], [writeModel]: a move-in, a table pruned at its cap) puts only what
  * differs: the rows of the language are read, and only the rows that are new or differ are written
  * and only the rows no longer there deleted (each one overwritten with zeros on disk, `secure_delete`).
  */
@@ -132,22 +132,27 @@ internal object StoreRows {
 
     /**
      * Puts [words] in place of the learned and removed words of [lang], writing only what changed.
-     * [midway] runs between the two (a test makes it fail there). Returns the number of rows the
-     * words have (all of them, not only those written).
+     * Both lists are taken at one moment ([LearnedWords.snapshot]): a word the user restores or removes
+     * meanwhile is stored in exactly one table. [midway] runs between the two (a test makes it fail, or
+     * change [words], there). Returns the number of rows the words have (all of them, not only those
+     * written).
      */
     fun writeWords(db: SQLiteDatabase, lang: String, words: LearnedWords, now: Long, midway: () -> Unit = {}): Int {
-        val learned = words.entries()
+        val both = words.snapshot()
+        val learned = both.learned
         val seqs = sequenced(db, "learned_word", lang, learned.map { it.word })
         val wanted = LinkedHashMap<List<Any>, List<Any?>>()
         learned.forEachIndexed { i, e -> wanted[listOf(e.word)] = listOf(seqs[i]) + e.columns() }
         sync(db, Table.LEARNED, lang, wanted, now)
         midway()
-        return learned.size + writeRemoved(db, lang, words, now)
+        return learned.size + putRemoved(db, lang, both.removed, now)
     }
 
     /** Puts the Removed list of [words] in place of the one of [lang], writing only what changed. Returns its size. */
-    fun writeRemoved(db: SQLiteDatabase, lang: String, words: LearnedWords, now: Long): Int {
-        val removed = words.removedEntries()
+    fun writeRemoved(db: SQLiteDatabase, lang: String, words: LearnedWords, now: Long): Int =
+        putRemoved(db, lang, words.removedEntries(), now)
+
+    private fun putRemoved(db: SQLiteDatabase, lang: String, removed: List<RemovedWord>, now: Long): Int {
         val seqs = sequenced(db, "removed_word", lang, removed.map { it.word })
         val wanted = LinkedHashMap<List<Any>, List<Any?>>()
         removed.forEachIndexed { i, r ->
@@ -228,7 +233,7 @@ internal object StoreRows {
 
     /**
      * Writes the entries of [changes], as [model] holds them now ([PersonalModel.rowsOf], read here): a
-     * table changed as a whole (halved) is put in place of the stored one; an entry still there is
+     * table changed as a whole (pruned at its cap) is put in place of the stored one; an entry still there is
      * written, one gone (or NaN, which SQLite cannot keep) deleted. Returns the rows written or deleted.
      */
     fun writeModelChanges(db: SQLiteDatabase, lang: String, model: PersonalModel, changes: PersonalModel.Changes, now: Long): Int {

@@ -7,6 +7,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.Style
@@ -196,6 +197,8 @@ class StyleRunStartTest {
         override fun runningChanged(tool: Tool?) {
             runningLog += tool
         }
+
+        override val remembers = true
     }
 
     private inner class PanelHost(text: String) : StylePanelController.Host {
@@ -211,6 +214,7 @@ class StyleRunStartTest {
         override fun close() = Unit
         override fun startTyping() = Unit
         override fun stopTyping() = Unit
+        override fun report(result: AiResult) = Unit
     }
 
     private companion object {

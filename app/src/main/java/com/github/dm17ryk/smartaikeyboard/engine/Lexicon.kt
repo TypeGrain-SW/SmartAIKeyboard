@@ -43,8 +43,14 @@ class Lexicon internal constructor(
      */
     val floorLogProb: Double get() = store.floorLogProb
 
-    /** Whether the words are read from a mapped file ([LexiconFile]) rather than kept on the heap. */
+    /**
+     * Whether the words are read from a compiled file ([LexiconFile]) rather than built from their
+     * text: mapped off the heap, or read into it whole ([inHeap]).
+     */
     val isMapped: Boolean get() = store is MappedLexiconStore
+
+    /** Whether the compiled file was read into the Java heap ([LexiconFile.read], #698) because it could not be mapped. */
+    val inHeap: Boolean get() = (store as? MappedLexiconStore)?.onHeap == true
 
     fun word(id: Int): String = store.word(id)
     fun words(): List<String> = store.words()
