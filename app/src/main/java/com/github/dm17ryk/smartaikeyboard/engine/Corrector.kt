@@ -568,6 +568,11 @@ class Corrector(
     private val userWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Only a word learned passively through repeated use can turn out to be a habitual typo. */
     private val typedOften: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /**
+     * Words learned before the keyboard saved where a word came from ([WordSource.UNKNOWN]): perhaps
+     * by use as well, so a known misspelling among them is put right (#753).
+     */
+    private val learnedEarlier: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Dictionary words the user kept as typed: never replaced by a real-word correction again. */
     private val keptWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -736,11 +741,17 @@ class Corrector(
     /**
      * Remember a word the user insisted on (for example by undoing an auto-correction).
      * [source] says how the user insisted, for the dictionary page. Returns true when the word was
-     * not remembered before (and [mayLearn] allowed it). [inUse]: learned as it is put in (a strip
-     * pick, an undo), before the message is finished, so this use is not counted anywhere yet.
+     * not remembered before (and [mayLearn] allowed it), or was learned only by use and is now the
+     * user's own ([INSISTED], #753). [inUse]: learned as it is put in (a strip pick, an undo), before
+     * the message is finished, so this use is not counted anywhere yet.
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lowercase()
+        if (w in userWords && source in INSISTED && (typedOften.remove(w) or learnedEarlier.remove(w))) {
+            changes.incrementAndGet()
+            onWordLearned(w, source, inUse)
+            return true
+        }
         // A Never suggest word is never learned (#45).
         if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w) || w in blocked) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
@@ -748,11 +759,32 @@ class Corrector(
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
         if (added) {
             if (source == WordSource.TYPED) typedOften.add(w)
+            if (source == WordSource.UNKNOWN) learnedEarlier.add(w)
             changes.incrementAndGet()
             onWordLearned(w, source, inUse)
         }
         return added
     }
+
+    /**
+     * The user insisted on [word] where nothing may be learned (learning off, a private field): a word
+     * of theirs learned only by use stays as typed from now on, in this corrector only, and nothing is
+     * saved (#753). Returns whether that changed anything.
+     */
+    fun keepWhileHere(word: String): Boolean {
+        val w = word.lowercase()
+        val changed = w in userWords && (typedOften.remove(w) or learnedEarlier.remove(w))
+        if (changed) changes.incrementAndGet()
+        return changed
+    }
+
+    /**
+     * Whether the user keeps [word], a known misspelling in lower case ([misspellings]), as typed: one
+     * they insisted on, but not one learned only by use ([typedOften], [learnedEarlier]) that they did
+     * not mark to keep ([mayForget]): "еслиб" typed and left alone a few times is still put right (#753).
+     */
+    private fun keepsMisspelling(word: String): Boolean =
+        word in keptWords || word in userWords && !((word in typedOften || word in learnedEarlier) && mayForget(word))
 
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
@@ -767,6 +799,7 @@ class Corrector(
         val removed = userWords.remove(w) or keptWords.remove(w)
         if (removed) {
             typedOften.remove(w)
+            learnedEarlier.remove(w)
             changes.incrementAndGet()
             onWordForgotten(w)
         }
@@ -1005,7 +1038,7 @@ class Corrector(
         // A known misspelling ("вобщем" -> "в общем", #205) is put right, unless the user kept it
         // as typed: its right form leads the suggestions and replaces it.
         val kept = lower in keptWords || lower in userWords
-        val misspelled = if (kept) null else misspellings.fixOf(lower)
+        val misspelled = if (keepsMisspelling(lower)) null else misspellings.fixOf(lower)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
@@ -1167,10 +1200,11 @@ class Corrector(
             // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         // The word the user once fixed this one to by hand, untrusted (#498): picked here, but held back.
-        // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512).
+        // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512),
+        // nor a known misspelling's fix: the list puts it right, learned by use or not (#753).
         val rareSlipFixed = common != null && rarerThan(lower, config.heldRareLogProb) && (me == null || me.wordCount(lower) <= 0.0)
         val heldFix = byName.text?.takeIf {
-            askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
+            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
                 !(rareSlipFixed && it == common?.text)
         }
         val pick = when {
@@ -2690,8 +2724,11 @@ class Corrector(
         val fixMisspelling = !tokens.all { isKnown(it.typed) }
         fun consider(joined: String, cost: Double) {
             if (hyphens.isDominated(joined)) return
-            val fix = if (fixMisspelling && joined !in userWords) misspellings.fixOf(joined) else null
-            val word = fix?.takeIf { ' ' !in it } ?: joined
+            val listed = if (keepsMisspelling(joined)) null else misspellings.fixOf(joined)
+            // A misspelling whose right form is apart ("ктоб", "кто б"), learned by use or not, is no join (#753).
+            if (listed != null && ' ' in listed) return
+            val fix = if (fixMisspelling) listed else null
+            val word = fix ?: joined
             val lp = logProbInContext(context, word) ?: return
             val score = lp - config.alpha * cost
             // Strictly better: on a tie the reading of a corrected part, tried first, stays (#507).
@@ -2997,7 +3034,7 @@ class Corrector(
     private fun misspellingSlips(typed: String, typing: Typing, context: Int?, nearCost: Double, farCost: Double): List<MisspellingSlip> {
         val out = ArrayList<MisspellingSlip>()
         for (wrong in misspellings.words) {
-            if (wrong == typed || wrong in userWords) continue
+            if (wrong == typed || keepsMisspelling(wrong)) continue
             val slip = weightedCost(wrong, typing)
             if (slip > farCost) continue
             val right = misspellings.fixOf(wrong) ?: continue
@@ -3442,6 +3479,8 @@ class Corrector(
 
         /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
         private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
+        /** The ways the user insists on a word as typed: a word learned only by use becomes theirs (#753). */
+        private val INSISTED = setOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)
         private const val MAX_SUB_COST = 4.0
         /** Typing costs closer than this are the same cost (sums of the same steps in another order). */
         private const val COST_EPSILON = 1e-9
