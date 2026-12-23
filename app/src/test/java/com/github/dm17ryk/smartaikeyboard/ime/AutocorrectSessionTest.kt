@@ -181,6 +181,16 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `the words of an address are journaled with the address mark, the others without it (#662)`() {
+        val got = ArrayList<CommittedWord>()
+        session.onCommitted = { got += it }
+        type("напиши anna@zorbex.qrnt ок ")
+        val marked = got.filter { it.address }.map { it.typed }
+        assertTrue("the parts of the address: $got", marked.any { "@" in it } && "qrnt" in marked)
+        assertEquals(listOf("напиши", "ок"), got.filter { !it.address }.map { it.typed })
+    }
+
+    @Test
     fun `an emoji code left by tapping elsewhere is not learned (#42)`() {
         val got = ArrayList<CommittedWord>()
         session.onCommitted = { got += it }

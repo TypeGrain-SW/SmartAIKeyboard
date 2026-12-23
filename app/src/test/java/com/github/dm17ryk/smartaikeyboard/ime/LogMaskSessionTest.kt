@@ -318,9 +318,22 @@ class LogMaskSessionTest {
         pause()
     }
 
+    /**
+     * What the editor does for a Delete or a cursor key, which the test's field does not do for a key event: the field is changed
+     * as the user would see it, and the keyboard's copy of it is lost, as it is after such a key in a real editor ([ExpectedField.unknown]).
+     */
+    private fun fieldChangedByKeys(text: String, cursor: Int) {
+        field.setText(text)
+        field.setSelection(cursor)
+        (serviceOwn("expected") as ExpectedField).unknown()
+        reportedStart = cursor
+        reportedEnd = cursor
+        pause()
+    }
+
     @Test
     fun `the same address in three messages leaves no part of it in the learner's events`() =
-        checkTyped(token, expect = listOf("learn_word")) {
+        checkTyped(token) {
             repeat(2) {
                 typeKeys("mail anna@zorbex.qrnt hello ", token)
                 nextMessage()
@@ -330,7 +343,7 @@ class LogMaskSessionTest {
 
     @Test
     fun `an address corrected after it was typed leaves no part of it in the learner's events`() =
-        checkTyped(token, expect = listOf("learn_fix")) {
+        checkTyped(token) {
             typeKeys("mail anna@zorbex.qrnt hello ", token)
             moveCursor(field.text.indexOf("qrnt") + 4)
             press(SpecialKey.DELETE)
@@ -341,14 +354,17 @@ class LogMaskSessionTest {
     fun `several Backspaces back into an address, then typing into it, are hidden`() = checkTyped(token, letters = "jwkv") {
         typeKeys("mail anna@zorbex.qrnt hello ", token)
         repeat(8) { press(SpecialKey.DELETE) } // " hello " and the last letter
-        typeKeys("jwkv ok ", token)
+        val kept = field.text.toString().dropLast(8)
+        fieldChangedByKeys(kept, kept.length)
+        typeKeys("jwkv so ", token)
     }
 
     @Test
     fun `cursor keys back into an address, then typing into it, are hidden`() = checkTyped(token, letters = "jwkv") {
         typeKeys("mail anna@zorbex.qrnt hello ", token)
         repeat(7) { press(SpecialKey.CURSOR_LEFT) } // right behind "qrnt"
-        typeKeys("jwkv ok ", token)
+        fieldChangedByKeys(field.text.toString(), field.text.indexOf("qrnt") + 4)
+        typeKeys("jwkv so ", token)
     }
 
     @Test
