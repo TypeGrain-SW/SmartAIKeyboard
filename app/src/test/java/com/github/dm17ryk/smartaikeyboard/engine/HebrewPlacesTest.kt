@@ -47,6 +47,41 @@ class HebrewPlacesTest {
         }
     }
 
+    /** "יהודה ושומרון": the second name is taken without its "ו" (and), and so is known after a prefix (#748 review). */
+    @Test
+    fun `a name after and is taken without the and`() {
+        for (word in listOf("שומרון", "בשומרון", "לשומרון")) assertTrue(word, he.isKnown(word))
+        assertFalse(addedWords().contains("ושומרון"))
+    }
+
+    /** A word of the block that starts with "ו" starts its label too: none is a later word glued to its "and". */
+    @Test
+    fun `no word of the block keeps the and of its label`() {
+        val added = addedWords()
+        val rows = tableRows().filter { it[0] in added && it[0].startsWith("ו") }
+        assertTrue(rows.isNotEmpty())
+        for (row in rows) assertTrue(row.joinToString(" | "), row[4].startsWith(row[0]))
+    }
+
+    /** A place outside Israel is taken only by a name of one word: no part of "סנקט פטרבורג" alone (#748 review). */
+    @Test
+    fun `no part of a foreign name of several words is added`() {
+        val added = addedWords()
+        for (word in listOf("סנקט", "סיודאד", "גורנו", "ימלו", "ננץ", "פרבט", "גהט", "אויו", "אונגה")) {
+            assertFalse(word, word in added)
+        }
+        // One letter more than a frequent word: "דאקה" of "דקה" (a minute).
+        assertFalse("דאקה" in added)
+    }
+
+    /** "הוד השרון", "רמת השרון": "השרון" is known by its prefix, and the pair is there for the next word. */
+    @Test
+    fun `a pair whose part is known by its prefix is added`() {
+        val pairs = File(TestData.moduleDir, "src/main/assets/dict/he.bigrams.txt").readLines(Charsets.UTF_8)
+            .dropWhile { !it.startsWith("#generated pairs") }.drop(1).map { it.substringBefore('\t') }.toSet()
+        for (pair in listOf("הוד השרון", "רמת השרון", "פתח תקווה")) assertTrue(pair, pair in pairs)
+    }
+
     /** A word with a geresh is left for #761, and a slip of a frequent word stays out ("ראניה", "ראייה"). */
     @Test
     fun `a name a slip of a frequent word types is left out`() {
@@ -62,8 +97,7 @@ class HebrewPlacesTest {
     fun `every word of the table is known as its outcome says`() {
         val rows = tableRows()
         assertTrue(rows.size > 1000)
-        val added = File(TestData.moduleDir, "src/main/assets/dict/he.txt").readLines(Charsets.UTF_8)
-            .dropWhile { !it.startsWith("#generated places") }.drop(1).map { it.substringBefore('\t') }.toSet()
+        val added = addedWords()
         for (row in rows) {
             val (word, outcome) = row[0] to row[5]
             when {
@@ -102,6 +136,11 @@ class HebrewPlacesTest {
     }
 
     private val root = TestData.moduleDir.canonicalFile.parentFile
+
+    /** The words of he.txt's block after its "#generated places" line. */
+    private fun addedWords(): Set<String> =
+        File(TestData.moduleDir, "src/main/assets/dict/he.txt").readLines(Charsets.UTF_8)
+            .dropWhile { !it.startsWith("#generated places") }.drop(1).map { it.substringBefore('\t') }.toSet()
 
     /** The rows of the tool's table: word, group, people, sitelinks, label, outcome. */
     private fun tableRows(): List<List<String>> =

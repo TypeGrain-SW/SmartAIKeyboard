@@ -125,6 +125,17 @@ class AbbreviationsTest {
         }
     }
 
+    /** "פת" (bread) and "בש" are words: the towns' short forms are only offered, typed with or without a mark (#748). */
+    @Test
+    fun `the short forms of petah tikva and beersheba are only offered`() {
+        for ((typed, form) in listOf("פת" to "פ״ת", "פ\"ת" to "פ״ת", "בש" to "ב״ש", "ב\"ש" to "ב״ש")) {
+            val result = he.correct(typed)
+            assertNotEquals(typed, form, result.autoCorrection)
+            assertTrue(typed, form in shownOnStrip(result))
+        }
+        for (form in listOf("פ״ת", "ב״ש")) assertEquals(form, null, he.correct(form).autoCorrection)
+    }
+
     @Test
     fun `a prefixed abbreviation stays offered after it was turned back`() {
         val c = TestData.corrector("he", withAbbreviations = true)

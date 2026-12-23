@@ -1,7 +1,7 @@
 title: Hebrew town, country and first names are known
 issue: 748
 ---
-The Hebrew keyboard now knows the towns of Israel ("חולון", "הרצליה", "לוד", "ערד"), countries and places of the world, and first names and surnames people in Israel use ("אורית", "רונית", "דהן"), also with an attached prefix ("בחולון", "ובחולון"). It no longer corrects them into another word, and a typo in one is put right or offered on the strip. Two-word town names ("ראש העין") are known as pairs. "ראשלצ" is put in as "ראשל״צ"; "פ״ת" and "ב״ש" are offered on the strip. A name that a slip of a very common word types more often than people mean it is not added yet, and words with a geresh ("צ׳יפס") are left for #761.
+The Hebrew keyboard now knows the towns of Israel ("חולון", "הרצליה", "לוד", "ערד"), countries and places of the world with a name of one word ("שומרון" too), and first names and surnames people in Israel use ("אורית", "רונית", "דהן"), also with an attached prefix ("בחולון", "ובחולון"). It no longer corrects them into another word, and a typo in one is put right or offered on the strip. Two-word town names ("ראש העין", "הוד השרון") are known as pairs. "ראשלצ" is put in as "ראשל״צ"; "פ״ת" and "ב״ש" are offered on the strip. A place or name one slip away from one of the 10,000 most common words (a near key, a letter left out, doubled or swapped; outside Israel also one letter more) is not added, unless it is a town of Israel of 20,000 people or more or on the hand lists; words with a geresh ("צ׳יפס") are left for #761.
 
 Test:
 - In Hebrew, type `גר בחולון` and press Space: `בחולון` stays.

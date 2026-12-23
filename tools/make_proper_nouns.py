@@ -179,20 +179,24 @@ and SNAPSHOT.txt); it is read as data only.
 Hebrew places and names (#748): python tools/make_proper_nouns.py he app/src/main/assets/dict/he.txt
 tools/wikidata_names. Hebrew has no capitals, so a place is just a word of the dictionary: there is no
 names list, and Tatoeba's counts cannot tell a town from a word. The words are the Hebrew labels of the
-places of the snapshot (places.tsv), split at spaces, hyphens and the maqaf, and the hand lists:
+places of the snapshot (places.tsv), split at spaces, hyphens and the maqaf, a word after the first without
+the "ו" (and) it starts with when it is no word of the dictionary ("יהודה ושומרון", he_words), and the hand
+lists:
   - every word of a town of Israel of ISRAEL_SURE_POP people or more, and the towns of HE_HAND_PLACES,
     are sure: changing the town somebody lives in, typed right, is the worse fault;
-  - a country, a town of Israel with SETTLEMENT_MIN_LINKS sitelinks or more, and another place with
-    WELL_KNOWN_LINKS or more are taken unless one slip from one of the SLIP_RANK most frequent words
-    (one_slip, with the Hebrew rows of KEY_ROWS);
+  - every word of a country and of a town of Israel with SETTLEMENT_MIN_LINKS sitelinks or more, and
+    another place with WELL_KNOWN_LINKS or more whose name is one word, are taken unless one slip from one
+    of the SLIP_RANK most frequent words (one_slip, with the Hebrew rows of KEY_ROWS; for a place outside
+    Israel also one letter more anywhere: one_letter_more);
   - never a district or a council (HE_NOT_A_PLACE), a word of fewer than HE_MIN_LENGTH letters, a word with
     a geresh (the dictionary has none, #761), nor one known already: a word of the dictionary, or one of
     the language's attached prefixes and a word of HE_MIN_STEM letters or more ("השרון"). Only the base
     form is added: the keyboard reads the prefixes ("בחולון");
   - the names of HE_HAND_NAMES are sure, those of HE_NAMES taken unless one slip from a frequent word;
-    HE_DENY leaves out words a measurement showed to cost too many fixes.
+    HE_DENY leaves out words by hand, with the reason.
 The words are added after the HE_MARKER line at the end of dict/he.txt with WIKIDATA_COUNT; the pairs of
-the words of Israel's towns of several words ("פתח תקווה") that he.bigrams.txt lacks after its
+the words of Israel's towns of several words ("פתח תקווה"), each part known as the keyboard knows it
+(also by an attached prefix: "הוד השרון"), that he.bigrams.txt lacks after its
 HE_PAIRS_MARKER line with HE_PAIR_COUNT, for the next word. Every word looked at is written to
 OUT_DIR/places_he.txt with what became of it.
 """
@@ -2190,7 +2194,7 @@ HE_HAND_PLACES = ['לוד', 'ערד', 'צפת', 'עכו', 'רהט']
 HE_HAND_NAMES = ['אורית', 'רונית', 'אפרת', 'דהן', 'אגבריה', 'סעדה']
 # Common names of the issue's check list the dictionary lacks: taken unless one slip from a frequent word.
 HE_NAMES = ['ראניה', 'דסטה', 'טדסה', 'ברהנו', 'מלקמו', 'אדיסו', 'וורקו']
-# Words checked by measurement that are left out, with the reason (#748 review).
+# Words left out by hand, with the reason: none so far (the slip rule leaves out the others).
 HE_DENY = {}
 
 
@@ -2202,17 +2206,27 @@ def he_group(row):
     return 'country' if 'Q6256' in kinds or 'Q3624078' in kinds else 'world'
 
 
-def he_words(label, en):
+def he_words(label, rank):
     """
-    The words of a Hebrew [label]; when its English name [en] has "and", the last word that starts with
-    "ו" (and) without it: "בוסניה והרצגובינה", "סנט וינסנט והגרנדינים".
+    The words of a Hebrew [label]; a word after the first that starts with "ו" (and) without it, when
+    HE_MIN_LENGTH letters or more remain and the word with it is no word of the dictionary [rank]:
+    "יהודה ושומרון", "בוסניה והרצגובינה" (#748 review).
     """
     words = HE_WORD_SPLIT.split(label)
-    if ' and ' in en:
-        last = max((i for i, w in enumerate(words) if i and w.startswith('ו')), default=None)
-        if last is not None:
-            words[last] = words[last][1:]
-    return words
+    return [w[1:] if i and w.startswith('ו') and len(w) - 1 >= HE_MIN_LENGTH and w not in rank else w
+            for i, w in enumerate(words)]
+
+
+def one_letter_more(word, common):
+    """
+    How [word] is a frequent word ([common]) with one letter more anywhere ("דאקה" of "דקה", a minute),
+    or None: one_slip counts a doubled letter only (#748 review).
+    """
+    for i in range(len(word)):
+        shorter = word[:i] + word[i + 1:]
+        if shorter in common:
+            return 'one letter more than "%s"' % shorter
+    return None
 
 
 def he_prefixes(dictionary):
@@ -2280,7 +2294,8 @@ def hebrew(dictionary, folder):
         elif sure:
             outcome = 'sure: ' + why_sure
         else:
-            slip = one_slip(word, 'he', common, set(), near)
+            slip = one_slip(word, 'he', common, set(), near) or (
+                one_letter_more(word, common) if group in ('country', 'world') else None)
             outcome = 'not taken: ' + slip if slip else 'taken'
         if outcome.startswith(('sure', 'taken')):
             taken[word] = outcome
@@ -2299,7 +2314,15 @@ def hebrew(dictionary, folder):
         group, pop, links = he_group(row), int(row[2]), int(row[3])
         if group == 'israel-small' and links < SETTLEMENT_MIN_LINKS or group == 'world' and links < WELL_KNOWN_LINKS:
             continue
-        words = he_words(label, row[5])
+        words = he_words(label, rank)
+        glued = [(g, w) for g, w in zip(HE_WORD_SPLIT.split(label), words) if g != w]
+        # A place outside Israel that is no country: names of one word only ("יהודה ושומרון": two, joined
+        # by "ו"). A part of a foreign name of several words ("סיודאד", "סנקט") is written by nobody alone
+        # (#748 review).
+        if group == 'world' and len(words) > 1 + len(glued):
+            continue
+        for g, w in glued:
+            print('note: he: "%s" taken as "%s" (%s)' % (g, w, label), file=sys.stderr)
         if group == 'israel' and len(words) > 1:
             pair_labels.append(words)
         for word in words:
@@ -2313,7 +2336,8 @@ def hebrew(dictionary, folder):
     for words in pair_labels:
         for a, b in zip(words, words[1:]):
             pair = '%s %s' % (a, b)
-            if (a in rank or a in taken) and (b in rank or b in taken) and pair not in had and pair not in pairs:
+            # Each part known as the keyboard knows it: "השרון" of "הוד השרון" by its prefix (#748 review).
+            if known(a, taken) and known(b, taken) and pair not in had and pair not in pairs:
                 pairs.append(pair)
     write_block(dictionary, HE_MARKER_START, HE_MARKER, ['%s\t%d' % (w, WIKIDATA_COUNT) for w in sorted(taken)])
     write_block(pairs_path, HE_PAIRS_MARKER_START, HE_PAIRS_MARKER, ['%s\t%d' % (p, HE_PAIR_COUNT) for p in sorted(pairs)])
