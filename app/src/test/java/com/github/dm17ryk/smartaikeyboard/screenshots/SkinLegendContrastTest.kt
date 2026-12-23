@@ -350,35 +350,14 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             val labels: Set<String> = labels.toSet()
         }
 
-        /** Every letter of the English page, and its 123 key: all low on a gem's Large keys. */
-        private val ALL_EN = (('A'..'Z').map { it.toString() } + "123").toTypedArray()
-
         /**
          * Pages known to have legends under 4.5:1 ([KNOWN_LOW_ISSUE] fixes them), each with its low labels and the
-         * lowest contrast they may come to (a little under the lowest measured). The gem skins of #611 (on master
-         * before this test): wide letters and long labels reach past the stone's table onto its lit facets. A
-         * label not listed under 4.5:1, or a listed one under the floor, fails the test; so does a listed page that
-         * passes, so the list never keeps a page that is fixed.
+         * lowest contrast they may come to (a little under the lowest measured). None now: the gem skins of #611,
+         * whose wide letters and long labels reached past the stone's table onto its lit facets, hold them on a
+         * table that grows round them (#663). A label not listed under 4.5:1, or a listed one under the floor, fails
+         * the test; so does a listed page that passes, so the list never keeps a page that is fixed.
          */
-        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
-            ("crystal_rose" to LegendPage.RU) to Known(1.78, "Ш", "Щ", "Ж", "Ю"),
-            ("crystal_rose" to LegendPage.DIGITS) to Known(3.90, "{&="),
-            ("crystal_rose" to LegendPage.SYMBOLS) to Known(1.89, "123", "™"),
-            ("crystal_rose" to LegendPage.LARGE) to Known(1.09, *ALL_EN),
-            ("crystal_rose" to LegendPage.LARGE_SHIFT) to Known(1.09, *ALL_EN),
-            ("crystal_gold" to LegendPage.RU) to Known(1.62, "Ш", "Щ", "Ж", "Ю"),
-            ("crystal_gold" to LegendPage.DIGITS) to Known(3.57, "{&="),
-            ("crystal_gold" to LegendPage.SYMBOLS) to Known(1.86, "123", "™"),
-            ("crystal_gold" to LegendPage.LARGE) to Known(1.22, *ALL_EN),
-            ("crystal_gold" to LegendPage.LARGE_SHIFT) to Known(1.22, *ALL_EN),
-            ("crystal_silver" to LegendPage.RU) to Known(1.75, "Ш", "Щ", "Ж", "Ю"),
-            ("crystal_silver" to LegendPage.DIGITS) to Known(3.80, "{&="),
-            ("crystal_silver" to LegendPage.SYMBOLS) to Known(2.10, "123", "™"),
-            ("crystal_silver" to LegendPage.LARGE) to Known(1.11, *ALL_EN),
-            ("crystal_silver" to LegendPage.LARGE_SHIFT) to Known(1.11, *ALL_EN),
-            ("diamond_platinum" to LegendPage.LARGE) to Known(2.17, "Q", "J"),
-            ("diamond_platinum" to LegendPage.LARGE_SHIFT) to Known(2.17, "Q", "J"),
-        )
+        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = emptyMap()
 
         private val SWIPE_ARROWS = setOf("‹", "›")
         private const val BLACK = 0xFF000000.toInt()

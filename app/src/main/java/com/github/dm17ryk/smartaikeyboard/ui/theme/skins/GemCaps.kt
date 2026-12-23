@@ -21,7 +21,8 @@ import kotlin.math.pow
  * run from [light] where they face the light (the top left) to [dark], bent by [gamma]; now and then one
  * flashes ([flash], the chance), and a stone with [fire] colors tints that share ([fireShare]) of its facets.
  * The flat table in the middle runs from [tableTop] to [tableBottom], with a [gloss] (alpha 0..255) on its top
- * left and a faint line of [inner] (ARGB, 0 for none) inside it. [edge] draws the lines between the facets and
+ * left and a faint line of [inner] (ARGB, 0 for none) inside it. It grows round a label too wide or too low for it
+ * (#663: Щ, Ж, a large key's letters), as far as the stone's outline, so no letter lies on a lit facet. [edge] draws the lines between the facets and
  * [glint] lights the inner edge of a facet facing the light. Four claws of [clawLight] to [clawDark],
  * [clawDp] in radius, hold the stone at its cut corners; every fourth key ([sparkle] not 0) sparkles, in the
  * top corner away from the key's corner hint. Each key's own seed varies its facets, as no two stones are cut
@@ -58,13 +59,22 @@ data class GemCut(
  * Draws [GemCut] for [CapExtras]: the setting, facets and table on the face, the claws and the sparkle over
  * it. Its paths and shaders are made once per face size, so drawing allocates nothing.
  */
-internal class GemCaps(look: CapLook, private val density: Float) {
+internal class GemCaps(look: CapLook, private val density: Float, private val legendInk: RectF? = null) {
     private val gem = look.cap<GemCut>()
     private val outline = look.outline
     private val seed = look.seed
 
     /** Whether it has nothing to draw. */
     val isEmpty: Boolean get() = gem == null
+
+    /**
+     * Whether the key reports its label as drawn ([legendInk], from the face's middle, #663): the stone's table grows
+     * round a wide or low label, so its letters never lie on the lit facets, which are nearly their own color.
+     */
+    val followsLegend: Boolean get() = gem != null && legendInk != null
+
+    /** The label the table was last built round; empty for none. */
+    private val builtInk = RectF()
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
@@ -156,13 +166,15 @@ internal class GemCaps(look: CapLook, private val density: Float) {
         canvas.restore()
     }
 
-    /** The paths and shaders for a face of [box]'s size; nothing when the size is the same. */
+    /** The paths and shaders for a face of [box]'s size and the label on it; nothing when both are the same. */
     private fun build(g: GemCut, box: RectF) {
         val w = box.width()
         val h = box.height()
-        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f) return
+        val ink = legendInk?.takeUnless { it.isEmpty }
+        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f && (ink ?: EMPTY) == builtInk) return
         builtW = w
         builtH = h
+        builtInk.set(ink ?: EMPTY)
         // The setting is the key's own outline; the stone lies a rim inside it, its corners cut parallel.
         val shape = OutlineGeometry.shape(outline, 0f, 0f, w, h, 0f, seed)
         val c0 = if (shape is OutlineShape.Polygon && shape.points.size == SIDES * 2) shape.points[0] else min(w, h) * CUT
@@ -177,6 +189,7 @@ internal class GemCaps(look: CapLook, private val density: Float) {
             ring(sl, st, sr, sb, cs, m * g.ringOuter),
             ring(sl, st, sr, sb, cs, m * g.ringInner),
         )
+        if (ink != null) holdLabel(rings, ink, w, h, cs, m * g.ringInner, g.ringOuter / g.ringInner)
         poly(stone, rings[0])
         poly(table, rings[2])
         val rng = SeededRandom(seed * 29 + SALT)
@@ -257,6 +270,74 @@ internal class GemCaps(look: CapLook, private val density: Float) {
         }
     }
 
+    /**
+     * Grows the table ([rings] 2) round the label drawn at [ink] (px from the face's middle) on a face [w] x [h], so
+     * its letters and [TABLE_PAD_DP] round them lie on its flat ground (#663): each side moves out only as far as the
+     * label needs, at most to the stone's outline ([rings] 0), left and right alike, and each corner's cut shrinks as
+     * little as lets the label's corner in, alike at the top and at the bottom. The step ([rings] 1) keeps its share ([step]) of the way, so the facets narrow but stay.
+     * A label that fits the table as cut ([d], [cs]) leaves the stone as it was.
+     */
+    private fun holdLabel(rings: Array<FloatArray>, ink: RectF, w: Float, h: Float, cs: Float, d: Float, step: Float) {
+        val stone = rings[0]
+        val sl = stone[12]; val st = stone[1]; val sr = stone[4]; val sb = stone[9]
+        val pad = TABLE_PAD_DP * density
+        val l = w / 2f + ink.left - pad
+        val t = h / 2f + ink.top - pad
+        val r = w / 2f + ink.right + pad
+        val b = h / 2f + ink.bottom + pad
+        // Each side's inset from the stone's outline: the table's, or less where the label needs it. Left and right
+        // move alike, so the table stays in the middle of the stone: a letter's ink is rarely centred on its key.
+        val dl = min(d, min(l - sl, sr - r)).coerceAtLeast(0f)
+        val dt = min(d, t - st).coerceAtLeast(0f)
+        val dr = dl
+        val db = min(d, sb - b).coerceAtLeast(0f)
+        if (dl == d && dt == d && dr == d && db == d) {
+            // The sides stay; only a corner of the label may reach past a cut.
+            if (cutsHold(rings[2], l, t, r, b)) return
+        }
+        val cuts = FloatArray(CORNERS.size)
+        val stepCuts = FloatArray(CORNERS.size)
+        val insets = floatArrayOf(dt, dr, db, dl) // top, right, bottom, left
+        val stepInsets = FloatArray(4) { insets[it] * step }
+        // The corners from the top left clockwise: the sides they join, and the label's corner there.
+        for (k in 0 until 4) {
+            val a = insets[(k + 3) % 4]
+            val c = insets[k]
+            val reach = when (k) {
+                0 -> (l - sl - dl) + (t - st - dt)
+                1 -> (sr - dr - r) + (t - st - dt)
+                2 -> (sr - dr - r) + (sb - db - b)
+                else -> (l - sl - dl) + (sb - db - b)
+            }
+            // A cut parallel to the stone's, shortened to let the label's corner in, never past the stone's own cut.
+            val parallel = cs - HALF_PARALLEL * (a + c)
+            cuts[k] = max(max(cs - a - c, MIN_CUT * density), min(parallel, reach))
+        }
+        // The corners at the top alike, and those at the bottom, as the sides.
+        cuts[0] = min(cuts[0], cuts[1]); cuts[1] = cuts[0]
+        cuts[3] = min(cuts[3], cuts[2]); cuts[2] = cuts[3]
+        for (k in 0 until 4) {
+            val a = insets[(k + 3) % 4]
+            val c = insets[k]
+            val sa = stepInsets[(k + 3) % 4]
+            val sc = stepInsets[k]
+            // The step's cut line between the stone's and the table's.
+            stepCuts[k] = max(max(cs - sa - sc, 0f), min(cs - HALF_PARALLEL * (sa + sc), a + c + cuts[k] - sa - sc))
+        }
+        octagonInto(rings[2], sl + dl, st + dt, sr - dr, sb - db, cuts)
+        octagonInto(rings[1], sl + stepInsets[3], st + stepInsets[0], sr - stepInsets[1], sb - stepInsets[2], stepCuts)
+    }
+
+    /** Whether the label's box [l], [t], [r], [b] lies inside the [table] octagon's four cut corners. */
+    private fun cutsHold(table: FloatArray, l: Float, t: Float, r: Float, b: Float): Boolean {
+        val tl = table[12]; val tt = table[1]; val tr = table[4]; val tb = table[9]
+        val c0 = table[0] - tl
+        val c1 = tr - table[2]
+        val c2 = tr - table[8]
+        val c3 = table[10] - tl
+        return (l - tl) + (t - tt) >= c0 && (tr - r) + (t - tt) >= c1 && (tr - r) + (tb - b) >= c2 && (l - tl) + (tb - b) >= c3
+    }
+
     private fun poly(path: Path, pts: FloatArray) { path.reset(); addPoly(path, pts) }
 
     private fun addPoly(path: Path, pts: FloatArray) {
@@ -324,5 +405,22 @@ internal class GemCaps(look: CapLook, private val density: Float) {
         /** An octagon: the box with its corners cut [c] deep, from the top side's left end clockwise. */
         fun octagon(l: Float, t: Float, r: Float, b: Float, c: Float): FloatArray =
             floatArrayOf(l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+
+        /** [octagon] into [out], each corner cut its own depth ([cuts]: top left, top right, bottom right, bottom left). */
+        fun octagonInto(out: FloatArray, l: Float, t: Float, r: Float, b: Float, cuts: FloatArray) {
+            out[0] = l + cuts[0]; out[1] = t; out[2] = r - cuts[1]; out[3] = t
+            out[4] = r; out[5] = t + cuts[1]; out[6] = r; out[7] = b - cuts[2]
+            out[8] = r - cuts[2]; out[9] = b; out[10] = l + cuts[3]; out[11] = b
+            out[12] = l; out[13] = b - cuts[3]; out[14] = l; out[15] = t + cuts[0]
+        }
+
+        /** Half of [PARALLEL]: a corner whose two sides move in by a and c keeps its cut parallel when it shortens by this times a + c. */
+        const val HALF_PARALLEL = PARALLEL / 2f
+
+        /** How far round its letters a label keeps the table's flat ground: the ring a reader sees it against, and the facets' glints. */
+        const val TABLE_PAD_DP = 2f
+
+        /** No label: the table as cut. */
+        val EMPTY = RectF()
     }
 }

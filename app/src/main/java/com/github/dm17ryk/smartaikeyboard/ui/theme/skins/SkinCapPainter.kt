@@ -413,7 +413,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     /**
      * Whether something on the face follows the key's label as drawn, so the key reports it ([legendInk], #598):
      * the shade under the legend ([CapEffect.Spot.legendReach]), the rim's color under a letter's tail
-     * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
+     * ([CapEffect.Rim.underTail]), a dial's hour mark under it, or a gem's table round it (#663).
      */
     val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
         (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
@@ -422,7 +422,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
      * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
      */
-    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
+    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.liftsTails == true
 
     private var labelX = 1f
 
