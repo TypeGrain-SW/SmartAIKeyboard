@@ -110,6 +110,15 @@ data class KeyFit(
             } ?: Float.MAX_VALUE
 
         /**
+         * How far up, px, a label drawn at [ink] can move and stay [gap] clear under its hint drawn at [hint], both in
+         * one key's px, y down (#669); negative when it is nearer already. Null when the label stands beside the hint,
+         * not under it: going up does not bring it nearer, so the hint does not stop it, even when it stands beside the
+         * hint by less than [gap], as the fit and the views measure a label a pixel or so apart.
+         */
+        fun roomUnderHint(ink: Ink, hint: Ink, gap: Float): Float? =
+            if (ink.right > hint.left && ink.left < hint.right) ink.top - hint.bottom - gap else null
+
+        /**
          * The largest share of their size the [inks] (each form's letters at full size, from the label's centre,
          * px) fit inside [face] at, [gap] px clear of its edge, the label's centre [dx], [dy] px from the face's
          * (#598): on a round typewriter key a letter that fits the key's box may still run over the rim, as a
@@ -158,6 +167,22 @@ data class KeyFit(
             val under = if (top < 0f) (centerY - bottom) / -top else 0f
             maxOf(beside, under).coerceIn(0f, 1f)
         } ?: 1f
+    }
+
+    /**
+     * How far up, in px, the label drawn at [labelShare] of its size can move and stay [gap] clear of the hint at
+     * the size it keeps beside it ([hintShare]): the room between the hint's foot and the tops of the letters
+     * under it (#669). 0 when a letter already reaches the hint's foot; [Float.MAX_VALUE] with no hint, or with no
+     * letter under it.
+     */
+    fun liftRoom(labelShare: Float): Float {
+        val x = anchorX ?: return Float.MAX_VALUE
+        val share = hintShare(labelShare)
+        val left = x - hintLeft * share - gap
+        val bottom = anchorY + hintBottom * share + gap
+        return letters.minOfOrNull { (right, top) ->
+            if (centerX + right * labelShare <= left) Float.MAX_VALUE else centerY + top * labelShare - bottom
+        }?.coerceAtLeast(0f) ?: Float.MAX_VALUE
     }
 
     /**
@@ -259,7 +284,7 @@ internal class KeyLegend(
     /**
      * Draws the label at [labelShare] of its size and the hint at what is left for it. An icon in the corner
      * gets smaller into its corner as a hint does (#598): a label drawn under it, as a comma under the
-     * microphone, rises towards it as the label gets smaller.
+     * microphone when SHOW_VOICE_MARK is on, rises towards it as the label gets smaller.
      */
     fun apply(labelShare: Float) {
         main.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fullPx * labelShare)
