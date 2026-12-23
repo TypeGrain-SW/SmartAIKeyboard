@@ -88,7 +88,7 @@ block also holds the brands above. A few names people in Israel write every day 
 declined by hand.
 
 Places (#731), ru.txt: the Russian labels of one word (or words joined by hyphens: "Тель-Авив") of the
-countries, regions, rivers, lakes, mountains, islands and deserts with enough Wikipedia links, the cities
+countries, regions, continents, seas, rivers, lakes, mountains, islands and peninsulas with enough Wikipedia links, the cities
 of 1,000,000 people or with 150 Wikipedia links, the towns and regions of Russia and its neighbours above
 a size limit per country, and every town of Israel of 2,000 people, from the same pinned snapshot, with
 a short hand list ("Ростов", "Яффо"), each with its case forms from OpenCorpora or by the usual endings.

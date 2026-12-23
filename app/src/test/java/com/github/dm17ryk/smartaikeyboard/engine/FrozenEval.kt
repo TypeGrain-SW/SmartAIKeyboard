@@ -38,6 +38,11 @@ internal object FrozenEval {
      * split again.
      */
     const val FIRST_SEED = 20261218
+    /**
+     * Every seed a committed split was made with, oldest first (#752 review): the files keep only the
+     * last, and an older one would draw its spent cases again. A new split adds its seed here.
+     */
+    val SPENT_SEEDS = listOf(FIRST_SEED, 731)
     private val SEED_LINE = Regex("^# seed (-?\\d+);")
     /** Typos per language drawn (those that make another valid word are dropped, so fewer are kept). */
     const val TYPO_DRAWS = 1500

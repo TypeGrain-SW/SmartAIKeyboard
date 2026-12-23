@@ -1558,13 +1558,18 @@ class CorrectorTest {
 
     @Test
     fun `a capitalised word inside a sentence is kept unless the typo is obvious (#108)`() {
-        // "Осакой" (a city) after "с" became "Собакой", two edits away: a likely name stays, and the
-        // word is offered.
+        // "Осакой" (a city) after "с" became "Собакой", two edits away. The places of #731 made it a
+        // known word, kept as typed.
         val osaka = ru.correct("Осакой", "с")
-        assertEquals(false, osaka.typedIsKnown)
+        assertEquals(true, osaka.typedIsKnown)
         assertNull(osaka.suggestions.toString(), osaka.autoCorrection)
-        assertEquals(Corrector.Kept.NAME, osaka.kept)
-        assertEquals(osaka.suggestions.toString(), "Собакой", osaka.suggestions.first().text)
+        // An unknown word of the same shape, two edits from a frequent one ("Такой": a letter more, one
+        // changed): a likely name stays, and the word is offered.
+        val unknown = ru.correct("Оракой", "с")
+        assertEquals(false, unknown.typedIsKnown)
+        assertNull(unknown.suggestions.toString(), unknown.autoCorrection)
+        assertEquals(Corrector.Kept.NAME, unknown.kept)
+        assertEquals(unknown.suggestions.toString(), "Такой", unknown.suggestions.first().text)
         // A dictionary word with a capital inside a sentence is meant as typed.
         assertNull(en.correct("Fur", "for").autoCorrection)
         // Obvious: an unknown word one edit from a word that leads every other reading by nameLead.

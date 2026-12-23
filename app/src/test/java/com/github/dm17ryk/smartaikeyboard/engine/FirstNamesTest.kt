@@ -207,8 +207,11 @@ class FirstNamesTest {
         assertTrue(table.size > 1000)
         assertEquals(emptyList<String>(), given.filter { it !in rows })
         val entries = listEntries()
-        // Not a name another rule lists and this step does not decline ("София", a place too): its forms are that rule's.
-        val names = table.filter { !it[6].startsWith("not taken") && !it[6].endsWith("not declined here") }
+        // Not a name another rule lists and this step does not decline ("София", a place too): its forms are
+        // that rule's. Only these, so a new one is looked at (#752 review).
+        val notDeclined = table.filter { it[6].endsWith("not declined here") }.map { it[7] }.toSet()
+        assertEquals(NOT_DECLINED_HERE, notDeclined)
+        val names = table.filter { !it[6].startsWith("not taken") && it[7] !in NOT_DECLINED_HERE }
             .map { it[7].lowercase() }.toSet()
         val missing = names.flatMap { listOf(it) + caseForms(it) + masculineForms(it) }
             .filter { it in entries && it !in rows }.distinct()
@@ -259,6 +262,14 @@ class FirstNamesTest {
     }
 
     private companion object {
+        /**
+         * The names the first-names step leaves to another rule without declining them ("listed by another
+         * rule, not declined here"): a form of another name ("Александре", "Иване"), a place ("София") or a
+         * spelling the brands or OpenCorpora list already ("Петр", "Элеанор").
+         */
+        val NOT_DECLINED_HERE = setOf("Александре", "Александру", "Андрис", "Антони", "Валери", "Василь", "Данило",
+            "Иване", "Петр", "Петре", "Петро", "София", "Элеанор", "Элена")
+
         /**
          * The share of [COMMON] covered on #725's branch: 0.884 (84 of 95; master 0.284), a little below it.
          * The review's slip measure (tools/make_proper_nouns.py) leaves out a form a slip of a frequent word

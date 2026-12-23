@@ -593,6 +593,13 @@ GIVEN_OFFER = {
 SLIP_KINDS = (('near', 45), ('omit', 15), ('insert', 12), ('swap', 10), ('double', 6))
 SLIP_PER_LETTER = 0.01
 SLIP_CLEAR = 2.0
+# A place none of whose forms is counted (#752 review): its "meant" is a guess, so a form is left out when
+# slips of frequent words type it this often at all, however its guess compares.
+SLIP_UNCOUNTED = 1.0
+# ... unless it is well known (this many people, or this many sitelinks in places.tsv): then the corpus is
+# only small there ("Пермь"), and the measure above decides as for a counted place.
+WELL_KNOWN_POP = 100000
+WELL_KNOWN_LINKS = 80
 SLIP_NAMED = 0.5
 SLIP_PRIOR = 0.5
 NEAR_LIMIT = 1.7
@@ -1194,17 +1201,53 @@ CASES = {'nomn', 'gent', 'datv', 'accs', 'ablt', 'loct'}
 CONSONANTS = 'бвгджзклмнпрстфхцчшщ'
 
 
+HUSHING_VELAR = 'гкхжшчщ'
+# A place named by an adjective OpenCorpora does not know ("Кропивницкий", "Лозовая", "Каменск-Уральский"):
+# its nominative ending and the endings of the other cases, by gender.
+ADJECTIVE_PLACE = re.compile(r'(ский|цкий|ской|цкой|ный|ной|(ск|цк|н|ов|ев)(ая|ое))$')
+# A place named by an everyday adjective ("Лозовая", "Мирный", "Видное"): every form of it is the
+# adjective's too, so only offered; not one in -ский or -цкий, made from a name ("Кропивницкий").
+EVERYDAY_ADJECTIVE_PLACE = re.compile(r'(ов|ев|н)(ая|ое|ый|ой|ий)$')
+
+
+def adjective_place_forms(word):
+    """
+    {case: form} of a place named by an adjective ([word], its nominative in lower case) by the usual
+    endings: "кропивницкий" -> "кропивницкого", "лозовая" -> "лозовой", "уральский" -> "уральском";
+    None for a word without an adjective's ending (ADJECTIVE_PLACE).
+    """
+    if not ADJECTIVE_PLACE.search(word):
+        return None
+    stem, end = word[:-2], word[-2:]
+    soft = stem[-1] in HUSHING_VELAR
+    if end == 'ая':
+        oblique = 'ей' if stem[-1] in 'жшчщ' else 'ой'
+        return {'nomn': word, 'gent': stem + oblique, 'datv': stem + oblique, 'accs': stem + 'ую',
+                'ablt': stem + oblique, 'loct': stem + oblique}
+    instrumental = 'им' if soft or end == 'ий' else 'ым'
+    return {'nomn': word, 'gent': stem + 'ого', 'datv': stem + 'ому', 'accs': word,
+            'ablt': stem + instrumental, 'loct': stem + 'ом'}
+
+
 def regular_place_forms(word):
     """
     The singular case forms of a place OpenCorpora does not know ([word], lower case), by the usual
     endings, as (form, cases): "хайфа" (-а), "герцлия" (-ия), "анталья" (-я), "ашдод" (a consonant), "семей"
     (-й), "кармиэль" (-ь: a foreign place in -ь is masculine; the feminine ones, "пермь", are Russian and
-    OpenCorpora knows them); one form for all cases when it does not decline ("яффо", "тбилиси", "баку");
-    [] for a plural in -ы, whose singular is unknown.
+    OpenCorpora knows them); an adjective's endings for a name in -ский, -ной, -ая and the like
+    ("кропивницкий", adjective_place_forms); one form for all cases when it does not decline ("яффо",
+    "тбилиси", "баку", and a vowel before a final "а": "бразилиа", "гаруа", "бьенхоа"); [] for a plural in
+    -ы, whose singular is unknown.
     """
     if len(word) < 2 or word[-1] == 'ы':
         return []
-    if word[-1] in 'оеиуюэ':
+    adjective = adjective_place_forms(word)
+    if adjective is not None:
+        forms = defaultdict(set)
+        for case, form in adjective.items():
+            forms[form].add(case)
+        return [(w, frozenset(c)) for w, c in forms.items()]
+    if word[-1] in 'оеиуюэ' or word[-1] == 'а' and word[-2] in 'аеиоуэюя':
         return [(word, frozenset(CASES))]
     stem, last = word[:-1], word[-1]
     if word.endswith('ия'):
@@ -1234,13 +1277,18 @@ def known_place_forms(morph, word):
     in its own number ("афины" in the plural); else of the ordinary noun or adjective it is in the
     nominative ("тигр", "белая": the river declines as the word does); None when OpenCorpora does not
     know it as a nominative ("хадера", which it reads as a form of "хадер"). Never the vocative nor a
-    form that is no standard Russian (NONSTANDARD_FORM), and also with "е" for "ё".
+    form that is no standard Russian (NONSTANDARD_FORM), and also with "е" for "ё". With the forms, the
+    ordinary word they are read from ("курган (NOUN)"), or "" for a place reading: such a place is the
+    ordinary word too, and only the capitals of its forms can make it sure (#752 review).
     """
     parses = [p for p in morph.parse(word) if p.is_known and 'nomn' in p.tag.grammemes]
-    parse = next((p for p in parses if 'Geox' in p.tag.grammemes and p.word == word), None) \
-        or next((p for p in parses if p.tag.POS in ('NOUN', 'ADJF') and p.word == word), None)
+    parse = next((p for p in parses if 'Geox' in p.tag.grammemes and p.word == word), None)
+    ordinary = ''
     if parse is None:
-        return None
+        parse = next((p for p in parses if p.tag.POS in ('NOUN', 'ADJF') and p.word == word), None)
+        if parse is None:
+            return None
+        ordinary = '%s (%s)' % (parse.normal_form, parse.tag.POS)
     number, gender = parse.tag.number, parse.tag.gender
     # A place is no living thing: its accusative is its nominative ("в Тигр", not the animal's "тигра").
     animate = 'anim' in parse.tag.grammemes
@@ -1256,7 +1304,7 @@ def known_place_forms(morph, word):
             cases = (cases - {'accs'}) | ({'accs'} if 'nomn' in cases else set())
         for w in {form.word, form.word.replace('ё', 'е')}:
             forms[w].update(cases)
-    return [(w, frozenset(c)) for w, c in forms.items() if c]
+    return [(w, frozenset(c)) for w, c in forms.items() if c], ordinary
 
 
 def place_word_forms(morph, word):
@@ -1289,23 +1337,45 @@ def place_forms(morph, label):
     """
     The case forms of the place [label] as (form in lower case, cases): known_place_forms, else
     regular_place_forms. A hyphenated name declines its first part before "-на-" ("Ростове-на-Дону") and
-    its last part otherwise ("Тель-Авиве", "Петах-Тиквы"); one whose last part is an adjective
-    ("Петропавловск-Камчатский", whose both parts decline) keeps only its nominative.
+    its last part otherwise ("Тель-Авиве", "Петах-Тиквы"); one of two parts whose last part is an
+    adjective declines both, case by case ("Каменске-Уральском", "Петропавловска-Камчатского"), or keeps
+    only its nominative when its first part does not decline by case. With the forms, the ordinary word
+    known_place_forms read them from ("" for none, and always for a hyphenated name).
     """
     word = label.lower()
     if '-' not in word:
         known = known_place_forms(morph, word)
-        return known if known is not None else regular_place_forms(word)
+        return known if known is not None else (regular_place_forms(word), '')
     parts = word.split('-')
     at = 0 if 'на' in parts[1:-1] else len(parts) - 1
     head, tail = '-'.join(parts[:at]), '-'.join(parts[at + 1:])
-    if any(p.tag.POS == 'ADJF' for p in morph.parse(parts[at]) if p.is_known and 'nomn' in p.tag.grammemes):
-        return [(word, frozenset({'nomn'}))]
+    if any(p.tag.POS == 'ADJF' for p in morph.parse(parts[at]) if p.is_known and 'nomn' in p.tag.grammemes) \
+            or adjective_place_forms(parts[at]) is not None:
+        return adjective_compound_forms(morph, parts, word), ''
+    # The part's ordinary reading ("авив", a month) is none of the whole name's ("тель-авиве").
     known = known_place_forms(morph, parts[at])
-    out = []
-    for form, cases in (known if known is not None else regular_place_forms(parts[at])):
-        out.append(('-'.join(x for x in (head, form, tail) if x), cases))
-    return out
+    forms = known[0] if known is not None else regular_place_forms(parts[at])
+    return [('-'.join(x for x in (head, form, tail) if x), cases) for form, cases in forms], ''
+
+
+def adjective_compound_forms(morph, parts, word):
+    """
+    The case forms of a place of two parts whose second is an adjective ("каменск-уральский"), both
+    declined ("каменске-уральском"); only [word] itself (the nominative) when the first part or the
+    adjective does not decline by case.
+    """
+    adjective = adjective_place_forms(parts[-1])
+    if len(parts) != 2 or adjective is None:
+        return [(word, frozenset({'nomn'}))]
+    known = known_place_forms(morph, parts[0])
+    noun = known[0] if known is not None else regular_place_forms(parts[0])
+    by_case = {c: form for form, cases in noun for c in cases}
+    if not CASES <= set(by_case) or len(set(by_case.values())) == 1:
+        return [(word, frozenset({'nomn'}))]
+    forms = defaultdict(set)
+    for case in CASES:
+        forms[by_case[case] + '-' + adjective[case]].add(case)
+    return [(w, frozenset(c)) for w, c in forms.items()]
 
 
 def hand_forms(lang, lemma):
@@ -1626,8 +1696,12 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     first names are: {word: (written form, mark)} to list ("" or "?": a place is never put in after a
     person's cue), the words the dictionary lacks, to add to it, notes, {word: proof}, the table's rows,
     and the words of PLACE_WORDS to add (lower case, not names) with their rows. A form that is an
-    adjective's too ("омском" of "омский") is only offered, however seldom the adjective is counted; one
-    the app takes for a misspelling ([misspelt]: "ухты" of "ух ты") is left out.
+    adjective's too ("омском" of "омский", "слуцком" by its ending) is only offered, however seldom the
+    adjective is counted; one the app takes for a misspelling ([misspelt]: "ухты" of "ух ты") is left out.
+    A place that is an ordinary word as well ("курган", "чад") is sure only by its form's own capitals (#752
+    review). A place none of whose forms is counted and that is not well known (WELL_KNOWN_POP,
+    WELL_KNOWN_LINKS) gives way to any slip of SLIP_UNCOUNTED or more; when a place's nominative is left
+    out, so are its other forms.
     """
     if lang != 'ru':
         return {}, set(), [], {}, [], set()
@@ -1635,8 +1709,11 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     morph = pymorphy3.MorphAnalyzer()
     places, left = place_lemmas(lang, folder)
     forms_of, first = {}, {}  # label -> {word: its cases}; word -> its first label
+    read_as = {}  # label -> the ordinary word OpenCorpora reads it as ("курган (NOUN)"), for no place reading
     for label, _ in places:
-        forms = place_forms(morph, label)
+        forms, ordinary = place_forms(morph, label)
+        if ordinary:
+            read_as[label] = ordinary
         if not forms:
             left.append((label, 'no forms: OpenCorpora does not know it, and a plural in -ы does not tell its singular'))
             continue
@@ -1647,6 +1724,8 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     kinds = dict(places)
     israel = {row[4] for row in read_tsv(folder, 'places.tsv')
               if len(row) > 4 and 'in:Q801' in row[1].split(',') and int(row[2]) >= ISRAEL_SURE_POP}
+    well_known = {row[4] for row in read_tsv(folder, 'places.tsv')
+                  if len(row) > 4 and (int(row[2]) >= WELL_KNOWN_POP or int(row[3]) >= WELL_KNOWN_LINKS)}
     readings = {}
     for label, words in forms_of.items():
         for word in words:
@@ -1659,8 +1738,35 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
         if kind not in ('', 'unused'):
             continue
         adjective = next((p.normal_form for p in morph.parse(word) if p.is_known and p.tag.POS == 'ADJF'), None)
+        # A town in -ск: its instrumental is its adjective's too, known to OpenCorpora or not ("в слуцком районе").
+        if adjective is None and re.search(r'[сц]ком$', word) and re.search(r'[сц]к$', first[word].lower()):
+            adjective = word[:-2] + 'ий'
         if adjective or word in place_word_set:
             readings[word] = ('offer', '%s (ADJF): a form of an adjective too' % (adjective or word))
+    # A place OpenCorpora reads only as an ordinary word ("курган", "чад", "атлас"): that word is its
+    # ordinary reading, whatever the corpus counts of its other forms; sure only by its own capitals.
+    for label, ordinary in read_as.items():
+        for word in forms_of.get(label, ()):
+            if first[word] == label and readings[word][0] != 'offer':
+                readings[word] = ('reading', ordinary + ': the place is read as this word')
+    # A place that is an ordinary word as well ("курган", "чад", "панама"): ordinary_reading finds no
+    # other form of the word counted, since all its forms are the place's own; that word is still its
+    # ordinary reading, and only the form's own capitals can make it sure (#752 review).
+    for label, words in forms_of.items():
+        nominative = label.lower()
+        for word in words:
+            if first[word] != label or readings[word][0] != 'unused':
+                continue
+            own = next(('%s (%s)' % (p.normal_form, p.tag.POS) for p in morph.parse(word)
+                        if p.is_known and not NAME_TAGS & set(p.tag.grammemes) and p.tag.POS in ('NOUN', 'ADJF')
+                        and nominative in {f.word.replace('ё', 'е') for f in p.lexeme} | {f.word for f in p.lexeme}),
+                       None)
+            if own:
+                readings[word] = ('reading', own + ': the place is this word as well')
+        if EVERYDAY_ADJECTIVE_PLACE.search(nominative) and '-' not in nominative:
+            for word in words:
+                if first[word] == label and readings[word][0] in ('', 'unused'):
+                    readings[word] = ('offer', '%s: an everyday adjective\'s form too, by its ending' % nominative)
     # The forms of the places that are no ordinary word ("Омске"): how often each case is meant.
     anchors = {w: c for words in forms_of.values() for w, c in words.items()
                if w in counts and w not in misspelt and readings[w][0] in ('', 'unused')}
@@ -1672,6 +1778,7 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     notes = ['place "%s" left out: %s' % (label, why) for label, why in left]
     table += [(label, capital[label.lower()], lower[label.lower()], '-', '-', '-', 'not taken: ' + why, label)
               for label, why in left]
+    decided = {}  # word -> [written, caps, low, reading, slip, mark, outcome, label]
     for word, label in first.items():
         caps, low = capital[word], lower[word]
         # Each part as the label writes it: "Ростов-на-Дону", "Ришон-ле-Цион".
@@ -1694,16 +1801,33 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
             outcome = 'not listed: one of the %d most frequent words' % OFFER_MIN_RANK  # "или", the river Ili
         elif word not in rank and not by_hand:
             measure = slip_measure(word, forms_of[label], anchors, shares, common, near, letters, counts, capital, scale)
+            # A place none of whose forms is counted: its "meant" is a guess, not usage, so any slip wins.
+            uncounted = label not in well_known and not any(w in anchors or capital[w] or lower[w]
+                                                            for w in forms_of[label])
             if measure:
                 source, slips, meant = measure
+                uncounted = uncounted and slips >= SLIP_UNCOUNTED
                 slip = '%s %.1f / %.1f' % (source, slips, meant)
-                if slips >= SLIP_CLEAR * meant and label in israel:
-                    outcome += ', a slip of "%s" more often than meant, kept: a town of Israel of %d people or more' \
-                        % (source, ISRAEL_SURE_POP)
+                if (slips >= SLIP_CLEAR * meant or uncounted) and label in israel:
+                    outcome += ', a slip of "%s" %s, kept: a town of Israel of %d people or more' % (
+                        source, 'more often than meant' if slips >= SLIP_CLEAR * meant else 'and no form counted',
+                        ISRAEL_SURE_POP)
                 elif slips >= SLIP_CLEAR * meant:
                     outcome = 'left out: a slip of "%s" more often than meant' % source
+                elif uncounted:
+                    outcome = 'left out: a slip of "%s" types it, and no form of the place is counted' % source
                 elif slips >= SLIP_NAMED * meant:
                     outcome += ', a slip close'
+        decided[word] = [written, caps, low, reading, slip, mark, outcome, label]
+    # All of a place or none (#752 review): when its nominative is left out, so are its other forms
+    # ("дили" left out, so "дилям" and "дилях" are too).
+    left_nominative = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    for word, d in decided.items():
+        if d[7] in left_nominative and not d[6].startswith('left out'):
+            d[6] = 'left out: its nominative "%s" is' % d[7]
+    for word, (written, caps, low, reading, slip, mark, outcome, label) in decided.items():
+        kind = readings[word][0]
+        by_hand = word in PLACE_SURE.get(lang, {})
         kept = outcome.startswith(('name', 'offered'))
         table.append((written, caps, low, reading or '-', slip or '-', (mark or 'sure') if kept else '-', outcome, label))
         if not kept:

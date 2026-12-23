@@ -65,6 +65,65 @@ class PlacesTest {
         assertEquals("Омском", ru.correct("Омском", "под").autoCorrection ?: "Омском")
     }
 
+    /**
+     * A place that is an ordinary noun as well ("курган", "атлас", "рубикон", "чад") stays small inside a
+     * sentence; one with capitals enough in the corpus gets its capital, as its table row says (#752 review).
+     */
+    @Test
+    fun `a place that is an ordinary noun as well gets its capital only by the evidence`() {
+        for ((before, typed) in listOf("на" to "кургане", "с" to "атласом", "через" to "рубикон", "с" to "бутаном")) {
+            assertEquals(typed, true, names.lookup(typed)?.ambiguous)
+            assertNull("$before $typed", ru.correct(typed, before).autoCorrection)
+        }
+        val rows = tableRows().associateBy { it[0].lowercase() }
+        for (typed in listOf("дамаске", "панаме", "катара", "чада")) {
+            val row = rows.getValue(typed)
+            val want = if (row[5] == "sure") row[0] else null
+            assertEquals("в $typed (${row[6]})", want, ru.correct(typed, "в").autoCorrection)
+        }
+    }
+
+    /** A name in -ский, -цкий or -ной declines as the adjective it is: "Кропивницкого", never "Кропивницкия". */
+    @Test
+    fun `a place named by an adjective declines as one`() {
+        for (word in listOf("кропивницкого", "кропивницкому", "кропивницким", "кропивницком", "шептицкого",
+                "яблоновском", "берёзовскому", "каменска-уральского", "каменске-уральском", "петропавловске-камчатском")) {
+            assertTrue(word, lexicon.contains(word))
+        }
+        for (word in listOf("кропивницкия", "кропивницкию", "кропивницкием", "шептицкия", "яблоновскием")) {
+            assertFalse(word, lexicon.contains(word))
+        }
+        // "в лозовой роще": the town Лозовая is an everyday adjective as well, so only offered.
+        assertEquals(true, names.lookup("лозовой")?.ambiguous)
+        assertNull(ru.correct("лозовой", "в").autoCorrection)
+    }
+
+    /** "Бразилиа", "Гаруа", "Бьенхоа" do not decline: no "бразилиы". A town in -ск is offered in -ском. */
+    @Test
+    fun `names in a vowel and -а keep one form, towns in -ск are offered in -ском`() {
+        for (word in listOf("бразилиа", "гаруа", "бьенхоа")) assertTrue(word, lexicon.contains(word))
+        for (word in listOf("бразилиы", "бразилие", "гаруы", "бьенхоы")) assertFalse(word, lexicon.contains(word))
+        for (word in listOf("слуцком", "новоуральском")) {
+            assertEquals(word, true, names.lookup(word)?.ambiguous)
+            assertNull("в $word районе", ru.correct(word, "в").autoCorrection)
+        }
+    }
+
+    /**
+     * A place none of whose forms is counted and that is not well known: a slip of a frequent word wins,
+     * and with its nominative go its other forms ("иксал" is "искал"; "дили" is left out, so is "дилям").
+     * A well-known one keeps the measure: "в перми" is Пермь, never "перси" (#752 review).
+     */
+    @Test
+    fun `an uncounted place gives way to a slip, a well-known one does not`() {
+        assertEquals("искал", ru.correct("иксал", "я").autoCorrection)
+        for (word in listOf("иксале", "дилям", "дилях")) {
+            assertFalse(word, lexicon.contains(word))
+            assertNull(word, names.lookup(word))
+        }
+        assertEquals("Перми", ru.correct("перми", "в").autoCorrection)
+    }
+
     /** A city's district ("Аэропорт", "Центр") and a label of several words are not taken. */
     @Test
     fun `districts are no places to put in`() {
