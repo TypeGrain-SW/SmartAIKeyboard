@@ -18,6 +18,9 @@ object Distribution {
     /** No Debug mode in the Play build. */
     const val DEBUG_MODE = false
 
+    /** No 18+ sound pack in the Play build (#695): its target age is 13+. The recordings are not in its assets. */
+    const val ADULT_SOUND_PACKS = false
+
     /** Nothing to check: Play updates the app. */
     @Suppress("UNUSED_PARAMETER")
     fun onKeyboardHidden(context: Context) = Unit

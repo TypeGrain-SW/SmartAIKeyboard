@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
@@ -805,7 +806,7 @@ class AutocorrectSession(
         recheckOffer = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
-            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id))
+            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress))
         }
     }
 
@@ -912,7 +913,7 @@ class AutocorrectSession(
             val typed = currentWord
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && typed.none(::isMark) && !code) {
-                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId()))
+                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress))
             }
         }
         beforeLetters = false
@@ -1035,7 +1036,7 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
-            heldBack = heldBack(c, result))
+            heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped))
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
@@ -1630,6 +1631,9 @@ class AutocorrectSession(
             // The same with emoji after the mark ("Wait... 😀 ", "e.g. 😀 "), as the rule above reads it (#642).
             val beforeEmoji = trimmed.substring(0, skipEmojiBack(trimmed, trimmed.length, atFieldStart)).trimEnd(' ', '\t')
             if (beforeEmoji.isNotEmpty() && beforeEmoji.last() in SENTENCE_END) return BigramModel.START
+            // The last letters of an address ("qrnt" of "anna@zorbex.qrnt ") are no word before the next one: no context from it, and none
+            // for the log to carry (#662). After the sentence ends above: "me@x.com. " ends a sentence as it always did.
+            if (AddressToken.endsWithAddress(trimmed)) return null
             if (!last.isLetter()) return null
             var start = trimmed.length
             while (start > 0 && trimmed[start - 1].isLetter()) start--

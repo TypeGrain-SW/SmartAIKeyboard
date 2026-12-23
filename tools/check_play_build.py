@@ -8,6 +8,11 @@ anything of it reached the APK:
   REQUEST_DELETE_PACKAGES of the move to the new application id, #456) in the APK's manifest;
 - a class of app/src/full in the manifest (the install result receiver) or in the dex files.
 
+It also fails (#695) when the APK or the bundle (.aab) holds a file of an 18+ sound pack: one marked `adult = true`
+in app/src/main/java/.../sound/SoundProfile.kt ("Rude jokes", sound_packs/humor), or any folder of
+app/src/full/assets/sound_packs, which the Play build does not compile in. The packs are read from the
+sources, so a new adult pack is checked without changing this script. With --expect-full they must be there.
+
 It also fails when the Play APK requests the advertising ID permission (AD_ID), which a Google library
 can add through manifest merging: the Play Console's "Advertising ID" answer is No
 (docs/play-listing/console-checklist.md). If one does, remove it in app/src/play/AndroidManifest.xml.
@@ -23,8 +28,9 @@ could not be reported inside the app, which Google Play's AI-Generated Content p
 The release workflow runs it on everything it publishes. The address itself is never printed.
 
 Usage (needs Python 3 and aapt2 from the Android SDK's build-tools: $AAPT2, $ANDROID_HOME or
-local.properties' sdk.dir):
+local.properties' sdk.dir; a bundle gets only the sound pack check, which needs no aapt2):
   python tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
+  python tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
   python tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
   python tools/check_play_build.py --relay app-play.apk app-play.aab
 """
@@ -38,6 +44,12 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FULL_SOURCES = os.path.join(ROOT, 'app', 'src', 'full', 'java')
+FULL_PACKS = os.path.join(ROOT, 'app', 'src', 'full', 'assets', 'sound_packs')
+SOUND_PROFILES = os.path.join(ROOT, 'app', 'src', 'main', 'java', 'com', 'github', 'dm17ryk', 'smartaikeyboard', 'sound', 'SoundProfile.kt')
+# A profile line marked adult = true: HUMOR(R.string..., ..., adult = true); its pack id is its name in lower case.
+ADULT_PROFILE = re.compile(r'^\s*([A-Z][A-Z0-9_]*)\(.*\badult\s*=\s*true\b', re.MULTILINE)
+# A sound pack's folder in an APK (assets/...) or an app bundle (base/assets/...).
+PACK_FILE = re.compile(r'^(?:[\w.-]+/)?assets/sound_packs/([^/]+)/')
 PACKAGE_PERMISSIONS = [
     'android.permission.REQUEST_INSTALL_PACKAGES',
     'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
@@ -68,6 +80,23 @@ def full_classes():
     if not names:
         sys.exit(f'no source found in {FULL_SOURCES}')
     return names
+
+
+def adult_packs():
+    """The ids of the 18+ sound packs: profiles marked adult in SoundProfile.kt, and every pack only src/full has."""
+    with open(SOUND_PROFILES, encoding='utf-8') as f:
+        ids = {name.lower() for name in ADULT_PROFILE.findall(f.read())}
+    if not ids:
+        sys.exit(f'no adult sound profile found in {SOUND_PROFILES}: has its marking changed?')
+    if os.path.isdir(FULL_PACKS):
+        ids.update(d for d in os.listdir(FULL_PACKS) if os.path.isdir(os.path.join(FULL_PACKS, d)))
+    return ids
+
+
+def packs_in(archive):
+    """The sound pack ids that have a file in the APK or bundle."""
+    with zipfile.ZipFile(archive) as z:
+        return {m.group(1) for m in (PACK_FILE.match(n) for n in z.namelist()) if m}
 
 
 def sdk_dir():
@@ -161,6 +190,21 @@ def main():
         parser.error('give one APK')
     args.apk = args.apk[0]
 
+    adult = adult_packs()
+    present = adult & packs_in(args.apk)
+    if args.apk.endswith('.aab'):
+        # A bundle: aapt2 cannot read it; the 18+ pack check is the part that applies.
+        if args.expect_full:
+            sys.exit('--expect-full needs an APK')
+        print(f'{args.apk}: {len(adult)} 18+ sound pack(s) checked: {", ".join(sorted(adult))}')
+        if present:
+            print('NOT a Play build:')
+            for p in sorted(present):
+                print(f'  18+ sound pack in the bundle: sound_packs/{p}')
+            sys.exit(1)
+        print('OK: a Play bundle')
+        return
+
     tool = aapt2()
     # uses-permission-sdk-23 asks for a permission too (on Android 6 and later), so it counts the same.
     permissions = set(re.findall(r"uses-permission(?:-sdk-23)?: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
@@ -173,6 +217,7 @@ def main():
     problems = []
     if args.expect_full:
         problems += [f'permission missing: {p}' for p in PACKAGE_PERMISSIONS if p not in permissions]
+        problems += [f'18+ sound pack missing: sound_packs/{p}' for p in sorted(adult - present)]
         missing = sorted(c[len(base):] for c in classes if c not in {d.split('$')[0] for d in in_dex}
                          and not c.endswith('Kt'))
         problems += [f'class missing from the dex: {c}' for c in missing]
@@ -180,6 +225,7 @@ def main():
             problems.append('no src/full component in the manifest (the install result receiver)')
     else:
         problems += [f'package permission in the Play build: {p}' for p in PACKAGE_PERMISSIONS if p in permissions]
+        problems += [f'18+ sound pack in the Play build: sound_packs/{p}' for p in sorted(present)]
         if AD_ID_PERMISSION in permissions:
             problems.append(f'advertising ID permission in the Play build: {AD_ID_PERMISSION}')
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]

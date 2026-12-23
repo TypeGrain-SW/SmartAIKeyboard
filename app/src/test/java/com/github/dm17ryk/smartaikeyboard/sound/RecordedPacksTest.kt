@@ -26,7 +26,10 @@ class RecordedPacksTest {
 
     /** The app's assets, read from the source folder (unit tests run in the app module). */
     private val assetsRoot = File("src/main/assets")
-    private val assets = AssetSource { File(assetsRoot, it).inputStream() }
+    private val assets = AssetSource { assetFile(it).inputStream() }
+
+    /** An asset's file: in the main assets, or in the full builds' own (the 18+ pack, #695). */
+    private fun assetFile(path: String): File = File(assetsRoot, path).takeIf { it.exists() } ?: File(FULL_ASSETS, path)
 
     private val recorded = SoundProfile.entries.filter { it.recorded }
 
@@ -68,7 +71,7 @@ class RecordedPacksTest {
     @Test
     fun `every recorded file is a 16-bit mono WAV at the app's rate, trimmed and not too loud`() {
         for (p in recorded) {
-            val dir = File(assetsRoot, BuiltInPacks.assetDir(p))
+            val dir = assetFile(BuiltInPacks.assetDir(p))
             val pack = SoundPack.fromJson(File(dir, SoundPack.MANIFEST).readText())
             assertEquals("$p's folder holds only its manifest and its files", pack.files + SoundPack.MANIFEST, dir.list()!!.toSet())
             for (name in pack.files) {
@@ -90,7 +93,7 @@ class RecordedPacksTest {
 
     @Test
     fun `the recorded packs keep the APK growth within budget`() {
-        val bytes = File(assetsRoot, BuiltInPacks.ASSETS_DIR).walk().filter { it.isFile }.sumOf { it.length() }
+        val bytes = listOf(assetsRoot, File(FULL_ASSETS)).sumOf { root -> File(root, BuiltInPacks.ASSETS_DIR).walk().filter { it.isFile }.sumOf { it.length() } }
         assertTrue("the recorded packs take ${bytes / 1024} KB", bytes < ASSETS_BUDGET_BYTES)
     }
 
@@ -119,7 +122,7 @@ class RecordedPacksTest {
      */
     @Test
     fun `say the letter clicks are the soft tap's letter takes`() {
-        val dir = File(assetsRoot, BuiltInPacks.assetDir(SoundProfile.SAY_LETTERS))
+        val dir = assetFile(BuiltInPacks.assetDir(SoundProfile.SAY_LETTERS))
         val expected = CLICKS.mapIndexed { take, name -> name to Wav.encode(SoundSynth.render(SoundProfile.SOFT_TAP, KeySound.LETTER, take)!!) }
         val wrong = expected.filter { (name, bytes) -> !File(dir, name).let { it.exists() && it.readBytes().contentEquals(bytes) } }
         wrong.forEach { (name, bytes) -> File("build/sound_packs_expected").apply { mkdirs() }.resolve(name).writeBytes(bytes) }
@@ -151,6 +154,7 @@ class RecordedPacksTest {
 
     private companion object {
         val CLICKS = listOf("click_0.wav", "click_1.wav", "click_2.wav")
+        const val FULL_ASSETS = "src/full/assets"
         /** The recorded packs may add at most this much to the APK (WAV is stored uncompressed). */
         const val ASSETS_BUDGET_BYTES = 4_600_000L
     }
