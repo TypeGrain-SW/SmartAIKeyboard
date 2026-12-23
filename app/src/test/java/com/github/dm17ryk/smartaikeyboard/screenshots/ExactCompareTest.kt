@@ -121,4 +121,11 @@ class ExactCompareTest {
         assertEquals("bottom", place(45, 85))
         assertNotNull(findPixelBox(2, 2) { _, _ -> true })
     }
+
+    @Test
+    fun `the console line of the build script starts with the comparator's mark`() {
+        // A Gradle test runs in the app module's directory.
+        val script = java.io.File("build.gradle.kts").readText()
+        assertTrue("build.gradle.kts must filter on \"${ExactImageComparator.DIFF_MARK}\"", script.contains("\"${ExactImageComparator.DIFF_MARK}\""))
+    }
 }

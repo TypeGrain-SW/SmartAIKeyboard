@@ -1,0 +1,2113 @@
+# Every form of the first names and sure names, and the names not taken (#725), with the numbers
+# that decide each. Last column: the name it is a form of. Written by
+# tools/make_proper_nouns.py; read by FirstNamesTest. Columns: form, Tatoeba with a capital, in
+# lower case (inside sentences), the ordinary reading, the slip measure ("word slips / meant":
+# how often slips of frequent words, the likeliest first, type it, and how often it is meant), the
+# mark ("sure": put in by itself; "?": only offered) and what became of it.
+Аарон	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Аарон
+Абрам	0	0	-	-	-	listed by another rule	Абрам
+Абрама	0	0	-	абрамс 0.2 / 18.8	sure	name	Абрам
+Абраме	0	0	-	-	sure	name	Абрам
+Абрамом	0	0	-	-	sure	name	Абрам
+Абраму	0	0	-	-	sure	name	Абрам
+Авраам	4	0	-	-	-	listed by another rule	Авраам
+Авраама	7	0	-	-	-	listed by another rule	Авраам
+Аврааме	0	0	-	-	sure	name	Авраам
+Авраамом	0	0	-	-	-	listed by another rule	Авраам
+Аврааму	1	0	-	-	-	listed by another rule	Авраам
+Автандил	0	0	-	-	sure	name	Автандил
+Автандила	0	0	-	-	sure	name	Автандил
+Автандиле	0	0	-	-	sure	name	Автандил
+Автандилом	0	0	-	-	sure	name	Автандил
+Автандилу	0	0	-	-	sure	name	Автандил
+Ада	0	20	Tatoeba in lower case	-	?f	offered	Ада
+Адам	20	1	-	-	-	listed by another rule	Адам
+Адама	20	0	-	-	-	listed by another rule	Адам
+Адаме	0	0	-	-	-	listed by another rule	Адам
+Адамом	1	0	-	-	-	listed by another rule	Адам
+Адаму	5	0	-	-	-	listed by another rule	Адам
+Аде	0	0	ад (NOUN) 6443	-	?d	offered	Ада
+Ади	0	0	-	-	sure	name	Ади
+Адой	0	0	-	-	-	listed by another rule	Ада
+Адольф	5	0	-	-	-	listed by another rule	Адольф
+Адольфа	4	0	-	-	-	listed by another rule	Адольф
+Адольфе	0	0	-	-	sure	name	Адольф
+Адольфом	0	0	-	-	-	listed by another rule	Адольф
+Адольфу	0	0	-	-	-	listed by another rule	Адольф
+Аду	0	64	Tatoeba in lower case	-	?o	offered	Ада
+Ады	0	0	hand list GIVEN_OFFER	-	?o	offered	Ада
+Акаки	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Акаки
+Акселе	0	0	аксель (NOUN): no other form counted	-	sure	name	Аксель
+Акселем	0	0	аксель (NOUN): no other form counted	-	sure	name	Аксель
+Аксель	0	1	Tatoeba in lower case	-	?m	offered	Аксель
+Акселю	0	0	аксель (NOUN): no other form counted	-	sure	name	Аксель
+Акселя	0	0	аксель (NOUN): no other form counted	-	sure	name	Аксель
+Алан	7	0	алан (NOUN) 21	-	-	listed by another rule	Алан
+Алана	2	0	алан (NOUN) 21	-	?o	offered	Алан
+Алане	0	0	алан (NOUN) 21	-	?o	offered	Алан
+Аланом	3	0	алан (NOUN) 21	-	sure	name	Алан
+Алану	0	0	алан (NOUN) 21	-	?d	offered	Алан
+Але	0	0	алло (INTJ) 25182	-	?d	offered	Аля
+Алевтина	0	0	-	-	sure	name	Алевтина
+Алевтине	0	0	-	-	sure	name	Алевтина
+Алевтиной	0	0	-	-	sure	name	Алевтина
+Алевтину	0	0	-	-	sure	name	Алевтина
+Алевтины	0	0	-	-	sure	name	Алевтина
+Алег	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Алег
+Алей	0	0	алый (COMP) 2234	налей 2.9 / 1048.1	?o	offered	Аля
+Алекс	16	0	-	-	-	listed by another rule	Алекс
+Алекса	12	0	-	-	-	listed by another rule	Алекс
+Александр	40	0	-	-	-	listed by another rule	Александр
+Александра	9	0	-	-	-	listed by another rule	Александр
+Александрас	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Александрас
+Александре	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Александре
+Александре	0	0	-	-	-	listed by another rule	Александр
+Александрой	0	0	-	-	sure	name	Александра
+Александром	6	0	-	-	-	listed by another rule	Александр
+Александрс	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Александрс
+Александру	8	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Александру
+Александру	8	0	-	-	-	listed by another rule	Александр
+Александры	0	0	-	-	-	listed by another rule	Александра
+Алексе	0	0	-	-	-	listed by another rule	Алекс
+Алексее	0	0	-	-	sure	name	Алексей
+Алексеем	0	0	-	-	-	listed by another rule	Алексей
+Алексей	9	0	-	-	-	listed by another rule	Алексей
+Алексею	0	0	-	-	sure	name	Алексей
+Алексея	4	0	-	-	-	listed by another rule	Алексей
+Алексис	0	0	-	-	-	listed by another rule	Алексис
+Алексиса	0	0	-	-	-	listed by another rule	Алексис
+Алексисе	0	0	-	-	sure	name	Алексис
+Алексисом	0	0	-	-	sure	name	Алексис
+Алексису	0	0	-	-	sure	name	Алексис
+Алексом	2	0	-	-	-	listed by another rule	Алекс
+Алексу	2	0	-	-	-	listed by another rule	Алекс
+Алена	0	0	-	-	-	listed by another rule	Алёна
+Алене	0	0	-	члене 0.1 / 14.5	sure	name	Алёна
+Аленой	0	0	-	-	sure	name	Алёна
+Алену	0	0	-	-	-	listed by another rule	Алёна
+Алены	0	0	-	члены 0.9 / 17.2	sure	name	Алёна
+Алесь	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Алесь
+Али	316	1	али (CONJ): no other form counted	-	-	listed by another rule	Али
+Алина	2	0	-	-	-	listed by another rule	Алина
+Алине	1	0	-	-	sure	name	Алина
+Алиной	0	0	-	малиной 0.1 / 11.4	sure	name	Алина
+Алину	0	0	-	малину 0.1 / 15.8	sure	name	Алина
+Алины	0	0	-	малины 0.1 / 18.6	sure	name	Алина
+Алла	0	0	-	-	-	listed by another rule	Алла
+Алле	0	0	алле (INTJ): no other form counted	-	sure	name	Алла
+Аллой	0	0	-	маллой 0.2 / 29.7	sure	name	Алла
+Аллу	0	0	-	каллу 0.1 / 41.1	sure	name	Алла
+Аллы	0	0	-	баллы 0.8 / 48.5	sure	name	Алла
+Алон	0	0	-	-	-	listed by another rule	Алон
+Алона	0	0	-	-	-	listed by another rule	Алон
+Алоне	0	0	-	салоне 1.1 / 3.3	sure	name	Алон
+Алоном	0	0	-	салоном 0.2 / 5.4	sure	name	Алон
+Алону	0	0	-	салону 0.1 / 4.1	sure	name	Алон
+Альбина	0	0	-	-	-	listed by another rule	Альбина
+Альбине	0	0	-	-	sure	name	Альбина
+Альбиной	0	0	-	-	sure	name	Альбина
+Альбину	0	0	-	-	sure	name	Альбина
+Альбины	0	0	-	-	sure	name	Альбина
+Альфред	8	0	-	-	-	listed by another rule	Альфред
+Альфреда	3	0	-	-	-	listed by another rule	Альфред
+Альфреде	0	0	-	-	sure	name	Альфред
+Альфредом	1	0	-	-	-	listed by another rule	Альфред
+Альфреду	0	0	-	-	-	listed by another rule	Альфред
+Алю	0	0	-	валю 0.2 / 1451.5	sure	name	Аля
+Аля	0	1	Tatoeba in lower case	галя 0.6 / 11123.3	sure	name, by hand	Аля
+Алёна	0	0	-	-	-	listed by another rule	Алёна
+Алёне	0	0	-	-	sure	name	Алёна
+Алёной	0	0	-	-	sure	name	Алёна
+Алёну	0	0	-	-	sure	name	Алёна
+Алёны	1	0	-	-	sure	name	Алёна
+Амир	0	0	-	-	-	listed by another rule	Амир
+Амира	0	0	-	-	-	listed by another rule	Амир
+Амире	0	0	-	-	sure	name	Амир
+Амиром	0	0	-	-	sure	name	Амир
+Амиру	0	0	-	-	sure	name	Амир
+Амос	0	0	-	-	-	listed by another rule	Амос
+Амоса	0	0	-	-	-	listed by another rule	Амос
+Амосе	0	0	-	-	sure	name	Амос
+Амосом	0	0	-	-	sure	name	Амос
+Амосу	0	0	-	-	sure	name	Амос
+Анастасией	0	0	-	-	sure	name	Анастасия
+Анастасии	0	0	-	-	-	listed by another rule	Анастасия
+Анастасию	0	0	-	-	sure	name	Анастасия
+Анастасия	2	0	-	-	-	listed by another rule	Анастасия
+Анатоли	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Анатоли
+Анатолием	0	0	-	-	sure	name	Анатолий
+Анатолии	0	0	-	-	sure	name	Анатолий
+Анатолий	4	0	-	-	-	listed by another rule	Анатолий
+Анатолию	0	0	-	-	sure	name	Анатолий
+Анатолия	3	0	-	-	-	listed by another rule	Анатолий
+Ангелина	0	0	-	-	sure	name	Ангелина
+Ангелине	1	0	-	-	sure	name	Ангелина
+Ангелиной	0	0	-	-	sure	name	Ангелина
+Ангелину	0	0	-	-	sure	name	Ангелина
+Ангелины	0	0	-	-	sure	name	Ангелина
+Андрее	0	0	-	-	-	listed by another rule	Андрей
+Андреем	2	0	-	-	-	listed by another rule	Андрей
+Андрей	10	0	-	-	-	listed by another rule	Андрей
+Андрейс	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Андрейс
+Андрес	1	0	-	-	-	listed by another rule	Андрес
+Андреса	0	0	-	-	-	listed by another rule	Андрес
+Андресе	0	0	-	-	sure	name	Андрес
+Андресом	0	0	-	-	sure	name	Андрес
+Андресу	0	0	-	андреску 0.1 / 16.8	sure	name	Андрес
+Андрею	1	0	-	-	-	listed by another rule	Андрей
+Андрея	7	0	-	-	-	listed by another rule	Андрей
+Андрис	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Андрис
+Андрюша	0	0	-	-	-	listed by another rule	Андрюша
+Андрюше	0	0	-	-	sure	name	Андрюша
+Андрюшей	0	0	-	-	sure	name	Андрюша
+Андрюши	0	0	-	-	sure	name	Андрюша
+Андрюшу	0	0	-	-	sure	name	Андрюша
+Ане	3	0	ана (NOUN) 1943	-	sure	name	Аня
+Аней	2	0	-	юаней 0.3 / 63.8	sure	name	Аня
+Ани	2	0	-	пани 5.1 / 104.1	sure	name	Аня
+Анна	77	0	-	-	-	listed by another rule	Анна
+Анне	14	0	-	-	-	listed by another rule	Анна
+Анной	13	0	-	-	-	listed by another rule	Анна
+Анну	10	0	-	-	-	listed by another rule	Анна
+Анны	34	0	-	-	-	listed by another rule	Анна
+Антанас	0	0	-	-	sure	name	Антанас
+Антанаса	0	0	-	-	sure	name	Антанас
+Антанасе	0	0	-	-	sure	name	Антанас
+Антанасом	0	0	-	-	sure	name	Антанас
+Антанасу	0	0	-	-	sure	name	Антанас
+Антон	10	0	-	-	-	listed by another rule	Антон
+Антона	9	0	-	-	-	listed by another rule	Антон
+Антоне	0	0	-	кантоне 0.1 / 48.4	sure	name	Антон
+Антони	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Антони
+Антонием	0	0	-	-	-	listed by another rule	Антоний
+Антонии	0	0	-	-	-	listed by another rule	Антоний
+Антоний	1	0	-	-	-	listed by another rule	Антоний
+Антонина	0	0	-	-	-	listed by another rule	Антонина
+Антонине	0	0	-	-	sure	name	Антонина
+Антониной	0	0	-	-	sure	name	Антонина
+Антонину	0	0	-	-	sure	name	Антонина
+Антонины	0	0	-	-	sure	name	Антонина
+Антонию	0	0	-	-	-	listed by another rule	Антоний
+Антония	1	0	-	-	-	listed by another rule	Антоний
+Антоном	1	0	-	-	-	listed by another rule	Антон
+Антону	1	0	-	-	-	listed by another rule	Антон
+Аню	1	0	-	-	sure	name	Аня
+Аня	9	0	-	-	-	listed by another rule	Аня
+Арам	0	0	ар (NOUN) 520	-	?m	offered	Арам
+Арама	0	0	-	-	-	listed by another rule	Арам
+Араме	0	0	-	-	sure	name	Арам
+Арамом	0	0	-	-	sure	name	Арам
+Араму	0	0	-	-	sure	name	Арам
+Арина	1	0	-	зарина 0.4 / 61.5	sure	name	Арина
+Арине	2	0	-	-	sure	name	Арина
+Ариной	0	0	-	-	sure	name	Арина
+Арину	0	0	-	-	sure	name	Арина
+Арины	0	0	-	-	sure	name	Арина
+Аристарх	0	0	-	-	sure	name	Аристарх
+Аристарха	0	0	-	-	sure	name	Аристарх
+Аристархе	0	0	-	-	sure	name	Аристарх
+Аристархом	0	0	-	-	sure	name	Аристарх
+Аристарху	0	0	-	-	sure	name	Аристарх
+Ариэле	0	0	-	-	sure	name	Ариэль
+Ариэлем	0	0	-	-	sure	name	Ариэль
+Ариэль	0	0	-	-	-	listed by another rule	Ариэль
+Ариэлю	0	0	-	-	sure	name	Ариэль
+Ариэля	0	0	-	-	-	listed by another rule	Ариэль
+Аркадием	0	0	-	-	-	listed by another rule	Аркадий
+Аркадии	0	0	аркадия (NOUN): no other form counted	-	sure	name	Аркадий
+Аркадий	2	0	аркадия (NOUN): no other form counted	-	sure	name	Аркадий
+Аркадию	3	0	аркадия (NOUN): no other form counted	-	sure	name	Аркадий
+Аркадия	2	0	аркадия (NOUN): no other form counted	-	sure	name	Аркадий
+Аркаша	0	0	-	-	sure	name	Аркаша
+Аркаше	0	0	-	-	sure	name	Аркаша
+Аркашей	0	0	-	-	sure	name	Аркаша
+Аркаши	0	0	-	-	sure	name	Аркаша
+Аркашу	0	0	-	-	sure	name	Аркаша
+Армен	0	0	-	бармен 2.3 / 8.8	sure	name	Армен
+Армена	0	0	-	бармена 0.7 / 2.5	sure	name	Армен
+Армене	0	0	-	арене 0.0 / 0.5	sure	name	Армен
+Арменом	0	0	-	барменом 0.6 / 0.8	sure	name, a slip close	Армен
+Армену	0	0	-	бармену 0.2 / 0.6	sure	name	Армен
+Арнольд	1	0	-	-	-	listed by another rule	Арнольд
+Арнольда	0	0	-	-	-	listed by another rule	Арнольд
+Арнольде	0	0	-	-	sure	name	Арнольд
+Арнольдом	1	0	-	-	-	listed by another rule	Арнольд
+Арнольду	0	0	-	-	-	listed by another rule	Арнольд
+Арон	0	0	-	-	-	listed by another rule	Арон
+Арона	0	0	-	-	-	listed by another rule	Арон
+Ароне	0	0	-	аароне 0.3 / 9.7	sure	name	Арон
+Ароном	0	0	-	аароном 0.5 / 15.9	sure	name	Арон
+Арону	0	0	-	аарону 0.4 / 12.3	sure	name	Арон
+Арсен	0	0	-	-	-	listed by another rule	Арсен
+Арсена	0	0	-	арсенал 0.8 / 25.3	sure	name	Арсен
+Арсене	0	0	-	-	sure	name	Арсен
+Арсением	0	0	-	-	sure	name	Арсений
+Арсении	0	0	-	-	sure	name	Арсений
+Арсений	1	0	-	-	sure	name	Арсений
+Арсению	0	0	-	-	sure	name	Арсений
+Арсения	1	0	-	-	sure	name	Арсений
+Арсеном	0	0	-	-	sure	name	Арсен
+Арсену	0	0	-	-	sure	name	Арсен
+Артем	0	0	-	-	-	listed by another rule	Артём
+Артема	0	0	-	-	sure	name	Артём
+Артеме	0	0	-	-	sure	name	Артём
+Артемом	0	0	-	-	sure	name	Артём
+Артему	0	0	-	-	sure	name	Артём
+Артур	5	0	-	-	-	listed by another rule	Артур
+Артура	4	0	-	-	-	listed by another rule	Артур
+Артуре	0	0	-	-	-	listed by another rule	Артур
+Артуром	0	0	-	-	-	listed by another rule	Артур
+Артуру	0	0	-	-	-	listed by another rule	Артур
+Артём	1	0	-	-	-	listed by another rule	Артём
+Артёма	0	0	-	-	sure	name	Артём
+Артёме	0	0	-	-	sure	name	Артём
+Артёмом	0	0	-	-	sure	name	Артём
+Артёму	0	0	-	-	sure	name	Артём
+Арчил	0	0	-	-	sure	name	Арчил
+Арчила	0	0	-	-	sure	name	Арчил
+Арчиле	0	0	-	-	sure	name	Арчил
+Арчилом	0	0	-	-	sure	name	Арчил
+Арчилу	0	0	-	-	sure	name	Арчил
+Арье	0	0	-	-	-	listed by another rule	Арье
+Асаф	0	0	-	-	-	listed by another rule	Асаф
+Асафа	0	0	-	-	sure	name	Асаф
+Асафе	0	0	-	-	sure	name	Асаф
+Асафом	0	0	-	-	sure	name	Асаф
+Асафу	0	0	-	-	sure	name	Асаф
+Асе	0	0	ас (NOUN) 1074	-	?d	offered	Ася
+Асей	0	0	-	всей 25.7 / 7.3	-	left out: a slip of "всей" more often than meant	Ася
+Аси	0	0	-	-	sure	name	Ася
+Аслан	0	0	-	-	-	listed by another rule	Аслан
+Аслана	0	0	-	-	-	listed by another rule	Аслан
+Аслане	0	0	-	алане 0.0 / 5.2	sure	name	Аслан
+Асланом	0	0	-	аланом 0.0 / 8.5	sure	name	Аслан
+Аслану	0	0	-	алану 0.0 / 6.6	sure	name	Аслан
+Асю	0	0	-	всю 73.1 / 10.2	-	left out: a slip of "всю" more often than meant	Ася
+Ася	1	0	-	-	sure	name	Ася
+Афанасием	0	0	-	-	sure	name	Афанасий
+Афанасии	0	0	-	-	sure	name	Афанасий
+Афанасий	0	0	-	-	-	listed by another rule	Афанасий
+Афанасию	0	0	-	-	sure	name	Афанасий
+Афанасия	1	0	-	-	sure	name	Афанасий
+Ашер	0	0	-	-	-	listed by another rule	Ашер
+Ашера	0	0	-	-	-	listed by another rule	Ашер
+Ашере	0	0	-	-	sure	name	Ашер
+Ашером	0	0	-	-	-	listed by another rule	Ашер
+Ашеру	0	0	-	-	-	listed by another rule	Ашер
+Ашот	0	0	-	-	sure	name	Ашот
+Ашота	0	0	-	-	sure	name	Ашот
+Ашоте	0	0	-	-	sure	name	Ашот
+Ашотом	0	0	-	-	sure	name	Ашот
+Ашоту	0	0	-	-	sure	name	Ашот
+Барух	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Барух
+Бен	13	4	Tatoeba in lower case	-	?m	offered	Бен
+Бена	6	2	Tatoeba in lower case	-	?o	offered	Бен
+Бене	1	1	Tatoeba in lower case	-	?o	offered	Бен
+Бенни	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Бенни
+Беном	3	0	-	-	-	listed by another rule	Бен
+Бену	0	0	-	-	-	listed by another rule	Бен
+Биньямин	0	0	-	-	sure	name	Биньямин
+Биньямина	0	0	-	-	sure	name	Биньямин
+Биньямине	0	0	-	-	sure	name	Биньямин
+Биньямином	0	0	-	-	sure	name	Биньямин
+Биньямину	0	0	-	-	sure	name	Биньямин
+Боаз	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Боаз
+Богдан	1	0	-	-	-	listed by another rule	Богдан
+Богдана	0	0	-	-	sure	name	Богдан
+Богдане	0	0	-	-	sure	name	Богдан
+Богданом	0	0	-	-	sure	name	Богдан
+Богдану	0	0	-	-	sure	name	Богдан
+Бондаренко	0	0	-	-	sure	name	Бондаренко
+Боре	1	0	бор (NOUN) 383, бора (NOUN) 265	-	?d	offered	Боря
+Борей	0	0	борей (NOUN): no other form counted	борец 0.9 / 4.7	sure	name	Боря
+Бори	1	0	-	борт 10.2 / 7.7	sure	name, a slip close	Боря
+Борис	4	0	-	-	-	listed by another rule	Борис
+Бориса	1	0	-	-	-	listed by another rule	Борис
+Борисе	0	0	-	-	sure	name	Борис
+Борисом	0	0	-	-	-	listed by another rule	Борис
+Борису	0	0	-	-	-	listed by another rule	Борис
+Борю	0	0	-	бою 0.9 / 6.5	sure	name	Боря
+Боря	0	0	-	-	-	listed by another rule	Боря
+Вадим	0	0	-	-	-	listed by another rule	Вадим
+Вадима	0	0	-	-	-	listed by another rule	Вадим
+Вадиме	0	0	-	-	sure	name	Вадим
+Вадимом	0	0	-	-	sure	name	Вадим
+Вадиму	0	0	-	-	sure	name	Вадим
+Вале	0	0	вал (NOUN) 562	-	?d	offered	Валя
+Валей	0	0	-	вашей 13.6 / 6.5	-	left out: a slip of "вашей" more often than meant	Валя
+Валентин	4	0	-	-	-	listed by another rule	Валентин
+Валентина	28	0	-	-	-	listed by another rule	Валентин
+Валентине	0	0	-	-	-	listed by another rule	Валентин
+Валентиной	1	0	-	-	-	listed by another rule	Валентина
+Валентином	1	0	-	-	-	listed by another rule	Валентин
+Валентину	0	0	-	-	-	listed by another rule	Валентин
+Валентины	0	0	-	-	-	listed by another rule	Валентина
+Валери	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Валери
+Валериан	0	0	валериана (NOUN) 20	валерианы 0.0 / 8.8	?m	offered	Валериан
+Валериана	0	0	валериана (NOUN) 20	-	?o	offered	Валериан
+Валериане	0	0	валериана (NOUN) 20	-	?o	offered	Валериан
+Валерианом	0	0	-	-	sure	name	Валериан
+Валериану	0	0	валериана (NOUN) 20	-	?d	offered	Валериан
+Валерией	0	0	-	-	-	listed by another rule	Валерия
+Валерием	0	0	-	-	sure	name	Валерий
+Валерии	0	0	-	-	-	listed by another rule	Валерий
+Валерий	1	0	-	-	-	listed by another rule	Валерий
+Валерию	0	0	-	-	-	listed by another rule	Валерий
+Валерия	0	0	-	-	-	listed by another rule	Валерий
+Вали	0	19	Tatoeba in lower case	-	?o	offered	Валя
+Валю	0	1	Tatoeba in lower case	-	?o	offered	Валя
+Валя	0	0	-	-	sure	name	Валя
+Ване	5	0	-	-	-	listed by another rule	Ваня
+Ваней	1	0	-	важней 0.3 / 27.4	sure	name	Ваня
+Вани	1	0	-	аани 0.2 / 44.8	sure	name	Ваня
+Ваню	1	0	-	варю 0.0 / 38.0	sure	name	Ваня
+Ваня	5	0	-	-	-	listed by another rule	Ваня
+Варвара	2	2	Tatoeba in lower case	-	?f	offered	Варвара
+Варваре	1	0	варвар (NOUN) 391	-	?d	offered	Варвара
+Варварой	0	0	-	-	sure	name	Варвара
+Варвару	0	0	варвар (NOUN) 391	-	?o	offered	Варвара
+Варвары	0	2	Tatoeba in lower case	-	?o	offered	Варвара
+Варе	0	0	вар (NOUN): no other form counted	вере 0.6 / 8.5	sure	name	Варя
+Варей	0	0	-	тварей 0.8 / 6.1	sure	name	Варя
+Вари	0	5	Tatoeba in lower case	-	?o	offered	Варя
+Варю	0	28	Tatoeba in lower case	-	?o	offered	Варя
+Варя	0	0	-	-	sure	name	Варя
+Васе	1	0	a frequent word's form (offer_only)	все 300.0 / 33.1	-	left out: a slip of "все" more often than meant	Вася
+Васей	2	0	-	всей 6.9 / 24.0	sure	name	Вася
+Васи	3	0	-	вами 123.9 / 39.2	-	left out: a slip of "вами" more often than meant	Вася
+Васил	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Васил
+Василием	0	0	-	-	sure	name	Василий
+Василии	0	0	-	-	sure	name	Василий
+Василий	4	0	-	-	-	listed by another rule	Василий
+Василиса	8	0	-	-	-	listed by another rule	Василиса
+Василисе	0	0	-	василиск 0.1 / 4.2	sure	name	Василиса
+Василисой	2	0	-	-	sure	name	Василиса
+Василису	6	0	-	василиск 0.1 / 4.2	sure	name	Василиса
+Василисы	1	0	-	-	sure	name	Василиса
+Василию	0	0	-	-	sure	name	Василий
+Василия	1	0	-	-	-	listed by another rule	Василий
+Василь	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Василь
+Васю	1	0	-	всю 19.5 / 33.2	sure	name, a slip close	Вася
+Вася	7	0	-	вся 9.3 / 254.7	sure	name	Вася
+Вахтанг	0	0	-	-	sure	name	Вахтанг
+Вахтанга	0	0	-	-	sure	name	Вахтанг
+Вахтанге	0	0	-	-	sure	name	Вахтанг
+Вахтангом	0	0	-	-	sure	name	Вахтанг
+Вахтангу	0	0	-	-	sure	name	Вахтанг
+Вениамин	3	0	-	-	sure	name	Вениамин
+Вениамина	0	0	-	-	sure	name	Вениамин
+Вениамине	0	0	-	-	sure	name	Вениамин
+Вениамином	0	0	-	-	sure	name	Вениамин
+Вениамину	0	0	-	-	sure	name	Вениамин
+Вера	8	29	Tatoeba in lower case	-	-	listed by another rule	Вера
+Вере	1	10	Tatoeba in lower case	-	-	listed by another rule	Вера
+Верой	1	13	Tatoeba in lower case	-	-	listed by another rule	Вера
+Вероника	3	0	вероника (NOUN) 26	-	sure	name	Вероника
+Веронике	0	0	вероника (NOUN) 26	-	?d	offered	Вероника
+Вероники	1	0	вероника (NOUN) 26	-	?o	offered	Вероника
+Вероникой	1	0	вероника (NOUN) 26	-	?o	offered	Вероника
+Веронику	1	0	вероника (NOUN) 26	-	?o	offered	Вероника
+Веру	6	73	Tatoeba in lower case	-	-	listed by another rule	Вера
+Веры	5	31	Tatoeba in lower case	-	-	listed by another rule	Вера
+Вика	0	0	вика (NOUN): no other form counted	-	-	listed by another rule	Вика
+Вике	0	0	вика (NOUN): no other form counted	-	-	listed by another rule	Вика
+Вики	1	3	Tatoeba in lower case	-	?o	offered	Вика
+Викой	0	0	вика (NOUN): no other form counted	-	-	listed by another rule	Вика
+Виктор	11	0	-	-	-	listed by another rule	Виктор
+Виктора	5	0	-	-	-	listed by another rule	Виктор
+Викторе	0	0	-	-	-	listed by another rule	Виктор
+Викторией	1	0	виктория (NOUN): no other form counted	-	sure	name	Виктория
+Виктории	4	0	виктория (NOUN): no other form counted	-	sure	name	Виктория
+Викторию	1	0	виктория (NOUN): no other form counted	-	sure	name	Виктория
+Виктория	7	0	виктория (NOUN): no other form counted	-	-	listed by another rule	Виктория
+Виктором	0	0	-	-	-	listed by another rule	Виктор
+Виктору	2	0	-	-	-	listed by another rule	Виктор
+Вику	0	0	вика (NOUN): no other form counted	-	-	listed by another rule	Вика
+Винценты	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Винценты
+Виталием	0	0	-	-	sure	name	Виталий
+Виталии	0	0	-	-	sure	name	Виталий
+Виталий	2	0	-	-	-	listed by another rule	Виталий
+Виталию	0	0	-	-	sure	name	Виталий
+Виталия	1	0	-	-	sure	name	Виталий
+Витаутас	0	0	-	-	sure	name	Витаутас
+Витаутаса	0	0	-	-	sure	name	Витаутас
+Витаутасе	0	0	-	-	sure	name	Витаутас
+Витаутасом	0	0	-	-	sure	name	Витаутас
+Витаутасу	0	0	-	-	sure	name	Витаутас
+Вите	0	0	-	-	-	listed by another rule	Витя
+Витей	0	0	витой (COMP): no other form counted	-	sure	name	Витя
+Вити	0	0	-	витти 0.4 / 13.9	sure	name	Витя
+Витольд	0	0	-	-	sure	name	Витольд
+Витольда	0	0	-	-	sure	name	Витольд
+Витольде	0	0	-	-	sure	name	Витольд
+Витольдом	0	0	-	-	sure	name	Витольд
+Витольду	0	0	-	-	sure	name	Витольд
+Витю	0	0	-	витаю 0.1 / 11.8	sure	name	Витя
+Витя	6	0	-	-	-	listed by another rule	Витя
+Владимер	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Владимер
+Владимир	19	0	-	-	-	listed by another rule	Владимир
+Владимира	7	0	-	-	-	listed by another rule	Владимир
+Владимире	0	0	-	-	sure	name	Владимир
+Владимиром	3	0	-	-	-	listed by another rule	Владимир
+Владимиру	4	0	-	-	-	listed by another rule	Владимир
+Владислав	0	0	-	-	-	listed by another rule	Владислав
+Владислава	0	0	-	-	sure	name	Владислав
+Владиславе	0	0	-	-	sure	name	Владислав
+Владиславом	0	0	-	-	sure	name	Владислав
+Владиславу	0	0	-	-	sure	name	Владислав
+Вова	0	0	-	-	-	listed by another rule	Вова
+Вове	0	0	-	вовсе 18.5 / 8.1	-	left out: a slip of "вовсе" more often than meant	Вова
+Вовой	0	0	-	вдовой 0.7 / 5.8	sure	name	Вова
+Вову	0	0	-	вдову 0.4 / 8.1	sure	name	Вова
+Вовы	0	0	-	вдовы 0.7 / 9.5	sure	name	Вова
+Вольга	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Вольга
+Вольдемар	0	0	-	-	sure	name	Вольдемар
+Вольдемара	0	0	-	-	sure	name	Вольдемар
+Вольдемаре	0	0	-	-	sure	name	Вольдемар
+Вольдемаром	0	0	-	-	sure	name	Вольдемар
+Вольдемару	0	0	-	-	sure	name	Вольдемар
+Всеволод	0	0	-	-	sure	name	Всеволод
+Всеволода	0	0	-	-	sure	name	Всеволод
+Всеволоде	0	0	-	-	sure	name	Всеволод
+Всеволодом	0	0	-	-	sure	name	Всеволод
+Всеволоду	3	0	-	-	sure	name	Всеволод
+Вячеслав	0	0	-	-	-	listed by another rule	Вячеслав
+Вячеслава	0	0	-	-	sure	name	Вячеслав
+Вячеславе	0	0	-	-	sure	name	Вячеслав
+Вячеславом	0	0	-	-	sure	name	Вячеслав
+Вячеславу	0	0	-	-	sure	name	Вячеслав
+Гавриил	2	0	-	-	-	listed by another rule	Гавриил
+Гавриила	0	0	-	-	-	listed by another rule	Гавриил
+Гаврииле	1	0	-	-	sure	name	Гавриил
+Гавриилом	0	0	-	-	sure	name	Гавриил
+Гавриилу	0	0	-	-	sure	name	Гавриил
+Гале	0	0	-	-	-	listed by another rule	Галя
+Галей	0	0	-	налей 2.3 / 15.9	sure	name	Галя
+Гали	2	0	-	лгали 2.0 / 26.0	sure	name	Галя
+Галина	0	0	-	-	-	listed by another rule	Галина
+Галине	0	0	-	-	sure	name	Галина
+Галиной	0	0	-	-	sure	name	Галина
+Галину	1	0	-	гадину 0.0 / 9.8	sure	name	Галина
+Галины	0	0	-	-	sure	name	Галина
+Галына	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Галына
+Галь	0	0	-	-	-	listed by another rule	Галь
+Галю	0	0	-	-	sure	name	Галя
+Галя	0	1	Tatoeba in lower case	-	?f	offered	Галя
+Гарри	25	0	-	-	-	listed by another rule	Гарри
+Гедеон	0	0	-	-	sure	name	Гедеон
+Гедеона	0	0	-	-	sure	name	Гедеон
+Гедеоне	0	0	-	-	sure	name	Гедеон
+Гедеоном	0	0	-	-	sure	name	Гедеон
+Гедеону	0	0	-	-	sure	name	Гедеон
+Гена	1	3	Tatoeba in lower case	-	?m	offered	Гена
+Гене	0	0	a frequent word's form (offer_only)	-	?d	offered	Гена
+Геннадием	0	0	-	-	sure	name	Геннадий
+Геннадии	0	0	-	-	sure	name	Геннадий
+Геннадий	0	0	-	-	-	listed by another rule	Геннадий
+Геннадию	0	0	-	-	sure	name	Геннадий
+Геннадия	0	0	-	-	sure	name	Геннадий
+Геной	0	0	-	герой 3.3 / 2.5	sure	name, a slip close	Гена
+Гену	0	0	a frequent word's form (offer_only)	-	?o	offered	Гена
+Гены	0	11	Tatoeba in lower case	-	?o	offered	Гена
+Георг	0	0	-	-	-	listed by another rule	Георг
+Георга	0	0	-	-	-	listed by another rule	Георг
+Георге	0	0	-	-	sure	name	Георг
+Георгием	0	0	-	-	sure	name	Георгий
+Георгии	0	0	-	-	sure	name	Георгий
+Георгий	3	0	-	-	-	listed by another rule	Георгий
+Георгию	0	0	-	-	sure	name	Георгий
+Георгия	0	0	-	-	-	listed by another rule	Георгий
+Георгом	4	0	-	-	-	listed by another rule	Георг
+Георгу	0	0	-	-	-	listed by another rule	Георг
+Гершон	0	0	-	-	-	listed by another rule	Гершон
+Гершона	0	0	-	-	sure	name	Гершон
+Гершоне	0	0	-	-	sure	name	Гершон
+Гершоном	0	0	-	-	sure	name	Гершон
+Гершону	0	0	-	-	sure	name	Гершон
+Гиви	0	0	-	-	-	listed by another rule	Гиви
+Гил	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Гил
+Глеб	0	0	-	-	-	listed by another rule	Глеб
+Глеба	0	0	-	-	sure	name	Глеб
+Глебе	0	0	-	-	sure	name	Глеб
+Глебом	0	0	-	-	sure	name	Глеб
+Глебу	0	0	-	-	sure	name	Глеб
+Готлиб	0	0	-	готтлиб 0.1 / 8.8	sure	name	Готлиб
+Готлиба	0	0	-	-	sure	name	Готлиб
+Готлибе	0	0	-	-	sure	name	Готлиб
+Готлибом	0	0	-	-	sure	name	Готлиб
+Готлибу	0	0	-	-	sure	name	Готлиб
+Готтард	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Готтард
+Гоша	0	0	-	-	-	listed by another rule	Гоша
+Гоше	0	0	-	-	-	listed by another rule	Гоша
+Гошей	0	0	-	ношей 0.2 / 12.2	sure	name	Гоша
+Гоши	0	0	-	гроши 0.7 / 19.9	sure	name	Гоша
+Гошу	0	0	-	ношу 4.5 / 16.9	sure	name	Гоша
+Грант	3	2	-	-	-	not taken: OpenCorpora has no reading of it	Грант
+Грегори	0	0	-	-	-	listed by another rule	Грегори
+Григол	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Григол
+Григорием	0	0	-	-	sure	name	Григорий
+Григории	0	0	-	-	sure	name	Григорий
+Григорий	2	0	-	-	-	listed by another rule	Григорий
+Григорию	0	0	-	-	sure	name	Григорий
+Григория	0	0	-	-	-	listed by another rule	Григорий
+Гриша	1	0	-	-	-	listed by another rule	Гриша
+Грише	0	0	-	гриле 0.1 / 16.6	sure	name	Гриша
+Гришей	5	0	-	-	sure	name	Гриша
+Гриши	1	0	-	грили 0.0 / 19.7	sure	name	Гриша
+Гришу	0	0	-	-	sure	name	Гриша
+Гурам	0	0	-	-	sure	name	Гурам
+Гурама	0	0	-	-	sure	name	Гурам
+Гураме	0	0	-	-	sure	name	Гурам
+Гурамом	0	0	-	-	sure	name	Гурам
+Гураму	0	0	-	-	sure	name	Гурам
+Густав	1	0	-	-	-	listed by another rule	Густав
+Густава	0	0	-	-	-	listed by another rule	Густав
+Густаве	0	0	-	-	sure	name	Густав
+Густавом	0	0	-	-	sure	name	Густав
+Густаву	0	0	-	-	-	listed by another rule	Густав
+Давид	6	0	-	-	-	listed by another rule	Давид
+Давида	7	0	-	-	-	listed by another rule	Давид
+Давиде	0	0	-	-	-	listed by another rule	Давид
+Давидом	1	0	-	-	-	listed by another rule	Давид
+Давиду	0	0	-	-	-	listed by another rule	Давид
+Далия	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Далия
+Дана	1	17	Tatoeba in lower case	-	?f	offered	Дана
+Дане	0	0	-	-	-	listed by another rule	Дана
+Даниил	3	0	-	-	-	listed by another rule	Даниил
+Даниила	2	0	-	-	-	listed by another rule	Даниил
+Данииле	0	0	-	-	sure	name	Даниил
+Даниилом	0	0	-	-	sure	name	Даниил
+Даниилу	0	0	-	-	sure	name	Даниил
+Данило	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Данило
+Даной	0	0	-	-	-	listed by another rule	Дана
+Дану	3	0	-	-	-	listed by another rule	Дана
+Даны	0	7	Tatoeba in lower case	-	?o	offered	Дана
+Дарье	1	0	-	-	-	listed by another rule	Дарья
+Дарьей	0	0	-	-	sure	name	Дарья
+Дарьи	0	0	-	дарби 0.6 / 37.2	sure	name	Дарья
+Дарью	0	0	-	данью 0.0 / 31.5	sure	name	Дарья
+Дарья	3	0	-	-	-	listed by another rule	Дарья
+Дафна	0	0	-	-	-	listed by another rule	Дафна
+Дафне	0	0	-	-	-	listed by another rule	Дафна
+Дафной	0	0	-	-	-	listed by another rule	Дафна
+Дафну	0	0	-	-	-	listed by another rule	Дафна
+Дафны	0	0	-	-	-	listed by another rule	Дафна
+Даша	5	0	-	-	-	listed by another rule	Даша
+Даше	0	0	-	-	sure	name	Даша
+Дашей	0	0	-	зашей 0.0 / 3.6	sure	name	Даша
+Даши	0	0	-	дали 4.9 / 5.8	sure	name, a slip close	Даша
+Дашу	1	0	-	дагу 0.2 / 5.0	sure	name	Даша
+Денис	2	0	-	-	-	listed by another rule	Денис
+Дениса	0	0	-	-	-	listed by another rule	Денис
+Денисе	0	0	-	-	sure	name	Денис
+Денисом	0	0	-	-	sure	name	Денис
+Денису	0	0	-	-	sure	name	Денис
+Джиа	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Джиа
+Джон	468	0	-	-	-	listed by another rule	Джон
+Джона	427	0	-	-	-	listed by another rule	Джон
+Джоне	17	0	-	-	-	listed by another rule	Джон
+Джоном	234	0	-	-	-	listed by another rule	Джон
+Джону	117	0	-	-	-	listed by another rule	Джон
+Джошуа	1	0	-	-	-	listed by another rule	Джошуа
+Диана	4	0	-	-	-	listed by another rule	Диана
+Диане	0	0	-	-	-	listed by another rule	Диана
+Дианой	2	0	-	-	-	listed by another rule	Диана
+Диану	2	0	-	-	-	listed by another rule	Диана
+Дианы	3	0	-	-	-	listed by another rule	Диана
+Дима	29	0	дим (NOUN): no other form counted	-	-	listed by another rule	Дима
+Диме	1	0	дим (NOUN): no other form counted	димео 0.2 / 7.7	sure	name	Дима
+Димитрием	0	0	-	-	sure	name	Димитрий
+Димитрии	0	0	-	-	sure	name	Димитрий
+Димитрий	0	0	-	-	-	listed by another rule	Димитрий
+Димитрию	0	0	-	-	sure	name	Димитрий
+Димитрия	0	0	-	-	-	listed by another rule	Димитрий
+Димой	0	0	-	зимой 0.9 / 5.6	sure	name	Дима
+Диму	0	0	дим (NOUN): no other form counted	зиму 0.5 / 7.7	sure	name	Дима
+Димы	0	0	дим (NOUN): no other form counted	зимы 0.4 / 9.1	sure	name	Дима
+Дина	0	2	Tatoeba in lower case	-	?f	offered	Дина
+Дине	0	0	дина (NOUN): no other form counted	-	sure	name	Дина
+Диной	0	0	дина (NOUN): no other form counted	-	sure	name	Дина
+Дину	0	0	дина (NOUN): no other form counted	-	sure	name	Дина
+Дины	0	0	дина (NOUN): no other form counted	-	sure	name	Дина
+Дмитра	0	0	-	-	sure	name	Дмитро
+Дмитре	0	0	-	-	sure	name	Дмитро
+Дмитрием	2	0	-	-	-	listed by another rule	Дмитрий
+Дмитрии	0	0	-	-	sure	name	Дмитрий
+Дмитрий	3	0	-	-	-	listed by another rule	Дмитрий
+Дмитрию	0	0	-	-	-	listed by another rule	Дмитрий
+Дмитрия	1	0	-	-	-	listed by another rule	Дмитрий
+Дмитро	0	0	-	-	sure	name	Дмитро
+Дмитром	0	0	-	-	sure	name	Дмитро
+Дмитру	0	0	-	-	sure	name	Дмитро
+Дов	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Дов
+Дуне	0	0	-	луне 1.6 / 5.5	sure	name	Дуня
+Дуней	0	0	-	дыней 0.0 / 4.0	sure	name	Дуня
+Дуни	0	0	-	дуги 1.5 / 6.5	sure	name	Дуня
+Дуню	0	0	-	дыню 0.0 / 5.5	sure	name	Дуня
+Дуня	0	0	-	-	-	listed by another rule	Дуня
+Дусе	0	0	-	дуче 0.2 / 1.1	sure	name	Дуся
+Дусей	0	0	-	-	sure	name	Дуся
+Дуси	0	0	-	джуси 0.1 / 1.4	sure	name	Дуся
+Дусю	0	0	-	-	sure	name	Дуся
+Дуся	0	0	-	дуйся 0.2 / 8.8	sure	name	Дуся
+Дэнни	1	0	-	-	-	listed by another rule	Дэнни
+Евген	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Евген
+Евгенией	0	0	-	-	sure	name	Евгения
+Евгением	0	0	-	-	sure	name	Евгений
+Евгении	0	0	-	евгеники 0.1 / 15.5	sure	name	Евгений
+Евгений	2	0	-	-	-	listed by another rule	Евгений
+Евгению	3	0	-	-	sure	name	Евгений
+Евгения	1	0	-	-	-	listed by another rule	Евгений
+Евдокией	0	0	-	-	sure	name	Евдокия
+Евдокии	0	0	-	-	sure	name	Евдокия
+Евдокию	0	0	-	-	sure	name	Евдокия
+Евдокия	0	0	-	-	sure	name	Евдокия
+Егор	10	0	-	-	-	listed by another rule	Егор
+Егора	2	0	-	-	sure	name	Егор
+Егоре	0	0	-	-	sure	name	Егор
+Егором	1	0	-	-	sure	name	Егор
+Егору	0	0	-	-	sure	name	Егор
+Екатерина	4	0	-	-	-	listed by another rule	Екатерина
+Екатерине	1	0	-	-	-	listed by another rule	Екатерина
+Екатериной	1	0	-	-	sure	name	Екатерина
+Екатерину	0	0	-	-	-	listed by another rule	Екатерина
+Екатерины	1	0	-	-	-	listed by another rule	Екатерина
+Елена	7	0	-	-	-	listed by another rule	Елена
+Елене	2	0	-	-	-	listed by another rule	Елена
+Еленой	3	0	-	-	-	listed by another rule	Елена
+Елену	5	0	-	-	-	listed by another rule	Елена
+Елены	8	0	-	-	-	listed by another rule	Елена
+Елизавета	7	0	-	-	-	listed by another rule	Елизавета
+Елизавете	1	0	-	-	-	listed by another rule	Елизавета
+Елизаветой	0	0	-	-	-	listed by another rule	Елизавета
+Елизавету	1	0	-	-	-	listed by another rule	Елизавета
+Елизаветы	1	0	-	-	-	listed by another rule	Елизавета
+Емельян	0	0	-	-	sure	name	Емельян
+Емельяна	0	0	-	-	sure	name	Емельян
+Емельяне	0	0	-	-	sure	name	Емельян
+Емельяном	0	0	-	-	sure	name	Емельян
+Емельяну	0	0	-	-	sure	name	Емельян
+Ефим	0	0	-	-	-	listed by another rule	Ефим
+Ефима	0	0	-	-	sure	name	Ефим
+Ефиме	0	0	-	ециме 0.0 / 1.6	sure	name	Ефим
+Ефимом	0	0	-	-	sure	name	Ефим
+Ефиму	0	0	-	-	sure	name	Ефим
+Жанна	13	0	-	-	-	listed by another rule	Жанна
+Жанне	1	0	-	-	-	listed by another rule	Жанна
+Жанной	4	0	-	-	-	listed by another rule	Жанна
+Жанну	4	0	-	-	-	listed by another rule	Жанна
+Жанны	3	0	-	-	-	listed by another rule	Жанна
+Жене	0	300	Tatoeba in lower case	-	?d	offered	Женя
+Женей	0	0	-	-	sure	name	Женя
+Жени	0	0	женить (VERB) 148	-	?o	offered	Женя
+Женю	0	0	женить (VERB) 148	-	?o	offered	Женя
+Женя	5	0	-	-	-	listed by another rule	Женя
+Жора	0	0	жор (NOUN): no other form counted	жопа 2.4 / 26.4	sure	name	Жора
+Жоре	0	0	жор (NOUN): no other form counted	жопе 2.0 / 3.4	sure	name, a slip close	Жора
+Жорж	10	0	-	-	-	listed by another rule	Жорж
+Жоржа	1	0	-	-	-	listed by another rule	Жорж
+Жорже	0	0	-	-	-	listed by another rule	Жорж
+Жоржем	1	0	-	-	-	listed by another rule	Жорж
+Жоржу	0	0	-	-	sure	name	Жорж
+Жорой	0	0	-	жопой 0.4 / 2.5	sure	name	Жора
+Жору	0	0	жор (NOUN): no other form counted	жопу 4.8 / 3.4	sure	name, a slip close	Жора
+Жоры	1	0	жор (NOUN): no other form counted	жопы 0.9 / 4.1	sure	name	Жора
+Захар	0	0	-	захари 0.2 / 8.8	sure	name	Захар
+Захара	0	0	-	-	sure	name	Захар
+Захаре	0	0	-	-	sure	name	Захар
+Захаром	0	0	-	-	sure	name	Захар
+Захару	0	0	-	-	sure	name	Захар
+Зеэв	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Зеэв
+Зина	0	0	-	-	-	listed by another rule	Зина
+Зинаида	0	0	-	-	-	listed by another rule	Зинаида
+Зинаиде	0	0	-	-	sure	name	Зинаида
+Зинаидой	0	0	-	-	sure	name	Зинаида
+Зинаиду	0	0	-	-	sure	name	Зинаида
+Зинаиды	2	0	-	-	sure	name	Зинаида
+Зине	0	0	-	-	-	listed by another rule	Зина
+Зиной	0	0	-	диной 0.0 / 9.7	sure	name	Зина
+Зину	0	0	-	дину 0.1 / 13.4	sure	name	Зина
+Зины	0	0	-	дины 0.0 / 15.8	sure	name	Зина
+Зое	0	0	-	-	-	listed by another rule	Зоя
+Зоей	0	0	-	-	sure	name	Зоя
+Зои	0	0	-	-	-	listed by another rule	Зоя
+Зою	1	0	-	зод 0.1 / 305.2	sure	name	Зоя
+Зоя	0	0	-	-	-	listed by another rule	Зоя
+Зураб	0	0	-	-	sure	name	Зураб
+Зураба	0	0	-	-	sure	name	Зураб
+Зурабе	0	0	-	-	sure	name	Зураб
+Зурабом	0	0	-	-	sure	name	Зураб
+Зурабу	0	0	-	-	sure	name	Зураб
+Ибрахим	0	0	-	-	sure	name	Ибрахим
+Ибрахима	0	0	-	-	sure	name	Ибрахим
+Ибрахиме	0	0	-	-	sure	name	Ибрахим
+Ибрахимом	0	0	-	-	sure	name	Ибрахим
+Ибрахиму	0	0	-	-	sure	name	Ибрахим
+Иван	24	0	-	-	-	listed by another rule	Иван
+Ивана	13	0	-	-	-	listed by another rule	Иван
+Иване	1	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Иване
+Иване	1	0	-	-	-	listed by another rule	Иван
+Иваном	2	0	-	-	-	listed by another rule	Иван
+Ивану	4	0	-	-	-	listed by another rule	Иван
+Игнатием	0	0	-	-	sure	name	Игнатий
+Игнатии	0	0	-	-	sure	name	Игнатий
+Игнатий	0	0	-	-	-	listed by another rule	Игнатий
+Игнатию	0	0	-	-	sure	name	Игнатий
+Игнатия	0	0	-	-	-	listed by another rule	Игнатий
+Игнацы	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Игнацы
+Игоре	0	0	-	игре 0.6 / 26.2	sure	name	Игорь
+Игорем	1	0	-	-	sure	name	Игорь
+Игорь	5	0	-	-	-	listed by another rule	Игорь
+Игорю	1	0	-	-	sure	name	Игорь
+Игоря	5	0	-	-	-	listed by another rule	Игорь
+Ида	0	0	-	-	sure	name	Ида
+Иде	0	0	-	-	sure	name	Ида
+Идой	0	0	-	иудой 0.1 / 57.2	sure	name	Ида
+Иду	0	657	Tatoeba in lower case	-	-	not listed: one of the 1000 most frequent words	Ида
+Иды	0	2	Tatoeba in lower case	-	?o	offered	Ида
+Израиле	21	0	-	-	-	listed by another rule	Израиль
+Израилем	4	0	-	-	-	listed by another rule	Израиль
+Израиль	10	0	-	-	-	listed by another rule	Израиль
+Израилю	2	0	-	-	-	listed by another rule	Израиль
+Израиля	22	0	-	-	-	listed by another rule	Израиль
+Илана	1	0	-	-	-	listed by another rule	Илана
+Илане	0	0	-	лиане 0.0 / 41.5	sure	name	Илана
+Иланой	0	0	-	-	sure	name	Илана
+Илану	0	0	-	лиану 0.0 / 41.6	sure	name	Илана
+Иланы	0	0	-	лианы 0.0 / 49.1	sure	name	Илана
+Илларион	0	0	-	-	sure	name	Илларион
+Иллариона	0	0	-	-	sure	name	Илларион
+Илларионе	0	0	-	-	sure	name	Илларион
+Илларионом	0	0	-	-	sure	name	Илларион
+Иллариону	0	0	-	-	sure	name	Илларион
+Илона	2	0	-	-	-	listed by another rule	Илона
+Илоне	2	0	-	-	sure	name	Илона
+Илоной	0	0	-	-	sure	name	Илона
+Илону	0	0	-	-	sure	name	Илона
+Илоны	0	0	-	-	sure	name	Илона
+Ильдар	0	0	-	-	sure	name	Ильдар
+Ильдара	0	0	-	-	sure	name	Ильдар
+Ильдаре	0	0	-	-	sure	name	Ильдар
+Ильдаром	0	0	-	-	sure	name	Ильдар
+Ильдару	0	0	-	-	sure	name	Ильдар
+Илье	0	0	-	-	-	listed by another rule	Илья
+Ильей	0	0	-	-	sure	name	Илья
+Ильи	0	0	-	или 49.3 / 57.6	sure	name, a slip close	Илья
+Илью	0	0	-	-	-	listed by another rule	Илья
+Илья	0	0	-	-	-	listed by another rule	Илья
+Ильёй	0	0	-	-	sure	name	Илья
+Илюша	0	0	-	-	sure	name	Илюша
+Илюше	0	0	-	-	sure	name	Илюша
+Илюшей	0	0	-	-	sure	name	Илюша
+Илюши	0	0	-	-	sure	name	Илюша
+Илюшу	0	0	-	-	sure	name	Илюша
+Инга	1	0	-	-	-	listed by another rule	Инга
+Инге	0	0	-	-	-	listed by another rule	Инга
+Инги	0	0	-	игги 0.5 / 27.9	sure	name	Инга
+Ингой	0	0	-	иной 0.8 / 17.1	sure	name	Инга
+Ингу	0	0	-	кингу 0.2 / 23.7	sure	name	Инга
+Инесса	0	0	-	-	sure	name	Инесса
+Инессе	0	0	-	-	sure	name	Инесса
+Инессой	0	0	-	-	sure	name	Инесса
+Инессу	0	0	-	-	sure	name	Инесса
+Инессы	0	0	-	-	sure	name	Инесса
+Инна	1	0	-	-	-	listed by another rule	Инна
+Инне	0	0	-	инн 0.1 / 3.6	sure	name	Инна
+Инной	0	0	-	иной 1.1 / 2.6	sure	name	Инна
+Инну	0	0	инну (NOUN): no other form counted	финну 0.2 / 3.7	sure	name	Инна
+Инны	1	0	-	финны 0.1 / 4.3	sure	name	Инна
+Иоганн	2	0	-	-	-	listed by another rule	Иоганн
+Иоганна	0	0	-	-	-	listed by another rule	Иоганн
+Иоганне	0	0	-	-	sure	name	Иоганн
+Иоганном	3	0	-	-	sure	name	Иоганн
+Иоганну	0	0	-	-	sure	name	Иоганн
+Иосиф	4	0	-	-	-	listed by another rule	Иосиф
+Иосифа	2	0	-	-	-	listed by another rule	Иосиф
+Иосифе	0	0	-	-	sure	name	Иосиф
+Иосифом	2	0	-	-	-	listed by another rule	Иосиф
+Иосифу	0	0	-	-	-	listed by another rule	Иосиф
+Ира	1	0	ир (NOUN): no other form counted	-	sure	name	Ира
+Ираклием	0	0	-	-	sure	name	Ираклий
+Ираклии	0	0	-	-	sure	name	Ираклий
+Ираклий	1	0	-	-	sure	name	Ираклий
+Ираклию	0	0	-	-	sure	name	Ираклий
+Ираклия	0	0	-	-	sure	name	Ираклий
+Ире	0	0	ир (NOUN): no other form counted	-	sure	name	Ира
+Ирена	0	0	-	-	-	listed by another rule	Ирена
+Ирене	0	0	-	-	-	listed by another rule	Ирена
+Иреной	0	0	-	сиреной 0.3 / 24.5	sure	name	Ирена
+Ирену	0	0	-	сирену 0.7 / 33.9	sure	name	Ирена
+Ирены	0	0	-	сирены 1.3 / 40.0	sure	name	Ирена
+Ирина	2	0	-	-	-	listed by another rule	Ирина
+Ирине	1	0	-	-	-	listed by another rule	Ирина
+Ириной	0	0	-	-	-	listed by another rule	Ирина
+Ирину	0	0	-	-	-	listed by another rule	Ирина
+Ирины	1	0	-	-	-	listed by another rule	Ирина
+Ирис	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Ирис
+Ирой	0	0	-	трой 6.1 / 35.4	sure	name	Ира
+Иру	1	0	ир (NOUN): no other form counted	-	sure	name	Ира
+Иры	1	0	ир (NOUN): no other form counted	игры 24.1 / 57.8	sure	name	Ира
+Ирына	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Ирына
+Исаак	5	0	-	-	-	listed by another rule	Исаак
+Исаака	3	0	-	-	-	listed by another rule	Исаак
+Исааке	0	0	-	-	sure	name	Исаак
+Исааком	2	0	-	-	-	listed by another rule	Исаак
+Исааку	0	0	-	-	sure	name	Исаак
+Итамар	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Итамар
+Ицхак	0	0	-	-	-	listed by another rule	Ицхак
+Ицхака	0	0	-	-	sure	name	Ицхак
+Ицхаке	0	0	-	-	sure	name	Ицхак
+Ицхаком	0	0	-	-	sure	name	Ицхак
+Ицхаку	0	0	-	-	sure	name	Ицхак
+Йехуда	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Йехуда
+Йонатан	0	0	-	-	-	listed by another rule	Йонатан
+Йонатана	0	0	-	-	sure	name	Йонатан
+Йонатане	0	0	-	-	sure	name	Йонатан
+Йонатаном	0	0	-	-	sure	name	Йонатан
+Йонатану	0	0	-	-	sure	name	Йонатан
+Йорам	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Йорам
+Йосеф	0	0	-	-	-	listed by another rule	Йосеф
+Йосефа	0	0	-	-	-	listed by another rule	Йосеф
+Йосефе	0	0	-	-	sure	name	Йосеф
+Йосефом	0	0	-	-	sure	name	Йосеф
+Йосефу	0	0	-	-	sure	name	Йосеф
+Казимеж	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Казимеж
+Камиле	0	0	-	-	sure	name	Камиль
+Камилем	0	0	-	-	sure	name	Камиль
+Камиль	0	0	-	-	-	listed by another rule	Камиль
+Камилю	0	0	-	-	sure	name	Камиль
+Камиля	0	0	-	-	sure	name	Камиль
+Карапет	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Карапет
+Карен	3	0	-	-	-	listed by another rule	Карен
+Карена	0	0	-	карана 0.0 / 1290.8	sure	name	Карен
+Карене	0	0	-	-	sure	name	Карен
+Кареном	0	0	-	-	sure	name	Карен
+Карену	0	0	-	-	sure	name	Карен
+Карина	0	0	-	-	-	listed by another rule	Карина
+Карине	1	0	-	-	-	listed by another rule	Карина
+Кариной	1	0	-	-	-	listed by another rule	Карина
+Карину	0	0	-	-	-	listed by another rule	Карина
+Карины	0	0	-	-	-	listed by another rule	Карина
+Карл	19	0	карла (NOUN) 231	-	-	listed by another rule	Карл
+Карла	14	0	карла (NOUN) 231	-	-	listed by another rule	Карл
+Карле	0	0	карла (NOUN) 231	-	?o	offered	Карл
+Карлис	0	0	-	карелис 0.0 / 8.8	sure	name	Карлис
+Карлиса	0	0	-	-	sure	name	Карлис
+Карлисе	0	0	-	-	sure	name	Карлис
+Карлисом	0	0	-	-	sure	name	Карлис
+Карлису	0	0	-	-	sure	name	Карлис
+Карлом	4	0	-	-	-	listed by another rule	Карл
+Карлу	1	0	карла (NOUN) 231	-	?d	offered	Карл
+Кароль	0	0	-	-	-	listed by another rule	Кароль
+Кате	1	0	кат (NOUN) 58	-	sure	name, by hand	Катя
+Катей	1	0	-	-	-	listed by another rule	Катя
+Катерина	2	0	-	-	-	listed by another rule	Катерина
+Катерине	1	0	-	-	-	listed by another rule	Катерина
+Катериной	0	0	-	-	-	listed by another rule	Катерина
+Катерину	0	0	-	-	-	listed by another rule	Катерина
+Катерины	0	0	-	-	-	listed by another rule	Катерина
+Кати	4	0	катить (VERB) 252	-	sure	name	Катя
+Катю	2	0	-	-	-	listed by another rule	Катя
+Катя	7	0	-	-	-	listed by another rule	Катя
+Керен	0	0	-	-	-	listed by another rule	Керен
+Кира	3	0	-	-	-	listed by another rule	Кира
+Кире	0	0	-	-	-	listed by another rule	Кира
+Кирилл	2	0	-	-	-	listed by another rule	Кирилл
+Кирилла	0	0	-	-	-	listed by another rule	Кирилл
+Кирилле	0	0	-	-	sure	name	Кирилл
+Кириллом	0	0	-	-	sure	name	Кирилл
+Кириллу	1	0	-	-	sure	name	Кирилл
+Кирило	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Кирило
+Кирой	0	0	-	-	-	listed by another rule	Кира
+Киру	0	0	-	-	-	listed by another rule	Кира
+Киры	0	0	-	-	-	listed by another rule	Кира
+Клавдией	0	0	-	-	sure	name	Клавдия
+Клавдии	0	0	-	-	sure	name	Клавдия
+Клавдию	0	0	-	-	-	listed by another rule	Клавдия
+Клавдия	0	0	-	-	-	listed by another rule	Клавдия
+Клара	5	0	-	-	-	listed by another rule	Клара
+Кларе	0	0	-	-	-	listed by another rule	Клара
+Кларой	0	0	-	-	-	listed by another rule	Клара
+Клару	0	0	-	-	-	listed by another rule	Клара
+Клары	1	0	-	-	-	listed by another rule	Клара
+Кличко	2	0	-	кличкой 0.1 / 66.3	sure	name	Кличко
+Коваленко	0	0	-	-	sure	name	Коваленко
+Коле	0	1	Tatoeba in lower case	-	?d	offered	Коля
+Колей	0	0	колея (NOUN) 563	-	?o	offered	Коля
+Коли	0	5	Tatoeba in lower case	-	?o	offered	Коля
+Колю	2	1	Tatoeba in lower case	-	?o	offered	Коля
+Коля	3	0	-	-	sure	name	Коля
+Конрад	2	0	-	-	-	listed by another rule	Конрад
+Конрада	1	0	-	-	-	listed by another rule	Конрад
+Конраде	0	0	-	-	-	listed by another rule	Конрад
+Конрадом	1	0	-	-	-	listed by another rule	Конрад
+Конраду	0	0	-	-	-	listed by another rule	Конрад
+Константин	6	0	-	-	-	listed by another rule	Константин
+Константина	2	0	-	-	-	listed by another rule	Константин
+Константине	0	0	-	-	sure	name	Константин
+Константином	0	0	-	-	-	listed by another rule	Константин
+Константину	0	0	-	-	sure	name	Константин
+Косте	0	0	-	костер 1.7 / 22.1	sure	name	Костя
+Костей	0	86	Tatoeba in lower case	-	?o	offered	Костя
+Кости	2	118	Tatoeba in lower case	-	?o	offered	Костя
+Костю	0	0	-	костюм 13.2 / 22.2	sure	name, a slip close	Костя
+Костя	1	0	-	-	sure	name	Костя
+Кравченко	0	0	-	-	sure	name	Кравченко
+Кристиан	1	0	-	-	-	listed by another rule	Кристиан
+Кристиана	1	0	-	-	-	listed by another rule	Кристиан
+Кристиане	0	0	-	-	sure	name	Кристиан
+Кристианом	0	0	-	-	-	listed by another rule	Кристиан
+Кристиану	0	0	-	-	-	listed by another rule	Кристиан
+Кристина	6	0	-	-	-	listed by another rule	Кристина
+Кристине	1	0	-	-	-	listed by another rule	Кристина
+Кристиной	0	0	-	-	-	listed by another rule	Кристина
+Кристину	4	0	-	-	-	listed by another rule	Кристина
+Кристины	0	0	-	-	-	listed by another rule	Кристина
+Кристоф	2	0	-	-	-	listed by another rule	Кристоф
+Кристофа	0	0	-	-	-	listed by another rule	Кристоф
+Кристофе	0	0	-	-	sure	name	Кристоф
+Кристофом	0	0	-	-	sure	name	Кристоф
+Кристофу	0	0	-	-	sure	name	Кристоф
+Ксенией	0	0	-	-	sure	name	Ксения
+Ксении	0	0	-	-	sure	name	Ксения
+Ксению	0	0	-	-	sure	name	Ксения
+Ксения	0	0	-	-	-	listed by another rule	Ксения
+Ксюша	0	0	-	-	-	listed by another rule	Ксюша
+Ксюше	0	0	-	-	sure	name	Ксюша
+Ксюшей	0	0	-	-	sure	name	Ксюша
+Ксюши	0	0	-	-	sure	name	Ксюша
+Ксюшу	0	0	-	-	sure	name	Ксюша
+Кузьма	0	0	-	-	-	listed by another rule	Кузьма
+Кузьме	0	0	-	-	sure	name	Кузьма
+Кузьмой	0	0	-	-	sure	name	Кузьма
+Кузьму	0	0	-	-	sure	name	Кузьма
+Кузьмы	0	0	-	-	sure	name	Кузьма
+Лариса	0	0	-	-	-	listed by another rule	Лариса
+Ларисе	0	0	-	-	sure	name	Лариса
+Ларисой	0	0	-	-	sure	name	Лариса
+Ларису	0	0	-	-	-	listed by another rule	Лариса
+Ларисы	0	0	-	-	-	listed by another rule	Лариса
+Лев	11	68	Tatoeba in lower case	-	-	listed by another rule	Лев
+Лева	0	0	hand list GIVEN_OFFER	-	?m	offered	Лёва
+Леван	0	0	-	беван 0.0 / 119.6	sure	name	Леван
+Левана	0	0	-	-	-	listed by another rule	Леван
+Леване	0	0	-	-	sure	name	Леван
+Леваном	0	0	-	-	sure	name	Леван
+Левану	0	0	-	блевану 0.1 / 8.7	sure	name	Леван
+Леве	0	0	hand list GIVEN_OFFER	левее 3.6 / 3.4	?d	offered, a slip close	Лёва
+Левой	1	125	Tatoeba in lower case	-	?o	offered	Лёва
+Леву	0	0	hand list GIVEN_OFFER	левую 3.2 / 3.4	?o	offered, a slip close	Лёва
+Левы	0	0	лев (NOUN) 2088, левый (ADJS) 7790	-	?o	offered	Лёва
+Леле	0	0	-	-	-	listed by another rule	Лёля
+Лелей	0	0	лелеять (VERB) 262	-	?o	offered	Лёля
+Лели	0	0	-	леди 34.8 / 59.1	sure	name, a slip close	Лёля
+Лелю	0	0	-	делю 0.2 / 50.2	sure	name	Лёля
+Леля	0	0	-	-	sure	name	Лёля
+Лена	5	0	лен (NOUN) 29	-	-	listed by another rule	Лена
+Лене	2	0	лен (NOUN) 29	-	sure	name, by hand	Лена
+Леней	0	0	лень (NOUN) 439	-	?o	offered	Лёня
+Лени	0	15	Tatoeba in lower case	-	?o	offered	Лёня
+Леной	1	0	-	-	-	listed by another rule	Лена
+Лену	1	0	лен (NOUN) 29	-	sure	name, by hand	Лена
+Лены	1	0	лен (NOUN) 29	-	?o	offered	Лена
+Леню	0	0	-	оленю 0.1 / 5.7	sure	name	Лёня
+Леня	0	0	-	оленя 1.5 / 43.9	sure	name	Лёня
+Лео	3	0	-	-	-	listed by another rule	Лео
+Леон	4	0	-	-	-	listed by another rule	Леон
+Леона	2	0	-	-	-	listed by another rule	Леон
+Леонард	0	0	-	-	-	listed by another rule	Леонард
+Леонарда	0	0	-	-	-	listed by another rule	Леонард
+Леонарде	0	0	-	-	-	listed by another rule	Леонард
+Леонардом	0	0	-	-	-	listed by another rule	Леонард
+Леонарду	0	0	-	-	-	listed by another rule	Леонард
+Леоне	4	0	-	-	-	listed by another rule	Леон
+Леонид	2	0	-	-	-	listed by another rule	Леонид
+Леонида	5	0	-	-	-	listed by another rule	Леонид
+Леониде	0	0	-	-	sure	name	Леонид
+Леонидом	0	0	-	-	sure	name	Леонид
+Леониду	0	0	-	-	sure	name	Леонид
+Леоном	0	0	-	-	-	listed by another rule	Леон
+Леонтием	0	0	-	-	sure	name	Леонтий
+Леонтии	0	0	-	-	sure	name	Леонтий
+Леонтий	0	0	-	-	sure	name	Леонтий
+Леонтию	0	0	-	-	sure	name	Леонтий
+Леонтия	0	0	-	-	sure	name	Леонтий
+Леону	0	0	-	-	-	listed by another rule	Леон
+Леопольд	0	0	-	-	-	listed by another rule	Леопольд
+Леопольда	0	0	-	-	-	listed by another rule	Леопольд
+Леопольде	0	0	-	-	sure	name	Леопольд
+Леопольдом	0	0	-	-	sure	name	Леопольд
+Леопольду	0	0	-	-	sure	name	Леопольд
+Леша	0	0	-	-	-	listed by another rule	Лёша
+Леше	0	0	-	-	sure	name	Лёша
+Лешей	0	0	-	левшей 0.1 / 4.1	sure	name	Лёша
+Леши	0	0	-	левши 0.1 / 6.8	sure	name	Лёша
+Лешу	0	0	-	-	sure	name	Лёша
+Лида	0	0	лид (NOUN): no other form counted	-	sure	name	Лида
+Лиде	0	0	лид (NOUN): no other form counted	-	sure	name	Лида
+Лидией	0	0	-	-	-	listed by another rule	Лидия
+Лидии	2	0	-	-	-	listed by another rule	Лидия
+Лидию	0	0	-	-	-	listed by another rule	Лидия
+Лидия	5	0	-	-	-	listed by another rule	Лидия
+Лидой	0	0	-	-	sure	name	Лида
+Лиду	0	0	лид (NOUN): no other form counted	лижу 0.1 / 7.2	sure	name	Лида
+Лиды	0	0	лид (NOUN): no other form counted	-	sure	name	Лида
+Лией	0	0	-	-	-	listed by another rule	Лия
+Лиза	23	0	-	-	-	listed by another rule	Лиза
+Лизе	2	0	-	-	-	listed by another rule	Лиза
+Лизой	3	0	-	-	-	listed by another rule	Лиза
+Лизу	7	0	-	-	-	listed by another rule	Лиза
+Лизы	22	0	-	-	-	listed by another rule	Лиза
+Лии	1	0	-	-	sure	name	Лия
+Лиле	0	0	-	-	-	listed by another rule	Лиля
+Лилей	0	0	-	-	sure	name	Лиля
+Лили	6	0	a frequent word's form (offer_only)	-	-	listed by another rule	Лиля
+Лилией	0	0	лилия (NOUN) 94	-	-	listed by another rule	Лилия
+Лилии	0	23	Tatoeba in lower case	-	-	listed by another rule	Лилия
+Лилию	0	1	Tatoeba in lower case	-	-	listed by another rule	Лилия
+Лилия	0	3	Tatoeba in lower case	-	-	listed by another rule	Лилия
+Лилю	0	0	-	лилию 0.1 / 9.8	sure	name	Лиля
+Лиля	0	0	-	-	-	listed by another rule	Лиля
+Лина	0	0	-	-	-	listed by another rule	Лина
+Лине	1	0	линь (NOUN) 208	-	?d	offered	Лина
+Линой	0	0	-	-	-	listed by another rule	Лина
+Лину	0	0	-	-	-	listed by another rule	Лина
+Лины	1	0	-	-	-	listed by another rule	Лина
+Лиор	0	0	-	-	-	listed by another rule	Лиор
+Лиора	0	0	-	-	-	listed by another rule	Лиор
+Лиоре	0	0	-	-	-	listed by another rule	Лиор
+Лиором	0	0	-	-	sure	name	Лиор
+Лиору	0	0	-	-	sure	name	Лиор
+Литвиненко	0	0	-	-	sure	name	Литвиненко
+Лию	0	0	-	либ 0.2 / 38.1	sure	name	Лия
+Лия	0	0	-	-	sure	name	Лия
+Лукашенко	7	0	-	-	sure	name	Лукашенко
+Льва	19	88	Tatoeba in lower case	-	-	listed by another rule	Лев
+Льве	0	2	Tatoeba in lower case	-	-	listed by another rule	Лев
+Львом	3	11	Tatoeba in lower case	-	-	listed by another rule	Лев
+Льву	0	6	Tatoeba in lower case	-	-	listed by another rule	Лев
+Люба	0	0	люб (ADJS) 64	-	?f	offered	Люба
+Любе	0	0	-	любое 14.9 / 1.1	-	left out: a slip of "любое" more often than meant	Люба
+Любови	1	0	любовь (NOUN) 15971	-	-	listed by another rule	Любовь
+Любовь	2	680	Tatoeba in lower case	-	-	listed by another rule	Любовь
+Любовью	0	131	Tatoeba in lower case	-	-	listed by another rule	Любовь
+Любой	0	565	Tatoeba in lower case	-	-	not listed: one of the 1000 most frequent words	Люба
+Любу	0	0	-	любую 7.7 / 1.1	-	left out: a slip of "любую" more often than meant	Люба
+Любы	0	0	люб (ADJS) 64	любые 9.6 / 1.4	-	left out: a slip of "любые" more often than meant	Люба
+Люда	0	1	Tatoeba in lower case	-	?f	offered	Люда
+Людвиг	1	0	-	-	-	listed by another rule	Людвиг
+Людвига	0	0	-	-	-	listed by another rule	Людвиг
+Людвиге	0	0	-	-	sure	name	Людвиг
+Людвигом	0	0	-	-	sure	name	Людвиг
+Людвигу	1	0	-	-	sure	name	Людвиг
+Людвик	0	0	-	-	sure	name	Людвик
+Людвика	0	0	-	-	sure	name	Людвик
+Людвике	0	0	-	-	sure	name	Людвик
+Людвиком	1	0	-	-	sure	name	Людвик
+Людвику	0	0	-	-	sure	name	Людвик
+Люде	0	0	люд (NOUN) 268	-	?d	offered	Люда
+Людмила	2	0	-	-	-	listed by another rule	Людмила
+Людмиле	0	0	-	-	sure	name	Людмила
+Людмилой	1	0	-	-	sure	name	Людмила
+Людмилу	0	0	-	-	sure	name	Людмила
+Людмилы	0	0	-	-	sure	name	Людмила
+Людой	0	0	-	любой 10.4 / 0.8	-	left out: a slip of "любой" more often than meant	Люда
+Люду	0	1	Tatoeba in lower case	блюду 0.2 / 1.1	?o	offered	Люда
+Люды	0	0	люд (NOUN) 268	-	?o	offered	Люда
+Ляле	0	0	-	-	sure	name	Ляля
+Лялей	0	0	-	-	sure	name	Ляля
+Ляли	0	0	-	лаяли 0.1 / 1.4	sure	name	Ляля
+Лялю	0	0	-	-	sure	name	Ляля
+Ляля	0	0	-	-	sure	name	Ляля
+Лёва	0	0	-	-	-	listed by another rule	Лёва
+Лёве	0	0	-	-	sure	name	Лёва
+Лёвой	0	0	-	клёвой 0.1 / 2.4	sure	name	Лёва
+Лёву	0	0	-	-	sure	name	Лёва
+Лёвы	0	0	-	-	sure	name	Лёва
+Лёле	0	0	-	-	sure	name	Лёля
+Лёлей	0	0	-	-	sure	name	Лёля
+Лёли	0	0	-	ёлли 0.0 / 59.1	sure	name	Лёля
+Лёлю	0	0	-	-	sure	name	Лёля
+Лёля	0	0	-	-	sure	name	Лёля
+Лёне	0	0	-	лён 0.0 / 5.7	sure	name	Лёня
+Лёней	0	0	-	-	sure	name	Лёня
+Лёни	0	0	-	-	sure	name	Лёня
+Лёню	0	0	-	-	sure	name	Лёня
+Лёня	0	0	-	-	sure	name	Лёня
+Лёша	0	0	-	-	-	listed by another rule	Лёша
+Лёше	0	0	-	-	sure	name	Лёша
+Лёшей	0	0	-	-	sure	name	Лёша
+Лёши	0	0	-	-	sure	name	Лёша
+Лёшу	0	0	-	-	sure	name	Лёша
+Магнус	3	0	-	-	-	listed by another rule	Магнус
+Магнуса	3	0	-	-	-	listed by another rule	Магнус
+Магнусе	0	0	-	-	sure	name	Магнус
+Магнусом	2	0	-	-	-	listed by another rule	Магнус
+Магнусу	0	0	-	-	-	listed by another rule	Магнус
+Магомед	0	0	-	-	sure	name	Магомед
+Магомеда	1	0	-	-	sure	name	Магомед
+Магомеде	0	0	-	-	sure	name	Магомед
+Магомедом	0	0	-	-	sure	name	Магомед
+Магомеду	0	0	-	-	sure	name	Магомед
+Майе	2	0	-	-	-	listed by another rule	Майя
+Майей	0	0	-	-	-	listed by another rule	Майя
+Майи	1	0	-	-	-	listed by another rule	Майя
+Майкл	5	0	-	-	-	listed by another rule	Майкл
+Майкла	5	0	-	-	-	listed by another rule	Майкл
+Майкле	0	0	-	-	-	listed by another rule	Майкл
+Майклом	2	0	-	-	-	listed by another rule	Майкл
+Майклу	0	0	-	-	-	listed by another rule	Майкл
+Майю	0	0	-	-	-	listed by another rule	Майя
+Майя	2	13	Tatoeba in lower case	-	-	listed by another rule	Майя
+Макс	2	0	hand list GIVEN_OFFER	-	?m	offered	Макс
+Макса	6	0	макса (NOUN): no other form counted	-	-	listed by another rule	Макс
+Максе	0	0	макса (NOUN): no other form counted	-	sure	name	Макс
+Максим	3	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name	Максим
+Максима	1	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name	Максим
+Максиме	0	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name	Максим
+Максимилиан	0	0	-	-	-	listed by another rule	Максимилиан
+Максимилиана	0	0	-	-	-	listed by another rule	Максимилиан
+Максимилиане	0	0	-	-	sure	name	Максимилиан
+Максимилианом	0	0	-	-	sure	name	Максимилиан
+Максимилиану	0	0	-	-	sure	name	Максимилиан
+Максимом	0	0	максим (NOUN): no other form counted	-	sure	name	Максим
+Максиму	0	0	максим (NOUN), максима (NOUN): no other form counted	-	sure	name	Максим
+Максом	0	0	-	-	-	listed by another rule	Макс
+Максу	0	0	макса (NOUN): no other form counted	-	sure	name	Макс
+Марат	0	0	-	-	-	listed by another rule	Марат
+Марата	1	0	-	матата 0.0 / 11.1	sure	name	Марат
+Марате	0	0	-	-	sure	name	Марат
+Маратом	1	0	-	-	sure	name	Марат
+Марату	0	0	-	-	sure	name	Марат
+Маргарита	3	2	Tatoeba in lower case	-	?f	offered	Маргарита
+Маргарите	0	0	маргарит (NOUN) 109	-	?d	offered	Маргарита
+Маргаритой	0	0	-	-	-	listed by another rule	Маргарита
+Маргариту	0	0	маргарит (NOUN) 109	-	?o	offered	Маргарита
+Маргариты	1	0	маргарит (NOUN) 109	-	?o	offered	Маргарита
+Мариам	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Мариам
+Марианна	0	0	-	-	-	listed by another rule	Марианна
+Марианне	0	0	-	-	-	listed by another rule	Марианна
+Марианной	0	0	-	-	-	listed by another rule	Марианна
+Марианну	0	0	-	-	-	listed by another rule	Марианна
+Марианны	0	0	-	-	-	listed by another rule	Марианна
+Марией	169	0	-	-	-	listed by another rule	Мария
+Марии	757	0	-	-	-	listed by another rule	Мария
+Марина	17	0	-	-	-	listed by another rule	Марина
+Марине	2	0	-	-	-	listed by another rule	Марина
+Мариной	3	0	-	-	-	listed by another rule	Марина
+Марину	1	0	-	-	-	listed by another rule	Марина
+Марины	5	0	-	-	-	listed by another rule	Марина
+Марию	310	0	-	-	-	listed by another rule	Мария
+Мария	719	0	-	-	-	listed by another rule	Мария
+Марк	41	0	-	-	-	listed by another rule	Марк
+Марка	31	31	Tatoeba in lower case	-	-	listed by another rule	Марк
+Марке	1	4	Tatoeba in lower case	-	-	listed by another rule	Марк
+Марком	5	0	маркий (ADJF) 4303	-	-	listed by another rule	Марк
+Марку	5	58	Tatoeba in lower case	-	-	listed by another rule	Марк
+Марта	9	59	Tatoeba in lower case	-	?f	offered	Марта
+Марте	4	48	Tatoeba in lower case	-	?d	offered	Марта
+Мартой	1	0	-	-	-	listed by another rule	Марта
+Марту	7	1	март (NOUN) 306	-	?o	offered	Марта
+Марты	5	0	март (NOUN) 306	-	-	listed by another rule	Марта
+Матвее	0	0	-	-	sure	name	Матвей
+Матвеем	1	0	-	-	sure	name	Матвей
+Матвей	0	0	-	-	-	listed by another rule	Матвей
+Матвею	0	0	-	-	sure	name	Матвей
+Матвея	1	0	-	-	-	listed by another rule	Матвей
+Маша	119	0	маш (NOUN) 43	-	-	listed by another rule	Маша
+Маше	72	5	маш (NOUN) 43	машет 1.0 / 821.5	sure	name	Маша
+Машей	33	0	-	маршей 0.1 / 595.1	sure	name	Маша
+Маши	61	0	махать (VERB) 1167	-	-	listed by another rule	Маша
+Машу	74	2	a frequent word's form (offer_only)	-	-	listed by another rule	Маша
+Меир	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Меир
+Менахем	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Менахем
+Микола	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Микола
+Милана	10	0	-	-	-	listed by another rule	Милана
+Милане	7	0	-	-	-	listed by another rule	Милана
+Миланой	0	0	-	-	sure	name	Милана
+Милану	1	0	-	-	sure	name	Милана
+Миланы	0	0	-	-	sure	name	Милана
+Мира	6	847	-	-	-	not taken: OpenCorpora has no reading of it	Мира
+Мириам	2	0	-	-	-	listed by another rule	Мириам
+Мирон	1	0	мирон (NOUN): no other form counted	-	sure	name	Мирон
+Мирона	0	0	мирон (NOUN): no other form counted	мирна 0.0 / 13.9	sure	name	Мирон
+Мироне	0	0	мирон (NOUN): no other form counted	мирное 0.4 / 2.8	sure	name	Мирон
+Мироном	0	0	мирон (NOUN): no other form counted	мирном 0.0 / 4.6	sure	name	Мирон
+Мирону	0	0	мирон (NOUN): no other form counted	-	sure	name	Мирон
+Мирослав	0	0	-	-	-	listed by another rule	Мирослав
+Мирослава	0	0	-	-	sure	name	Мирослав
+Мирославе	0	0	-	-	sure	name	Мирослав
+Мирославом	0	0	-	-	sure	name	Мирослав
+Мирославу	0	0	-	-	sure	name	Мирослав
+Михаил	12	0	-	-	-	listed by another rule	Михаил
+Михаила	7	0	-	-	-	listed by another rule	Михаил
+Михаиле	0	0	-	-	sure	name	Михаил
+Михаилом	1	0	-	-	-	listed by another rule	Михаил
+Михаилу	0	0	-	-	-	listed by another rule	Михаил
+Михал	0	0	-	-	-	listed by another rule	Михал
+Михала	0	0	-	михаэла 0.1 / 44.6	sure	name	Михал
+Михале	0	0	-	-	sure	name	Михал
+Михалом	0	0	-	-	sure	name	Михал
+Михалу	0	0	-	-	sure	name	Михал
+Михее	0	0	-	-	sure	name	Михей
+Михеем	0	0	-	-	sure	name	Михей
+Михей	0	0	-	-	sure	name	Михей
+Михею	0	0	-	-	sure	name	Михей
+Михея	0	0	-	-	sure	name	Михей
+Михкеле	0	0	-	-	sure	name	Михкель
+Михкелем	0	0	-	-	sure	name	Михкель
+Михкель	0	0	-	-	sure	name	Михкель
+Михкелю	0	0	-	-	sure	name	Михкель
+Михкеля	0	0	-	-	sure	name	Михкель
+Миша	5	0	-	-	-	listed by another rule	Миша
+Мише	0	0	-	-	-	listed by another rule	Миша
+Мишей	0	0	-	-	-	listed by another rule	Миша
+Мишеле	0	0	-	-	sure	name	Мишель
+Мишелем	0	0	-	-	-	listed by another rule	Мишель
+Мишель	12	0	-	-	-	listed by another rule	Мишель
+Мишелю	0	0	-	-	-	listed by another rule	Мишель
+Мишеля	3	0	-	-	-	listed by another rule	Мишель
+Миши	1	0	-	-	-	listed by another rule	Миша
+Мишу	1	0	-	-	-	listed by another rule	Миша
+Мозес	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Мозес
+Моисее	0	0	-	-	sure	name	Моисей
+Моисеем	0	0	-	-	-	listed by another rule	Моисей
+Моисей	1	0	-	-	-	listed by another rule	Моисей
+Моисею	2	0	-	-	-	listed by another rule	Моисей
+Моисея	2	0	-	-	-	listed by another rule	Моисей
+Мордехае	0	0	-	-	sure	name	Мордехай
+Мордехаем	0	0	-	-	sure	name	Мордехай
+Мордехай	0	0	-	-	-	listed by another rule	Мордехай
+Мордехаю	0	0	-	-	sure	name	Мордехай
+Мордехая	0	0	-	-	sure	name	Мордехай
+Мориц	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Мориц
+Моте	0	0	мот (NOUN) 25	мое 9.3 / 1.1	-	left out: a slip of "мое" more often than meant	Мотя
+Мотей	0	0	-	моей 17.0 / 0.8	-	left out: a slip of "моей" more often than meant	Мотя
+Моти	0	1	Tatoeba in lower case	-	?o	offered	Мотя
+Мотю	0	0	-	мою 10.3 / 1.1	-	left out: a slip of "мою" more often than meant	Мотя
+Мотя	0	0	-	моя 27.9 / 8.8	-	left out: a slip of "моя" more often than meant	Мотя
+Моше	0	0	-	-	-	listed by another rule	Моше
+Мурад	0	0	-	-	-	listed by another rule	Мурад
+Мурада	0	0	-	-	sure	name	Мурад
+Мураде	0	0	-	-	sure	name	Мурад
+Мурадом	0	0	-	-	sure	name	Мурад
+Мураду	0	0	-	-	sure	name	Мурад
+Мурат	0	0	-	-	-	listed by another rule	Мурат
+Мурата	4	0	-	-	-	listed by another rule	Мурат
+Мурате	0	0	-	-	sure	name	Мурат
+Муратом	0	0	-	-	sure	name	Мурат
+Мурату	0	0	-	мугату 0.0 / 5.9	sure	name	Мурат
+Мухаммед	7	0	-	-	-	listed by another rule	Мухаммед
+Мухаммеда	7	0	-	-	-	listed by another rule	Мухаммед
+Мухаммеде	0	0	-	-	sure	name	Мухаммед
+Мухаммедом	0	0	-	-	-	listed by another rule	Мухаммед
+Мухаммеду	0	0	-	-	sure	name	Мухаммед
+Наде	1	0	a frequent word's form (offer_only)	-	sure	name, by hand	Надя
+Надежда	1	174	Tatoeba in lower case	-	-	listed by another rule	Надежда
+Надежде	0	32	Tatoeba in lower case	-	-	listed by another rule	Надежда
+Надеждой	0	31	Tatoeba in lower case	-	-	listed by another rule	Надежда
+Надежду	2	186	Tatoeba in lower case	-	-	listed by another rule	Надежда
+Надежды	6	231	Tatoeba in lower case	-	-	listed by another rule	Надежда
+Надей	0	0	-	-	-	listed by another rule	Надя
+Нади	1	0	-	-	-	listed by another rule	Надя
+Надией	0	0	-	-	sure	name	Надия
+Надии	0	0	-	-	-	listed by another rule	Надия
+Надию	0	0	-	-	sure	name	Надия
+Надия	0	0	-	-	-	listed by another rule	Надия
+Надю	0	0	-	-	-	listed by another rule	Надя
+Надя	1	0	-	-	-	listed by another rule	Надя
+Наоми	5	0	-	-	-	listed by another rule	Наоми
+Насте	0	0	наст (NOUN): no other form counted	пасте 0.0 / 17.8	sure	name	Настя
+Настей	0	0	-	снастей 0.1 / 12.9	sure	name	Настя
+Насти	0	0	-	расти 3.3 / 21.1	sure	name	Настя
+Настю	0	0	-	-	sure	name	Настя
+Настя	3	0	-	-	-	listed by another rule	Настя
+Наталией	0	0	-	-	sure	name	Наталия
+Наталии	0	0	-	-	-	listed by another rule	Наталия
+Наталию	0	0	-	-	sure	name	Наталия
+Наталия	1	0	-	-	-	listed by another rule	Наталия
+Наталье	0	0	-	-	sure	name	Наталья
+Натальей	0	0	-	-	sure	name	Наталья
+Натальи	1	0	-	-	sure	name	Наталья
+Наталью	1	0	-	-	-	listed by another rule	Наталья
+Наталья	3	0	-	-	-	listed by another rule	Наталья
+Наташа	5	0	-	-	-	listed by another rule	Наташа
+Наташе	0	0	-	-	-	listed by another rule	Наташа
+Наташей	1	0	-	-	-	listed by another rule	Наташа
+Наташи	0	0	-	-	-	listed by another rule	Наташа
+Наташу	7	0	-	-	-	listed by another rule	Наташа
+Наум	0	0	-	-	sure	name	Наум
+Наума	0	0	-	-	sure	name	Наум
+Науме	0	0	-	-	sure	name	Наум
+Наумом	0	0	-	-	sure	name	Наум
+Науму	0	0	-	-	sure	name	Наум
+Нафтали	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Нафтали
+Нахум	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Нахум
+Нелли	0	0	-	-	-	listed by another rule	Нелли
+Никита	2	0	-	-	-	listed by another rule	Никита
+Никите	0	0	-	-	-	listed by another rule	Никита
+Никитой	0	0	-	-	-	listed by another rule	Никита
+Никиту	0	0	-	-	-	listed by another rule	Никита
+Никиты	1	0	-	-	-	listed by another rule	Никита
+Никифор	1	0	-	-	sure	name	Никифор
+Никифора	0	0	-	-	sure	name	Никифор
+Никифоре	0	0	-	-	sure	name	Никифор
+Никифором	0	0	-	-	sure	name	Никифор
+Никифору	0	0	-	-	sure	name	Никифор
+Николае	0	0	-	-	-	listed by another rule	Николай
+Николаем	3	0	-	-	-	listed by another rule	Николай
+Николай	11	0	-	-	-	listed by another rule	Николай
+Николаус	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Николаус
+Николаю	0	0	-	-	-	listed by another rule	Николай
+Николая	7	0	-	-	-	listed by another rule	Николай
+Николоз	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Николоз
+Нина	12	0	-	-	-	listed by another rule	Нина
+Нине	0	0	-	-	-	listed by another rule	Нина
+Нино	3	0	-	-	-	listed by another rule	Нино
+Ниной	0	0	-	-	-	listed by another rule	Нина
+Нину	0	0	-	-	-	listed by another rule	Нина
+Нины	0	0	-	-	-	listed by another rule	Нина
+Ноа	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Ноа
+Ноам	1	0	a frequent word's form (offer_only)	-	?m	offered	Ноам
+Ноама	0	0	-	-	-	listed by another rule	Ноам
+Ноаме	0	0	-	нодаме 0.2 / 4.0	sure	name	Ноам
+Ноамом	0	0	-	-	sure	name	Ноам
+Ноаму	0	0	-	-	sure	name	Ноам
+Нодар	0	0	-	-	sure	name	Нодар
+Нодара	0	0	-	-	sure	name	Нодар
+Нодаре	0	0	-	нодаме 0.0 / 0.5	sure	name	Нодар
+Нодаром	0	0	-	-	sure	name	Нодар
+Нодару	0	0	-	-	sure	name	Нодар
+Нурит	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Нурит
+Нюра	0	0	-	-	-	listed by another rule	Нюра
+Нюре	0	0	-	пюре 0.3 / 3.5	sure	name	Нюра
+Нюрой	0	0	-	-	sure	name	Нюра
+Нюру	0	0	-	-	sure	name	Нюра
+Нюры	0	0	-	-	sure	name	Нюра
+Одед	0	0	-	-	-	listed by another rule	Одед
+Одеда	0	0	-	одежда 10.2 / 12.2	sure	name, a slip close	Одед
+Одеде	0	0	-	одежде 4.0 / 2.5	sure	name, a slip close	Одед
+Одедом	0	0	-	обедом 1.0 / 4.1	sure	name	Одед
+Одеду	0	0	-	одежду 13.3 / 3.1	-	left out: a slip of "одежду" more often than meant	Одед
+Оксана	2	0	-	-	-	listed by another rule	Оксана
+Оксане	0	0	-	-	sure	name	Оксана
+Оксаной	0	0	-	-	sure	name	Оксана
+Оксану	0	0	-	-	sure	name	Оксана
+Оксаны	0	0	-	-	sure	name	Оксана
+Оле	5	1	-	-	-	listed by another rule	Оля
+Олег	5	0	-	-	-	listed by another rule	Олег
+Олега	2	0	-	-	-	listed by another rule	Олег
+Олеге	0	0	-	-	sure	name	Олег
+Олегом	0	0	-	-	-	listed by another rule	Олег
+Олегу	0	0	-	-	-	listed by another rule	Олег
+Олей	0	0	-	полей 3.1 / 54.2	sure	name	Оля
+Олександра	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Олександра
+Олена	0	0	-	колена 1.0 / 8.8	sure	name	Олена
+Олене	0	0	олень (NOUN) 2080	-	?d	offered	Олена
+Оленой	0	0	-	соленой 0.2 / 0.8	sure	name	Олена
+Олену	0	0	-	одену 0.6 / 1.1	sure	name, a slip close	Олена
+Олены	0	0	-	оленя 0.7 / 1.4	sure	name, a slip close	Олена
+Олесе	0	0	-	колесе 0.5 / 1.1	sure	name	Олеся
+Олесей	0	0	-	-	sure	name	Олеся
+Олеси	0	0	-	-	sure	name	Олеся
+Олесю	0	0	-	-	sure	name	Олеся
+Олеся	0	0	-	-	sure	name	Олеся
+Оли	4	0	-	-	-	listed by another rule	Оля
+Ольга	1	0	-	-	-	listed by another rule	Ольга
+Ольге	1	0	-	-	-	listed by another rule	Ольга
+Ольги	0	0	-	-	-	listed by another rule	Ольга
+Ольгой	0	0	-	-	-	listed by another rule	Ольга
+Ольгу	1	0	-	-	-	listed by another rule	Ольга
+Олю	0	0	-	долю 9.8 / 75.1	sure	name	Оля
+Оля	3	0	-	-	-	listed by another rule	Оля
+Омер	0	0	-	-	-	listed by another rule	Омер
+Омера	0	0	-	номера 11.0 / 16.2	sure	name, a slip close	Омер
+Омере	0	0	-	номере 4.8 / 3.3	sure	name, a slip close	Омер
+Омером	0	0	-	номером 3.4 / 5.4	sure	name, a slip close	Омер
+Омеру	0	0	-	номеру 2.0 / 4.1	sure	name	Омер
+Орест	1	0	-	форест 0.6 / 26.4	sure	name	Орест
+Ореста	0	0	-	-	sure	name	Орест
+Оресте	0	0	-	-	sure	name	Орест
+Орестом	0	0	-	-	sure	name	Орест
+Оресту	0	0	-	-	sure	name	Орест
+Осип	0	1	Tatoeba in lower case	-	?m	offered	Осип
+Осипа	0	0	-	осима 0.0 / 2.5	sure	name	Осип
+Осипе	0	0	-	-	sure	name	Осип
+Осипом	0	0	-	-	sure	name	Осип
+Осипу	0	0	-	-	sure	name	Осип
+Оскар	4	0	оскар (NOUN) 28	-	sure	name	Оскар
+Оскара	0	0	оскар (NOUN) 28	-	?o	offered	Оскар
+Оскаре	0	0	оскар (NOUN) 28	-	?o	offered	Оскар
+Оскаром	0	0	оскар (NOUN) 28	-	?o	offered	Оскар
+Оскару	0	0	оскар (NOUN) 28	-	?d	offered	Оскар
+Отар	0	0	отара (NOUN): no other form counted	-	sure	name	Отар
+Отара	0	0	отара (NOUN): no other form counted	-	sure	name	Отар
+Отаре	0	1	Tatoeba in lower case	-	?o	offered	Отар
+Отаром	0	0	-	-	sure	name	Отар
+Отару	1	1	Tatoeba in lower case	-	?d	offered	Отар
+Отто	6	0	-	-	-	listed by another rule	Отто
+Павел	23	0	-	-	-	listed by another rule	Павел
+Павла	9	0	-	-	-	listed by another rule	Павел
+Павле	0	0	-	-	-	listed by another rule	Павел
+Павлом	1	0	-	-	-	listed by another rule	Павел
+Павлу	0	0	-	-	-	listed by another rule	Павел
+Паша	4	0	-	-	sure	name	Паша
+Паше	0	0	-	наше 8.6 / 49.7	sure	name	Паша
+Пашей	0	0	-	нашей 16.3 / 36.0	sure	name	Паша
+Паши	0	0	пахать (VERB) 672	-	?o	offered	Паша
+Пашу	0	4	Tatoeba in lower case	-	?o	offered	Паша
+Пелагее	0	0	-	-	sure	name	Пелагея
+Пелагеей	0	0	-	-	sure	name	Пелагея
+Пелагеи	0	0	-	-	sure	name	Пелагея
+Пелагею	0	0	-	-	sure	name	Пелагея
+Пелагея	0	0	-	-	-	listed by another rule	Пелагея
+Пете	1	0	-	-	-	listed by another rule	Петя
+Петей	0	0	-	петлей 0.2 / 16.1	sure	name	Петя
+Петерис	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Петерис
+Пети	5	0	-	-	-	listed by another rule	Петя
+Петр	2	0	-	-	-	not taken: OpenCorpora has no reading of it	Петр
+Петр	2	0	-	-	-	listed by another rule	Пётр
+Петра	28	0	-	-	-	listed by another rule	Пётр
+Петре	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Петре
+Петре	0	0	-	-	-	listed by another rule	Пётр
+Петро	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Петро
+Петром	10	0	-	-	-	listed by another rule	Пётр
+Петру	7	0	-	-	-	listed by another rule	Пётр
+Петю	2	0	-	петлю 0.9 / 22.4	sure	name	Петя
+Петя	9	0	-	-	-	listed by another rule	Петя
+Пеэтер	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Пеэтер
+Пинхас	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Пинхас
+Платон	3	0	-	-	-	listed by another rule	Платон
+Платона	5	0	-	-	-	listed by another rule	Платон
+Платоне	0	0	-	платное 0.0 / 10.5	sure	name	Платон
+Платоном	0	0	-	-	sure	name	Платон
+Платону	0	0	-	-	sure	name	Платон
+Поле	2	287	Tatoeba in lower case	-	?d	offered	Поля
+Полей	0	22	Tatoeba in lower case	-	?o	offered	Поля
+Поли	0	1	Tatoeba in lower case	-	?o	offered	Поля
+Полина	1	0	-	-	-	listed by another rule	Полина
+Полине	0	0	-	-	-	listed by another rule	Полина
+Полиной	1	0	-	-	-	listed by another rule	Полина
+Полину	0	0	-	-	-	listed by another rule	Полина
+Полины	0	0	-	-	-	listed by another rule	Полина
+Полю	3	14	Tatoeba in lower case	-	?o	offered	Поля
+Поля	4	148	Tatoeba in lower case	-	?f	offered	Поля
+Порошенко	0	0	-	-	sure	name	Порошенко
+Пятрас	0	0	-	-	sure	name	Пятрас
+Пятраса	0	0	-	-	sure	name	Пятрас
+Пятрасе	0	0	-	-	sure	name	Пятрас
+Пятрасом	0	0	-	-	sure	name	Пятрас
+Пятрасу	0	0	-	-	sure	name	Пятрас
+Пётр	25	0	-	-	-	listed by another rule	Пётр
+Рае	0	0	рай (NOUN) 3254	-	?d	offered	Рая
+Раей	0	0	-	рай 0.3 / 0.8	sure	name	Рая
+Раи	0	0	-	ради 85.2 / 1.4	-	left out: a slip of "ради" more often than meant	Рая
+Раиса	0	0	-	-	-	listed by another rule	Раиса
+Раисе	0	0	-	-	sure	name	Раиса
+Раисой	0	0	-	-	sure	name	Раиса
+Раису	0	0	-	-	sure	name	Раиса
+Раисы	0	0	-	-	sure	name	Раиса
+Райнхольд	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Райнхольд
+Рами	1	0	-	-	-	not taken: OpenCorpora has no reading of it	Рами
+Рафаэле	0	0	-	-	-	listed by another rule	Рафаэль
+Рафаэлем	1	0	-	-	-	listed by another rule	Рафаэль
+Рафаэль	3	0	-	-	-	listed by another rule	Рафаэль
+Рафаэлю	0	0	-	-	-	listed by another rule	Рафаэль
+Рафаэля	5	0	-	-	-	listed by another rule	Рафаэль
+Рашид	1	0	-	-	-	listed by another rule	Рашид
+Рашида	2	0	-	-	-	listed by another rule	Рашид
+Рашиде	0	0	-	-	sure	name	Рашид
+Рашидом	0	0	-	-	-	listed by another rule	Рашид
+Рашиду	0	0	-	-	-	listed by another rule	Рашид
+Раю	0	31	Tatoeba in lower case	-	?o	offered	Рая
+Рая	0	14	Tatoeba in lower case	-	?f	offered	Рая
+Реваз	0	0	-	-	sure	name	Реваз
+Реваза	0	0	-	-	sure	name	Реваз
+Ревазе	0	0	-	-	sure	name	Реваз
+Ревазом	0	0	-	-	sure	name	Реваз
+Ревазу	0	0	-	-	sure	name	Реваз
+Рейн	10	0	-	-	-	not taken: OpenCorpora has no reading of it	Рейн
+Реувен	0	0	-	-	sure	name	Реувен
+Реувена	0	0	-	-	sure	name	Реувен
+Реувене	0	0	-	-	sure	name	Реувен
+Реувеном	0	0	-	-	sure	name	Реувен
+Реувену	0	0	-	-	sure	name	Реувен
+Римма	0	0	-	-	sure	name	Римма
+Римме	0	0	-	риммер 0.1 / 3.4	sure	name	Римма
+Риммой	1	0	-	-	sure	name	Римма
+Римму	0	0	-	-	sure	name	Римма
+Риммы	0	0	-	-	sure	name	Римма
+Рина	0	0	-	-	-	listed by another rule	Рина
+Ринат	0	0	-	ринато 0.1 / 8.8	sure	name	Ринат
+Рината	0	0	-	ринатас 0.1 / 2.5	sure	name	Ринат
+Ринате	0	0	-	-	sure	name	Ринат
+Ринатом	0	0	-	-	sure	name	Ринат
+Ринату	0	0	-	-	sure	name	Ринат
+Рине	0	0	-	ринге 1.0 / 29.3	sure	name	Рина
+Риной	0	0	-	тиной 0.1 / 21.2	sure	name	Рина
+Рину	0	0	-	-	-	listed by another rule	Рина
+Рины	0	0	-	-	-	listed by another rule	Рина
+Рита	4	0	-	-	-	listed by another rule	Рита
+Рите	0	0	-	-	-	listed by another rule	Рита
+Ритой	0	0	-	-	-	listed by another rule	Рита
+Риту	1	0	-	-	-	listed by another rule	Рита
+Риты	0	0	-	-	-	listed by another rule	Рита
+Рое	0	0	рой (NOUN): no other form counted	-	sure	name	Рой
+Роем	0	1	Tatoeba in lower case	-	?o	offered	Рой
+Роза	3	64	Tatoeba in lower case	-	-	listed by another rule	Роза
+Розе	1	1	Tatoeba in lower case	-	-	listed by another rule	Роза
+Розой	0	6	Tatoeba in lower case	-	-	listed by another rule	Роза
+Розу	0	86	Tatoeba in lower case	-	-	listed by another rule	Роза
+Розы	1	196	Tatoeba in lower case	-	-	listed by another rule	Роза
+Рой	1	12	Tatoeba in lower case	-	?m	offered	Рой
+Рома	2	5	Tatoeba in lower case	-	?m	offered	Рома
+Роман	2	429	Tatoeba in lower case	-	-	listed by another rule	Роман
+Романа	3	110	Tatoeba in lower case	-	-	listed by another rule	Роман
+Романе	0	28	Tatoeba in lower case	-	-	listed by another rule	Роман
+Романом	0	9	Tatoeba in lower case	-	-	listed by another rule	Роман
+Роману	0	9	Tatoeba in lower case	-	-	listed by another rule	Роман
+Роме	1	0	ром (NOUN) 1059	-	?d	offered	Рома
+Ромой	0	0	-	помой 1.0 / 5.8	sure	name	Рома
+Рому	0	1	Tatoeba in lower case	-	?o	offered	Рома
+Ромы	0	0	ром (NOUN) 1059	росы 0.2 / 9.5	?o	offered	Рома
+Рон	2	0	-	-	sure	name	Рон
+Рона	0	0	-	-	-	listed by another rule	Рон
+Роне	1	0	-	-	-	listed by another rule	Рон
+Роном	0	0	-	-	-	listed by another rule	Рон
+Рону	0	0	-	-	-	listed by another rule	Рон
+Ростислав	0	0	-	-	sure	name	Ростислав
+Ростислава	0	0	-	-	sure	name	Ростислав
+Ростиславе	0	0	-	-	sure	name	Ростислав
+Ростиславом	0	0	-	-	sure	name	Ростислав
+Ростиславу	0	0	-	-	sure	name	Ростислав
+Рою	0	5	Tatoeba in lower case	-	?d	offered	Рой
+Роя	1	1	Tatoeba in lower case	-	?o	offered	Рой
+Рубен	0	0	-	-	-	listed by another rule	Рубен
+Рубена	1	0	-	-	-	listed by another rule	Рубен
+Рубене	0	0	-	-	sure	name	Рубен
+Рубеном	0	0	-	-	-	listed by another rule	Рубен
+Рубену	0	0	-	-	-	listed by another rule	Рубен
+Рудольф	2	0	-	-	-	listed by another rule	Рудольф
+Рудольфа	1	0	-	-	-	listed by another rule	Рудольф
+Рудольфе	0	0	-	-	sure	name	Рудольф
+Рудольфом	2	0	-	-	sure	name	Рудольф
+Рудольфу	0	0	-	-	-	listed by another rule	Рудольф
+Рустам	0	0	руст (NOUN): no other form counted	-	sure	name	Рустам
+Рустама	0	0	-	-	sure	name	Рустам
+Рустаме	0	0	-	-	sure	name	Рустам
+Рустамом	0	0	-	-	sure	name	Рустам
+Рустаму	0	0	-	-	sure	name	Рустам
+Рут	1	2	Tatoeba in lower case	-	?f	offered	Рут
+Рэйчел	0	0	-	-	-	listed by another rule	Рэйчел
+Самуил	0	0	-	-	-	listed by another rule	Самуил
+Самуила	1	0	-	-	sure	name	Самуил
+Самуиле	0	0	-	-	sure	name	Самуил
+Самуилом	0	0	-	-	sure	name	Самуил
+Самуилу	0	0	-	-	sure	name	Самуил
+Сане	0	1	Tatoeba in lower case	-	?d	offered	Саня
+Саней	0	2	hand list GIVEN_OFFER	-	?o	offered	Саня
+Сани	0	8	hand list GIVEN_OFFER	-	?o	offered	Саня
+Саню	0	0	-	маню 0.3 / 15.8	sure	name	Саня
+Саня	0	0	-	-	-	listed by another rule	Саня
+Сара	18	0	-	-	-	listed by another rule	Сара
+Саре	5	0	-	-	-	listed by another rule	Сара
+Сарой	0	0	-	-	-	listed by another rule	Сара
+Сару	1	0	-	-	-	listed by another rule	Сара
+Сары	3	0	-	-	-	listed by another rule	Сара
+Саша	15	0	-	-	-	listed by another rule	Саша
+Саше	1	0	саше (NOUN): no other form counted	-	sure	name	Саша
+Сашей	0	0	-	-	-	listed by another rule	Саша
+Саши	7	0	-	-	-	listed by another rule	Саша
+Сашу	3	0	-	-	-	listed by another rule	Саша
+Света	2	343	Tatoeba in lower case	-	-	listed by another rule	Света
+Свете	0	452	Tatoeba in lower case	-	-	listed by another rule	Света
+Светлана	2	0	-	-	-	listed by another rule	Светлана
+Светлане	1	0	-	-	-	listed by another rule	Светлана
+Светланой	0	0	-	-	-	listed by another rule	Светлана
+Светлану	0	0	-	-	sure	name	Светлана
+Светланы	1	0	-	-	sure	name	Светлана
+Светой	0	0	-	светлой 0.4 / 4.1	sure	name	Света
+Свету	0	68	Tatoeba in lower case	-	-	listed by another rule	Света
+Светы	0	0	a frequent word's form (offer_only)	-	-	listed by another rule	Света
+Святослав	0	0	-	-	sure	name	Святослав
+Святослава	0	0	-	-	sure	name	Святослав
+Святославе	0	0	-	-	sure	name	Святослав
+Святославом	0	0	-	-	sure	name	Святослав
+Святославу	0	0	-	-	sure	name	Святослав
+Семен	0	0	-	-	-	listed by another rule	Семён
+Семена	0	45	Tatoeba in lower case	-	?o	offered	Семён
+Семене	0	0	-	семенем 0.1 / 3.1	sure	name	Семён
+Семеном	0	0	-	семейном 0.8 / 5.1	sure	name	Семён
+Семену	0	0	-	серену 0.0 / 3.9	sure	name	Семён
+Семён	1	0	-	-	-	listed by another rule	Семён
+Семёна	1	0	-	-	sure	name	Семён
+Семёне	0	0	-	-	sure	name	Семён
+Семёном	0	0	-	-	sure	name	Семён
+Семёну	0	0	-	-	sure	name	Семён
+Сене	0	7	Tatoeba in lower case	-	?d	offered	Сеня
+Сеней	0	1	Tatoeba in lower case	сенсей 0.7 / 5.8	?o	offered	Сеня
+Сени	0	3	Tatoeba in lower case	-	?o	offered	Сеня
+Сеню	0	0	-	меню 5.5 / 8.0	sure	name, a slip close	Сеня
+Сеня	3	0	-	меня 2103.4 / 61.5	-	left out: a slip of "меня" more often than meant	Сеня
+Сергее	1	0	-	-	sure	name	Сергей
+Сергеем	1	0	-	-	-	listed by another rule	Сергей
+Сергей	14	0	-	-	-	listed by another rule	Сергей
+Сергею	1	0	-	-	-	listed by another rule	Сергей
+Сергея	6	0	-	-	-	listed by another rule	Сергей
+Сережа	0	0	-	-	-	listed by another rule	Серёжа
+Сереже	0	0	-	сережек 0.1 / 7.5	sure	name	Серёжа
+Сережей	0	0	-	-	sure	name	Серёжа
+Сережи	0	0	-	сережки 0.4 / 8.9	sure	name	Серёжа
+Сережу	0	0	-	сережку 0.2 / 7.6	sure	name	Серёжа
+Серж	0	0	-	-	-	listed by another rule	Серж
+Сержа	0	0	-	-	-	listed by another rule	Серж
+Серже	0	0	-	-	sure	name	Серж
+Сержем	0	0	-	срежем 0.1 / 43.7	sure	name	Серж
+Сержу	1	0	сердить (VERB) 250	-	?d	offered	Серж
+Серёжа	2	0	-	-	-	listed by another rule	Серёжа
+Серёже	1	0	-	серёжек 0.1 / 7.5	sure	name	Серёжа
+Серёжей	0	0	-	-	sure	name	Серёжа
+Серёжи	0	0	-	серёжки 0.2 / 8.9	sure	name	Серёжа
+Серёжу	0	0	-	серёжку 0.1 / 7.6	sure	name	Серёжа
+Сима	1	0	-	-	-	listed by another rule	Сима
+Симе	0	0	-	сие 0.1 / 10.0	sure	name	Сима
+Симой	0	0	-	-	sure	name	Сима
+Симу	0	1	Tatoeba in lower case	сниму 2.6 / 10.0	?o	offered	Сима
+Симы	0	0	-	мимы 0.1 / 11.8	sure	name	Сима
+Слава	1	78	Tatoeba in lower case	-	-	listed by another rule	Слава
+Славе	0	12	Tatoeba in lower case	-	-	listed by another rule	Слава
+Славой	0	17	Tatoeba in lower case	-	-	listed by another rule	Слава
+Славу	0	34	Tatoeba in lower case	-	-	listed by another rule	Слава
+Славы	0	22	Tatoeba in lower case	-	-	listed by another rule	Слава
+Соломон	2	0	-	-	-	listed by another rule	Соломон
+Соломона	2	0	-	-	-	listed by another rule	Соломон
+Соломоне	0	0	-	-	sure	name	Соломон
+Соломоном	0	0	-	-	-	listed by another rule	Соломон
+Соломону	0	0	-	-	-	listed by another rule	Соломон
+Соне	1	0	hand list GIVEN_OFFER	-	?d	offered	Соня
+Соней	1	1	hand list GIVEN_OFFER	-	?o	offered	Соня
+Сони	4	2	hand list GIVEN_OFFER	-	-	listed by another rule	Соня
+Соню	0	0	hand list GIVEN_OFFER	-	?o	offered	Соня
+Соня	5	15	hand list GIVEN_OFFER	-	?f	offered	Соня
+София	6	0	-	-	-	not taken: OpenCorpora has no reading of it	София
+Софье	0	0	-	-	sure	name	Софья
+Софьей	2	0	-	-	sure	name	Софья
+Софьи	4	0	-	-	sure	name	Софья
+Софью	1	0	-	-	sure	name	Софья
+Софья	2	0	-	-	-	listed by another rule	Софья
+Станислав	0	0	-	-	-	listed by another rule	Станислав
+Станислава	1	0	-	-	sure	name	Станислав
+Станиславе	0	0	-	-	sure	name	Станислав
+Станиславом	0	0	-	-	sure	name	Станислав
+Станиславу	0	0	-	-	sure	name	Станислав
+Стас	0	0	-	-	-	listed by another rule	Стас
+Стаса	0	0	-	стама 0.3 / 27.9	sure	name	Стас
+Стасе	0	0	-	стае 0.0 / 5.6	sure	name	Стас
+Стасом	0	0	-	-	sure	name	Стас
+Стасу	0	0	-	-	sure	name	Стас
+Степа	0	0	степ (NOUN) 86	-	?m	offered	Стёпа
+Степан	2	0	-	-	-	listed by another rule	Степан
+Степана	0	0	-	-	sure	name	Степан
+Степане	0	0	-	-	sure	name	Степан
+Степаном	0	0	-	-	sure	name	Степан
+Степану	0	0	-	-	sure	name	Степан
+Степе	0	0	степ (NOUN) 86	стене 1.9 / 30.8	?d	offered	Стёпа
+Степой	0	0	-	стеной 0.4 / 22.3	sure	name	Стёпа
+Степу	0	0	степ (NOUN) 86	стену 1.9 / 30.9	?o	offered	Стёпа
+Степы	0	0	степ (NOUN) 86	стены 2.2 / 36.5	?o	offered	Стёпа
+Стёпа	12	0	-	-	sure	name	Стёпа
+Стёпе	0	0	-	-	sure	name	Стёпа
+Стёпой	0	0	-	-	sure	name	Стёпа
+Стёпу	1	0	-	-	sure	name	Стёпа
+Стёпы	0	0	-	-	sure	name	Стёпа
+Сурен	0	0	-	-	sure	name	Сурен
+Сурена	0	0	-	-	sure	name	Сурен
+Сурене	0	0	-	-	sure	name	Сурен
+Суреном	0	0	-	-	sure	name	Сурен
+Сурену	0	0	-	-	sure	name	Сурен
+Тали	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Тали
+Тамаз	0	0	-	-	sure	name	Тамаз
+Тамаза	0	0	-	-	sure	name	Тамаз
+Тамазе	0	0	-	-	sure	name	Тамаз
+Тамазом	0	0	-	-	sure	name	Тамаз
+Тамазу	0	0	-	-	sure	name	Тамаз
+Тамара	1	0	-	-	-	listed by another rule	Тамара
+Тамаре	0	0	-	-	-	listed by another rule	Тамара
+Тамарой	1	0	-	-	-	listed by another rule	Тамара
+Тамару	0	0	-	-	-	listed by another rule	Тамара
+Тамары	0	0	-	-	-	listed by another rule	Тамара
+Тане	1	0	тан (NOUN) 894	-	sure	name, by hand	Таня
+Таней	1	0	-	-	-	listed by another rule	Таня
+Тани	0	0	-	-	-	listed by another rule	Таня
+Таню	1	0	-	-	-	listed by another rule	Таня
+Таня	5	0	-	-	-	listed by another rule	Таня
+Тарас	1	0	-	-	-	listed by another rule	Тарас
+Тараса	2	0	-	-	sure	name	Тарас
+Тарасе	0	0	-	-	sure	name	Тарас
+Тарасом	0	0	-	-	sure	name	Тарас
+Тарасу	2	0	-	-	sure	name	Тарас
+Татьяна	5	0	-	-	-	listed by another rule	Татьяна
+Татьяне	0	0	-	-	-	listed by another rule	Татьяна
+Татьяной	0	0	-	-	-	listed by another rule	Татьяна
+Татьяну	4	0	-	-	-	listed by another rule	Татьяна
+Татьяны	0	0	-	-	-	listed by another rule	Татьяна
+Теймураз	0	0	-	-	sure	name	Теймураз
+Теймураза	0	0	-	-	sure	name	Теймураз
+Теймуразе	0	0	-	-	sure	name	Теймураз
+Теймуразом	0	0	-	-	sure	name	Теймураз
+Теймуразу	0	0	-	-	sure	name	Теймураз
+Тема	0	162	hand list GIVEN_OFFER	-	?m	offered	Тёма
+Теме	0	130	hand list GIVEN_OFFER	-	?d	offered	Тёма
+Темой	0	30	hand list GIVEN_OFFER	-	?o	offered	Тёма
+Тему	0	530	hand list GIVEN_OFFER	-	?o	offered	Тёма
+Темы	0	172	hand list GIVEN_OFFER	-	?o	offered	Тёма
+Тенгиз	0	0	-	-	sure	name	Тенгиз
+Тенгиза	0	0	-	-	sure	name	Тенгиз
+Тенгизе	0	0	-	-	sure	name	Тенгиз
+Тенгизом	0	0	-	-	sure	name	Тенгиз
+Тенгизу	0	0	-	-	sure	name	Тенгиз
+Теодор	1	0	-	-	-	listed by another rule	Теодор
+Теодора	3	0	-	-	-	listed by another rule	Теодор
+Теодоре	0	0	-	-	sure	name	Теодор
+Теодором	0	0	-	-	-	listed by another rule	Теодор
+Теодору	0	0	-	-	sure	name	Теодор
+Тимофее	0	0	-	-	sure	name	Тимофей
+Тимофеем	0	0	-	-	sure	name	Тимофей
+Тимофей	1	0	-	-	sure	name	Тимофей
+Тимофею	1	0	-	-	sure	name	Тимофей
+Тимофея	0	0	-	-	sure	name	Тимофей
+Тимошенко	2	0	-	-	sure	name	Тимошенко
+Тимур	0	0	-	-	-	listed by another rule	Тимур
+Тимура	0	0	-	-	sure	name	Тимур
+Тимуре	0	0	-	-	sure	name	Тимур
+Тимуром	1	0	-	-	sure	name	Тимур
+Тимуру	0	0	-	-	sure	name	Тимур
+Ткаченко	0	0	-	-	sure	name	Ткаченко
+Толе	0	0	толь (NOUN) 40	столе 12.1 / 3.4	-	left out: a slip of "столе" more often than meant	Толя
+Толей	0	0	толь (NOUN) 40	тощей 0.1 / 2.5	?o	offered	Толя
+Толи	0	0	толь (NOUN) 40	-	?o	offered	Толя
+Толю	0	0	толь (NOUN) 40	-	sure	name, by hand	Толя
+Толя	1	0	толь (NOUN) 40	-	sure	name, by hand	Толя
+Том	27385	3497	a frequent word's form (offer_only)	-	-	not listed: one of the 1000 most frequent words	Том
+Тома	23554	6	a frequent word's form (offer_only)	-	?o	offered	Том
+Томе	739	2	a frequent word's form (offer_only)	-	-	listed by another rule	Том
+Томой	0	0	-	тьмой 0.1 / 58043.8	sure	name	Тома
+Томом	6947	1	a frequent word's form (offer_only)	-	-	listed by another rule	Том
+Тому	10769	1014	a frequent word's form (offer_only)	-	-	not listed: one of the 1000 most frequent words	Том
+Томы	1	0	a frequent word's form (offer_only)	атомы 0.9 / 94756.0	?o	offered	Тома
+Тоне	0	24	Tatoeba in lower case	-	?d	offered	Тоня
+Тоней	0	0	тоня (NOUN): no other form counted	-	sure	name	Тоня
+Тони	77	0	тонуть (VERB) 1709	-	-	listed by another rule	Тоня
+Тоню	0	0	тоня (NOUN): no other form counted	-	sure	name	Тоня
+Тоня	1	0	тоня (NOUN): no other form counted	-	sure	name	Тоня
+Тосе	0	0	-	томе 0.7 / 4.6	sure	name	Тося
+Тосей	0	0	-	томей 0.1 / 3.3	sure	name	Тося
+Тоси	1	0	-	тост 6.5 / 5.4	sure	name, a slip close	Тося
+Тосю	0	0	-	-	sure	name	Тося
+Тося	0	0	-	-	-	listed by another rule	Тося
+Тёма	0	0	-	-	-	listed by another rule	Тёма
+Тёме	0	0	-	-	sure	name	Тёма
+Тёмой	0	0	-	тёмной 0.7 / 4.8	sure	name	Тёма
+Тёму	0	0	-	-	sure	name	Тёма
+Тёмы	0	0	-	-	sure	name	Тёма
+Уильям	6	0	-	-	-	listed by another rule	Уильям
+Уильяма	2	0	-	-	-	listed by another rule	Уильям
+Уильяме	0	0	-	-	-	listed by another rule	Уильям
+Уильямом	0	0	-	-	-	listed by another rule	Уильям
+Уильяму	2	0	-	-	-	listed by another rule	Уильям
+Уле	0	0	a frequent word's form (offer_only)	пуле 1.8 / 1.1	sure	name, by hand, a slip close	Уля
+Улей	0	8	Tatoeba in lower case	-	?o	offered	Уля
+Ули	0	0	-	ушли 29.6 / 1.4	-	left out: a slip of "ушли" more often than meant	Уля
+Ульяна	1	0	-	-	sure	name	Ульяна
+Ульяне	0	0	-	-	sure	name	Ульяна
+Ульяной	0	0	-	-	sure	name	Ульяна
+Ульяну	0	0	-	-	sure	name	Ульяна
+Ульяны	0	0	-	-	sure	name	Ульяна
+Улю	0	0	-	пулю 6.2 / 1.1	-	left out: a slip of "пулю" more often than meant	Уля
+Уля	0	0	-	пуля 9.4 / 8.8	sure	name, a slip close	Уля
+Урал	0	0	-	украл 27.9 / 129.1	sure	name	Урал
+Урала	3	0	-	-	-	listed by another rule	Урал
+Урале	2	0	-	-	sure	name	Урал
+Уралом	1	0	-	-	sure	name	Урал
+Уралу	0	0	-	-	sure	name	Урал
+Ури	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Ури
+Уриэль	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Уриэль
+Феде	0	0	-	-	-	listed by another rule	Федя
+Федей	0	0	-	-	sure	name	Федя
+Феди	0	0	-	ферди 0.2 / 15.1	sure	name	Федя
+Федор	0	0	-	-	-	listed by another rule	Фёдор
+Федора	1	0	-	-	-	listed by another rule	Фёдор
+Федоре	0	0	-	-	sure	name	Фёдор
+Федором	0	0	-	-	sure	name	Фёдор
+Федору	0	0	-	-	sure	name	Фёдор
+Федю	0	0	-	фед 0.0 / 12.8	sure	name	Федя
+Федя	1	0	-	-	-	listed by another rule	Федя
+Феликс	2	0	-	-	-	listed by another rule	Феликс
+Феликса	2	0	-	-	-	listed by another rule	Феликс
+Феликсе	0	0	-	-	sure	name	Феликс
+Феликсом	1	0	-	-	-	listed by another rule	Феликс
+Феликсу	0	0	-	-	-	listed by another rule	Феликс
+Фердинанд	3	0	-	-	-	listed by another rule	Фердинанд
+Фердинанда	1	0	-	-	-	listed by another rule	Фердинанд
+Фердинанде	0	0	-	-	sure	name	Фердинанд
+Фердинандом	4	0	-	-	-	listed by another rule	Фердинанд
+Фердинанду	0	0	-	-	sure	name	Фердинанд
+Филипп	5	0	-	-	-	listed by another rule	Филипп
+Филиппа	2	0	-	-	-	listed by another rule	Филипп
+Филиппе	0	0	-	-	-	listed by another rule	Филипп
+Филиппом	2	0	-	-	-	listed by another rule	Филипп
+Филиппу	1	0	-	-	-	listed by another rule	Филипп
+Франц	5	0	-	-	-	listed by another rule	Франц
+Франца	2	0	-	-	-	listed by another rule	Франц
+Франце	0	0	-	-	sure	name	Франц
+Францем	1	0	-	-	sure	name	Франц
+Францишек	0	0	-	-	sure	name	Францишек
+Францишека	0	0	-	-	sure	name	Францишек
+Францишеке	0	0	-	-	sure	name	Францишек
+Францишеком	0	0	-	-	sure	name	Францишек
+Францишеку	0	0	-	-	sure	name	Францишек
+Францу	0	0	-	-	-	listed by another rule	Франц
+Фридрих	5	0	-	-	-	listed by another rule	Фридрих
+Фридриха	0	0	-	-	-	listed by another rule	Фридрих
+Фридрихе	0	0	-	-	sure	name	Фридрих
+Фридрихом	1	0	-	-	sure	name	Фридрих
+Фридриху	0	0	-	-	sure	name	Фридрих
+Фёдор	3	0	-	-	-	listed by another rule	Фёдор
+Фёдора	4	0	-	-	sure	name	Фёдор
+Фёдоре	0	0	-	-	sure	name	Фёдор
+Фёдором	0	0	-	-	sure	name	Фёдор
+Фёдору	0	0	-	-	sure	name	Фёдор
+Хаим	0	0	-	-	-	listed by another rule	Хаим
+Хаима	0	0	-	-	-	listed by another rule	Хаим
+Хаиме	0	0	-	-	sure	name	Хаим
+Хаимом	0	0	-	-	sure	name	Хаим
+Хаиму	0	0	-	-	sure	name	Хаим
+Хана	1	13	Tatoeba in lower case	-	?f	offered	Хана
+Хане	0	0	хан (NOUN) 4106	-	?d	offered	Хана
+Ханна	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Ханна
+Ханой	3	0	-	-	-	listed by another rule	Хана
+Хану	1	1	Tatoeba in lower case	-	?o	offered	Хана
+Ханы	0	0	хан (NOUN) 4106	-	?o	offered	Хана
+Хенрик	0	0	-	-	-	listed by another rule	Хенрик
+Хенрика	0	0	-	-	-	listed by another rule	Хенрик
+Хенрике	0	0	-	-	sure	name	Хенрик
+Хенриком	0	0	-	-	sure	name	Хенрик
+Хенрику	0	0	-	-	sure	name	Хенрик
+Христофор	22	0	-	-	-	listed by another rule	Христофор
+Христофора	10	0	-	-	-	listed by another rule	Христофор
+Христофоре	3	0	-	-	sure	name	Христофор
+Христофором	1	0	-	-	sure	name	Христофор
+Христофору	2	0	-	-	sure	name	Христофор
+Цви	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Цви
+Шалва	0	0	-	шалава 0.4 / 8.8	sure	name	Шалва
+Шалве	0	0	-	-	sure	name	Шалва
+Шалвой	0	0	-	шалавой 0.0 / 0.8	sure	name	Шалва
+Шалву	0	0	-	шалаву 0.0 / 1.1	sure	name	Шалва
+Шалвы	0	0	-	шалавы 0.1 / 1.4	sure	name	Шалва
+Шамиле	0	0	-	-	sure	name	Шамиль
+Шамилем	0	0	-	-	sure	name	Шамиль
+Шамиль	1	0	-	-	sure	name	Шамиль
+Шамилю	0	0	-	-	sure	name	Шамиль
+Шамиля	0	0	-	-	sure	name	Шамиль
+Шауле	0	0	-	-	sure	name	Шауль
+Шаулем	0	0	-	-	sure	name	Шауль
+Шауль	0	0	-	-	-	listed by another rule	Шауль
+Шаулю	0	0	-	-	sure	name	Шауль
+Шауля	0	0	-	-	sure	name	Шауль
+Шевченко	3	0	-	-	-	listed by another rule	Шевченко
+Шимон	0	0	-	-	-	listed by another rule	Шимон
+Шимона	0	0	-	лимона 0.1 / 45.2	sure	name	Шимон
+Шимоне	0	0	-	-	sure	name	Шимон
+Шимоном	0	0	-	лимоном 0.1 / 15.0	sure	name	Шимон
+Шимону	0	0	-	-	sure	name	Шимон
+Шира	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Шира
+Шломо	0	0	-	-	-	listed by another rule	Шломо
+Шмуэль	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Шмуэль
+Шота	0	0	-	-	-	listed by another rule	Шота
+Шоте	0	0	hand list GIVEN_OFFER	-	?d	offered	Шота
+Шотой	0	0	-	-	sure	name	Шота
+Шоту	0	0	hand list GIVEN_OFFER	шоу 3.5 / 14.8	?o	offered	Шота
+Шоты	0	0	-	-	-	listed by another rule	Шота
+Шура	1	0	-	-	-	listed by another rule	Шура
+Шуре	0	0	-	шкуре 0.7 / 8.7	sure	name	Шура
+Шурой	0	0	-	шкурой 0.2 / 6.3	sure	name	Шура
+Шуру	0	0	-	шкуру 2.5 / 8.7	sure	name	Шура
+Шуры	0	1	Tatoeba in lower case	шкуры 0.7 / 10.3	?o	offered	Шура
+Эдвард	6	0	-	-	-	listed by another rule	Эдвард
+Эдварда	3	0	-	-	-	listed by another rule	Эдвард
+Эдварде	0	0	-	-	-	listed by another rule	Эдвард
+Эдвардом	0	0	-	-	-	listed by another rule	Эдвард
+Эдварду	0	0	-	-	-	listed by another rule	Эдвард
+Эдгар	4	0	-	-	-	listed by another rule	Эдгар
+Эдгара	2	0	-	-	-	listed by another rule	Эдгар
+Эдгаре	0	0	-	-	sure	name	Эдгар
+Эдгаром	0	0	-	-	-	listed by another rule	Эдгар
+Эдгару	1	0	-	-	-	listed by another rule	Эдгар
+Эдна	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Эдна
+Эдуард	4	0	-	-	-	listed by another rule	Эдуард
+Эдуарда	1	0	-	-	-	listed by another rule	Эдуард
+Эдуарде	0	0	-	-	sure	name	Эдуард
+Эдуардом	1	0	-	-	-	listed by another rule	Эдуард
+Эдуарду	0	0	-	-	-	listed by another rule	Эдуард
+Эзра	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Эзра
+Элеанор	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Элеанор
+Элена	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Элена
+Элеонора	0	0	-	-	-	listed by another rule	Элеонора
+Элеоноре	0	0	-	-	sure	name	Элеонора
+Элеонорой	0	0	-	-	-	listed by another rule	Элеонора
+Элеонору	0	0	-	-	sure	name	Элеонора
+Элеоноры	0	0	-	-	-	listed by another rule	Элеонора
+Эли	1	0	эль (NOUN) 2015	-	?m	offered	Эли
+Элизабет	8	0	-	-	-	listed by another rule	Элизабет
+Элина	0	0	-	-	-	listed by another rule	Элина
+Элине	0	0	-	-	-	listed by another rule	Элина
+Элиной	0	0	-	элитной 0.2 / 10.2	sure	name	Элина
+Элину	0	0	-	-	sure	name	Элина
+Элины	0	0	-	-	-	listed by another rule	Элина
+Элияху	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Элияху
+Элла	0	0	-	-	-	listed by another rule	Элла
+Элле	0	0	-	-	-	listed by another rule	Элла
+Эллой	0	0	-	-	-	listed by another rule	Элла
+Эллу	0	0	-	-	-	listed by another rule	Элла
+Эллы	0	0	-	-	-	listed by another rule	Элла
+Эльвира	0	0	-	-	-	listed by another rule	Эльвира
+Эльвире	0	0	-	-	sure	name	Эльвира
+Эльвирой	0	0	-	-	sure	name	Эльвира
+Эльвиру	0	0	-	-	sure	name	Эльвира
+Эльвиры	0	0	-	-	sure	name	Эльвира
+Эльдар	0	1	Tatoeba in lower case	-	?m	offered	Эльдар
+Эльдара	0	0	-	-	sure	name	Эльдар
+Эльдаре	0	0	-	-	sure	name	Эльдар
+Эльдаром	0	0	-	-	sure	name	Эльдар
+Эльдару	0	0	-	-	sure	name	Эльдар
+Эмиле	0	0	-	-	sure	name	Эмиль
+Эмилем	1	0	-	-	-	listed by another rule	Эмиль
+Эмилией	2	0	-	-	sure	name	Эмилия
+Эмилии	16	0	-	-	-	listed by another rule	Эмилия
+Эмилию	5	0	-	-	-	listed by another rule	Эмилия
+Эмилия	12	0	-	-	-	listed by another rule	Эмилия
+Эмиль	0	0	-	-	-	listed by another rule	Эмиль
+Эмилю	0	0	-	-	-	listed by another rule	Эмиль
+Эмиля	1	0	-	-	-	listed by another rule	Эмиль
+Эмма	4	0	-	-	-	listed by another rule	Эмма
+Эммануэль	0	0	-	-	-	listed by another rule	Эммануэль
+Эмме	0	0	-	-	-	listed by another rule	Эмма
+Эммой	1	0	-	-	-	listed by another rule	Эмма
+Эмму	0	0	-	-	-	listed by another rule	Эмма
+Эммы	2	0	-	-	-	listed by another rule	Эмма
+Эран	0	0	-	экран 2.5 / 8.8	sure	name	Эран
+Эрана	0	0	-	экрана 0.7 / 2.5	sure	name	Эран
+Эране	0	0	-	экране 2.1 / 0.5	-	left out: a slip of "экране" more often than meant	Эран
+Эраном	0	0	-	экраном 0.3 / 0.8	sure	name	Эран
+Эрану	0	0	-	экрану 0.1 / 0.6	sure	name	Эран
+Эрик	1	0	-	-	-	listed by another rule	Эрик
+Эрика	4	0	эрика (NOUN) 351	-	sure	name	Эрик
+Эрике	0	0	эрика (NOUN) 351	-	?o	offered	Эрик
+Эриком	1	0	-	-	-	listed by another rule	Эрик
+Эрику	0	0	эрика (NOUN) 351	-	?d	offered	Эрик
+Эрих	1	0	a frequent word's form (offer_only)	-	?m	offered	Эрих
+Эриха	1	0	-	-	-	listed by another rule	Эрих
+Эрихе	0	0	-	-	sure	name	Эрих
+Эрихом	0	0	-	-	sure	name	Эрих
+Эриху	1	0	-	эрху 0.0 / 5.9	sure	name	Эрих
+Эрнест	2	0	-	-	-	listed by another rule	Эрнест
+Эрнеста	0	0	-	-	-	listed by another rule	Эрнест
+Эрнесте	0	0	-	-	sure	name	Эрнест
+Эрнестом	0	0	-	-	-	listed by another rule	Эрнест
+Эрнесту	0	0	-	-	sure	name	Эрнест
+Эрнст	1	0	-	-	-	listed by another rule	Эрнст
+Эрнста	0	0	-	-	-	listed by another rule	Эрнст
+Эрнсте	0	0	-	-	sure	name	Эрнст
+Эрнстом	0	0	-	-	sure	name	Эрнст
+Эрнсту	0	0	-	-	sure	name	Эрнст
+Эстер	4	0	-	-	-	listed by another rule	Эстер
+Эсфири	0	0	-	-	sure	name	Эсфирь
+Эсфирь	0	0	-	-	-	listed by another rule	Эсфирь
+Эсфирью	0	0	-	-	sure	name	Эсфирь
+Эфраим	0	0	-	-	-	listed by another rule	Эфраим
+Эфраима	0	0	-	-	-	listed by another rule	Эфраим
+Эфраиме	0	0	-	-	sure	name	Эфраим
+Эфраимом	0	0	-	-	sure	name	Эфраим
+Эфраиму	0	0	-	-	sure	name	Эфраим
+Юваль	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Юваль
+Юзеф	0	0	-	-	-	listed by another rule	Юзеф
+Юзефа	0	0	-	-	sure	name	Юзеф
+Юзефе	0	0	-	-	sure	name	Юзеф
+Юзефом	0	0	-	-	sure	name	Юзеф
+Юзефу	0	0	-	-	sure	name	Юзеф
+Юле	1	0	юла (NOUN) 227	-	-	listed by another rule	Юля
+Юлей	0	0	-	люлей 0.1 / 4.1	sure	name	Юля
+Юли	1	3	Tatoeba in lower case	-	?o	offered	Юля
+Юлиан	1	0	-	-	-	listed by another rule	Юлиан
+Юлиана	0	0	-	-	-	listed by another rule	Юлиан
+Юлиане	0	0	-	-	sure	name	Юлиан
+Юлианом	0	0	-	-	sure	name	Юлиан
+Юлиану	0	0	-	-	sure	name	Юлиан
+Юлией	2	0	-	-	sure	name	Юлия
+Юлием	1	0	-	-	sure	name	Юлий
+Юлии	10	0	-	-	-	listed by another rule	Юлия
+Юлий	16	0	-	-	-	listed by another rule	Юлий
+Юлию	9	0	-	-	-	listed by another rule	Юлия
+Юлия	62	0	-	-	-	listed by another rule	Юлия
+Юлю	0	0	юлить (VERB) 60	-	-	listed by another rule	Юля
+Юля	0	0	-	для 168.5 / 43.9	-	left out: a slip of "для" more often than meant	Юля
+Юозас	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Юозас
+Юра	2	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
+Юре	0	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
+Юри	1	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Юри
+Юрием	0	0	-	-	-	listed by another rule	Юрий
+Юрии	0	0	-	юри 0.1 / 31.0	sure	name	Юрий
+Юрий	11	0	-	-	-	listed by another rule	Юрий
+Юрис	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Юрис
+Юрию	3	0	-	-	-	listed by another rule	Юрий
+Юрия	3	0	-	-	-	listed by another rule	Юрий
+Юрой	0	0	юра (NOUN): no other form counted	юной 0.3 / 13.1	sure	name	Юра
+Юру	0	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
+Юры	1	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
+Юхан	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Юхан
+Яаков	0	0	-	-	-	not taken: OpenCorpora has no reading of it	Яаков
+Яан	0	0	-	чан 8.4 / 8.8	sure	name, a slip close	Яан
+Яана	0	0	-	чана 0.9 / 2.5	sure	name	Яан
+Яане	0	0	-	чане 0.1 / 0.5	sure	name	Яан
+Яаном	0	0	-	чаном 0.1 / 0.8	sure	name	Яан
+Яану	0	0	-	чану 0.1 / 0.6	sure	name	Яан
+Яир	0	0	-	-	sure	name	Яир
+Яира	0	0	-	вира 0.0 / 18.2	sure	name	Яир
+Яире	0	0	-	вире 0.0 / 3.7	sure	name	Яир
+Яиром	0	0	-	-	sure	name	Яир
+Яиру	0	0	-	виру 0.0 / 4.7	sure	name	Яир
+Яков	3	0	як (NOUN) 369	-	sure	name	Яков
+Якова	5	0	-	-	-	listed by another rule	Яков
+Якове	0	0	-	-	sure	name	Яков
+Яковом	0	0	-	-	sure	name	Яков
+Якову	0	0	-	-	-	listed by another rule	Яков
+Яна	2	0	-	-	sure	name	Яна
+Яне	0	0	-	вне 4.8 / 67.2	sure	name	Яна
+Янис	2	0	-	-	-	listed by another rule	Янис
+Яниса	0	0	-	-	sure	name	Янис
+Янисе	0	0	-	-	sure	name	Янис
+Янисом	0	0	-	-	sure	name	Янис
+Янису	0	0	-	-	sure	name	Янис
+Яной	0	0	-	ясной 0.4 / 48.7	sure	name	Яна
+Яну	0	0	-	тяну 0.4 / 67.4	sure	name	Яна
+Яны	0	0	-	-	sure	name	Яна
+Ярон	0	0	-	-	-	listed by another rule	Ярон
+Ярона	0	0	-	-	sure	name	Ярон
+Яроне	0	0	-	-	sure	name	Ярон
+Яроном	0	0	-	-	sure	name	Ярон
+Ярону	0	0	-	-	sure	name	Ярон
+Ярослав	0	0	-	-	-	listed by another rule	Ярослав
+Ярослава	3	0	-	-	sure	name	Ярослав
+Ярославе	0	0	-	-	sure	name	Ярослав
+Ярославом	0	0	-	-	sure	name	Ярослав
+Ярославу	0	0	-	-	sure	name	Ярослав
+Ясе	0	0	яс (NOUN) 122	все 265.1 / 1.1	-	left out: a slip of "все" more often than meant	Яся
+Ясей	0	0	-	всей 6.2 / 0.8	-	left out: a slip of "всей" more often than meant	Яся
+Яси	0	0	-	ясли 0.4 / 1.4	sure	name	Яся
+Ясю	0	0	-	всю 17.1 / 1.1	-	left out: a slip of "всю" more often than meant	Яся
+Яся	0	0	-	вся 8.2 / 8.8	sure	name, a slip close	Яся
+Яша	3	0	-	-	-	listed by another rule	Яша
+Яше	0	0	-	-	sure	name	Яша
+Яшей	0	0	-	вшей 0.1 / 3.0	sure	name	Яша
+Яши	0	0	-	яшм 0.4 / 4.9	sure	name	Яша
+Яшу	0	0	-	-	sure	name	Яша

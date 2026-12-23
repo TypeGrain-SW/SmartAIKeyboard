@@ -1,5 +1,6 @@
 # Names put in by themselves that are words of dict/en.txt and spellings of the Wikidata
-# snapshot, and their proof (#678). Written by tools/make_proper_nouns.py; read by ProperNounsTest.
+# snapshot, or forms of first names that are words of it or ordinary words too, and their proof
+# (#678, #725). Written by tools/make_proper_nouns.py; read by ProperNounsTest and FirstNamesTest.
 Abbott	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 Adidas	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Aeroflot	en_US: only with a capital, counts: 2 with a capital, 0 in lower case

@@ -148,10 +148,36 @@ and SNAPSHOT.txt); it is read as data only.
     (see above) is offered (" ?") when Wikidata has its lemma as a family name (Q101352): the sentences
     cannot tell it from an ordinary word, so it is never put in by itself. The lemmas checked are written
     to OUT_DIR/surname_candidates_ru.txt, which fetch.py copies into the snapshot and sends to Wikidata.
+  - Russian first names (given_names_ru.tsv, #725): the given names of the people of Russia, the Soviet
+    Union, the Russian Empire, Ukraine, Belarus, Kazakhstan and Israel, with their Russian label in
+    Russian letters (RUSSIAN_NAME), that at least GIVEN_MIN_PEOPLE of those people have ("Дмитрий",
+    "Юлия"), but not another language's spelling of a Russian name (the hand list GIVEN_DENY: "Алег",
+    "Вольга"); and the short and affectionate forms of the hand list HAND_NAMES, which Wikidata has no
+    item for ("Дима", "Юля"). Each in every singular case form of its OpenCorpora first-name reading
+    (name_forms: not a guess, the vocative "Юль" nor a form that is no standard Russian, "Ольгя"), also
+    with "е" for "ё" ("Лёша", "Леша"); a short form of the hand list OpenCorpora lacks declines by the usual
+    endings (regular_name_forms: "Ляля"), and the hand list HAND_FORMS gives the forms of a few by hand
+    ("Дмитро"). A form is a name, put in by itself, and added to the dictionary when it lacks it. A form
+    that is an ordinary word too (ordinary_reading: the hand list GIVEN_OFFER, "соня"; Tatoeba writes it
+    in lower case; a rule above only offers it; or OpenCorpora reads it as a word other than a gerund,
+    "паши" of "пахать") is decided by its use: a name when Tatoeba writes it with a capital inside
+    sentences at least NAME_MIN_USE times and in NAME_SHARE of the times; otherwise, also when the
+    sentences have too little of it, only offered (" ?", with the mark of AMBIGUOUS_NAMES), and never
+    listed when it is one of the OFFER_MIN_RANK most frequent words ("любой" of "Люба"). The hand list
+    GIVEN_SURE overrules the readings, with its reason ("лене": "лён" is hardly written). A form the
+    dictionary lacks is left out when a slip of a frequent word types it at least SLIP_CLEAR (twice) as
+    often as people mean it (slip_sources, see SLIP_KINDS: "юля" of "для"): known, it would keep the
+    keyboard from fixing that slip. Every form is written to OUT_DIR/first_names_ru.txt with its numbers
+    and what became of it, and the names that are ordinary words too, and the forms that are words of
+    the dictionary, have their proof in OUT_DIR/proofs_ru.txt.
+    A form another rule listed keeps its entry. The hand list SURE_NAMES lists places and well-known
+    people's surnames that are names in every case form ("Урал", "Лукашенко"), checked against slips as
+    the first names are. #731 takes the other places.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 """
 import bz2
+import math
 import os
 import re
 import sys
@@ -244,6 +270,8 @@ OFFER_ONLY = {
 # counts. The dictionary has "зоя" only as the name; Tatoeba writes "Зою" once and the others never (#464).
 EXTRA_NAMES = {
     'ru': {'Зоя', 'Зои', 'Зое'},
+    # Common first names the other rules miss (#725).
+    'en': {'Liam', 'Ava', 'Jen', 'Donna'},
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
 # "сила в один ньютон"), so only offered, whatever the counts (Tatoeba writes about Newton and Tesla,
@@ -343,6 +371,7 @@ AMBIGUOUS_NAMES = {
         'sue', 'gene', 'guy', 'rich', 'art', 'chase', 'hunter', 'lance', 'wade', 'rusty', 'sandy', 'ginger',
         'mike', 'nick', 'rocky', 'buck', 'sonny', 'teddy', 'kitty', 'sally', 'willy', 'jimmy', 'mickey',
         'randy', 'destiny', 'harmony', 'melody', 'charity', 'grant', 'miles', 'jade', 'angel', 'jay',
+        'billy', 'bobby', 'molly',  # a billy goat, a policeman, a fish (#725)
     },
 }
 # Well-known brands and apps as they are written; " ?" when also an ordinary word.
@@ -360,9 +389,12 @@ BRANDS = {
         'Филипс ?', 'Ситроен ?', 'Шкода ?',
         # Written in lower case too: "в дикси", "аякс" (a cleaner), "путинка" (a vodka); "волт" beside "вольт".
         'Дикси ?', 'Аякс ?', 'Путинка ?', 'Волт ?',
-        # Spellings checked in use, of a pair Wikidata gives (#678 review): Цессна, not "Сессна"; Фудзицу,
-        # the maker's own, not "Фуджитсу".
-        'Цессна', 'Фудзицу',
+        # Spellings checked in use, of a pair Wikidata gives (#678 review): Фудзицу, the maker's own, not
+        # "Фуджитсу". Цессна and Сессна are both in use: both known, neither changed (#725).
+        'Цессна', 'Сессна', 'Фудзицу', 'Старлинк',
+        # One slip from a word people type, so Wikidata alone does not add them (one_slip); checked by
+        # hand: names people type every day, only offered (#725).
+        'Рутуб ?', 'Аркиа ?', 'Тредс ?', 'Швеппс ?', 'Катерпиллар ?',
     ],
     'en': [
         'iPhone', 'iPad', 'iPod', 'iOS', 'iTunes', 'iCloud', 'YouTube', 'WhatsApp', 'Facebook', 'Instagram',
@@ -375,6 +407,10 @@ BRANDS = {
         # Ordinary words or verbs as well: "the intel", "an adobe house", "an android", "uber cool",
         # "skype me", "photoshop it".
         'Intel ?', 'Adobe ?', 'Android ?', 'Uber ?', 'Skype ?', 'Photoshop ?',
+        'Starlink',
+        # One slip from a word people type, so Wikidata alone does not add them (one_slip); checked by
+        # hand: names people type every day, only offered (#725).
+        'Wolt ?', 'DeepL ?', 'Bluesky ?', 'Wildberries ?', 'Oneworld ?',
     ],
 }
 # The words after which a name of AMBIGUOUS_NAMES is the person (see the docstring): class -> words.
@@ -405,7 +441,10 @@ CUES = {
 }
 
 # Wikidata (#678): see the docstring.
-WIKIDATA_MARKER = '#generated brand names (Wikidata, CC0, and the hand list), added by tools/make_proper_nouns.py (#678), not counted in the corpus'
+WIKIDATA_MARKER = ('#generated brand names, first names and places (Wikidata, CC0; OpenCorpora; the hand lists), '
+                   'added by tools/make_proper_nouns.py (#678, #725), not counted in the corpus')
+# What every marker line of this script starts with, this one and those of older runs: what follows is made anew.
+MARKER_START = '#generated brand names'
 # The count a word added to the dictionary is given: the keyboard scores it as the dictionary's rarest word.
 WIKIDATA_COUNT = 1
 BRAND_LETTERS = {'en': re.compile(r'^[A-Za-z]+$'), 'ru': re.compile(r'^[А-Яа-яЁё]+$')}
@@ -454,6 +493,122 @@ WIKIDATA_DENY = {
 SLIP_RANK = 10000
 # The keyboard's letter rows: a brand one near key from a frequent word is a typo of it (one_slip).
 KEY_ROWS = {'en': ('qwertyuiop', 'asdfghjkl', 'zxcvbnm'), 'ru': ('йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю')}
+
+# First names and the hand list of sure names (#725): see the docstring.
+# The people of the snapshot's countries (given_names_ru.tsv) a first name needs.
+GIVEN_MIN_PEOPLE = 30
+# Short and affectionate forms people call each other by, which Wikidata has no item for, and common
+# names it counts too few people for (the last line): the nominative, checked by hand.
+HAND_NAMES = {
+    'ru': [
+        'Аля', 'Аня', 'Ася', 'Аркаша', 'Андрюша', 'Боря', 'Валя', 'Варя', 'Ваня', 'Вася', 'Вика', 'Витя',
+        'Вова', 'Галя', 'Гена', 'Гоша', 'Гриша', 'Даша', 'Дима', 'Дуня', 'Дуся', 'Женя', 'Жора', 'Зина',
+        'Илюша', 'Ира', 'Катя', 'Кира', 'Коля', 'Костя', 'Ксюша', 'Лена', 'Лёва', 'Лёля', 'Лёня', 'Лёша',
+        'Лида', 'Лиза', 'Лиля', 'Люба', 'Люда', 'Макс', 'Маша', 'Миша', 'Мотя', 'Надя', 'Настя', 'Наташа',
+        'Нюра', 'Оля', 'Паша', 'Петя', 'Поля', 'Рая', 'Рита', 'Рома', 'Саня', 'Саша', 'Света', 'Серёжа',
+        'Сеня', 'Сима', 'Слава', 'Соня', 'Стас', 'Стёпа', 'Таня', 'Тёма', 'Толя', 'Тома', 'Тоня', 'Тося',
+        'Уля', 'Федя', 'Шура', 'Юля', 'Юра', 'Яша', 'Яся', 'Ляля',
+        'Ульяна', 'Милана', 'Оксана', 'Василиса', 'Зоя',
+        'Олена',  # the Ukrainian "Елена", which people write in Russian too (#725 review)
+    ],
+}
+# Names of the hand list whose forms OpenCorpora has wrong or lacks, with their singular forms by hand:
+# nominative, genitive (= accusative), dative, instrumental, prepositional.
+HAND_FORMS = {
+    'ru': {
+        'Дмитро': ('Дмитро', 'Дмитра', 'Дмитру', 'Дмитром', 'Дмитре'),  # declines in Russian, not "Fixd"
+    },
+}
+# Only names in Russian letters (#725 review): not "Јелена", with the Serbian "ј"; fetch.py keeps the
+# same ones.
+RUSSIAN_NAME = re.compile(r'^[А-ЯЁ][а-яё]+$')
+# OpenCorpora's forms that are no standard Russian, as tools/dict_paradigms skips them (SKIP_FORM there):
+# "Ольгя" (Dist), "Димою" (V-oy).
+NONSTANDARD_FORM = {'Erro', 'Dist', 'Arch', 'Infr', 'V-be', 'V-en', 'V-ie', 'V-bi', 'V-ey', 'V-oy', 'V-ej', 'V-sh',
+                    'Fimp', 'Prdx', 'Vpre', 'Coll'}
+# Given names of the snapshot that are another language's spelling of a Russian name, which OpenCorpora
+# would decline as Russian ("Алег" for "Олег", "Вольга" for "Ольга"): left out, checked by hand (#725
+# review). The ones people write in Russian too are in HAND_NAMES or HAND_FORMS instead ("Олена", "Дмитро").
+GIVEN_DENY = {
+    'ru': {
+        # Belarusian
+        'Алег', 'Вольга', 'Галына', 'Ирына', 'Алесь', 'Васил',
+        # Ukrainian
+        'Микола', 'Василь', 'Евген', 'Олександра', 'Кирило', 'Данило', 'Петро', 'Дмитро', 'Олена',
+        # Georgian, Romanian and Moldovan
+        'Николоз', 'Григол', 'Владимер', 'Иване', 'Александре', 'Александру', 'Петре', 'Георге',
+        # Latvian, Lithuanian and Estonian
+        'Александрс', 'Александрас', 'Андрейс', 'Андрис', 'Юрис', 'Петерис', 'Юри',
+        # other spellings: of "Елена", "Анатолий", "Валерий", "Антон" ("Анатоли" and the like do not decline)
+        'Элена', 'Анатоли', 'Валери', 'Антони',
+    },
+}
+# How the use decides a form of a first name that OpenCorpora reads as an ordinary word too, whose lemma
+# has another form among the dictionary's counted words (#725 review): it is a name, put in by itself,
+# when Tatoeba writes it with a capital inside sentences at least NAME_MIN_USE times, and in at least
+# NAME_SHARE of the times it writes it there; otherwise only offered ("?"), also when the sentences have
+# too little of it to say. A reading with no other form counted is no word in use ("Иры" of "ир").
+NAME_MIN_USE = 3
+NAME_SHARE = 0.9
+# Forms of first names checked by hand that are ordinary words all the same: only offered.
+GIVEN_OFFER = {
+    'ru': {
+        'соня', 'сони', 'соне', 'соню', 'соней',  # a sleepyhead, a dormouse
+        'лева', 'леве', 'леву',                   # "лева" (on the left) beside "Лёва"
+        'тема', 'темы', 'теме', 'тему', 'темой',  # a topic, beside "Тёма"
+        'сани', 'саней',                          # a sledge
+        'ады',                                    # hells, beside "Ада"
+        'шоте', 'шоту',                           # a shot (of a drink), beside "Шота"
+        'макс',                                   # "at most" in chats ("макс 5 минут"), beside "Макс"
+    },
+}
+# The slip measure (#725 review): a form of a name the dictionary lacks is left out when a slip of a
+# frequent word types it at least SLIP_CLEAR times as often as people mean it, by the error model of
+# the evals (app/src/test/.../engine/Typos.kt): of the slips, these shares are a near key, a letter left
+# out, a near key put in after a letter, two letters swapped and a letter doubled; a near key is the
+# more likely the nearer it is (exp(-d^2 / NEAR_SPREAD), up to NEAR_LIMIT key widths, on KEY_ROWS laid
+# out as engine/KeyGeometry.kt does). A letter slips SLIP_PER_LETTER of the times: about the NORMAL
+# typist of sim/Typist.kt. Both sides are the dictionary's counts: the frequent word's, and the name's
+# forms that are no ordinary word, spread over the cases by their shares among all such forms; a name
+# with none counted has its Tatoeba capitals (plus SLIP_PRIOR) at the list's scale. A form kept with
+# slips of at least SLIP_NAMED times its use is in the table too.
+SLIP_KINDS = (('near', 45), ('omit', 15), ('insert', 12), ('swap', 10), ('double', 6))
+SLIP_PER_LETTER = 0.01
+SLIP_CLEAR = 2.0
+SLIP_NAMED = 0.5
+SLIP_PRIOR = 0.5
+NEAR_LIMIT = 1.7
+NEAR_SPREAD = 0.8
+ROW_HEIGHT = 1.35
+EDGE_KEYS = 1.5
+# Forms of first names checked by hand that the rules above take for ordinary words wrongly: names, with
+# the reason, which their proof gives. The ordinary readings of the second group are hardly ever written,
+# the names every day (#725 review); not "рома", "рому" ("стакан рома"), nor "коле", "пашу", "жене".
+GIVEN_SURE = {
+    'ru': {
+        'аля': 'the sentences\' one "аля" is "а-ля" written without its hyphen',
+        'васе': '"вас" + "е" to the ending rule, but no form of "вас"',
+        'уле': 'no ordinary word ("улей", a beehive, is "улье")',
+        'кате': '"кат" (an executioner) is hardly written',
+        'тане': '"тан" (a Scottish lord) is hardly written',
+        'лене': '"лён" is hardly written in this form',
+        'лену': '"лён" is hardly written in this form',
+        'наде': '"над" + "е" to the ending rule, but no form of "над"',
+        'толя': '"толь" (roofing felt) is hardly written',
+        'толю': '"толь" (roofing felt) is hardly written',
+    },
+}
+# Places and well-known people's surnames checked by hand that must be known with their capital, in
+# every case form, by their OpenCorpora tag (#725): a real name is never changed into another word
+# ("урал", not "врал"). The one-slip rule is for brands only.
+SURE_NAMES = {
+    'ru': {
+        'Geox': ['Урал'],
+        # Surnames in -енко and others that do not decline, of people in the news.
+        'Surn': ['Лукашенко', 'Тимошенко', 'Порошенко', 'Шевченко', 'Кравченко', 'Коваленко', 'Бондаренко',
+                 'Ткаченко', 'Литвиненко', 'Кличко'],
+    },
+}
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -897,12 +1052,321 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling, pairs
     return listed, added
 
 
+def name_forms(morph, lemma, tag):
+    """
+    The singular case forms of [lemma]'s OpenCorpora reading tagged [tag] ("Name", "Geox") whose lemma it
+    is ("Арина", not a form of "Арин"), with the grammemes of each: none for no such reading, or only a
+    guess ("Вольга": not a word of the dictionary). Not the vocative ("Юль") nor a form that is no
+    standard Russian (NONSTANDARD_FORM: "Ольгя", "Димою").
+    """
+    parse = next((p for p in morph.parse(lemma.lower())
+                  if p.is_known and tag in p.tag.grammemes and p.normal_form == lemma.lower()), None)
+    if parse is None:
+        return []
+    out = []
+    for form in parse.lexeme:
+        grammemes = form.tag.grammemes
+        if 'plur' in grammemes or 'voct' in grammemes or NONSTANDARD_FORM & grammemes:
+            continue
+        out.append((form.word, grammemes))
+        if 'ё' in form.word:
+            out.append((form.word.replace('ё', 'е'), grammemes))  # people often type "е" for "ё"
+    return out
+
+
+def regular_name_forms(lemma):
+    """
+    The singular case forms of a first name in -а or -я that OpenCorpora lacks ("Аля", "Ляля"), by the
+    usual endings, with the grammemes name_forms gives: [] for any other name.
+    """
+    word = lemma.lower()
+    if len(word) < 3 or word[-1] not in 'ая':
+        return []
+    stem, soft = word[:-1], word[-1] == 'я'
+    hush, velar = stem[-1] in 'жшчщ', stem[-1] in 'гкх'
+    endings = [('nomn', word[-1]), ('gent', 'и' if soft or hush or velar else 'ы'), ('datv', 'е'),
+               ('accs', 'ю' if soft else 'у'), ('ablt', 'ей' if soft or hush else 'ой'), ('loct', 'е')]
+    return [(stem + ending, frozenset({case, 'femn', 'Name'})) for case, ending in endings]
+
+
+HAND_CASES = ('nomn', 'gent', 'datv', 'ablt', 'loct')
+CASES = {'nomn', 'gent', 'datv', 'accs', 'ablt', 'loct'}
+
+
+def hand_forms(lang, lemma):
+    """The forms of [lemma] of HAND_FORMS, with the grammemes name_forms gives ("Дмитра" is also the accusative)."""
+    words = HAND_FORMS.get(lang, {}).get(lemma)
+    if not words:
+        return []
+    out = [(w.lower(), frozenset({case, 'masc', 'Name'})) for w, case in zip(words, HAND_CASES)]
+    return out + [(words[1].lower(), frozenset({'accs', 'masc', 'Name'}))]
+
+
+def ordinary_reading(lang, key, rank, capital, lower, morph, name_words, counts):
+    """
+    What makes [key], a form of a first name whose forms are [name_words], an ordinary word too (see the
+    docstring), as (kind, text): ("offer", ...) for the hand list GIVEN_OFFER, Tatoeba's lower case or a
+    rule above that only offers it; ("reading", ...) for OpenCorpora's readings of it as a word, not a
+    gerund ("юля" of "юлить" is none), whose lemma has another form among the counted words [counts]
+    ("паши" of "пахать"); ("unused", ...) when none has ("иры" of "ир"); ("", "") for nothing.
+    """
+    if key in GIVEN_OFFER.get(lang, ()):
+        return 'offer', 'hand list GIVEN_OFFER'
+    caps, low = capital[key], lower[key]
+    if low > LEXICON_LOWER_SHARE * (caps + low):
+        return 'offer', 'Tatoeba in lower case'
+    if offer_only(lang, key, rank, capital, lower):
+        return 'offer', 'a frequent word\'s form (offer_only)'
+    used, unused = {}, set()
+    for p in morph.parse(key):
+        if not p.is_known or NAME_TAGS & set(p.tag.grammemes) or p.tag.POS == 'GRND':
+            continue
+        reading = '%s (%s)' % (p.normal_form, p.tag.POS)
+        other = sum(counts.get(w, 0) for w in {f.word for f in p.lexeme} | {f.word.replace('ё', 'е') for f in p.lexeme}
+                    if w not in name_words)
+        if other:
+            used[reading] = max(other, used.get(reading, 0))
+        else:
+            unused.add(reading)
+    if used:
+        return 'reading', ', '.join('%s %d' % (r, n) for r, n in sorted(used.items()))
+    if unused:
+        return 'unused', ', '.join(sorted(unused)) + ': no other form counted'
+    return '', ''
+
+
+def key_positions(lang):
+    """{letter: (x, y)} of the key centres of the language's KEY_ROWS in key widths, as engine/KeyGeometry.kt
+    lays them out (the last row between Shift and Delete, EDGE_KEYS wide each)."""
+    rows = KEY_ROWS.get(lang, ())
+    widest = max((len(r) for r in rows), default=0)
+    out = {}
+    for r, row in enumerate(rows):
+        last = r == len(rows) - 1 and len(rows) > 1
+        left, width = (EDGE_KEYS, (widest - 2 * EDGE_KEYS) / len(row)) if last else (0.0, widest / len(row))
+        for i, ch in enumerate(row):
+            out[ch] = (left + (i + 0.5) * width, r * ROW_HEIGHT)
+    return out
+
+
+def near_shares(lang):
+    """{letter: {near letter: the share of the letter's near-key slips that hit it}}, as Typos.kt picks them."""
+    pos, out = key_positions(lang), {}
+    for a, (ax, ay) in pos.items():
+        weights = {}
+        for b, (bx, by) in pos.items():
+            d = math.hypot(ax - bx, ay - by)
+            if b != a and d <= NEAR_LIMIT:
+                weights[b] = math.exp(-d * d / NEAR_SPREAD)
+        total = sum(weights.values())
+        out[a] = {b: w / total for b, w in weights.items()} if total else {}
+    return out
+
+
+def slip_sources(form, common, near, letters):
+    """
+    {word of [common]: how many times a slip types [form] for it}: [common] is {word: Tatoeba's lower-case
+    count}; one error of the eval's model (SLIP_KINDS), each letter slipping SLIP_PER_LETTER of the times.
+    """
+    total = sum(w for _, w in SLIP_KINDS)
+    share = {kind: w / total for kind, w in SLIP_KINDS}
+    out = Counter()
+
+    def add(word, p):
+        if word != form and word in common and p > 0:
+            out[word] += common[word] * SLIP_PER_LETTER * p
+
+    for i, ch in enumerate(form):
+        for c in letters:  # a near key: the word had c where the form has ch
+            if c != ch:
+                add(form[:i] + c + form[i + 1:], share['near'] * near.get(c, {}).get(ch, 0))
+        if i and near.get(form[i - 1], {}).get(ch):  # a near key of the letter before, put in after it
+            add(form[:i] + form[i + 1:], share['insert'] * near[form[i - 1]][ch])
+        if i and form[i - 1] == ch:  # a letter doubled
+            add(form[:i] + form[i + 1:], share['double'])
+        if i + 1 < len(form) and form[i + 1] != ch:  # two letters swapped
+            add(form[:i] + form[i + 1] + ch + form[i + 2:], share['swap'])
+    for i in range(len(form) + 1):
+        for c in letters:
+            # A letter left out, at each place it may have stood: a doubled letter at either of its two
+            # places ("ала" of "алла" twice), as the eval's model leaves out any letter of the word.
+            add(form[:i] + c + form[i:], share['omit'])
+    return out
+
+
+def case_shares(anchors, counts):
+    """{case: its share of the counts of [anchors]}: {word: its cases} of the forms of first names that are
+    no ordinary word; a word of several cases ("Маше") shares its count among them."""
+    totals = Counter()
+    for word, cases in anchors.items():
+        for case in cases:
+            totals[case] += counts.get(word, 0) / len(cases)
+    whole = sum(totals.values())
+    return {case: n / whole for case, n in totals.items()} if whole else {}
+
+
+def counted_words(dictionary):
+    """{word: count} of [dictionary]'s counted words: before the first "#generated" block (forms, names)."""
+    counts = {}
+    with open(dictionary, encoding='utf-8') as f:
+        for line in f:
+            if line.startswith('#generated'):
+                break
+            parts = line.rstrip('\n').split('\t')
+            if len(parts) == 2 and parts[1].isdigit():
+                counts.setdefault(parts[0], int(parts[1]))
+    return counts
+
+
+def spoken_vocatives(morph, lemma, lower):
+    """
+    The vocatives of [lemma]'s OpenCorpora first-name reading people use in speech ("Дим" of "Дима",
+    "Толь" of "Толя") that Tatoeba never writes in lower case: no ordinary word in use ("ром" of "Рома" is).
+    """
+    parse = next((p for p in morph.parse(lemma.lower())
+                  if p.is_known and 'Name' in p.tag.grammemes and p.normal_form == lemma.lower()), None)
+    words = {w for f in parse.lexeme if 'voct' in f.tag.grammemes for w in (f.word, f.word.replace('ё', 'е'))} if parse else set()
+    return {w for w in words if not lower[w]}
+
+
+def given_lemmas(lang, folder):
+    """The (lemma, tag) of the first names (see the docstring), each once, and the (name, reason) of those left out."""
+    lemmas, left = [], []
+    deny = GIVEN_DENY.get(lang, set())
+    for row in read_tsv(folder, 'given_names_ru.tsv'):
+        if int(row[1]) < GIVEN_MIN_PEOPLE:
+            continue
+        if not RUSSIAN_NAME.match(row[0]):
+            left.append((row[0], 'not in Russian letters'))
+        elif row[0] in deny and row[0] not in HAND_NAMES.get(lang, ()) and row[0] not in HAND_FORMS.get(lang, {}):
+            left.append((row[0], 'another language\'s spelling (GIVEN_DENY)'))
+        elif row[0] in deny:
+            continue  # declined by hand instead ("Олена", "Дмитро")
+        else:
+            lemmas.append((row[0], 'Name'))
+    lemmas += [(n, 'Name') for n in list(HAND_NAMES.get(lang, ())) + list(HAND_FORMS.get(lang, {}))]
+    lemmas += [(n, tag) for tag, names in SURE_NAMES.get(lang, {}).items() for n in names]
+    return list(dict.fromkeys(lemmas)), left
+
+
+def given_names(lang, folder, rank, entries, capital, lower, counts):
+    """
+    The forms of the first names of the Wikidata snapshot and the hand lists, and of SURE_NAMES (see the
+    docstring): {word (lower case): (written form, mark)} of those to list, the set of those the
+    dictionary lacks, to add to it, notes on what is left out, {word: proof} of the names put in by
+    themselves, and the rows of the table of the forms that are ordinary words too or slips of one.
+    [counts]: the dictionary's counted words (counted_words).
+    """
+    if lang != 'ru':
+        return {}, set(), [], {}, []
+    import pymorphy3
+    morph = pymorphy3.MorphAnalyzer()
+    lemmas, left = given_lemmas(lang, folder)
+    hand = set(HAND_NAMES.get(lang, ()))
+    forms_of, first = {}, {}  # lemma -> {word: its cases}; word -> (lemma, tag, grammemes of its first form)
+    for lemma, tag in lemmas:
+        # A short form checked by hand that OpenCorpora lacks declines as usual ("Аля": "Али", "Але").
+        # A sure name of the hand list in a vowel that OpenCorpora lacks does not decline ("Кличко").
+        forms = hand_forms(lang, lemma) or name_forms(morph, lemma, tag) \
+            or (regular_name_forms(lemma) if lemma in hand else []) \
+            or ([(lemma.lower(), frozenset(CASES | {tag}))] if tag != 'Name' and lemma[-1] in 'оеиуэ' else [])
+        if not forms:
+            left.append((lemma, 'OpenCorpora has no reading of it'))
+            continue
+        words = forms_of.setdefault(lemma, {})
+        for word, grammemes in forms:
+            words.setdefault(word, set()).update(grammemes & CASES)
+            first.setdefault(word, (lemma, tag, grammemes))
+    readings = {}  # word -> (kind, text) of ordinary_reading
+    for lemma, tag in lemmas:
+        # The name's own words, and the short vocative people call by ("Дим", "Толь"), are no other form of a reading.
+        own = set(forms_of.get(lemma, {})) | spoken_vocatives(morph, lemma, lower)
+        for word in forms_of.get(lemma, {}):
+            if tag != 'Name':
+                readings.setdefault(word, ('', ''))
+            else:
+                readings.setdefault(word, ordinary_reading(lang, word, rank, capital, lower, morph, own, counts))
+    # The forms of the names that are no ordinary word ("Илью"): how often each case is meant.
+    anchors = {w: c for l, t in lemmas if t == 'Name' for w, c in forms_of.get(l, {}).items()
+               if w in counts and readings[w][0] in ('', 'unused')}
+    shares = case_shares(anchors, counts)
+    scale = sum(counts.values()) / max(1, sum(capital.values()) + sum(lower.values()))
+    common = {w: n for w, n in counts.items() if w in rank and not (w in entries and not entries[w][1])}
+    near, letters = near_shares(lang), ''.join(KEY_ROWS.get(lang, ()))
+    listed, added, proof, table = {}, set(), {}, []
+    notes = ['name "%s" left out: %s' % (name, why) for name, why in left]
+    # A name not taken has its row too, with the reason ("Петро": another language's spelling).
+    table += [(name, capital[name.lower()], lower[name.lower()], '-', '-', '-', 'not taken: ' + why, name)
+              for name, why in left]
+    sure = GIVEN_SURE.get(lang, {})
+    for word, (lemma, tag, grammemes) in first.items():
+        caps, low = capital[word], lower[word]
+        written = word[:1].upper() + word[1:]
+        kind, reading = readings[word]
+        if word in entries:
+            # The counts, the other sources or the hand lists said already: their entry stays.
+            table.append((written, caps, low, reading or '-', '-', '-', 'listed by another rule', lemma))
+            continue
+        if word in sure or kind in ('', 'unused') \
+                or kind == 'reading' and caps >= NAME_MIN_USE and caps >= NAME_SHARE * (caps + low):
+            mark = ''  # by hand, no ordinary word in use, or the name clearly wins in the sentences
+        else:
+            mark = '?' + (('f' if 'femn' in grammemes else 'm') if 'nomn' in grammemes else 'd' if 'datv' in grammemes else 'o')
+        outcome, slip = 'name, by hand' if word in sure else 'name' if not mark else 'offered', ''
+        if kind in ('offer', 'reading') and rank.get(word, OFFER_MIN_RANK) < OFFER_MIN_RANK:
+            outcome = 'not listed: one of the %d most frequent words' % OFFER_MIN_RANK  # "любой" of "Люба"
+        elif word not in rank:
+            # Added to the dictionary: only when a slip of a frequent word does not type it clearly more
+            # often than people mean it. Meant: the counted forms of the name that are no ordinary word,
+            # by the share of their cases; for a name with none, its Tatoeba capitals at the list's scale.
+            name_words = set(forms_of[lemma])
+            sources = slip_sources(word, {w: n for w, n in common.items() if w not in name_words}, near, letters)
+            if sources:
+                share = sum(shares.get(c, 0) for c in forms_of[lemma][word])
+                own = {w: c for w, c in forms_of[lemma].items() if w in anchors}
+                cover = sum(shares.get(c, 0) for cs in own.values() for c in cs)
+                if cover:
+                    meant = sum(counts[w] for w in own) * share / cover
+                else:
+                    meant = (sum(capital[w] for w in name_words) + SLIP_PRIOR) * scale * share
+                source, slips = sources.most_common(1)[0][0], sum(sources.values())
+                slip = '%s %.1f / %.1f' % (source, slips, meant)
+                if slips >= SLIP_CLEAR * meant:
+                    outcome = 'left out: a slip of "%s" more often than meant' % source
+                elif slips >= SLIP_NAMED * meant:
+                    outcome += ', a slip close'
+        kept = outcome.startswith(('name', 'offered'))
+        table.append((written, caps, low, reading or '-', slip or '-', (mark or 'sure') if kept else '-', outcome, lemma))
+        if not kept:
+            continue
+        listed[word] = (written, mark)
+        if word not in rank:
+            added.add(word)
+        if mark:
+            continue
+        numbers = 'counts: %d with a capital, %d in lower case' % (caps, low)
+        if word in sure:
+            proof[word] = 'hand list GIVEN_SURE (%s), %s' % (sure[word], numbers)
+        elif tag != 'Name':
+            proof[word] = 'hand list SURE_NAMES, ' + numbers
+        elif kind == 'reading':
+            proof[word] = '%s; also %s' % (numbers, reading)
+        elif kind == 'unused':
+            proof[word] = 'OpenCorpora: its other reading %s, %s' % (reading, numbers)
+        elif lemma in hand or lemma in HAND_FORMS.get(lang, {}):
+            proof[word] = 'hand list HAND_NAMES, ' + numbers
+        else:
+            proof[word] = 'OpenCorpora: a name in every reading, ' + numbers
+    return listed, added, notes, proof, table
+
+
 def write_dictionary_names(dictionary, added):
     """[dictionary] with [added] after its WIKIDATA_MARKER line, which ends it (made anew)."""
     with open(dictionary, encoding='utf-8') as f:
         lines = f.read().split('\n')
-    if WIKIDATA_MARKER in lines:
-        lines = lines[:lines.index(WIKIDATA_MARKER)]
+    start = next((i for i, l in enumerate(lines) if l.startswith(MARKER_START)), None)
+    if start is not None:
+        lines = lines[:start]
     while lines and not lines[-1]:
         lines.pop()
     if added:
@@ -917,7 +1381,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
     rank = {}
     with open(dictionary, encoding='utf-8') as f:
         for i, line in enumerate(f):
-            if line.rstrip('\n') == WIKIDATA_MARKER:
+            if line.startswith(MARKER_START):
                 break  # the words this script added before (see the docstring)
             rank.setdefault(line.split('\t', 1)[0].strip(), i)
     # The app takes a known misspelling ("ухты", of "ух ты") out of the dictionary: it is no name either.
@@ -1015,6 +1479,21 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             spelling = Dictionary.from_files(hunspell)
         listed, added = wikidata_brands(lang, wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary))
         entries.update(listed)
+        # First names and sure places (#725), after the brands: a brand of the same spelling is listed once.
+        given, given_added, given_notes, given_proof, table = given_names(
+            lang, wikidata, rank, entries, capital, lower, counted_words(dictionary))
+        for note in given_notes:
+            print('note: %s: %s' % (lang, note), file=sys.stderr)
+        entries.update(given)
+        added |= given_added
+        # The first names whose proof is written: the words of the list, and the ordinary words too.
+        plain = ('OpenCorpora: a name in every reading', 'hand list HAND_NAMES', 'hand list SURE_NAMES')
+        first_names = {k for k, why in given_proof.items() if k in rank or not why.startswith(plain)}
+        proof.update(given_proof)
+        if lang == 'ru':
+            write_first_names(lang, table)
+        print('%s: %d forms of first names and places (%d offered only), %d of them added to the dictionary'
+              % (lang, len(given), sum(1 for _, m in given.values() if m), len(given_added)))
         print('%s: %d from Wikidata (%d of them surnames), %d added to the dictionary'
               % (lang, len(listed) + sum(1 for k in lemmas if k in entries and lemmas[k] & family_names),
                  sum(1 for k in lemmas if k in entries and lemmas[k] & family_names), len(added)))
@@ -1032,7 +1511,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         if not entries[form.lower()][1]:
             proof.setdefault(form.lower(), 'hand list BRANDS')  # a sure name of the hand list, not a " ?" one
     if wikidata:
-        write_proofs(lang, wikidata, entries, rank, proof)
+        write_proofs(lang, wikidata, entries, rank, proof, first_names)
     lines = sorted((form + (' ' + mark if mark else '') for form, mark in entries.values()), key=lambda s: (s.lower(), s))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Proper nouns of "%s" and how they are written (#370, #643; see engine/ProperNouns.kt).\n' % lang)
@@ -1095,19 +1574,41 @@ def write_candidates(folder, candidates):
               file=sys.stderr)
 
 
-def write_proofs(lang, folder, entries, rank, proof):
+def write_first_names(lang, table):
+    """
+    Writes OUT_DIR/first_names_<lang>.txt (#725 review): every form of the first names and SURE_NAMES,
+    with the Tatoeba counts inside sentences, the ordinary reading, the slip measure, the mark, what
+    became of it ("listed by another rule": the counts or another source have it already) and its name;
+    and every name not taken, with the reason ("not taken: ...").
+    """
+    lines = ['# Every form of the first names and sure names, and the names not taken (#725), with the numbers',
+             '# that decide each. Last column: the name it is a form of. Written by',
+             '# tools/make_proper_nouns.py; read by FirstNamesTest. Columns: form, Tatoeba with a capital, in',
+             '# lower case (inside sentences), the ordinary reading, the slip measure ("word slips / meant":',
+             '# how often slips of frequent words, the likeliest first, type it, and how often it is meant), the',
+             '# mark ("sure": put in by itself; "?": only offered) and what became of it.']
+    lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[0].lower(), r[0]))]
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'first_names_%s.txt' % lang), lines)
+
+
+def write_proofs(lang, folder, entries, rank, proof, first_names=()):
     """
     Writes OUT_DIR/proofs_<lang>.txt: every name put in by itself that is a word of the list and a
-    spelling of the Wikidata snapshot, with what makes it a name (the counts, a name dictionary, or a
-    sure name of a hand list). Wikidata alone never does: ProperNounsTest checks the list against it.
+    spelling of the Wikidata snapshot, or a form of a first name [first_names] that is a word of the list
+    or an ordinary word too, with what makes it a name (the counts, a name dictionary, or a sure name of
+    a hand list). Wikidata alone never does: ProperNounsTest and FirstNamesTest check the list against it.
     """
     spellings = set()
     for row in read_tsv(folder, 'brands.tsv'):
         spellings.update(c.lower() for c in [row[2], row[3]] + (row[4].split('|') if len(row) > 4 else []) if c)
     lines = ['# Names put in by themselves that are words of dict/%s.txt and spellings of the Wikidata' % lang,
-             '# snapshot, and their proof (#678). Written by tools/make_proper_nouns.py; read by ProperNounsTest.']
+             '# snapshot, or forms of first names that are words of it or ordinary words too, and their proof',
+             '# (#678, #725). Written by tools/make_proper_nouns.py; read by ProperNounsTest and FirstNamesTest.']
     for key, (form, mark) in sorted(entries.items()):
-        if mark or key not in rank or key not in spellings:
+        if mark:
+            continue
+        if key not in first_names and (key not in rank or key not in spellings):
             continue
         if key not in proof:
             print('warning: %s: "%s" is a name with no proof' % (lang, form), file=sys.stderr)

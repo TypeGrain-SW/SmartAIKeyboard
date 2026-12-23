@@ -791,9 +791,9 @@ class AutocorrectSession(
     /**
      * The user tapped a suggestion: it replaces the word being typed, followed by a space unless
      * [AutoSpace.afterPick] is off (#40). [learned]: this pick added the typed word to the user's words,
-     * which counts as its first use.
+     * which counts as its first use. [automatic]: it is the word Space would have committed, the keyboard's own choice.
      */
-    fun pick(suggestion: String, learned: Boolean = false, id: Int = takeWordId()) {
+    fun pick(suggestion: String, learned: Boolean = false, id: Int = takeWordId(), automatic: Boolean = false) {
         keepRestored()
         val typed = currentWord
         val touched = touches.toList()
@@ -806,7 +806,7 @@ class AutocorrectSession(
         recheckOffer = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
-            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress))
+            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic))
         }
     }
 
@@ -1036,7 +1036,8 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
-            heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped))
+            heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
+            startOfSentence = context == BigramModel.START)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
