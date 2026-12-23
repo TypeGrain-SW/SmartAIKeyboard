@@ -1342,6 +1342,9 @@ class LlmKeyboardService : InputMethodService() {
         // words before the cursor as context, and those may have been typed privately.
         DebugLog.paused = !session.learningEnabled || fieldHadIncognito
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
+        // A name or title field capitalises for the user: what it holds says nothing about how names are written (#679).
+        learner.fieldCapitalizes = info != null &&
+            info.inputType and (InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0
         if (!session.learningEnabled) fieldWindow = null
         emojiPrefs.keepRecent = rememberAllowed(info)
     }
@@ -3126,7 +3129,7 @@ class LlmKeyboardService : InputMethodService() {
         val id = session.takeWordId()
         // "skipped": why the pick is learned as no fix, a name (a completion, #488).
         logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id, "skipped" to FinalEditLearner.pickSkipped(typed, item.text)))
-        session.pick(item.text, learned, id)
+        session.pick(item.text, learned, id, automatic = item.highlighted)
     }
 
     // ------------------------------------------------------------------ emoji panel
