@@ -687,6 +687,76 @@ class PersonalStoreSaveTest {
     }
 
     @Test
+    fun `a database of version 1 gets the table of deletions made and keeps its rows`() {
+        // The tables of #726 (version 1), as they were: no made_deletion.
+        dbFile.parentFile!!.mkdirs()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY).use { db ->
+            listOf(
+                "CREATE TABLE learned_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, source TEXT NOT NULL, " +
+                    "count INTEGER NOT NULL, added INTEGER NOT NULL, last_used INTEGER NOT NULL, kept INTEGER NOT NULL, " +
+                    "changed_at INTEGER NOT NULL, PRIMARY KEY(lang, word)) WITHOUT ROWID",
+                "CREATE TABLE removed_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, source TEXT NOT NULL, " +
+                    "count INTEGER NOT NULL, added INTEGER NOT NULL, last_used INTEGER NOT NULL, kept INTEGER NOT NULL, " +
+                    "removed_at INTEGER NOT NULL, reason TEXT NOT NULL, note TEXT, changed_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(lang, word)) WITHOUT ROWID",
+                "CREATE TABLE personal_count(lang TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('w', 'p', 'f', 'r', 'c', 's')), " +
+                    "key TEXT NOT NULL, value REAL NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(lang, kind, key)) WITHOUT ROWID",
+                "CREATE TABLE touch(lang TEXT NOT NULL, large INTEGER NOT NULL, letter TEXT NOT NULL, count REAL NOT NULL, " +
+                    "dx REAL NOT NULL, dy REAL NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(lang, large, letter)) WITHOUT ROWID",
+                "CREATE TABLE personal_value(lang TEXT NOT NULL, name TEXT NOT NULL, value REAL NOT NULL, " +
+                    "changed_at INTEGER NOT NULL, PRIMARY KEY(lang, name)) WITHOUT ROWID",
+                "CREATE TABLE learned_capital(lang TEXT NOT NULL, word TEXT NOT NULL, form TEXT NOT NULL, " +
+                    "capital_uses INTEGER NOT NULL, lower_uses INTEGER NOT NULL, undone INTEGER NOT NULL, " +
+                    "undone_at INTEGER NOT NULL, last_used INTEGER NOT NULL, changed_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(lang, word, form)) WITHOUT ROWID",
+                "CREATE TABLE migration(lang TEXT NOT NULL, file TEXT NOT NULL, rows INTEGER NOT NULL, " +
+                    "done_at INTEGER NOT NULL, PRIMARY KEY(lang, file)) WITHOUT ROWID",
+                "INSERT INTO learned_word VALUES ('ru', 'кот', 1, '${WordSource.TYPED.code}', 3, 10, 10, 0, 1)",
+                "INSERT INTO learned_word VALUES ('ru', 'мама', 2, '${WordSource.HAND.code}', 1, 20, 20, 0, 1)",
+                "INSERT INTO personal_count VALUES ('ru', 'w', 'кот', 2.0, 1)",
+                "INSERT INTO personal_count VALUES ('ru', 'w', 'мама', 1.0, 1)",
+            ).forEach(db::execSQL)
+            db.version = 1
+        }
+
+        var store = store()
+        val live = store.load("ru")!!
+        assertTrue("мама" in live.words)
+        live.words.forget("кот", 50L)
+        live.model.forgetWord("кот")
+        assertTrue("the deletion is made", store.deleteWord("ru", "кот", live.words, live.model))
+        assertFalse(pendingFile.exists())
+        live.words.add("дом", WordSource.HAND, 60L)
+        assertTrue("saves go on", store.save("ru", live.words, live.model))
+        store.close()
+
+        store = store()
+        val again = store.load("ru")!!
+        assertEquals(setOf("мама", "дом"), again.words.entries().map { it.word }.toSet())
+        assertTrue(again.words.isRemoved("кот"))
+        assertEquals(1.0, again.model.wordCount("мама"), 0.0)
+        assertEquals(0.0, again.model.wordCount("кот"), 0.0)
+        store.close()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            assertEquals(StoreRows.SCHEMA_VERSION, it.version)
+            assertEquals(0, count(it, "SELECT COUNT(*) FROM made_deletion"))
+        }
+    }
+
+    @Test
+    fun `a deletion commits with synchronous FULL and leaves the connection at NORMAL`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        var inside = -1
+        store.insideDeletion = { db -> inside = db.rawQuery("PRAGMA synchronous", null).use { it.moveToFirst(); it.getInt(0) } }
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertEquals("FULL inside the deletion", 2, inside)
+        assertEquals("NORMAL after it", 1, store.synchronousNow())
+    }
+    @Test
     fun `a list that cannot be written does not stop the deletion, and only both failing is false`() {
         val words = words()
         val model = model()

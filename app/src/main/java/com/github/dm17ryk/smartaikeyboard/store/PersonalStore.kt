@@ -148,6 +148,17 @@ class PersonalStore(
     @VisibleForTesting
     internal var failingDeletions = 0
 
+    /** Runs inside each deletion's transaction, on its connection: a test reads the settings there. */
+    @VisibleForTesting
+    internal var insideDeletion: ((SQLiteDatabase) -> Unit)? = null
+
+    /** The connection's `PRAGMA synchronous` now (1 NORMAL, 2 FULL); -1 when the store cannot be used. */
+    @VisibleForTesting
+    @Synchronized
+    internal fun synchronousNow(): Int = using(-1) { db ->
+        db.rawQuery("PRAGMA synchronous", null).use { if (it.moveToFirst()) it.getInt(0) else -1 }
+    }
+
     /** The rows the last [save] wrote or deleted. */
     @VisibleForTesting
     internal var lastSavedRows = 0
@@ -504,6 +515,7 @@ class PersonalStore(
                         PendingDeletions.Action.LANGUAGE -> StoreRows.DATA_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(d.lang)) }
                     }
                     if (d.id.isNotEmpty()) StoreRows.markMade(db, d.id)
+                    insideDeletion?.invoke(db)
                 }
             } finally {
                 db.execSQL("PRAGMA synchronous = NORMAL")
@@ -625,7 +637,7 @@ class PersonalStore(
 
     /**
      * Reads the version first, so a newer database is left as it is, then sets the connection and makes
-     * the tables of a new database.
+     * the tables of a new database, or adds those of the later versions to an older one ([StoreRows.upgrade]).
      */
     private fun prepare(db: SQLiteDatabase) {
         val version = db.version
@@ -643,8 +655,13 @@ class PersonalStore(
                 StoreRows.SCHEMA.forEach(db::execSQL)
                 db.version = StoreRows.SCHEMA_VERSION
             }
+        } else if (version < StoreRows.SCHEMA_VERSION) {
+            // An older version's database: its rows kept, the tables added, the version set, together.
+            db.inTransaction {
+                StoreRows.upgrade(db, version)
+                db.version = StoreRows.SCHEMA_VERSION
+            }
         }
-        // Older versions upgrade here.
     }
 
     /**

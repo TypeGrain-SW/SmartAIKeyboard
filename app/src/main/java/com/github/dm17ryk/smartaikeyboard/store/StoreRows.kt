@@ -23,7 +23,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
  * and only the rows no longer there deleted (each one overwritten with zeros on disk, `secure_delete`).
  */
 internal object StoreRows {
-    const val SCHEMA_VERSION = 1
+    /** 1: #726's tables; 2: [MADE_DELETION] (#727). */
+    const val SCHEMA_VERSION = 2
 
     private const val CHANGED_AT = "changed_at INTEGER NOT NULL"
 
@@ -59,11 +60,20 @@ internal object StoreRows {
         // Which text files were moved in ([PersonalStore.WORDS], [PersonalStore.MODEL]), with how many rows.
         "CREATE TABLE migration(lang TEXT NOT NULL, file TEXT NOT NULL, rows INTEGER NOT NULL, " +
             "done_at INTEGER NOT NULL, PRIMARY KEY(lang, file)) WITHOUT ROWID",
-        // The pending deletions ([PendingDeletions]) the store made, by their random id (never a word):
-        // written in the deletion's own transaction, so the store knows what it did; dropped when the
-        // line is taken off the list.
-        "CREATE TABLE made_deletion(id TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID",
+        MADE_DELETION,
     )
+
+    /**
+     * The pending deletions ([PendingDeletions]) the store made, by their random id (never a word):
+     * written in the deletion's own transaction, so the store knows what it did; dropped when the line
+     * is taken off the list. Version 2.
+     */
+    private const val MADE_DELETION = "CREATE TABLE IF NOT EXISTS made_deletion(id TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID"
+
+    /** What makes a database of version [from] (1 and on) the one of [SCHEMA_VERSION]; the caller's transaction. */
+    fun upgrade(db: SQLiteDatabase, from: Int) {
+        if (from < 2) db.execSQL(MADE_DELETION)
+    }
 
     /** Every table that holds data of a language: [PersonalStore.deleteLanguage] empties them. */
     val DATA_TABLES = listOf("learned_word", "removed_word", "personal_count", "touch", "personal_value", "learned_capital")
