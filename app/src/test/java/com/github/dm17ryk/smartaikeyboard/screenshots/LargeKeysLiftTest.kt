@@ -12,8 +12,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.KeyLegend
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertTrue
@@ -23,13 +26,15 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * The letters of the Large keys layout (#387) keep room on their faces under their tails (#669): they sat low, under
- * the room kept for a corner hint, and a tail (ק, ן, Щ, Д) ran onto the face's lower edge. Without hints the room
- * under the page's lowest letter is at least [DynamicKeyboardView.LARGE_TAIL_ROOM] of the room over its highest.
+ * the room kept for a corner hint, and a tail (ק, ן, Щ, Д) ran onto the face's lower edge. Without hints every
+ * letter keeps [DynamicKeyboardView.LARGE_TAIL_MARGIN] of its size above its face's lower edge, Shift on or off.
  * With hints they go up only as far as the hints let them: never into a hint, and on the skins of #669 that is far
- * enough to keep them on their faces. Never past the middle.
+ * enough to keep them on their faces. Never past the middle, a Shift press moves them no more than before, and
+ * with Shift a row's capitals keep one baseline.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +48,7 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
             val activity = controller.setup().get()
             val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
-            DynamicKeyboardView(activity) { }.apply {
+            val board = DynamicKeyboardView(activity) { }.apply {
                 val base = KeyboardStyle(entrance = false, showHints = hints, lighting = LightingStyle(reflections = false))
                 val look = Skins.byId(skinId)?.let { base.withSkin(it) } ?: base
                 style = look.withLargeKeys().shown(systemNight = true)
@@ -58,9 +63,14 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
             val above = letters.minOf { it.ink.top - it.face.top }
             val below = letters.minOf { it.face.bottom - it.ink.bottom }
             val shown = letters.joinToString { it.text }
-            if (!hints || skinId in SKINS_669) {
+            if (!hints || skinId !in PAST_FACE_WITH_HINTS) {
                 assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
             }
+            if (hints) hintsRaised(letters, activity.resources.displayMetrics.density)
+            if (page.shift) {
+            oneBaselinePerRow(letters)
+            staysWithoutShift(board, keys, letters)
+        }
             // Never past the middle of the face.
             assertTrue("$this: the letters went past the middle ($above above, $below below)", above >= below - SLACK_PX)
             if (hints) {
@@ -70,45 +80,130 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
                     assertTrue("$this: '${l.text}' runs into its hint (${l.ink} under ${hint})", !RectF.intersects(l.ink, hint))
                 }
             } else {
-                val wanted = TAIL_ROOM * above
-                assertTrue("$this: too little room under the letters ($above above, $below below)", below >= wanted - SLACK_PX)
+                letters.forEach { l ->
+                    val room = l.face.bottom - l.ink.bottom
+                    assertTrue("$this: too little room under '${l.text}' ($room px at ${l.size} px)", room >= TAIL_MARGIN * l.size - SLACK_PX)
+                }
             }
         }
         idle()
     }
 
-    /** A key's letter as drawn, its face and its hint's letters, in the key's px. */
-    private data class Letter(val text: String, val ink: RectF, val face: RectF, val hint: RectF?)
+    /**
+     * The hints went up together (#669) until the highest of their letters, in any form, is where the top of their
+     * line was laid out ([CORNER_GAP_DP] under the face's top): so the highest shown is no higher than that, and not
+     * much lower. Each stays on its face. Checked as the page is shown, Shift on or off.
+     */
+    private fun hintsRaised(letters: List<Letter>, density: Float) {
+        val withHints = letters.filter { it.hint != null }
+        if (withHints.isEmpty()) return
+        val highest = withHints.minOf { it.hint!!.top - it.hintLineTop }
+        assertTrue("$this: the hints went higher than their lines' top ($highest px)", highest >= -SLACK_PX)
+        assertTrue("$this: the hints stayed low ($highest px under their lines' top)", highest <= HINT_SPREAD_DP * density)
+        withHints.forEach { l ->
+            val hint = l.hint!!
+            assertTrue("$this: the hint over '${l.text}' leaves its face ($hint on ${l.face})", hint.top > l.face.top && hint.right < l.face.right)
+        }
+    }
+
+    /**
+     * With Shift the capitals of a row, of one size, stand on one baseline (#669): every capital of the page drops
+     * by the same amount, whatever its tail. Keys whose cap lifts tails are left out: master lifts a tail by itself.
+     */
+    private fun oneBaselinePerRow(letters: List<Letter>) {
+        letters.filter { !it.liftsTails && it.text != it.text.lowercase() }.groupBy { it.row to it.size }.forEach { (_, row) ->
+            val spread = row.maxOf { it.dy } - row.minOf { it.dy }
+            assertTrue("$this: the capitals ${row.joinToString("") { it.text }} stand $spread px apart", spread <= ONE_PX)
+        }
+    }
+
+    /**
+     * Shift off again (as after a sentence's first letter): the page's lift stays, so a letter moves by no more than
+     * its capital's own drop, as before, and never up: one shaped alike in both cases (с, о, х) does not hop. A
+     * page whose capitals' tails need the room drops them all less (#669). (The page's letter size may change with Shift, as it did
+     * before: a capital may need a smaller one, #598.) Keys whose cap lifts tails are left out: a tail moves its
+     * letter by itself. The hints stay where they are.
+     */
+    private fun staysWithoutShift(view: DynamicKeyboardView, keys: ViewGroup, shifted: List<Letter>) {
+        view.setAutoShift(false)
+        idle()
+        val small = labels(keys)
+        assertTrue("$this: the keys changed with Shift", small.size == shifted.size)
+        shifted.zip(small).forEach { (cap, low) ->
+            if (cap.liftsTails) return@forEach
+            // A key Shift does not change (a page of capitals at rest) keeps its place.
+            val drop = if (cap.text == low.text) 0 else cap.capitalDrop
+            val moved = cap.dy - low.dy
+            assertTrue("$this: '${low.text}' moved $moved px with Shift off, its capital's drop $drop px", moved >= 0f && moved <= drop + ONE_PX)
+            assertTrue("$this: the hint over '${low.text}' moved with Shift (${cap.hintAt} to ${low.hintAt})", abs(cap.hintAt - low.hintAt) <= SLACK_PX)
+        }
+    }
+
+    /**
+     * A key's letter as drawn, its face and its hint's letters, in the key's px: the top of the hint's line as laid
+     * out, and where its view is drawn ([hintAt], 0 with no hint); how far the letter's view is moved down ([dy]),
+     * a capital's drop at its size, whether its cap lifts tails, the letter's size, and its row (from the top).
+     */
+    private data class Letter(
+        val text: String,
+        val ink: RectF,
+        val face: RectF,
+        val hint: RectF?,
+        val hintLineTop: Float,
+        val hintAt: Float,
+        val dy: Float,
+        val capitalDrop: Int,
+        val liftsTails: Boolean,
+        val size: Float,
+        val row: Int,
+    )
 
     /** The letters of the page's letter rows (not the bottom row), with their faces and hints. */
     private fun labels(keys: ViewGroup): List<Letter> {
         val rows = (0 until keys.childCount).map { keys.getChildAt(it) }
         val letterRows = rows.dropLast(1)
-        return letterRows.flatMap { row -> descendants(row).filterIsInstance<FrameLayout>().mapNotNull { letter(it) }.toList() }
+        return letterRows.flatMapIndexed { i, row -> descendants(row).filterIsInstance<FrameLayout>().mapNotNull { letter(it, i) }.toList() }
     }
 
-    private fun letter(cell: FrameLayout): Letter? {
+    private fun letter(cell: FrameLayout, row: Int): Letter? {
         val cap = cell.getChildAt(0)?.background as? KeycapDrawable ?: return null
         val texts = (0 until cell.childCount).map { cell.getChildAt(it) }.filterIsInstance<TextView>()
         val main = texts.firstOrNull { it.layoutParams.width == MATCH_PARENT } ?: return null
         val shown = main.text.toString().takeIf { it.isNotBlank() } ?: return null
+        // A ring glyph is laid out by its face, not on the text's line (#483): the lift leaves it where it is.
+        if ((main as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) return null
         // A view gives its background its bounds only when it draws it.
         cap.setBounds(0, 0, cell.width, cell.height)
         val face = RectF().also { cap.restingFace(it, keepToCurve = false) }
-        val hint = texts.firstOrNull { it !== main && it.text.isNotBlank() }?.let { inkOf(it) }
-        return Letter(shown, inkOf(main), face, hint)
+        val corner = texts.firstOrNull { it !== main && it.text.isNotBlank() }
+        return Letter(
+            shown, inkOf(main), face, corner?.let { inkOf(it) },
+            hintLineTop = corner?.top?.toFloat() ?: 0f, hintAt = corner?.let { it.top + it.translationY } ?: 0f,
+            dy = main.translationY, capitalDrop = KeyLegend.capitalDrop(main.paint), liftsTails = cap.liftsTails, size = main.textSize,
+            row = row,
+        )
     }
 
-    /** Where [tv]'s letters are drawn in its key, px: centred lines, no font padding (as the keyboard lays them out). */
+
+    /**
+     * Where [tv]'s letters are drawn in its key, px: centred lines, no font padding (as the keyboard lays them out),
+     * moved and scaled as the view is (a corner hint shrinks beside its label).
+     */
     private fun inkOf(tv: TextView): RectF {
         val shown = tv.text.toString()
         val r = Rect().also { tv.paint.getTextBounds(shown, 0, shown.length, it) }
         val m = tv.paint.fontMetrics
         val innerH = tv.height - tv.paddingTop - tv.paddingBottom
-        val baseline = tv.top + tv.translationY + tv.paddingTop + innerH / 2f - (m.descent - m.ascent) / 2f - m.ascent
-        val width = tv.paint.measureText(shown)
-        val left = tv.left + tv.translationX + tv.paddingLeft + (tv.width - tv.paddingLeft - tv.paddingRight - width) / 2f
-        return RectF(left + r.left, baseline + r.top, left + r.right, baseline + r.bottom)
+        val baseline = tv.paddingTop + innerH / 2f - (m.descent - m.ascent) / 2f - m.ascent
+        val middle = tv.paddingLeft + (tv.width - tv.paddingLeft - tv.paddingRight) / 2f
+        // A skin's own letters (#483) are drawn as paths, centred on the same baseline.
+        val paths = (tv as? StyledLegendView)?.shownPaths()?.bounds
+        val ink = paths?.let { RectF(middle + it.left, baseline + it.top, middle + it.right, baseline + it.bottom) }
+            ?: (middle - tv.paint.measureText(shown) / 2f).let { left -> RectF(left + r.left, baseline + r.top, left + r.right, baseline + r.bottom) }
+        return ink.also {
+            tv.matrix.mapRect(it)
+            it.offset(tv.left.toFloat(), tv.top.toFloat())
+        }
     }
 
     override fun toString() = "$skinId ${page.id}${if (hints) " with hints" else ""}"
@@ -117,17 +212,23 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
         /** A pixel each way for rounding the lift, and one for the views' own rounding. */
         private const val SLACK_PX = 2f
 
-        /** DynamicKeyboardView.LARGE_TAIL_ROOM: the room under the letters, as a share of the room over them. */
-        private const val TAIL_ROOM = 0.45f
+        /** A pixel's rounding: what Shift may move a letter by, beyond its capital's drop. */
+        private const val ONE_PX = 1f
+
+        /** How much lower than its line's top the page's highest hint may stay: the forms Shift shows may reach higher. */
+        private const val HINT_SPREAD_DP = 1.5f
+
+        /** DynamicKeyboardView.LARGE_TAIL_MARGIN: the room under a letter, as a share of its size. */
+        private const val TAIL_MARGIN = 0.10f
 
         /** Any letter page has at least this many letters. */
         private const val MIN_LETTERS = 20
 
-        /** The skins of #669, whose tails ran onto the face's edge: with hints on too, their letters stay on their faces. */
-        private val SKINS_669 = setOf("sweet_candy", "bubble_soap", "bubble_pastel", "carved_stone", "brass", "forged_copper", "red_brick")
+        /** The look with no skin, whose capitals with hints and Shift still reach its face's lower edge (#729). */
+        private val PAST_FACE_WITH_HINTS = setOf("none")
 
-        /** The look with no skin too: with hints and Shift its capitals still reach its face's lower edge (#729). */
-        private val SKINS = listOf("none") + SKINS_669
+        /** The look with no skin and every skin but those of ring glyphs (laid out by their faces): the seven of #669 among them. */
+        private val SKINS = listOf("none") + Skins.ALL.filter { it.letterStyle != LetterStyle.RINGS }.map { it.id }
         private val PAGES = listOf(LegendPage.LARGE, LegendPage.LARGE_SHIFT, LegendPage.RU_LARGE, LegendPage.RU_LARGE_SHIFT, LegendPage.HE_LARGE)
 
         @JvmStatic

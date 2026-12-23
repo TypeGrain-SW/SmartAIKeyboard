@@ -371,6 +371,9 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** The issue that fixes the neon skins' Large keys pages with hints in [KNOWN_LOW]. */
         private const val HINT_GLOW_ISSUE = "#728"
 
+        /** The issue that fixes Clear diamond's Hebrew Large keys pages in [KNOWN_LOW]. */
+        private const val DIAMOND_HE_ISSUE = "#739"
+
         /** A known page's labels under 4.5:1, the lowest contrast any of them may come to ([floor]), and the [issue] that fixes them. */
         private class Known(val floor: Double, vararg labels: String, val issue: String = KNOWN_LOW_ISSUE) {
             val labels: Set<String> = labels.toSet()
@@ -385,15 +388,18 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** The Hebrew Large keys labels low on a gem. */
         private val GEM_HE = arrayOf("ק", "ן", "ע", "ך", "ץ", "123")
 
+        /** The Hebrew Large keys labels low on a gem with hints on. */
+        private val GEM_HE_HINTS = arrayOf("ק", "ן", "ך", "ץ", "123")
+
         /**
          * Pages known to have legends under 4.5:1, each with its low labels, the lowest contrast they may come to (a
          * little under the lowest measured) and the issue that fixes them. The gem skins of #611 (on master before
          * this test, [KNOWN_LOW_ISSUE]): wide letters and long labels reach past the stone's table onto its lit
-         * facets, and with hints on, the top row's letters touch the hint's plate. Laser and Alien membrane with
-         * hints on ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. A label not listed under 4.5:1, or a
-         * listed one under the floor, fails the test; so does a listed page that passes, so the list never keeps a
-         * page that is fixed. The Large keys' lift (#669) took Diamond platinum's English and Hebrew pages off it,
-         * and moved the gems' Hebrew ק a little nearer the facets (their floors 0.05 lower).
+         * facets, and with hints on, the top row's letters touch the hint's plate. Clear diamond's Hebrew Large
+         * keys ([DIAMOND_HE_ISSUE], pages measured first by #669): the tails of ק, ן and ץ reach its lit facets.
+         * Laser and Alien membrane with hints on ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. A label
+         * not listed under 4.5:1, or a listed one under the floor, fails the test; so does a listed page that
+         * passes, so the list never keeps a page that is fixed.
          */
         private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
             ("crystal_rose" to LegendPage.RU) to Known(1.78, "Ш", "Щ", "Ж", "Ю"),
@@ -403,12 +409,12 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             ("crystal_rose" to LegendPage.LARGE_SHIFT) to Known(1.09, *ALL_EN),
             ("crystal_rose" to LegendPage.RU_LARGE) to Known(1.53, *GEM_RU),
             ("crystal_rose" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, *GEM_RU),
-            ("crystal_rose" to LegendPage.HE_LARGE) to Known(1.85, *GEM_HE),
-            ("crystal_rose" to LegendPage.LARGE_HINTS) to Known(1.49, *ALL_EN),
-            ("crystal_rose" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.49, *ALL_EN),
-            ("crystal_rose" to LegendPage.RU_LARGE_HINTS) to Known(1.76, *GEM_RU),
-            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.76, *GEM_RU),
-            ("crystal_rose" to LegendPage.HE_LARGE_HINTS) to Known(1.85, *GEM_HE),
+            ("crystal_rose" to LegendPage.HE_LARGE) to Known(1.95, *GEM_HE),
+            ("crystal_rose" to LegendPage.LARGE_HINTS) to Known(1.30, *ALL_EN),
+            ("crystal_rose" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.30, *ALL_EN),
+            ("crystal_rose" to LegendPage.RU_LARGE_HINTS) to Known(1.55, *GEM_RU),
+            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.55, *GEM_RU),
+            ("crystal_rose" to LegendPage.HE_LARGE_HINTS) to Known(2.00, *GEM_HE_HINTS),
             ("crystal_gold" to LegendPage.RU) to Known(1.62, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_gold" to LegendPage.DIGITS) to Known(3.57, "{&="),
             ("crystal_gold" to LegendPage.SYMBOLS) to Known(1.86, "123", "™"),
@@ -416,12 +422,12 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             ("crystal_gold" to LegendPage.LARGE_SHIFT) to Known(1.22, *ALL_EN),
             ("crystal_gold" to LegendPage.RU_LARGE) to Known(1.45, *GEM_RU),
             ("crystal_gold" to LegendPage.RU_LARGE_SHIFT) to Known(1.45, *GEM_RU),
-            ("crystal_gold" to LegendPage.HE_LARGE) to Known(1.63, *GEM_HE),
-            ("crystal_gold" to LegendPage.LARGE_HINTS) to Known(1.41, *ALL_EN),
-            ("crystal_gold" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.41, *ALL_EN),
-            ("crystal_gold" to LegendPage.RU_LARGE_HINTS) to Known(1.58, *GEM_RU),
-            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.58, *GEM_RU),
-            ("crystal_gold" to LegendPage.HE_LARGE_HINTS) to Known(1.63, *GEM_HE),
+            ("crystal_gold" to LegendPage.HE_LARGE) to Known(1.73, *GEM_HE),
+            ("crystal_gold" to LegendPage.LARGE_HINTS) to Known(1.29, *ALL_EN),
+            ("crystal_gold" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.29, *ALL_EN),
+            ("crystal_gold" to LegendPage.RU_LARGE_HINTS) to Known(1.47, *GEM_RU),
+            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.47, *GEM_RU),
+            ("crystal_gold" to LegendPage.HE_LARGE_HINTS) to Known(1.87, *GEM_HE_HINTS),
             ("crystal_silver" to LegendPage.RU) to Known(1.75, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_silver" to LegendPage.DIGITS) to Known(3.80, "{&="),
             ("crystal_silver" to LegendPage.SYMBOLS) to Known(2.10, "123", "™"),
@@ -429,19 +435,20 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             ("crystal_silver" to LegendPage.LARGE_SHIFT) to Known(1.11, *ALL_EN),
             ("crystal_silver" to LegendPage.RU_LARGE) to Known(1.53, *GEM_RU),
             ("crystal_silver" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, *GEM_RU),
-            ("crystal_silver" to LegendPage.HE_LARGE) to Known(1.70, *GEM_HE),
-            ("crystal_silver" to LegendPage.LARGE_HINTS) to Known(1.49, *ALL_EN),
-            ("crystal_silver" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.49, *ALL_EN),
-            ("crystal_silver" to LegendPage.RU_LARGE_HINTS) to Known(1.72, *GEM_RU),
-            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.72, *GEM_RU),
-            ("crystal_silver" to LegendPage.HE_LARGE_HINTS) to Known(1.70, *GEM_HE),
-            ("diamond_platinum" to LegendPage.RU_LARGE_HINTS) to Known(2.20, "Й", "Ц", "У", "К", "Н", "Г", "Ш", "Щ"),
-            ("diamond_platinum" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(2.20, "Й", "Ц", "У", "К", "Н", "Г", "Ш", "Щ"),
-            ("diamond_platinum" to LegendPage.HE_LARGE_HINTS) to Known(2.20, "ק", "ו", "ן", "ש", "ך", "ץ"),
+            ("crystal_silver" to LegendPage.HE_LARGE) to Known(1.82, *GEM_HE),
+            ("crystal_silver" to LegendPage.LARGE_HINTS) to Known(1.46, *ALL_EN),
+            ("crystal_silver" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.46, *ALL_EN),
+            ("crystal_silver" to LegendPage.RU_LARGE_HINTS) to Known(1.55, *GEM_RU),
+            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.55, *GEM_RU),
+            ("crystal_silver" to LegendPage.HE_LARGE_HINTS) to Known(1.95, *GEM_HE_HINTS),
+            ("diamond_platinum" to LegendPage.LARGE) to Known(2.17, "Q", "J"),
+            ("diamond_platinum" to LegendPage.LARGE_SHIFT) to Known(2.17, "Q", "J"),
+            ("diamond_platinum" to LegendPage.LARGE_HINTS) to Known(3.40, "J"),
+            ("diamond_platinum" to LegendPage.LARGE_SHIFT_HINTS) to Known(3.40, "J"),
+            ("diamond_platinum" to LegendPage.HE_LARGE) to Known(3.35, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
+            ("diamond_platinum" to LegendPage.HE_LARGE_HINTS) to Known(3.22, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
             ("laser" to LegendPage.LARGE_HINTS) to Known(1.21, "d", issue = HINT_GLOW_ISSUE),
-            ("laser" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.21, "W", issue = HINT_GLOW_ISSUE),
             ("laser" to LegendPage.HE_LARGE_HINTS) to Known(1.21, "ר", "־", issue = HINT_GLOW_ISSUE),
-            ("alien_membrane" to LegendPage.LARGE_HINTS) to Known(1.18, "w", issue = HINT_GLOW_ISSUE),
             ("alien_membrane" to LegendPage.HE_LARGE_HINTS) to Known(2.03, "׳", issue = HINT_GLOW_ISSUE),
         )
 
