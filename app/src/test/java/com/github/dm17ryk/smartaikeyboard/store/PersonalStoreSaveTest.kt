@@ -93,6 +93,20 @@ class PersonalStoreSaveTest {
     }
 
     @Test
+    fun `word notes that outgrew the lists are saved as the lists whole`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        repeat(3 * LearnedWords.MAX_REMOVED) {
+            words.add("w$it", WordSource.TYPED, 1L)
+            words.remove("w$it", RemovedReason.DELETED, 2L)
+        }
+        words.add("дом", WordSource.HAND, 3L) // after the notes turned whole
+        assertTrue(store.save("ru", words, model))
+        assertEquals(words.toText(), store.loadWords("ru")!!.toText())
+    }
+
+    @Test
     fun `nothing changed, nothing is written`() {
         val words = words()
         val model = model()

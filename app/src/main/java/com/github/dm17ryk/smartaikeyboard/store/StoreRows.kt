@@ -220,6 +220,7 @@ internal object StoreRows {
      * yet); a word gone is deleted. Reads no other row. Returns the number of rows written or deleted.
      */
     fun writeWordChanges(db: SQLiteDatabase, lang: String, words: LearnedWords, changes: LearnedWords.Changes, now: Long): Int {
+        if (changes.whole) return writeWords(db, lang, words, now) // the notes outgrew the lists
         val rows = words.rowsOf(changes)
         var written = deleteKeys(db, Table.LEARNED, lang, rows.goneWords.map { listOf(it) })
         written += putInOrder(db, Table.LEARNED, lang, rows.words.map { Triple(it.value.word, it.value.columns(), it.moved) }, now)

@@ -116,7 +116,7 @@ class LearnedWords {
     @Synchronized fun remove(word: String, reason: RemovedReason, now: Long, note: String? = null): Boolean {
         val w = normalize(word)
         val e = words.remove(w) ?: return false
-        changedWords += w
+        noteWord(w, moved = false)
         unsetRemoved(w) // re-inserted last: the newest removal
         setRemoved(w, RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid)))
         while (removed.size > MAX_REMOVED) unsetRemoved(removed.keys.first())
@@ -211,27 +211,68 @@ class LearnedWords {
     private val changedRemoved = HashSet<String>()
     private val movedRemoved = HashSet<String>()
 
+    /**
+     * The notes outgrew the lists (words dropped off the Removed list stay noted while nothing takes the
+     * notes: a build that still saves to the text file): they were dropped, and the next flush writes
+     * both lists whole ([Changes.whole]). Nothing more is noted until then.
+     */
+    private var changedWhole = false
+
     /** Puts [e] as the learned word [w], noted changed; a word not there yet goes to the end of the order. */
     private fun setWord(w: String, e: LearnedWord) {
-        if (w !in words) movedWords += w
+        val moved = w !in words
         words[w] = e
-        changedWords += w
+        noteWord(w, moved)
     }
 
     private fun setRemoved(w: String, r: RemovedWord) {
-        if (w !in removed) movedRemoved += w
+        val moved = w !in removed
         removed[w] = r
-        changedRemoved += w
+        noteRemoved(w, moved)
     }
 
-    private fun unsetRemoved(w: String): RemovedWord? = removed.remove(w)?.also { changedRemoved += w }
+    private fun unsetRemoved(w: String): RemovedWord? = removed.remove(w)?.also { noteRemoved(w, moved = false) }
+
+    private fun noteWord(w: String, moved: Boolean) {
+        if (changedWhole) return
+        if (moved) movedWords += w
+        changedWords += w
+        boundNotes()
+    }
+
+    private fun noteRemoved(w: String, moved: Boolean) {
+        if (changedWhole) return
+        if (moved) movedRemoved += w
+        changedRemoved += w
+        boundNotes()
+    }
+
+    /** Once the notes outnumber the lists by more than [MAX_REMOVED], the lists are noted changed whole. */
+    private fun boundNotes() {
+        if (changedWords.size + changedRemoved.size > words.size + removed.size + MAX_REMOVED) markWhole()
+    }
+
+    private fun markWhole() {
+        changedWhole = true
+        changedWords.clear()
+        movedWords.clear()
+        changedRemoved.clear()
+        movedRemoved.clear()
+    }
 
     /**
      * What changed between two flushes: the learned [words] and the [removed] ones by word, changed or
-     * gone; the [movedWords] and [movedRemoved] among them went to the end of their list's order.
+     * gone; the [movedWords] and [movedRemoved] among them went to the end of their list's order. [whole]:
+     * both lists changed as a whole, written whole (the sets are then empty).
      */
-    class Changes(val words: Set<String>, val movedWords: Set<String>, val removed: Set<String>, val movedRemoved: Set<String>) {
-        val isEmpty: Boolean get() = words.isEmpty() && removed.isEmpty()
+    class Changes(
+        val words: Set<String>,
+        val movedWords: Set<String>,
+        val removed: Set<String>,
+        val movedRemoved: Set<String>,
+        val whole: Boolean = false,
+    ) {
+        val isEmpty: Boolean get() = !whole && words.isEmpty() && removed.isEmpty()
     }
 
     /** A word of [Changes] still there: [moved] when it went to the end of its list's order. */
@@ -249,11 +290,12 @@ class LearnedWords {
     )
 
     /** Whether anything changed since the last [takeChanges]. */
-    @get:Synchronized val hasChanges: Boolean get() = changedWords.isNotEmpty() || changedRemoved.isNotEmpty()
+    @get:Synchronized val hasChanges: Boolean get() = changedWhole || changedWords.isNotEmpty() || changedRemoved.isNotEmpty()
 
     /** What changed since the last call, which starts noting anew. */
     @Synchronized fun takeChanges(): Changes =
-        Changes(changedWords.toHashSet(), movedWords.toHashSet(), changedRemoved.toHashSet(), movedRemoved.toHashSet()).also {
+        Changes(changedWords.toHashSet(), movedWords.toHashSet(), changedRemoved.toHashSet(), movedRemoved.toHashSet(), changedWhole).also {
+            changedWhole = false
             changedWords.clear()
             movedWords.clear()
             changedRemoved.clear()
@@ -262,10 +304,16 @@ class LearnedWords {
 
     /** [changes] were not written: they are noted again, for the next flush. */
     @Synchronized fun giveBack(changes: Changes) {
+        if (changes.whole) {
+            markWhole()
+            return
+        }
+        if (changedWhole) return
         changedWords += changes.words
         movedWords += changes.movedWords
         changedRemoved += changes.removed
         movedRemoved += changes.movedRemoved
+        boundNotes()
     }
 
     /** The rows of [changes] as the lists hold them now, not when they were taken: a word removed since is gone. */

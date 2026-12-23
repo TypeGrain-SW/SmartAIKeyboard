@@ -77,6 +77,23 @@ class ChangeTrackingTest {
     }
 
     @Test
+    fun `learned-word notes that outgrow the lists turn into a whole write, also when given back`() {
+        val words = LearnedWords()
+        repeat(3 * LearnedWords.MAX_REMOVED) {
+            words.add("w$it", WordSource.TYPED, 1L)
+            words.remove("w$it", RemovedReason.DELETED, 2L) // the oldest drop off the Removed list
+        }
+        val c = words.takeChanges()
+        assertTrue(c.whole)
+        assertTrue("the notes were dropped", c.words.isEmpty() && c.removed.isEmpty())
+        assertFalse(c.isEmpty)
+        assertFalse(words.hasChanges)
+        words.giveBack(c)
+        assertTrue(words.hasChanges)
+        assertTrue(words.takeChanges().whole)
+    }
+
+    @Test
     fun `a stored row the model does not keep is noted, so the save deletes it`() {
         val model = PersonalModel.fromEntries("ru", sequenceOf(PersonalModel.Entry(PersonalModel.FIX, "а\tб", doubleArrayOf(1.0))))
         assertEquals(setOf(key(PersonalModel.FIX, "а\tб")), model.rowsOf(model.takeChanges()).gone.toSet())
