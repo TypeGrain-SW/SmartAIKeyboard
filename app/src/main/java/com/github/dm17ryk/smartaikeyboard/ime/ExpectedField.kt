@@ -10,8 +10,10 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * The history compares each read with it ([EditHistory.observe]): text these edits do not account for
  * was changed by the app, and a field found empty that they did not empty was cleared by the app (its
  * own Send button), so Undo never brings that text back. Each read starts it again. Main thread only.
+ *
+ * [clock]: milliseconds, for how long a state of the keyboard's edits waits for its report ([OPEN_MS]).
  */
-class ExpectedField {
+class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private var text: String? = null
     private var selStart = 0
     private var selEnd = 0
@@ -57,7 +59,19 @@ class ExpectedField {
      * text with it (null for none). Two edits that leave the same selection, one with composing text and
      * one without (a word finished where it was typed), are two states with a report each (#763).
      */
-    private data class Sent(val selection: Pair<Int, Int>, val composing: Pair<Int, Int>?)
+    private data class Sent(val selection: Pair<Int, Int>, val composing: Pair<Int, Int>?) {
+        /** When the edit that left it was sent ([clock]); a report is matched without it. */
+        var at = 0L
+    }
+
+    /** Batches of the keyboard's edits open ([batchStarted]): the editor reports only the state the outermost one leaves. */
+    private var batchDepth = 0
+
+    /** The state the keyboard's edits left when the outermost open batch began; null when the text was not known. */
+    private var beforeBatch: Sent? = null
+
+    /** The state the edits of the open batch leave so far, recorded when it ends ([batchEnded]); null for none. */
+    private var batchState: Sent? = null
 
     /**
      * Where the keyboard's edits put the selection, oldest first, for the editor's reports still to
@@ -142,7 +156,10 @@ class ExpectedField {
         private set
 
     /** How many selections of the keyboard's edits are still to be reported, from before the last read or since (#763). */
-    val openStates: Int get() = sentSelections.size + readPast.size
+    val openStates: Int get() {
+        val now = clock()
+        return sentSelections.count { now - it.at <= OPEN_MS } + readPast.count { now - it.at <= OPEN_MS }
+    }
 
     /** The field as the keyboard's edits leave it; null when not known. */
     val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
@@ -163,6 +180,9 @@ class ExpectedField {
         edits = 0
         sentSelections.clear()
         readPast.clear()
+        batchDepth = 0
+        beforeBatch = null
+        batchState = null
         lastReport = Report.OTHER
         placementSure = true
         changedElsewhere = false
@@ -187,9 +207,16 @@ class ExpectedField {
      * went is unsure. While newer selections of the keyboard's are still to be reported, though, it may
      * well be late (#763): the selection as the keyboard's edits leave it stays, and so do the newer
      * ones, for their reports still to come; only the history takes it as a move. [lastReport] tells
-     * which it was: a late one is let pass by the word being typed, which checks the field itself
-     * before it types on ([LlmKeyboardService]). A selection reported, and every one before it, leaves
-     * the lists at once: once the newest one is reported, none can be late any more.
+     * the keyboard which it was. Late only while a word is being typed ([wordOpen]): the word is let
+     * pass, and checks the field itself before it types on ([LlmKeyboardService]). With no word, a
+     * report is told late only when it shows composing text the keyboard's edits had then and have no
+     * more, which no tap makes (the last letter of a word reported after its Space): otherwise there
+     * is no word to keep, and the keyboard takes it as a move, as a tap there would be. A selection
+     * reported, and every one before it, leaves the lists at once (one whose composing text may come in
+     * a second call stays for that call: [selectionAlone]): once the
+     * newest one is reported, none can be late any more; one reported as a move ends them all. A state
+     * not reported within [OPEN_MS] of its edit will not be any more (the editor reports a change only,
+     * and a batch may end where it began), so it is not matched.
      *
      * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
      * the keyboard's edits arrived (the selection moved or not), composing text where they left none
@@ -202,13 +229,14 @@ class ExpectedField {
      * known and none of the keyboard's edits on their way, [lengthLimit]) was put there by the app, and so
      * was composing text where they left none ([composingSeen]); both mark [changedElsewhere].
      */
-    fun selectionReported(start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1): Boolean {
+    fun selectionReported(start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1, wordOpen: Boolean = false): Boolean {
         val reported = minOf(start, end) to maxOf(start, end)
         val composingReported = if (composingStart >= 0 && composingEnd >= 0 && composingStart != composingEnd) {
             minOf(composingStart, composingEnd) to maxOf(composingStart, composingEnd)
         } else {
             null
         }
+        expire()
         val now = text
         val i = indexOfReport(sentSelections, reported, composingReported)
         // The selection the keyboard's edits leave, but the composing text of an older state from before
@@ -220,8 +248,11 @@ class ExpectedField {
         val late = if (ours) -1 else indexOfReport(readPast, reported, composingReported)
         // Newer selections of the keyboard's still to be reported: the one from before the read may be late (#763).
         val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty())
+        // Composing text the keyboard's edits had then and have no more: no tap makes it, so the report is late.
+        val surelyLate = lateOwn && composingReported != null && composingReported != currentComposing() &&
+            readPast[late] == Sent(reported, composingReported)
         lastReport = when {
-            i >= 0 && i < sentSelections.lastIndex || lateOwn -> Report.LATE
+            wordOpen && (i >= 0 && i < sentSelections.lastIndex || lateOwn) || surelyLate -> Report.LATE
             ours -> Report.NEWEST
             else -> Report.OTHER
         }
@@ -235,7 +266,9 @@ class ExpectedField {
         if (i >= 0) {
             // Reports come in order: those of selections from before the read will not come any more.
             readPast.clear()
-            repeat(i + 1) { sentSelections.removeFirst() }
+            repeat(if (selectionAlone(sentSelections[i], composingReported) && i < sentSelections.lastIndex) i else i + 1) {
+                sentSelections.removeFirst()
+            }
             return false
         }
         if (ours) {
@@ -246,13 +279,15 @@ class ExpectedField {
         }
         if (late >= 0) {
             placementSure = false
-            repeat(late + 1) { readPast.removeFirst() }
+            repeat(if (selectionAlone(readPast[late], composingReported)) late else late + 1) { readPast.removeFirst() }
         }
         if (lateOwn) {
             // Maybe late: the newer selections and the field as the keyboard's edits leave it stay (#763).
             if (now == null) deleteRunReported(reported, composingReported)
             return now != null
         }
+        // A move: no state of the keyboard's from before it is to be taken for a late report any more (#763).
+        readPast.clear()
         if (sentSelections.isNotEmpty()) {
             placementSure = false
             sentSelections.clear()
@@ -271,6 +306,14 @@ class ExpectedField {
         selEnd = reported.second
         return true
     }
+
+    /**
+     * A report of [state]'s selection without its composing text: an editor that reports the composing
+     * text in a second call reports it next, so [state] stays to be matched by that one and only those
+     * before it leave (#763). Not the newest of [sentSelections]: a report of that one settles them all.
+     */
+    private fun selectionAlone(state: Sent, composingReported: Pair<Int, Int>?) =
+        composingReported == null && state.composing != null
 
     /**
      * A report the keyboard's edits before the Delete key events of a run did not make, with the text not
@@ -401,7 +444,8 @@ class ExpectedField {
         deletedFrom = null
         deleteChecked = false
         val old = text
-        if (old == null || !composingKnown || newCursorPosition != 1) {            // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
+        if (old == null || !composingKnown || newCursorPosition != 1) {
+            // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
             limitTo(limitAfter(inserted?.length ?: 0))
             text = null
             change = null
@@ -537,12 +581,57 @@ class ExpectedField {
 
     private fun currentComposing() = if (composingKnown && composingStart >= 0) composingStart to composingEnd else null
 
-    /** [selection] is where one of the keyboard's edits puts the selection, the composing text as it is now: see [selectionSent]. */
+    /**
+     * [selection] is where one of the keyboard's edits puts the selection, the composing text as it is
+     * now: see [selectionSent]. In a batch only the state it ends in is reported, so only that one is
+     * kept ([batchEnded]): a step of it would wait for a report that never comes (#763).
+     */
     private fun sent(selection: Pair<Int, Int>) {
         val state = Sent(selection, currentComposing())
-        if (sentSelections.lastOrNull() == state) return
+        if (batchDepth > 0) {
+            batchState = state
+            return
+        }
+        record(state)
+    }
+
+    private fun record(state: Sent) {
+        val last = sentSelections.lastOrNull()
+        if (last != null && last == state) {
+            last.at = clock()
+            return
+        }
+        state.at = clock()
         sentSelections.addLast(state)
         if (sentSelections.size > MAX_SENT_SELECTIONS) sentSelections.removeFirst()
+    }
+
+    /** beginBatchEdit(): the editor reports nothing until the outermost batch ends ([batchEnded]). */
+    fun batchStarted() {
+        if (batchDepth++ > 0) return
+        beforeBatch = if (text != null) currentState() else null
+        batchState = null
+    }
+
+    /**
+     * endBatchEdit(): the editor reports the state the batch leaves, once, unless it is the one the
+     * batch began in (a comma that took the place of the space before it): it reports a change only.
+     */
+    fun batchEnded() {
+        if (batchDepth == 0 || --batchDepth > 0) return
+        val state = batchState ?: return
+        batchState = null
+        if (state != beforeBatch) record(state)
+    }
+
+    /**
+     * States not reported within [OPEN_MS] of their edits will not be (#763): the editor reports a change
+     * only. The newest one stays: its report is the keyboard's own whenever it comes.
+     */
+    private fun expire() {
+        val now = clock()
+        while (readPast.isNotEmpty() && now - readPast.first().at > OPEN_MS) readPast.removeFirst()
+        while (sentSelections.size > 1 && now - sentSelections.first().at > OPEN_MS) sentSelections.removeFirst()
     }
 
     /**
@@ -680,6 +769,9 @@ class ExpectedField {
     private companion object {
         /** The keyboard's selections kept for the editor's reports still to come ([selectionReported]). */
         const val MAX_SENT_SELECTIONS = 16
+
+        /** How long a state of the keyboard's edits waits for its report, in milliseconds (#763). */
+        const val OPEN_MS = 2_000L
 
         /** How many characters as the eye sees them [s] holds (an emoji, a letter with its accent are one each). */
         fun characters(s: String): Int {

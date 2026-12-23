@@ -4,8 +4,11 @@ import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.text.InputType
 import android.text.Selection
+import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
@@ -17,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,7 +72,7 @@ class LateReportServiceTest {
         keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
         // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
-        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
+        serviceField("mStartedInputConnection", DeleteKeys(field.onCreateInputConnection(EditorInfo())!!))
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
@@ -188,9 +192,63 @@ class LateReportServiceTest {
     }
 
     @Test
-    fun `a word left by a tap into it teaches nothing, unlike before #763`() {
-        // It was never checked: it may be a typo, or the user taps in to change a letter.
-        assertFalse(learnedAfterThree("flombix") { tap("a flom".length, dropComposing = true); reportAll() })
+    fun `a word left by a tap into it teaches as before`() {
+        assertTrue(learnedAfterThree("flombix") { tap("a flom".length, dropComposing = true); reportAll() })
+    }
+
+    // The second review's cases (#766), reports on time: what master taught, they teach.
+
+    @Test
+    fun `a typo put right by a tap into the word teaches the word and the typo, as on master`() {
+        val personal = en().personal!!
+        val before = personal.wordCount("window")
+        repeat(2) {
+            typeLate("a winfow", lag = 0)
+            pause()
+            tap("a winf".length, dropComposing = false)
+            settle()
+            key(null)
+            settle()
+            typeLate("d", lag = 0)
+            settle()
+            assertEquals("a window", text())
+            send()
+        }
+        assertEquals("counted in both messages", 2, (personal.wordCount("window") - before).toInt())
+        assertTrue("the typo remembered", "window" in personal.fixesOf("winfow"))
+    }
+
+    @Test
+    fun `a word typed again after a tap away and back is learned, as on master`() {
+        repeat(3) {
+            typeLate("a zimbrolk", lag = 0)
+            pause()
+            val end = text().length
+            tap(0, dropComposing = false)
+            settle()
+            tap(end, dropComposing = false)
+            settle()
+            key(null)
+            settle()
+            typeLate("k ", lag = 0)
+            settle()
+            send()
+        }
+        assertEquals(3, en().personal!!.wordCount("zimbrolk").toInt())
+        assertTrue(en().isKnown("zimbrolk"))
+    }
+
+    @Test
+    fun `a whole word followed by a tap elsewhere is counted, as on master`() {
+        repeat(3) {
+            typeLate("a flombiw", lag = 0)
+            pause()
+            tap(0, dropComposing = false)
+            settle()
+            send()
+        }
+        assertEquals("master: 0, 1, 2", 2, en().personal!!.wordCount("flombiw").toInt())
+        assertFalse(en().isKnown("flombiw"))
     }
 
     // ------------------------------------------------------------------ a real move still ends the word
@@ -294,9 +352,215 @@ class LateReportServiceTest {
         assertEquals("the correction taken back, as with reports on time (LateCheckServiceTest)", "a fsr", text())
     }
 
+    @Test
+    fun `a tap reported while Space's report is awaited ends the undo of its correction`() {
+        typeLate("far fsr", lag = 0)
+        key(' ')
+        assertEquals("far far ", text())
+        due.clear() // the editor reports Space's edits only with the tap's
+        tap("far ".length, dropComposing = false) // after the same text the correction put in
+        reportAll()
+        key(null) // Backspace deletes there, it does not take the correction back there
+        reportAll()
+        assertEquals("farfar ", text())
+    }
+
+    // ------------------------------------------------------------------ a tap whose report is still to come
+
+    @Test
+    fun `a letter after a tap whose report is behind the keyboard's goes where the cursor went`() {
+        typeLate("a fs", lag = 99)
+        tap(0, dropComposing = false)
+        val moved = movedCount()
+        key('x')
+        assertEquals("xa fs", text())
+        assertEquals("the read found the move", moved + 1, movedCount())
+    }
+
+    @Test
+    fun `a letter after a tap at the word's end whose report is behind the keyboard's types there once`() {
+        typeLate("a fs", lag = 99)
+        tap("a fs".length, dropComposing = true) // at the cursor: the editor ends the composing text
+        key('r')
+        assertEquals("a fsr", text())
+    }
+
+    @Test
+    fun `a Delete after a tap whose report is behind the keyboard's deletes where the cursor went`() {
+        typeLate("a fs", lag = 99)
+        tap("a".length, dropComposing = false)
+        key(null)
+        assertEquals(" fs", text())
+    }
+
+    // ------------------------------------------------------------------ nothing written where the cursor was (#763 review)
+
+    @Test
+    fun `a rewrite after a tap before a comma goes where the text is`() {
+        // The comma takes the place of the space before it: the batch ends where it began, so the editor
+        // reports nothing, and the states inside it were never to be reported.
+        typeLate("hello ,", lag = 0)
+        pause() // the keyboard reads the field
+        tap(text().indexOf(','), dropComposing = false)
+        reportAll()
+        rewriteUpper()
+        assertEquals("HELLO,", text())
+    }
+
+    @Test
+    fun `a rewrite after a tap reported just as a late one of the keyboard's goes where the text is`() {
+        typeLate("a ", lag = 99)
+        val afterSpace = due.last()
+        typeLate("fsr", lag = 99)
+        due.clear()
+        tap("a ".length, dropComposing = true)
+        due.clear()
+        report(afterSpace) // may be late: the selection is read before anything writes by it
+        rewriteUpper()
+        assertEquals("A FSR", text())
+    }
+
+    @Test
+    fun `a slide on Delete after taps around a comma takes the word before the cursor`() {
+        prefill("\nthe rest of it")
+        typeLate("hello ,", lag = 0)
+        assertEquals("hello,\nthe rest of it", text())
+        pause()
+        tap(12, dropComposing = false)
+        reportAll()
+        tap(text().indexOf(','), dropComposing = false)
+        reportAll()
+        slide(SpecialKey.SELECT_WORDS)
+        slide(SpecialKey.DELETE_WORD)
+        assertEquals(",\nthe rest of it", text())
+    }
+
+    @Test
+    fun `a slide on Delete after a candidate as long as the word takes the word before the cursor`() {
+        prefill("a bronw\nthe rest of it")
+        tap("a bronw".length, dropComposing = false)
+        reportAll()
+        // The candidate in the word's place: the cursor ends where it was, so the editor reports nothing.
+        setField("suggestionsWord", "")
+        call("onSuggestionPicked", SuggestionStripView.Item("brown", atCursor = true))
+        idle()
+        note()
+        reportAll()
+        assertEquals("a brown\nthe rest of it", text())
+        pause()
+        tap(12, dropComposing = false)
+        reportAll()
+        tap("a brown".length, dropComposing = false)
+        reportAll()
+        slide(SpecialKey.SELECT_WORDS)
+        slide(SpecialKey.DELETE_WORD)
+        assertEquals("a \nthe rest of it", text())
+    }
+
+    @Test
+    fun `a letter after taps around a comma goes where the cursor went, without the comma's space`() {
+        prefill("\nthe rest of it ")
+        typeLate("hello ,", lag = 0)
+        pause()
+        tap(text().indexOf(','), dropComposing = false)
+        reportAll()
+        tap(text().length, dropComposing = false)
+        reportAll()
+        typeLate("x", lag = 0)
+        assertEquals("hello,\nthe rest of it x", text())
+    }
+
+    @Test
+    fun `a phrase from the strip is not put in where the cursor went`() {
+        tapJustAsLate()
+        setField("suggestionsWord", "fsr")
+        call("onSuggestionPicked", SuggestionStripView.Item("far away", phrase = true))
+        idle()
+        note()
+        reportAll()
+        assertEquals("a fsr", text())
+    }
+
+    @Test
+    fun `an emoji from the strip is not put in where the cursor went`() {
+        tapJustAsLate()
+        setField("suggestionsWord", "fsr")
+        call("replaceWordWithEmoji", "🌹")
+        idle()
+        note()
+        reportAll()
+        assertEquals("a fsr", text())
+    }
+
+    @Test
+    fun `a word ended by the app's Send teaches though an older empty field of the keyboard's was never reported`() {
+        repeat(3) {
+            key('a')
+            key(null) // the field empty again, by the keyboard: a report of that would be its own
+            due.clear() // the editor swallowed it
+            typeLate("a flombix", lag = 99)
+            due.clear()
+            pause()
+            field.setText("") // sent
+            note()
+            reportAll()
+            pause()
+        }
+        assertTrue((field("correctors") as CorrectorRepository).get("en")!!.isKnown("flombix"))
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun text() = field.text.toString()
+
+    /** "a fsr" typed, reports swallowed, and a tap in front of the word reported just as a late one of the keyboard's. */
+    private fun tapJustAsLate() {
+        typeLate("a ", lag = 99)
+        val afterSpace = due.last()
+        typeLate("fsr", lag = 99)
+        due.clear()
+        tap("a ".length, dropComposing = true)
+        due.clear()
+        report(afterSpace)
+    }
+
+    /** The field holds [after] already, the cursor at its start. */
+    private fun prefill(after: String) {
+        field.setText(after)
+        Selection.setSelection(field.text, 0)
+        note()
+        reportAll()
+        pause()
+    }
+
+    /** A slide on Delete over one word: [special] shows it selected, or deletes it. */
+    private fun slide(special: SpecialKey) {
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = special, count = 1))
+        idle()
+        note()
+        reportAll()
+    }
+
+    /**
+     * The whole field rewritten in capitals the way Fix & style and the one-tap fixes write (#289): the
+     * text read around the selection the keyboard has, and put back at the offsets that selection gives.
+     */
+    private fun rewriteUpper() {
+        val hostClass = Class.forName(LlmKeyboardService::class.java.name + "\$TextCheckHost")
+        val host = hostClass.getDeclaredConstructor(LlmKeyboardService::class.java)
+            .apply { isAccessible = true }.newInstance(service) as TextCheckController.Host
+        val ic = host.inputConnection!!
+        val read = RewriteEdit.read(ic, host.selStart, host.selEnd) ?: error("no field read")
+        val scope = (RewriteEdit.pick(read) as RewriteEdit.Pick.Ok).scope
+        RewriteEdit.write(ic, RewriteEdit.Edit(scope.start, scope.end, scope.text.uppercase()))
+        idle()
+        note()
+        reportAll()
+    }
+
+    private fun setField(name: String, value: Any?) {
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
 
     private fun movedCount() = FeatureUse.snapshot()["word_moved"]?.count ?: 0
 
@@ -317,6 +581,22 @@ class LateReportServiceTest {
             pause()
         }
         return (field("correctors") as CorrectorRepository).get("en")!!.isKnown(word)
+    }
+
+    private fun en() = (field("correctors") as CorrectorRepository).get("en")!!
+
+    /** Every report in, a pause, and the reports of what the pause did. */
+    private fun settle() {
+        reportAll()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
+        reportAll()
+    }
+
+    /** The app sends the message: it empties the field. */
+    private fun send() {
+        field.setText("")
+        note()
+        settle()
     }
 
     /** A pause with no key: what the keyboard does after a while runs. */
@@ -377,6 +657,18 @@ class LateReportServiceTest {
         if (splitReports && now.composingStart >= 0) due.addLast(now.copy(composingStart = -1, composingEnd = -1))
         due.addLast(now)
         last = now
+    }
+
+    /** The field's connection, with Delete key events done as the editor does them: the harness has no window to send them through. */
+    private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+            val text = field.text
+            val a = Selection.getSelectionStart(text)
+            val b = Selection.getSelectionEnd(text)
+            if (a != b) text.delete(minOf(a, b), maxOf(a, b)) else if (a > 0) text.delete(a - 1, a)
+            return true
+        }
     }
 
     private fun serviceField(name: String, value: Any) {

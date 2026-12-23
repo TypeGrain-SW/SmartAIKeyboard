@@ -50,10 +50,11 @@ data class CommittedWord(
     /** The word started a sentence (or the field): a capital put on it is the sentence's, never a name's (#679). */
     val startOfSentence: Boolean = false,
     /**
-     * The word was left where it was typed, never checked: the cursor moved away from it, or it was no longer
-     * where the keyboard had put it (`word_moved`, #763). It may be a typo, or only the start of a word the
-     * user went on typing, so it teaches nothing: neither a word, nor a typo fixed, nor where the finger lands.
-     * Its uses of words already learned still count.
+     * The word was left where it was typed, never checked: a late report of the keyboard's own let it pass,
+     * and the check after it found it no longer where the keyboard had put it (`word_moved` "check", #763).
+     * What happened is not known: it may be a typo, or only the start of a word the user went on typing, so
+     * it teaches nothing: neither a word, nor a typo fixed, nor where the finger lands. Its uses of words
+     * already learned still count. A word a reported move ended teaches as any other.
      */
     val dropped: Boolean = false,
 )

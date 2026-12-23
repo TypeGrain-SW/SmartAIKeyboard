@@ -901,8 +901,8 @@ class AutocorrectSession(
     /**
      * The cursor moved or the field changed: forget everything about the current word. The word
      * stays in the editor as typed, so it is reported as committed (for learning) like any other.
-     * [dropped]: the word was left unchecked because the cursor left it or it was no longer where the
-     * keyboard put it (#763); its entry teaches nothing ([CommittedWord.dropped]).
+     * [dropped]: the word was left unchecked, found by a check no longer where the keyboard put it after
+     * a late report let it pass (#763); its entry teaches nothing ([CommittedWord.dropped]).
      */
     fun reset(dropped: Boolean = false) {
         keepRestored()
