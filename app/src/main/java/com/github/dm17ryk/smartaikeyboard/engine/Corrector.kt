@@ -235,12 +235,17 @@ class Corrector(
          * is two near slips from "зарегистрированные" and the dropped "н", not three, and went
          * unfixed. Measured with touch scatter (TouchProbeTest: a double dropped from words of 7
          * letters or more, and ordinary typing of the same words; only calls the rule changes).
-         * The limit was picked on seeds 7 and 8: from 9 letters 55 right for 3 wrong over ru and
-         * en (36:2 and 18:1), from 8 letters ru 45:4, en 30:4 and Hebrew 11:8 (29:11 from 7),
-         * under the ten for one asked. On four unseen seeds (11 to 14) with the finished rule: ru
-         * 80:6, en 25:2, over both 105:8 (13:1), Hebrew 2:1 (it has few words of 9 letters).
-         * Valid words the dictionary lacks, 9 letters or more (held-out sets, alone and after
-         * four different words): none changed.
+         * The limit was picked on seeds 7 and 8: from 9 letters ru 36:2 and en 18:1 (54:3, 55:3
+         * with Hebrew's 1:0), from 8 letters ru 45:4, en 30:4 and Hebrew 11:8 (29:11 from 7),
+         * under the ten for one asked. On four unseen seeds (11 to 14) with the finished rule,
+         * the two halves of the probe apart: with a double dropped on purpose ru 80:4, en 25:2,
+         * Hebrew 2:1 (it has few words of 9 letters), ru and en together 105:6; ordinary typing
+         * of the same words gains nothing (no right fix) and has 2 wrong in ru (0:2): all right
+         * fixes come from the first half, so the ratio depends on how often a double is dropped.
+         * In one user's logs (December) 17 of 75 words of 9 letters or more with a double letter
+         * were typed with a double missing, about one in four. Valid words the dictionary lacks, 9
+         * letters or more (held-out sets, alone and after four different words): none changed.
+         * Left as it is: a word with two doubles, one dropped, gains nothing.
          */
         val doubleSlipMinLength: Int = 9,
         /**

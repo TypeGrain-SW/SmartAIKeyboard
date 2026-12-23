@@ -16,10 +16,14 @@ import org.junit.Test
  * Run: `TOUCH_PROBE=ru,en,he` (languages; `1` means all three) and optionally
  * `TOUCH_PROBE_SEEDS=7,8` (the default; pick seeds the rule was not tuned on for a check) and
  * `TOUCH_PROBE_MIN_LEN=7`. The words come from eval/sentences_*.txt and are typed with a Gaussian
- * scatter of 0.28, 0.35 and 0.42 key widths, the nearest key taking the press. Two scenarios:
- * `plain` (ordinary typing) and `drop` (one letter of the first double letter left out, the
- * slip of #704). Only the calls where [baseline] and [candidate] differ are counted: `null->right`
- * and `wrong->right` are gains, `null->WRONG` and `right->WRONG` are harm. The result goes to
+ * scatter of 0.28, 0.35 and 0.42 key widths, the nearest key taking the press. Three scenarios:
+ * `plain` (ordinary typing, typos only), `drop` (one letter of the first double letter left out,
+ * the slip of #704) and `whole` (the word typed right, or reaching another valid word: every
+ * change there is harm). Give the scenarios apart: a rule of the `drop` kind gains only in `drop`,
+ * and a ratio over all three says little. Only the calls where [baseline] and [candidate] differ
+ * are counted: `null->right` and `wrong->right` are gains, `null->WRONG`, `right->WRONG` and
+ * `wrong->wrong` are harm, and `lost` (`other->null`) counts corrections the candidate no longer
+ * makes, which a rule that holds corrections back would show. The result goes to
  * build/touch-probe/<lang>.txt (the summary at the end of the file, every changed call before it).
  *
  * To measure another rule, change [baseline] and [candidate] and the `drop` scenario.
@@ -61,7 +65,7 @@ class TouchProbeTest {
                 val w = x[k]
                 if (w.length < minLen) continue
                 val dbl = doubled.find(w)
-                for (scenario in listOf("plain", "drop")) {
+                for (scenario in listOf("plain", "drop", "whole")) {
                     val src = if (scenario == "drop") dbl?.let { w.removeRange(it.range.first, it.range.first + 1) } ?: continue else w
                     val sb = StringBuilder()
                     val touches = ArrayList<Touch?>()
@@ -76,7 +80,10 @@ class TouchProbeTest {
                         touches += Touch((px - q.first).toFloat(), (py - q.second).toFloat())
                     }
                     val typed = sb.toString()
-                    if (typed == w || lex.contains(typed)) continue
+                    // `whole`: the word typed right, or reaching another valid word, with the same scatter:
+                    // any change there is harm. The other scenarios are typos, valid words left out.
+                    val valid = typed == w || lex.contains(typed)
+                    if (valid != (scenario == "whole")) continue
                     calls.merge(scenario, 1, Int::plus)
                     val prev = if (k == 0) BigramModel.START else x[k - 1]
                     val before = old.correct(typed, prev, touches)
@@ -100,14 +107,16 @@ class TouchProbeTest {
         }
         out.println("SUMMARY $lang seeds=$seeds typed-wrong calls $calls")
         for (from in minLen..12) {
-            val row = listOf("plain", "drop").joinToString("; ") { sc ->
+            val row = listOf("plain", "drop", "whole").joinToString("; ") { sc ->
                 val right = count(tally, sc, from) { it.endsWith("right") }
                 val wrong = count(tally, sc, from) { it.endsWith("WRONG") }
-                "$sc $right:$wrong"
+                val lost = count(tally, sc, from) { it == "other->null" }
+                "$sc $right:$wrong lost $lost"
             }
             val right = count(tally, null, from) { it.endsWith("right") }
             val wrong = count(tally, null, from) { it.endsWith("WRONG") }
-            out.println("SUMMARY $lang word length >= $from: right $right wrong $wrong ($row)")
+            val lost = count(tally, null, from) { it == "other->null" }
+            out.println("SUMMARY $lang word length >= $from: right $right wrong $wrong lost $lost ($row)")
         }
         out.close()
     }

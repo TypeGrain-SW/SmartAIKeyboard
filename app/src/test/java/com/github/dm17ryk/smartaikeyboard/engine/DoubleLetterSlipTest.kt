@@ -5,9 +5,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * #704: in a long word a double letter typed once, or a single one typed twice, is not a slip for
- * the far-slips gate ([Corrector.Config.doubleSlipMinLength], #543). "заоегистрировпные" is two
- * near slips (о, п) and the dropped "н" of "зарегистрированные": it was kept as far slips.
+ * #704: in a long word a double letter of the word typed once is not a slip for the far-slips gate
+ * ([Corrector.Config.doubleSlipMinLength], #543). A letter typed twice that the word has once still
+ * is one ("песпттание", CorrectorTest). "заоегистрировпные" is two near slips (о, п) and the
+ * dropped "н" of "зарегистрированные": it was kept as far slips.
  */
 class DoubleLetterSlipTest {
     private val ru = TestData.corrector("ru", Corrector.Config(maxResults = 8))
