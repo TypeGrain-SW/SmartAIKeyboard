@@ -61,6 +61,22 @@ class ChangeTrackingTest {
     }
 
     @Test
+    fun `a table noted whole drops its keys, so the notes never outgrow the tables while nothing takes them`() {
+        val model = PersonalModel("ru")
+        repeat(3 * 20_000) { model.learnWord(null, "w$it") } // pruned at its cap again and again, never taken
+        val whole = model.takeChanges()
+        assertEquals(setOf(PersonalModel.WORD), whole.tables)
+        assertTrue(whole.keys.none { it.tag == PersonalModel.WORD })
+
+        // Given back with keys of the same table taken later: the table is still written whole, alone.
+        model.giveBack(PersonalModel.Changes(setOf(key(PersonalModel.WORD, "кот"), key(PersonalModel.PAIR, "мой\tкот")), emptySet()))
+        model.giveBack(whole)
+        val back = model.takeChanges()
+        assertEquals(setOf(PersonalModel.WORD), back.tables)
+        assertEquals(whole.keys + key(PersonalModel.PAIR, "мой\tкот"), back.keys)
+    }
+
+    @Test
     fun `a stored row the model does not keep is noted, so the save deletes it`() {
         val model = PersonalModel.fromEntries("ru", sequenceOf(PersonalModel.Entry(PersonalModel.FIX, "а\tб", doubleArrayOf(1.0))))
         assertEquals(setOf(key(PersonalModel.FIX, "а\tб")), model.rowsOf(model.takeChanges()).gone.toSet())

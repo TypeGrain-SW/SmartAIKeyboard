@@ -278,7 +278,7 @@ class PersonalModel(val lang: String) {
     private fun pruneFixes(learned: String) {
         prune(FIX, fixes, MAX_FIXES, learned) { key, delta -> adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta) }
         rebuildTargets()
-        changedTables += CONFUSION
+        changedWhole(CONFUSION)
     }
 
     private fun rebuildTargets() {
@@ -359,9 +359,21 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** Notes an entry changed or removed, for the next flush; called under [lock]. */
+    /**
+     * Notes an entry changed or removed, for the next flush; called under [lock]. Not when its table is
+     * noted whole already: the flush writes that table as it is then, its keys with it.
+     */
     private fun changed(tag: Char, key: String) {
-        changedKeys += Key(tag, key)
+        if (tag !in changedTables) changedKeys += Key(tag, key)
+    }
+
+    /**
+     * Notes the table [tag] changed as a whole, its keys noted so far dropped: the flush writes the table
+     * as it is then. So the notes never outgrow the tables, also while nothing takes them (#727: a build
+     * that still saves to the text files).
+     */
+    private fun changedWhole(tag: Char) {
+        if (changedTables.add(tag)) changedKeys.removeAll { it.tag == tag }
     }
 
     /**
@@ -424,8 +436,8 @@ class PersonalModel(val lang: String) {
 
     /** [changes] were not written: they are noted again, for the next flush. */
     fun giveBack(changes: Changes) = synchronized(lock) {
-        changedKeys += changes.keys
-        changedTables += changes.tables
+        changes.tables.forEach(::changedWhole)
+        changes.keys.forEach { changed(it.tag, it.key) }
     }
 
     /**
@@ -562,7 +574,7 @@ class PersonalModel(val lang: String) {
         learned: String?,
         changed: ((key: String, delta: Double) -> Unit)? = null,
     ) {
-        changedTables += tag
+        changedWhole(tag)
         for ((key, count) in map) {
             if (key == learned) continue
             map[key] = count / 2

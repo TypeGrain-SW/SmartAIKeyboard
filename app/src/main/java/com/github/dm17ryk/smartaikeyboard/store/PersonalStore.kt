@@ -236,9 +236,14 @@ class PersonalStore(
         return saved
     }
 
-    /** Stores [words] in place of the learned and removed words of [lang]. False when nothing was written. */
+    /**
+     * Stores [words] in place of the learned and removed words of [lang]. The deletions still pending for
+     * [lang] are made first, as in [save], so a word the user added again after one is stored as added
+     * again; while one of them cannot be made, nothing is written. False when nothing was written.
+     */
     @Synchronized
     fun replaceWords(lang: String, words: LearnedWords): Boolean {
+        if (!runPending(lang, words, null)) return false
         val changes = words.takeChanges() // all of them written now
         val written = using(false) { db ->
             db.inTransaction { StoreRows.writeWords(db, lang, words, clock()) }
@@ -248,9 +253,10 @@ class PersonalStore(
         return written
     }
 
-    /** Stores [model] in place of the personal model of [lang]. False when nothing was written. */
+    /** Stores [model] in place of the personal model of [lang], the pending deletions first as in [replaceWords]. */
     @Synchronized
     fun replaceModel(lang: String, model: PersonalModel): Boolean {
+        if (!runPending(lang, null, model)) return false
         val changes = model.takeChanges() // all of them written now
         val written = using(false) { db ->
             db.inTransaction { StoreRows.writeModel(db, lang, model, clock()) }
@@ -262,16 +268,28 @@ class PersonalStore(
 
     /**
      * Moves the learned words of [lang], read from the text [file], into the store, then deletes [file].
-     * True once the words are stored for good and the file is gone. See [moveIn].
+     * True once the words are stored for good and the file is gone. See [moveIn]. The deletions still
+     * pending for [lang] are made on [words] first, then in the store: the file is older than all of
+     * them, so it never brings a deleted word back. While one of them cannot be made, nothing is moved.
      */
     @Synchronized
-    fun moveWordsIn(lang: String, file: File, words: LearnedWords): Boolean =
-        moveIn(lang, WORDS, file) { db -> StoreRows.writeWords(db, lang, words, clock()) { step(Step.ROWS) } }
+    fun moveWordsIn(lang: String, file: File, words: LearnedWords): Boolean {
+        val kept = pendingMadeOn(lang, words, PersonalModel(lang)).words
+        if (!runPending(lang, null, null)) return false
+        return moveIn(lang, WORDS, file) { db -> StoreRows.writeWords(db, lang, kept, clock()) { step(Step.ROWS) } }
+    }
 
     /** As [moveWordsIn], for the personal model of [lang] read from [file]. */
     @Synchronized
-    fun moveModelIn(lang: String, file: File, model: PersonalModel): Boolean =
-        moveIn(lang, MODEL, file) { db -> StoreRows.writeModel(db, lang, model, clock()) { step(Step.ROWS) } }
+    fun moveModelIn(lang: String, file: File, model: PersonalModel): Boolean {
+        val kept = pendingMadeOn(lang, LearnedWords(), model).model
+        if (!runPending(lang, null, null)) return false
+        return moveIn(lang, MODEL, file) { db -> StoreRows.writeModel(db, lang, kept, clock()) { step(Step.ROWS) } }
+    }
+
+    /** The deletions still pending for [lang] made on [words] and [model], as [load] makes them. */
+    private fun pendingMadeOn(lang: String, words: LearnedWords, model: PersonalModel): Loaded =
+        pending?.of(lang).orEmpty().fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded) }
 
     /**
      * Writes the rows of [what] with [write] and marks it moved, in one transaction, made durable
@@ -332,26 +350,30 @@ class PersonalStore(
         deleting(PendingDeletions.Deletion(PendingDeletions.Action.LANGUAGE, lang))
 
     /**
-     * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([deleteNow]) and
+     * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([runPending]) and
      * takes it off the list once it is held. A deletion the store could not make waits on the list for
      * the next [save] or [load], also across a restart. True when it is made, or kept to be made: a list
-     * that cannot be written (a full disk) does not stop the deletion itself.
+     * that cannot be written (a full disk) does not stop the deletion itself. The deletions of [d]'s
+     * language still pending from before are made first, in their order ([runPending]): a later one is
+     * never held while an earlier one waits, which a restart would then make over it.
      */
     private fun deleting(d: PendingDeletions.Deletion, words: LearnedWords? = null, model: PersonalModel? = null): Boolean {
-        val kept = pending?.add(d) ?: false
-        val made = deleteNow(d, words, model)
-        if (made) pending?.done(d)
-        return made || kept
+        val list = pending ?: return deleteNow(d, words, model)
+        val kept = list.add(d) // in memory always, on disk when [kept]
+        return runPending(d.lang, words, model) || kept
     }
 
     /**
      * Makes the deletions still pending for [lang] in the store, the oldest first; they are made in
      * memory already. False when one of them is not, which stops there: nothing is saved over it.
+     * [words] or [model] null: a deletion of a word takes them from the store ([deleteNow]).
      */
-    private fun runPending(lang: String, words: LearnedWords, model: PersonalModel): Boolean {
+    private fun runPending(lang: String, words: LearnedWords?, model: PersonalModel?): Boolean {
         for (d in pending?.of(lang).orEmpty()) {
             if (!deleteNow(d, words, model)) return false
-            pending?.done(d)
+            // Not taken off the file: it stays pending, and nothing is saved over it until it is, or a
+            // restart would make it again over what this run saved after it.
+            if (pending?.done(d) == false) return false
         }
         return true
     }
@@ -360,10 +382,10 @@ class PersonalStore(
      * Makes [d] in the store: its rows deleted in one transaction, the file scrubbed, the copy set aside
      * and the left-over text files of its language deleted. True once all of that is done; the
      * checkpoint of the scrub may still be owed: it is made at the next use and at every open, so the
-     * deletion holds all the same. A [PendingDeletions.Action.WORD] without [words] and [model] is not made.
+     * deletion holds all the same. A [PendingDeletions.Action.WORD] without [words] or [model] (a whole
+     * write of the other, a move) takes them as the store has them, with the word forgotten.
      */
     private fun deleteNow(d: PendingDeletions.Deletion, words: LearnedWords?, model: PersonalModel?): Boolean {
-        if (d.action == PendingDeletions.Action.WORD && (words == null || model == null)) return false
         val asideGone = deleteAside()
         return using(false) { db ->
             if (failingDeletions > 0) {
@@ -372,7 +394,12 @@ class PersonalStore(
             }
             db.inTransaction {
                 when (d.action) {
-                    PendingDeletions.Action.WORD -> StoreRows.deleteWord(db, d.lang, d.word, words!!, model!!, clock())
+                    PendingDeletions.Action.WORD -> {
+                        val now = clock()
+                        val w = words ?: StoreRows.readWords(db, d.lang).also { it.forget(d.word, now) }
+                        val m = model ?: StoreRows.readModel(db, d.lang).also { it.forgetWord(d.word) }
+                        StoreRows.deleteWord(db, d.lang, d.word, w, m, now)
+                    }
                     PendingDeletions.Action.REMOVED -> StoreRows.dropRemoved(db, d.lang, d.word)
                     PendingDeletions.Action.CLEAR_REMOVED -> db.delete("removed_word", "lang = ?", arrayOf(d.lang))
                     PendingDeletions.Action.LANGUAGE -> StoreRows.DATA_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(d.lang)) }

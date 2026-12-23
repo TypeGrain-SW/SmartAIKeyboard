@@ -201,10 +201,10 @@ class PersonalStoreSaveTest {
         for (n in listOf(1, 20, 200)) {
             repeat(n) { model.learnWord(null, name(it)) }
             val changes = model.takeChanges()
-            val start = System.nanoTime()
             model.rowsOf(changes)
-            val ms = (System.nanoTime() - start) / 1e6
-            println("PersonalModel.rowsOf of $n changed keys: ${"%.3f".format(ms)} ms")
+            // The time the lock was held, as the model measures it: not the copy of whole tables, made outside it.
+            val ms = model.lastLockNanos / 1e6
+            println("PersonalModel.rowsOf of $n changed keys: lock held ${"%.3f".format(ms)} ms")
             assertTrue("$ms ms", ms < LOCK_BOUND_MS)
         }
     }
@@ -252,6 +252,118 @@ class PersonalStoreSaveTest {
         store.close()
         val again = store().load("ru")!!
         assertEquals(60L, again.words.get("кот")!!.added)
+    }
+
+    @Test
+    fun `a word added again over a pending deletion survives a whole write of the words and a restart`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        words.add("кот", WordSource.HAND, 60L)
+        // The pending deletion goes first, then the whole list with "кот" in it again.
+        assertTrue(store.replaceWords("ru", words))
+        assertFalse(pendingFile.exists())
+        assertTrue(store.save("ru", words, model))
+        store.close()
+        val again = store().load("ru")!!
+        assertEquals(60L, again.words.get("кот")!!.added)
+        assertFalse(again.words.isRemoved("кот"))
+    }
+
+    @Test
+    fun `the model learned again over a pending deletion survives a whole write of it and a restart`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        model.learnWord(null, "кот")
+        assertTrue(store.replaceModel("ru", model))
+        assertFalse(pendingFile.exists())
+        assertTrue(store.save("ru", words, model))
+        store.close()
+        assertEquals(1.0, store().loadModel("ru")!!.wordCount("кот"), 0.0)
+    }
+
+    @Test
+    fun `while a pending deletion cannot be made, a whole write refuses and keeps its changes`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 2 // the deletion, then its retry before the whole write
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        words.add("кот", WordSource.HAND, 60L)
+        assertFalse(store.replaceWords("ru", words))
+        assertTrue("the changes wait for the next save", words.hasChanges)
+        assertTrue(store.save("ru", words, model))
+        store.close()
+        assertEquals(60L, store().load("ru")!!.words.get("кот")!!.added)
+    }
+
+    @Test
+    fun `a move makes the pending deletions first and never brings a deleted word back`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        // A text file older than the deletion, still to be moved in: it holds "кот".
+        val file = File(tmp.root, "files/userdict/ru.txt").apply {
+            parentFile!!.mkdirs()
+            writeText(words().toText())
+        }
+        assertTrue(store.moveWordsIn("ru", file, LearnedWords.parse(file.readText())))
+        assertFalse(file.exists())
+        assertFalse(pendingFile.exists())
+        val stored = store.loadWords("ru")!!
+        assertFalse("кот" in stored)
+        assertTrue(stored.isRemoved("кот"))
+        assertTrue("мама" in stored)
+    }
+
+    @Test
+    fun `a later deletion makes the pending ones of its language first, so a restart never undoes it`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        // The user then takes it off the Removed list, leaving no trace of it.
+        words.dropRemoved("кот")
+        assertTrue(store.dropRemoved("ru", "кот"))
+        assertFalse("both made, in their order", pendingFile.exists())
+        store.close()
+        val next = store()
+        val again = next.load("ru")!!
+        assertFalse("кот" in again.words)
+        assertFalse("not put back on the Removed list by a replay", again.words.isRemoved("кот"))
+
+        // While the older one still fails, the later one waits behind it, and both are made in order.
+        again.words.forget("мама", 70L)
+        again.model.forgetWord("мама")
+        next.failingDeletions = 2
+        assertTrue(next.deleteWord("ru", "мама", again.words, again.model))
+        again.words.dropRemoved("мама")
+        assertTrue(next.dropRemoved("ru", "мама"))
+        assertEquals(2, pendingFile.readLines().size)
+        assertTrue(next.save("ru", again.words, again.model))
+        assertFalse(pendingFile.exists())
+        next.close()
+        val last = store().load("ru")!!
+        assertFalse("мама" in last.words)
+        assertFalse(last.words.isRemoved("мама"))
     }
 
     @Test
@@ -335,6 +447,10 @@ class PersonalStoreSaveTest {
         assertTrue(logged, logged.contains("4 pending deletions unreadable, dropped"))
         assertTrue(logged, logged.contains("1 pending deletions of a newer version, kept"))
         for (word in listOf("пёс", "мышь", "гусь", "два", "котен")) assertFalse(logged, logged.contains(word))
+        // The dropped lines are gone from the file too: a deleted word never stays there in plain text.
+        val rewritten = pendingFile.readText()
+        for (word in listOf("мышь", "гусь", "два", "котен")) assertFalse(rewritten, rewritten.contains(word))
+        assertTrue(rewritten, rewritten.contains("пёс"))
 
         assertTrue(pending.done(kot))
         assertEquals("1\tremoved\tru\tдом\n2\tword\tru\tпёс\textra\n", pendingFile.readText())
@@ -353,6 +469,20 @@ class PersonalStoreSaveTest {
         assertEquals(listOf(first, third), PendingDeletions(pendingFile).all())
         assertEquals(listOf(first), PendingDeletions(pendingFile).of("ru"))
         assertFalse(File(pendingFile.path + ".new").exists())
+    }
+
+    @Test
+    fun `a deletion whose done cannot be written stays in the list, as it stays in the file`() {
+        val first = PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот")
+        val second = PendingDeletions.Deletion(PendingDeletions.Action.REMOVED, "ru", "ёлка")
+        val list = PendingDeletions(pendingFile)
+        assertTrue(list.add(first))
+        assertTrue(list.add(second))
+        // The next list cannot be written beside the file: a folder (not empty) takes its name.
+        File(pendingFile.path + ".new").apply { mkdirs() }.resolve("x").writeText("")
+        assertFalse(list.done(first))
+        assertEquals(listOf(first, second), list.all())
+        assertTrue(pendingFile.readText().contains("кот"))
     }
 
     @Test

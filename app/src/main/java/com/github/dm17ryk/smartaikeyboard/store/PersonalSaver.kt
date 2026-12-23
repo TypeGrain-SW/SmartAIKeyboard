@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.store
 
+import android.os.SystemClock
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -11,32 +13,62 @@ import java.util.concurrent.TimeUnit
  * timer while nothing changed. A save that failed is tried again [RETRY_MS] later.
  *
  * [save] runs on [executor], the store's one thread, so saves and deletions never overlap; it returns
- * false when nothing was written (the changes are kept for the next one).
+ * false when nothing was written (the changes are kept for the next one), and a save that throws counts
+ * as one that failed. [clock] is the time since boot (it never jumps with the wall clock). After [stop]
+ * nothing is scheduled any more: a change made late (in onDestroy) is a no-op, never a crash.
  */
 class PersonalSaver(
     private val executor: ScheduledExecutorService,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val save: () -> Boolean,
 ) {
     private val timer = SaveTimer()
     private var scheduled: ScheduledFuture<*>? = null
     private var scheduledAt = Long.MAX_VALUE
 
-    /** Something learned changed: a save is due [IDLE_MS] from now, or sooner. */
+    /** Whether the run scheduled is a [saveNow]: it saves whatever the timer says. */
+    private var onDemand = false
+
+    private var stopped = false
+
+    /**
+     * Something learned changed: a save is due [IDLE_MS] from now, or sooner. A run already scheduled
+     * earlier stays: it asks the timer again when it comes ([run]), so typing on puts the save off.
+     */
     @Synchronized
     fun changed() {
+        if (stopped) return
         val due = timer.changed(clock())
-        if (due < scheduledAt) schedule(due)
+        if (due < scheduledAt) schedule(due, demand = false)
     }
 
     /** Saves now, whatever changed or not (the keyboard hides, is destroyed, memory is short). */
     @Synchronized
-    fun saveNow() = schedule(clock())
+    fun saveNow() {
+        if (!stopped) schedule(clock(), demand = true)
+    }
 
-    private fun schedule(at: Long) {
+    /** No save is scheduled from now on; [changed] and [saveNow] do nothing. Call [saveNow] before it. */
+    @Synchronized
+    fun stop() {
+        stopped = true
+        scheduled?.cancel(false)
+        scheduled = null
+        scheduledAt = Long.MAX_VALUE
+    }
+
+    private fun schedule(at: Long, demand: Boolean) {
         scheduled?.cancel(false)
         scheduledAt = at
-        scheduled = executor.schedule(::run, (at - clock()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+        onDemand = demand
+        scheduled = try {
+            executor.schedule(::run, (at - clock()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+        } catch (e: RejectedExecutionException) {
+            // The executor is shut down: nothing can be saved any more.
+            stopped = true
+            scheduledAt = Long.MAX_VALUE
+            null
+        }
     }
 
     private fun run() {
@@ -44,11 +76,26 @@ class PersonalSaver(
         synchronized(this) {
             scheduled = null
             scheduledAt = Long.MAX_VALUE
+            val demanded = onDemand
+            onDemand = false
+            if (stopped) return
+            if (!demanded) {
+                // Changes since this run was scheduled moved the save later ([changed] keeps the earlier run).
+                val due = timer.dueAt() ?: return
+                if (due > started) {
+                    schedule(due, demand = false)
+                    return
+                }
+            }
         }
-        val saved = save()
-        synchronized(this) {
-            timer.saved(started, saved, clock())
-            timer.dueAt()?.let { if (it < scheduledAt) schedule(it) }
+        var saved = false
+        try {
+            saved = save()
+        } finally {
+            synchronized(this) {
+                timer.saved(started, saved, clock())
+                if (!stopped) timer.dueAt()?.let { if (it < scheduledAt) schedule(it, demand = false) }
+            }
         }
     }
 

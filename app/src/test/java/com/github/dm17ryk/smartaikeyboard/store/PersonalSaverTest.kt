@@ -7,8 +7,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Delayed
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /** When the personal store saves (#727): after a pause in typing, never later than the cap, never idle. */
@@ -61,7 +67,7 @@ class PersonalSaverTest {
         try {
             val done = CountDownLatch(1)
             var thread: Thread? = null
-            val saver = PersonalSaver(executor) {
+            val saver = PersonalSaver(executor, clock = { System.nanoTime() / 1_000_000 }) {
                 thread = Thread.currentThread()
                 done.countDown()
                 true
@@ -73,5 +79,170 @@ class PersonalSaverTest {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    // ------------------------------------------------------------ PersonalSaver on a fake clock
+
+    /** A saver on a clock the test moves and an executor that runs what is due when told ([at]). */
+    private class Rig(results: List<Boolean> = emptyList(), private val fail: Int = 0) {
+        var now = 0L
+        val scheduler = ManualScheduler { now }
+        val saves = ArrayList<Long>()
+        private val answers = ArrayDeque(results)
+        private var failures = 0
+        val saver = PersonalSaver(scheduler, clock = { now }) {
+            saves += now
+            if (failures++ < fail) throw IllegalStateException("injected")
+            answers.removeFirstOrNull() ?: true
+        }
+
+        /** Moves the clock to [ms], running everything due on the way, in time order. */
+        fun at(ms: Long) {
+            while (true) {
+                val next = scheduler.nextDue() ?: break
+                if (next > ms) break
+                now = maxOf(now, next)
+                scheduler.runDue()
+            }
+            now = ms
+            scheduler.runDue()
+        }
+    }
+
+    @Test
+    fun `typing on puts the save off to the pause after the last change`() {
+        val r = Rig()
+        r.saver.changed()
+        r.at(10_000L)
+        r.saver.changed()
+        r.at(20_000L)
+        r.saver.changed()
+        r.at(IDLE_MS + 5_000L)
+        assertEquals("not at 30 s: the user typed until 20 s", emptyList<Long>(), r.saves)
+        r.at(20_000L + IDLE_MS)
+        assertEquals(listOf(20_000L + IDLE_MS), r.saves)
+        r.at(10 * MAX_WAIT_MS)
+        assertEquals("nothing changed since: no more saves", 1, r.saves.size)
+    }
+
+    @Test
+    fun `typing that never pauses is saved at the cap after the first change`() {
+        val r = Rig()
+        var t = 0L
+        while (t <= MAX_WAIT_MS + 10_000L) {
+            r.at(t)
+            r.saver.changed()
+            t += 10_000L
+        }
+        assertEquals(listOf(MAX_WAIT_MS), r.saves)
+    }
+
+    @Test
+    fun `a save that failed or threw is tried again after the retry wait`() {
+        val failed = Rig(results = listOf(false))
+        failed.saver.changed()
+        failed.at(IDLE_MS + RETRY_MS + 1_000L)
+        assertEquals(listOf(IDLE_MS, IDLE_MS + RETRY_MS), failed.saves)
+
+        val threw = Rig(fail = 1)
+        threw.saver.changed()
+        threw.at(IDLE_MS + RETRY_MS + 1_000L)
+        assertEquals("a throw leaves a next run", listOf(IDLE_MS, IDLE_MS + RETRY_MS), threw.saves)
+    }
+
+    @Test
+    fun `saveNow saves at once, before the pause is over`() {
+        val r = Rig()
+        r.saver.changed()
+        r.at(5_000L)
+        r.saver.saveNow()
+        r.at(5_000L)
+        assertEquals(listOf(5_000L), r.saves)
+        r.at(10 * MAX_WAIT_MS)
+        assertEquals("the change was saved: nothing is due", 1, r.saves.size)
+    }
+
+    @Test
+    fun `after stop, or with the executor shut down, a change is a no-op`() {
+        val r = Rig()
+        r.saver.changed()
+        r.saver.saveNow()
+        r.at(0L)
+        r.saver.stop()
+        r.saver.changed()
+        r.saver.saveNow()
+        r.at(10 * MAX_WAIT_MS)
+        assertEquals(listOf(0L), r.saves)
+
+        val shut = Rig()
+        shut.scheduler.shutdown()
+        shut.saver.changed() // no RejectedExecutionException
+        shut.saver.saveNow()
+        assertNull(shut.scheduler.nextDue())
+    }
+
+    /** Runs what is due by its [clock] only when told ([runDue]). */
+    private class ManualScheduler(private val clock: () -> Long) : AbstractExecutorService(), ScheduledExecutorService {
+        private inner class Task(val at: Long, val r: Runnable) : ScheduledFuture<Any?> {
+            var cancelled = false
+            var ran = false
+
+            override fun getDelay(unit: TimeUnit): Long = unit.convert(at - clock(), TimeUnit.MILLISECONDS)
+            override fun compareTo(other: Delayed): Int = getDelay(TimeUnit.MILLISECONDS).compareTo(other.getDelay(TimeUnit.MILLISECONDS))
+            override fun cancel(mayInterruptIfRunning: Boolean): Boolean {
+                cancelled = true
+                return !ran
+            }
+
+            override fun isCancelled(): Boolean = cancelled
+            override fun isDone(): Boolean = ran || cancelled
+            override fun get(): Any? = null
+            override fun get(timeout: Long, unit: TimeUnit): Any? = null
+        }
+
+        private val tasks = ArrayList<Task>()
+        private var shut = false
+
+        fun nextDue(): Long? = tasks.filter { !it.isDone }.minOfOrNull { it.at }
+
+        fun runDue() {
+            while (true) {
+                val task = tasks.filter { !it.isDone && it.at <= clock() }.minByOrNull { it.at } ?: return
+                task.ran = true
+                // As a real executor does, a task that throws ends there; the next ones still run.
+                runCatching { task.r.run() }
+            }
+        }
+
+        override fun schedule(command: Runnable, delay: Long, unit: TimeUnit): ScheduledFuture<*> {
+            if (shut) throw RejectedExecutionException("shut down")
+            return Task(clock() + unit.toMillis(delay), command).also { tasks += it }
+        }
+
+        override fun <V : Any?> schedule(callable: Callable<V>, delay: Long, unit: TimeUnit): ScheduledFuture<V> =
+            throw UnsupportedOperationException()
+
+        override fun scheduleAtFixedRate(command: Runnable, initialDelay: Long, period: Long, unit: TimeUnit): ScheduledFuture<*> =
+            throw UnsupportedOperationException()
+
+        override fun scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture<*> =
+            throw UnsupportedOperationException()
+
+        override fun execute(command: Runnable) {
+            schedule(command, 0L, TimeUnit.MILLISECONDS)
+        }
+
+        override fun shutdown() {
+            shut = true
+        }
+
+        override fun shutdownNow(): MutableList<Runnable> {
+            shut = true
+            return ArrayList()
+        }
+
+        override fun isShutdown(): Boolean = shut
+        override fun isTerminated(): Boolean = shut
+        override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
     }
 }

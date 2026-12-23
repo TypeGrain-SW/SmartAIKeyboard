@@ -71,12 +71,21 @@ internal class PendingDeletions(private val file: File) {
         return encodable(d) && write(list)
     }
 
-    /** The store holds [d]: it leaves the list, and the file goes once the list is empty. */
+    /**
+     * The store holds [d]: it leaves the list, and the file goes once the list is empty. When the file
+     * cannot be written, [d] stays in the list here too, as it stays in the file: memory never differs
+     * from the file, so this run makes it again (and tries the write again) before saving over it,
+     * instead of the next start replaying it over a word added again since.
+     */
     @Synchronized
     fun done(d: Deletion): Boolean {
         val list = loaded()
-        if (!list.remove(d)) return true
-        return write(list)
+        val at = list.indexOf(d)
+        if (at < 0) return true
+        list.removeAt(at)
+        if (write(list)) return true
+        list.add(at, d)
+        return false
     }
 
     /** Empties the list and deletes the file: the store was deleted whole. */
@@ -117,6 +126,8 @@ internal class PendingDeletions(private val file: File) {
         val dropped = whole.size - read.size - kept.size + torn
         if (dropped > 0) Log.w(TAG, "$dropped pending deletions unreadable, dropped")
         if (kept.isNotEmpty()) Log.w(TAG, "${kept.size} pending deletions of a newer version, kept")
+        // A line dropped may hold a deleted word in plain text: the file is written again without it.
+        if (dropped > 0 && !write(read)) Log.w(TAG, "pending deletions not rewritten without the dropped lines")
         return read
     }
 
