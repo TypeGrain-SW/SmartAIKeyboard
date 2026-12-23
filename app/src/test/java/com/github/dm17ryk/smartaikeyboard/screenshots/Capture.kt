@@ -5,25 +5,9 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import com.dropbox.differ.SimpleImageComparator
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.robolectric.Shadows.shadowOf
-
-/**
- * How the images are kept and compared (#261). Half size: the images stay small in the repository
- * and easy to review, and text is still readable. A small tolerance covers anti-aliasing that differs
- * between machines (images recorded on Windows or macOS, compared on CI's Linux); a moved or resized
- * view changes far more pixels than that.
- */
-val screenshotOptions = RoborazziOptions(
-    recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5),
-    compareOptions = RoborazziOptions.CompareOptions(
-        changeThreshold = 0.002F,
-        imageComparator = SimpleImageComparator(maxDistance = 0.007F, hShift = 1, vShift = 1),
-    ),
-)
 
 /** Runs what is due on the main thread: posted layout work, page builds, results of background loads. */
 fun idle() = shadowOf(Looper.getMainLooper()).idle()
