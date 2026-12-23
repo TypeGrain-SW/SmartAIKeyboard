@@ -368,9 +368,6 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** The issue that fixes the neon skins' Large keys pages with hints in [KNOWN_LOW]. */
         private const val HINT_GLOW_ISSUE = "#728"
 
-        /** The issue that fixes Clear diamond's Hebrew Large keys pages in [KNOWN_LOW]. */
-        private const val DIAMOND_HE_ISSUE = "#739"
-
         /** A known page's labels under 4.5:1, the lowest contrast any of them may come to ([floor]), and the [issue] that fixes them. */
         private class Known(val floor: Double, vararg labels: String, val issue: String) {
             val labels: Set<String> = labels.toSet()
@@ -378,16 +375,14 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
         /**
          * Pages known to have legends under 4.5:1, each with its low labels, the lowest contrast they may come to (a
-         * little under the lowest measured) and the issue that fixes them. Clear diamond's Hebrew Large keys
-         * ([DIAMOND_HE_ISSUE], pages measured first by #669): the tails of ק, ן and ץ reach its lit facets. Laser and
-         * Alien membrane with hints on ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. The gem skins of #611,
-         * whose wide letters and long labels reached past the stone's table onto its lit facets, are off the list:
-         * their table grows round the label (#663). A label not listed under 4.5:1, or a listed one under the floor,
-         * fails the test; so does a listed page that passes, so the list never keeps a page that is fixed.
+         * little under the lowest measured) and the issue that fixes them. Laser and Alien membrane with hints on
+         * ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. The gem skins of #611 are off the list: their
+         * wide letters, long labels and tails (Clear diamond's Hebrew ones, #739) reached past the stone's table onto
+         * its lit facets, and the table now grows round the label (#663). A label not listed under 4.5:1, or a listed
+         * one under the floor, fails the test; so does a listed page that passes, so the list never keeps a page that
+         * is fixed.
          */
         private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
-            ("diamond_platinum" to LegendPage.HE_LARGE) to Known(3.35, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
-            ("diamond_platinum" to LegendPage.HE_LARGE_HINTS) to Known(3.22, "ק", "ן", "ץ", issue = DIAMOND_HE_ISSUE),
             ("laser" to LegendPage.LARGE_HINTS) to Known(1.21, "d", issue = HINT_GLOW_ISSUE),
             ("laser" to LegendPage.HE_LARGE_HINTS) to Known(1.21, "ר", "־", issue = HINT_GLOW_ISSUE),
             ("alien_membrane" to LegendPage.HE_LARGE_HINTS) to Known(2.03, "׳", issue = HINT_GLOW_ISSUE),
