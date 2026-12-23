@@ -142145,7 +142145,7 @@ dellamorta	20
 papillae	20
 mmmhm	20
 jarryd	20
-#generated brand names (Wikidata, CC0, and the hand list), added by tools/make_proper_nouns.py (#678), not counted in the corpus
+#generated brand names, first names and places (Wikidata, CC0; OpenCorpora; the hand lists), added by tools/make_proper_nouns.py (#678, #725), not counted in the corpus
 accenture	1
 agoda	1
 agustawestland	1
@@ -142210,6 +142210,7 @@ bitbucket	1
 bitdefender	1
 blackrock	1
 blaupunkt	1
+bluesky	1
 bluestacks	1
 bomis	1
 bookcrossing	1
@@ -142250,6 +142251,7 @@ cyrix	1
 daihatsu	1
 dailymotion	1
 dallara	1
+deepl	1
 deepseek	1
 deezer	1
 delahaye	1
@@ -142475,6 +142477,7 @@ nvidia	1
 odnoklassniki	1
 omegle	1
 oneplus	1
+oneworld	1
 openai	1
 openmoko	1
 openmp	1
@@ -142569,6 +142572,7 @@ spanair	1
 speedtest	1
 spicejet	1
 staedtler	1
+starlink	1
 stellantis	1
 stihl	1
 stmicroelectronics	1
@@ -142659,9 +142663,11 @@ wikispecies	1
 wikitravel	1
 wikitribune	1
 wikiwand	1
+wildberries	1
 winrar	1
 winzip	1
 wipro	1
+wolt	1
 wordfast	1
 worldcat	1
 worldwideweb	1

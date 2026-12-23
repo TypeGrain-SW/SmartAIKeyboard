@@ -30,7 +30,7 @@ By: Wikidata contributors
 License: CC0 1.0
 License link: https://creativecommons.org/publicdomain/zero/1.0/
 Link: https://www.wikidata.org/
-Note: Brand, product and company names the list lacked, added after its "#generated brand names" line (en.txt, ru.txt in the source) by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list, and compiled with the list into en.lex and ru.lex. Names only.
+Note: Brand, product and company names the list lacked, and (ru.txt) the case forms of common first names (#725), added after its "#generated brand names" line (en.txt, ru.txt in the source) by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list, and compiled with the list into en.lex and ru.lex. Names only.
 
 Word frequency dictionaries (en.txt, ru.txt, he.txt)
 
@@ -64,7 +64,9 @@ Brand names (#678): en.txt and ru.txt end with the brand, product and company na
 ("TikTok", "Яндекс"), after a "#generated brand names" line, each with count 1, so every one
 ranks as the rarest word. They come from Wikidata (https://www.wikidata.org/, CC0 1.0, public
 domain), from a pinned snapshot in tools/wikidata_names, and from the tool's own hand list of
-brands ("Авито", "Venmo"), and are written by
+brands ("Авито", "Venmo"). Since #725, ru.txt's block also holds the case forms of common first names
+and short forms ("Юле", "Диме") the list lacked, from the same snapshot, the tool's hand list and
+OpenCorpora (see ../names/NOTICE.txt). They are written by
 tools/make_proper_nouns.py with ../names/<lang>.txt (see ../names/NOTICE.txt). Only the names are
 used. Run it again after tools/dict_paradigms, which rewrites everything after the first
 "#generated" line.

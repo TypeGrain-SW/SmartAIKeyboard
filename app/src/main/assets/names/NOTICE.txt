@@ -30,7 +30,7 @@ By: Wikidata contributors
 License: CC0 1.0
 License link: https://creativecommons.org/publicdomain/zero/1.0/
 Link: https://www.wikidata.org/
-Note: Brand, product and company names written as one word, and Russian family names, from a pinned Wikidata snapshot (tools/wikidata_names, #678). Names only: no descriptions, slogans or logos.
+Note: Brand, product and company names written as one word, and Russian family names and first names, from a pinned Wikidata snapshot (tools/wikidata_names, #678, #725). Names only: no descriptions, slogans or logos.
 
 Proper nouns (en.txt, ru.txt), #370
 
@@ -74,3 +74,14 @@ left out. A brand the word list lacks is added to ../dict/<lang>.txt as well (se
 keyboard can write it, unless it is one slip of a key from an everyday word. For ru.txt, a surname
 that OpenCorpora tags only as a surname but that the Tatoeba sentences never capitalise is kept, only
 offered, when Wikidata has its base form as a family name.
+
+First names (#725), ru.txt: the Russian labels in Russian letters of the given names (Wikidata P735)
+that 30 or more people of Russia and its neighbours have in the same pinned snapshot, without another
+language's spelling of a Russian name ("Алег" for "Олег"), and the tool's hand list of short and
+affectionate forms ("Юля", "Дима", "Серёжа"), each with its singular case forms from OpenCorpora (a few
+by hand). A form that is an ordinary word too ("поля", "соня") is a sure name only when the Tatoeba
+sentences write it with a capital at least 3 times and in 90% of the times; otherwise it is only offered
+(" ?"). The sure names are added to ../dict/ru.txt as well when it lacks them, but not a form that a
+slip of a key in an everyday word types more often than people mean it ("юля" of "для"). The same hand
+list adds a few places and well-known people's surnames ("Урал", "Лукашенко") in every case form, and the
+block also holds the brands above.

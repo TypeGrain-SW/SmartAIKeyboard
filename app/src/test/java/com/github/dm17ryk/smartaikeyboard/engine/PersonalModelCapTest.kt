@@ -176,6 +176,19 @@ class PersonalModelCapTest {
         assertEquals(setOf("b", "c"), PersonalModel.lowest(map, 2, kept = null).toSet())
     }
 
+    @Test
+    fun `a table pruned at its cap is noted changed whole, and only that table`() {
+        val m = model("w", WORDS, 1.0, ::word)
+        m.takeChanges()
+        m.learnWord(null, "new")
+        val changes = m.takeChanges()
+        assertEquals("the store rewrites the word table whole (#727)", setOf(PersonalModel.WORD), changes.tables)
+
+        val fixes = PersonalModel("ru")
+        for (i in 0..FIXES) fixes.learnFix("a" + letters(i), "b" + letters(i))
+        assertEquals(setOf(PersonalModel.FIX, PersonalModel.CONFUSION), fixes.takeChanges().tables)
+    }
+
     private companion object {
         const val WORDS = 20_000
         const val PAIRS = 30_000
