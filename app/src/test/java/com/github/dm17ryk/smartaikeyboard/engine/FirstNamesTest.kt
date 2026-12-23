@@ -73,7 +73,7 @@ class FirstNamesTest {
 
     @Test
     fun `sure names of the hand list are known with their capital`() {
-        for ((typed, name) in listOf("урал" to "Урал", "урале" to "Урале", "лукашенко" to "Лукашенко")) {
+        for ((typed, name) in listOf("урал" to "Урал", "урале" to "Урале", "лукашенко" to "Лукашенко", "кличко" to "Кличко")) {
             assertTrue(typed, names.isName(typed))
             assertEquals(typed, name, ru.correct(typed, "на").autoCorrection)
         }
@@ -115,8 +115,7 @@ class FirstNamesTest {
      */
     @Test
     fun `a first name that is an ordinary word too is a name only by its use`() {
-        val rows = File(root, "tools/make_proper_nouns_out/first_names_ru.txt").readLines(Charsets.UTF_8)
-            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
+        val rows = tableRows()
         val proofs = File(root, "tools/make_proper_nouns_out/proofs_ru.txt").readLines(Charsets.UTF_8)
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .associate { it.substringBefore('\t') to it.substringAfter('\t', "") }
@@ -131,6 +130,8 @@ class FirstNamesTest {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
                 }
+                outcome == "listed by another rule" -> assertTrue(form, word in entries)
+                outcome.startsWith("not taken") -> Unit  // not a first name of the tool; another rule may list it ("Петр")
                 mark == "sure" && row[3] == "-" -> assertEquals(form, "", entries[word])  // no ordinary word: a slip close
                 mark == "sure" -> {
                     assertEquals(form, "", entries[word])
@@ -157,6 +158,37 @@ class FirstNamesTest {
         for (word in listOf("любы", "моте", "толе")) {
             assertTrue(word, word in leftOut)
         }
+        // By hand: their ordinary readings ("кат", "тан", "лён", "толь") are hardly written; not "рома" ("стакан рома").
+        val byHand = rows.filter { it[6].startsWith("name, by hand") }.map { it[0].lowercase() }.toSet()
+        for (word in listOf("кате", "тане", "лене", "лену", "наде", "толя", "толю")) {
+            assertTrue(word, word in byHand)
+            assertTrue(word, proofs[word.replaceFirstChar(Char::uppercase)]!!.startsWith("hand list GIVEN_SURE ("))
+        }
+        for (word in listOf("рома", "рому", "коле", "пашу", "жене")) {
+            assertEquals(word, true, names.lookup(word)?.ambiguous)
+        }
+    }
+
+    /**
+     * Every form of a first name on the list has a row in the tool's table, and every Wikidata name the
+     * tool reads has one too, taken or with the reason it is not (#725 review): a missing row fails, so the
+     * table and the PR's numbers cannot drift from the list. The forms checked are those of the names of
+     * the table's last column, by the usual endings.
+     */
+    @Test
+    fun `every form of a first name on the list has a row in the table`() {
+        val table = tableRows()
+        val rows = table.map { it[0].lowercase() }.toSet()
+        val given = File(root, "tools/wikidata_names/given_names_ru.tsv").readLines(Charsets.UTF_8)
+            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
+            .filter { it[1].toInt() >= GIVEN_MIN_PEOPLE }.map { it[0].lowercase() }
+        assertTrue(table.size > 1000)
+        assertEquals(emptyList<String>(), given.filter { it !in rows })
+        val entries = listEntries()
+        val names = table.filter { !it[6].startsWith("not taken") }.map { it[7].lowercase() }.toSet()
+        val missing = names.flatMap { listOf(it) + caseForms(it) + masculineForms(it) }
+            .filter { it in entries && it !in rows }.distinct()
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test
@@ -172,6 +204,11 @@ class FirstNamesTest {
     }
 
     private val root = TestData.moduleDir.canonicalFile.parentFile
+
+    /** The rows of the tool's table: form, counts, reading, slip, mark, outcome. */
+    private fun tableRows(): List<List<String>> =
+        File(root, "tools/make_proper_nouns_out/first_names_ru.txt").readLines(Charsets.UTF_8)
+            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
 
     /** {form in lower case: its mark} of names/ru.txt ("" for a sure name). */
     private fun listEntries(): Map<String, String> =
@@ -190,6 +227,13 @@ class FirstNamesTest {
         else listOf(stem + if (hush || velar) "и" else "ы", stem + "е", stem + "у", stem + if (hush) "ей" else "ой")
     }
 
+    /** The singular case forms of a masculine name in a consonant, "й" or "ь" ("Иван", "Андрей", "Игорь"), by the usual endings. */
+    private fun masculineForms(name: String): List<String> = when {
+        name.last() == 'й' || name.last() == 'ь' -> name.dropLast(1).let { listOf(it + "я", it + "ю", it + "ем", it + "е") }
+        name.last() in "бвгджзклмнпрстфхцчшщ" -> listOf(name + "а", name + "у", name + "ом", name + "е")
+        else -> emptyList()
+    }
+
     private companion object {
         /**
          * The share of [COMMON] covered on #725's branch: 0.884 (84 of 95; master 0.284), a little below it.
@@ -205,6 +249,9 @@ class FirstNamesTest {
         /** tools/make_proper_nouns.py's NAME_MIN_USE and NAME_SHARE: when the use makes a form that is a word too a name. */
         const val NAME_MIN_USE = 3
         const val NAME_SHARE = 0.9
+
+        /** tools/make_proper_nouns.py's GIVEN_MIN_PEOPLE: the people a Wikidata given name needs to be taken. */
+        const val GIVEN_MIN_PEOPLE = 30
 
         const val RUSSIAN_LETTERS = "абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
 

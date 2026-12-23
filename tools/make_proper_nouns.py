@@ -164,11 +164,12 @@ and SNAPSHOT.txt); it is read as data only.
     sentences at least NAME_MIN_USE times and in NAME_SHARE of the times; otherwise, also when the
     sentences have too little of it, only offered (" ?", with the mark of AMBIGUOUS_NAMES), and never
     listed when it is one of the OFFER_MIN_RANK most frequent words ("любой" of "Люба"). The hand list
-    GIVEN_SURE overrules the readings ("васе"). A form the dictionary lacks is left out when a slip of a
-    frequent word types it at least as often as people mean it (slip_sources, see SLIP_KINDS: "юля" of
-    "для"): known, it would keep the keyboard from fixing that slip. The forms that are ordinary words too
-    or left out so are written to OUT_DIR/first_names_ru.txt with their numbers, and the names among
-    them, and the forms that are words of the dictionary, have their proof in OUT_DIR/proofs_ru.txt.
+    GIVEN_SURE overrules the readings, with its reason ("лене": "лён" is hardly written). A form the
+    dictionary lacks is left out when a slip of a frequent word types it at least SLIP_CLEAR (twice) as
+    often as people mean it (slip_sources, see SLIP_KINDS: "юля" of "для"): known, it would keep the
+    keyboard from fixing that slip. Every form is written to OUT_DIR/first_names_ru.txt with its numbers
+    and what became of it, and the names that are ordinary words too, and the forms that are words of
+    the dictionary, have their proof in OUT_DIR/proofs_ru.txt.
     A form another rule listed keeps its entry. The hand list SURE_NAMES lists places and well-known
     people's surnames that are names in every case form ("Урал", "Лукашенко"), checked against slips as
     the first names are. #731 takes the other places.
@@ -580,12 +581,21 @@ NEAR_LIMIT = 1.7
 NEAR_SPREAD = 0.8
 ROW_HEIGHT = 1.35
 EDGE_KEYS = 1.5
-# Forms of first names checked by hand that the rules above take for ordinary words wrongly: names.
+# Forms of first names checked by hand that the rules above take for ordinary words wrongly: names, with
+# the reason, which their proof gives. The ordinary readings of the second group are hardly ever written,
+# the names every day (#725 review); not "рома", "рому" ("стакан рома"), nor "коле", "пашу", "жене".
 GIVEN_SURE = {
     'ru': {
-        'аля',   # the sentences' one "аля" is "а-ля" written without its hyphen
-        'васе',  # "вас" + "е" to the ending rule, but no form of "вас"
-        'уле',   # no ordinary word ("улей", a beehive, is "улье")
+        'аля': 'the sentences\' one "аля" is "а-ля" written without its hyphen',
+        'васе': '"вас" + "е" to the ending rule, but no form of "вас"',
+        'уле': 'no ordinary word ("улей", a beehive, is "улье")',
+        'кате': '"кат" (an executioner) is hardly written',
+        'тане': '"тан" (a Scottish lord) is hardly written',
+        'лене': '"лён" is hardly written in this form',
+        'лену': '"лён" is hardly written in this form',
+        'наде': '"над" + "е" to the ending rule, but no form of "над"',
+        'толя': '"толь" (roofing felt) is hardly written',
+        'толю': '"толь" (roofing felt) is hardly written',
     },
 }
 # Places and well-known people's surnames checked by hand that must be known with their capital, in
@@ -1176,8 +1186,11 @@ def slip_sources(form, common, near, letters):
             add(form[:i] + form[i + 1:], share['double'])
         if i + 1 < len(form) and form[i + 1] != ch:  # two letters swapped
             add(form[:i] + form[i + 1] + ch + form[i + 2:], share['swap'])
-    for word in {form[:i] + c + form[i:] for i in range(len(form) + 1) for c in letters}:
-        add(word, share['omit'])  # a letter left out
+    for i in range(len(form) + 1):
+        for c in letters:
+            # A letter left out, at each place it may have stood: a doubled letter at either of its two
+            # places ("ала" of "алла" twice), as the eval's model leaves out any letter of the word.
+            add(form[:i] + c + form[i:], share['omit'])
     return out
 
 
@@ -1217,21 +1230,23 @@ def spoken_vocatives(morph, lemma, lower):
 
 
 def given_lemmas(lang, folder):
-    """The (lemma, tag) of the first names (see the docstring), each once, and the notes on those left out."""
-    lemmas, notes = [], []
+    """The (lemma, tag) of the first names (see the docstring), each once, and the (name, reason) of those left out."""
+    lemmas, left = [], []
     deny = GIVEN_DENY.get(lang, set())
     for row in read_tsv(folder, 'given_names_ru.tsv'):
         if int(row[1]) < GIVEN_MIN_PEOPLE:
             continue
         if not RUSSIAN_NAME.match(row[0]):
-            notes.append('name "%s" left out: not in Russian letters' % row[0])
+            left.append((row[0], 'not in Russian letters'))
+        elif row[0] in deny and row[0] not in HAND_NAMES.get(lang, ()) and row[0] not in HAND_FORMS.get(lang, {}):
+            left.append((row[0], 'another language\'s spelling (GIVEN_DENY)'))
         elif row[0] in deny:
-            notes.append('name "%s" left out: another language\'s spelling (GIVEN_DENY)' % row[0])
+            continue  # declined by hand instead ("Олена", "Дмитро")
         else:
             lemmas.append((row[0], 'Name'))
     lemmas += [(n, 'Name') for n in list(HAND_NAMES.get(lang, ())) + list(HAND_FORMS.get(lang, {}))]
     lemmas += [(n, tag) for tag, names in SURE_NAMES.get(lang, {}).items() for n in names]
-    return list(dict.fromkeys(lemmas)), notes
+    return list(dict.fromkeys(lemmas)), left
 
 
 def given_names(lang, folder, rank, entries, capital, lower, counts):
@@ -1246,15 +1261,17 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
         return {}, set(), [], {}, []
     import pymorphy3
     morph = pymorphy3.MorphAnalyzer()
-    lemmas, notes = given_lemmas(lang, folder)
+    lemmas, left = given_lemmas(lang, folder)
     hand = set(HAND_NAMES.get(lang, ()))
     forms_of, first = {}, {}  # lemma -> {word: its cases}; word -> (lemma, tag, grammemes of its first form)
     for lemma, tag in lemmas:
         # A short form checked by hand that OpenCorpora lacks declines as usual ("Аля": "Али", "Але").
+        # A sure name of the hand list in a vowel that OpenCorpora lacks does not decline ("Кличко").
         forms = hand_forms(lang, lemma) or name_forms(morph, lemma, tag) \
-            or (regular_name_forms(lemma) if lemma in hand else [])
+            or (regular_name_forms(lemma) if lemma in hand else []) \
+            or ([(lemma.lower(), frozenset(CASES | {tag}))] if tag != 'Name' and lemma[-1] in 'оеиуэ' else [])
         if not forms:
-            notes.append('name "%s" left out: OpenCorpora has no reading of it' % lemma)
+            left.append((lemma, 'OpenCorpora has no reading of it'))
             continue
         words = forms_of.setdefault(lemma, {})
         for word, grammemes in forms:
@@ -1265,7 +1282,7 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
         # The name's own words, and the short vocative people call by ("Дим", "Толь"), are no other form of a reading.
         own = set(forms_of.get(lemma, {})) | spoken_vocatives(morph, lemma, lower)
         for word in forms_of.get(lemma, {}):
-            if tag != 'Name' or word in GIVEN_SURE.get(lang, ()):
+            if tag != 'Name':
                 readings.setdefault(word, ('', ''))
             else:
                 readings.setdefault(word, ordinary_reading(lang, word, rank, capital, lower, morph, own, counts))
@@ -1277,17 +1294,25 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
     common = {w: n for w, n in counts.items() if w in rank and not (w in entries and not entries[w][1])}
     near, letters = near_shares(lang), ''.join(KEY_ROWS.get(lang, ()))
     listed, added, proof, table = {}, set(), {}, []
+    notes = ['name "%s" left out: %s' % (name, why) for name, why in left]
+    # A name not taken has its row too, with the reason ("Петро": another language's spelling).
+    table += [(name, capital[name.lower()], lower[name.lower()], '-', '-', '-', 'not taken: ' + why, name)
+              for name, why in left]
+    sure = GIVEN_SURE.get(lang, {})
     for word, (lemma, tag, grammemes) in first.items():
-        if word in entries or word in listed:
-            continue  # the counts, the other sources or the hand lists said already
         caps, low = capital[word], lower[word]
         written = word[:1].upper() + word[1:]
         kind, reading = readings[word]
-        if kind in ('', 'unused') or kind == 'reading' and caps >= NAME_MIN_USE and caps >= NAME_SHARE * (caps + low):
-            mark = ''  # no ordinary word in use, or the name clearly wins in the sentences
+        if word in entries:
+            # The counts, the other sources or the hand lists said already: their entry stays.
+            table.append((written, caps, low, reading or '-', '-', '-', 'listed by another rule', lemma))
+            continue
+        if word in sure or kind in ('', 'unused') \
+                or kind == 'reading' and caps >= NAME_MIN_USE and caps >= NAME_SHARE * (caps + low):
+            mark = ''  # by hand, no ordinary word in use, or the name clearly wins in the sentences
         else:
             mark = '?' + (('f' if 'femn' in grammemes else 'm') if 'nomn' in grammemes else 'd' if 'datv' in grammemes else 'o')
-        outcome, slip = 'name' if not mark else 'offered', ''
+        outcome, slip = 'name, by hand' if word in sure else 'name' if not mark else 'offered', ''
         if kind in ('offer', 'reading') and rank.get(word, OFFER_MIN_RANK) < OFFER_MIN_RANK:
             outcome = 'not listed: one of the %d most frequent words' % OFFER_MIN_RANK  # "любой" of "Люба"
         elif word not in rank:
@@ -1309,10 +1334,9 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
                 if slips >= SLIP_CLEAR * meant:
                     outcome = 'left out: a slip of "%s" more often than meant' % source
                 elif slips >= SLIP_NAMED * meant:
-                    outcome = ('name' if not mark else 'offered') + ', a slip close'
+                    outcome += ', a slip close'
         kept = outcome.startswith(('name', 'offered'))
-        if kind or not kept or outcome.endswith('close'):
-            table.append((written, caps, low, reading or '-', slip or '-', (mark or 'sure') if kept else '-', outcome))
+        table.append((written, caps, low, reading or '-', slip or '-', (mark or 'sure') if kept else '-', outcome, lemma))
         if not kept:
             continue
         listed[word] = (written, mark)
@@ -1321,8 +1345,8 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
         if mark:
             continue
         numbers = 'counts: %d with a capital, %d in lower case' % (caps, low)
-        if word in GIVEN_SURE.get(lang, ()):
-            proof[word] = 'hand list GIVEN_SURE, ' + numbers
+        if word in sure:
+            proof[word] = 'hand list GIVEN_SURE (%s), %s' % (sure[word], numbers)
         elif tag != 'Name':
             proof[word] = 'hand list SURE_NAMES, ' + numbers
         elif kind == 'reading':
@@ -1552,11 +1576,13 @@ def write_candidates(folder, candidates):
 
 def write_first_names(lang, table):
     """
-    Writes OUT_DIR/first_names_<lang>.txt (#725 review): the forms of first names that are ordinary words
-    too, or that a slip of a frequent word makes more often than people mean them, with the Tatoeba
-    counts inside sentences, the ordinary reading, the slip measure, the mark and what became of them.
+    Writes OUT_DIR/first_names_<lang>.txt (#725 review): every form of the first names and SURE_NAMES,
+    with the Tatoeba counts inside sentences, the ordinary reading, the slip measure, the mark, what
+    became of it ("listed by another rule": the counts or another source have it already) and its name;
+    and every name not taken, with the reason ("not taken: ...").
     """
-    lines = ['# Forms of first names that are ordinary words too or slips of one (#725). Written by',
+    lines = ['# Every form of the first names and sure names, and the names not taken (#725), with the numbers',
+             '# that decide each. Last column: the name it is a form of. Written by',
              '# tools/make_proper_nouns.py; read by FirstNamesTest. Columns: form, Tatoeba with a capital, in',
              '# lower case (inside sentences), the ordinary reading, the slip measure ("word slips / meant":',
              '# how often slips of frequent words, the likeliest first, type it, and how often it is meant), the',

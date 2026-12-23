@@ -9,7 +9,7 @@
 Акселя	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Аланом	counts: 3 with a capital, 0 in lower case; also алан (NOUN) 21
 Алле	OpenCorpora: its other reading алле (INTJ): no other form counted, counts: 0 with a capital, 0 in lower case
-Аля	hand list GIVEN_SURE, counts: 0 with a capital, 1 in lower case
+Аля	hand list GIVEN_SURE (the sentences' one "аля" is "а-ля" written without its hyphen), counts: 0 with a capital, 1 in lower case
 Ане	counts: 3 with a capital, 0 in lower case; also ана (NOUN) 1943
 Аню	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
 Аркадии	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -57,11 +57,14 @@
 Иру	OpenCorpora: its other reading ир (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Иры	OpenCorpora: its other reading ир (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Калашников	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Кате	hand list GIVEN_SURE ("кат" (an executioner) is hardly written), counts: 1 with a capital, 0 in lower case
 Кати	counts: 4 with a capital, 0 in lower case; also катить (VERB) 252
 Коля	hand list HAND_NAMES, counts: 3 with a capital, 0 in lower case
 Костя	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
 Купер	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
 Лексус	hand list BRANDS
+Лене	hand list GIVEN_SURE ("лён" is hardly written in this form), counts: 2 with a capital, 0 in lower case
+Лену	hand list GIVEN_SURE ("лён" is hardly written in this form), counts: 1 with a capital, 0 in lower case
 Лида	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лиде	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лиду	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -86,6 +89,7 @@
 Мироном	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мирону	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Москва	counts: 34 with a capital, 0 in lower case
+Наде	hand list GIVEN_SURE ("над" + "е" to the ending rule, but no form of "над"), counts: 1 with a capital, 0 in lower case
 Найк	hand list BRANDS
 Насте	OpenCorpora: its other reading наст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Нетфликс	hand list BRANDS
@@ -105,11 +109,14 @@
 Сибирь	counts: 22 with a capital, 0 in lower case
 Скайп	hand list BRANDS
 Спарта	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
+Тане	hand list GIVEN_SURE ("тан" (a Scottish lord) is hardly written), counts: 1 with a capital, 0 in lower case
 Твикс	hand list BRANDS
+Толю	hand list GIVEN_SURE ("толь" (roofing felt) is hardly written), counts: 0 with a capital, 0 in lower case
+Толя	hand list GIVEN_SURE ("толь" (roofing felt) is hardly written), counts: 1 with a capital, 0 in lower case
 Тоней	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Тоню	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Тоня	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
-Уле	hand list GIVEN_SURE, counts: 0 with a capital, 0 in lower case
+Уле	hand list GIVEN_SURE (no ordinary word ("улей", a beehive, is "улье")), counts: 0 with a capital, 0 in lower case
 Фаберже	hand list BRANDS
 Элиза	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
 Эрика	counts: 4 with a capital, 0 in lower case; also эрика (NOUN) 351
