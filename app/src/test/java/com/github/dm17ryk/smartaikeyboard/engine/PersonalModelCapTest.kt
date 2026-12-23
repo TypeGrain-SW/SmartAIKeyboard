@@ -189,6 +189,45 @@ class PersonalModelCapTest {
         assertEquals(setOf(PersonalModel.FIX, PersonalModel.CONFUSION), fixes.takeChanges().tables)
     }
 
+    @Test
+    fun `with an owner the learn call only notes the table, and the owner's pass prunes it (#736)`() {
+        val m = model("w", WORDS, 1.0, ::word)
+        var asked = 0
+        m.pruneLater = { asked++ }
+        m.takeChanges()
+        m.learnWord(null, "new")
+        m.learnWord(null, "newer")
+        assertEquals("not pruned on the typing thread", WORDS + 2, table(m, "w").size)
+        assertEquals("asked once while the table waits", 1, asked)
+
+        m.pruneOverCaps()
+        assertEquals(18_000, table(m, "w").size)
+        assertEquals("the key learned last stays whole", 1.0, m.wordCount("newer"), 0.0)
+        assertEquals(setOf(PersonalModel.WORD), m.takeChanges().tables)
+        m.pruneOverCaps()
+        assertEquals("nothing waits any more", 18_000, table(m, "w").size)
+
+        m.learnWord(null, "newest")
+        assertEquals("a table under its cap asks nothing", 1, asked)
+    }
+
+    @Test
+    fun `the owner's pass on the fixes keeps the confusions and targets in step`() {
+        val m = PersonalModel("ru")
+        m.pruneLater = {}
+        for (i in 0..FIXES) m.learnFix("a" + letters(i), "b" + letters(i))
+        m.learnFix("anew", "bnew")
+        assertEquals(FIXES + 2, table(m, "f").size)
+        m.pruneOverCaps()
+        val fixes = table(m, "f")
+        assertEquals(4_500, fixes.size)
+        assertEquals(1.0, m.fixCount("anew", "bnew"), 0.0)
+        assertEquals("the confusion is the sum of the fixes left", fixes.values.sum(), table(m, "c").getValue("ab"), 1e-9)
+        val gone = (0..FIXES).map(::letters).filter { "a$it\tb$it" !in fixes }
+        assertTrue("a fix dropped has no target left", gone.all { m.fixesOf("a$it").isEmpty() })
+        assertEquals(setOf(PersonalModel.FIX, PersonalModel.CONFUSION), m.takeChanges().tables)
+    }
+
     private companion object {
         const val WORDS = 20_000
         const val PAIRS = 30_000

@@ -55,6 +55,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
@@ -463,6 +464,15 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
 
     private fun draw(activity: SettingsActivity) {
         idle()
+        if (case.screen.page == SettingsPage.DICTIONARY) {
+            // The learned words' summary is counted on the personal data's thread (#736): the page as the
+            // user sees it once the owner has answered, never its loading line.
+            PersonalData.of(activity).await()
+            val loading = activity.getString(R.string.learned_loading)
+            idleUntil("the learned words' summary") {
+                descendants(activity.window.decorView).none { it is TextView && it.text.toString() == loading }
+            }
+        }
         case.screen.soundPart?.show(activity)
         if (case.screen.crash) {
             // The card is drawn once the kept crashes are read, off the main thread.

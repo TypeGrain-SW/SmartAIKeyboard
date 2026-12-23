@@ -70,6 +70,12 @@ enum class BackupProblem {
     NEWER_FORMAT,
     /** The file was read, but the phone could not write the restore; everything was put back. */
     NOT_WRITTEN,
+    /**
+     * The learned words on the phone could not be read (#751): the personal store cannot be used this
+     * run, failed to read them, or a text file of an older version could not be taken in. Nothing was
+     * saved or changed; free space or a restart of the phone may help.
+     */
+    WORDS_UNREADABLE,
 }
 
 class BackupException(val problem: BackupProblem, detail: String, cause: Throwable? = null) : IOException(detail, cause)

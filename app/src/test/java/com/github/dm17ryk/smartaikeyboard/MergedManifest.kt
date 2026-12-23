@@ -28,9 +28,25 @@ object MergedManifest {
     /** The intent actions the manifest's `<queries>` declare. */
     fun queriedActions(): Set<String> = queried("action")
 
+    /**
+     * The `android:name` of every component marked `android:directBootAware="true"`: Android may start
+     * it before the first unlock (#736). The application itself is named "application".
+     */
+    fun directBootAware(): Set<String> {
+        val document = parse()
+        return listOf("application", "activity", "activity-alias", "service", "receiver", "provider").flatMap { tag ->
+            val found = document.getElementsByTagName(tag)
+            (0 until found.length).map { found.item(it) as Element }
+        }.filter { it.getAttributeNS(ANDROID, "directBootAware") == "true" }
+            .map { it.getAttributeNS(ANDROID, "name").ifEmpty { it.tagName } }
+            .toSet()
+    }
+
+    private fun parse() = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file())
+
     /** The `android:name` of every [tag] inside the manifest's `<queries>`. */
     private fun queried(tag: String): Set<String> {
-        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file())
+        val document = parse()
         val queries = document.getElementsByTagName("queries")
         return (0 until queries.length).flatMap { q ->
             val found = (queries.item(q) as Element).getElementsByTagName(tag)
