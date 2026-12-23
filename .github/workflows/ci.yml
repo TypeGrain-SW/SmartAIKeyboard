@@ -69,8 +69,57 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
+
+  # A job of its own: with the unit tests before it, the build job came close to its 60 minutes (#769).
+  screenshots:
+    name: Screenshot tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+      - name: Install the Android SDK platform 37
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
+      # Reads the Gradle cache a test job saved and saves none: the repository's caches are at their 10 GB.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: these tests
+      # need fewer SDK levels, and one (Android 9) that no unit test asks for.
+      - name: Robolectric cache key
+        id: robolectric
+        run: |
+          version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          shots=app/src/test/java/com/github/dm17ryk/smartaikeyboard/screenshots
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' "$shots"; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-screenshots-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-screenshots-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+          restore-keys: ${{ steps.robolectric.outputs.prefix }}
+
       # The keyboard and Settings drawn on phones and tablets, compared with app/src/test/screenshots
-      # (#261, docs/screenshot-tests.md). After the APK, so testers get it when only an image changed.
+      # (#261, docs/screenshot-tests.md).
       - name: Screenshot tests
         run: ./gradlew --console=plain :app:verifyRoborazziDebug
 
@@ -84,16 +133,7 @@ jobs:
             app/build/reports/roborazzi/
             app/build/reports/screenshots/
             app/build/test-results/roborazzi/
-          if-no-files-found: ignore
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-reports
-          path: |
-            app/build/reports/tests/
-            app/build/test-results/
+            app/build/test-results/screenshots/
           if-no-files-found: ignore
 
   # The Google Play build (#180): the release build without Debug mode, the dev self-update and the
