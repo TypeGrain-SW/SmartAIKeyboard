@@ -99,7 +99,109 @@ class LearnedWordsPageTest {
         }
     }
 
+    @Test
+    fun `a deletion neither made nor kept says so, and the word stays in the list`() {
+        writeWords("en", listOf("zorbly", "qwimp"))
+        withPage { activity ->
+            // The pending list cannot be written (a folder stands where it goes), and the store fails the deletion.
+            val pending = File(app.noBackupFilesDir, PersonalStore.PENDING_NAME).apply { mkdirs() }
+            File(pending, "x").writeText("")
+            PersonalStore.of(app).failingDeletions = 1
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_delete))
+            PersonalData.of(app).await()
+            idle()
+            assertEquals(activity.getString(R.string.learned_delete_failed), ShadowToast.getTextOfLatestToast())
+            assertEquals(listOf("qwimp", "zorbly"), wordRows(activity).sorted())
+            assertTrue("zorbly" in PersonalData.of(app).getBlocking("en").words)
+            pending.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a removed word comes back with Restore`() {
+        writeWords("en", listOf("zorbly", "qwimp"))
+        withPage { activity ->
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_delete))
+            PersonalData.of(app).await()
+            idle()
+            val restore = descendants(activity.window.decorView)
+                .first { it.contentDescription?.toString() == activity.getString(R.string.learned_restore_desc, "zorbly") }
+            restore.performClick()
+            PersonalData.of(app).await()
+            idle()
+            assertEquals(listOf("qwimp", "zorbly"), wordRows(activity).sorted())
+            assertTrue("zorbly" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `a word added and a word edited show in the list, and the dialogs close`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+            idle()
+            val add = submit("quokka")
+            assertFalse("closed once added", add.isShowing)
+            assertEquals(listOf("quokka", "zorbly"), wordRows(activity).sorted())
+
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            val edit = submit("zorblix")
+            assertFalse("closed once changed", edit.isShowing)
+            assertEquals(listOf("quokka", "zorblix"), wordRows(activity).sorted())
+            assertTrue("zorblix" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `the owner's answer after the activity was made again touches nothing of the old one`() {
+        writeWords("en", listOf("zorbly"))
+        Robolectric.buildActivity(SettingsActivity::class.java, pageIntent()).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            PersonalData.of(app).await()
+            idle()
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+            idle()
+            // The owner is busy while the word goes in; the phone turns meanwhile.
+            val gate = CountDownLatch(1)
+            PersonalData.of(app).with("ru", { gate.await(GATE_S, TimeUnit.SECONDS) }) {}
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            descendants(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().first().setText("quokka")
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            controller.recreate()
+            idle()
+
+            // A phone keeps a dialog of a destroyed activity "showing" (its window leaked, not dismissed):
+            // dismissing it then throws "not attached to window manager". So the old dialog is left alone.
+            val positive = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+            val showing = dialog.isShowing
+            gate.countDown()
+            PersonalData.of(app).await()
+            idle() // the answer reaches the gone activity's dialog here: nothing may throw
+            assertFalse("the old dialog's button is left as it was", positive.isEnabled)
+            assertEquals("the old dialog is neither dismissed nor shown again", showing, dialog.isShowing)
+            val again = controller.get()
+            PersonalData.of(app).await()
+            idle()
+            assertTrue("quokka" in PersonalData.of(app).getBlocking("en").words)
+            assertTrue(again !== activity)
+        }
+        idle()
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** Types [word] in the latest dialog and taps its action, then waits for the owner. */
+    private fun submit(word: String): AlertDialog {
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        descendants(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().first().setText(word)
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        PersonalData.of(app).await()
+        idle()
+        return dialog
+    }
 
     /** A word list a build before the store wrote: the owner takes it in. */
     private fun writeWords(lang: String, words: List<String>) =

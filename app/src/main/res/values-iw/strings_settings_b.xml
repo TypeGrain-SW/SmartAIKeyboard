@@ -102,6 +102,8 @@
     <string name="learned_deleted_pending">נמחקה. השאר ינוקה ברקע.</string>
     <string name="learned_delete_failed">לא ניתן למחוק את המילה: האחסון של הטלפון לא קיבל את השינוי. היא עדיין ברשימה.</string>
     <string name="learned_loading">טוען את המילים שלכם…</string>
+    <string name="learned_load_failed">לא ניתן לקרוא את המילים שלכם. נסו שוב מאוחר יותר.</string>
+    <string name="learned_change_not_saved">שונה, אך עדיין לא נשמר.</string>
     <string name="learned_edit_title">עריכת מילה</string>
     <string name="learned_save">שמירה</string>
     <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>

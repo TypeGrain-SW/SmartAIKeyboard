@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -74,15 +75,28 @@ internal fun onMain(work: () -> Unit) {
 }
 
 /**
+ * Runs [work] on the main thread, unless [ctx]'s activity is gone by then (turned, closed, its theme
+ * changed): its views and dialogs went with it, and a dialog of it can no longer be dismissed. The page
+ * of the new activity asks the owner again.
+ */
+internal fun onPage(ctx: Context, work: () -> Unit) = onMain { if (!ctx.isGone()) work() }
+
+/** Whether [this] is an activity that is destroyed. */
+internal fun Context.isGone(): Boolean = (this as? Activity)?.isDestroyed == true
+
+/**
  * "English 12 · Russian 40": the learned words per language, for the link to their page, handed to
- * [done] on the main thread. Counted on the personal data's thread ([PersonalData.allWords]).
+ * [done] on the main thread; a line that says they could not be read when the owner failed. Counted on
+ * the personal data's thread ([PersonalData.allWords]).
  */
 private fun learnedSummary(ctx: Context, done: (String) -> Unit) {
-    PersonalData.of(ctx).allWords(emptyList()) { all ->
-        val counts = all.mapValues { it.value.size }.filterValues { it > 0 }
-        val summary = if (counts.isEmpty()) ctx.getString(R.string.dict_learned_none)
-        else counts.entries.joinToString(" · ") { (lang, n) -> "${languageName(lang)} $n" }
-        onMain { done(summary) }
+    PersonalData.of(ctx).allWords(emptyList()) { result ->
+        val summary = result.fold({ all ->
+            val counts = all.mapValues { it.value.size }.filterValues { it > 0 }
+            if (counts.isEmpty()) ctx.getString(R.string.dict_learned_none)
+            else counts.entries.joinToString(" · ") { (lang, n) -> "${languageName(lang)} $n" }
+        }, { ctx.getString(R.string.learned_load_failed) })
+        onPage(ctx) { done(summary) }
     }
 }
 
@@ -100,7 +114,7 @@ private fun confirmForget(ctx: Context, onDone: () -> Unit) {
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(R.string.dict_forget_yes) { _, _ ->
             forgetEverythingLearned(ctx) { all ->
-                if (!all) Toast.makeText(ctx, R.string.dict_forget_failed, Toast.LENGTH_LONG).show()
+                if (!all) Toast.makeText(ctx.applicationContext, R.string.dict_forget_failed, Toast.LENGTH_LONG).show()
                 onDone()
             }
         }
@@ -110,27 +124,32 @@ private fun confirmForget(ctx: Context, onDone: () -> Unit) {
 /**
  * Forgets everything the keyboard learned, through its one owner ([PersonalData.forgetAll], #736): the
  * learned words, the personal model, any text file left, and how often each long-press option was
- * picked (#120). [done] hears on the main thread whether all of it was deleted; the keyboard reads its
- * data again after the stamp.
+ * picked (#120). The keyboard is told on the main thread (it reads its data again after the stamp),
+ * also when the page is gone by then; [done] hears whether all of it was deleted, only while the page
+ * is there ([onPage]).
  */
 internal fun forgetEverythingLearned(ctx: Context, done: (Boolean) -> Unit = {}) {
+    val app = ctx.applicationContext ?: ctx
     PersonalData.of(ctx).forgetAll { all ->
         onMain {
-            TypingPrefs(ctx).markDictionaryChanged()
-            done(all)
+            TypingPrefs(app).markDictionaryChanged()
+            if (!ctx.isGone()) done(all)
         }
     }
 }
 
 /**
  * Applies [change] to the learned words of [lang] through their owner ([PersonalData.editWords]), on
- * its thread; [done] hears on the main thread whether it changed them, after the keyboard was told.
+ * its thread. The keyboard is told on the main thread when they changed, also when the page is gone by
+ * then; [done] hears what it came to, null when it failed, only while the page is there ([onPage]).
  */
-internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (Boolean) -> Unit) {
-    PersonalData.of(ctx).editWords(lang, change) { changed ->
+internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit) {
+    val app = ctx.applicationContext ?: ctx
+    PersonalData.of(ctx).editWords(lang, change) { result ->
+        val edited = result.getOrNull()
         onMain {
-            if (changed) TypingPrefs(ctx).markDictionaryChanged()
-            done(changed)
+            if (edited == PersonalData.Edited.SAVED || edited == PersonalData.Edited.NOT_SAVED) TypingPrefs(app).markDictionaryChanged()
+            if (!ctx.isGone()) done(edited)
         }
     }
 }

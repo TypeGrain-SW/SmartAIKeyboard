@@ -102,14 +102,24 @@ private class LearnedWordsScreen(private val ctx: Context) {
         reload()
     }
 
-    /** Asks the owner for every language's words (the keyboard or this page changed them), then redraws. */
+    /** The owner could not read the words, and none were read before: the page says so instead of loading. */
+    private var loadFailed = false
+
+    /**
+     * Asks the owner for every language's words (the keyboard or this page changed them), then redraws;
+     * when it could not read them, the words read before stay, or the page says they could not be read.
+     * Nothing happens once the activity is gone ([onPage]).
+     */
     fun reload() {
-        data.allWords(known) { all ->
-            onMain {
-                val first = stores == null
-                stores = all
-                langs = all.keys.toList()
-                if (first) lang = langs.firstOrNull { all.getValue(it).size > 0 } ?: langs.first()
+        data.allWords(known) { result ->
+            onPage(ctx) {
+                result.onSuccess { all ->
+                    val first = stores == null
+                    stores = all
+                    loadFailed = false
+                    langs = all.keys.toList()
+                    if (first) lang = langs.firstOrNull { all.getValue(it).size > 0 } ?: langs.first()
+                }.onFailure { loadFailed = stores == null }
                 render()
             }
         }
@@ -121,7 +131,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         removedList.removeAllViews()
         val all = stores
         if (all == null) {
-            list.addView(ctx.note(R.string.learned_loading))
+            list.addView(ctx.note(if (loadFailed) R.string.learned_load_failed else R.string.learned_loading))
             return
         }
         val words = all.getValue(lang)
@@ -147,30 +157,45 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
-    /** Changes the words of the shown language through their owner (the keyboard follows); [done] hears whether it did, after the redraw. */
-    private fun change(edit: (LearnedWords) -> Boolean, done: (Boolean) -> Unit = {}) {
-        editLearnedWords(ctx, lang, edit) { changed ->
+    /**
+     * Changes the words of the shown language through their owner (the keyboard follows); [done] hears
+     * what it came to, null when it failed, after the redraw. A change not saved, or one that failed, is
+     * said in a toast. Nothing of the page is touched once the activity is gone ([editLearnedWords]).
+     */
+    private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
+        editLearnedWords(ctx, lang, edit) { edited ->
             render()
-            done(changed)
+            when (edited) {
+                null -> toast(R.string.learned_change_failed)
+                PersonalData.Edited.NOT_SAVED -> toast(R.string.learned_change_not_saved)
+                else -> Unit
+            }
+            done(edited)
         }
     }
+
+    private fun toast(message: Int) = Toast.makeText(ctx.applicationContext, message, Toast.LENGTH_LONG).show()
 
     /**
      * Deletes [word] in the shown language ([PersonalData.deleteWord]). The list changes only once the
      * owner answers: made, or kept durably to be made later (at the next save or start; said in plain
-     * words), the word leaves the list for Removed; not made nor kept, the page says so and the word stays.
+     * words), the word leaves the list for Removed; not made nor kept, or failed, the page says so and the
+     * word stays. The keyboard is told also when the page is gone by then.
      */
     private fun delete(word: String) {
-        data.deleteWord(lang, word, now()) { deleted ->
+        val app = ctx.applicationContext ?: ctx
+        data.deleteWord(lang, word, now()) { result ->
+            val deleted = result.getOrDefault(PersonalStore.Deleted.FAILED)
             onMain {
-                if (deleted != PersonalStore.Deleted.FAILED) TypingPrefs(ctx).markDictionaryChanged()
+                if (deleted != PersonalStore.Deleted.FAILED) TypingPrefs(app).markDictionaryChanged()
+                if (ctx.isGone()) return@onMain
                 val message = when (deleted) {
                     PersonalStore.Deleted.MADE -> R.string.learned_deleted
                     PersonalStore.Deleted.PENDING -> R.string.learned_deleted_pending
                     PersonalStore.Deleted.FAILED -> R.string.learned_delete_failed
                 }
                 render()
-                Toast.makeText(ctx, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                Toast.makeText(app, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -220,7 +245,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
         when {
             !LearnedWords.isValid(to) -> report(ctx.getString(R.string.never_suggest_not_one_word))
             to == word -> report(null)
-            else -> change({ it.rename(word, to, now()) }) { changed -> report(if (changed) null else ctx.getString(R.string.learned_change_failed)) }
+            else -> change({ it.rename(word, to, now()) }) { edited ->
+                report(if (edited == null || edited == PersonalData.Edited.UNCHANGED) ctx.getString(R.string.learned_change_failed) else null)
+            }
         }
     }
 
@@ -231,13 +258,22 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (!LearnedWords.isValid(w)) {
             report(ctx.getString(R.string.never_suggest_not_one_word))
         } else {
-            change({ it.add(w, WordSource.HAND, now()) }) { added -> report(if (added) null else ctx.getString(R.string.learned_already, w)) }
+            change({ it.add(w, WordSource.HAND, now()) }) { edited ->
+                report(
+                    when (edited) {
+                        null -> ctx.getString(R.string.learned_change_failed)
+                        PersonalData.Edited.UNCHANGED -> ctx.getString(R.string.learned_already, w)
+                        else -> null
+                    },
+                )
+            }
         }
     }
 
     /**
      * A dialog with one word to type. [onDone] is given the word and reports, on the main thread, what
-     * is wrong with it (the dialog then stays open), or null once it was used.
+     * is wrong with it (the dialog then stays open), or null once it was used. A report that comes
+     * after the activity is gone is dropped (the dialog went with it), never passed to the dialog.
      */
     private fun wordDialog(title: String, start: String, action: String, onDone: (String, (String?) -> Unit) -> Unit) {
         val field = EditText(ctx).typedText().apply {
@@ -262,6 +298,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         positive.setOnClickListener {
             positive.isEnabled = false // one answer at a time
             onDone(field.text.toString()) { problem ->
+                if (ctx.isGone() || !dialog.isShowing) return@onDone
                 positive.isEnabled = true
                 if (problem == null) dialog.dismiss() else field.error = problem
             }

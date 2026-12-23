@@ -102,6 +102,8 @@
     <string name="learned_deleted_pending">Deleted. The rest is cleaned up in the background.</string>
     <string name="learned_delete_failed">Could not delete the word: the phone\'s storage did not take the change. It is still in your words.</string>
     <string name="learned_loading">Loading your words…</string>
+    <string name="learned_load_failed">Your words could not be read. Try again later.</string>
+    <string name="learned_change_not_saved">Changed, but not saved yet.</string>
     <string name="learned_edit_title">Edit word</string>
     <string name="learned_save">Save</string>
     <string name="learned_change_failed">Could not change the word.</string>

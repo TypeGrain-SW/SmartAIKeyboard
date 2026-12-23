@@ -102,6 +102,8 @@
     <string name="learned_deleted_pending">Удалено. Остальное будет очищено в фоне.</string>
     <string name="learned_delete_failed">Не удалось удалить слово: память телефона не приняла изменение. Слово осталось в списке.</string>
     <string name="learned_loading">Загружаем ваши слова…</string>
+    <string name="learned_load_failed">Не удалось прочитать ваши слова. Попробуйте позже.</string>
+    <string name="learned_change_not_saved">Изменено, но пока не сохранено.</string>
     <string name="learned_edit_title">Изменить слово</string>
     <string name="learned_save">Сохранить</string>
     <string name="learned_change_failed">Не удалось изменить слово.</string>
