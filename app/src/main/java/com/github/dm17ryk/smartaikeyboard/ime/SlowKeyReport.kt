@@ -45,7 +45,7 @@ object SlowKeyReport {
         keyClass: String? = null,
     ): List<Pair<String, Any?>> {
         val out = mutableListOf<Pair<String, Any?>>()
-        out.add("k" to k)
+        if (k != null) out.add("k" to k) // none for a key typed into a panel: its text is not written
         if (keyClass != null) out.add(DumpScrubber.KEY_CLASS_FIELD to keyClass)
         out.add("ms" to ms)
         if (waitMs != null) out.add("wait" to waitMs.coerceAtLeast(0L))

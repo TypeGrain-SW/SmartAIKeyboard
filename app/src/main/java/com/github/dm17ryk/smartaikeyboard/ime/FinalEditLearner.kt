@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
@@ -32,6 +33,12 @@ data class CommittedWord(
     val id: Int = 0,
     /** Dictionary corrections considered but withheld on Space. Empty for unchecked words and picks. */
     val heldBack: Set<String> = emptySet(),
+    /**
+     * The word was typed as a part of an e-mail address ("anna" before the `@`, "site" after it). The learner's
+     * events about it come when the field ends, long after the log's own state left the address, so the mark goes
+     * with the entry and every event made of it carries the log's address flag (#662). Only the log reads it.
+     */
+    val address: Boolean = false,
 )
 
 /**
@@ -60,6 +67,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /** Receives what was learned (debug mode): an event name and its fields. */
     var trace: (event: String, fields: List<Pair<String, Any?>>) -> Unit = { _, _ -> }
+
+    /** An event about [word], which holds its text: flagged when the word is a part of an address ([CommittedWord.address], #662). */
+    private fun withFlag(word: CommittedWord, fields: List<Pair<String, Any?>>) = LogMask.flagged(fields, word.address)
 
     /** Called with each model that changed, to save it. */
     var onModelChanged: (PersonalModel) -> Unit = {}
@@ -254,7 +264,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         restored.split(' ').filter { it.isNotEmpty() }.forEach { token ->
             val undoLearned = learnedWord != null && token.lowercase() == learnedWord.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
-            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
+            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id, address = last.word.address), last.model)
         }
     }
 
@@ -296,7 +306,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val learnedWord = learnedHere ?: entry.word.typed.takeIf { addedNow }
             back.forEach { token ->
                 val undoLearned = learnedWord != null && token.equals(learnedWord, ignoreCase = true)
-                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id), entry.model)
+                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id, address = entry.word.address), entry.model)
             }
         }
     }
@@ -357,7 +367,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
             onModelChanged(model)
         }
-        trace("learn_undo", fields + listOf("kept" to count, "added" to added.takeIf { count != null }))
+        trace("learn_undo", withFlag(undone.word, fields + listOf("kept" to count, "added" to added.takeIf { count != null })))
         return added
     }
 
@@ -532,7 +542,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
         } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
             c.addUserWord(counted, WordSource.TYPED)
-            trace("learn_word", listOf("word" to counted, "count" to model.wordCount(counted)))
+            trace("learn_word", withFlag(w, listOf("word" to counted, "count" to model.wordCount(counted))))
         }
     }
 
@@ -565,7 +575,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // as typed at once; an unknown one joins once confirmed.
             model.learnRejectedCorrection(typed, token)
             val added = c != null && (confirmed || c.isKnown(final)) && c.addUserWord(final, WordSource.UNDO)
-            trace("learn_revert", listOf("typed" to typed, "corrected" to token, "added" to added) + about)
+            trace("learn_revert", withFlag(w, listOf("typed" to typed, "corrected" to token, "added" to added) + about))
         } else {
             // Only a change that looks like a typo fixed is a habit of the user's, and tells that the
             // keyboard should have been bolder (#475).
@@ -580,10 +590,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
             trace(
                 "learn_fix",
-                listOf(
-                    "typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected,
-                    "forgotten" to forgotten, "added" to added, "skipped" to notTypo, "missed" to missed,
-                ) + about,
+                withFlag(
+                    w,
+                    listOf(
+                        "typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected,
+                        "forgotten" to forgotten, "added" to added, "skipped" to notTypo, "missed" to missed,
+                    ) + about,
+                ),
             )
         }
         return true

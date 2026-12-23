@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 18+ sound pack's name and description (#695): only in the GitHub and dev builds, so the Google Play APK holds no text of it. -->
+<resources>
+    <string name="sound_humor">Грубые шутки</string>
+    <string name="sound_humor_desc">Смешные русские фразы с матом. Для взрослых.</string>
+</resources>

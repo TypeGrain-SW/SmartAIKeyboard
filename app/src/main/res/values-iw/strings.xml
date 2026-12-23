@@ -676,8 +676,6 @@
     <string name="sound_alien_desc">חייזר מפטפט בזמן שאתם מקלידים.</string>
     <string name="sound_say_letters">אמור את האות</string>
     <string name="sound_say_letters_desc">כל מקש אות אומר את האות שלו, באנגלית או ברוסית; שאר המקשים מקישים.</string>
-    <string name="sound_humor">בדיחות גסות</string>
-    <string name="sound_humor_desc">משפטים מצחיקים ברוסית עם קללות. תוכן למבוגרים.</string>
     <string name="sound_adult_title">%1$s (18+)</string>
     <string name="sound_try_letter_sample">א</string>
     <string name="sound_volume">עוצמת הצליל</string>
