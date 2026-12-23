@@ -85,7 +85,15 @@ class SoundDraft private constructor(
         val all = (pieces + leftOut).sortedBy { it.extent!!.start }
         val extents = RecordingCleanup.extents(x.size, rate, all.map { it.cut!! }, newLimit)
         val new = all.indices.associate { i -> all[i] to all[i].let { if (it.byHand) it else piece(x, it.cut!!, extents[i], it.group, byHand = false) } }
-        return copy(limit = newLimit, pieces = pieces.map(new::getValue), clicks = clicks.map { new[it] ?: it })
+        return copy(limit = newLimit, pieces = pieces.map(new::getValue), clicks = clicks.map { new[it] ?: underSound(x, it, newLimit) })
+    }
+
+    /** The click [c], which a sound lies over, cut with [newLimit]: as it is once that sound is gone. */
+    private fun underSound(x: FloatArray, c: DraftPiece, newLimit: LengthLimit): DraftPiece {
+        val beside = pieces.filter { p -> p.extent!!.end <= c.extent!!.start || p.extent.start >= c.extent.end }
+        val all = (beside + c).sortedBy { it.extent!!.start }
+        val extent = RecordingCleanup.extents(x.size, rate, all.map { it.cut!! }, newLimit)[all.indexOf(c)]
+        return piece(x, c.cut!!, extent, c.group, byHand = false)
     }
 
     /** The recording cut into even sounds (the fallback when no pause was found), handed out in order. */
@@ -161,9 +169,9 @@ class SoundDraft private constructor(
         return Cut(start, end).takeIf { it.length >= minLength }
     }
 
-    /** The left out sound [i] is one of the sounds after all, on the letters' keys. */
-    fun takenBack(i: Int): SoundDraft {
-        val p = leftOut.getOrNull(i) ?: return this
+    /** The left out sound [click] is one of the sounds after all, on the letters' keys; nothing when it is not left out now. */
+    fun takenBack(click: DraftPiece): SoundDraft {
+        val p = leftOut.firstOrNull { it.cut == click.cut } ?: return this
         return if (hasRoom) copy(pieces = (pieces + p).sortedBy { it.extent!!.start }, clicks = clicks - p) else this
     }
 

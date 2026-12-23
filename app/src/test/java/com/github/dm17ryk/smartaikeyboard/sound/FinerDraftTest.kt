@@ -141,7 +141,7 @@ class FinerDraftTest {
         val click = d.leftOut.single()
         assertTrue(click.samples.isNotEmpty())
         assertEquals(0.3, click.cut!!.start / rate.toDouble(), 0.01)
-        val back = d.takenBack(0)
+        val back = d.takenBack(click)
         assertEquals(7, back.pieces.size)
         assertEquals(click.extent, back.cuts[0])
         assertTrue(back.leftOut.isEmpty())
@@ -160,7 +160,21 @@ class FinerDraftTest {
         assertTrue("no step", back.sameAs(d))
         assertEquals("the sound over it gone, it is left out again", 1, over.without(0).leftOut.size)
         assertTrue("cut anew, it is still within the sound", over.withLimit(LengthLimit.SHORT).leftOut.isEmpty())
-        assertEquals("taken back, it is a sound for good", 0, d.takenBack(0).without(0).leftOut.size)
+        assertEquals("taken back, it is a sound for good", 0, d.takenBack(d.leftOut[0]).without(0).leftOut.size)
+    }
+
+    @Test
+    fun `a click under a sound follows the length chosen meanwhile`() {
+        // Sounds of 1.5 s, and a click long enough for the shortest length to cut it.
+        val x = OwnSoundSignals.noise(14.0, rms = 0.0005f)
+        OwnSoundSignals.burst(x, 300, 400, 0.02f, 900.0)
+        for (i in 0 until 6) OwnSoundSignals.burst(x, 1500 + 2000 * i, 1500, 0.4f, 400.0)
+        val d = draft(x, LengthLimit.WHOLE)
+        val short = d.withLimit(LengthLimit.SHORT).leftOut.single().extent!!
+        assertTrue("$short", short.length < d.leftOut.single().extent!!.length)
+        val over = d.moved(0, start = ms(350))
+        assertTrue(over.leftOut.isEmpty())
+        assertEquals(short, over.withLimit(LengthLimit.SHORT).without(0).leftOut.single().extent)
     }
 
     @Test
@@ -182,7 +196,7 @@ class FinerDraftTest {
         fun files(id: String) = File(root, id).listFiles()!!.associate { it.name to it.readBytes().toList() }
         save("mine_1", draft(withClick()))
         val first = files("mine_1")
-        save("mine_2", draft(withClick()).finer().draft.takenBack(0))
+        save("mine_2", draft(withClick()).finer().draft.let { it.takenBack(it.leftOut[0]) })
         assertEquals("another pack", first, files("mine_1"))
         // Opened to edit and saved again with nothing changed: the same sounds, to the byte.
         val (r, pieces) = UserPacks.pieces(root, "mine_1")!!

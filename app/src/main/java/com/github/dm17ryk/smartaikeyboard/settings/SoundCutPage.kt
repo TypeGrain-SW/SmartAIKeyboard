@@ -24,6 +24,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.RangeInfoCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
+import com.github.dm17ryk.smartaikeyboard.sound.DraftPiece
 import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
@@ -269,11 +270,10 @@ private class SoundCutScreen(
         update()
     }
 
-    override fun onLeftOut(i: Int) {
+    override fun onLeftOut(click: DraftPiece) {
         stop()
-        val p = cuts.draft.leftOut[i]
-        cuts.marker = p.extent!!.start
-        PiecePlayer.play(p.samples, cuts.rate)
+        cuts.marker = click.extent!!.start
+        PiecePlayer.play(click.samples, cuts.rate)
         update()
     }
 
@@ -480,18 +480,18 @@ private class SoundCutScreen(
         if (now == leftOutShown) return
         leftOutShown = now
         leftOut.removeAllViews()
-        cuts.draft.leftOut.forEachIndexed { i, p ->
+        cuts.draft.leftOut.forEach { p ->
             val text = ctx.getString(R.string.cut_left_out, PartTime.hundredths(p.extent!!.start, cuts.rate))
             leftOut.addView(LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(tools.icon(R.drawable.ic_part_play, R.string.part_play) { onLeftOut(i) }.apply { contentDescription = ctx.getString(R.string.part_play) + ". " + text }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
+                addView(tools.icon(R.drawable.ic_part_play, R.string.part_play) { onLeftOut(p) }.apply { contentDescription = ctx.getString(R.string.part_play) + ". " + text }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
                 addView(TextView(ctx).apply {
                     this.text = text
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(tools.soft(R.string.cut_take_back) {
                     val at = p.extent.start
-                    val next = cuts.draft.takenBack(i)
+                    val next = cuts.draft.takenBack(p)
                     change(next, next.indexAt(at))
                     playPicked()
                 }.apply { contentDescription = ctx.getString(R.string.cut_take_back) + ". " + text }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })

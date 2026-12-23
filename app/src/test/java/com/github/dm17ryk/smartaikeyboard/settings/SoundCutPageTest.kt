@@ -639,6 +639,24 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `a second finger on Take it back while an edge covers another click brings back its own`() =
+        open(x = quick(click = true).also { OwnSoundSignals.burst(it, 4100, 9, 0.02f, 900.0) }) { activity ->
+            val (first, second) = draft.leftOut
+            val button = views(activity).filterIsInstance<TextView>().last { it.text.toString() == activity.getString(R.string.cut_take_back) }
+            val v = wave(activity)
+            val start = draft.cuts[0].start
+            cuts.track.show(0, 2 * rate)
+            touch(v, MotionEvent.ACTION_DOWN, xOf(v, start) - 14f, v.height - 10f)
+            for (k in 1..6) touch(v, MotionEvent.ACTION_MOVE, xOf(v, start - rate / 10 * k) - 14f, v.height - 10f)
+            assertEquals("the first is under the sound", listOf(second.extent), draft.leftOut.map { it.extent })
+            button.performClick()
+            idle()
+            assertEquals(second.extent, draft.cuts.last())
+            assertTrue(first.extent!!.start < draft.cuts[1].start)
+            assertTrue(draft.leftOut.isEmpty())
+        }
+
+    @Test
     fun `each Take it back says which sound it is of`() = open(x = quick(click = true)) { activity ->
         val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
         assertEquals(activity.getString(R.string.cut_take_back) + ". " + at, shown(activity, R.string.cut_take_back)!!.contentDescription)
