@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  * [save] runs on [executor], the store's one thread, so saves and deletions never overlap; it returns
  * false when nothing was written (the changes are kept for the next one), and a save that throws counts
  * as one that failed. [clock] is the time since boot (it never jumps with the wall clock). After [stop]
- * nothing is scheduled any more: a change made late (in onDestroy) is a no-op, never a crash.
+ * nothing new is scheduled: a change made late (in onDestroy) is a no-op, never a crash; a [saveNow]
+ * asked for before it still runs, also when the executor has not begun it yet.
  */
 class PersonalSaver(
     private val executor: ScheduledExecutorService,
@@ -48,10 +49,14 @@ class PersonalSaver(
         if (!stopped) schedule(clock(), demand = true)
     }
 
-    /** No save is scheduled from now on; [changed] and [saveNow] do nothing. Call [saveNow] before it. */
+    /**
+     * No save is scheduled from now on; [changed] and [saveNow] do nothing. A [saveNow] asked for before
+     * it still runs (the final save: call [saveNow], then this); only a save on the timer is dropped.
+     */
     @Synchronized
     fun stop() {
         stopped = true
+        if (onDemand) return // the final save, not begun yet: it runs, and schedules nothing after it
         scheduled?.cancel(false)
         scheduled = null
         scheduledAt = Long.MAX_VALUE
@@ -78,7 +83,7 @@ class PersonalSaver(
             scheduledAt = Long.MAX_VALUE
             val demanded = onDemand
             onDemand = false
-            if (stopped) return
+            if (stopped && !demanded) return
             if (!demanded) {
                 // Changes since this run was scheduled moved the save later ([changed] keeps the earlier run).
                 val due = timer.dueAt() ?: return

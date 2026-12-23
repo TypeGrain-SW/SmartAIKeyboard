@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -329,6 +330,53 @@ class PersonalStoreSaveTest {
         assertFalse("кот" in stored)
         assertTrue(stored.isRemoved("кот"))
         assertTrue("мама" in stored)
+    }
+
+    private fun textOf(lang: String, what: String): File =
+        File(tmp.root, (if (what == PersonalStore.WORDS) "files/userdict/" else "files/personal/") + "$lang.txt")
+
+    /** A store that knows the text files of [textOf], as the app's does. */
+    private fun textStore(): PersonalStore =
+        PersonalStore(dbFile, asideDir, { 1_000L }, textFile = ::textOf, pendingFile = pendingFile).also { opened += it }
+
+    @Test
+    fun `a pending deletion stays on the list until both text files are moved in, through failures and kills`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText(words().toText()) }
+        val modelText = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("the old model") }
+        var store = textStore()
+        // Deleted before the files were moved in: it waits, since both files hold the word.
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+        assertFalse("nothing saved over it", store.save("ru", words(), model()))
+
+        val steps = listOf(PersonalStore.Step.ROWS, PersonalStore.Step.BEFORE_COMMIT) // a failure in the transaction, a kill before its commit
+        for (step in steps) {
+            store.failAt = step
+            assertThrows(PersonalStore.InjectedFailure::class.java) { store.moveWordsIn("ru", wordsText, words()) }
+            store.close()
+            store = textStore()
+            assertTrue("words $step", pendingFile.readText().contains("кот"))
+        }
+        assertTrue(store.moveWordsIn("ru", wordsText, words()))
+        assertFalse(wordsText.exists())
+        assertTrue("the model's file holds it still", pendingFile.readText().contains("кот"))
+        store.close() // killed between the two moves
+        store = textStore()
+        assertTrue(pendingFile.readText().contains("кот"))
+
+        for (step in steps) {
+            store.failAt = step
+            assertThrows(PersonalStore.InjectedFailure::class.java) { store.moveModelIn("ru", modelText, model()) }
+            store.close()
+            store = textStore()
+            assertTrue("model $step", pendingFile.readText().contains("кот"))
+        }
+        assertTrue(store.moveModelIn("ru", modelText, model()))
+        assertFalse("every text file moved in: the list is done", pendingFile.exists())
+        val loaded = store.load("ru")!!
+        assertFalse("кот" in loaded.words)
+        assertTrue(loaded.words.isRemoved("кот"))
+        assertEquals(0.0, loaded.model.wordCount("кот"), 0.0)
+        assertTrue("мама" in loaded.words)
     }
 
     @Test

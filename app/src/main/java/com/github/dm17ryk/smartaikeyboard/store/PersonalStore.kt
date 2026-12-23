@@ -271,20 +271,44 @@ class PersonalStore(
      * True once the words are stored for good and the file is gone. See [moveIn]. The deletions still
      * pending for [lang] are made on [words] first, then in the store: the file is older than all of
      * them, so it never brings a deleted word back. While one of them cannot be made, nothing is moved.
+     * They stay on the list until every text file of [lang] is moved in or gone ([finishPending]): a
+     * move that fails or is killed reads its file again, and they are made on it again.
      */
     @Synchronized
     fun moveWordsIn(lang: String, file: File, words: LearnedWords): Boolean {
         val kept = pendingMadeOn(lang, words, PersonalModel(lang)).words
-        if (!runPending(lang, null, null)) return false
-        return moveIn(lang, WORDS, file) { db -> StoreRows.writeWords(db, lang, kept, clock()) { step(Step.ROWS) } }
+        if (!makePending(lang)) return false
+        val moved = moveIn(lang, WORDS, file) { db -> StoreRows.writeWords(db, lang, kept, clock()) { step(Step.ROWS) } }
+        finishPending(lang)
+        return moved
     }
 
     /** As [moveWordsIn], for the personal model of [lang] read from [file]. */
     @Synchronized
     fun moveModelIn(lang: String, file: File, model: PersonalModel): Boolean {
         val kept = pendingMadeOn(lang, LearnedWords(), model).model
-        if (!runPending(lang, null, null)) return false
-        return moveIn(lang, MODEL, file) { db -> StoreRows.writeModel(db, lang, kept, clock()) { step(Step.ROWS) } }
+        if (!makePending(lang)) return false
+        val moved = moveIn(lang, MODEL, file) { db -> StoreRows.writeModel(db, lang, kept, clock()) { step(Step.ROWS) } }
+        finishPending(lang)
+        return moved
+    }
+
+    /** Makes the deletions pending for [lang] in the store, in their order, leaving them on the list. */
+    private fun makePending(lang: String): Boolean = pending?.of(lang).orEmpty().all { deleteNow(it, null, null) }
+
+    /** Takes the deletions pending for [lang], made by [makePending], off the list once no text file of [lang] is left to move in. */
+    private fun finishPending(lang: String) {
+        if (textLeft(lang)) return
+        for (d in pending?.of(lang).orEmpty()) if (!pending!!.done(d)) return
+    }
+
+    /**
+     * Whether a text file of [lang] is still to be moved in (there, and not marked moved): a deletion
+     * pending for [lang] stays on the list until none is, since the file may hold its word. True when
+     * the store cannot tell.
+     */
+    private fun textLeft(lang: String): Boolean = using(true) { db ->
+        listOf(WORDS, MODEL).any { what -> textFile(lang, what)?.exists() == true && !StoreRows.isMoved(db, lang, what) }
     }
 
     /** The deletions still pending for [lang] made on [words] and [model], as [load] makes them. */
@@ -365,11 +389,16 @@ class PersonalStore(
 
     /**
      * Makes the deletions still pending for [lang] in the store, the oldest first; they are made in
-     * memory already. False when one of them is not, which stops there: nothing is saved over it.
+     * memory already. False when one of them is not, which stops there: nothing is saved over it. False
+     * too while a text file of [lang] is left to move in ([textLeft]): only the moves make them then.
      * [words] or [model] null: a deletion of a word takes them from the store ([deleteNow]).
      */
     private fun runPending(lang: String, words: LearnedWords?, model: PersonalModel?): Boolean {
-        for (d in pending?.of(lang).orEmpty()) {
+        val list = pending?.of(lang).orEmpty()
+        if (list.isEmpty()) return true
+        // A text file still to be moved in may hold the word: the moves make these ([moveWordsIn]).
+        if (textLeft(lang)) return false
+        for (d in list) {
             if (!deleteNow(d, words, model)) return false
             // Not taken off the file: it stays pending, and nothing is saved over it until it is, or a
             // restart would make it again over what this run saved after it.

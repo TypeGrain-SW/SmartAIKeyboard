@@ -16,6 +16,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** When the personal store saves (#727): after a pause in typing, never later than the cap, never idle. */
 class PersonalSaverTest {
@@ -76,6 +77,31 @@ class PersonalSaverTest {
             saver.saveNow()
             assertTrue(done.await(5, TimeUnit.SECONDS))
             assertTrue(thread !== Thread.currentThread())
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `saveNow then stop still makes the final save while the executor is busy`() {
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        try {
+            val busy = CountDownLatch(1)
+            executor.execute { busy.await(5, TimeUnit.SECONDS) } // a deletion still running, say
+            val saves = AtomicInteger()
+            val saver = PersonalSaver(executor, clock = { System.nanoTime() / 1_000_000 }) {
+                saves.incrementAndGet()
+                true
+            }
+            saver.changed()
+            saver.saveNow()
+            saver.stop() // before the executor has begun the save
+            saver.changed() // late: nothing new is asked for
+            saver.saveNow()
+            busy.countDown()
+            executor.shutdown()
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+            assertEquals("the final save ran, once, and nothing after it", 1, saves.get())
         } finally {
             executor.shutdownNow()
         }
@@ -173,6 +199,19 @@ class PersonalSaverTest {
         r.saver.saveNow()
         r.at(10 * MAX_WAIT_MS)
         assertEquals(listOf(0L), r.saves)
+
+        // A change on the timer is dropped by stop; a saveNow asked for before it is not.
+        val timed = Rig()
+        timed.saver.changed()
+        timed.saver.stop()
+        timed.at(10 * MAX_WAIT_MS)
+        assertEquals(emptyList<Long>(), timed.saves)
+        val demanded = Rig()
+        demanded.saver.changed()
+        demanded.saver.saveNow()
+        demanded.saver.stop()
+        demanded.at(10 * MAX_WAIT_MS)
+        assertEquals(listOf(0L), demanded.saves)
 
         val shut = Rig()
         shut.scheduler.shutdown()
