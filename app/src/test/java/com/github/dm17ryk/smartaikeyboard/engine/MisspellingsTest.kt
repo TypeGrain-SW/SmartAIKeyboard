@@ -283,6 +283,7 @@ class MisspellingsTest {
         val cases = listOf(
             "всё-же" to "всё же", "все-же" to "все же", "так-же" to "так же", "что-же" to "что же",
             "что-бы" to "чтобы", "если-бы" to "если бы", "так-ли" to "так ли", "всего-лишь" to "всего лишь",
+            "как-будто" to "как будто",  // #639
         )
         for ((wrong, right) in cases) {
             assertFalse("$wrong is a known word", ru.isKnown(wrong))

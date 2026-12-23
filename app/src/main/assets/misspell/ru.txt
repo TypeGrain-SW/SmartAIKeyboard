@@ -96,9 +96,8 @@
 # pair, and the hyphen is all that is known to be wrong. "что-бы" is the one exception: it
 # almost always stands for "чтобы" (about 14 to 1 against "что бы" in the counts).
 # Left out: "г-же" (госпоже), "м-ль" (мадемуазель) and "Б-же" (a way to write "Боже") are words.
-# "как-будто" is a misspelling too, but it is among the first 20000 words: taking it out moves a
-# word of the frozen eval split into the tuning evals' pool (FrozenEvalTest), so it waits for a new
-# split (#639).
+# "как-будто" (#639) came with the frozen split renewed in #731.
+как-будто	как будто
 всё-же	всё же
 все-же	все же
 что-же	что же
