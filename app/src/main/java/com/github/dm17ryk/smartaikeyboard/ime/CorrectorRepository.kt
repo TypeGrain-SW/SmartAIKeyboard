@@ -492,7 +492,7 @@ class CorrectorRepository(
             // Its uses so far (a word typed often was counted before it joined), plus the one being
             // put in now when it was learned before the message was finished (a pick, an undo).
             val uses = personal.wordCount(word).roundToInt() + if (inUse) 1 else 0
-            if (learned.add(word, source, clock(), count = uses) || learned.insist(word, source)) saveLearned(lang, learned)
+            if (learned.add(word, source, clock(), count = uses) || learned.insist(word, source, clock(), inUse)) saveLearned(lang, learned)
         }
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }

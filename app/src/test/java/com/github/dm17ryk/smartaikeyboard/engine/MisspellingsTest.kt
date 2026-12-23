@@ -456,9 +456,9 @@ class MisspellingsTest {
         // Its saved source says so, and a rebuilt corrector reads it as the user's (CorrectorRepository).
         val words = LearnedWords()
         assertTrue(words.add("еслиб", WordSource.TYPED, 1L))
-        assertTrue(words.insist("еслиб", WordSource.UNDO))
+        assertTrue(words.insist("еслиб", WordSource.UNDO, 2L))
         assertEquals(WordSource.UNDO, words.get("еслиб")?.source)
-        assertFalse(words.insist("еслиб", WordSource.HAND))
+        assertFalse(words.insist("еслиб", WordSource.HAND, 2L))
         assertNull(restored(words).correct("еслиб", "и").autoCorrection)
     }
 
@@ -489,12 +489,54 @@ class MisspellingsTest {
         assertTrue(store.add("еслиб", WordSource.UNKNOWN, 1L))
         val c = restored(store)
         // As CorrectorRepository saves what the corrector learns.
-        c.onWordLearned = { word, source, _ -> assertTrue(store.add(word, source, 2L) || store.insist(word, source)) }
+        c.onWordLearned = { word, source, _ -> assertTrue(store.add(word, source, 2L) || store.insist(word, source, 2L)) }
         assertEquals("если б", c.correct("еслиб", "ну").autoCorrection)
         assertTrue(c.addUserWord("еслиб", WordSource.UNDO, inUse = true))
         assertEquals(WordSource.UNDO, store.get("еслиб")?.source)
         assertNull(c.correct("еслиб", "ну").autoCorrection)
         assertNull(restored(store).correct("еслиб", "ну").autoCorrection)
+    }
+
+    /**
+     * A fix by hand teaches the personal model the right word, untrusted; that is no reason to hold back the
+     * list's fix of a misspelling learned only by use: "сдесь" goes in as "здесь" after one to three hand
+     * fixes as before them (#753 review).
+     */
+    @Test
+    fun `fixing a misspelling learned by use by hand does not keep it as typed`() {
+        for ((lang, before, typed, right) in listOf(listOf("ru", "я", "сдесь", "здесь"), listOf("en", "my", "adress", "address"))) {
+            for (source in listOf(WordSource.TYPED, WordSource.UNKNOWN)) for (fixes in 1..3) {
+                val c = TestData.corrector(lang)
+                assertTrue(c.addUserWord(typed, source))
+                c.personal = PersonalModel(lang).also { m -> repeat(fixes) { m.learnFix(typed, right) } }
+                assertEquals("$typed $source, fixed by hand $fixes times", right, c.correct(typed, before).autoCorrection)
+            }
+        }
+    }
+
+    /**
+     * "ухты" is a form of Ухта (#752) as well as "ух ты" glued: the list leaves it alone, so "из Ухты" is
+     * never put in as "из ух ты", learned by use or not (#753 review).
+     */
+    @Test
+    fun `the town's form ukhty is no misspelling`() {
+        assertNull(TestData.misspellings("ru").fixOf("ухты"))
+        val c = TestData.corrector("ru", withNames = true)
+        assertTrue(c.isKnown("ухты"))
+        val fix = c.correct("ухты", "из").autoCorrection
+        assertTrue("из ухты -> $fix", fix == null || fix == "Ухты")
+    }
+
+    /** Insisting on a word as it is put in (an undo, a pick) counts that use and its date, as adding it does (#753 review). */
+    @Test
+    fun `insisting on a word in use counts the use`() {
+        val words = LearnedWords()
+        assertTrue(words.add("еслиб", WordSource.TYPED, 1L, count = 3))
+        assertTrue(words.insist("еслиб", WordSource.UNDO, 5L, inUse = true))
+        assertEquals(LearnedWord("еслиб", WordSource.UNDO, 4, 1L, 5L), words.get("еслиб"))
+        assertTrue(words.add("ктоб", WordSource.UNKNOWN, 1L, count = 2))
+        assertTrue(words.insist("ктоб", WordSource.HAND, 6L))
+        assertEquals(LearnedWord("ктоб", WordSource.HAND, 2, 1L, 1L), words.get("ктоб"))
     }
 
     /** A corrector built from [words] as CorrectorRepository builds it. */

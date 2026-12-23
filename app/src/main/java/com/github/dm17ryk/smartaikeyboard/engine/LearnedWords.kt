@@ -106,13 +106,14 @@ class LearnedWords {
 
     /**
      * The user insisted on a word learned only by use ([WordSource.TYPED], [WordSource.UNKNOWN]): it is
-     * theirs now, from [source] ([Corrector.addUserWord], #753). Returns false when nothing changed.
+     * theirs now, from [source] ([Corrector.addUserWord], #753). [inUse]: as it is put in (an undo, a
+     * pick), a use counted here, as [add] counts it, at [now]. Returns false when nothing changed.
      */
-    @Synchronized fun insist(word: String, source: WordSource): Boolean {
+    @Synchronized fun insist(word: String, source: WordSource, now: Long, inUse: Boolean = false): Boolean {
         val w = normalize(word)
         val e = words[w] ?: return false
         if (e.source !in UNCLAIMED || source in UNCLAIMED) return false
-        setWord(w, e.copy(source = source))
+        setWord(w, if (inUse) e.copy(source = source, count = e.count + 1, lastUsed = now) else e.copy(source = source))
         return true
     }
 

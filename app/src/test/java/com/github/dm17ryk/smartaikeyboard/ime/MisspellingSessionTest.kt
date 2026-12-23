@@ -2,8 +2,10 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Known misspellings put right while typing, with a space where the right form has one (#205). */
@@ -89,6 +91,50 @@ class MisspellingSessionTest {
         val enSession = AutocorrectSession(enEditor) { en }
         for (ch in "the show will be live tonight ") if (ch == ' ') enSession.onSpace() else enSession.onLetter(ch.toString())
         assertEquals("the show will be live tonight ", enEditor.toString())
+    }
+
+    /**
+     * Two words typed right are never glued into a misspelling the corrector learned by use ("ктоб"
+     * typed often): the list writes them apart (#753 review). One the user keeps is their spelling.
+     */
+    @Test
+    fun `two words a misspelling learned by use writes apart stay apart`() {
+        for (source in listOf(WordSource.TYPED, WordSource.UNKNOWN)) {
+            for ((learned, text) in listOf("ктоб" to "а кто б знал ", "хотяб" to "ну хотя б так ", "былоб" to "ну было б так ")) {
+                val out = FakeEditor()
+                val c = TestData.corrector("ru").also { assertTrue(it.addUserWord(learned, source)) }
+                val s = AutocorrectSession(out) { c }
+                for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
+                assertEquals("$learned $source", text, out.toString())
+            }
+        }
+    }
+
+    /**
+     * With learning off (or in a private field) nothing is saved, but an undo of a misspelling the user
+     * learned before holds while the corrector lasts: the next field keeps it as typed too (#753 review).
+     */
+    @Test
+    fun `with learning off an undone misspelling learned before stays as typed in the next field`() {
+        assertTrue(ru.addUserWord("еслиб", WordSource.UNKNOWN))
+        val learned = ArrayList<String>()
+        ru.onWordLearned = { word, _, _ -> learned += word }
+        session.learningEnabled = false
+        type("и еслиб ")
+        assertEquals("и если б ", editor.toString())
+        backspace()
+        type(" так ")
+        assertEquals("и еслиб так ", editor.toString())
+        val next = FakeEditor()
+        val nextSession = AutocorrectSession(next) { ru }.also { it.learningEnabled = false }
+        for (ch in "и еслиб ") if (ch == ' ') nextSession.onSpace() else nextSession.onLetter(ch.toString())
+        assertEquals("и еслиб ", next.toString())
+        assertEquals(emptyList<String>(), learned)
+        // A misspelling never learned is put right in the next field as before.
+        val other = FakeEditor()
+        val otherSession = AutocorrectSession(other) { ru }.also { it.learningEnabled = false }
+        for (ch in "и ктоб ") if (ch == ' ') otherSession.onSpace() else otherSession.onLetter(ch.toString())
+        assertEquals("и кто б ", other.toString())
     }
 
     @Test

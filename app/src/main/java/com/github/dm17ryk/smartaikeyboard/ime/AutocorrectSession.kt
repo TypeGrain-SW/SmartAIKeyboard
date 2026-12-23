@@ -554,6 +554,8 @@ class AutocorrectSession(
         val r = restored ?: return
         restored = null
         val learned = r.learnWord?.takeIf { learningEnabled && learnConfirmed(it, WordSource.UNDO) }
+        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
+        if (!learningEnabled) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         onUndone(r.text, learned)
     }

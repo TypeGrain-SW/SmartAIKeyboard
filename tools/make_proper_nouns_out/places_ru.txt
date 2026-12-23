@@ -662,11 +662,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Асмэрой	0	0	-	-	sure	name	Асмэра
 Асмэру	0	0	-	-	sure	name	Асмэра
 Асмэры	0	0	-	-	sure	name	Асмэра
-Астана	1	0	-	сатана 0.8 / 123.7	sure	name	Астана
-Астане	11	0	-	сатане 0.1 / 169.8	sure	name	Астана
-Астаной	0	0	-	сатаной 0.1 / 18.6	sure	name	Астана
-Астану	1	0	-	встану 1.5 / 118.5	sure	name	Астана
-Астаны	7	0	-	сатаны 0.5 / 112.9	sure	name	Астана
+Астана	1	0	-	сатана 0.8 / 123.6	sure	name	Астана
+Астане	11	0	-	сатане 0.1 / 169.7	sure	name	Астана
+Астаной	0	0	-	сатаной 0.1 / 18.5	sure	name	Астана
+Астану	1	0	-	встану 1.5 / 118.4	sure	name	Астана
+Астаны	7	0	-	сатаны 0.5 / 113.2	sure	name	Астана
 Астаринский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Астаринский район
 Астрахани	4	0	-	-	sure	name	Астрахань
 Астраханская агломерация	0	0	-	-	-	not taken: several words, each typed as a word of its own	Астраханская агломерация
@@ -1048,7 +1048,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Басре	0	0	-	-	-	listed by another rule	Басра
 Басрой	0	0	-	-	sure	name	Басра
 Басру	0	0	-	бару 0.0 / 25.0	sure	name	Басра
-Басры	0	0	-	бары 0.1 / 23.8	sure	name	Басра
+Басры	0	0	-	бары 0.1 / 23.9	sure	name	Басра
 Бат-Ям	0	0	-	-	sure	name	Бат-Ям
 Бат-Яма	0	0	-	-	sure	name	Бат-Ям
 Бат-Яме	0	0	-	-	sure	name	Бат-Ям
@@ -1227,7 +1227,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бендерам	0	0	-	-	sure	name	Бендеры
 Бендерами	0	0	-	-	sure	name	Бендеры
 Бендерах	0	0	-	-	sure	name	Бендеры
-Бендеры	0	0	-	бендеру 0.0 / 1986.5	sure	name	Бендеры
+Бендеры	0	0	-	бендеру 0.0 / 1979.7	sure	name	Бендеры
 Бенин	0	0	-	-	-	listed by another rule	Бенин
 Бенин-Сити	0	0	-	-	sure	name	Бенин-Сити
 Бенина	2	0	-	бензина 1.2 / 15.4	sure	name	Бенин
@@ -1332,7 +1332,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Бине	0	0	-	-	sure	name	Бина
 Биной	0	0	-	-	sure	name	Бина
 Бину	0	0	-	-	sure	name	Бина
-Бины	0	0	-	блины 1.2 / 49.9	sure	name	Бина
+Бины	0	0	-	блины 1.2 / 50.0	sure	name	Бина
 Биньямина-Гиват Ада	0	0	-	-	-	not taken: several words, each typed as a word of its own	Биньямина-Гиват Ада
 Био-Био	0	0	-	-	sure	name	Био-Био
 Биоко	0	0	-	билко 0.1 / 13.3	sure	name	Биоко
@@ -2295,7 +2295,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Гана	1	0	-	-	-	listed by another rule	Гана
 Ганг	2	0	-	-	-	listed by another rule	Ганг
 Ганга	0	0	-	-	-	listed by another rule	Ганг
-Ганге	0	0	-	ранге 0.0 / 32.8	sure	name	Ганг
+Ганге	0	0	-	ранге 0.0 / 32.7	sure	name	Ганг
 Гангом	0	0	-	ганном 0.1 / 5.0	sure	name	Ганг
 Гангу	0	0	-	рангу 0.0 / 13.1	sure	name	Ганг
 Гане	1	0	-	-	-	listed by another rule	Гана
@@ -2311,7 +2311,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ганноверу	0	0	-	-	sure	name	Ганновер
 Ганой	0	0	-	раной 0.1 / 3.8	sure	name	Гана
 Гану	0	0	-	рану 1.0 / 24.2	sure	name	Гана
-Ганы	3	0	-	раны 2.0 / 23.1	sure	name	Гана
+Ганы	3	0	-	раны 2.0 / 23.2	sure	name	Гана
 Ганьчжоу	0	0	-	-	sure	name	Ганьчжоу
 Гаочжоу	0	0	-	-	sure	name	Гаочжоу
 Гарда	0	0	гарда (NOUN) 47	-	?	offered	Гарда
@@ -2466,7 +2466,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Гирин	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Гирин
 Гирина	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширина 0.3 / 8.7	?	offered	Гирин
 Гирине	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширине 0.1 / 3.0	?	offered	Гирин
-Гириной	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	шириной 0.3 / 7.3	?	offered	Гирин
+Гириной	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	шириной 0.3 / 7.4	?	offered	Гирин
 Гирину	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	ширину 0.4 / 1.2	?	offered	Гирин
 Гириным	0	0	гирин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Гирин
 Гиссарский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Гиссарский район
@@ -2817,7 +2817,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Гренаду	0	0	-	-	sure	name	Гренада
 Гренады	2	0	-	-	sure	name	Гренада
 Гренландское море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Гренландское море
-Грецией	3	0	-	грацией 0.0 / 32.5	sure	name	Греция
+Грецией	3	0	-	грацией 0.0 / 32.4	sure	name	Греция
 Греции	117	0	-	-	-	listed by another rule	Греция
 Грецию	15	0	-	-	-	listed by another rule	Греция
 Греция	7	0	-	-	-	listed by another rule	Греция
@@ -3130,7 +3130,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Джаббар-Расуловский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Джаббар-Расуловский район
 Джае	0	0	-	даже 203.0 / 109.8	sure	name, a slip close	Джая
 Джаей	0	0	-	джай 0.0 / 12.0	sure	name	Джая
-Джаи	0	0	-	джиа 0.2 / 73.0	sure	name	Джая
+Джаи	0	0	-	джиа 0.2 / 73.3	sure	name	Джая
 Джайпур	0	0	-	-	sure	name	Джайпур
 Джайпура	0	0	-	-	sure	name	Джайпур
 Джайпуре	0	0	-	-	sure	name	Джайпур
@@ -4461,7 +4461,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 камчатском	0	0	-	-	-	word added	камчатский
 камчатскому	0	0	-	-	-	word added	камчатский
 камчатскую	0	0	-	-	-	word added	камчатский
-Камы	0	0	-	кармы 0.2 / 25.0	sure	name	Кама
+Камы	0	0	-	кармы 0.2 / 25.1	sure	name	Кама
 Камызякский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Камызякский район
 Камышин	0	0	-	-	sure	name	Камышин
 Камышина	0	0	-	-	sure	name	Камышин
@@ -5058,7 +5058,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Колпином	0	0	-	-	sure	name	Колпино
 Колпинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Колпинский район
 Колпину	0	0	-	-	sure	name	Колпино
-Колумбией	2	0	-	колумбиец 0.1 / 52.9	sure	name	Колумбия
+Колумбией	2	0	-	колумбиец 0.1 / 52.8	sure	name	Колумбия
 Колумбии	31	0	-	-	-	listed by another rule	Колумбия
 Колумбию	2	0	-	-	-	listed by another rule	Колумбия
 Колумбия	4	0	-	-	-	listed by another rule	Колумбия
@@ -5802,7 +5802,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ливан	4	0	-	-	-	listed by another rule	Ливан
 Ливана	8	0	-	-	-	listed by another rule	Ливан
 Ливане	18	0	-	-	-	listed by another rule	Ливан
-Ливаном	0	0	-	диваном 0.3 / 10.8	sure	name	Ливан
+Ливаном	0	0	-	диваном 0.3 / 10.7	sure	name	Ливан
 Ливану	0	0	-	дивану 0.1 / 28.2	sure	name	Ливан
 Ливерпуле	0	0	-	-	-	listed by another rule	Ливерпуль
 Ливерпулем	0	0	-	-	sure	name	Ливерпуль
@@ -5831,7 +5831,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Лиллем	0	0	-	-	sure	name	Лилль
 Лилль	0	0	-	-	-	listed by another rule	Лилль
 Лиллю	0	0	-	-	sure	name	Лилль
-Лилля	1	0	-	билля 0.0 / 18.0	sure	name	Лилль
+Лилля	1	0	-	билля 0.0 / 18.1	sure	name	Лилль
 Лилонгве	0	0	-	-	sure	name	Лилонгве
 Лима	1	0	-	-	-	listed by another rule	Лима
 Лиманский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Лиманский район
@@ -6129,7 +6129,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Мааньшаню	0	0	-	-	sure	name	Мааньшань
 Мааньшаня	0	0	-	-	sure	name	Мааньшань
 Маас	0	0	-	-	-	listed by another rule	Маас
-Мааса	0	0	-	масса 0.8 / 10.7	sure	name	Маас
+Мааса	0	0	-	масса 0.8 / 10.8	sure	name	Маас
 Маасе	0	0	-	массе 0.1 / 11.5	sure	name	Маас
 Маасом	0	0	-	-	sure	name	Маас
 Маасу	0	0	-	массу 0.5 / 4.6	sure	name	Маас
@@ -6355,7 +6355,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Марице	0	0	-	матрице 0.2 / 53.5	sure	name	Марица
 Марицей	0	0	-	матрицей 0.1 / 5.9	sure	name	Марица
 Марицу	0	0	-	матрицу 0.4 / 37.4	sure	name	Марица
-Марицы	0	0	-	матрицы 0.3 / 35.6	sure	name	Марица
+Марицы	0	0	-	матрицы 0.3 / 35.7	sure	name	Марица
 Мариямполе	0	0	-	-	sure	name	Мариямполе
 Мариямпольский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Мариямпольский район
 Мариямпольский уезд	0	0	-	-	-	not taken: several words, each typed as a word of its own	Мариямпольский уезд
@@ -6366,7 +6366,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Марнеульский муниципалитет	0	0	-	-	-	not taken: several words, each typed as a word of its own	Марнеульский муниципалитет
 Марной	0	0	-	парной 0.1 / 3.8	sure	name	Марна
 Марну	0	0	-	марун 0.1 / 23.9	sure	name	Марна
-Марны	0	0	-	мары 0.0 / 22.8	sure	name	Марна
+Марны	0	0	-	мары 0.0 / 22.9	sure	name	Марна
 Марокко	28	0	-	-	-	listed by another rule	Марокко
 Марракеш	0	0	-	-	-	listed by another rule	Марракеш
 Марракеша	1	0	-	-	-	listed by another rule	Марракеш
@@ -7679,7 +7679,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Олимпом	0	0	-	-	sure	name	Олимп
 Олимпу	0	0	-	-	sure	name	Олимп
 Оман	0	0	-	-	-	listed by another rule	Оман
-Омана	2	0	-	романа 3.8 / 22.4	sure	name	Оман
+Омана	2	0	-	романа 3.8 / 22.5	sure	name	Оман
 Омане	1	0	-	романе 1.4 / 24.0	sure	name	Оман
 Оманом	0	0	-	обманом 1.5 / 3.7	sure	name	Оман
 Оману	0	0	-	роману 1.2 / 9.6	sure	name	Оман
@@ -7800,7 +7800,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Остин	1	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
 Остина	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
 Остине	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
-Остиной	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	гостиной 3.3 / 22.0	?	offered	Остин
+Остиной	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	гостиной 3.3 / 22.1	?	offered	Остин
 Остину	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Остин
 Остиным	0	0	остин (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	?	offered	Остин
 Остров Буве	0	0	-	-	-	not taken: several words, each typed as a word of its own	Остров Буве
@@ -8031,7 +8031,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Перово	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Перово
 Персидский залив	0	0	-	-	-	not taken: several words, each typed as a word of its own	Персидский залив
 Перт	0	0	переть (PRTS) 50000	-	?	offered	Перт
-Перта	0	0	переть (PRTS) 50000	пера 0.0 / 24.2	?	offered	Перт
+Перта	0	0	переть (PRTS) 50000	пера 0.0 / 24.3	?	offered	Перт
 Перте	1	0	-	-	-	listed by another rule	Перт
 Пертом	0	0	переть (PRTF) 50000	пером 0.0 / 4.0	?	offered	Перт
 Перту	0	0	-	парту 0.1 / 10.4	sure	name	Перт
@@ -8086,7 +8086,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Пешкунский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Пешкунский район
 Пивденный район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Пивденный район
 Пиза	2	0	-	-	-	listed by another rule	Пиза
-Пизе	2	0	-	пище 0.5 / 30.9	sure	name	Пиза
+Пизе	2	0	-	пище 0.5 / 30.8	sure	name	Пиза
 Пизой	0	0	-	пиздой 0.2 / 3.4	sure	name	Пиза
 Пизу	0	0	-	пищу 3.7 / 21.5	sure	name	Пиза
 Пизы	0	0	-	-	-	listed by another rule	Пиза
@@ -8633,7 +8633,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Роне	1	0	-	-	-	listed by another rule	Рона
 Роной	0	0	-	родной 3.9 / 32.4	sure	name	Рона
 Рону	0	0	-	-	-	listed by another rule	Рона
-Роны	0	0	-	дроны 0.7 / 197.0	sure	name	Рона
+Роны	0	0	-	дроны 0.7 / 197.7	sure	name	Рона
 Ропажский край	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ропажский край
 Рорайма	0	0	-	-	sure	name	Рорайма
 Рорайме	0	0	-	-	sure	name	Рорайма
@@ -8703,7 +8703,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Рош-ха-Аину	0	0	-	-	sure	name	Рош-ха-Аин
 Ртищевский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ртищевский район
 Руан	0	0	-	-	-	listed by another rule	Руан
-Руана	0	0	-	урана 0.3 / 23.3	sure	name	Руан
+Руана	0	0	-	урана 0.3 / 23.4	sure	name	Руан
 Руанда	0	0	-	-	-	listed by another rule	Руанда
 Руанде	0	0	-	-	-	listed by another rule	Руанда
 Руандой	0	0	-	-	sure	name	Руанда
@@ -8798,7 +8798,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Саве	0	0	-	славе 0.9 / 133.7	sure	name	Сава
 Савой	0	0	-	-	-	listed by another rule	Сава
 Саву	0	0	-	славу 2.6 / 93.3	sure	name	Сава
-Савы	0	0	-	славы 2.9 / 88.9	sure	name	Сава
+Савы	0	0	-	славы 2.9 / 89.2	sure	name	Сава
 Савьон	0	0	-	-	sure	name	Савьон
 Савьона	0	0	-	-	sure	name	Савьон
 Савьоне	0	0	-	-	sure	name	Савьон
@@ -9272,7 +9272,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Сивалику	0	0	-	-	sure	name	Сивалик
 Сигулдский край	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сигулдский край
 Сиднее	5	0	-	-	-	listed by another rule	Сидней
-Сиднеем	2	0	-	сиднем 0.0 / 24.6	sure	name	Сидней
+Сиднеем	2	0	-	сиднем 0.0 / 24.5	sure	name	Сидней
 Сидней	8	0	сидень (NOUN) 1913	-	-	listed by another rule	Сидней
 Сиднею	0	0	-	-	sure	name	Сидней
 Сиднея	2	0	-	-	-	listed by another rule	Сидней
@@ -9294,7 +9294,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Синайский полуостров	0	0	-	-	-	not taken: several words, each typed as a word of its own	Синайский полуостров
 Синарский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Синарский район
 Синаю	0	0	-	пинаю 0.0 / 14.9	sure	name	Синай
-Синая	0	0	a frequent word's form (offer_only)	свиная 0.3 / 34.5	?	offered	Синай
+Синая	0	0	a frequent word's form (offer_only)	свиная 0.3 / 34.6	?	offered	Синай
 Сингапур	10	0	-	-	-	listed by another rule	Сингапур
 Сингапура	6	0	-	-	-	listed by another rule	Сингапур
 Сингапуре	8	0	-	-	-	listed by another rule	Сингапур
@@ -9481,7 +9481,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Соне	1	0	соня (NOUN) 2373	-	-	listed by another rule	Сона
 Соной	0	0	-	сонной 1.0 / 27.0	sure	name	Сона
 Сону	0	0	-	-	sure	name	Сона
-Соны	0	0	-	соня 3.3 / 164.1	sure	name	Сона
+Соны	0	0	-	соня 3.3 / 164.6	sure	name	Сона
 Сормовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сормовский район
 Сорокский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сорокский район
 Сосенское	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Сосенское
@@ -9885,7 +9885,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Тамре	0	0	-	тампе 0.2 / 94.7	sure	name	Тамра
 Тамрой	0	0	-	-	sure	name	Тамра
 Тамру	0	0	-	тампу 0.1 / 66.1	sure	name	Тамра
-Тамры	0	0	-	тампы 0.1 / 63.0	sure	name	Тамра
+Тамры	0	0	-	тампы 0.1 / 63.2	sure	name	Тамра
 Тана	0	0	тан (NOUN) 594	-	?	offered	Тана
 Танганьика	3	0	-	-	sure	name	Танганьика
 Танганьике	1	0	-	-	sure	name	Танганьика
@@ -10276,7 +10276,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Тулузой	0	0	-	-	sure	name	Тулуза
 Тулузу	1	0	-	-	-	listed by another rule	Тулуза
 Тулузы	0	0	-	-	-	listed by another rule	Тулуза
-Тулы	0	0	-	тылы 0.0 / 31.9	sure	name	Тула
+Тулы	0	0	-	тылы 0.0 / 32.0	sure	name	Тула
 Тульская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Тульская область
 Тульчинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Тульчинский район
 Туманянский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Туманянский район
@@ -10381,7 +10381,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Уагадугу	1	0	-	-	sure	name	Уагадугу
 Уайт	16	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
 Уайта	4	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
-Уайте	1	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	уайет 0.0 / 144.8	?	offered	Уайт
+Уайте	1	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	уайет 0.0 / 144.7	?	offered	Уайт
 Уайтом	2	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
 Уайту	1	0	уайт (NOUN): the place is read as this word; hand list PLACE_OFFER (surname)	-	-	listed by another rule	Уайт
 Убанги	0	0	-	-	sure	name	Убанги
@@ -10552,7 +10552,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Утенский уезд	0	0	-	-	-	not taken: several words, each typed as a word of its own	Утенский уезд
 Утенское районное самоуправление	0	0	-	-	-	not taken: several words, each typed as a word of its own	Утенское районное самоуправление
 Уфа	1	0	-	фуа 0.1 / 27.1	sure	name	Уфа
-Уфе	2	0	-	усфе 0.1 / 37.3	sure	name	Уфа
+Уфе	2	0	-	усфе 0.1 / 37.2	sure	name	Уфа
 уфимец	0	0	-	-	-	word added	уфимец
 уфимская	0	0	-	-	-	word added	уфимский
 Уфимская агломерация	0	0	-	-	-	not taken: several words, each typed as a word of its own	Уфимская агломерация
@@ -10585,11 +10585,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ухань	0	0	-	хуань 0.2 / 5.9	sure	name	Ухань
 Уханю	0	0	-	-	sure	name	Ухань
 Уханя	0	0	-	-	sure	name	Ухань
-Ухта	0	0	-	бухта 0.4 / 3.0	sure	name	Ухта
-Ухте	0	0	-	бухте 0.6 / 4.1	sure	name	Ухта
-Ухтой	0	0	-	бухтой 0.0 / 0.5	sure	name	Ухта
-Ухту	0	0	-	бухту 0.5 / 2.9	sure	name	Ухта
-Ухты	0	0	-	-	-	not taken: a known misspelling (misspell/)	Ухта
+Ухта	0	0	-	бухта 0.4 / 188.9	sure	name	Ухта
+Ухте	0	0	-	бухте 0.6 / 259.4	sure	name	Ухта
+Ухтой	0	0	-	бухтой 0.0 / 28.3	sure	name	Ухта
+Ухту	0	0	-	бухту 0.5 / 180.9	sure	name	Ухта
+Ухты	0	0	-	-	-	listed by another rule	Ухта
 Уху	0	16	Tatoeba in lower case	-	?	offered	Уху
 Учалинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Учалинский район
 Учжоу	0	0	-	-	sure	name	Учжоу
@@ -10837,7 +10837,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Ханоем	1	0	-	-	sure	name	Ханой
 Ханой	3	0	-	-	-	listed by another rule	Ханой
 Ханою	0	0	-	-	sure	name	Ханой
-Ханоя	1	0	-	ханов 0.0 / 19.9	sure	name	Ханой
+Ханоя	1	0	-	ханов 0.0 / 20.0	sure	name	Ханой
 Ханты-Мансийск	0	0	-	-	sure	name	Ханты-Мансийск
 Ханты-Мансийска	0	0	-	-	sure	name	Ханты-Мансийск
 Ханты-Мансийская епархия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ханты-Мансийская епархия
@@ -11523,7 +11523,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Читинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Читинский район
 Читой	0	0	-	чистой 2.5 / 5.1	sure	name	Чита
 Читу	0	0	-	-	sure	name	Чита
-Читы	0	5	Tatoeba in lower case	чисты 1.2 / 31.0	?	offered	Чита
+Читы	0	5	Tatoeba in lower case	чисты 1.2 / 31.1	?	offered	Чита
 Чифэн	0	0	-	-	sure	name	Чифэн
 Чифэна	0	0	-	-	sure	name	Чифэн
 Чифэне	0	0	-	-	sure	name	Чифэн
@@ -11767,7 +11767,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Шубра-Эль-Хеймы	0	0	-	-	sure	name	Шубра-Эль-Хейма
 Шуе	0	0	-	шуме 0.4 / 42.6	sure	name	Шуя
 Шуей	0	0	-	ушей 1.3 / 4.7	sure	name	Шуя
-Шуи	0	0	-	шум 18.3 / 28.3	sure	name, a slip close	Шуя
+Шуи	0	0	-	шум 18.3 / 28.4	sure	name, a slip close	Шуя
 Шуйская епархия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Шуйская епархия
 Шумава	0	0	-	-	sure	name	Шумава
 Шумаве	0	0	-	-	sure	name	Шумава
@@ -11898,7 +11898,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Эйн-Махелю	0	0	-	-	sure	name	Эйн-Махель
 Эйн-Махеля	0	0	-	-	sure	name	Эйн-Махель
 Эйр	1	0	-	-	sure	name	Эйр
-Эйра	0	0	-	эфра 0.1 / 201.4	sure	name	Эйр
+Эйра	0	0	-	эфра 0.1 / 202.1	sure	name	Эйр
 Эйре	0	0	-	-	sure	name	Эйр
 Эйром	0	0	-	-	sure	name	Эйр
 Эйру	0	0	-	-	sure	name	Эйр
@@ -11979,7 +11979,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Эльяхином	0	0	-	-	sure	name	Эльяхин
 Эльяхину	0	0	-	-	sure	name	Эльяхин
 Эмс	0	0	-	-	sure	name	Эмс
-Эмса	0	0	-	эймса 0.2 / 108.6	sure	name	Эмс
+Эмса	0	0	-	эймса 0.2 / 109.0	sure	name	Эмс
 Эмсе	0	0	-	эссе 1.7 / 116.6	sure	name	Эмс
 Эмсом	0	0	-	-	sure	name	Эмс
 Эмсу	0	0	-	эму 0.0 / 46.8	sure	name	Эмс
@@ -12134,7 +12134,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Яворовская городская община	0	0	-	-	-	not taken: several words, each typed as a word of its own	Яворовская городская община
 Яворовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Яворовский район
 Яву	0	0	-	-	sure	name	Ява
-Явы	0	0	-	язвы 0.5 / 28.4	sure	name	Ява
+Явы	0	0	-	язвы 0.5 / 28.5	sure	name	Ява
 Ягоднинский городской округ	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ягоднинский городской округ
 Яд-Биньямин	0	0	-	-	sure	name	Яд-Биньямин
 Яд-Биньямина	0	0	-	-	sure	name	Яд-Биньямин

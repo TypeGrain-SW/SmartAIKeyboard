@@ -767,6 +767,18 @@ class Corrector(
     }
 
     /**
+     * The user insisted on [word] where nothing may be learned (learning off, a private field): a word
+     * of theirs learned only by use stays as typed from now on, in this corrector only, and nothing is
+     * saved (#753). Returns whether that changed anything.
+     */
+    fun keepWhileHere(word: String): Boolean {
+        val w = word.lowercase()
+        val changed = w in userWords && (typedOften.remove(w) or learnedEarlier.remove(w))
+        if (changed) changes.incrementAndGet()
+        return changed
+    }
+
+    /**
      * Whether the user keeps [word], a known misspelling in lower case ([misspellings]), as typed: one
      * they insisted on, but not one learned only by use ([typedOften], [learnedEarlier]) that they did
      * not mark to keep ([mayForget]): "еслиб" typed and left alone a few times is still put right (#753).
@@ -1188,10 +1200,11 @@ class Corrector(
             // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         // The word the user once fixed this one to by hand, untrusted (#498): picked here, but held back.
-        // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512).
+        // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512),
+        // nor a known misspelling's fix: the list puts it right, learned by use or not (#753).
         val rareSlipFixed = common != null && rarerThan(lower, config.heldRareLogProb) && (me == null || me.wordCount(lower) <= 0.0)
         val heldFix = byName.text?.takeIf {
-            askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
+            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
                 !(rareSlipFixed && it == common?.text)
         }
         val pick = when {
@@ -2711,8 +2724,11 @@ class Corrector(
         val fixMisspelling = !tokens.all { isKnown(it.typed) }
         fun consider(joined: String, cost: Double) {
             if (hyphens.isDominated(joined)) return
-            val fix = if (fixMisspelling && !keepsMisspelling(joined)) misspellings.fixOf(joined) else null
-            val word = fix?.takeIf { ' ' !in it } ?: joined
+            val listed = if (keepsMisspelling(joined)) null else misspellings.fixOf(joined)
+            // A misspelling whose right form is apart ("ктоб", "кто б"), learned by use or not, is no join (#753).
+            if (listed != null && ' ' in listed) return
+            val fix = if (fixMisspelling) listed else null
+            val word = fix ?: joined
             val lp = logProbInContext(context, word) ?: return
             val score = lp - config.alpha * cost
             // Strictly better: on a tie the reading of a corrected part, tried first, stays (#507).
