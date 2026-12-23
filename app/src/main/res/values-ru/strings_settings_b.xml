@@ -80,6 +80,7 @@
     <string name="dict_forget_title">Забыть всё изученное?</string>
     <string name="dict_forget_message">Ваши сохранённые слова и всё, что изучено по вашему набору, будут удалены с этого телефона. Это нельзя отменить.</string>
     <string name="dict_forget_yes">Забыть</string>
+    <string name="dict_forget_failed">Не всё удалось удалить. Попробуйте ещё раз.</string>
 
     <!-- Страница «Изученные слова» (#604) -->
     <string name="learned_intro">Слова, которым клавиатура научилась у вас, и откуда взято каждое. Нажмите на слово, чтобы удалить, изменить или оставить его. Оставленное слово никогда не убирается при очистке.</string>
@@ -98,6 +99,12 @@
     <string name="learned_edit">Изменить</string>
     <string name="learned_delete">Удалить</string>
     <string name="learned_deleted">Удалено. Вернуть слово можно в разделе «Удалённые».</string>
+    <string name="learned_deleted_pending">Удалено. Остальное будет очищено в фоне.</string>
+    <string name="learned_delete_failed">Не удалось удалить слово: память телефона не приняла изменение. Слово осталось в списке.</string>
+    <string name="learned_loading">Загружаем ваши слова…</string>
+    <string name="learned_load_failed">Не удалось прочитать ваши слова. Попробуйте позже.</string>
+    <string name="learned_change_not_saved">Изменено, но пока не сохранено.</string>
+    <string name="learned_change_not_kept">Перезапустите телефон: слова сейчас не сохраняются, изменение пропадёт.</string>
     <string name="learned_edit_title">Изменить слово</string>
     <string name="learned_save">Сохранить</string>
     <string name="learned_change_failed">Не удалось изменить слово.</string>

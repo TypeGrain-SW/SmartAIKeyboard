@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  * [save] runs on [executor], the store's one thread, so saves and deletions never overlap; it returns
  * false when nothing was written (the changes are kept for the next one), and a save that throws counts
  * as one that failed. [clock] is the time since boot (it never jumps with the wall clock). After [stop]
- * nothing new is scheduled: a change made late (in onDestroy) is a no-op, never a crash; a [saveNow]
+ * nothing new is scheduled: a change made late is a no-op, never a crash; a [saveNow]
  * asked for before it still runs, also when the executor has not begun it yet.
  */
 class PersonalSaver(
@@ -53,6 +53,8 @@ class PersonalSaver(
     /**
      * No save is scheduled from now on; [changed] and [saveNow] do nothing. A [saveNow] asked for before
      * it still runs (the final save: call [saveNow], then this); only a save on the timer is dropped.
+     * The app never calls it: the owner ([PersonalData]) lives as long as the process, and a keyboard
+     * service made again goes on with it. Only tests let an owner go ([PersonalData.resetForTest]).
      */
     @Synchronized
     fun stop() {

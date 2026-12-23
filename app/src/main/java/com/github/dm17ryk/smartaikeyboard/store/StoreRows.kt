@@ -23,8 +23,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
  * and only the rows no longer there deleted (each one overwritten with zeros on disk, `secure_delete`).
  */
 internal object StoreRows {
-    /** 1: #726's tables; 2: [MADE_DELETION] (#727). */
-    const val SCHEMA_VERSION = 2
+    /** 1: #726's tables; 2: [MADE_DELETION] (#727); 3: [MOVED_FILE] (#736). */
+    const val SCHEMA_VERSION = 3
 
     private const val CHANGED_AT = "changed_at INTEGER NOT NULL"
 
@@ -60,8 +60,19 @@ internal object StoreRows {
         // Which text files were moved in ([PersonalStore.WORDS], [PersonalStore.MODEL]), with how many rows.
         "CREATE TABLE migration(lang TEXT NOT NULL, file TEXT NOT NULL, rows INTEGER NOT NULL, " +
             "done_at INTEGER NOT NULL, PRIMARY KEY(lang, file)) WITHOUT ROWID",
+        MOVED_FILE,
         MADE_DELETION,
     )
+
+    /**
+     * Every text file moved or merged in (#736): its length and SHA-256, never its words. A text file of
+     * a language moved in is a left-over to delete when its hash is here, else one a build without the
+     * store wrote, to merge ([TextMerge]). Every hash is kept: a file merged and then left over by a
+     * kill is deleted, never merged twice. Version 3.
+     */
+    private const val MOVED_FILE =
+        "CREATE TABLE IF NOT EXISTS moved_file(lang TEXT NOT NULL, file TEXT NOT NULL, sha256 TEXT NOT NULL, " +
+            "length INTEGER NOT NULL, done_at INTEGER NOT NULL, PRIMARY KEY(lang, file, sha256)) WITHOUT ROWID"
 
     /**
      * The pending deletions ([PendingDeletions]) the store made, by their random id (never a word):
@@ -73,13 +84,34 @@ internal object StoreRows {
     /** What makes a database of version [from] (1 and on) the one of [SCHEMA_VERSION]; the caller's transaction. */
     fun upgrade(db: SQLiteDatabase, from: Int) {
         if (from < 2) db.execSQL(MADE_DELETION)
+        if (from < 3) db.execSQL(MOVED_FILE)
     }
 
     /** Every table that holds data of a language: [PersonalStore.deleteLanguage] empties them. */
     val DATA_TABLES = listOf("learned_word", "removed_word", "personal_count", "touch", "personal_value", "learned_capital")
 
+    /** The tables of a language's learned words ([writeWords]). */
+    val WORD_TABLES = listOf("learned_word", "removed_word", "learned_capital")
+
+    /** The tables of a language's personal model ([writeModel]). */
+    val MODEL_TABLES = listOf("personal_count", "touch", "personal_value")
+
     /** Every table. */
-    val TABLES = DATA_TABLES + "migration" + "made_deletion"
+    val TABLES = DATA_TABLES + "migration" + "moved_file" + "made_deletion"
+
+    /** Whether [lang] has a row in any of [tables]. */
+    fun hasRows(db: SQLiteDatabase, lang: String, tables: List<String>): Boolean = tables.any { table ->
+        db.rawQuery("SELECT 1 FROM $table WHERE lang = ? LIMIT 1", arrayOf(lang)).use { it.moveToFirst() }
+    }
+
+    /** The languages with data in any of [tables]. */
+    fun languages(db: SQLiteDatabase, tables: List<String> = DATA_TABLES): Set<String> {
+        val out = HashSet<String>()
+        db.rawQuery(tables.joinToString(" UNION ") { "SELECT DISTINCT lang FROM $it" }, null).use { c ->
+            while (c.moveToNext()) out += c.getString(0)
+        }
+        return out
+    }
 
     private const val BOLDNESS = "boldness"
 
@@ -141,6 +173,19 @@ internal object StoreRows {
 
     fun isMoved(db: SQLiteDatabase, lang: String, file: String): Boolean =
         db.rawQuery("SELECT 1 FROM migration WHERE lang = ? AND file = ?", arrayOf(lang, file)).use { it.moveToFirst() }
+
+    /** Whether a text file [file] of [lang] with this SHA-256 (hex) was moved or merged in ([MOVED_FILE]). */
+    fun knownFile(db: SQLiteDatabase, lang: String, file: String, sha256: String): Boolean =
+        db.rawQuery("SELECT 1 FROM moved_file WHERE lang = ? AND file = ? AND sha256 = ?", arrayOf(lang, file, sha256))
+            .use { it.moveToFirst() }
+
+    /** Records a text file [file] of [lang] moved or merged in, by its SHA-256 (hex) and [length]. */
+    fun recordFile(db: SQLiteDatabase, lang: String, file: String, sha256: String, length: Long, now: Long) {
+        db.compileStatement("INSERT OR REPLACE INTO moved_file(lang, file, sha256, length, done_at) VALUES (?, ?, ?, ?, ?)").use {
+            it.bindAll(listOf(lang, file, sha256, length, now))
+            it.executeInsert()
+        }
+    }
 
     /** Whether the store made the pending deletion [id] ([markMade]). */
     fun isMade(db: SQLiteDatabase, id: String): Boolean =
