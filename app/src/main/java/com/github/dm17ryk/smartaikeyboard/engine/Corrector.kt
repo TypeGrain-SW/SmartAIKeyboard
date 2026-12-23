@@ -627,14 +627,30 @@ class Corrector(
      * [result] with its proper nouns written as names, unless the user turned that off (#370); after
      * [cue], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
      */
-    private fun named(result: Result, cue: String?): Result =
-        if (!capitalizeNames) result
-        else properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
+    private fun named(result: Result, cue: String?, previous: String?): Result {
+        if (!capitalizeNames) return result
+        val kept = { w: String -> w in keptWords || w in userWords }
+        // The names the user writes with a capital (#679) come first, in the middle of a sentence only: a
+        // word they have not written so goes to the list, which writes its names as before.
+        val learned = learnedCapitals?.takeIf { usePersonal }?.apply(result, config.maxResults, previous, kept) ?: result
+        return properNouns.apply(learned, config.maxResults, cue, kept)
+    }
+
+    /**
+     * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
+     * every language that takes no part. Only the case of a word changes through it, and only while
+     * [usePersonal] and [capitalizeNames] are on.
+     */
+    @Volatile var learnedCapitals: LearnedCapitals? = null
+        set(value) { field = value; changes.incrementAndGet() }
+
+    /** [learnedCapitals] counted new uses: what [correct] answers may be different now. */
+    fun capitalsChanged() { changes.incrementAndGet() }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?): Result {
         val computed = compute(typed, previous, touches, autoCapital)
-        return withoutBlocked(named(computed, cue), computed)
+        return withoutBlocked(named(computed, cue, previous), computed)
     }
 
     /**

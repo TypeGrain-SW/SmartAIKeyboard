@@ -1342,6 +1342,9 @@ class LlmKeyboardService : InputMethodService() {
         // words before the cursor as context, and those may have been typed privately.
         DebugLog.paused = !session.learningEnabled || fieldHadIncognito
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
+        // A name or title field capitalises for the user: what it holds says nothing about how names are written (#679).
+        learner.fieldCapitalizes = info != null &&
+            info.inputType and (InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0
         if (!session.learningEnabled) fieldWindow = null
         emojiPrefs.keepRecent = rememberAllowed(info)
     }
