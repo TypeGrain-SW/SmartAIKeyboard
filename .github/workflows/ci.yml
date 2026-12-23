@@ -117,6 +117,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: ${{ steps.robolectric.outputs.key }}
           restore-keys: ${{ steps.robolectric.outputs.prefix }}
+
       # The keyboard and Settings drawn on phones and tablets, compared with app/src/test/screenshots
       # (#261, docs/screenshot-tests.md).
       - name: Screenshot tests
