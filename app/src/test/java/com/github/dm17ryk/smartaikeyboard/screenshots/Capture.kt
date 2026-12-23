@@ -20,8 +20,8 @@ import org.robolectric.Shadows.shadowOf
 val screenshotOptions = RoborazziOptions(
     recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5),
     compareOptions = RoborazziOptions.CompareOptions(
-        changeThreshold = 0.002F,
-        imageComparator = SimpleImageComparator(maxDistance = 0.007F, hShift = 1, vShift = 1),
+        changeThreshold = 0F,
+        imageComparator = SimpleImageComparator(maxDistance = 0F, hShift = 0, vShift = 0),
     ),
 )
 
