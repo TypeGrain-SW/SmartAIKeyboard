@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,10 +15,16 @@ import kotlin.math.pow
  * How well recordings are cut (#696), counted: the app's own recorded key sounds joined into takes, so that it is known
  * where each sound is. Every other sound of a pack was used to choose the numbers in [FinerCuts]; the rest only checks
  * them. The tables are printed, and the counts may not get worse.
+ *
+ * Every run counts a part of the sounds only checked; with CUT_TABLE set in the environment all are counted, which
+ * takes over a minute.
  */
 class FinerCutsTableTest {
     private val packs = listOf("alien", "cough", "humor", "piggy", "real_keyboard", "real_toots", "say_letters")
     private val gaps = listOf(200, 100, 60, 30, 0)
+    private val whole = System.getenv("CUT_TABLE") != null
+    private val halves = if (whole) 0..1 else 1..1
+    private val hisses = if (whole) listOf(0.0005, 0.004) else listOf(0.0005)
     private val rate = 48_000
 
     private class Sound(val name: String, val x: FloatArray)
@@ -38,7 +45,7 @@ class FinerCutsTableTest {
 
     private fun sounds(pack: String, half: Int): List<Sound> =
         // One pack is not in every build (#695); as files they are all here.
-        listOf("main", "full").map { File("src/$it/assets/sound_packs/$pack") }.first { it.isDirectory }
+        listOf("main", "full").map { File(TestData.moduleDir, "src/$it/assets/sound_packs/$pack") }.first { it.isDirectory }
             .listFiles { f -> f.name.endsWith(".wav") }!!.sortedBy { it.name }
             .filterIndexed { i, _ -> i % 2 == half }
             .map { f -> Wav.decode(f.readBytes())!!.also { assertEquals(rate, it.rate) }.let { Sound(f.name, it.samples) } }
@@ -75,7 +82,7 @@ class FinerCutsTableTest {
         val out = LinkedHashMap<Pair<String, String>, Pair<Count, Count>>()
         for (pack in packs) {
             val all = sounds(pack, half).map { it.x }
-            for (hiss in listOf(0.0005, 0.004)) {
+            for (hiss in hisses) {
                 val takes = gaps.flatMap { gap -> all.chunked(12).map { "$gap ms" to take(it, gap, hiss, Random(gap + half * 1000L)) } } +
                     all.map { "alone" to take(listOf(it), 0, hiss, Random(5)) }
                 for ((what, t) in takes) {
@@ -92,7 +99,7 @@ class FinerCutsTableTest {
 
     @Test
     fun `cut finer finds far more of the quick sounds, and splits few that are one`() {
-        for (half in 0..1) {
+        for (half in halves) {
             val rows = rows(half)
             println("#696 ${if (half == 0) "sounds used to choose the numbers" else "sounds only checked"}: found missed split joined, today -> finer")
             for (what in gaps.map { "$it ms" } + "alone") sum(rows) { it.second == what }.let { (a, b) -> println("  %-14s %s  -> %s".format(what, a, b)) }
@@ -129,7 +136,7 @@ class FinerCutsTableTest {
 
     @Test
     fun `stray clicks are left out, real sounds hardly ever`() {
-        for (half in 0..1) {
+        for (half in halves) {
             val r = Random(77L + half)
             val packed = packs.associateWith { sounds(it, half) }
             val table = LinkedHashMap<String, Left>()
@@ -138,21 +145,21 @@ class FinerCutsTableTest {
                 val xs = all.map { it.x }
                 xs.chunked(12).forEach { add("no click there", take(it, 250, 0.0005, r)) }
                 val usual = xs.map(::loud).sorted()[xs.size / 2]
-                for (db in listOf(-6, -12, -18, -24)) for (ms in listOf(5, 9, 20, 42)) for (at in listOf(0, 3)) {
+                for (db in listOf(-6, -12, -18, -24)) for (ms in if (whole) listOf(5, 9, 20, 42) else listOf(9)) for (at in listOf(0, 3)) {
                     val parts = xs.shuffled(r).take(8).toMutableList()
                     val c = click(r, ms)
                     parts.add(min(at, parts.size), c.times(usual * 10.0.pow(db / 20.0) / loud(c)))
                     add("a click $db dB", take(parts, 250, 0.0005, r, strays = setOf(min(at, parts.size - 1))))
                 }
-                repeat(4) { add("uneven, each 0 to 18 dB down", take(xs.take(12).map { it.times(10.0.pow(-r.nextDouble() * 18 / 20)) }, 250, 0.0005, r)) }
+                repeat(if (whole) 4 else 1) { add("uneven, each 0 to 18 dB down", take(xs.take(12).map { it.times(10.0.pow(-r.nextDouble() * 18 / 20)) }, 250, 0.0005, r)) }
             }
             val keys = packed.getValue("real_keyboard")
             val (up, press) = keys.partition { it.name.startsWith("release") }
             add("key presses, their releases apart", take(press.zip(up).flatMap { (a, b) -> listOf(a.x, b.x) }, 250, 0.0005, r))
             add("key presses, their releases apart", take((press + up.take(2)).map { it.x }, 250, 0.0005, r))
             val every = packed.values.flatten().map { it.x }
-            repeat(30) { add("mixed from all packs", take(every.shuffled(r).take(10), 250, 0.0005, r)) }
-            repeat(20) { add("short clicks only", take(List(8) { click(r, 5 + r.nextInt(15)).times(0.3 * 10.0.pow(-r.nextDouble() * 14 / 20)) }, 250, 0.0005, r)) }
+            repeat(if (whole) 30 else 6) { add("mixed from all packs", take(every.shuffled(r).take(10), 250, 0.0005, r)) }
+            repeat(if (whole) 20 else 4) { add("short clicks only", take(List(8) { click(r, 5 + r.nextInt(15)).times(0.3 * 10.0.pow(-r.nextDouble() * 14 / 20)) }, 250, 0.0005, r)) }
 
             println("#696 ${if (half == 0) "sounds used to choose the numbers" else "sounds only checked"}: clicks left out of those there, REAL SOUNDS WRONGLY LEFT OUT of those there")
             for ((what, n) in table) println("  %-36s %3d of %3d   %3d of %4d".format(what, n.caught, n.clicks, n.wrong, n.real))
@@ -163,6 +170,64 @@ class FinerCutsTableTest {
             assertTrue("$all", all.wrong <= 0.005 * all.real)
             assertTrue("${table["a click -18 dB"]}", table.getValue("a click -18 dB").let { it.caught >= 0.85 * it.clicks })
         }
+    }
+
+    /**
+     * Soft consonants spoken shortly between long loud letters, from the app's own letters: only the hiss of the
+     * letters' names, as long and as loud as said. Which are left out as clicks is only shown: by length and loudness
+     * alone nothing tells them from a click, and the page lets the user take them back.
+     */
+    @Test
+    fun `soft consonants among loud letters`() {
+        val r = Random(41)
+        val all = (0..1).flatMap { sounds("say_letters", it) }.sortedBy { it.name }
+        fun hiss(name: String, ms: Int) = all.first { it.name == name }.x.let { it.copyOf(min(it.size, ms * rate / 1000)) }
+        val soft = listOf(hiss("l_0441.wav", 200), hiss("l_0444.wav", 270), hiss("l_0445.wav", 350))
+        val usual = all.map { it.x.size }.sorted()[all.size / 2]
+        val long = all.filter { it.x.size >= usual }.map { it.x }
+        val level = long.map(::loud).sorted()[long.size / 2]
+        println("#696 a soft s, f or h (Cyrillic) between eight long letters, LEFT OUT of those found (of ${if (whole) 15 else 3} there); by its loudness against theirs")
+        for (db in if (whole) listOf(-6, -12, -15, -18, -24) else listOf(-6, -15)) {
+            val cells = listOf(60, 90, 130, 0).map { ms ->
+                var found = 0
+                var out = 0
+                for (s in soft) repeat(if (whole) 5 else 1) {
+                    val middle = (s.size - ms * rate / 1000) / 2
+                    val part = if (ms == 0) s else s.copyOfRange(middle, middle + ms * rate / 1000).also { p ->
+                        val fade = rate / 100
+                        for (i in 0 until fade) { p[i] *= i.toFloat() / fade; p[p.size - 1 - i] *= i.toFloat() / fade }
+                    }
+                    val parts = long.shuffled(r).take(8).toMutableList().also { it.add(4, part.times(level * 10.0.pow(db / 20.0) / loud(part))) }
+                    val n = left(take(parts, 250, 0.0005, r, strays = setOf(4)))
+                    found += n.clicks
+                    out += n.caught
+                    assertEquals("the letters around it stay", 0, n.wrong)
+                }
+                "%s: %2d of %2d".format(if (ms == 0) "whole" else "$ms ms", out, found)
+            }
+            println("  %d dB   %s".format(db, cells.joinToString("   ")))
+        }
+    }
+
+    @Test
+    fun `a minute is looked through in little memory`() {
+        val x = FloatArray(60 * rate) { (0.3 * kotlin.math.sin(it / 20.0) * if (it % rate < rate / 5) 0.05 else 1.0).toFloat() }
+        val cuts = listOf(Cut(0, x.size))
+        repeat(3) { FinerCuts.dips(x, rate, cuts) }
+        val before = allocated()
+        val start = System.nanoTime()
+        val dips = FinerCuts.dips(x, rate, cuts)
+        val ms = (System.nanoTime() - start) / 1e6
+        val mb = (allocated() - before) / 1e6
+        println("#696 a minute at $rate Hz: ${dips.size} dips, %.0f ms, %.1f MB".format(ms, mb))
+        assertTrue("${dips.size}", dips.size >= 59)
+        assertTrue("$mb MB", mb < 12)
+    }
+
+    /** The bytes this thread has allocated; by name, as Android's own classes, which tests compile against, lack it. */
+    private fun allocated(): Long {
+        val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        return Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.java).invoke(bean, Thread.currentThread().id) as Long
     }
 
     @Test

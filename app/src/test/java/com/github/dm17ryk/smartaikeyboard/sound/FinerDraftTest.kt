@@ -79,6 +79,21 @@ class FinerDraftTest {
     }
 
     @Test
+    fun `without a pause too, the clearest dips are taken until a pack is full`() {
+        // 28 sounds without a pause; the first six dips are shallower than all the others.
+        val d = draft(FloatArray(28 * ms(200)) { i ->
+            val env = if (i % ms(200) < ms(170)) 1.0 else if (i < 6 * ms(200)) 0.13 else 0.07
+            (0.4 * env * kotlin.math.sin(2 * Math.PI * 300 * i / rate)).toFloat()
+        })
+        assertTrue(d.noPause)
+        val finer = d.finer()
+        assertTrue("not all was split, and that is told", finer.full)
+        assertEquals(RecordingCleanup.MAX_PIECES, finer.draft.pieces.size)
+        assertFalse("nothing of the recording is lost", finer.draft.limited)
+        assertEquals("the last sound is there", 27 * 0.2, finer.draft.cuts.last().start / rate.toDouble(), 0.05)
+    }
+
+    @Test
     fun `no more is parted than a pack takes, and that is told`() {
         val at = (0 until 23).flatMap { listOf(500 + it * 600, 680 + it * 600) }.toIntArray()
         val d = draft(recording(*at))
@@ -133,6 +148,19 @@ class FinerDraftTest {
         assertFalse("a step of its own", back.sameAs(d))
         assertEquals("the limit chosen anew keeps it left out", 1, d.withLimit(LengthLimit.SHORT).leftOut.size)
         assertTrue("a sound made in its place takes it", d.added(Cut(ms(250), ms(400)), PieceGroup.LETTERS).leftOut.isEmpty())
+    }
+
+    @Test
+    fun `an edge dragged over a click and back loses nothing`() {
+        val d = draft(withClick())
+        val over = d.moved(0, start = ms(200))
+        assertTrue("it is within the sound", over.leftOut.isEmpty())
+        val back = over.moved(0, start = d.cuts[0].start)
+        assertEquals(d.leftOut.map { it.extent }, back.leftOut.map { it.extent })
+        assertTrue("no step", back.sameAs(d))
+        assertEquals("the sound over it gone, it is left out again", 1, over.without(0).leftOut.size)
+        assertTrue("cut anew, it is still within the sound", over.withLimit(LengthLimit.SHORT).leftOut.isEmpty())
+        assertEquals("taken back, it is a sound for good", 0, d.takenBack(0).without(0).leftOut.size)
     }
 
     @Test

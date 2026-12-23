@@ -8,6 +8,7 @@ import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
+import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -182,8 +183,9 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
     }
 
     override fun onTap(at: Int) {
-        // A click's band is narrower than a finger: near it is on it, but where a sound is.
-        val near = cuts.draft.leftOut.indices.minByOrNull { abs(middleOf(it) - at) }?.takeIf { abs(middleOf(it) - at) <= samplesIn(NEAR_DP * dp) }
+        // A click's band is narrower than a finger: near it is on it, but where a sound is, or far from it in time.
+        val reach = minOf(samplesIn(NEAR_DP * dp), RecordingCleanup.ms(NEAR_MS, cuts.rate))
+        val near = cuts.draft.leftOut.indices.minByOrNull { abs(middleOf(it) - at) }?.takeIf { abs(middleOf(it) - at) <= reach }
         if (near != null && cuts.draft.indexAt(at) < 0) on.onLeftOut(near) else on.onTouched(at)
     }
 
@@ -196,5 +198,7 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
         const val LEFT_OUT_DP = 4
         /** A tap this near to one is on it. */
         const val NEAR_DP = 16
+        /** But no further than this: with a whole minute shown, a finger's width is seconds. */
+        const val NEAR_MS = 300
     }
 }

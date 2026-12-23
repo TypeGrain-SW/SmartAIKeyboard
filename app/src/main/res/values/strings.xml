@@ -933,6 +933,10 @@
     <string name="cut_take_back">Take it back</string>
     <string name="cut_waiting">You have sounds that are not saved yet.</string>
     <string name="cut_continue">Go on</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">%d short click now falls within a sound.</item>
+        <item quantity="other">%d short clicks now fall within sounds.</item>
+    </plurals>
     <plurals name="cut_left_count">
         <item quantity="one">%d short click was left out.</item>
         <item quantity="other">%d short clicks were left out.</item>

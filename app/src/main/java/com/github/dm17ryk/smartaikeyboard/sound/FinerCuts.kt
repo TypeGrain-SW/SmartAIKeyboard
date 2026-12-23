@@ -69,14 +69,18 @@ object FinerCuts {
         return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
     }
 
-    /** The RMS of [x] over [window] samples around each [hop]th one. */
+    /** The RMS of [x] over [window] samples around each [hop]th one: summed on the way, as a recording may be a minute long. */
     private fun loudness(x: FloatArray, hop: Int, window: Int): DoubleArray {
-        val sum = DoubleArray(x.size + 1)
-        for (i in x.indices) sum[i + 1] = sum[i] + x[i].toDouble() * x[i]
+        var a = 0
+        var b = 0
+        var sum = 0.0
         return DoubleArray((x.size + hop - 1) / hop) { k ->
-            val a = max(0, k * hop - window / 2)
-            val b = min(x.size, k * hop + window / 2)
-            sqrt((sum[b] - sum[a]) / max(1, b - a))
+            val to = min(x.size, k * hop + window / 2)
+            while (b < to) sum += x[b].toDouble() * x[b++]
+            val from = max(0, k * hop - window / 2)
+            while (a < from) sum -= x[a].toDouble() * x[a++]
+            // In silence after a sound the rounding may leave less than nothing.
+            sqrt(max(0.0, sum) / max(1, b - a))
         }
     }
 

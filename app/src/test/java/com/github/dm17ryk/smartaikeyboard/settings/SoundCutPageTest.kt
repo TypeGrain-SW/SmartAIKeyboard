@@ -612,6 +612,53 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `an edge dragged over a click says so once it is there, and there and back is no step`() = open(x = quick(click = true)) { activity ->
+        val click = draft.leftOut.single()
+        val start = draft.cuts[0].start
+        cuts.during(start = click.extent!!.start)
+        cuts.during(start = start)
+        cuts.done()
+        assertFalse("there and back", cuts.canUndo)
+        assertEquals(1, draft.leftOut.size)
+
+        val left = activity.resources.getQuantityString(R.plurals.cut_left_count, 1, 1)
+        val covered = activity.resources.getQuantityString(R.plurals.cut_covered_count, 1, 1)
+        val v = wave(activity)
+        val low = v.height - 10f
+        cuts.track.show(0, 2 * rate)
+        touch(v, MotionEvent.ACTION_DOWN, xOf(v, start) - 14f, low)
+        for (k in 1..6) touch(v, MotionEvent.ACTION_MOVE, xOf(v, start - rate / 10 * k) - 14f, low)
+        assertTrue("over it", draft.leftOut.isEmpty())
+        assertTrue("the page stays still under the finger", says(activity, left))
+        touch(v, MotionEvent.ACTION_UP, xOf(v, start - rate / 10 * 6) - 14f, low)
+        assertTrue(says(activity, covered))
+        assertFalse(says(activity, left))
+        icon(activity, activity.getString(R.string.part_undo))
+        assertTrue(says(activity, left))
+        assertFalse(says(activity, covered))
+    }
+
+    @Test
+    fun `each Take it back says which sound it is of`() = open(x = quick(click = true)) { activity ->
+        val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
+        assertEquals(activity.getString(R.string.cut_take_back) + ". " + at, shown(activity, R.string.cut_take_back)!!.contentDescription)
+    }
+
+    @Test
+    fun `with a whole minute shown, a tap a second from a click is not on it`() {
+        val x = OwnSoundSignals.noise(60.0, rms = 0.0005f)
+        for (i in 0 until 6) OwnSoundSignals.burst(x, 1000 + 700 * i, 150, 0.4f, 500.0)
+        OwnSoundSignals.burst(x, 10_000, 9, 0.02f, 900.0)
+        open(x = x) { activity ->
+            assertEquals(1, draft.leftOut.size)
+            cuts.track.show(0, x.size)
+            tapAt(activity, 11 * rate)
+            assertEquals("a free place, to add a sound at", -1, cuts.picked)
+            assertEquals(11.0, cuts.marker / rate.toDouble(), 0.2)
+        }
+    }
+
+    @Test
     fun `more sounds than a pack takes are told`() {
         val x = OwnSoundSignals.noise(16.0, rms = 0.001f)
         for (i in 0 until 30) OwnSoundSignals.burst(x, 300 + 500 * i, 150, 0.5f, 400.0)

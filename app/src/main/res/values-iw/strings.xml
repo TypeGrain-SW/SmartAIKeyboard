@@ -829,6 +829,12 @@
     <string name="cut_take_back">להחזיר</string>
     <string name="cut_waiting">יש צלילים שעדיין לא נשמרו.</string>
     <string name="cut_continue">המשך</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">נקישה קצרה אחת נכללת עכשיו בצליל.</item>
+        <item quantity="two">שתי נקישות קצרות נכללות עכשיו בצלילים.</item>
+        <item quantity="many">%d נקישות קצרות נכללות עכשיו בצלילים.</item>
+        <item quantity="other">%d נקישות קצרות נכללות עכשיו בצלילים.</item>
+    </plurals>
     <plurals name="cut_left_count">
         <item quantity="one">נקישה קצרה אחת הושמטה.</item>
         <item quantity="two">שתי נקישות קצרות הושמטו.</item>

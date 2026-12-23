@@ -409,11 +409,15 @@ private class SoundCutScreen(
         val said = listOfNotNull(
             first,
             if (left > 0) ctx.resources.getQuantityString(R.plurals.cut_left_count, left, left) else null,
+            if (d.covered > 0) ctx.resources.getQuantityString(R.plurals.cut_covered_count, d.covered, d.covered) else null,
             if (d.limited) ctx.getString(R.string.cut_limit, RecordingCleanup.MAX_PIECES) else null,
             finerSaid,
         ).joinToString(" ")
-        if (found.text.toString() != said) found.text = said
-        showLeftOut()
+        // Not on the way: an edge may go over a click and back, and the page must stay still under the finger.
+        if (!dragging) {
+            if (found.text.toString() != said) found.text = said
+            showLeftOut()
+        }
         even.visibility = if (d.noPause) View.VISIBLE else View.GONE
         tools.enable(undo, cuts.canUndo && !busy)
         tools.enable(redo, cuts.canRedo && !busy)
@@ -490,7 +494,7 @@ private class SoundCutScreen(
                     val next = cuts.draft.takenBack(i)
                     change(next, next.indexAt(at))
                     playPicked()
-                }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })
+                }.apply { contentDescription = ctx.getString(R.string.cut_take_back) + ". " + text }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })
             })
         }
     }

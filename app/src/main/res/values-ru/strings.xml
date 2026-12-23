@@ -828,6 +828,12 @@
     <string name="cut_take_back">Вернуть</string>
     <string name="cut_waiting">Есть звуки, которые ещё не сохранены.</string>
     <string name="cut_continue">Продолжить</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">%d короткий щелчок теперь попадает в звук.</item>
+        <item quantity="few">%d коротких щелчка теперь попадают в звуки.</item>
+        <item quantity="many">%d коротких щелчков теперь попадают в звуки.</item>
+        <item quantity="other">%d короткого щелчка теперь попадает в звуки.</item>
+    </plurals>
     <plurals name="cut_left_count">
         <item quantity="one">Не взят %d короткий щелчок.</item>
         <item quantity="few">Не взяты %d коротких щелчка.</item>

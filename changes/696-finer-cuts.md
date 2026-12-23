@@ -9,6 +9,7 @@ Test:
 - Tap one band with two sounds in it, then Cut this finer: only that one is split.
 - Tap Cut all finer again: the page says that nothing was split.
 - Record a light, short click, then six louder taps: the click is a grey band. Tap it to hear it, then tap Take it back.
+- Tap Undo, then drag an edge of the sound beside the grey band over it: the page says that the click now falls within a sound. Drag it back: the grey band is there again.
 - Record more than 24 taps: the page says that 24 is the most.
 
 Watch for:
