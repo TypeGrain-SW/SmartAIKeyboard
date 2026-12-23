@@ -7,6 +7,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
@@ -150,6 +151,22 @@ class LearnedWordsPageTest {
             assertFalse("closed once changed", edit.isShowing)
             assertEquals(listOf("quokka", "zorblix"), wordRows(activity).sorted())
             assertTrue("zorblix" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    /** "alot" learned by use is a known misspelling that is put right; added by hand it is the user's own (#753). */
+    @Test
+    fun `adding by hand a word learned by use makes it the user's own, saved`() {
+        writeWords("en", listOf("alot"))
+        withPage { activity ->
+            assertEquals(WordSource.UNKNOWN, PersonalData.of(app).getBlocking("en").words.get("alot")!!.source)
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+            idle()
+            val add = submit("alot")
+            assertFalse("closed: not refused as already learned", add.isShowing)
+            assertEquals(WordSource.HAND, PersonalData.of(app).getBlocking("en").words.get("alot")!!.source)
+            assertEquals("in the store", WordSource.HAND, PersonalStore.of(app).loadWords("en")!!.get("alot")!!.source)
         }
     }
 

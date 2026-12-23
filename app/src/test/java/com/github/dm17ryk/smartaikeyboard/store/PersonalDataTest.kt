@@ -6,11 +6,14 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.MergedManifest
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.ime.CorrectorRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -119,6 +122,36 @@ class PersonalDataTest {
         assertEquals(5, words.get("кот")!!.count)
         assertEquals(1, words.get("пёс")!!.count)
         assertEquals(WordSource.UNKNOWN, words.get("кот")!!.source)
+    }
+
+    /**
+     * A word of an old list keeps its source through the first move: learned earlier, so a known
+     * misspelling among them is put right (#753). Insisted on, the source is saved through the owner like
+     * every other change, and a new corrector built from the store keeps the word as typed.
+     */
+    @Test
+    fun `a word's source survives the first move, and an insisted one is saved through the owner`() {
+        write("ru", PersonalStore.WORDS, "сдесь\n")
+        write("en", PersonalStore.WORDS, "learned-words v1\nw\tadress\tunknown\t2\t10\t10\t0\n")
+        val data = data()
+        val ru = data.getNow("ru")
+        assertEquals(WordSource.UNKNOWN, ru.words.get("сдесь")!!.source)
+        assertEquals(WordSource.UNKNOWN, data.getNow("en").words.get("adress")!!.source)
+        assertTrue(ru.words.insist("сдесь", WordSource.HAND, 2_000L, inUse = true))
+        data.changed()
+        data.saver.saveNow()
+        data.await()
+
+        val storedRu = storedWords("ru")!!.get("сдесь")!!
+        val storedEn = newStore().loadWords("en")!!.get("adress")!!
+        assertEquals(WordSource.HAND, storedRu.source)
+        assertEquals("the use is counted", 2, storedRu.count)
+        assertEquals("still learned earlier after the first move", WordSource.UNKNOWN, storedEn.source)
+
+        val russian = TestData.corrector("ru").apply { addUserWord(storedRu.word, CorrectorRepository.restoredSource(storedRu)) }
+        assertNull(russian.correct("сдесь", "я").autoCorrection)
+        val english = TestData.corrector("en").apply { addUserWord(storedEn.word, CorrectorRepository.restoredSource(storedEn)) }
+        assertEquals("address", english.correct("adress", "my").autoCorrection)
     }
 
     @Test
