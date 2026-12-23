@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -69,7 +70,9 @@ class BackupRulesTest {
         "sharedpref:${SettingsReset.APP_MOVE_FILE}.xml",
         // The user's own key sounds (#542): sounds they recorded, kept on the phone like the photo.
         "file:${UserPacks.DIR}",
-    )
+        // The personal store (#719): the learned words and the personal model as one database, with
+        // the files SQLite keeps beside it. Copies set aside go to no_backup, never backed up.
+    ) + PersonalStore.FILE_SUFFIXES.map { "database:${PersonalStore.NAME}$it" }
 
     @Test
     fun `backup rules for Android 11 and older exclude the private data`() {
