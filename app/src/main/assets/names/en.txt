@@ -619,6 +619,7 @@ AutoHotkey
 AutoIt
 Autumn ?p
 Av
+Ava
 Avalon
 Avaya
 Aventine
@@ -971,6 +972,7 @@ Bilibili
 Bill !p
 Billa ?
 Billie
+Billy ?p
 Bimini
 Binghamton
 BioNTech
@@ -1019,6 +1021,7 @@ Bloomsbury
 Blu
 Blucher
 Bluebeard
+Bluesky ?
 BlueStacks
 Bluetooth
 Blythe
@@ -1028,6 +1031,7 @@ Bob ?p
 Bobbi
 Bobbie
 Bobbitt
+Bobby ?p
 Boccaccio
 Bodhidharma
 Bodhisattva
@@ -2067,6 +2071,7 @@ Decca
 Deccan
 December
 Deena
+DeepL ?
 DeepSeek
 Deere
 Deezer
@@ -2224,6 +2229,7 @@ Donaldson
 Donatello
 Donizetti
 Donkervoort
+Donna
 Donne
 Donnell
 Donner
@@ -3954,6 +3960,7 @@ Jeffry
 Jehoshaphat
 Jehovah
 Jekyll
+Jen
 Jenifer
 Jenin
 Jenkins
@@ -4639,6 +4646,7 @@ Lhasa
 Lhotse
 Li
 Lia
+Liam
 Liaoning
 Libby
 Liberace
@@ -5485,6 +5493,7 @@ Moli
 Moliere
 Molina
 Mollie
+Molly ?p
 Molnar
 Moloch
 Molokai
@@ -5999,6 +6008,7 @@ Onassis
 Onegin
 Oneida
 OnePlus
+Oneworld ?
 Ono
 Onondaga
 Ontario
@@ -7483,6 +7493,7 @@ Stanton
 Stapleton
 Starbucks
 Starkey
+Starlink
 Starr
 Staten
 States ?
@@ -8450,6 +8461,7 @@ Wilbert
 Wilbur
 Wilburn
 Wilcox
+Wildberries ?
 Wilde
 Wiley
 Wilford
@@ -8507,6 +8519,7 @@ Wollongong
 Wollstonecraft
 Wolof
 Wolsey
+Wolt ?
 Wolverhampton
 Wonderbra
 Wong
