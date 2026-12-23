@@ -342,7 +342,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             if (tail != null) drawRimUnderTail(canvas, face, box, r, tail)
         }
         if (spot?.middle == false) drawSpot(canvas, face, box)
-        glint?.draw(canvas, box, if (legendExtent.isEmpty) legendInk else legendExtent)
+        // On a large key only (#669) its dot keeps clear of the label: other keys keep their dot where it was.
+        glint?.draw(canvas, box, if (!largeKey) null else if (legendExtent.isEmpty) legendInk else legendExtent)
         extras?.drawOver(canvas, face, box)
         beauty?.drawOver(canvas, face, box)
     }

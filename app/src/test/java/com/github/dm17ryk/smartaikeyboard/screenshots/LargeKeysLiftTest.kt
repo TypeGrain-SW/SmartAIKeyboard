@@ -35,6 +35,9 @@ import kotlin.math.abs
  * With hints they go up only as far as the hints let them: never into a hint, and on the skins of #669 that is far
  * enough to keep them on their faces. Never past the middle, a Shift press moves them no more than before, and
  * with Shift a row's capitals keep one baseline.
+ * Guards of the new design, which master meets too: never past the middle, a hint's gap kept, one baseline per row,
+ * and a Shift press moving a letter by 0 to its capital's drop. What fails on master: letters on their faces, hints
+ * raised, room under the tails.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,30 +66,36 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
             val above = letters.minOf { it.ink.top - it.face.top }
             val below = letters.minOf { it.face.bottom - it.ink.bottom }
             val shown = letters.joinToString { it.text }
+            val density = activity.resources.displayMetrics.density
+            // Guards, which master meets as well: never past the middle of the face, a hint's gap kept, one baseline.
+            assertTrue("$this: the letters went past the middle ($above above, $below below)", above >= below - SLACK_PX)
+            if (hints) keepClearOfHints(letters, density)
+            if (page.shift) oneBaselinePerRow(letters)
+            // What #669 changes, which master fails: on the faces, the hints raised, room under the tails.
             if (!hints || skinId !in PAST_FACE_WITH_HINTS) {
                 assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
             }
-            if (hints) hintsRaised(letters, activity.resources.displayMetrics.density)
-            if (page.shift) {
-            oneBaselinePerRow(letters)
-            staysWithoutShift(board, keys, letters)
-        }
-            // Never past the middle of the face.
-            assertTrue("$this: the letters went past the middle ($above above, $below below)", above >= below - SLACK_PX)
-            if (hints) {
-                // Never into a hint.
-                letters.forEach { l ->
-                    val hint = l.hint ?: return@forEach
-                    assertTrue("$this: '${l.text}' runs into its hint (${l.ink} under ${hint})", !RectF.intersects(l.ink, hint))
-                }
-            } else {
+            if (hints) hintsRaised(letters, density)
+            if (!hints) {
                 letters.forEach { l ->
                     val room = l.face.bottom - l.ink.bottom
                     assertTrue("$this: too little room under '${l.text}' ($room px at ${l.size} px)", room >= TAIL_MARGIN * l.size - SLACK_PX)
                 }
             }
+            // A guard again, last: it turns Shift off.
+            if (page.shift) staysWithoutShift(board, keys, letters)
         }
         idle()
+    }
+
+    /** Each letter keeps [LEGEND_GAP_DP] from its hint, beside it or under it, as the fit keeps a label. */
+    private fun keepClearOfHints(letters: List<Letter>, density: Float) {
+        val gap = LEGEND_GAP_DP * density
+        letters.forEach { l ->
+            val hint = l.hint ?: return@forEach
+            val room = maxOf(hint.left - l.ink.right, l.ink.left - hint.right, l.ink.top - hint.bottom)
+            assertTrue("$this: '${l.text}' is $room px from its hint (${l.ink} by $hint)", room >= gap - ONE_PX)
+        }
     }
 
     /**
@@ -217,6 +226,9 @@ class LargeKeysLiftTest(private val skinId: String, private val page: LegendPage
 
         /** How much lower than its line's top the page's highest hint may stay: the forms Shift shows may reach higher. */
         private const val HINT_SPREAD_DP = 1.5f
+
+        /** DynamicKeyboardView.LEGEND_GAP_DP: the least room between a label and its corner hint. */
+        private const val LEGEND_GAP_DP = 1f
 
         /** DynamicKeyboardView.LARGE_TAIL_MARGIN: the room under a letter, as a share of its size. */
         private const val TAIL_MARGIN = 0.10f

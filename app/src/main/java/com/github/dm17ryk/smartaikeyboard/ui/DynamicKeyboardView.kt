@@ -1784,12 +1784,14 @@ class DynamicKeyboardView(
      * lets the tail of every capital (Щ, Q) keep [LARGE_TAIL_MARGIN] of its size above its face's lower edge, at
      * the page's size with Shift ([shiftShare]). One amount for the page, so its capitals keep one baseline; never
      * more than a capital's drop, so a Shift press moves a letter between none and its capital's drop, all alike;
-     * and never so much that any capital runs into its corner hint. Measured once every key is laid out.
+     * and never so much that any capital comes closer to its corner hint than [LEGEND_GAP_DP], as a small letter
+     * keeps. Measured once every key is laid out.
      */
     private fun pageCapitalUp(shiftShare: Float): Int {
         if (largeCaps.isEmpty()) return 0
         if (largeCaps.keys.any { it.width <= 0 || it.height <= 0 }) return capitalUp
         val paint = Paint()
+        val gap = density * LEGEND_GAP_DP
         var need = 0
         var room = Int.MAX_VALUE
         for (tv in largeCaps.keys) {
@@ -1802,10 +1804,10 @@ class DynamicKeyboardView(
             val ink = largeInk(tv, legend, form, paint, restDrop(tv, form, paint) - largeLift) ?: continue
             val short = ink.bottom + LARGE_TAIL_MARGIN * paint.textSize - faceRect.bottom
             if (short > 0f) need = maxOf(need, ceil(short).toInt())
-            // Up no further than leaves this capital clear of its hint.
+            // Up no further than leaves this capital as clear of its hint as a small letter is ([LEGEND_GAP_DP], [KeyFit]).
             val hint = hintInk(legend)
-            if (hint != null && ink.right > hint.left && ink.left < hint.right) {
-                room = minOf(room, floor(ink.top - hint.bottom).toInt() - 1)
+            if (hint != null && ink.right > hint.left - gap && ink.left < hint.right + gap) {
+                room = minOf(room, floor(ink.top - hint.bottom - gap).toInt())
             }
         }
         return minOf(need, room).coerceAtLeast(0)
@@ -1902,7 +1904,12 @@ class DynamicKeyboardView(
     private fun fitLegends() {
         val share = LegendFit.pageShare(legends.mapNotNull { it.fit }, LegendFit.labelFloor(systemFontScale), shifted())
         legends.forEach { it.apply(share) }
-        // The large keys' hints and letters go up only once they have their size (#669).
+        // Each key's layout runs this. The large keys' places (#669) are measured once every one of them has its
+        // size, as the last key is laid out: not again for each key before it, which only measures more text.
+        if (largeCaps.isEmpty() || largeCaps.keys.any { it.width <= 0 || it.height <= 0 }) {
+            letterViews.forEach { dropCapital(it.mainLabel) }
+            return
+        }
         raiseLargeHints()
         // One lift with Shift off and on, measured at the page's size with Shift off (#669).
         val restShare = if (shifted()) LegendFit.pageShare(legends.mapNotNull { it.fit }, LegendFit.labelFloor(systemFontScale)) else share

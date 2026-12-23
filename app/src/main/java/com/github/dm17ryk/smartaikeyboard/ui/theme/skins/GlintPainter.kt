@@ -21,7 +21,8 @@ internal class GlintPainter(private val glint: CapEffect.Glint, private val dens
     /**
      * The glints on the face whose box is [face]. The dot is left out where it would come within [DOT_CLEAR_DP] of
      * [label], the key's letters' box from the face's middle as the key reports it: a tail on a white dot (a large
-     * key's Щ) is not read (#669), as a dial leaves out its 6 o'clock mark under one.
+     * key's Щ) is not read (#669), as a dial leaves out its 6 o'clock mark under one. Only a large key passes a
+     * [label]: on the others the dot stays where it is.
      */
     fun draw(canvas: Canvas, face: RectF, label: RectF? = null) {
         val w = face.width()
