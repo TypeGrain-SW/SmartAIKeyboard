@@ -79,6 +79,28 @@ class FirstNamesTest {
         }
     }
 
+    /**
+     * Names OpenCorpora does not know that people in Israel write every day (#731 review): declined by
+     * hand (HAND_DECLINED), by the usual endings ("Шмуэля", "Меира"), and not at all where Russian does
+     * not decline them ("Ури", "Рами", "Мариам").
+     */
+    @Test
+    fun `names of Israel are known and declined by hand`() {
+        for ((typed, name) in listOf("шмуэлю" to "Шмуэлю", "меиру" to "Меиру", "ханне" to "Ханне", "ури" to "Ури",
+                                     "яакову" to "Яакову", "йехуде" to "Йехуде", "эдне" to "Эдне", "мариам" to "Мариам")) {
+            assertTrue(typed, lexicon.contains(typed))
+            assertEquals(typed, name, ru.correct(typed, "позвони").autoCorrection)
+        }
+        for (word in listOf("шмуэль", "шмуэля", "шмуэлем", "меир", "меира", "меиром", "менахема", "уриэля", "дова",
+                            "гила", "далии", "широй", "рами", "ноа")) {
+            assertTrue(word, lexicon.contains(word))
+            assertTrue(word, names.lookup(word) != null)
+        }
+        for (word in listOf("уриу", "рамию", "мариама", "мариамом")) {
+            assertNull(word, names.lookup(word))
+        }
+    }
+
     /** The Wikidata names and the list hold Russian letters only (#725 review): not "Јелена", with the Serbian "ј". */
     @Test
     fun `first names are in Russian letters only`() {
@@ -130,7 +152,7 @@ class FirstNamesTest {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
                 }
-                outcome == "listed by another rule" -> assertTrue(form, word in entries)
+                outcome.startsWith("listed by another rule") -> assertTrue(form, word in entries)
                 outcome.startsWith("not taken") -> Unit  // not a first name of the tool; another rule may list it ("Петр")
                 mark == "sure" && row[3] == "-" -> assertEquals(form, "", entries[word])  // no ordinary word: a slip close
                 mark == "sure" -> {
@@ -160,7 +182,7 @@ class FirstNamesTest {
         }
         // By hand: their ordinary readings ("кат", "тан", "лён", "толь") are hardly written; not "рома" ("стакан рома").
         val byHand = rows.filter { it[6].startsWith("name, by hand") }.map { it[0].lowercase() }.toSet()
-        for (word in listOf("кате", "тане", "лене", "лену", "наде", "толя", "толю")) {
+        for (word in listOf("кате", "тане", "лене", "лену", "наде", "толя", "толю", "ноа")) {
             assertTrue(word, word in byHand)
             assertTrue(word, proofs[word.replaceFirstChar(Char::uppercase)]!!.startsWith("hand list GIVEN_SURE ("))
         }
@@ -185,7 +207,9 @@ class FirstNamesTest {
         assertTrue(table.size > 1000)
         assertEquals(emptyList<String>(), given.filter { it !in rows })
         val entries = listEntries()
-        val names = table.filter { !it[6].startsWith("not taken") }.map { it[7].lowercase() }.toSet()
+        // Not a name another rule lists and this step does not decline ("София", a place too): its forms are that rule's.
+        val names = table.filter { !it[6].startsWith("not taken") && !it[6].endsWith("not declined here") }
+            .map { it[7].lowercase() }.toSet()
         val missing = names.flatMap { listOf(it) + caseForms(it) + masculineForms(it) }
             .filter { it in entries && it !in rows }.distinct()
         assertEquals(emptyList<String>(), missing)

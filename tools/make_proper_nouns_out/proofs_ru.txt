@@ -1,39 +1,167 @@
 # Names put in by themselves that are words of dict/ru.txt and spellings of the Wikidata
 # snapshot, or forms of first names that are words of it or ordinary words too, and their proof
 # (#678, #725). Written by tools/make_proper_nouns.py; read by ProperNounsTest and FirstNamesTest.
+Абу-Даби	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Аденом	OpenCorpora: its other reading аденома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Ади	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Азал	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Аир	OpenCorpora: its other reading аир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Аира	OpenCorpora: its other reading аир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Аире	OpenCorpora: its other reading аир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Аиром	OpenCorpora: its other reading аир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Аиру	OpenCorpora: its other reading аир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Акко	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Акселе	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Акселем	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Акселю	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Акселя	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Аксу	counts: 4 with a capital, 0 in lower case; also акс (NOUN) 384
 Аланом	counts: 3 with a capital, 0 in lower case; also алан (NOUN) 21
+Алексин	OpenCorpora: its other reading алексин (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Алексина	OpenCorpora: its other reading алексин (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Алексине	OpenCorpora: its other reading алексин (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Алексином	OpenCorpora: its other reading алексин (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Алексину	OpenCorpora: its other reading алексин (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Алеппо	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Алле	OpenCorpora: its other reading алле (INTJ): no other form counted, counts: 0 with a capital, 0 in lower case
+Алькатрас	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
+Алькатраса	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Алькатрасе	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Аля	hand list GIVEN_SURE (the sentences' one "аля" is "а-ля" written without its hyphen), counts: 0 with a capital, 1 in lower case
+Амазонки	counts: 4 with a capital, 0 in lower case; also амазонка (NOUN) 44
+Амур	OpenCorpora: its other reading амур (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Амура	OpenCorpora: its other reading амур (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Амуре	OpenCorpora: its other reading амур (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Амуром	OpenCorpora: its other reading амур (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Амуру	OpenCorpora: its other reading амур (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Анд	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
 Ане	counts: 3 with a capital, 0 in lower case; also ана (NOUN) 1943
+Антрацит	OpenCorpora: its other reading антрацит (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Антрацита	OpenCorpora: its other reading антрацит (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Антраците	OpenCorpora: its other reading антрацит (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Антрацитом	OpenCorpora: its other reading антрацит (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Антрациту	OpenCorpora: its other reading антрацит (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Аню	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
 Аркадии	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Аркадий	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
 Аркадию	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
 Аркадия	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Асбест	OpenCorpora: its other reading асбест (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Асбесте	OpenCorpora: its other reading асбест (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Асбестом	OpenCorpora: its other reading асбест (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Асбесту	OpenCorpora: its other reading асбест (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Аси	hand list HAND_NAMES, counts: 0 with a capital, 0 in lower case
 Ася	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
+Атланте	counts: 3 with a capital, 0 in lower case; also атлант (NOUN) 23
+Атласе	OpenCorpora: its other reading атлас (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Атласом	OpenCorpora: its other reading атлас (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Атласу	OpenCorpora: its other reading атлас (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Афула	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Байкал	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
 Барби	counts: 15 with a capital, 0 in lower case
+Барух	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Басма	OpenCorpora: its other reading басма (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Басме	OpenCorpora: its other reading басма (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Басмой	OpenCorpora: its other reading басма (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Басму	OpenCorpora: its other reading басма (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Басмы	OpenCorpora: its other reading басма (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Белград	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Бельцам	OpenCorpora: its other reading белец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бельцами	OpenCorpora: its other reading белец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бельцах	OpenCorpora: its other reading белец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бельцов	OpenCorpora: its other reading белец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бельцы	OpenCorpora: its other reading белец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бенни	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Берлину	OpenCorpora: its other reading берлина (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
 Билла	counts: 16 with a capital, 0 in lower case
+Бина	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Бине	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Бину	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Боаз	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Богемии	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 0 with a capital, 0 in lower case
+Богота	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Боготе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Боготу	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Боготы	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Бонн	OpenCorpora: its other reading бонна (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Бонна	OpenCorpora: its other reading бонна (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бонне	OpenCorpora: its other reading бонна (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Бонну	OpenCorpora: its other reading бонна (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Борей	OpenCorpora: its other reading борей (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Буркина-Фасо	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Бурса	OpenCorpora: its other reading бурса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бурсе	OpenCorpora: its other reading бурса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бурсой	OpenCorpora: its other reading бурса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бурсу	OpenCorpora: its other reading бурса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бурсы	OpenCorpora: its other reading бурса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бутан	OpenCorpora: its other reading бутан (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Бутана	OpenCorpora: its other reading бутан (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Бутане	OpenCorpora: its other reading бутан (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Бутаном	OpenCorpora: its other reading бутан (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Бутану	OpenCorpora: its other reading бутан (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Буэнос-Айрес	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Буэнос-Айреса	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Буэнос-Айресе	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Вальдес	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
 Валя	hand list HAND_NAMES, counts: 0 with a capital, 0 in lower case
 Варе	OpenCorpora: its other reading вар (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Варя	hand list HAND_NAMES, counts: 0 with a capital, 0 in lower case
+Везер	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Вероника	counts: 3 with a capital, 0 in lower case; also вероника (NOUN) 26
+Вест-Индии	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Вест-Индию	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Викторией	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Виктории	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
 Викторию	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Винница	OpenCorpora: its other reading винница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Виннице	OpenCorpora: its other reading винница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Винницей	OpenCorpora: its other reading винница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Винницу	OpenCorpora: its other reading винница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Винницы	OpenCorpora: its other reading винница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Висла	OpenCorpora: its other reading виснуть (VERB): no other form counted, counts: 2 with a capital, 0 in lower case
 Витей	OpenCorpora: its other reading витой (COMP): no other form counted, counts: 0 with a capital, 0 in lower case
 ВКонтакте	hand list BRANDS
+Волга	OpenCorpora: its other reading волга (NOUN): no other form counted, counts: 8 with a capital, 1 in lower case
+Волге	OpenCorpora: its other reading волга (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
+Волги	OpenCorpora: its other reading волга (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
+Волгой	OpenCorpora: its other reading волга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Волгу	OpenCorpora: its other reading волга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Вятка	OpenCorpora: its other reading вятка (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Вятке	OpenCorpora: its other reading вятка (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Вятки	OpenCorpora: its other reading вятка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Вяткой	OpenCorpora: its other reading вятка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Вятку	OpenCorpora: its other reading вятка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Гил	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Гила	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Гилом	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Гилу	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Гильменд	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Гиннес	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Гугл	hand list BRANDS
+Гудзон	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 2 with a capital, 0 in lower case
+Гудзона	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Гудзоне	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Гурией	OpenCorpora: its other reading гурия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Гурии	OpenCorpora: its other reading гурия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Гурию	OpenCorpora: its other reading гурия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Гурия	OpenCorpora: its other reading гурия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Далией	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Далии	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Далию	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Далия	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Дамаск	OpenCorpora: its other reading дамаск (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Дамаска	OpenCorpora: its other reading дамаск (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Дамаске	OpenCorpora: its other reading дамаск (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Дамаском	OpenCorpora: its other reading дамаск (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Дамаску	OpenCorpora: its other reading дамаск (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Девон	OpenCorpora: its other reading девон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Девона	OpenCorpora: its other reading девон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Девоне	OpenCorpora: its other reading девон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Девоном	OpenCorpora: its other reading девон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Девону	OpenCorpora: its other reading девон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Делавэр	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 1 with a capital, 0 in lower case
+Делавэра	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Делавэре	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Диме	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Диму	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Димы	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -42,13 +170,41 @@
 Дину	OpenCorpora: its other reading дина (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Дины	OpenCorpora: its other reading дина (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Дисней	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Дов	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Дова	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Дону	counts: 3 with a capital, 0 in lower case; also дон (NOUN) 72
+Дрина	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Елец	OpenCorpora: its other reading елец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ельца	OpenCorpora: its other reading елец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ельце	OpenCorpora: its other reading елец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ельцом	OpenCorpora: its other reading елец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ельцу	OpenCorpora: its other reading елец (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ессентукам	OpenCorpora: its other reading ессентуки (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ессентуками	OpenCorpora: its other reading ессентуки (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ессентуках	OpenCorpora: its other reading ессентуки (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ессентуки	OpenCorpora: its other reading ессентуки (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ессентуков	OpenCorpora: its other reading ессентуки (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Жора	OpenCorpora: its other reading жор (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Жоре	OpenCorpora: its other reading жор (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Жору	OpenCorpora: its other reading жор (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Жоры	OpenCorpora: its other reading жор (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Зеэв	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Златоуст	OpenCorpora: its other reading златоуст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Златоуста	OpenCorpora: its other reading златоуст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Златоусте	OpenCorpora: its other reading златоуст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Златоусту	OpenCorpora: its other reading златоуст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Ида	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Иде	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Икар	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Ильмене	OpenCorpora: its other reading ильмень (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ильменем	OpenCorpora: its other reading ильмень (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ильмень	OpenCorpora: its other reading ильмень (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ильменю	OpenCorpora: its other reading ильмень (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ильменя	OpenCorpora: its other reading ильмень (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Индианаполис	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Индианаполиса	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Индианаполисе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Инн	OpenCorpora: its other reading инн (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Инну	OpenCorpora: its other reading инну (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Инстаграм	counts: 10 with a capital, 0 in lower case
 Интел	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
@@ -56,15 +212,83 @@
 Ире	OpenCorpora: its other reading ир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Иру	OpenCorpora: its other reading ир (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Иры	OpenCorpora: its other reading ир (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Итака	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Итаке	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Итаки	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Итаку	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Итамар	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Йорам	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Йоркшир	OpenCorpora: its other reading йоркшир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Йоркшира	OpenCorpora: its other reading йоркшир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Йоркшире	OpenCorpora: its other reading йоркшир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Йоркширом	OpenCorpora: its other reading йоркшир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Йоркширу	OpenCorpora: its other reading йоркшир (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Йоханнесбург	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Йоханнесбурга	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Йоханнесбурге	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Кабо-Верде	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Кабул	OpenCorpora: its other reading кабул (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Кабула	OpenCorpora: its other reading кабул (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кабуле	OpenCorpora: its other reading кабул (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кабулом	OpenCorpora: its other reading кабул (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кабулу	OpenCorpora: its other reading кабул (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кагуле	OpenCorpora: its other reading кагуль (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Калашников	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Калифорния	OpenCorpora: its other reading калифорний (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Калуга	OpenCorpora: its other reading калуга (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Калуге	OpenCorpora: its other reading калуга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Калуги	OpenCorpora: its other reading калуга (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Калугой	OpenCorpora: its other reading калуга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Калугу	OpenCorpora: its other reading калуга (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Камчатка	OpenCorpora: its other reading камчатка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Камчатке	OpenCorpora: its other reading камчатка (NOUN): no other form counted, counts: 5 with a capital, 1 in lower case
+Камчатки	OpenCorpora: its other reading камчатка (NOUN): no other form counted, counts: 9 with a capital, 0 in lower case
+Камчаткой	OpenCorpora: its other reading камчатка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Камчатку	OpenCorpora: its other reading камчатка (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Кано	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Капри	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Катар	OpenCorpora: its other reading катар (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Катара	OpenCorpora: its other reading катар (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
+Катаром	OpenCorpora: its other reading катар (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Катару	OpenCorpora: its other reading катар (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Кате	hand list GIVEN_SURE ("кат" (an executioner) is hardly written), counts: 1 with a capital, 0 in lower case
 Кати	counts: 4 with a capital, 0 in lower case; also катить (VERB) 252
+Кейп-Код	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
+Кингстон	OpenCorpora: its other reading кингстон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кингстона	OpenCorpora: its other reading кингстон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кингстоне	OpenCorpora: its other reading кингстон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кингстоном	OpenCorpora: its other reading кингстон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кингстону	OpenCorpora: its other reading кингстон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Колумбус	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Колумбусе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Коля	hand list HAND_NAMES, counts: 3 with a capital, 0 in lower case
+Комодо	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 2 with a capital, 0 in lower case
+Коста-Рика	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Коста-Рике	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Коста-Рики	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Костя	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
+Котельникам	OpenCorpora: its other reading котельник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Котельниками	OpenCorpora: its other reading котельник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Котельниках	OpenCorpora: its other reading котельник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Котельники	OpenCorpora: its other reading котельник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Котельников	OpenCorpora: its other reading котельник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Куала-Лумпур	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Купер	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Курган	OpenCorpora: its other reading курган (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Кургана	OpenCorpora: its other reading курган (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кургане	OpenCorpora: its other reading курган (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Курганом	OpenCorpora: its other reading курган (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Кургану	OpenCorpora: its other reading курган (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Курск	hand list PLACE_SURE (a regional capital of 440,000 people; no form of it is counted, so the measure has only the prior to go on), counts: 0 with a capital, 0 in lower case
+Ла-Манш	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Ла-Маншем	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Ла-Пас	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Лас-Вегас	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Лас-Вегаса	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Лас-Вегасе	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Лексус	hand list BRANDS
-Лене	hand list GIVEN_SURE ("лён" is hardly written in this form), counts: 2 with a capital, 0 in lower case
-Лену	hand list GIVEN_SURE ("лён" is hardly written in this form), counts: 1 with a capital, 0 in lower case
+Лене	hand list GIVEN_SURE ("лен" (лён, flax) is hardly written in this form), counts: 2 with a capital, 0 in lower case
+Лену	hand list GIVEN_SURE ("лен" (лён, flax) is hardly written in this form), counts: 1 with a capital, 0 in lower case
 Лида	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лиде	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лиду	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -72,8 +296,22 @@
 Лии	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
 Линкольн	counts: 15 with a capital, 0 in lower case
 Линукс	counts: 12 with a capital, 0 in lower case
+Лиски	OpenCorpora: its other reading лиска (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лия	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Логан	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Логана	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Логане	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Логаном	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Логану	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Лонг-Айленд	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Лонг-Айленда	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Лонг-Айленде	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Майкрософт	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
+Майна	OpenCorpora: its other reading майна (INTJ), майна (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Майне	OpenCorpora: its other reading майна (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Майну	OpenCorpora: its other reading майна (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Мак-Кинли	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
+Макао	OpenCorpora: its other reading макао (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
 Макдональдс	counts: 8 with a capital, 0 in lower case
 Максе	OpenCorpora: its other reading макса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максим	OpenCorpora: its other reading максим (NOUN), максима (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
@@ -82,53 +320,248 @@
 Максимом	OpenCorpora: its other reading максим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максиму	OpenCorpora: its other reading максим (NOUN), максима (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максу	OpenCorpora: its other reading макса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Мариам	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Марселе	OpenCorpora: its other reading марсель (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
+Марселем	OpenCorpora: its other reading марсель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Марселю	OpenCorpora: its other reading марсель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Маттерхорн	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
 Маше	counts: 72 with a capital, 5 in lower case; also маш (NOUN) 43
+Маэ	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Медельин	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Медельина	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Медельине	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Меир	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Меира	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Менахем	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Месопотамии	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 4 with a capital, 0 in lower case
 Мирон	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Мирона	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мироне	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мироном	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мирону	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Мозес	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Мозеса	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Москва	counts: 34 with a capital, 0 in lower case
-Наде	hand list GIVEN_SURE ("над" + "е" to the ending rule, but no form of "над"), counts: 1 with a capital, 0 in lower case
+Мумбаи	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 4 with a capital, 0 in lower case
+Муром	OpenCorpora: its other reading мурома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Мурома	OpenCorpora: its other reading мурома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Муроме	OpenCorpora: its other reading мурома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Мурому	OpenCorpora: its other reading мурома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Навои	OpenCorpora: its other reading навой (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Наде	hand list GIVEN_SURE (offer_only reads it as "над" + "е", but "наде" is no form of "над"), counts: 1 with a capital, 0 in lower case
 Найк	hand list BRANDS
+Нантакет	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Нантакете	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Насте	OpenCorpora: its other reading наст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Нафтали	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Нетфликс	hand list BRANDS
+Ниагара	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Николаус	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Ноа	hand list GIVEN_SURE (offer_only reads it as "но" + "а", but "ноа" is no form of "но"), counts: 0 with a capital, 0 in lower case
+Нубией	OpenCorpora: its other reading нубия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Нубии	OpenCorpora: its other reading нубия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Нубию	OpenCorpora: its other reading нубия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Нубия	OpenCorpora: its other reading нубия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Нурит	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Нью-Йорк	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Нью-Йорка	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Нью-Йорке	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Нью-Йорком	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Нью-Йорку	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Оаху	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
+Одра	OpenCorpora: its other reading одр (NOUN), одёр (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Одру	OpenCorpora: its other reading одр (NOUN), одёр (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Оклахома-Сити	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Омо	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Оскар	counts: 4 with a capital, 0 in lower case; also оскар (NOUN) 28
 Отар	OpenCorpora: its other reading отара (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Отара	OpenCorpora: its other reading отара (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Панама	OpenCorpora: its other reading панама (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Панаме	OpenCorpora: its other reading панама (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Панамой	OpenCorpora: its other reading панама (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Панаму	OpenCorpora: its other reading панама (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Панамы	OpenCorpora: its other reading панама (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
 Паша	hand list HAND_NAMES, counts: 4 with a capital, 0 in lower case
 Петербург	counts: 25 with a capital, 0 in lower case
+Пинхас	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Плимут	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Претории	OpenCorpora: its other reading преторий (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Преторию	OpenCorpora: its other reading преторий (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Претория	OpenCorpora: its other reading преторий (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Райнхольд	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Рами	OpenCorpora: its other reading рами (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Рено	counts: 6 with a capital, 0 in lower case
+Рио-Гранде	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Рое	OpenCorpora: its other reading рой (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Рон	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
 Россия	counts: 112 with a capital, 0 in lower case
+Ростов	counts: 3 with a capital, 0 in lower case; also рост (NOUN) 5136
+Рубикон	OpenCorpora: its other reading рубикон (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Рубикона	OpenCorpora: its other reading рубикон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рубиконе	OpenCorpora: its other reading рубикон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рубиконом	OpenCorpora: its other reading рубикон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рубикону	OpenCorpora: its other reading рубикон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Рустам	OpenCorpora: its other reading руст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рыбница	OpenCorpora: its other reading рыбница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рыбнице	OpenCorpora: its other reading рыбница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рыбницей	OpenCorpora: its other reading рыбница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рыбницу	OpenCorpora: its other reading рыбница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рыбницы	OpenCorpora: its other reading рыбница (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сайтама	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Сакраменто	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Сан-Антонио	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Сан-Паулу	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Сан-Франциско	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Сан-Хосе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Санкт-Петербург	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Санкт-Петербурга	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Санкт-Петербурге	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Санто-Доминго	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Сараево	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Сахеле	OpenCorpora: its other reading сахель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сахелем	OpenCorpora: its other reading сахель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сахель	OpenCorpora: its other reading сахель (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Сахелю	OpenCorpora: its other reading сахель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сахеля	OpenCorpora: its other reading сахель (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Саше	OpenCorpora: its other reading саше (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Светлана	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Селенга	OpenCorpora: its other reading селенга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Селенге	OpenCorpora: its other reading селенга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Селенги	OpenCorpora: its other reading селенга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Селенгой	OpenCorpora: its other reading селенга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Селенгу	OpenCorpora: its other reading селенга (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сент-Люсии	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Сибирь	counts: 22 with a capital, 0 in lower case
 Скайп	hand list BRANDS
+Скопье	OpenCorpora: its other reading скопье (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Скопьем	OpenCorpora: its other reading скопье (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Скопью	OpenCorpora: its other reading скопье (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Скопья	OpenCorpora: its other reading скопье (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Снейк	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Сокольникам	OpenCorpora: its other reading сокольник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сокольниками	OpenCorpora: its other reading сокольник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сокольниках	OpenCorpora: its other reading сокольник (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Сокольники	OpenCorpora: its other reading сокольник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сокольников	OpenCorpora: its other reading сокольник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сона	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Сону	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Спарта	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
+Стромболи	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
+Сурой	OpenCorpora: its other reading сура (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Сьерра-Леоне	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Сяньян	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Тайбэе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Тайбэй	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Тайбэя	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 3 with a capital, 0 in lower case
+Тамра	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Тане	hand list GIVEN_SURE ("тан" (a Scottish lord) is hardly written), counts: 1 with a capital, 0 in lower case
+Татр	OpenCorpora: its other reading татра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Татрам	OpenCorpora: its other reading татра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Татрами	OpenCorpora: its other reading татра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Татрах	OpenCorpora: its other reading татра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Татры	OpenCorpora: its other reading татра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Твикс	hand list BRANDS
+Тель-Авив	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Тель-Авива	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Тель-Авиве	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Теннесси	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 4 with a capital, 0 in lower case
+Тихуана	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Тихуане	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Тихуану	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
+Тихуаны	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Толю	hand list GIVEN_SURE ("толь" (roofing felt) is hardly written), counts: 0 with a capital, 0 in lower case
 Толя	hand list GIVEN_SURE ("толь" (roofing felt) is hardly written), counts: 1 with a capital, 0 in lower case
 Тоней	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Тоню	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Тоня	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Тянь-Шань	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Уитни	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
 Уле	hand list GIVEN_SURE (no ordinary word ("улей", a beehive, is "улье")), counts: 0 with a capital, 0 in lower case
+Умани	OpenCorpora: its other reading уманить (VERB): no other form counted, counts: 0 with a capital, 0 in lower case
+Ури	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Уриэль	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Фаберже	hand list BRANDS
+Файф	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
+Файфа	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
+Фес	OpenCorpora: its other reading фес (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Феса	OpenCorpora: its other reading фес (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Фесе	OpenCorpora: its other reading фес (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Фесом	OpenCorpora: its other reading фес (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Фесу	OpenCorpora: its other reading фес (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Финикс	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Финикса	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Финиксе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Фракии	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 0 with a capital, 0 in lower case
+Фракия	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 0 with a capital, 0 in lower case
+Фукуока	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 3 with a capital, 0 in lower case
+Хамовникам	OpenCorpora: its other reading хамовник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Хамовниками	OpenCorpora: its other reading хамовник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Хамовниках	OpenCorpora: its other reading хамовник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Хамовники	OpenCorpora: its other reading хамовник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Хамовников	OpenCorpora: its other reading хамовник (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Ханаан	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 3 with a capital, 0 in lower case
+Ханна	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Ханне	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Ханной	hand list HAND_DECLINED, counts: 1 with a capital, 0 in lower case
+Ханну	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Ханны	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Цви	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Чад	OpenCorpora: its other reading чад (NOUN), чадо (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Чада	OpenCorpora: its other reading чад (NOUN), чадо (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
+Чаде	OpenCorpora: its other reading чад (NOUN), чадо (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
+Чадом	OpenCorpora: its other reading чад (NOUN), чадо (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Чаду	OpenCorpora: its other reading чад (NOUN), чадо (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Чандэ	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Чита	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Чэнду	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Шира	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Шломи	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Шмуэль	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Шри-Ланке	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Шри-Ланки	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Шумер	OpenCorpora: its other reading шумер (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Шумера	OpenCorpora: its other reading шумер (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Шумере	OpenCorpora: its other reading шумер (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Шумером	OpenCorpora: its other reading шумер (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Шумеру	OpenCorpora: its other reading шумер (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Шуя	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Щербинка	OpenCorpora: its other reading щербинка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Щербинке	OpenCorpora: its other reading щербинка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Щербинки	OpenCorpora: its other reading щербинка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Щербинкой	OpenCorpora: its other reading щербинка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Щербинку	OpenCorpora: its other reading щербинка (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Эдна	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эдне	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эдной	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эдну	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эдны	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эзра	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эзре	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эзрой	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эзру	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эзры	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Эйр	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
 Элиза	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Эмс	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Эри	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
 Эрика	counts: 4 with a capital, 0 in lower case; also эрика (NOUN) 351
 Эриксон	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Юваль	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Юкатан	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
 Юра	OpenCorpora: its other reading юр (NOUN), юра (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
 Юре	OpenCorpora: its other reading юр (NOUN), юра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Юрой	OpenCorpora: its other reading юра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Юру	OpenCorpora: its other reading юр (NOUN), юра (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Юры	OpenCorpora: its other reading юр (NOUN), юра (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Ютуб	hand list BRANDS
+Юхан	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Ява	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
+Яву	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Яир	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Яков	counts: 3 with a capital, 0 in lower case; also як (NOUN) 369
 Яковлев	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Яна	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
 Яны	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Ясенева	OpenCorpora: its other reading ясеневый (ADJS): no other form counted, counts: 0 with a capital, 0 in lower case
+Ясенево	OpenCorpora: its other reading ясеневый (ADJS): no other form counted, counts: 0 with a capital, 0 in lower case
+Яффо	hand list HAND_PLACES, counts: 0 with a capital, 0 in lower case

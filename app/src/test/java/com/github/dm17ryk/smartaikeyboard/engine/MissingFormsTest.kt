@@ -36,7 +36,8 @@ class MissingFormsTest {
         Triple(
             parse(lines.subList(0, marker)),
             parse(lines.subList(marker + 1, brandMarker)),
-            parse(lines.subList(minOf(brandMarker + 1, lines.size), lines.size)),
+            // The words of places (#731) follow the brand names after their own marker: generated, counted once too.
+            parse(lines.subList(minOf(brandMarker + 1, lines.size), lines.size).filterNot { it.startsWith(PLACE_WORDS_MARKER) }),
         )
     }
 
@@ -201,6 +202,9 @@ class MissingFormsTest {
 
         /** tools/make_proper_nouns.py WIKIDATA_MARKER: the brand names after it (#678). */
         const val BRAND_MARKER = "#generated brand names"
+
+        /** tools/make_proper_nouns.py PLACE_WORDS_START: the words of places after it (#731). */
+        const val PLACE_WORDS_MARKER = "#generated words of places"
 
         /** The words of #246's comments that the dictionary lacked. */
         val ISSUE_WORDS = listOf(
