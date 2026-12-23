@@ -70,6 +70,14 @@ class SlipEventsTest {
         SlipFit(SimTools.phoneLayouts()).fit(listOf(events))
     }
 
+    @Test
+    fun `a digit key the log hides as a star ends a word like the digit it was (#662)`() {
+        // The full log writes every digit key as k="*", kc="digit"; the fit reads k only.
+        assertEquals(SlipEvents.keyUse("5", "ALPHA"), SlipEvents.keyUse("*", "ALPHA"))
+        assertEquals(SlipEvents.keyUse("digit", "ALPHA"), SlipEvents.keyUse("*", "NUM"))
+        assertEquals(SlipEvents.KeyUse.END, SlipEvents.keyUse("*", "ALPHA"))
+    }
+
     private companion object {
         /** What the author of a new event does: the failure names the events, this says where they go. */
         const val HOW_TO_ADD = "add each to EVENTS and the table in app/src/test/.../sim/SlipEvents.kt: " +

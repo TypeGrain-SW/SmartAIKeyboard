@@ -181,6 +181,16 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `the words of an address are journaled with the address mark, the others without it (#662)`() {
+        val got = ArrayList<CommittedWord>()
+        session.onCommitted = { got += it }
+        type("напиши anna@zorbex.qrnt ок ")
+        val marked = got.filter { it.address }.map { it.typed }
+        assertTrue("the parts of the address: $got", marked.any { "@" in it } && "qrnt" in marked)
+        assertEquals(listOf("напиши", "ок"), got.filter { !it.address }.map { it.typed })
+    }
+
+    @Test
     fun `an emoji code left by tapping elsewhere is not learned (#42)`() {
         val got = ArrayList<CommittedWord>()
         session.onCommitted = { got += it }
@@ -850,6 +860,20 @@ class AutocorrectSessionTest {
         assertEquals(null, AutocorrectSession.previousWordOf("всем ", atFieldStart = false)) // may be cut off
         assertEquals(null, AutocorrectSession.previousWordOf("в 12 ", atFieldStart = true))
         assertEquals(null, AutocorrectSession.previousWordOf("   ", atFieldStart = false))
+    }
+
+    @Test
+    fun `the last letters of an address are no previous word (#662)`() {
+        // The words after "write anna@zorbex.qrnt " have no "qrnt" as context, so the debug log never carries it.
+        listOf("write anna@zorbex.qrnt ", "anna@zorbex.qrnt", "mail an_na＠zor。bex ", "(anna@zorbex.qrnt) ", "anna@ ").forEach {
+            assertEquals(it, null, AutocorrectSession.previousWordOf(it, atFieldStart = true))
+        }
+        // A mention is no address: the word before stays context.
+        assertEquals("bob", AutocorrectSession.previousWordOf("hi @bob ", atFieldStart = true))
+        // A sentence that ends right after an address still ends: the address check is behind the sentence-end rules.
+        val start = com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START
+        assertEquals(start, AutocorrectSession.previousWordOf("mail me@x.com. ", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("mail me@x.com! ", atFieldStart = true))
     }
 
     @Test

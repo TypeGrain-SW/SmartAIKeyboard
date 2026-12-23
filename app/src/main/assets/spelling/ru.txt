@@ -15,5 +15,10 @@
 е	и	1.0
 о	а	1.0
 # The soft and the hard sign mixed up (обьект, серъезно); "ъ" sits behind a long press of "ь".
-ь	ъ	0.8
+# Many writers never type "ъ": they write "ь" (сьезд) or nothing (обявление) after a prefix (#705).
+# Both are marked "keys": the keys' search takes them too, for a typed word the dictionary lacks,
+# so they hold with one more slip of the finger and against a word a key away (сьел, not стел).
+# "-" typed: the letter left out. A typed word the dictionary has is never searched with them.
+ь	ъ	0.3	keys
+-	ъ	0.6	keys
 ъ	ь	0.8
