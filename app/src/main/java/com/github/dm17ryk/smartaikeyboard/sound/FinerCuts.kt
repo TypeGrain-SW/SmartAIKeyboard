@@ -30,17 +30,27 @@ object FinerCuts {
     const val STRAY_OTHERS = 4
 
     /** [cuts] of [x] at [rate], those with clear dips in their loudness split there; the others as they are. */
-    fun split(x: FloatArray, rate: Int, cuts: List<Cut>): List<Cut> {
+    fun split(x: FloatArray, rate: Int, cuts: List<Cut>): List<Cut> = split(cuts, dips(x, rate, cuts)).flatten()
+
+    /** A place to split sound number [sound] at: the sample [at], where it is this [deep], 0 for silence. */
+    class Dip(val sound: Int, val at: Int, val deep: Double)
+
+    /** The clear dips in the loudness of each of [cuts] of [x] at [rate]. */
+    fun dips(x: FloatArray, rate: Int, cuts: List<Cut>): List<Dip> {
         val hop = max(1, rate / 1000)
         val loudness = loudness(x, hop, RecordingCleanup.ms(WINDOW_MS, rate))
-        return cuts.flatMap { cut ->
+        return cuts.flatMapIndexed { i, cut ->
             val from = cut.start / hop
             val to = min(loudness.size, (cut.end + hop - 1) / hop)
-            val dips = mutableListOf<Int>()
+            val dips = mutableListOf<Pair<Int, Double>>()
             if (to > from) dips(loudness, from, to, (from until to).maxOf { loudness[it] } * LEAST_PEAK, dips)
-            val at = dips.map { quietest(x, it * hop, hop) }.filter { it > cut.start && it < cut.end }.sorted()
-            (listOf(cut.start) + at + cut.end).zipWithNext { a, b -> Cut(a, b) }
+            dips.map { (step, deep) -> Dip(i, quietest(x, step * hop, hop), deep) }.filter { it.at > cut.start && it.at < cut.end }
         }
+    }
+
+    /** The parts of each of [cuts], split at [dips]. */
+    fun split(cuts: List<Cut>, dips: List<Dip>): List<List<Cut>> = cuts.mapIndexed { i, cut ->
+        (listOf(cut.start) + dips.filter { it.sound == i }.map { it.at }.sorted() + cut.end).zipWithNext { a, b -> Cut(a, b) }
     }
 
     /** Which of [cuts] in [x] at [rate] are stray clicks: much shorter and much quieter than the others are. */
@@ -71,7 +81,7 @@ object FinerCuts {
     }
 
     /** Adds to [found] the steps of [e] in [from] until [to] to split at: the deepest dip, then those on each side of it. */
-    private fun dips(e: DoubleArray, from: Int, to: Int, leastPeak: Double, found: MutableList<Int>) {
+    private fun dips(e: DoubleArray, from: Int, to: Int, leastPeak: Double, found: MutableList<Pair<Int, Double>>) {
         if (to - from < 2 * MIN_PART_MS) return
         val after = DoubleArray(to - from)
         var peak = 0.0
@@ -92,7 +102,7 @@ object FinerCuts {
             }
         }
         if (best < 0) return
-        found += best
+        found += best to least
         dips(e, from, best, leastPeak, found)
         dips(e, best, to, leastPeak, found)
     }

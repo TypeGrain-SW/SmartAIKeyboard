@@ -91,6 +91,23 @@ class FinerDraftTest {
     }
 
     @Test
+    fun `when not all can be parted, the clearest dips are taken until a pack is full`() {
+        // Twenty sounds, the first of them seven in a row: six more would fit nowhere, four do.
+        val at = (0 until 7).map { 500 + it * 180 } + (0 until 19).map { 2500 + it * 500 }
+        val x = recording(*at.toIntArray())
+        // One of the dips is not as deep as the others: it is the one to go without.
+        OwnSoundSignals.burst(x, 500 + 2 * 180 + 145, 45, 0.035f, 900.0)
+        val d = draft(x)
+        assertEquals(20, d.pieces.size)
+        val finer = d.finer()
+        assertTrue(finer.full)
+        assertEquals("every place is used", RecordingCleanup.MAX_PIECES, finer.draft.pieces.size)
+        val ends = finer.draft.cuts.dropLast(19).dropLast(1).map { it.end / rate.toDouble() }
+        assertTrue("not at the shallow one: $ends", ends.none { it in 0.99..1.05 })
+        assertEquals("the others stay whole", d.cuts.drop(1), finer.draft.cuts.takeLast(19))
+    }
+
+    @Test
     fun `thirty sounds are too many, and that is told`() {
         val d = draft(recording(*IntArray(30) { 500 + 400 * it }))
         assertEquals(RecordingCleanup.MAX_PIECES, d.pieces.size)

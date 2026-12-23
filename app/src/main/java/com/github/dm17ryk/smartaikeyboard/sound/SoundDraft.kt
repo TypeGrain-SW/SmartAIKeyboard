@@ -174,19 +174,12 @@ class SoundDraft private constructor(
             val parts = if (noPause) FinerCuts.split(x, rate, RecordingCleanup.evenCuts(x, rate, count = 1)) else emptyList()
             return Finer(if (parts.size > 1) withCuts(parts, noPause = false) else this, false)
         }
-        var room = RecordingCleanup.MAX_PIECES - pieces.size
-        var full = false
-        val parts = pieces.mapIndexed { i, p ->
-            if (if (only != null) i != only else p.byHand) return@mapIndexed listOf(p.cut!!)
-            val parts = FinerCuts.split(x, rate, listOf(if (p.byHand) p.extent!! else p.cut!!))
-            if (parts.size - 1 > room) {
-                full = true
-                listOf(p.cut!!)
-            } else {
-                room -= parts.size - 1
-                parts
-            }
-        }
+        val whole = pieces.map { if (it.byHand) it.extent!! else it.cut!! }
+        val dips = FinerCuts.dips(x, rate, whole).filter { if (only != null) it.sound == only else !pieces[it.sound].byHand }
+        // With room for some only, the clearest.
+        val taken = dips.sortedBy { it.deep }.take(RecordingCleanup.MAX_PIECES - pieces.size)
+        val full = taken.size < dips.size
+        val parts = FinerCuts.split(whole, taken)
         if (parts.all { it.size == 1 }) return Finer(this, full)
         val all = (parts.flatten() + leftOut.map { it.cut!! }).sortedBy { it.start }
         val extents = all.zip(RecordingCleanup.extents(x.size, rate, all, limit)).toMap()
