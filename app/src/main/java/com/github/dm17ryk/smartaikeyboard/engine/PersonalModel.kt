@@ -88,6 +88,17 @@ class PersonalModel(val lang: String) {
     private val changedTables = HashSet<Char>()
 
     /**
+     * Set by the personal data's owner (#736): a table that grows past its cap is only noted in the
+     * learn call, on the typing thread, and pruned on the owner's thread ([pruneOverCaps]), which this
+     * asks for (#733: the pass took up to about 48 ms). Null (a model on its own, as in the pass's
+     * tests): pruned at once, in the learn call.
+     */
+    @Volatile var pruneLater: (() -> Unit)? = null
+
+    /** The tables past their cap that wait for [pruneOverCaps], each with the key learned last into it; guarded by [lock]. */
+    private val overCap = HashMap<Char, String?>()
+
+    /**
      * The user's Never suggest words (#45): never learned. No count, pair, fix or kept word is kept
      * for one of them; where the keys are touched is still learned from their letters.
      */
@@ -211,8 +222,8 @@ class PersonalModel(val lang: String) {
                 pairs.merge(pair, 1.0, Double::plus)
                 changed(PAIR, pair)
             }
-            if (words.size > MAX_WORDS) prune(WORD, words, MAX_WORDS, word)
-            if (pairs.size > MAX_PAIRS) prune(PAIR, pairs, MAX_PAIRS, pair)
+            if (words.size > MAX_WORDS) capped(WORD, word)
+            if (pairs.size > MAX_PAIRS) capped(PAIR, pair)
         }
     }
 
@@ -227,7 +238,7 @@ class PersonalModel(val lang: String) {
         changing {
             phrases.merge(phrase, 1.0, Double::plus)
             changed(PHRASE, phrase)
-            if (phrases.size > MAX_PHRASES) prune(PHRASE, phrases, MAX_PHRASES, phrase)
+            if (phrases.size > MAX_PHRASES) capped(PHRASE, phrase)
             phraseChanges.incrementAndGet()
         }
     }
@@ -249,7 +260,7 @@ class PersonalModel(val lang: String) {
             // The user fixes the word after all: keeping it over corrections was not meant.
             if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
             adjustConfusions(typed, intended, 1.0)
-            if (fixes.size > MAX_FIXES) pruneFixes(pairKey(typed, intended))
+            if (fixes.size > MAX_FIXES) capped(FIX, fix)
         }
     }
 
@@ -275,10 +286,82 @@ class PersonalModel(val lang: String) {
      * [prune] for the fixes: the confusions they counted change with them, and [fixTargets] follows.
      * Both tables change as a whole.
      */
-    private fun pruneFixes(learned: String) {
-        prune(FIX, fixes, MAX_FIXES, learned) { key, delta -> adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta) }
+    private fun pruneFixes(learned: String?) {
+        prune(FIX, fixes, MAX_FIXES, learned, ::fixCountChanged)
         rebuildTargets()
         changedWhole(CONFUSION)
+    }
+
+    /** The count of the fix [key] changed by [delta] in a pass at the cap: the confusions it counted follow. */
+    private fun fixCountChanged(key: String, delta: Double) = adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta)
+
+    /** The table [tag] grew past its cap with [learned]: pruned now, or noted for [pruneOverCaps] ([pruneLater]). Under [lock]. */
+    private fun capped(tag: Char, learned: String?) {
+        val later = pruneLater
+        if (later == null) {
+            if (tag == FIX) pruneFixes(learned) else prune(tag, table(tag), cap(tag), learned)
+            return
+        }
+        val first = tag !in overCap
+        overCap[tag] = learned
+        if (first) later()
+    }
+
+    /**
+     * Prunes the tables noted past their cap ([pruneLater]), on the owner's thread (#733), as [prune]
+     * does: the counts are copied under [lock] (about 1 ms for 30,000 keys), the keys to drop picked
+     * from the copy outside it (the sort is most of the cost), then halved and dropped under it in one
+     * step. A key learned since the copy, and the one learned last as the table passed its cap, keep
+     * their count and stay.
+     */
+    fun pruneOverCaps() {
+        val noted = synchronized(lock) { HashMap(overCap).also { overCap.clear() } }
+        for ((tag, learned) in noted) {
+            val map = table(tag)
+            val cap = cap(tag)
+            val copy = synchronized(lock) { HashMap(map) }
+            if (copy.size <= cap) continue // forgotten words, a Forget all or an import since
+            val drop = lowest(copy, copy.size - (cap - cap / CAP_DROP_PART), learned)
+            val counted: ((String, Double) -> Unit)? = if (tag == FIX) ::fixCountChanged else null
+            changing {
+                changedWhole(tag)
+                for ((key, count) in map) {
+                    if (key == learned || copy[key] != count) continue
+                    map[key] = count / 2
+                    counted?.invoke(key, -count / 2)
+                }
+                for (key in drop) {
+                    val was = copy[key] ?: continue
+                    val now = map[key] ?: continue
+                    if (now != was / 2) continue // learned since the copy
+                    map.remove(key)
+                    counted?.invoke(key, -now)
+                }
+                if (tag == FIX) {
+                    rebuildTargets()
+                    changedWhole(CONFUSION)
+                }
+                if (tag == PHRASE) phraseChanges.incrementAndGet()
+            }
+        }
+    }
+
+    private fun table(tag: Char): ConcurrentHashMap<String, Double> = when (tag) {
+        WORD -> words
+        PAIR -> pairs
+        FIX -> fixes
+        KEPT -> keptOverCorrection
+        PHRASE -> phrases
+        else -> error("no table with a cap: $tag")
+    }
+
+    private fun cap(tag: Char): Int = when (tag) {
+        WORD -> MAX_WORDS
+        PAIR -> MAX_PAIRS
+        FIX -> MAX_FIXES
+        KEPT -> MAX_KEPT_OVER_CORRECTION
+        PHRASE -> MAX_PHRASES
+        else -> error("no table with a cap: $tag")
     }
 
     private fun rebuildTargets() {
@@ -317,7 +400,7 @@ class PersonalModel(val lang: String) {
         changing {
             keptOverCorrection.merge(typed, 1.0, Double::plus)
             changed(KEPT, typed)
-            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) prune(KEPT, keptOverCorrection, MAX_KEPT_OVER_CORRECTION, typed)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) capped(KEPT, typed)
         }
         return keptOverCorrectionCount(typed)
     }
