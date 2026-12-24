@@ -28,6 +28,8 @@ import java.io.BufferedReader
  * slip of "для", #743): no dictionary word, and no entry of this list either. [lookup], [isName] and
  * [apply] never see it; only [isCapitalOnly] does, so that a capital the user typed by hand inside a
  * sentence keeps it (see [Corrector.correct]). In lower case and at a sentence start it is the slip as before.
+ * A downloaded names pack (LanguageManifest names.tsv) with " ^" lines needs a minimum app version: a
+ * build before #743 reads "Юля ^" as a sure name and capitalises every slip of "для".
  */
 class ProperNouns(
     entries: List<Entry>,

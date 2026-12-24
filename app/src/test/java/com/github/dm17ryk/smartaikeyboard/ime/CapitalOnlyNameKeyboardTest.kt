@@ -88,6 +88,18 @@ class CapitalOnlyNameKeyboardTest {
         assertEquals("и ЮЛЯ ", field.text.toString())
     }
 
+    @Test
+    fun `in an empty field, the name typed with Shift after a short word is not merged into it`() {
+        start()
+        assertTrue("auto caps capitalise the field's first word", shiftOn())
+        type("и")
+        space()
+        tapShift()
+        type("юля")
+        space()
+        assertEquals("И Юля ", field.text.toString())
+    }
+
     // ------------------------------------------------------------------ the keyboard and the field
 
     /** The Russian keyboard on a field holding [text], its caps asked for by [caps] (an InputType flag). */

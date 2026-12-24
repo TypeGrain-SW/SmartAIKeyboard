@@ -665,6 +665,12 @@ class Corrector(
     fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
 
     /**
+     * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand
+     * ([ProperNouns.isCapitalOnly], #743): never a word learned by use, nor part of a merge then.
+     */
+    fun isCapitalOnly(word: String): Boolean = properNouns.isCapitalOnly(word)
+
+    /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
      * every language that takes no part. Only the case of a word changes through it, and only while
      * [usePersonal] and [capitalizeNames] are on.

@@ -170,8 +170,8 @@ class PlacesTest {
                 outcome.startsWith("left out") -> {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
-                    // Kept only where the user's own Shift typed its capital (#743).
-                    assertTrue(form, names.isCapitalOnly(word))
+                    // Kept only where the user's own Shift typed its capital (#743), unless the table says not.
+                    assertEquals(form, NOT_CAPITAL_ONLY !in outcome, names.isCapitalOnly(word))
                 }
                 outcome == "listed by another rule" -> assertTrue(form, word in entries)
                 outcome == "word added" -> assertTrue(form, lexicon.contains(word) && word !in entries)
@@ -225,6 +225,9 @@ class PlacesTest {
             .associate { it[0].lowercase() to it.getOrElse(1) { "" } }
 
     private companion object {
+        /** What the table adds to a form left out but not marked " ^" (tools/make_proper_nouns.py, #743). */
+        const val NOT_CAPITAL_ONLY = "; not marked \" ^\": "
+
         /** Common places by group, each with a case form: #731's check, written by hand. */
         val COMMON = linkedMapOf(
             "Russia and its neighbours" to

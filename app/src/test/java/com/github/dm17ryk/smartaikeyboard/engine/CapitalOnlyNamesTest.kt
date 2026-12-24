@@ -37,7 +37,7 @@ class CapitalOnlyNamesTest {
 
     @Test
     fun `the names left out as slips are marked, no entry of the list and in no dictionary file`() {
-        assertEquals("the forms of 49 names the tables leave out", 137, marked.size)
+        assertEquals("the forms the tables leave out as slips, but those of the capital slips", 113, marked.size)
         val list = TestData.properNouns("ru")
         val dict = File(TestData.moduleDir, "src/main/assets/dict")
         val words = HashSet<String>()
@@ -77,6 +77,18 @@ class CapitalOnlyNamesTest {
             assertNull(form, ru.correct(form, "и", ownCapital = true).autoCorrection)
         }
         for (form in marked) assertNull(form, ru.correct(form, "и", ownCapital = true).autoCorrection)
+    }
+
+    /**
+     * The polite "Вы" is written with a capital inside a sentence too, so its Shift is the user's own and
+     * a later letter the slip: "с Васи" is "с Вами" (#743 review). The tool leaves such a name unmarked
+     * when slips of words written with a capital type it more than a tenth as often as it is meant.
+     */
+    @Test
+    fun `a slip of a word written with a capital inside a sentence is no name kept`() {
+        for (form in listOf("Васи", "Валей", "Аир", "Аира")) assertFalse(form, form in marked)
+        assertEquals("Вами", ru.correct("Васи", "с", ownCapital = true).autoCorrection)
+        assertEquals("Вашей", ru.correct("Валей", "по", ownCapital = true).autoCorrection)
     }
 
     @Test
@@ -133,20 +145,46 @@ class CapitalOnlyNamesTest {
         )
     }
 
+    /**
+     * In an empty field "и Юля" is typed in one session: the space before the name is no accident to
+     * merge ("июля") when Shift typed its capital (#743 review); nor after auto caps' "И". Typed in
+     * lower case, "и юля" is "июля" as before.
+     */
+    @Test
+    fun `typed in the session after a short word, the name is not merged into it`() {
+        assertEquals("и Юля тебя ", typeRussian(ru, "и Юля тебя ", field = "").text)
+        assertEquals("И Юля тебя ", typeRussian(ru, "И Юля тебя ", field = "", autoFirst = true).text)
+        assertEquals("июля ", typeRussian(ru, "и юля ", field = "").text)
+        assertEquals(typeRussian(before, "и юля ", field = "").text, typeRussian(ru, "и юля ", field = "").text)
+    }
+
+    /** "Юля ", Backspace twice and "я": the name picked up again keeps the user's capital (#743 review). */
+    @Test
+    fun `picked up again by Backspace, the name keeps its own capital`() {
+        assertEquals("и Юля ", typeRussian(ru, "Юля <<я ").text)
+        // A word whose capital was auto caps' stays as before.
+        assertEquals(typeRussian(before, "Юля <<я ", autoCapitals = true).text, typeRussian(ru, "Юля <<я ", autoCapitals = true).text)
+    }
+
     private class Typed(val text: String, val rechecks: List<Map<String, Any?>>)
 
     /**
-     * [text] typed into a session of [c] in a field that holds "и " (not typed in this session): its capitals with Shift, or put in by auto caps
-     * ([autoCapitals]); with [late], the corrector loads only once the text is typed (#285).
+     * [text] typed into a session of [c] in a field that holds [field] (not typed in this session), "<" a
+     * Backspace: its capitals with Shift, or put in by auto caps (all of them with [autoCapitals], the
+     * first letter's with [autoFirst]); with [late], the corrector loads only once the text is typed (#285).
      */
-    private fun typeRussian(c: Corrector, text: String, autoCapitals: Boolean = false, late: Boolean = false): Typed {
+    private fun typeRussian(
+        c: Corrector, text: String, autoCapitals: Boolean = false, late: Boolean = false, field: String = "и ", autoFirst: Boolean = false,
+    ): Typed {
         var current: Corrector? = if (late) null else c
-        val editor = Editor("и ")
+        val editor = Editor(field)
         val session = AutocorrectSession(editor) { current }
         val rechecks = ArrayList<Map<String, Any?>>()
         session.trace = { event, fields -> if (event == "recheck") rechecks += fields.toMap() }
-        for (ch in text) {
-            if (ch == ' ') session.onSpace() else session.onLetter(ch.toString(), autoCapital = autoCapitals && ch.isUpperCase())
+        for ((i, ch) in text.withIndex()) when (ch) {
+            ' ' -> session.onSpace()
+            '<' -> session.onBackspace { editor.deleteBefore(1) }
+            else -> session.onLetter(ch.toString(), autoCapital = ch.isUpperCase() && (autoCapitals || autoFirst && i == 0))
         }
         if (late) {
             current = c

@@ -1999,13 +1999,65 @@ CAPITAL_ONLY_MARK = '^'
 SLIP_LEFT_OUT = ('left out: a slip of ', 'left out: its nominative ')
 
 
-def slip_names(table):
+# A form left out is marked only when it is meant at least this many times as often as a slip of a word
+# written with a capital inside a sentence types it (#743 review): the polite "Вами" with a slip is "Васи",
+# and its capital is the user's own Shift too.
+CAPITAL_CLEAR = 10.0
+# The "meant" of a table row's slip column ("для 12.3 / 4.5").
+SLIP_MEANT = re.compile(r'/ ([\d.]+)$')
+# What the tables add to a form left out but not so marked (FirstNamesTest and PlacesTest read it).
+NOT_CAPITAL_ONLY = '; not marked " ^": '
+
+
+def capital_slips(form, common, near, letters, capital, lower):
+    """
+    How often a slip of a word of [common] written with a capital inside a sentence types [form]: its
+    slip_sources, each by that word's share of capitals inside the sentences ("вами" 11%, "кира" all).
+    """
+    return sum(n * capital[w] / (capital[w] + lower[w])
+               for w, n in slip_sources(form, common, near, letters).items() if capital[w])
+
+
+def slip_names(lang, table, counts, rank, capital, lower):
     """
     {lower case: written form} of the names and places the [table] rows (first names and places) leave
     out as slips of frequent words (#743): the list gives them the mark CAPITAL_ONLY_MARK, so a capital
     the user typed by hand inside a sentence keeps them. The words of places, in lower case, are no names.
+    Not those that slips of words written with a capital inside a sentence type too often (CAPITAL_CLEAR),
+    nor the other forms of a name or place whose nominative is so left unmarked ("Дили": "Дилям" neither).
+    The second value: {lower case: why} of the forms left unmarked so, for the tables (NOT_CAPITAL_ONLY).
     """
-    return {row[0].lower(): row[0] for row in table if row[6].startswith(SLIP_LEFT_OUT) and row[0][:1].isupper()}
+    near, letters = near_shares(lang), ''.join(KEY_ROWS.get(lang, ()))
+    common = {w: n for w, n in counts.items() if w in rank}
+    out, unmarked = {}, {}
+    rows = [row for row in table if row[6].startswith(SLIP_LEFT_OUT) and row[0][:1].isupper()]
+    for row in rows:
+        key = row[0].lower()
+        meant = SLIP_MEANT.search(row[4])
+        meant = float(meant.group(1)) if meant else 0.0
+        wrong = capital_slips(key, common, near, letters, capital, lower)
+        if wrong * CAPITAL_CLEAR > meant:
+            unmarked[key] = 'slips of words written with a capital inside a sentence %.2f, meant %.1f' % (wrong, meant)
+            continue
+        out[key] = row[0]
+    # All of a name or place or none, as in place_names (#752 review).
+    left = {row[7] for row in rows if row[0].lower() in unmarked and row[0].lower() == row[7].lower()}
+    for row in rows:
+        key = row[0].lower()
+        if row[7] in left and key in out:
+            del out[key]
+            unmarked[key] = 'its nominative "%s" is not' % row[7]
+    for row in rows:
+        if row[0].lower() in unmarked:
+            print('note: %s: "%s" not marked " %s": %s' % (lang, row[0], CAPITAL_ONLY_MARK, unmarked[row[0].lower()]),
+                  file=sys.stderr)
+    return out, unmarked
+
+
+def with_unmarked(table, unmarked):
+    """The [table] rows, the outcome of those left out but not marked " ^" ([unmarked]) saying why."""
+    return [row[:6] + (row[6] + NOT_CAPITAL_ONLY + unmarked[row[0].lower()],) + row[7:]
+            if row[6].startswith(SLIP_LEFT_OUT) and row[0].lower() in unmarked else row for row in table]
 
 
 def english_places(folder, rank, entries, capital, lower, spelling, pairs, misspelt=frozenset()):
@@ -2260,10 +2312,10 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         given_proof.update(place_proof)
         first_names = {k for k, why in given_proof.items() if k in rank or not why.startswith(plain)}
         proof.update(given_proof)
+        capital_only, unmarked = slip_names(lang, table + place_table, counted_words(dictionary), rank, capital, lower)
         if lang == 'ru':
-            write_first_names(lang, table)
-            write_places(lang, place_table)
-        capital_only = slip_names(table + place_table)
+            write_first_names(lang, with_unmarked(table, unmarked))
+            write_places(lang, with_unmarked(place_table, unmarked))
         print('%s: %d forms of first names and sure names (%d offered only), %d of them added to the dictionary'
               % (lang, len(given), sum(1 for _, m in given.values() if m), len(given_added)))
         print('%s: %d forms of places (%d offered only), %d of them added to the dictionary; %d words of places added'

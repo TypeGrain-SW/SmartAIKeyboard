@@ -616,7 +616,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             if (touches != null && touches.size == word.length) {
                 word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
-        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
+        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted) &&
+            // A name kept only for the user's own Shift ("Юля", #743) is no word typed in lower case: use
+            // teaches nothing, or "юля" would stay for "для" ever after. Added by hand, it counts as any word.
+            !c.isCapitalOnly(counted)
+        ) {
             c.addUserWord(counted, WordSource.TYPED)
             trace("learn_word", withFlag(w, listOf("word" to counted, "count" to model.wordCount(counted))))
         }
