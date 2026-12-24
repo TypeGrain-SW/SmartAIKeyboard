@@ -546,15 +546,47 @@ class PersonalData @VisibleForTesting internal constructor(
         @Volatile private var instanceApp: Context? = null
 
         /**
+         * The apps that ended ([appEnded]: tests only). Weak and without values: nothing here keeps an
+         * ended app, or an owner, from being collected.
+         */
+        private val ended: MutableSet<Context> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+        /** The one stopped owner every ended app gets ([appEnded]); made when first needed. Holds no app. */
+        private val stopped by lazy { neverRan() }
+
+        /**
          * The process's one owner. Throws in any process but the app's main one ([MainProcess]).
          * The owner belongs to the app it was made for. A process has one app, so it is made once; a
          * test gets a new app each time, and the owner of the app before (its words, its files) is let
          * go here instead of answering the next test with what the last one learned (#751).
+         * An app that ended ([appEnded]) never pushes out another app's owner (#780).
          */
         fun of(context: Context): PersonalData {
             val app = context.applicationContext ?: context
             instance?.takeIf { instanceApp === app }?.let { return it }
-            return synchronized(this) { instance?.takeIf { instanceApp === app } ?: make(context, app) }
+            return synchronized(this) {
+                instance?.takeIf { instanceApp === app } ?: if (app in ended) stopped else make(context, app)
+            }
+        }
+
+        /**
+         * [app] ended: Robolectric calls [android.app.Application.onTerminate] at the end of each test,
+         * Android never does on a device. A thread the test left (the corrector's loader, still
+         * building) may ask [of] with this app while the next test's page holds that test's owner: it
+         * gets the one stopped owner ([neverRan]), never a new one that would stop the present (#780).
+         * That owner refuses every task at once (RejectedExecutionException), saves nothing and opens
+         * no store: nothing is written, and nobody waits. While the app's own owner is still the
+         * process's one, [of] answers with it, as before.
+         */
+        fun appEnded(app: Context) {
+            synchronized(this) { ended.add(app) }
+        }
+
+        /** An owner whose thread is shut down before it ever starts: its store is never opened, and it holds no app. */
+        private fun neverRan(): PersonalData {
+            val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "personal-data") }.apply { shutdown() }
+            val store = PersonalStore(File(PersonalStore.NAME), File(PersonalStore.ASIDE_DIR))
+            return PersonalData(store, { lang, what -> File("$lang.$what") }, { emptyList() }, executor).also { it.saver.stop() }
         }
 
         /** A new owner for [app], the one of another app let go first. Under the companion's lock. */
