@@ -249,6 +249,29 @@ class Corrector(
          */
         val doubleSlipMinLength: Int = 9,
         /**
+         * How much dearer than a form the dictionary lacks ([missingForms], #284) a dictionary word
+         * may read the typed keys, and still keep that form from being put in (#762): the form stays
+         * first on the strip, one tap away. "ккраигски" gives the form "украинскии" (cost 3.00), no
+         * word at all, against the real "украинский" (3.40); a form made up from another word's
+         * ending is often one nobody can guess, and a dictionary word nearly as close is the safer
+         * fix. Where no such word reads the keys, the form goes in as before: "подкибыват" still
+         * becomes "подкидыват" (1.47) against "подкидывать" (2.87), a gap of 1.40, over the band; the
+         * forms in -ват are stopped at their source (#773), not here. A negative infinity turns the
+         * rule off. Only the forms [missingForms] makes; a word the dictionary has is never held back.
+         * A word that is only the form's other spelling (ё for е: "шелковое" beside "шёлковое") is no
+         * near word ([spellingKey]). Never held back: a form the user taught as a fix, and any form in
+         * a language with attached prefixes (Hebrew). The held form leads the strip.
+         *
+         * Measured where the pick without the rule is a word in no dictionary (CorrectorEvalTest
+         * sentences and held-out rare words, typed with touch scatter 0.28/0.35/0.42; right = the meant
+         * word), on seeds 11+12 and 13+14, none used to choose the value (right:wrong, without the
+         * rule, then with it): ru 893:121 and 837:110, then 762:51 and 704:44; en 269:41 and 250:47,
+         * then 179:24 and 171:20. In ru sentence words alone 98:36 and 91:21, then 82:10 and 77:5.
+         * The words with ё alone (ru): 57:12 and 48:8, then 45:11 and 39:4. 1.0 and 1.5 were measured
+         * before ё was exempt: 1.0 held back too little, 1.5 lost 37% to 49% of the right forms.
+         */
+        val formNearWordBand: Double = 1.25,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -329,6 +352,17 @@ class Corrector(
         val hyphenMissCost: Double = 0.5,
         /** Cost of a space typed in place of a hyphen ("кто то" -> "кто-то"). */
         val hyphenSpaceCost: Double = 0.3,
+        /**
+         * Cost of a letter left out of an ending the language lists for it ([Misspellings.endingFixOf]:
+         * Russian "нарежте" for "нарежьте", #773): none, as the form is what
+         * was meant, not a press that never registered (1.4, where "нарежет", two letters swapped, tied
+         * with it). The words with such an ending are dictionary words ("почте") or listed as no slip,
+         * so the form with "ь" leads unless a word a slip away is far more common ("слыште": "слышите").
+         * Of 684 typed imperatives (and contexts) 0 puts the form in for 568 and first on the strip for
+         * 588, against 542 and 548 at 0.3 and 90 and 144 at 1.4. Only for endings that are put in
+         * ([Misspellings.Ending.putIn]): Russian "-ват" is not.
+         */
+        val softSignCost: Double = 0.0,
         /**
          * How much more often (log) the dictionary must have a hyphenated word than the same letters
          * typed as a dictionary word of their own before the hyphenated word replaces it: 30 times.
@@ -556,6 +590,8 @@ class Corrector(
          * The best reading is one that is only offered: the right form of a hyphen written for a
          * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
          * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
+         * A form no dictionary has ([missingForms]) with a dictionary word nearly as close is only
+         * offered too (#762, [Config.formNearWordBand]).
          */
         OFFERED("offered"),
     }
@@ -811,6 +847,24 @@ class Corrector(
     private fun keepsMisspelling(word: String): Boolean =
         word in keptWords || word in userWords && !((word in typedOften || word in learnedEarlier) && mayForget(word))
 
+    /**
+     * [lower] with the ending it lost a letter from put right ("нарежте": "нарежьте", "подкидыват":
+     * "подкидывать", #773, #762), or null: the language's endings ([Misspellings.endingFixOf]) give no such
+     * form, or the form is no dictionary word.
+     */
+    private fun endingForm(lower: String): Misspellings.EndingFix? =
+        misspellings.endingFixOf(lower)?.takeIf { lexicon.contains(it.form) }
+
+    /**
+     * Whether [form], a form missingForms would make up for the [typed] word, has an ending the language
+     * writes with one more letter, and that form is a dictionary word ([endingForm]). The typed word itself
+     * is such a form only where its ending is put in ([Misspellings.Ending.putIn]): "убиват" may be "убивает".
+     * The typed word counts in any of its spellings ([spellingKey]): "завоёвыват" for a typed "завоевыват"
+     * stays as without the endings.
+     */
+    private fun lacksEndingLetter(form: String, typed: String): Boolean =
+        endingForm(form)?.let { it.putIn || spellingKey(form) != spellingKey(typed) } == true
+
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
         val w = word.lowercase()
@@ -872,6 +926,12 @@ class Corrector(
     fun stretchedBase(word: String): String? =
         if (abbreviations.isAbbreviation(word)) null
         else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+
+    /**
+     * Whether [text] spells one of the language's known abbreviations, whatever its case or marks
+     * ("сш.а" is "США"), an ordinary word that may be one included ([Abbreviations.lookup]).
+     */
+    fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
@@ -1036,6 +1096,8 @@ class Corrector(
         // A form the dictionary lacks of a word it has, with the ending that was typed (#284): the
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
+        // The corrections that are such forms, no dictionary word: not put in beside a near word (#762).
+        val generatedForms = HashSet<String>()
         // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
         val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
@@ -1045,7 +1107,16 @@ class Corrector(
             for (s in prefixedWords(lower, typing, touches)) offer(s.copy(score = s.score + unseenContext + personalBonus(s.text)))
             for (form in missingForms(lower, typing, best.values.toList())) {
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
-                else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                else {
+                    generatedForms += form.text
+                    offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                }
+            }
+            // An ending without its soft sign that is put in ("нарежте", #773): the form with "ь" at [Config.softSignCost].
+            // A fix the user taught for the word ("нарежет", mended so twice) wins over it: the form then gets no such cost.
+            misspellings.endingFixOf(lower)?.takeIf { fix -> fix.putIn && trusted.none { it != fix.form } }?.let { fix ->
+                val id = lexicon.rank(fix.form) ?: return@let
+                offer(Suggestion(fix.form, lp(id) - config.alpha * config.softSignCost + personalBonus(fix.form), config.softSignCost, Kind.CORRECTION))
             }
             // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
             // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
@@ -1137,6 +1208,8 @@ class Corrector(
             lexicon.contains(lower) && properNouns.isName(lower)
         // A reading one edit away that kept a dictionary word from a correction two edits away ([nearerReading], #571).
         var nearer: Suggestion? = null
+        // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
+        var heldForm: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1182,7 +1255,16 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                bySpelling?.let { Pick(it.text) } ?: byKeys
+                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A form no dictionary has is put in only where no dictionary word reads the keys
+                // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
+                // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
+                if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
+                    wordPrefixes.isEmpty() && hasNearWord(verdict.text, ranked)
+                ) {
+                    heldForm = ranked.firstOrNull { it.text == verdict.text }
+                    Pick(null, Kept.OFFERED)
+                } else verdict
             }
             // A learned swap alone is never context for changing a real word.
             context != null && lower !in keptWords -> {
@@ -1256,6 +1338,7 @@ class Corrector(
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
+            heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
             nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
@@ -3164,6 +3247,19 @@ class Corrector(
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
 
     /**
+     * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
+     * dearer than the generated form [form] (#762): such a form is not put in.
+     */
+    private fun hasNearWord(form: String, ranked: List<Suggestion>): Boolean {
+        val formCost = ranked.firstOrNull { it.text == form }?.cost ?: return false
+        val formKey = spellingKey(form)
+        return ranked.any {
+            it.text != form && it.kind != Kind.SPLIT && lexicon.contains(it.text) &&
+                spellingKey(it.text) != formKey && it.cost <= formCost + config.formNearWordBand
+        }
+    }
+
+    /**
      * Forms the dictionary lacks of the best dictionary words among [found], with the ending of
      * [typed] (#284): each word's last letters (up to [MAX_ENDING]) swapped for the typed word's
      * last letters, when that matches what was typed better and the dictionary's words change their
@@ -3186,9 +3282,10 @@ class Corrector(
                     val to = typed.substring(typed.length - keep)
                     if (to == from) continue
                     val form = inflections.join(stem, to)
-                    // A known misspelling ("прийди") is left out of the dictionary, not missing from it.
+                    // A known misspelling ("прийди") is left out of the dictionary, not missing from it; and so is
+                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762).
                     if (form == word || lexicon.contains(form) || form in userWords || misspellings.fixOf(form) != null ||
-                        !isPlausibleSpelling(form)) continue
+                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form)) continue
                     val cost = weightedCost(form, typing)
                     if (cost >= sourceCost) continue
                     val reliability = inflections.reliability(stem.last(), from, to)

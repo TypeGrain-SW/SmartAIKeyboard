@@ -491,7 +491,7 @@ class AutocorrectSessionTest {
     fun `a word restored by undo stays on the next space and is learned then`() {
         ru.personal = PersonalModel("ru").also { it.learnWord(null, "клавиаткрв") } // kept in an earlier message (#89)
         val undone = ArrayList<Pair<String, String?>>()
-        session.onUndone = { restored, learned -> undone += restored to learned }
+        session.onUndone = { restored, learned, _ -> undone += restored to learned }
         type("клавиаткрв ")
         backspace()
         assertFalse(ru.isKnown("клавиаткрв"))
@@ -505,7 +505,7 @@ class AutocorrectSessionTest {
     @Test
     fun `a word restored by undo and edited at once is corrected and its typo is not learned`() {
         val undone = ArrayList<String>()
-        session.onUndone = { restored, _ -> undone += restored }
+        session.onUndone = { restored, _, _ -> undone += restored }
         val got = ArrayList<CommittedWord>()
         session.onCommitted = { got += it }
         type("клавиаткрв ")

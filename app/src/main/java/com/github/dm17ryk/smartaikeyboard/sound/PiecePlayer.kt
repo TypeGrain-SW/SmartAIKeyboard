@@ -9,9 +9,14 @@ import kotlin.math.roundToInt
 object PiecePlayer {
     private var track: AudioTrack? = null
 
+    /** What was to be played last; for tests. */
+    internal var last: FloatArray? = null
+        private set
+
     /** Plays [samples] at [rate], stopping the sound played before. Call on the main thread. */
     fun play(samples: FloatArray, rate: Int) {
         stop()
+        last = samples
         if (samples.isEmpty()) return
         val pcm = ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt().toShort() }
         val t = try {

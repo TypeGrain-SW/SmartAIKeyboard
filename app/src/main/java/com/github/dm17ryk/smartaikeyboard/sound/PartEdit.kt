@@ -122,14 +122,23 @@ class EditHistory<T>(first: T) {
         now = next
     }
 
-    /** The drag ended: one step, if it changed anything. */
+    /** The drag ended: one step, if it changed anything; else all is as it was before it. */
     fun done() {
         val from = base ?: return
         base = null
-        if (from == now) return
+        if (from == now) {
+            now = from
+            return
+        }
         before.addLast(from)
         if (before.size > MAX_STEPS) before.removeFirst()
         after.clear()
+    }
+
+    /** [next] in place of what is now: not a step (a look elsewhere, not a change). */
+    fun replace(next: T) {
+        done()
+        now = next
     }
 
     fun undo() {
