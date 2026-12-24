@@ -562,21 +562,18 @@ internal class KeyLegend(
     private var freeHint = 1f
 
     /**
-     * Draws a label freed of its face ([chooseFree]) at the page's share of its size, [rest] with Shift off and [shift]
-     * with it on, as wide as it stays on its face there (#768): the widest step from its full width down to
-     * [minScaleX] whose fit on the face holds it at the page's size; when none does, the one that keeps most of it on
-     * the face. A wide letter that reaches past a circle's edge (Щ) is drawn narrower, off the edge's light, as on a
-     * face that holds it. One the face does not hold even then is drawn smaller than the page, by as much as the face
-     * needs but never under [MIN_OWN_SHARE] of it ([ownShare]): a whole page smaller would be seen, one letter is not.
+     * Draws a label freed of its face ([chooseFree]) at [share] of its size as wide as it stays on its face there
+     * (#768): the widest step from its full width down to [minScaleX] whose fit on the face holds it at [share], with
+     * Shift off and on; when none does, the one that keeps most of it on the face. A wide letter that reaches past a
+     * circle's edge (Щ) is drawn narrower, off the edge's light, as on a face that holds it.
      */
-    fun squeezeOnFace(rest: Float, shift: Float) {
+    fun squeezeOnFace(share: Float) {
         val steps = if (minScaleX >= 1f) 0 else scaleSteps()
-        // How much of the page's size, with Shift off and on, the face holds the label at.
-        fun onFace(step: Int): Float? = placeAt(step, steps)?.fit?.let { minOf(it.boxShare / rest, it.shiftedBoxShare / shift) }
+        fun onFace(step: Int): Float? = placeAt(step, steps)?.fit?.let { minOf(it.boxShare, it.shiftedBoxShare) }
         var best = 0
         var bestShare = onFace(0) ?: return
         var step = 0
-        while (bestShare < 1f - SCALE_X_SLACK && step < steps) {
+        while (bestShare < share - SCALE_X_SLACK && step < steps) {
             step++
             val at = onFace(step) ?: continue
             if (at > bestShare + SCALE_X_SLACK) {
@@ -587,9 +584,26 @@ internal class KeyLegend(
         val place = placeAt(best, steps) ?: return
         fit = freed(place.free, freeHint)
         scaleX = widthAt(best, steps)
-        // Still off its face (a circle's Щ, whose halo reached the ring): that letter alone is drawn a little smaller.
-        restOwn = (place.fit.boxShare / rest).coerceIn(MIN_OWN_SHARE, 1f)
-        shiftOwn = (place.fit.shiftedBoxShare / shift).coerceIn(MIN_OWN_SHARE, 1f)
+        faceFit = place.fit
+    }
+
+    /** The label's fit on its face as [squeezeOnFace] drew it, for [onFace]; null before. */
+    private var faceFit: KeyFit? = null
+
+    /** How much of the page's [share] of its size, Shift [shifted] or not, its face holds the label at, at most all. */
+    fun onFace(share: Float, shifted: Boolean): Float =
+        faceFit?.let { (if (shifted) it.shiftedBoxShare else it.boxShare) / share }?.coerceAtMost(1f) ?: 1f
+
+    /**
+     * Draws the label smaller than its page ([ownShare]) by as much as its face holds it ([onFace]) under the page's
+     * typical letter, [restTypical] and [shiftTypical] with Shift off and on, the page's labels at [rest] and [shift]
+     * of their size, never under [MIN_OWN_SHARE] of it (#768). Only a letter its face cannot hold as it holds the rest
+     * gets smaller (a circle's Щ, whose halo reached the glowing ring): a page whose faces all hold their letters
+     * smaller keeps its size, as one letter a little smaller is not seen and a whole page smaller is.
+     */
+    fun keepOwn(rest: Float, shift: Float, restTypical: Float, shiftTypical: Float) {
+        restOwn = (onFace(rest, shifted = false) / restTypical).coerceIn(MIN_OWN_SHARE, 1f)
+        shiftOwn = (onFace(shift, shifted = true) / shiftTypical).coerceIn(MIN_OWN_SHARE, 1f)
     }
 
     /** The label's place at the [step]th of [steps] widths ([widthAt]), in the place it was put in, measured once. */
@@ -644,11 +658,12 @@ internal class KeyLegend(
         scaleX = if (narrowest) minScaleX else 1f
         restOwn = 1f
         shiftOwn = 1f
+        faceFit = null
     }
 
     /**
      * The share of the page's size this label is drawn at, Shift [shifted] or not (#768): 1, or less for a freed letter
-     * its face does not hold at the page's size even drawn narrowest ([squeezeOnFace]), down to [MIN_OWN_SHARE].
+     * its face does not hold as it holds the page's others, even drawn narrowest ([keepOwn]).
      */
     fun ownShare(shifted: Boolean): Float = if (shifted) shiftOwn else restOwn
 

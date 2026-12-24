@@ -2056,8 +2056,8 @@ class DynamicKeyboardView(
      * highest of their places where their hints leave them that (the face's middle first). They may then reach over
      * a face's edge as a normal key's letters do: a hexagon or a dial is no reason to show them smaller. A
      * typewriter's round face still holds them ([KeyLegend.Place.free]). A wide letter is drawn narrower as far as that
-     * keeps it on its face, and one still off it a little smaller ([KeyLegend.squeezeOnFace]): a Щ ran onto a circle's
-     * glowing edge.
+     * keeps it on its face ([KeyLegend.squeezeOnFace]), and one its face still holds under the others a little smaller
+     * ([KeyLegend.keepOwn]): a Щ ran onto a circle's glowing edge.
      */
     private fun keepLargeFloor() {
         largeFloorShare = null
@@ -2080,12 +2080,18 @@ class DynamicKeyboardView(
             }
             if (share > bestShare + PLACE_SLACK) { best = i; bestShare = share }
         }
-        // A wide letter the face does not hold at the page's size is drawn narrower, as far as that keeps it on the
-        // face, and only then a little smaller ([KeyLegend.squeezeOnFace]).
-        large.forEach { it.chooseFree(best, hint) }
+        // A wide letter the face does not hold at that size is drawn narrower, as far as that keeps it on the face, and
+        // only then a little smaller ([KeyLegend.keepOwn]).
+        large.forEach { it.chooseFree(best, hint); it.squeezeOnFace(floor) }
+        // Only a letter its face holds under the page's typical one is drawn smaller, never the whole page: typical is
+        // what three in four of its letters are held at, so at most a quarter of them get smaller.
         val rest = labelShare(shifted = false)
         val shift = if (cased) labelShare(shifted = true) else rest
-        large.forEach { it.squeezeOnFace(rest, shift) }
+        fun typical(share: Float, shifted: Boolean) =
+            large.map { it.onFace(share, shifted) }.sorted()[large.size / 4].coerceAtLeast(Float.MIN_VALUE)
+        val restTypical = typical(rest, shifted = false)
+        val shiftTypical = typical(shift, shifted = true)
+        large.forEach { it.keepOwn(rest, shift, restTypical, shiftTypical) }
     }
 
     /**
