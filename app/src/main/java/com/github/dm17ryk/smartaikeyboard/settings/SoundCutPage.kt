@@ -304,6 +304,11 @@ private class SoundCutScreen(
         val at = cuts.edges?.start
         val next = was.finer(only)
         change(next.draft, if (next.draft === was) cuts.picked else at?.let(next.draft::indexAt) ?: 0)
+        // A free place was picked: it still is.
+        if (cuts.picked < 0 && at != null) {
+            cuts.pickFree(at)
+            update()
+        }
         finerSaid = when {
             next.full -> ctx.getString(R.string.cut_finer_full, RecordingCleanup.MAX_PIECES)
             next.draft === was -> ctx.getString(R.string.cut_finer_none)

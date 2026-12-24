@@ -589,6 +589,18 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `cut all finer with a free place picked keeps it picked`() = open(x = quick()) { activity ->
+        tapAt(activity, draft.cuts[5].end + rate / 4)
+        val at = checkNotNull(cuts.range)
+        tap(activity, R.string.cut_finer_all)
+        assertEquals(7, draft.pieces.size)
+        assertEquals(-1, cuts.picked)
+        assertTrue("${cuts.range}", cuts.range?.let { it.start <= at.start && it.end > at.start } == true)
+        assertTrue(shown(activity, R.string.cut_add)!!.isEnabled)
+        assertFalse(says(activity, activity.getString(R.string.cut_full)))
+    }
+
+    @Test
     fun `a click left out is said, seen, heard and taken back, by touch and by its own line`() = open(x = quick(click = true)) { activity ->
         assertEquals(6, draft.pieces.size)
         assertTrue(says(activity, activity.resources.getQuantityString(R.plurals.cut_left_count, 1, 1)))
