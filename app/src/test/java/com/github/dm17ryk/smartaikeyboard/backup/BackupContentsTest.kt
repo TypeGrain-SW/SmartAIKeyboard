@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import java.io.File
 import java.io.IOException
@@ -111,6 +112,45 @@ class BackupContentsTest {
 
         assertEquals(before, NeverSuggest(ctx).blocked())
         assertEquals(setOf("literally", "типа", "כאילו"), NeverSuggest(ctx).words().toSet())
+    }
+
+    @Test
+    fun `the capitals go through the app's own store into a backup and come back as they were (#679)`() {
+        val data = PersonalData.of(ctx)
+        val t = System.currentTimeMillis() // a row idle for long is dropped when its language loads
+        val ru = data.getBlocking("ru").capitals
+        ru.restore("зорбекс", LearnedCapitals.Row(mapOf("Зорбекс" to 3, "ЗОРБЕКС" to 1), 4, 2, t - 500L, 1, t - 100L))
+        ru.restore("марк", LearnedCapitals.Row(mapOf("Марк" to 5), 5, 0, 0L, 0, t - 200L))
+        data.getBlocking("en").capitals.restore("zorbex", LearnedCapitals.Row(mapOf("Zorbex" to 2), 2, 0, 0L, 0, t - 300L))
+        val before = mapOf("ru" to ru.snapshot(), "en" to data.getBlocking("en").capitals.snapshot())
+
+        val store = AppBackupStore(ctx)
+        val texts = store.wordTexts()
+        val plan = BackupContents.plan(BackupData(1, "x", 1L, emptyMap(), texts.words, texts.learned))
+        assertTrue(plan.learned.getValue("ru").lines().any { it.startsWith("k\tзорбекс\t") })
+
+        ru.forget("зорбекс")
+        ru.noteCapital("лишнее", "Лишнее")
+        data.editCapitals("ru", { true }) { }
+        store.replaceWordTexts(WordTexts(plan.words, plan.learned))
+
+        assertEquals(before, mapOf("ru" to data.getBlocking("ru").capitals.snapshot(), "en" to data.getBlocking("en").capitals.snapshot()))
+    }
+
+    @Test
+    fun `an older app's model reader, as it was, takes a model text with capitals lines and ignores them (#679)`() {
+        // The tags the model's text had before the capitals: the reader of that time knew these and skipped any other.
+        val oldTags = setOf('b', 'w', 'p', 'f', 'r', 'c', 's', 't', 'T')
+        val model = com.github.dm17ryk.smartaikeyboard.engine.PersonalModel("ru").apply { learnWord(null, "кот") }
+        val text = StringBuilder().also(model::save).also {
+            LearnedCapitals().apply { noteCapital("марк", "Марк") }.save(it)
+        }.toString()
+        val lines = text.lines().filter { it.isNotEmpty() && !it.startsWith("personal-model") }
+        val unknown = lines.filter { it[0] !in oldTags }
+        assertEquals(listOf("k"), unknown.map { it.substringBefore('\t') }.distinct())
+        // The old reader's rule: a line it does not know is skipped, so the text it reads is the model's own.
+        val understood = lines.filter { it[0] in oldTags }
+        assertEquals(StringBuilder().also(model::save).lines().filter { it.isNotEmpty() && !it.startsWith("personal-model") }, understood)
     }
 
     @Test
@@ -270,12 +310,12 @@ class BackupContentsTest {
         changePhone()
         val before = includedState() to excludedState()
         var refused = false
-        val refusing = AppBackupStore(ctx) { words, models ->
+        val refusing = AppBackupStore(ctx) { words, models, capitals ->
             if (!refused) {
                 refused = true
                 false
             } else {
-                PersonalData.of(ctx).importAll(words, models)
+                PersonalData.of(ctx).importAll(words, models, capitals)
             }
         }
         try {
@@ -358,14 +398,18 @@ class BackupContentsTest {
         } catch (e: BackupException) {
             assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
         }
+        // The rollback took the store's words in again, and an import deletes the copy: the next load
+        // queues the file again behind it. No room for the copy before that load, so it stays (#786).
+        noRoom()
         assertTrue("the file stays after the rollback", stuck.exists())
         val rolledBack = PersonalData.of(ctx).getBlocking("en").words
         assertTrue("mine" in rolledBack)
         assertFalse("backed" in rolledBack)
+        PersonalData.of(ctx).await() // what that load queued behind it has run: nothing races the restore
+        assertTrue("still no room for the copy: the file stays", stuck.exists())
 
         // The restore goes through, still without room for the copy: the backup's words in, the file it
         // replaced gone.
-        noRoom()
         AppBackupStore.restore(ctx, plan)
         assertFalse(stuck.exists())
         val restored = PersonalData.of(ctx).getBlocking("en").words

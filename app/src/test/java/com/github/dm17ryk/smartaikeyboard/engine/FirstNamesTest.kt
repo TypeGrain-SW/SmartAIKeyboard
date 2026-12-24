@@ -151,6 +151,8 @@ class FirstNamesTest {
                 outcome.startsWith("left out") -> {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
+                    // Kept only where the user's own Shift typed its capital (#743), unless the table says not.
+                    assertEquals(form, NOT_CAPITAL_ONLY !in outcome, names.isCapitalOnly(word))
                 }
                 outcome.startsWith("listed by another rule") -> assertTrue(form, word in entries)
                 outcome.startsWith("not taken") -> Unit  // not a first name of the tool; another rule may list it ("Петр")
@@ -262,6 +264,9 @@ class FirstNamesTest {
     }
 
     private companion object {
+        /** What the table adds to a form left out but not marked " ^" (tools/make_proper_nouns.py, #743). */
+        const val NOT_CAPITAL_ONLY = "; not marked \" ^\": "
+
         /**
          * The names the first-names step leaves to another rule without declining them ("listed by another
          * rule, not declined here"): a form of another name ("Александре", "Иване"), a place ("София") or a

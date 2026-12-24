@@ -1,0 +1,260 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.os.Looper
+import android.text.InputType
+import android.text.Selection
+import android.view.KeyEvent
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.widget.EditText
+import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/**
+ * The correction that comes back after a stray letter behind its period (#774), typed through the
+ * keyboard with the editor's selection reports on time and up to four keys late (#763). The text must
+ * be right at every delay: the correction back, or the word as typed, never anything mixed.
+ */
+@RunWith(RobolectricTestRunner::class)
+class AddressDroppedServiceTest {
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+    private var reportedStart = 0
+    private var reportedEnd = 0
+
+    /** What one report of the editor says: the selection and the composing text (-1: none). */
+    private data class Report(val start: Int, val end: Int, val composingStart: Int, val composingEnd: Int)
+
+    /** Reports the editor has yet to hand over, oldest first. */
+    private val due = ArrayDeque<Report>()
+    private var last = Report(0, 0, -1, -1)
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("ru")
+        service = keyboard.service
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
+        serviceField("mStartedInputConnection", DeleteKeys(field.onCreateInputConnection(EditorInfo())!!))
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        val correctors = field("correctors") as CorrectorRepository
+        idleUntil("the Russian dictionary") { correctors.get("ru") != null }
+        idle()
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    @Test
+    fun `the stray letter deleted again leaves the text right at every delay`() {
+        val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю", lag); key(null); settle() } }
+        println("deleted: $got")
+        assertEquals("on time the correction comes back", "зачем.", got[0])
+        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.", "щачем."))
+    }
+
+    @Test
+    fun `one stray letter ended by Space leaves the text right at every delay`() {
+        val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю ", lag); settle() } }
+        println("single: $got")
+        assertEquals("on time the correction comes back", "зачем.ю ", got[0])
+        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.ю ", "щачем.ю "))
+    }
+
+    @Test
+    fun `typing goes on right after the correction came back at every delay`() {
+        val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю где ", lag); settle() } }
+        println("then a word: $got")
+        assertEquals("зачем.ю где ", got[0])
+        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.ю где ", "щачем.ю где "))
+        val deleted = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю", lag); key(null); typeLate(" где ", lag); settle() } }
+        println("deleted, then a word: $deleted")
+        assertEquals("зачем. где ", deleted[0])
+        for ((lag, text) in deleted) assertTrue("$lag keys late: $text", text in setOf("зачем. где ", "щачем. где "))
+    }
+
+    @Test
+    fun `the word typed again after the toolbar's Undo stays as typed at every delay`() {
+        val learner = field("learner") as FinalEditLearner
+        val got = (0..MAX_LAG).associateWith { lag ->
+            unlearned()
+            afresh {
+                typeLate("щачем.ю ", lag)
+                if (field.text.toString() == "зачем.ю ") {
+                    toolbar("undoTap", lag)
+                    assertEquals("$lag keys late", "щачем.ю ", field.text.toString())
+                    typeLate("щачем ", lag)
+                    settle()
+                    assertTrue("$lag keys late: the undo counts as a rejection", learner.rejectedHere("щачем", "зачем"))
+                }
+            }
+        }
+        println("undone, then the word again: $got")
+        for ((lag, text) in got) assertEquals("$lag keys late", "щачем.ю щачем ", text)
+    }
+
+    @Test
+    fun `the toolbar's Undo, then Redo, teaches nothing at every delay`() {
+        val learner = field("learner") as FinalEditLearner
+        val logged = learner.trace
+        val taught = ArrayList<String>()
+        learner.trace = { event, fields -> if (event in TAUGHT) taught += "$event $fields"; logged(event, fields) }
+        val got = (0..MAX_LAG).associateWith { lag ->
+            unlearned()
+            afresh {
+                typeLate("щачем.ю ", lag)
+                if (field.text.toString() == "зачем.ю ") {
+                    toolbar("undoTap", lag)
+                    toolbar("redoTap", lag)
+                    assertEquals("$lag keys late", "зачем.ю ", field.text.toString())
+                    typeLate("где ", lag)
+                    settle()
+                    assertFalse("$lag keys late: the correction may be made again", learner.rejectedHere("щачем", "зачем"))
+                    learner.finish(field.text.toString())
+                    assertEquals("$lag keys late: nothing taught", emptyList<String>(), taught)
+                }
+            }
+        }
+        println("undone, then redone: $got")
+        for ((lag, text) in got) assertEquals("$lag keys late", "зачем.ю где ", text)
+    }
+
+    /** As in a new field, with nothing learned yet: what one run teaches does not change the next. */
+    private fun unlearned() {
+        (field("learner") as FinalEditLearner).newField()
+        (field("correctors") as CorrectorRepository).get("ru")!!.personal = PersonalModel("ru")
+    }
+
+    /** The toolbar's [button] ("undoTap" or "redoTap"); its reports reach the keyboard [lag] keys late, as the keys'. */
+    private fun toolbar(button: String, lag: Int) {
+        call(button)
+        idle()
+        note()
+        while (due.size > lag) report(due.removeFirst())
+    }
+
+    /** Runs [typing] in an empty field, every report in before it; returns the field's text after it. */
+    private fun afresh(typing: () -> Unit): String {
+        field.setText("")
+        note()
+        settle()
+        typing()
+        return field.text.toString()
+    }
+
+    /** Every report in, a pause, and the reports of what the pause did. */
+    private fun settle() {
+        reportAll()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
+        reportAll()
+    }
+
+    /** Types [typed]; each key's reports reach the keyboard once [lag] more keys have been handled. */
+    private fun typeLate(typed: String, lag: Int) {
+        for (c in typed) {
+            key(c)
+            while (due.size > lag) report(due.removeFirst())
+        }
+    }
+
+    /** One key: a character, Space, or with null Backspace. Its reports join [due]. */
+    private fun key(c: Char?) {
+        val event = when (c) {
+            null -> DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
+            ' ' -> DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
+            else -> DynamicKeyboardView.KeyEvent(text = c.toString())
+        }
+        call("timedKey", event)
+        idle()
+        note()
+    }
+
+    /** Every report still due, in order. */
+    private fun reportAll() {
+        while (due.isNotEmpty()) report(due.removeFirst())
+    }
+
+    /** The editor hands [r] to the keyboard; what the keyboard does about it is reported in turn. */
+    private fun report(r: Report) {
+        service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
+        reportedStart = r.start
+        reportedEnd = r.end
+        idle()
+        note()
+    }
+
+    /** A change of the selection or the composing text since the last one noted is reported, after those due. */
+    private fun note() {
+        val text = field.text
+        val now = Report(
+            Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        if (now == last) return
+        due.addLast(now)
+        last = now
+    }
+
+    /** The field's connection, with Delete key events done as the editor does them: the harness has no window to send them through. */
+    private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+            val text = field.text
+            val a = Selection.getSelectionStart(text)
+            val b = Selection.getSelectionEnd(text)
+            if (a != b) text.delete(minOf(a, b), maxOf(a, b)) else if (a > 0) text.delete(a - 1, a)
+            return true
+        }
+    }
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any) {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        method.invoke(service, *args)
+    }
+
+    private companion object {
+        /** The most keys late a report comes here. */
+        const val MAX_LAG = 4
+
+        /** What the learner teaches from a fix, a revert or an undo kept. */
+        val TAUGHT = setOf("learn_fix", "learn_revert", "learn_undo")
+    }
+}

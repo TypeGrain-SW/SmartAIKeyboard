@@ -138,7 +138,7 @@ class LearningJunkTest {
     private val editor = Editor()
     private val session = AutocorrectSession(editor) { ru }.also { s ->
         s.onCommitted = { learner.onCommitted(it) }
-        s.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
+        s.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         s.rejectedHere = learner::rejectedHere
     }
 

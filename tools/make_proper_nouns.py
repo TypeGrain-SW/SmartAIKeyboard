@@ -167,12 +167,27 @@ and SNAPSHOT.txt); it is read as data only.
     GIVEN_SURE overrules the readings, with its reason ("лене": "лён" is hardly written). A form the
     dictionary lacks is left out when a slip of a frequent word types it at least SLIP_CLEAR (twice) as
     often as people mean it (slip_sources, see SLIP_KINDS: "юля" of "для"): known, it would keep the
-    keyboard from fixing that slip. Every form is written to OUT_DIR/first_names_ru.txt with its numbers
+    keyboard from fixing that slip. It is still listed, with the mark " ^" (slip_names, #743): no word of
+    the dictionary, a name only where the user typed its capital by hand inside a sentence; the places
+    left out so, with all their forms, are marked the same. Every form is written to OUT_DIR/first_names_ru.txt with its numbers
     and what became of it, and the names that are ordinary words too, and the forms that are words of
     the dictionary, have their proof in OUT_DIR/proofs_ru.txt.
     A form another rule listed keeps its entry. The hand list SURE_NAMES lists places and well-known
     people's surnames that are names in every case form ("Урал", "Лукашенко"), checked against slips as
     the first names are. #731 takes the other places.
+  - Israel's towns in English (places.tsv, #748): each word of the English label of a town of Israel of
+    ISRAEL_SURE_POP people or more, or of SETTLEMENT_MIN_LINKS sitelinks or more, and the other spellings of
+    EN_HAND_PLACES ("Herzlia", "Akko"); each word gets its capital ("Ramat", "Gan"). Not a district or a
+    council (EN_NOT_A_PLACE), a particle in lower case ("al"), nor a word of fewer than EN_MIN_LENGTH
+    letters; an apostrophe is dropped, as the dictionary has none ("Ra'anana": "Raanana"). A word another
+    rule lists keeps its entry. A word of the dictionary that is an ordinary word too (en_US has it in
+    lower case, Tatoeba writes it so more than LEXICON_LOWER_SHARE of the times, or OFFER_ONLY) is left
+    alone when it is one of the COMMON_RANK most frequent ("Bat", "Beer"), else only offered; one that is
+    no ordinary word is a name ("Netanya"), its proof in OUT_DIR/proofs_en.txt. A word the dictionary
+    lacks is a name and added to it, unless one slip from a frequent word (one_slip) types it; a town of
+    Israel of ISRAEL_SURE_POP people or more whose whole name is that word, and the hand list, are kept
+    all the same, as in #731 ("Lod", "pod"). A word of a longer name is not ("Hod" of "Hod HaSharon", a
+    slip of "god"): nobody types it alone. Every word is written to OUT_DIR/places_en.txt with what became of it.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 
@@ -740,6 +755,22 @@ PLACE_WORDS = {
 PLACE_WORDS_MARKER = ('#generated words of places (adjectives, people), added by tools/make_proper_nouns.py (#731), '
                       'not counted in the corpus')
 PLACE_WORDS_START = '#generated words of places'
+
+# English places (#748): see the docstring.
+# Israel's towns in the other spelling people write, from the issue, with the town: the snapshot has one
+# English label each ("Herzliya"), and none for Karmiel.
+EN_HAND_PLACES = {
+    'Herzlia': 'Herzliya', 'Petach': 'Petah Tikva', 'Sheva': 'Beersheba', 'Raanana': "Ra'anana",
+    'Rechovot': 'Rehovot', 'Karmiel': 'Karmiel', 'Carmiel': 'Karmiel', 'Tzfat': 'Safed', 'Akko': 'Acre',
+}
+# English labels of the snapshot that are no town to type: districts, councils, church provinces, a quarter, a region.
+EN_NOT_A_PLACE = re.compile(r"\b(District|Subdistrict|sub-district|Council|Archeparchy|Exarchate|Quarter)\b|^Gush ")
+# How an English label splits into words: spaces and hyphens ("Modi'in-Maccabim-Re'ut").
+EN_WORD_SPLIT = re.compile(r'[ \-]+')
+# A word of a town's name: a capital, then letters, an apostrophe or another capital ("Ra'anana", "HaSharon").
+EN_PLACE_WORD = re.compile(r"^[A-Z][A-Za-z']*$")
+# A word shorter than this is not taken ("Or" of "Or Yehuda").
+EN_MIN_LENGTH = 3
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -1962,6 +1993,140 @@ def place_words(lang, morph, rank, entries, lower, counts, common, near, letters
     return out, rows
 
 
+# The mark of a name kept only for a capital the user typed by hand (#743; engine/ProperNouns.kt).
+CAPITAL_ONLY_MARK = '^'
+# What the tables say of a form left out as a slip of a frequent word, or with its nominative so left out.
+SLIP_LEFT_OUT = ('left out: a slip of ', 'left out: its nominative ')
+
+
+# A form left out is marked only when it is meant at least this many times as often as a slip of a word
+# written with a capital inside a sentence types it (#743 review): the polite "Вами" with a slip is "Васи",
+# and its capital is the user's own Shift too.
+CAPITAL_CLEAR = 10.0
+# The "meant" of a table row's slip column ("для 12.3 / 4.5").
+SLIP_MEANT = re.compile(r'/ ([\d.]+)$')
+# What the tables add to a form left out but not so marked (FirstNamesTest and PlacesTest read it).
+NOT_CAPITAL_ONLY = '; not marked " ^": '
+
+
+def capital_slips(form, common, near, letters, capital, lower):
+    """
+    How often a slip of a word of [common] written with a capital inside a sentence types [form]: its
+    slip_sources, each by that word's share of capitals inside the sentences ("вами" 11%, "кира" all).
+    """
+    return sum(n * capital[w] / (capital[w] + lower[w])
+               for w, n in slip_sources(form, common, near, letters).items() if capital[w])
+
+
+def slip_names(lang, table, counts, rank, capital, lower):
+    """
+    {lower case: written form} of the names and places the [table] rows (first names and places) leave
+    out as slips of frequent words (#743): the list gives them the mark CAPITAL_ONLY_MARK, so a capital
+    the user typed by hand inside a sentence keeps them. The words of places, in lower case, are no names.
+    Not those that slips of words written with a capital inside a sentence type too often (CAPITAL_CLEAR),
+    nor the other forms of a name or place whose nominative is so left unmarked ("Дили": "Дилям" neither).
+    The second value: {lower case: why} of the forms left unmarked so, for the tables (NOT_CAPITAL_ONLY).
+    """
+    near, letters = near_shares(lang), ''.join(KEY_ROWS.get(lang, ()))
+    common = {w: n for w, n in counts.items() if w in rank}
+    out, unmarked = {}, {}
+    rows = [row for row in table if row[6].startswith(SLIP_LEFT_OUT) and row[0][:1].isupper()]
+    for row in rows:
+        key = row[0].lower()
+        meant = SLIP_MEANT.search(row[4])
+        meant = float(meant.group(1)) if meant else 0.0
+        wrong = capital_slips(key, common, near, letters, capital, lower)
+        if wrong * CAPITAL_CLEAR > meant:
+            unmarked[key] = 'slips of words written with a capital inside a sentence %.2f, meant %.1f' % (wrong, meant)
+            continue
+        out[key] = row[0]
+    # All of a name or place or none, as in place_names (#752 review).
+    left = {row[7] for row in rows if row[0].lower() in unmarked and row[0].lower() == row[7].lower()}
+    for row in rows:
+        key = row[0].lower()
+        if row[7] in left and key in out:
+            del out[key]
+            unmarked[key] = 'its nominative "%s" is not' % row[7]
+    for row in rows:
+        if row[0].lower() in unmarked:
+            print('note: %s: "%s" not marked " %s": %s' % (lang, row[0], CAPITAL_ONLY_MARK, unmarked[row[0].lower()]),
+                  file=sys.stderr)
+    return out, unmarked
+
+
+def with_unmarked(table, unmarked):
+    """The [table] rows, the outcome of those left out but not marked " ^" ([unmarked]) saying why."""
+    return [row[:6] + (row[6] + NOT_CAPITAL_ONLY + unmarked[row[0].lower()],) + row[7:]
+            if row[6].startswith(SLIP_LEFT_OUT) and row[0].lower() in unmarked else row for row in table]
+
+
+def english_places(folder, rank, entries, capital, lower, spelling, pairs, misspelt=frozenset()):
+    """
+    The words of Israel's towns in English (#748, see the docstring): {word: (written form, mark)} to
+    list, the words the dictionary lacks, to add to it, {word: proof} and the table's rows.
+    """
+    common = {w for w, r in rank.items() if r < SLIP_RANK and not (w in entries and not entries[w][1])}
+    near = near_keys('en')
+    listed, added, proof, table, seen = {}, set(), {}, [], set()
+
+    def consider(written, group, pop, links, label, sure):
+        key = written.lower()
+        if key in seen:
+            return
+        seen.add(key)
+        caps, low = capital[key], lower[key]
+        ordinary = (spelling is not None and spelling.lookup(key)) or low > LEXICON_LOWER_SHARE * (caps + low) \
+            or offer_only('en', key, rank, capital, lower)
+        mark, why = None, ''
+        if len(key) < EN_MIN_LENGTH:
+            outcome = 'not taken: fewer than %d letters' % EN_MIN_LENGTH
+        elif key in misspelt:
+            outcome = 'not taken: a known misspelling (misspell/)'
+        elif key in entries:
+            outcome = 'listed by another rule'
+        elif key in rank and ordinary and rank[key] < COMMON_RANK:
+            outcome = 'not listed: an everyday word, one of the %d most frequent' % COMMON_RANK  # "Bat", "Beer"
+        elif key in rank and ordinary:
+            mark, outcome = '?', 'offered: an ordinary word too'
+        elif key in rank:
+            mark, outcome = '', 'name: no lower-case word of en_US, nor of Tatoeba'
+            why = 'en_US: no lower-case word; Wikidata: a town of Israel (%s), counts: %d with a capital, %d in ' \
+                  'lower case' % (label, caps, low)
+        else:
+            slip = one_slip(written, 'en', common, pairs, near)
+            if slip and not sure:
+                outcome = 'not taken: ' + slip
+            else:
+                mark, outcome = '', 'name, added' + (', kept though %s: %s' % (slip, sure) if slip else '')
+        if mark is not None:
+            listed[key] = (written, mark)
+            if key not in rank:
+                added.add(key)
+            if why:
+                proof[key] = why
+        table.append((written, group, pop, links, label, caps, low, outcome))
+
+    for written, town in EN_HAND_PLACES.items():
+        consider(written, 'israel', 0, 0, town, 'a spelling of the hand list EN_HAND_PLACES')
+    for row in sorted(read_tsv(folder, 'places.tsv'), key=lambda r: (-int(r[3]), r[0])):
+        label = row[5].strip() if len(row) > 5 else ''
+        kinds = row[1].split(',')
+        if not label or 'in:Q801' not in kinds or 'Q6256' in kinds or EN_NOT_A_PLACE.search(label):
+            continue
+        pop, links = int(row[2]), int(row[3])
+        if pop < ISRAEL_SURE_POP and links < SETTLEMENT_MIN_LINKS:
+            continue
+        group = 'israel' if pop >= ISRAEL_SURE_POP else 'israel-small'
+        # Not "al" of "Umm al-Fahm": a particle, written in lower case.
+        words = [w for w in EN_WORD_SPLIT.split(label) if EN_PLACE_WORD.match(w)]
+        for word in words:
+            # The dictionary has no apostrophes ("dont"): "Ra'anana" is "Raanana", the other usual spelling.
+            # A slip word is kept for a big town only as its whole name ("Lod"), not as a word of a longer one.
+            consider(word.replace("'", ''), group, pop, links, label,
+                     group == 'israel' and len(words) == 1 and 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
+    return listed, added, proof, table
+
+
 def write_places(lang, table):
     """
     Writes OUT_DIR/places_<lang>.txt (#731): every form of every place, with the numbers that decide it,
@@ -1975,6 +2140,18 @@ def write_places(lang, table):
     lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[0].lower(), r[0]))]
     os.makedirs(OUT_DIR, exist_ok=True)
     write_lines(os.path.join(OUT_DIR, 'places_%s.txt' % lang), lines)
+
+
+def write_english_places(table):
+    """Writes OUT_DIR/places_en.txt (#748): every word of Israel's towns looked at, and what became of it."""
+    lines = ['# Every English word of the towns of Israel #748 looked at, and what became of it. Written by',
+             '# tools/make_proper_nouns.py; read by EnglishPlacesTest. Columns: written form, group (israel: a town',
+             '# of Israel of %d people or more, or of the hand list; israel-small), people, sitelinks, the label,'
+             % ISRAEL_SURE_POP,
+             '# Tatoeba with a capital, in lower case (inside sentences), the outcome.']
+    lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[1], r[0].lower()))]
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'places_en.txt'), lines)
 
 
 def write_dictionary_names(dictionary, added, words=()):
@@ -2095,6 +2272,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         # One of the most frequent words ("mark", "любовь") is never offered: put in after a cue only.
         entries[key] = (form, ('?' if rank[key] >= OFFER_MIN_RANK else '!') + mark)
     added = set()
+    capital_only = {}
     if wikidata:
         if lang == 'ru':
             write_candidates(wikidata, sorted(c[:1].upper() + c[1:] for c in candidates))
@@ -2117,6 +2295,16 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             print('note: %s: %s' % (lang, note), file=sys.stderr)
         entries.update(place)
         added |= place_added
+        if lang == 'en':
+            # Israel's towns in English (#748), after the brands and names: a word listed already keeps its entry.
+            towns, towns_added, towns_proof, towns_table = english_places(
+                wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary), misspelt)
+            entries.update(towns)
+            added |= towns_added
+            place_proof.update(towns_proof)
+            write_english_places(towns_table)
+            print('en: %d words of the towns of Israel listed (%d offered only), %d of them added to the dictionary'
+                  % (len(towns), sum(1 for _, m in towns.values() if m), len(towns_added)))
         # The first names and places whose proof is written: the words of the list, and the ordinary words too.
         plain = ('OpenCorpora: a name in every reading', 'hand list HAND_NAMES', 'hand list SURE_NAMES',
                  'hand list HAND_DECLINED', 'OpenCorpora: a place in every reading', 'OpenCorpora: no reading of it',
@@ -2124,9 +2312,10 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         given_proof.update(place_proof)
         first_names = {k for k, why in given_proof.items() if k in rank or not why.startswith(plain)}
         proof.update(given_proof)
+        capital_only, unmarked = slip_names(lang, table + place_table, counted_words(dictionary), rank, capital, lower)
         if lang == 'ru':
-            write_first_names(lang, table)
-            write_places(lang, place_table)
+            write_first_names(lang, with_unmarked(table, unmarked))
+            write_places(lang, with_unmarked(place_table, unmarked))
         print('%s: %d forms of first names and sure names (%d offered only), %d of them added to the dictionary'
               % (lang, len(given), sum(1 for _, m in given.values() if m), len(given_added)))
         print('%s: %d forms of places (%d offered only), %d of them added to the dictionary; %d words of places added'
@@ -2149,7 +2338,11 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             proof.setdefault(form.lower(), 'hand list BRANDS')  # a sure name of the hand list, not a " ?" one
     if wikidata:
         write_proofs(lang, wikidata, entries, rank, proof, first_names)
-    lines = sorted((form + (' ' + mark if mark else '') for form, mark in entries.values()), key=lambda s: (s.lower(), s))
+    # The names left out as slips (#743): no word of the dictionary or of the list, a name only for a
+    # capital typed by hand ("Юля ^").
+    capital_only = {k: f for k, f in capital_only.items() if k not in entries and k not in rank and k not in misspelt}
+    lines = sorted([form + (' ' + mark if mark else '') for form, mark in entries.values()] +
+                   [form + ' ' + CAPITAL_ONLY_MARK for form in capital_only.values()], key=lambda s: (s.lower(), s))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Proper nouns of "%s" and how they are written (#370, #643; see engine/ProperNouns.kt).\n' % lang)
         f.write('# Generated by tools/make_proper_nouns.py from Tatoeba sentences (CC BY 2.0 FR, https://tatoeba.org/)')
@@ -2159,6 +2352,9 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         f.write('# A form followed by " ?" is also an ordinary word: only offered, never put in by itself;\n')
         f.write('# "?f", "?m", "?d", "?o", "?p": a person\'s name, put in after a word of the "@name-after" lines;\n')
         f.write('# " !" instead of " ?": a very frequent word, put in after such a word and never offered otherwise.\n')
+        if capital_only:
+            f.write('# " ^": a name a slip of a frequent word types more often than it is meant, no word of the\n')
+            f.write('# dictionary: kept only where the user typed its capital by hand inside a sentence (#743).\n')
         for line in lines:
             f.write(line + '\n')
         for cls, words in CUES.get(lang, {}).items():
@@ -2168,6 +2364,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
         print('%s: %d brands added to the dictionary in all (Wikidata and BRANDS)' % (lang, len(added)))
     offered = sum(1 for _, mark in entries.values() if mark)
     print('%s: %d names (%d from the second source), %d offered only' % (lang, len(entries) - offered, from_lexicon, offered))
+    print('%s: %d names kept only for a capital typed by hand (" %s")' % (lang, len(capital_only), CAPITAL_ONLY_MARK))
 
 
 # Hebrew (#748): see the docstring.

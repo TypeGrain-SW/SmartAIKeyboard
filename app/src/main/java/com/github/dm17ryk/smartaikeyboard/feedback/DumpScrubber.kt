@@ -189,6 +189,8 @@ object DumpScrubber {
         "word_moved" to mapOf("len" to N, "open" to N, "how" to ID),
         // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
         "address_kept" to mapOf("n" to N, LANG),
+        // That correction back after all: the letters after the period deleted, or one stray letter (#774).
+        "address_dropped" to mapOf("n" to N, "how" to ID, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285);
         // whether another language stays loaded for a switch back, and the heap's limit in MB (#625).
         "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "heapMb" to N, LANG),
@@ -207,6 +209,8 @@ object DumpScrubber {
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
+        // A name written with a capital in the middle of a sentence, counted (#679): which kind of use, how many of each so far.
+        "learn_capital" to mapOf("capital" to B, "uses" to N, "lower" to N, LANG),
         "learn_pick_skipped" to mapOf("skipped" to ID, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),

@@ -3,39 +3,45 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Where a learned word came from. [code] is what the file keeps: never change one. */
-enum class WordSource(val code: String, val label: String) {
+/**
+ * Where a learned word came from. [code] is what the file keeps: never change one. What the settings
+ * page shows for each is a string resource (#759).
+ */
+enum class WordSource(val code: String) {
     /** An unknown word the user kept as typed several times. */
-    TYPED("typed", "Typed often"),
+    TYPED("typed"),
     /** The user edited a word into it by hand. */
-    EDITED("edited", "You edited a word to it"),
+    EDITED("edited"),
     /** The user undid (or reverted) the keyboard's correction of it. */
-    UNDO("undo", "You undid a correction"),
+    UNDO("undo"),
     /** The user picked exactly what they typed in the suggestions. */
-    PICKED("picked", "You picked it in the suggestions"),
+    PICKED("picked"),
     /** Added on the dictionary page. */
-    HAND("hand", "Added by you"),
+    HAND("hand"),
     /** Added by the dictionary review (#91). */
-    AI("ai", "Added by the AI review"),
+    AI("ai"),
     /** Learned before the keyboard kept where words came from. */
-    UNKNOWN("unknown", "Learned earlier");
+    UNKNOWN("unknown");
 
     companion object {
         fun byCode(code: String?): WordSource = entries.firstOrNull { it.code == code } ?: UNKNOWN
     }
 }
 
-/** Why a word left the learned words. [code] is what the file keeps: never change one. */
-enum class RemovedReason(val code: String, val label: String) {
-    DELETED("deleted", "Deleted by you"),
+/**
+ * Why a word left the learned words. [code] is what the file keeps: never change one. What the settings
+ * page shows for each is a string resource (#759).
+ */
+enum class RemovedReason(val code: String) {
+    DELETED("deleted"),
     /** Renamed on the dictionary page: the old spelling. */
-    EDITED("edited", "Changed by you"),
+    EDITED("edited"),
     /** Learned from an undo, then the user corrected the word after all. */
-    FIXED("fixed", "You corrected it later"),
+    FIXED("fixed"),
     /** A clean-up of words that do not look like words (#89). */
-    CLEANUP("cleanup", "Clean-up"),
+    CLEANUP("cleanup"),
     /** The dictionary review (#91). */
-    REVIEW("review", "Dictionary review");
+    REVIEW("review");
 
     companion object {
         fun byCode(code: String?): RemovedReason = entries.firstOrNull { it.code == code } ?: DELETED

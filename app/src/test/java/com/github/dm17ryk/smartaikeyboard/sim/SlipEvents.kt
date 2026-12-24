@@ -11,6 +11,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`capitalized`, #370: no letter changed, no slip). With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
  * | `name_lowered` | IGNORED | a name's capitals taken back because a letter came right after its period ("I.e" -> "i.e", #370): case only, no letter slip |
  * | `address_kept` | TAKE_BACK | a word corrected at a period or colon put back as typed because the text went on as an address or a link ("name." + "x@", "http:" + "/", #411): the claim of its number is taken back |
+ * | `address_dropped` | CHANGE | the correction an `address_kept` took back is back (#774): the letters after the period were deleted again, or they were one stray Cyrillic or Hebrew letter ("щачем.ю" -> "зачем.ю"); the claim of its number counts again |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |
@@ -47,7 +48,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `recheck` | IGNORED | the word before the last one read again with the word after it (#495): changed ("auto"), offered on the strip, the offer tapped, or a change the user rejected here. It changes a word already finished, never the one being typed, and its typed word was counted by its own `word` event. As after a `split_back`, the `undo` of a change names the text of two words, which matches no claim |
  * | `colon_unglue` | IGNORED | a letter right after a colon gives back the spaces the colon took ("so :rose"): spaces only, logged after the key of that letter, which stays the first of the word |
  * | `learn_pick_skipped` | IGNORED | why a pick taught no typo (#502). The pick itself already accounts for the text change. |
- * | `learn_word`, `suggest`, `cursor_word`, `nlm_predict` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385; `nlm_predict`: next words shown, #489) |
+ * | `learn_word`, `learn_capital`, `suggest`, `cursor_word`, `nlm_predict` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385; `nlm_predict`: next words shown, #489) |
  * | `gap`, `slow_key` | IGNORED | timing, counted by [TypistFitter]; the steps of a slow key and the phone's state on the first one (#292: `wait`, `ic_read`, `commit`, `session`, `suggest`, `draw`, `log`, `rest`, `ic_reads`, `ic_writes`, `ic_max`, `thermal`, `powerSave`, `importance`, `foreground`) are app health, not typing |
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
  * | `skin_pick`, `skin_geometry` | IGNORED | gallery selection and keycap spacing change only the appearance of the keyboard (#516) |
@@ -93,7 +94,7 @@ internal object SlipEvents {
         put("key", Use.KEY)
         listOf("word", "contraction", "merge", "pick").forEach { put(it, Use.CLAIM) }
         listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
-        put("learn_fix", Use.CHANGE)
+        listOf("learn_fix", "address_dropped").forEach { put(it, Use.CHANGE) }
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
@@ -101,7 +102,7 @@ internal object SlipEvents {
             "text_check_apply", "nlm_pick", "nlm_recheck",
         ).forEach { put(it, Use.RESET) }
         listOf(
-            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_pick_skipped", "suggest", "cursor_word", "nlm_predict",
+            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_capital", "learn_pick_skipped", "suggest", "cursor_word", "nlm_predict",
             "skin_pick", "skin_geometry", "sticker_saved", "sticker_save_failed", "sticker_pick_failed",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",

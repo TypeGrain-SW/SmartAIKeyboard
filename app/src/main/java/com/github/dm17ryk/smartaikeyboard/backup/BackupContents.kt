@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashPrefs
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackPrefs
@@ -223,12 +224,15 @@ object BackupContents {
     fun hasOwnWords(store: BackupStore): Boolean {
         val texts = store.wordTexts()
         return texts.words.values.any { text -> LearnedWords.parse(text).let { it.size + it.removedSize > 0 } } ||
-            texts.learned.values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) } } ||
+            texts.learned.values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) || it.startsWith(LEARNED_CAPITAL) } } ||
             !(store.prefs(NeverSuggest.FILE)[NeverSuggest.KEY_WORDS] as? String).isNullOrBlank()
     }
 
     /** A word line of a learned model's file (PersonalModel.save). */
     private const val LEARNED_WORD = "w\t"
+
+    /** A capitals line of a learned model's file ([LearnedCapitals.save], #679). */
+    private const val LEARNED_CAPITAL = "${LearnedCapitals.LINE}\t"
 
     /**
      * A checked restore of [data], nothing changed yet: each language's words and learned model read
@@ -242,7 +246,10 @@ object BackupContents {
             val model = models[lang]
             LearnedWords.parse(text) { word -> model?.wordCount(word)?.takeIf { it > 0.0 } }.toText()
         }
-        val learned = models.mapValues { (_, model) -> StringBuilder().also(model::save).toString() }
+        // The capitals (`k` lines, #679) are read with their own reader and written anew: the model's skips them.
+        val learned = models.mapValues { (lang, model) ->
+            StringBuilder().also(model::save).also { LearnedCapitals().load(LearnedCapitals.parse(data.learned.getValue(lang))).save(it) }.toString()
+        }
         val settings = (if (move) moved else included).keys.associateWith { file -> data.settings[file].orEmpty() }
         return RestorePlan(data, settings, words, learned)
     }

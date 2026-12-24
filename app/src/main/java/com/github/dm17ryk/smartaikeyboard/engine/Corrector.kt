@@ -249,6 +249,29 @@ class Corrector(
          */
         val doubleSlipMinLength: Int = 9,
         /**
+         * How much dearer than a form the dictionary lacks ([missingForms], #284) a dictionary word
+         * may read the typed keys, and still keep that form from being put in (#762): the form stays
+         * first on the strip, one tap away. "ккраигски" gives the form "украинскии" (cost 3.00), no
+         * word at all, against the real "украинский" (3.40); a form made up from another word's
+         * ending is often one nobody can guess, and a dictionary word nearly as close is the safer
+         * fix. Where no such word reads the keys, the form goes in as before: "подкибыват" still
+         * becomes "подкидыват" (1.47) against "подкидывать" (2.87), a gap of 1.40, over the band; the
+         * forms in -ват are stopped at their source (#773), not here. A negative infinity turns the
+         * rule off. Only the forms [missingForms] makes; a word the dictionary has is never held back.
+         * A word that is only the form's other spelling (ё for е: "шелковое" beside "шёлковое") is no
+         * near word ([spellingKey]). Never held back: a form the user taught as a fix, and any form in
+         * a language with attached prefixes (Hebrew). The held form leads the strip.
+         *
+         * Measured where the pick without the rule is a word in no dictionary (CorrectorEvalTest
+         * sentences and held-out rare words, typed with touch scatter 0.28/0.35/0.42; right = the meant
+         * word), on seeds 11+12 and 13+14, none used to choose the value (right:wrong, without the
+         * rule, then with it): ru 893:121 and 837:110, then 762:51 and 704:44; en 269:41 and 250:47,
+         * then 179:24 and 171:20. In ru sentence words alone 98:36 and 91:21, then 82:10 and 77:5.
+         * The words with ё alone (ru): 57:12 and 48:8, then 45:11 and 39:4. 1.0 and 1.5 were measured
+         * before ё was exempt: 1.0 held back too little, 1.5 lost 37% to 49% of the right forms.
+         */
+        val formNearWordBand: Double = 1.25,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -556,6 +579,8 @@ class Corrector(
          * The best reading is one that is only offered: the right form of a hyphen written for a
          * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
          * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
+         * A form no dictionary has ([missingForms]) with a dictionary word nearly as close is only
+         * offered too (#762, [Config.formNearWordBand]).
          */
         OFFERED("offered"),
     }
@@ -665,6 +690,12 @@ class Corrector(
     fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
 
     /**
+     * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand
+     * ([ProperNouns.isCapitalOnly], #743): never a word learned by use, nor part of a merge then.
+     */
+    fun isCapitalOnly(word: String): Boolean = properNouns.isCapitalOnly(word)
+
+    /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
      * every language that takes no part. Only the case of a word changes through it, and only while
      * [usePersonal] and [capitalizeNames] are on.
@@ -676,8 +707,8 @@ class Corrector(
     fun capitalsChanged() { changes.incrementAndGet() }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?): Result {
-        val computed = compute(typed, previous, touches, autoCapital)
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
+        val computed = compute(typed, previous, touches, autoCapital, ownCapital)
         return withoutBlocked(named(computed, cue, previous), computed)
     }
 
@@ -832,6 +863,7 @@ class Corrector(
         val touches: List<Touch?>?,
         val autoCapital: Boolean,
         val cue: String?,
+        val ownCapital: Boolean,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -865,6 +897,12 @@ class Corrector(
     fun stretchedBase(word: String): String? =
         if (abbreviations.isAbbreviation(word)) null
         else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+
+    /**
+     * Whether [text] spells one of the language's known abbreviations, whatever its case or marks
+     * ("сш.а" is "США"), an ordinary word that may be one included ([Abbreviations.lookup]).
+     */
+    fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
@@ -915,6 +953,8 @@ class Corrector(
      * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
      * [cue] is the word a person's name that is also a word is read after ([ProperNouns], #643):
      * [previous], or the word before an address comma ("привет, роза"), which [previous] is not.
+     * [ownCapital] is true when the user's own Shift put in the first capital of [typed]: not auto caps,
+     * not a field's capital for every word, not Caps Lock (#743, see [keepName]).
      */
     fun correct(
         typed: String,
@@ -922,10 +962,11 @@ class Corrector(
         touches: List<Touch?>? = null,
         autoCapital: Boolean = false,
         cue: String? = previous,
+        ownCapital: Boolean = false,
     ): Result {
         val me = personal
         val request =
-            Request(typed, previous, touches?.toList(), autoCapital, cue, changes.get(), me, me?.version ?: 0L, geometry)
+            Request(typed, previous, touches?.toList(), autoCapital, cue, ownCapital, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -933,11 +974,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches, autoCapital, cue)
+                    return answer(typed, previous, touches, autoCapital, cue, ownCapital)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue, ownCapital) }
         latest = request to task
         task.run()
         return await(task)
@@ -952,7 +993,7 @@ class Corrector(
             throw e.cause ?: e
         }
 
-    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean): Result {
         val lower = typed.lowercase()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
@@ -1037,6 +1078,8 @@ class Corrector(
         // A form the dictionary lacks of a word it has, with the ending that was typed (#284): the
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
+        // The corrections that are such forms, no dictionary word: not put in beside a near word (#762).
+        val generatedForms = HashSet<String>()
         // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
         val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
@@ -1046,7 +1089,10 @@ class Corrector(
             for (s in prefixedWords(lower, typing, touches)) offer(s.copy(score = s.score + unseenContext + personalBonus(s.text)))
             for (form in missingForms(lower, typing, best.values.toList())) {
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
-                else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                else {
+                    generatedForms += form.text
+                    offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                }
             }
             // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
             // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
@@ -1138,6 +1184,8 @@ class Corrector(
             lexicon.contains(lower) && properNouns.isName(lower)
         // A reading one edit away that kept a dictionary word from a correction two edits away ([nearerReading], #571).
         var nearer: Suggestion? = null
+        // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
+        var heldForm: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1183,7 +1231,16 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                bySpelling?.let { Pick(it.text) } ?: byKeys
+                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A form no dictionary has is put in only where no dictionary word reads the keys
+                // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
+                // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
+                if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
+                    wordPrefixes.isEmpty() && hasNearWord(verdict.text, ranked)
+                ) {
+                    heldForm = ranked.firstOrNull { it.text == verdict.text }
+                    Pick(null, Kept.OFFERED)
+                } else verdict
             }
             // A learned swap alone is never context for changing a real word.
             context != null && lower !in keptWords -> {
@@ -1223,7 +1280,7 @@ class Corrector(
             ?: judged
         // A known misspelling or a hyphen put back is the same word, whatever its case.
         val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
-        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness)
+        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital)
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
@@ -1257,6 +1314,7 @@ class Corrector(
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
+            heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
             nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
@@ -1945,7 +2003,9 @@ class Corrector(
      * offered ([Kept.NAME]). An acronym ("GOP") always stays. A likely name stays unless the typo is
      * obvious: it is no dictionary word ([unknown]), the correction is one edit away ([isOneEdit]),
      * and it leads the next different candidate and keeping the typed word by [Config.nameLead].
-     * A fix the user has made by hand more than once is still made.
+     * A name the list keeps out as a slip ([ProperNouns.isCapitalOnly], #743) is no obvious typo
+     * where the user's own Shift ([ownCapital]) typed its capital, its other letters in lower case:
+     * nobody presses Shift by a slip. A fix the user has made by hand more than once is still made.
      */
     private fun keepName(
         typed: String,
@@ -1956,10 +2016,12 @@ class Corrector(
         ranked: List<Suggestion>,
         typedScore: Double,
         boldness: Double,
+        ownCapital: Boolean,
     ): Pick {
         val text = decided.text ?: return decided
         if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
-        if (isAcronym(typed) || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
+        val ownName = ownCapital && !isAcronym(typed) && typed.drop(1).none(Char::isUpperCase) && properNouns.isCapitalOnly(lower)
+        if (isAcronym(typed) || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
         val next = ranked.firstOrNull { spellingKey(it.text) != spellingKey(text) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
@@ -3159,6 +3221,19 @@ class Corrector(
 
     private fun split(left: String, right: String, logProb: Double, cost: Double) =
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
+
+    /**
+     * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
+     * dearer than the generated form [form] (#762): such a form is not put in.
+     */
+    private fun hasNearWord(form: String, ranked: List<Suggestion>): Boolean {
+        val formCost = ranked.firstOrNull { it.text == form }?.cost ?: return false
+        val formKey = spellingKey(form)
+        return ranked.any {
+            it.text != form && it.kind != Kind.SPLIT && lexicon.contains(it.text) &&
+                spellingKey(it.text) != formKey && it.cost <= formCost + config.formNearWordBand
+        }
+    }
 
     /**
      * Forms the dictionary lacks of the best dictionary words among [found], with the ending of

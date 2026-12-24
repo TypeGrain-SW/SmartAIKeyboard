@@ -8,6 +8,8 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.os.UserManagerCompat
+import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
@@ -152,6 +154,9 @@ class PersonalData @VisibleForTesting internal constructor(
         val data = store.load(lang) ?: if (store.broken) PersonalStore.Loaded(LearnedWords(), PersonalModel(lang)) else throw Unreadable()
         // A table past its cap is pruned here, not in the learn call on the typing thread (#733).
         data.model.pruneLater = { pruneOnOwner(data.model) }
+        // A name idle for 18 months with few uses goes (#679): the text of the data inventory says so. Saved with the rest.
+        data.capitals.dropIdle()
+        if (data.capitals.hasChanges) saver.changed()
         loaded[lang] = data
         if (!restQueued) {
             restQueued = true
@@ -250,17 +255,35 @@ class PersonalData @VisibleForTesting internal constructor(
         }, done)
 
     /**
+     * A page's change to the capitals the user keeps on words of [lang] (#679; [change] true when it
+     * changed them): written at once, as [editWords]. [done] hears what it came to, or the error.
+     */
+    fun editCapitals(lang: String, change: (LearnedCapitals) -> Boolean, done: (Result<Edited>) -> Unit) =
+        with(lang, { data ->
+            when {
+                !change(data.capitals) -> Edited.UNCHANGED
+                store.broken -> Edited.NOT_KEPT
+                store.save(lang, data.words, data.model, data.capitals) -> Edited.SAVED
+                else -> {
+                    saver.changed() // the changes were given back: the timer writes them
+                    Edited.NOT_SAVED
+                }
+            }
+        }, done)
+
+    /**
      * The user deleted [word] of [lang] on a page: forgotten in the words (into the Removed list, as the
-     * form typed) and in the model, and deleted in the store, also when the words did not hold it (the
-     * model or a stored row may). [done] hears what the deletion came to. One that is neither made nor
-     * kept ([PersonalStore.Deleted.FAILED]), or that threw, puts the word back as it was, in the words
-     * (where the page shows it still) and with its counts in the model. Not put back: the notes of other
-     * removed words that named it, which the forgetting cleared (#750).
+     * form typed), in the model and in the capitals, and deleted in the store, also when the words did not
+     * hold it (the model or a stored row may). [done] hears what the deletion came to. One that is neither
+     * made nor kept ([PersonalStore.Deleted.FAILED]), or that threw, puts the word back as it was, in the
+     * words (where the page shows it still), with its counts in the model and its capitals. Not put back:
+     * the notes of other removed words that named it, which the forgetting cleared (#750).
      */
     fun deleteWord(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
             val forms = data.words.forget(word, now)
             val counts = data.model.forgetWord(word)
+            val capitals = data.capitals.forgetWord(ForgottenWord(word))
             var deleted = PersonalStore.Deleted.FAILED
             try {
                 deleted = store.deleteWord(lang, word, data.words, data.model)
@@ -268,6 +291,7 @@ class PersonalData @VisibleForTesting internal constructor(
                 if (deleted == PersonalStore.Deleted.FAILED) {
                     forms.forEach { data.words.restore(it) }
                     data.model.putBack(counts)
+                    capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }
             }
             deleted
@@ -410,8 +434,9 @@ class PersonalData @VisibleForTesting internal constructor(
         if (!saveAll() || store.broken) throw IOException("the personal data could not be saved")
         if (!keepLeft && textFilesLeft() > 0) throw IOException("a text file of the personal data was not taken in")
         val words = data.filterValues { it.words.size + it.words.removedSize > 0 }.mapValues { it.value.words.toText() }
-        val models = data.filterValues { d -> d.model.boldness != 0.0 || d.model.entries().any { it.tag != PersonalModel.BOLDNESS } }
-            .mapValues { (_, d) -> StringBuilder().also(d.model::save).toString() }
+        // The capitals ride in the model's text, as `k` lines (#679): a model reader of an older app skips them.
+        val models = data.filterValues { d -> d.model.boldness != 0.0 || d.model.entries().any { it.tag != PersonalModel.BOLDNESS } || d.capitals.size > 0 }
+            .mapValues { (_, d) -> StringBuilder().also(d.model::save).also(d.capitals::save).toString() }
         words to models
     }
 
@@ -438,7 +463,7 @@ class PersonalData @VisibleForTesting internal constructor(
                     takeIn(lang)
                     continue
                 }
-                if (!store.save(lang, held.words, held.model)) throw IOException("the personal data could not be saved")
+                if (!store.save(lang, held.words, held.model, held.capitals)) throw IOException("the personal data could not be saved")
                 takeIn(lang)
                 // Committed once the store knows the file's hash (or the file is gone): the objects held go.
                 if (left.any { !store.fileLeft(lang, it, textFile(lang, it)) }) {
@@ -454,13 +479,17 @@ class PersonalData @VisibleForTesting internal constructor(
     /**
      * A backup import (#736): [words] and [models] in place of everything learned, in one store
      * transaction ([PersonalStore.replaceAll]); a language missing in [words] loses its words, one missing
-     * in [models] its model. The languages loaded are let go and the keyboard told ([letGoOf]): it reads
+     * in [models] its model, one missing in [capitals] its capitals. The languages loaded are let go and the keyboard told ([letGoOf]): it reads
      * the new data at once. A text file left stays: the restore deletes it once it is written whole ([deleteTextsLeft]),
      * so a rollback finds it still there (#751). Blocks the calling thread, never the main one. False
      * when the store did not take it.
      */
-    fun importAll(words: Map<String, LearnedWords>, models: Map<String, PersonalModel>): Boolean = onExecutor {
-        val done = store.replaceAll(words, models)
+    fun importAll(
+        words: Map<String, LearnedWords>,
+        models: Map<String, PersonalModel>,
+        capitals: Map<String, LearnedCapitals>,
+    ): Boolean = onExecutor {
+        val done = store.replaceAll(words, models, capitals)
         loaded.clear()
         restQueued = false
         letGoOf() // told here too, not only by the caller's stamp (#751)
@@ -525,7 +554,7 @@ class PersonalData @VisibleForTesting internal constructor(
     private fun saveAll(): Boolean {
         if (store.broken) return true
         var all = true
-        for ((lang, data) in loaded) all = store.save(lang, data.words, data.model) && all
+        for ((lang, data) in loaded) all = store.save(lang, data.words, data.model, data.capitals) && all
         return all
     }
 
@@ -546,15 +575,47 @@ class PersonalData @VisibleForTesting internal constructor(
         @Volatile private var instanceApp: Context? = null
 
         /**
+         * The apps that ended ([appEnded]: tests only). Weak and without values: nothing here keeps an
+         * ended app, or an owner, from being collected.
+         */
+        private val ended: MutableSet<Context> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+        /** The one stopped owner every ended app gets ([appEnded]); made when first needed. Holds no app. */
+        private val stopped by lazy { neverRan() }
+
+        /**
          * The process's one owner. Throws in any process but the app's main one ([MainProcess]).
          * The owner belongs to the app it was made for. A process has one app, so it is made once; a
          * test gets a new app each time, and the owner of the app before (its words, its files) is let
          * go here instead of answering the next test with what the last one learned (#751).
+         * An app that ended ([appEnded]) never pushes out another app's owner (#780).
          */
         fun of(context: Context): PersonalData {
             val app = context.applicationContext ?: context
             instance?.takeIf { instanceApp === app }?.let { return it }
-            return synchronized(this) { instance?.takeIf { instanceApp === app } ?: make(context, app) }
+            return synchronized(this) {
+                instance?.takeIf { instanceApp === app } ?: if (app in ended) stopped else make(context, app)
+            }
+        }
+
+        /**
+         * [app] ended: Robolectric calls [android.app.Application.onTerminate] at the end of each test,
+         * Android never does on a device. A thread the test left (the corrector's loader, still
+         * building) may ask [of] with this app while the next test's page holds that test's owner: it
+         * gets the one stopped owner ([neverRan]), never a new one that would stop the present (#780).
+         * That owner refuses every task at once (RejectedExecutionException), saves nothing and opens
+         * no store: nothing is written, and nobody waits. While the app's own owner is still the
+         * process's one, [of] answers with it, as before.
+         */
+        fun appEnded(app: Context) {
+            synchronized(this) { ended.add(app) }
+        }
+
+        /** An owner whose thread is shut down before it ever starts: its store is never opened, and it holds no app. */
+        private fun neverRan(): PersonalData {
+            val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "personal-data") }.apply { shutdown() }
+            val store = PersonalStore(File(PersonalStore.NAME), File(PersonalStore.ASIDE_DIR))
+            return PersonalData(store, { lang, what -> File("$lang.$what") }, { emptyList() }, executor).also { it.saver.stop() }
         }
 
         /** A new owner for [app], the one of another app let go first. Under the companion's lock. */

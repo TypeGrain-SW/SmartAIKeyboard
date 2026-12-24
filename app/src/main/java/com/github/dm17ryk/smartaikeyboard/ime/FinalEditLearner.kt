@@ -278,10 +278,19 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /**
      * The last auto-correction was undone, and the user kept what it restored: the editor has what
-     * was typed. [learned] is the word the undo added to the user's words, if it added one.
+     * was typed. [learned] is the word the undo added to the user's words, if it added one. [after]: the
+     * journal's last entries that came after the undone correction's and stay as they are, after the words
+     * put back (a stray letter after its period, #774).
      */
-    fun onUndone(restored: String, learned: String? = null) {
+    fun onUndone(restored: String, learned: String? = null, after: Int = 0) {
         if (!enabled) return
+        val later = List(after.coerceIn(0, journal.size)) { journal.removeAt(journal.lastIndex) }.asReversed()
+        undoneLast(restored, learned)
+        journal += later
+    }
+
+    /** [onUndone] with the undone correction's entry the journal's last. */
+    private fun undoneLast(restored: String, learned: String?) {
         val words = restored.split(' ').filter { it.isNotEmpty() }
         val undone = takeUndone(words.size) ?: return
         if (undone.size > 1) return undoneEach(undone, words, learned)
@@ -584,7 +593,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val capitals = capitals(entry.model.lang) ?: continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
             val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
-            if (changed) dictionaryOf(entry)?.let { touched += it }
+            if (!changed) continue
+            dictionaryOf(entry)?.let { touched += it }
+            // Counts and a flag only; the word goes through the mask as in learn_word (an address is masked, #662).
+            capitals.row(use.key)?.let { row ->
+                trace("learn_capital", withFlag(entry.word, listOf("word" to use.key, "capital" to use.capital, "uses" to row.capitalUses, "lower" to row.lowerUses)))
+            }
         }
         touched.forEach(Corrector::capitalsChanged)
     }
@@ -616,7 +630,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             if (touches != null && touches.size == word.length) {
                 word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
-        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
+        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted) &&
+            // A name kept only for the user's own Shift ("Юля", #743) is no word typed in lower case: use
+            // teaches nothing, or "юля" would stay for "для" ever after. Added by hand, it counts as any word.
+            !c.isCapitalOnly(counted)
+        ) {
             c.addUserWord(counted, WordSource.TYPED)
             trace("learn_word", withFlag(w, listOf("word" to counted, "count" to model.wordCount(counted))))
         }
@@ -665,7 +683,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
-            val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
+            // Nor is a slip in such a name fixed ("Юлч" to "Юля", #743 review): that teaches no lower case either.
+            val added = confirmed && c != null && !c.isKnown(final) && !c.isCapitalOnly(final) && c.addUserWord(final, WordSource.EDITED)
             trace(
                 "learn_fix",
                 withFlag(
