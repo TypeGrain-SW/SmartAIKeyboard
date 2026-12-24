@@ -1,0 +1,149 @@
+# Every English word of the towns of Israel #748 looked at, and what became of it. Written by
+# tools/make_proper_nouns.py; read by EnglishPlacesTest. Columns: written form, group (israel: a town
+# of Israel of 20000 people or more, or of the hand list; israel-small), people, sitelinks, the label,
+# Tatoeba with a capital, in lower case (inside sentences), the outcome.
+Acre	israel	48900	103	Acre	1	18	not listed: an everyday word, one of the 20000 most frequent
+Afula	israel	60000	50	Afula	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Akko	israel	0	0	Acre	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Amr	israel	41600	36	Shefa-Amr	0	0	not taken: two letters swapped of "arm"
+Arad	israel	24436	54	Arad	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Arara	israel	25823	16	Ar'ara	0	0	name, added
+Arraba	israel	27000	24	Arraba	0	0	name, added
+Ashdod	israel	220174	98	Ashdod	2	0	name, added
+Ashkelon	israel	134454	87	Ashkelon	2	0	name: no lower-case word of en_US, nor of Tatoeba
+Ata	israel	62354	40	Kiryat Ata	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Aviv	israel	467875	192	Tel Aviv	26	0	listed by another rule
+Baqa	israel	28125	24	Baqa-Jatt	0	0	name, added
+Bat	israel	128800	64	Bat Yam	5	292	not listed: an everyday word, one of the 20000 most frequent
+Beer	israel	29852	18	Be'er Ya'akov	2	1731	not listed: an everyday word, one of the 20000 most frequent
+Beersheba	israel	209000	99	Beersheba	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Beit	israel	118700	55	Beit Shemesh	0	0	name, added
+Bialik	israel	39900	38	Kiryat Bialik	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Bnei	israel	193774	57	Bnei Brak	0	0	name, added
+Brak	israel	193774	57	Bnei Brak	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Carmel	israel	22200	35	Tirat Carmel	2	0	name: no lower-case word of en_US, nor of Tatoeba
+Carmiel	israel	0	0	Karmiel	0	0	name, added
+Dimona	israel	34135	53	Dimona	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Eilat	israel	51935	103	Eilat	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Elad	israel	48763	32	El'ad	0	0	name, added, kept though two letters swapped of "lead": a town of Israel of 20000 people or more
+Fahm	israel	55300	34	Umm al-Fahm	0	0	name, added
+Gan	israel	159200	78	Ramat Gan	4	0	name: no lower-case word of en_US, nor of Tatoeba
+Gat	israel	55000	47	Kiryat Gat	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Gedera	israel	26217	28	Gedera	0	0	name, added
+Gharbiyye	israel	29400	20	Baqa al-Gharbiyye	0	0	name, added
+Gilo	israel	32290	13	Gilo	0	1	offered: an ordinary word too
+Givat	israel	25298	36	Giv'at Shmuel	0	0	name, added
+Givatayim	israel	59518	46	Givatayim	0	0	name, added
+HaAyin	israel	56300	40	Rosh HaAyin	0	0	name, added
+Hadera	israel	95700	58	Hadera	0	0	name, added
+HaEmek	israel	25600	36	Migdal HaEmek	0	0	name, added
+HaGalil	israel	41200	48	Nof HaGalil	0	0	name, added
+Haifa	israel	282831	135	Haifa	6	0	listed by another rule
+Hanna	israel	42100	20	Pardes Hanna-Karkur	1	0	listed by another rule
+HaSharon	israel	56659	41	Hod HaSharon	0	0	name, added
+Herzlia	israel	0	0	Herzliya	0	0	name, added
+Herzliya	israel	95100	62	Herzliya	0	0	name, added
+Hod	israel	56659	41	Hod HaSharon	0	0	not taken: a near key of "god"
+Holon	israel	194300	65	Holon	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Hura	israel	23942	15	Hura	0	0	name, added
+Illit	israel	24158	36	Yokneam Illit	0	0	name, added
+Jadeidi	israel	21508	14	Jadeidi-Makr	0	0	name, added
+Jaffa	israel	55100	73	Jaffa	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Jatt	israel	28125	24	Baqa-Jatt	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Jerusalem	israel	1050151	300	Jerusalem	118	0	listed by another rule
+Kadima	israel	22586	12	Tzoran-Kadima	0	0	name, added
+Kafr	israel	22743	34	Kafr Qasim	0	0	name, added
+Kanna	israel	23000	23	Kafr Kanna	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Karkur	israel	42100	20	Pardes Hanna-Karkur	0	0	name, added
+Karmiel	israel	0	0	Karmiel	0	0	name, added
+Kfar	israel	100800	53	Kfar Saba	0	0	name, added
+Kiryat	israel	23076	49	Kiryat Shmona	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Kuseife	israel	23990	16	Kuseife	0	0	name, added
+LeZion	israel	249860	76	Rishon LeZion	0	0	name, added
+Lod	israel	75700	62	Lod	0	0	name, added, kept though a near key of "pod": a town of Israel of 20000 people or more
+Maalot	israel	23550	36	Ma'alot-Tarshiha	0	0	name, added
+Maccabim	israel	97097	46	Modi'in-Maccabim-Re'ut	0	0	name, added
+Maghar	israel	23624	21	Maghar	0	0	name, added
+Makr	israel	21508	14	Jadeidi-Makr	0	0	not taken: two letters swapped of "mark"
+Malachi	israel	23100	39	Kiryat Malachi	0	0	listed by another rule
+Manda	israel	20188	16	Kafr Manda	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Mevaseret	israel	24445	23	Mevaseret Zion	0	0	name, added
+Migdal	israel	25600	36	Migdal HaEmek	0	0	name, added
+Modiin	israel	97097	46	Modi'in-Maccabim-Re'ut	0	0	name, added
+Monosson	israel	29900	25	Yehud-Monosson	0	0	name, added
+Motzkin	israel	51349	38	Kiryat Motzkin	0	0	name, added
+Nahariya	israel	60000	58	Nahariya	0	0	name, added
+Nazareth	israel	83400	135	Nazareth	11	0	listed by another rule
+Nesher	israel	23700	39	Nesher	0	0	name, added
+Ness	israel	50200	37	Ness Ziona	12	1	name: no lower-case word of en_US, nor of Tatoeba
+Netanya	israel	217200	75	Netanya	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Netivot	israel	31314	41	Netivot	0	0	name, added
+Neve	israel	25000	10	Neve Yaakov	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Nof	israel	41200	48	Nof HaGalil	0	0	not taken: a near key of "nod"
+Ofakim	israel	29000	40	Ofakim	0	0	name, added
+Ono	israel	41900	41	Kiryat Ono	4	0	listed by another rule
+Or	israel	36706	40	Or Yehuda	5	17155	not taken: fewer than 3 letters
+Pardes	israel	42100	20	Pardes Hanna-Karkur	0	0	name, added
+Petach	israel	0	0	Petah Tikva	0	0	name, added
+Petah	israel	236169	75	Petah Tikva	0	0	name, added
+Qalansawe	israel	21451	34	Qalansawe	0	0	name, added
+Qasim	israel	22743	34	Kafr Qasim	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Raanana	israel	0	0	Ra'anana	0	0	name, added
+Rahat	israel	64462	40	Rahat	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Ramat	israel	159200	78	Ramat Gan	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Ramla	israel	75500	65	Ramla	0	0	name, added
+Rechovot	israel	0	0	Rehovot	0	0	name, added
+Rehovot	israel	132671	57	Rehovot	0	0	name, added
+Reut	israel	97097	46	Modi'in-Maccabim-Re'ut	0	0	name, added
+Rishon	israel	249860	76	Rishon LeZion	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Rosh	israel	56300	40	Rosh HaAyin	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Saba	israel	100800	53	Kfar Saba	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Safed	israel	35700	66	Safed	0	0	name, added, kept though a near key of "saved": a town of Israel of 20000 people or more
+Sakhnin	israel	31100	35	Sakhnin	0	0	name, added
+Sderot	israel	23090	57	Sderot	2	0	name, added
+Shefa	israel	41600	36	Shefa-Amr	0	0	name, added
+Shemesh	israel	118700	55	Beit Shemesh	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Sheva	israel	0	0	Beersheba	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Shmona	israel	23076	49	Kiryat Shmona	0	0	name, added
+Shmuel	israel	25298	36	Giv'at Shmuel	2	0	name: no lower-case word of en_US, nor of Tatoeba
+Shoham	israel	20403	21	Shoham	0	0	name, added
+Taibe	israel	43100	34	Taibe	0	0	name, added
+Tamra	israel	34000	36	Tamra	0	0	listed by another rule
+Tarshiha	israel	23550	36	Ma'alot-Tarshiha	0	0	name, added
+Tel	israel	467875	192	Tel Aviv	24	0	listed by another rule
+Tiberias	israel	44200	84	Tiberias	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Tikva	israel	236169	75	Petah Tikva	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Tira	israel	26200	36	Tira	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Tirat	israel	22200	35	Tirat Carmel	0	0	name, added
+Tzfat	israel	0	0	Safed	0	0	name, added
+Tzoran	israel	22586	12	Tzoran-Kadima	0	0	name, added
+Umm	israel	55300	34	Umm al-Fahm	2	1	not listed: an everyday word, one of the 20000 most frequent
+Yaakov	israel	22984	30	Zichron Yaakov	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Yam	israel	128800	64	Bat Yam	1	12	not listed: an everyday word, one of the 20000 most frequent
+Yavne	israel	46700	45	Yavne	0	0	name, added
+Yehud	israel	29900	25	Yehud-Monosson	0	0	name, added
+Yehuda	israel	36706	40	Or Yehuda	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Yokneam	israel	24158	36	Yokneam Illit	0	0	name, added
+Yona	israel	28025	28	Kfar Yona	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Zichron	israel	22984	30	Zichron Yaakov	0	0	name, added
+Zion	israel	24445	23	Mevaseret Zion	5	0	listed by another rule
+Ziona	israel	50200	37	Ness Ziona	0	0	name, added
+Abu	israel-small	7881	27	Abu Ghosh	23	0	listed by another rule
+Ada	israel-small	14777	20	Binyamina-Giv'at Ada	4	0	listed by another rule
+Akiva	israel-small	17759	38	Or Akiva	1	0	listed by another rule
+Arba	israel-small	7326	22	Kiryat Arba	0	0	name, added
+Atlit	israel-small	10474	22	Atlit	0	0	name, added
+Azor	israel-small	13481	24	Azor	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Binyamina	israel-small	14777	20	Binyamina-Giv'at Ada	0	0	name, added
+Caesarea	israel-small	5343	57	Caesarea Maritima	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Ganei	israel-small	16053	21	Ganei Tikva	0	0	name, added
+Ghosh	israel-small	7881	27	Abu Ghosh	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Harish	israel-small	13232	21	Harish	1	0	name: no lower-case word of en_US, nor of Tatoeba
+Maritima	israel-small	5343	57	Caesarea Maritima	0	0	name, added
+Mitzpe	israel-small	5179	32	Mitzpe Ramon	0	0	name, added
+Pinna	israel-small	3148	26	Rosh Pinna	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Ramon	israel-small	5179	32	Mitzpe Ramon	1	0	listed by another rule
+Shean	israel-small	18200	53	Beit She'an	0	0	name: no lower-case word of en_US, nor of Tatoeba
+Tavor	israel-small	4426	21	Kfar Tavor	0	0	not taken: a near key of "favor"
+Yeruham	israel-small	10294	24	Yeruham	0	0	name, added
+Zeev	israel-small	18420	26	Giv'at Ze'ev	0	0	name: no lower-case word of en_US, nor of Tatoeba
