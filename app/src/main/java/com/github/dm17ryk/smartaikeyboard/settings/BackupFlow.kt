@@ -125,26 +125,28 @@ internal object BackupFlow {
         }
         val progress = progress(activity, R.string.backup_saving)
         worker.execute {
-            val ok = try {
+            // Null when saved; else what the user is told: the words that could not be read (#751), or the place.
+            val failure = try {
                 val bytes = BackupFile.write(AppBackupStore.collect(app), save.password)
                 // "wt" truncates; a provider without it gets "w" (the file it just made is empty anyway).
                 val out = runCatching { app.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
                     ?: app.contentResolver.openOutputStream(uri, "w") ?: error("no stream")
                 out.use { it.write(bytes) }
-                true
+                null
             } catch (e: Exception) {
                 runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
-                false
+                if ((e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE) R.string.backup_error_words_unreadable
+                else R.string.backup_save_failed
             } finally {
                 save.password?.fill('\u0000')
             }
             main.post {
                 dismiss(progress)
-                if (ok) {
+                if (failure == null) {
                     DebugLog.event("backup_saved", "encrypted" to (save.password != null))
                     toast(app, R.string.backup_saved)
                 } else {
-                    toast(app, R.string.backup_save_failed)
+                    toast(app, failure)
                 }
             }
         }
@@ -257,6 +259,7 @@ internal object BackupFlow {
         BackupProblem.TOO_LARGE -> R.string.backup_error_too_large
         BackupProblem.NEWER_FORMAT -> R.string.backup_error_newer
         BackupProblem.NOT_WRITTEN -> R.string.backup_error_not_written
+        BackupProblem.WORDS_UNREADABLE -> R.string.backup_error_words_unreadable
     }
 
     private fun passwordField(ctx: Context, @StringRes hint: Int) = EditText(ctx).typedText().apply {

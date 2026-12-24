@@ -23,7 +23,6 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
-import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -49,19 +48,15 @@ data class Leave(val why: String) : BackupPolicy
  *
  * Every SharedPreferences file of the app is classified in [files], as SettingsReset classifies them
  * (BackupContentsTest checks both lists hold the same files, and SettingsResetTest checks those are all
- * the files the code opens). On disk, only the saved words ([WORDS_DIR]) and what was learned from
- * typing ([LEARNED_DIR]) go in. Never: the clipboard history (text and pictures), the background photo
+ * the files the code opens). Of the rest, only the saved words and what was learned from typing go in,
+ * read from their owner, the personal store (PersonalData, #736), in the text formats the word files
+ * had ([WordTexts]). Never: the clipboard history (text and pictures), the background photo
  * (a personal picture, and large), crash reports, debug logs, the feedback outbox, downloaded models,
  * fonts and language packs (large, and downloaded again), caches. These follow the Android auto-backup
  * rules (backup_rules.xml), with one difference made on purpose: the words and what was learned, kept
  * out of the cloud backup, go into this file, which the user makes, keeps and opens themselves.
  */
 object BackupContents {
-    /** The saved and learned words, files/userdict/<lang>.txt: [BackupData.words]. */
-    const val WORDS_DIR = UserWords.DICT_DIR
-    /** What was learned from typing, files/personal/<lang>.txt: [BackupData.learned]. */
-    const val LEARNED_DIR = UserWords.PERSONAL_DIR
-
     private val STRING = PrefType.STRING
     private val BOOLEAN = PrefType.BOOLEAN
     private val INT = PrefType.INT
@@ -205,27 +200,32 @@ object BackupContents {
     val moveSchema = BackupSchema { file, key -> moved[file]?.keys?.get(key) }
 
     /** The backup of what [store] holds now; with [move], the move's (#456), with [moveExtras] too. */
-    fun collect(store: BackupStore, versionCode: Long, versionName: String, now: Long, move: Boolean = false): BackupData = BackupData(
-        appVersionCode = versionCode,
-        appVersionName = versionName,
-        createdAt = now,
-        settings = (if (move) moved else included).mapValues { (file, policy) ->
-            @Suppress("UNCHECKED_CAST")
-            store.prefs(file).filter { (key, value) -> policy.keys[key]?.accepts(value) == true } as Map<String, Any>
-        }.filterValues { it.isNotEmpty() },
-        words = store.wordFiles(WORDS_DIR),
-        learned = store.wordFiles(LEARNED_DIR),
-    )
+    fun collect(store: BackupStore, versionCode: Long, versionName: String, now: Long, move: Boolean = false): BackupData {
+        val texts = store.wordTexts() // one read of the personal data: the words and the models of one moment
+        return BackupData(
+            appVersionCode = versionCode,
+            appVersionName = versionName,
+            createdAt = now,
+            settings = (if (move) moved else included).mapValues { (file, policy) ->
+                @Suppress("UNCHECKED_CAST")
+                store.prefs(file).filter { (key, value) -> policy.keys[key]?.accepts(value) == true } as Map<String, Any>
+            }.filterValues { it.isNotEmpty() },
+            words = texts.words,
+            learned = texts.learned,
+        )
+    }
 
     /**
      * Whether [store] has words of its own that a restore would replace (#456): a saved or removed
      * word, anything learned from typing, or a Never suggest word. Settings do not count: a fresh
      * install writes some at its first start.
      */
-    fun hasOwnWords(store: BackupStore): Boolean =
-        store.wordFiles(WORDS_DIR).values.any { text -> LearnedWords.parse(text).let { it.size + it.removedSize > 0 } } ||
-            store.wordFiles(LEARNED_DIR).values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) } } ||
+    fun hasOwnWords(store: BackupStore): Boolean {
+        val texts = store.wordTexts()
+        return texts.words.values.any { text -> LearnedWords.parse(text).let { it.size + it.removedSize > 0 } } ||
+            texts.learned.values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) } } ||
             !(store.prefs(NeverSuggest.FILE)[NeverSuggest.KEY_WORDS] as? String).isNullOrBlank()
+    }
 
     /** A word line of a learned model's file (PersonalModel.save). */
     private const val LEARNED_WORD = "w\t"
@@ -249,19 +249,24 @@ object BackupContents {
 
     /**
      * Writes [plan] to [store], all or nothing: what it changes is read first, and put back if any
-     * write fails ([BackupProblem.NOT_WRITTEN]). The caller holds the words' lock (see [UserWords.LOCK]).
+     * write fails ([BackupProblem.NOT_WRITTEN]). The words and what was learned go in at once, one
+     * transaction of the personal store ([BackupStore.replaceWordTexts]). All of it runs as one step of
+     * the personal data's owner ([BackupStore.exclusive]): no word learned or deleted between the read
+     * and the write is undone by a rollback. A word deleted after the backup was made comes back with it,
+     * on purpose: the user asked for what the backup holds. A text file of an older version that could not
+     * be taken in does not block it (#751): it stays until the restore is written, which then deletes it,
+     * and stays after a rollback ([BackupStore.rollbackTexts]). Words that cannot be read otherwise stop it
+     * before anything changes ([BackupProblem.WORDS_UNREADABLE]).
      */
-    fun apply(store: BackupStore, plan: RestorePlan) {
+    fun apply(store: BackupStore, plan: RestorePlan) = store.exclusive {
         // The files the plan restores: a backup's, and for a move [moveExtras] too.
         val restored = moved.filterKeys { it in plan.settings }
         val before = Snapshot(
             prefs = restored.keys.associateWith { store.prefs(it) },
-            words = store.wordFiles(WORDS_DIR),
-            learned = store.wordFiles(LEARNED_DIR),
+            texts = store.rollbackTexts(),
         )
         try {
-            store.replaceWordFiles(WORDS_DIR, plan.words)
-            store.replaceWordFiles(LEARNED_DIR, plan.learned)
+            store.replaceWordTexts(WordTexts(plan.words, plan.learned))
             restored.forEach { (file, policy) ->
                 val current = before.prefs.getValue(file)
                 val wanted = wanted(file, policy, plan.settings.getValue(file), current, store)
@@ -272,6 +277,9 @@ object BackupContents {
             rollBack(store, before)
             throw BackupException(BackupProblem.NOT_WRITTEN, "restore not written", e)
         }
+        // Only now, so a rollback never finds a text file gone that its snapshot left out.
+        runCatching { store.restored() }
+        Unit
     }
 
     /**
@@ -289,8 +297,7 @@ object BackupContents {
 
     /** Puts back what [apply] read before it began; each part on its own, so one failure does not stop the rest. */
     private fun rollBack(store: BackupStore, before: Snapshot) {
-        runCatching { store.replaceWordFiles(WORDS_DIR, before.words) }
-        runCatching { store.replaceWordFiles(LEARNED_DIR, before.learned) }
+        runCatching { store.replaceWordTexts(before.texts) }
         before.prefs.forEach { (file, old) ->
             runCatching {
                 val now = store.prefs(file)
@@ -300,8 +307,14 @@ object BackupContents {
         }
     }
 
-    private class Snapshot(val prefs: Map<String, Map<String, Any?>>, val words: Map<String, String>, val learned: Map<String, String>)
+    private class Snapshot(val prefs: Map<String, Map<String, Any?>>, val texts: WordTexts)
 }
+
+/**
+ * Everything learned, in the text formats of a backup, by language: the saved and removed [words]
+ * (LearnedWords' text) and the [learned] models (PersonalModel's text).
+ */
+data class WordTexts(val words: Map<String, String>, val learned: Map<String, String>)
 
 /**
  * A backup checked and ready to restore: [settings] by included file (an empty map: that file's
@@ -317,7 +330,7 @@ class RestorePlan(
     val wordCount: Int get() = words.values.sumOf { LearnedWords.parse(it).size }
 }
 
-/** Where a backup is read from and restored to: the app's settings and word files (AppBackupStore), or a test's. */
+/** Where a backup is read from and restored to: the app's settings and personal data (AppBackupStore), or a test's. */
 interface BackupStore {
     /** Every key and value in the SharedPreferences [file]. */
     fun prefs(file: String): Map<String, Any?>
@@ -325,12 +338,34 @@ interface BackupStore {
     /** Removes [remove] and puts [put] in [file] at once; throws when it could not be written. */
     fun editPrefs(file: String, remove: Set<String>, put: Map<String, Any>)
 
-    /** The text of each language's file in [dir] (files/<dir>/<lang>.txt). */
-    fun wordFiles(dir: String): Map<String, String>
+    /**
+     * Everything learned now, every language's words and model. Throws, as [BackupProblem.WORDS_UNREADABLE]
+     * for the app's store, when any of it cannot be read.
+     */
+    fun wordTexts(): WordTexts
 
-    /** Makes [files] the language files of [dir]: each written whole, the others deleted; throws on failure. */
-    fun replaceWordFiles(dir: String, files: Map<String, String>)
+    /**
+     * What a restore puts back if it fails ([BackupContents.apply]): as [wordTexts], but a text file of an
+     * older version that could not be taken in (#751) is left out and stays where it is, so it never
+     * blocks a restore. Throws as [wordTexts] for anything else.
+     */
+    fun rollbackTexts(): WordTexts = wordTexts()
+
+    /**
+     * Makes [texts] everything learned, all or nothing: a language missing loses its words or model.
+     * Throws when it was not written (nothing changed then). A text file left stays until [restored].
+     */
+    fun replaceWordTexts(texts: WordTexts)
+
+    /** The restore was written whole: what it replaced may go now (a text file left, #751). Never fails it. */
+    fun restored() {}
 
     /** Whether this phone has its own background photo. */
     fun hasPhoto(): Boolean
+
+    /**
+     * Runs [work] as one step of whatever owns the words (the personal data's thread, #736): nothing
+     * else reads or writes them in between. A store of its own runs it at once.
+     */
+    fun <T> exclusive(work: () -> T): T = work()
 }

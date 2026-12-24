@@ -31,7 +31,7 @@ class CorrectorSwitchBackTest {
 
     private val app: Context = ApplicationProvider.getApplicationContext()
     /** With room for a spare whatever else this test JVM holds: the heap checks have tests of their own. */
-    private val repository = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+    private val repository = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
     private val ready = mutableListOf<Triple<String, Corrector?, Long>>()
 
     @After
@@ -130,7 +130,7 @@ class CorrectorSwitchBackTest {
         for ((lang, common) in COMMON_WORDS) {
             val sizes = ArrayList<Long>()
             for (attempt in 1..HEAP_TRIES) {
-                val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+                val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
                 try {
                     val before = usedHeap()
                     val corrector = load(lang, own)
@@ -150,7 +150,7 @@ class CorrectorSwitchBackTest {
     @Test
     fun `a switch back keeps the language left even with little heap, as nothing is built`() {
         var free = Long.MAX_VALUE
-        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { free })
         try {
             load("ru", own)
             load("en", own)
@@ -165,7 +165,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `a heap without room for a spare lets the language left go before the next one is built`() {
-        val tight = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") - 1 }) { 0L }
+        val tight = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") - 1 })
         try {
             load("en", tight)
             tight.request("he", keys("he"))
@@ -181,7 +181,7 @@ class CorrectorSwitchBackTest {
     fun `the room asked for follows the language to be built`() {
         assertTrue(CorrectorRepository.need("he") <= CorrectorRepository.need("en"))
         assertTrue(CorrectorRepository.need("en") < CorrectorRepository.need("ru"))
-        val room = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") }) { 0L }
+        val room = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") })
         try {
             load("en", room)
             load("he", room)
@@ -206,7 +206,7 @@ class CorrectorSwitchBackTest {
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "he.lex.failed").writeText(stamp)
         var free = CorrectorRepository.need("he")
-        val room = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        val room = CorrectorRepository(app, freeHeap = { free })
         try {
             load("en", room)
             room.request("he", keys("he"))
@@ -235,7 +235,7 @@ class CorrectorSwitchBackTest {
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "ru.lex.failed").writeText(stamp)
         var free = Long.MAX_VALUE
-        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { free })
         try {
             load("he", own)
             load("en", own)
@@ -253,7 +253,7 @@ class CorrectorSwitchBackTest {
     @Test
     fun `the spare a switch lets go counts towards the room for the next build`() {
         var free = Long.MAX_VALUE
-        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { free })
         try {
             load("ru", own)
             load("en", own)
@@ -272,7 +272,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `a build out of memory with a spare held lets the spare go and is tried once more`() {
-        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
         try {
             load("he", own)
             val real = own.builder
@@ -298,7 +298,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `a build out of memory with no spare is not tried again at once`() {
-        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
         try {
             var builds = 0
             own.builder = { _, _, _ ->
@@ -326,7 +326,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `a build out of memory is built again at a later request, and then loads`() {
-        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
         try {
             val real = own.builder
             var builds = 0
@@ -361,7 +361,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `a build out of memory is built again after 30 s, 2 and 10 min, then only at a switch`() {
-        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
         try {
             var now = 0L
             own.clockMs = { now }
@@ -396,7 +396,7 @@ class CorrectorSwitchBackTest {
     @Test
     fun `an unreadable word list is not built again at a field, another failure once more 30 s on`() {
         for ((thrown, failure) in listOf(null to CorrectorRepository.Failure.UNREADABLE, IllegalStateException("a test's build") to CorrectorRepository.Failure.ERROR)) {
-            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
             try {
                 var now = 0L
                 own.clockMs = { now }
@@ -424,9 +424,39 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
+    fun `learned words the store could not read are tried again at every later request, 30 s apart, without a limit (#751)`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE })
+        try {
+            var now = 0L
+            own.clockMs = { now }
+            var builds = 0
+            own.builder = { _, _, _ ->
+                builds++
+                throw com.github.dm17ryk.smartaikeyboard.store.PersonalData.Unreadable()
+            }
+            repeat(2) { ask(own, "en") }
+            assertEquals("one build at once", 1, builds)
+            assertEquals(CorrectorRepository.Failure.PERSONAL_UNREADABLE, own.failure("en"))
+            for (round in 2..6) {
+                now += CorrectorRepository.PERSONAL_RETRY_MS - 1
+                ask(own, "en")
+                assertEquals("not before 30 s", round - 1, builds)
+                now += 1
+                ask(own, "en")
+                assertEquals("30 s on, again: try $round", round, builds)
+            }
+            now += DAY_MS
+            ask(own, "en")
+            assertEquals("a day on, still", 7, builds)
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
     fun `a low-RAM phone keeps no spare`() {
         shadowOf(app.getSystemService(ActivityManager::class.java)).setIsLowRamDevice(true)
-        val small = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L } // room enough: only low RAM counts
+        val small = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) // room enough: only low RAM counts
         try {
             load("en", small)
             load("he", small)

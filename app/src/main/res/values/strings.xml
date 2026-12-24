@@ -566,6 +566,7 @@
     <string name="backup_error_too_large">The file is too large to be a Typegrain backup. Nothing was changed.</string>
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
+    <string name="backup_error_words_unreadable">Free up space or restart the phone: your learned words could not be read.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
 
     <!-- Settings > Dictionary & learning > Never suggest (#45); values-ru and values-iw have them too -->
@@ -703,7 +704,8 @@
     <string name="move_failed_check">the downloaded app did not pass its check, so it was deleted.</string>
     <string name="move_failed_download">the download failed (%1$s).</string>
     <string name="move_failed_install">Android did not install it (%1$s).</string>
-    <string name="move_failed_hand_over">the words and settings could not be handed over (%1$s).</string>
+    <string name="move_failed_hand_over">the words and settings could not be handed over.</string>
+    <string name="move_failed_words_unreadable">your learned words could not be read just now. Free some space on the phone, or restart it.</string>
     <string name="move_failed_no_pins">this version cannot check the new app.</string>
     <string name="move_failed_signer">the Typegrain installed under the new name is not signed with Typegrain\'s own key, so nothing was handed to it. Remove that app first.</string>
     <string name="move_failed_not_taken">the new Typegrain did not take your words and settings.</string>

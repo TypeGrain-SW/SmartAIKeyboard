@@ -554,6 +554,8 @@ class AutocorrectSession(
         val r = restored ?: return
         restored = null
         val learned = r.learnWord?.takeIf { learningEnabled && learnConfirmed(it, WordSource.UNDO) }
+        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
+        if (!learningEnabled) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         onUndone(r.text, learned)
     }
@@ -576,8 +578,12 @@ class AutocorrectSession(
      * adds it to their words when that confirms it ([learnConfirmed]). Never a fragment of a word
      * ([continuesText]), nor in private fields. Call before [pick]; returns whether it was added.
      */
-    fun learnTypedPick(): Boolean =
-        learningEnabled && correctionEnabled && word.isNotEmpty() && !attached && learnConfirmed(currentWord, WordSource.PICKED)
+    fun learnTypedPick(): Boolean {
+        if (!correctionEnabled || word.isEmpty() || attached) return false
+        // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
+        if (!learningEnabled) return false.also { corrector()?.keepWhileHere(currentWord) }
+        return learnConfirmed(currentWord, WordSource.PICKED)
+    }
 
     /**
      * Where the space presses after the previous words landed ([onSpace]), oldest first; null for one
@@ -944,8 +950,10 @@ class AutocorrectSession(
     /**
      * The cursor moved or the field changed: forget everything about the current word. The word
      * stays in the editor as typed, so it is reported as committed (for learning) like any other.
+     * [dropped]: the word was left unchecked, found by a check no longer where the keyboard put it after
+     * a late report let it pass (#763); its entry teaches nothing ([CommittedWord.dropped]).
      */
-    fun reset() {
+    fun reset(dropped: Boolean = false) {
         keepRestored()
         spaceDue = false
         colonTook = 0
@@ -956,7 +964,7 @@ class AutocorrectSession(
             val typed = currentWord
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && typed.none(::isMark) && !code) {
-                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress))
+                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped))
             }
         }
         beforeLetters = false
