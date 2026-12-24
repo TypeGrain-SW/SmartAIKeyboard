@@ -164,7 +164,7 @@ class PersonalStoreTextCopyTest {
         val store = store()
         moveBoth(store)
         assertTrue(copyDir.exists())
-        assertTrue(store.replaceAll(mapOf("ru" to LearnedWords()), emptyMap()))
+        assertTrue(store.replaceAll(mapOf("ru" to LearnedWords()), emptyMap(), emptyMap()))
         assertFalse(copyDir.exists())
     }
 

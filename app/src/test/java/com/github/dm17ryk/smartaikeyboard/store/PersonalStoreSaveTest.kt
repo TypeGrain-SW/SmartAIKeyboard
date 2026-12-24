@@ -540,7 +540,7 @@ class PersonalStoreSaveTest {
         blocker.resolve("x").writeText("")
         var store = store()
         store.failAt = PersonalStore.Step.AFTER_COMMIT
-        assertTrue("committed: the caller must not roll it back", store.replaceAll(mapOf("ru" to words()), mapOf("ru" to model())))
+        assertTrue("committed: the caller must not roll it back", store.replaceAll(mapOf("ru" to words()), mapOf("ru" to model()), emptyMap()))
         store.failAt = null
         assertTrue("the line stayed", pendingFile.readText().contains("кот"))
         assertTrue("кот" in store.load("ru")!!.words)
