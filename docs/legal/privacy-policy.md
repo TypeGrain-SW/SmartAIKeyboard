@@ -38,7 +38,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 
 | What | Why | How to delete it |
 |---|---|---|
-| **Words and short phrases you use, and your own typos**, how you tap the keys, the long-press options you pick most, and how strong autocorrect should be for you | Better corrections and suggestions | Settings > Dictionary & learning: remove a word, or **Forget everything learned**. You can also turn learning off there. |
+| **Words and short phrases you use, and your own typos**, which words you write with a capital letter (names), how you tap the keys, the long-press options you pick most, and how strong autocorrect should be for you | Better corrections and suggestions | Settings > Dictionary & learning: remove a word, or **Forget everything learned**. You can also turn learning off there. |
 | **Words you never want suggested** | So the keyboard stops offering them | Settings > Dictionary & learning > **Never suggest**: remove a word. **Forget everything learned** leaves this list as it is. |
 | **Instructions you typed in Fix & style** (the recent ones) | So you can use them again | Delete one from the list of recent instructions, or clear the app's storage. |
 | **Your last choices in Picture to art**, for each app you used it in (the app's name and the choices) | So the tool opens as you left it | Uninstall the app or clear its storage. |

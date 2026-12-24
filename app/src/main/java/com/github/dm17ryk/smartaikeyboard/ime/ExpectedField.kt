@@ -155,6 +155,15 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     var lastReport = Report.OTHER
         private set
 
+    /**
+     * The last report was [Report.LATE] and its composing span is the one the keyboard itself had set in that
+     * older state: the field's composing text is still the keyboard's own, only told late (#772). The service
+     * must not take such a span for the app's own composing text. Never in an editor seen keeping composing
+     * text ([composingKept], #381): the keyboard's edits there leave no state with composing text known.
+     */
+    var lateComposingOurs = false
+        private set
+
     /** How many selections of the keyboard's edits are still to be reported, from before the last read or since (#763). */
     val openStates: Int get() {
         val now = clock()
@@ -218,6 +227,14 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * not reported within [OPEN_MS] of its edit will not be any more (the editor reports a change only,
      * and a batch may end where it began), so it is not matched.
      *
+     * With no word but an edit of the keyboard's waiting for its report (a correction Backspace may take
+     * back, the space after a comma, a word to join), a report of one of the keyboard's older selections
+     * is late too when [confirmLate] says so: the keyboard reads where the editor's cursor is now, and
+     * finds it where its own edits left it (#772). Asked only for such a report, never otherwise. When
+     * the read finds the cursor elsewhere, the report is not late, but a selection of the keyboard's
+     * still to be reported is still taken for its own (NEWEST), as before; the keyboard, which knows
+     * what it read, takes it for a tap when the cursor was found right there (#791).
+     *
      * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
      * the keyboard's edits arrived (the selection moved or not), composing text where they left none
      * means the editor kept it (one that says yes to finishComposingText and ignores it) or the app made
@@ -229,7 +246,10 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * known and none of the keyboard's edits on their way, [lengthLimit]) was put there by the app, and so
      * was composing text where they left none ([composingSeen]); both mark [changedElsewhere].
      */
-    fun selectionReported(start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1, wordOpen: Boolean = false): Boolean {
+    fun selectionReported(
+        start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1, wordOpen: Boolean = false,
+        confirmLate: () -> Boolean = { false },
+    ): Boolean {
         val reported = minOf(start, end) to maxOf(start, end)
         val composingReported = if (composingStart >= 0 && composingEnd >= 0 && composingStart != composingEnd) {
             minOf(composingStart, composingEnd) to maxOf(composingStart, composingEnd)
@@ -251,11 +271,15 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         // Composing text the keyboard's edits had then and have no more: no tap makes it, so the report is late.
         val surelyLate = lateOwn && composingReported != null && composingReported != currentComposing() &&
             readPast[late] == Sent(reported, composingReported)
+        // One of the keyboard's older selections, newer ones of its still to come: late, or a tap that landed there.
+        val older = i >= 0 && i < sentSelections.lastIndex || lateOwn
         lastReport = when {
-            wordOpen && (i >= 0 && i < sentSelections.lastIndex || lateOwn) || surelyLate -> Report.LATE
+            wordOpen && older || surelyLate || !wordOpen && older && confirmLate() -> Report.LATE
             ours -> Report.NEWEST
             else -> Report.OTHER
         }
+        val matched = if (i >= 0) sentSelections[i] else readPast.getOrNull(late)
+        lateComposingOurs = lastReport == Report.LATE && composingReported != null && matched?.composing == composingReported
         // The keyboard's edits all arrived: the report is of the field as they leave it. Not a late one,
         // whose composing text is of an older edit (#763).
         val allArrived = if (i >= 0) i == sentSelections.lastIndex else ours || !lateOwn && sentSelections.isEmpty()
