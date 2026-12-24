@@ -149,6 +149,14 @@ internal class PartTools(private val ctx: Context) {
         }
     }
 
+    /** A [line] of text with its [button] after it, or under it on a narrow screen or with large letters. */
+    fun lineWithButton(line: View, button: View): View = LinearLayout(ctx).apply {
+        orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(line, if (narrow) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT) else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(button, if (narrow) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })
+    }
+
     fun pairs(a: View, b: View, c: View, d: View): View = ctx.column {
         addView(sideBySide(a, b, leftToRight = false))
         addView(sideBySide(c, d, leftToRight = false))

@@ -64,6 +64,13 @@ internal class SoundCuts(private val first: SoundDraft) {
 
     private fun look(i: Int, range: Cut?) = history.replace(Step(draft, i, range))
 
+    /** With no sound picked, the stretch [r] is the one that would be added again, as it was; another there if it no longer fits. */
+    fun keepFree(r: Cut) {
+        if (picked >= 0) return
+        val fits = draft.hasRoom && draft.freeAt(r.start)?.let { r.end <= it.end } == true
+        if (fits) look(-1, r) else pickFree(r.start)
+    }
+
     /** What would be added around [at]: a third of a second of what is free there. */
     private fun stretch(at: Int): Cut? {
         val free = draft.freeAt(at) ?: return null

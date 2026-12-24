@@ -8,6 +8,9 @@ import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
+import com.github.dm17ryk.smartaikeyboard.sound.DraftPiece
+import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -22,6 +25,8 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
         fun onDrag(start: Int?, end: Int?)
         fun onDragEnd()
         fun onTouched(at: Int)
+        /** The left out sound [click] was touched: it is heard. */
+        fun onLeftOut(click: DraftPiece)
         /** Another stretch of the recording is shown. */
         fun onWindow()
     }
@@ -51,6 +56,7 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
             canvas.drawRect(xOf(it.start).coerceIn(l, r), top, xOf(it.end).coerceIn(l, r), bottom, fill)
         }
         d.pieces.forEachIndexed { i, p -> p.extent?.let { band(canvas, it, GroupLook.of(p.group).color(dark), i == cuts.picked, l, r) } }
+        d.leftOut.forEach { leftOut(canvas, it.extent!!) }
         // A bar that reaches into a sound has its color: the first one may begin a little before it.
         val bar = samplesIn(3 * dp)
         // Below the badges.
@@ -65,6 +71,7 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
             }
         }
         d.pieces.forEachIndexed { i, p -> p.extent?.let { badge(canvas, i, it, GroupLook.of(p.group)) } }
+        d.leftOut.forEach { crossed(canvas, it.extent!!) }
         val picked = cuts.picked
         cuts.edges?.let { if (picked >= 0) edges(canvas, it, GroupLook.of(d.pieces[picked].group).color(dark), GroupLook.on(dark)) else edges(canvas, it) }
         if (dragging) dragged(canvas) else marker(canvas, cuts.marker)
@@ -80,6 +87,34 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
         fill.color = ColorUtils.setAlphaComponent(color, 0xC0)
         canvas.drawRect(a, top, a + 1.5f * dp, bottom, fill)
         canvas.drawRect(b - 1.5f * dp, top, b, bottom, fill)
+    }
+
+    /** The band of a sound left out (#696): grey, and never too narrow to be seen. */
+    private fun leftOut(canvas: Canvas, at: Cut) {
+        val (a, b) = leftOutAt(at)
+        fill.color = colors.quiet
+        canvas.drawRect(a, top, b, bottom, fill)
+    }
+
+    private fun leftOutAt(at: Cut): Pair<Float, Float> {
+        val middle = xOf((at.start + at.end) / 2)
+        val half = max((xOf(at.end) - xOf(at.start)) / 2, LEFT_OUT_DP * dp / 2)
+        return middle - half to middle + half
+    }
+
+    /** Its badge, a cross on grey, under the row of the sounds' badges so that it covers none. */
+    private fun crossed(canvas: Canvas, at: Cut) {
+        val x = leftOutAt(at).let { (a, b) -> (a + b) / 2 }
+        if (x < 0 || x > width) return
+        val r = 9 * dp
+        val y = top + 38 * dp
+        fill.color = colors.ink
+        canvas.drawCircle(x, y, r, fill)
+        line.color = if (dark) 0xFF1B1B1F.toInt() else 0xFFFFFFFF.toInt()
+        line.strokeWidth = 2 * dp
+        val d = 3.5f * dp
+        canvas.drawLine(x - d, y - d, x + d, y + d, line)
+        canvas.drawLine(x - d, y + d, x + d, y - d, line)
     }
 
     /** The number of sound [i] and the sign of its keys, at the top of its band; the sign alone where bands are narrow. */
@@ -148,6 +183,23 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
         on.onDragEnd()
     }
 
-    override fun onTap(at: Int) = on.onTouched(at)
+    override fun onTap(at: Int) {
+        // A click's band is narrower than a finger: near it is on it, but where a sound is, or far from it in time.
+        val reach = minOf(samplesIn(NEAR_DP * dp), RecordingCleanup.ms(NEAR_MS, cuts.rate))
+        val near = cuts.draft.leftOut.indices.minByOrNull { abs(middleOf(it) - at) }?.takeIf { abs(middleOf(it) - at) <= reach }
+        if (near != null && cuts.draft.indexAt(at) < 0) on.onLeftOut(cuts.draft.leftOut[near]) else on.onTouched(at)
+    }
+
+    private fun middleOf(i: Int): Int = cuts.draft.leftOut[i].extent!!.let { (it.start + it.end) / 2 }
+
     override fun onWindow() = on.onWindow()
+
+    private companion object {
+        /** The narrowest band a sound left out is drawn as. */
+        const val LEFT_OUT_DP = 4
+        /** A tap this near to one is on it. */
+        const val NEAR_DP = 16
+        /** But no further than this: with a whole minute shown, a finger's width is seconds. */
+        const val NEAR_MS = 300
+    }
 }
