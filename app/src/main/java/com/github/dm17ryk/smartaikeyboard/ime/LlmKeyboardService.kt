@@ -192,6 +192,7 @@ class LlmKeyboardService : InputMethodService() {
         selStart = extracted.startOffset + minOf(extracted.selectionStart, extracted.selectionEnd)
         selEnd = extracted.startOffset + maxOf(extracted.selectionStart, extracted.selectionEnd)
         selectionUnsure = false
+        selectionFresh = true // read just now: what asks [selectionFresh] next needs no read of its own (#772)
         return true
     }
 
@@ -1901,8 +1902,18 @@ class LlmKeyboardService : InputMethodService() {
         // its next edit goes there (#381). Or, while a word is typed, a late one they did make (#763),
         // with newer ones still to be reported.
         val open = expected.openStates
-        val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied)
-        val report = if (emptied) ExpectedField.Report.OTHER else expected.lastReport
+        lateConfirmedCursor = -1
+        readCursor = null
+        val notOurs = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
+            ownCursorConfirmed()
+        }
+        // One of the keyboard's selections, where the read just found the cursor though its edits left it
+        // further on: a tap landed there (#791). Found elsewhere still, the report of the move is to come.
+        val movedByRead = expected.lastReport == ExpectedField.Report.NEWEST && newSelStart == newSelEnd && readCursor == newSelEnd
+        val movedByOthers = notOurs || movedByRead
+        val report = if (emptied || movedByRead) ExpectedField.Report.OTHER else expected.lastReport
+        // A late report of the keyboard's own older composing text: that text is still ours (#772).
+        if (report == ExpectedField.Report.LATE && expected.lateComposingOurs) composingNotOurs = false
         // A selection past the end of the text: the app changed it, even if the read due finds the same
         // text again (it wrote, then emptied the field): what is read next is where Undo stops (#381).
         if (historyAllowed && expected.changedElsewhere) historyUnsure = true
@@ -1958,7 +1969,13 @@ class LlmKeyboardService : InputMethodService() {
         // user put the cursor here (a tap, a cursor handle), or the app did (#385).
         val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
         val userMoved = moved || (!editedSinceReport || pickedElsewhere) && !awaitingCursor
-        if (late) {
+        if (late && lateConfirmedCursor >= 0) {
+            // Told late by reading the cursor (#772): where it is is known, read just now.
+            selStart = lateConfirmedCursor
+            selEnd = lateConfirmedCursor
+            selectionFresh = true
+            selectionUnsure = false
+        } else if (late) {
             selectionFresh = false
             selectionUnsure = true
         } else {
@@ -2076,6 +2093,32 @@ class LlmKeyboardService : InputMethodService() {
     /** Set after a key that changed the text while the session waits on the cursor (see [onUpdateSelection]). */
     private var awaitingCursor = false
     private var expectedCursor = -1
+
+    /** The cursor read for the report being handled, which told it late ([ownCursorConfirmed]); -1 for none. */
+    private var lateConfirmedCursor = -1
+
+    /** The cursor [ownCursorConfirmed] read for the report being handled (-1: a selection); null when it read none. */
+    private var readCursor: Int? = null
+
+    /**
+     * Whether a report of one of the keyboard's older selections, with no word open, is late (#772): only
+     * while an edit waits for its report (a correction Backspace takes back, the space after a comma, a
+     * word to join, the late check), and only when the editor's cursor, read now, is where the keyboard's
+     * edits left it. Read for every such report: an editor that merges its reports may hand over a tap as
+     * the next one, so what an earlier read found says nothing about it. A read that finds the cursor
+     * elsewhere, where the report says, tells a tap that landed on a place the keyboard's edits left
+     * ([readCursor], #791).
+     */
+    private fun ownCursorConfirmed(): Boolean {
+        if (!session.hasPendingEdit && !lateCheckDue) return false
+        val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
+        val ic = connection ?: return false
+        val cursor = reportedCursor(ic) ?: return false
+        readCursor = cursor
+        if (cursor != known.selEnd) return false
+        lateConfirmedCursor = known.selEnd
+        return true
+    }
 
     /**
      * Runs one session edit as a batch, so the editor reports a single cursor update for it. Every
@@ -2419,6 +2462,7 @@ class LlmKeyboardService : InputMethodService() {
                 val out = ev.text ?: return
                 lastSpaceAt = 0L
                 if (mode == Mode.ALPHA && !languageNoted && isWordPart(out)) { languageNoted = true; rememberLanguage() }
+                if (isWordPart(out)) lateCheckBeforeWord(ic)
                 sessionEdit(ic) {
                     dropLostWord(ic)
                     if (isWordPart(out)) session.onLetter(out, ev.touch, ev.autoCapital) else session.onSeparator(out)
@@ -2737,6 +2781,21 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The corrector came while the editor had yet to report the cursor: the late check runs after that report. */
     private var lateCheckDue = false
+
+    /**
+     * The corrector came after a word was finished, its report still on the way, and the next word
+     * begins (#772): the late check runs now, before the letter, if the editor's cursor, read once, is
+     * where the keyboard's edits left it. Once the next word is open, the check waits for that word to
+     * be finished, and by then the words it was for may be too far back to change. One read, before
+     * the letter: a tap may have come since any earlier one.
+     */
+    private fun lateCheckBeforeWord(ic: InputConnection) {
+        if (!lateCheckDue || session.currentWord.isNotEmpty()) return
+        val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return
+        if (reportedCursor(ic) != known.selEnd) return
+        lateCheckDue = false
+        checkLateWords() // the letter's own edit shows the strip next
+    }
 
     /** The languages already told that they type without corrections (#698, [CorrectionsNotice]). */
     private val toldNoCorrections = HashSet<String>()
