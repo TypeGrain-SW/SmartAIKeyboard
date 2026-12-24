@@ -391,10 +391,14 @@ class ProperNounsTest {
         }
     }
 
-    /** The written forms a names file lists: every line but comments and the "@name-after" cue lines (#643). */
+    /**
+     * The written forms a names file lists: every line but comments, the "@name-after" cue lines (#643)
+     * and the names kept only for a capital typed by hand (" ^", #743), which are no entries.
+     */
     private fun listedForms(file: File): List<String> =
         file.readLines(Charsets.UTF_8).map { it.substringBefore('#').trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("@") }.map { it.split(Regex("\\s+"))[0] }
+            .filter { it.isNotEmpty() && !it.startsWith("@") }.map { it.split(Regex("\\s+")) }
+            .filter { it.getOrNull(1) != "^" }.map { it[0] }
 
     /** tools/make_proper_nouns.py english_number_forms: "dungeons" -> "dungeon", "dodger" -> "dodgers". */
     private fun englishNumberForms(key: String): Set<String> {
@@ -429,8 +433,7 @@ class ProperNounsTest {
         // Every form of these adjectives in the list is offered only (tools/make_proper_nouns.py, ADJECTIVE_STEMS).
         val stems = Regex("^(южн|северн|западн|восточн|центральн|средн|верхн|нижн|ближн|дальн|нов|стар|велик|больш|мал|красн|бел|чёрн|черн|зелён|зелен|син|золот|свят)(ый|ий|ой|ая|яя|ую|юю|ое|ее|ого|его|ому|ему|ом|ем|ым|им|ых|их|ыми|ими)$")
         val list = TestData.properNouns("ru")
-        val forms = File(TestData.moduleDir, "src/main/assets/names/ru.txt").readLines(Charsets.UTF_8)
-            .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(' ')[0] }
+        val forms = listedForms(File(TestData.moduleDir, "src/main/assets/names/ru.txt"))
         for (form in forms.filter { stems.matches(it.lowercase()) }) {
             assertTrue("$form is put in by itself", list.lookup(form)!!.ambiguous)
         }
