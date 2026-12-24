@@ -447,6 +447,8 @@ class AutocorrectSession(
         previousWords = emptyList()
         wordBeforeDash = null
         recheckOffer = null
+        // A word picked up after the move may be another one written the same way (#743 review).
+        ownCapitalWord = null
     }
 
     /**

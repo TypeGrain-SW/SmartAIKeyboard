@@ -669,7 +669,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
-            val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
+            // Nor is a slip in such a name fixed ("Юлч" to "Юля", #743 review): that teaches no lower case either.
+            val added = confirmed && c != null && !c.isKnown(final) && !c.isCapitalOnly(final) && c.addUserWord(final, WordSource.EDITED)
             trace(
                 "learn_fix",
                 withFlag(
