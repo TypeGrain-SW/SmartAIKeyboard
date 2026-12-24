@@ -4,6 +4,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteStatement
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
@@ -287,6 +288,52 @@ internal object StoreRows {
         return values.size + counts.size + touches.size
     }
 
+    // ------------------------------------------------------------ the capitals the user keeps on words (#679)
+
+    /** The capitals of [lang], as stored: one table row per form of a word, put together by [LearnedCapitals.fromForms]. */
+    fun readCapitals(db: SQLiteDatabase, lang: String): LearnedCapitals {
+        val forms = ArrayList<LearnedCapitals.FormRow>()
+        db.rawQuery(
+            "SELECT word, form, capital_uses, lower_uses, undone, undone_at, last_used FROM learned_capital WHERE lang = ?",
+            arrayOf(lang),
+        ).use { c ->
+            while (c.moveToNext()) {
+                forms += LearnedCapitals.FormRow(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3), c.getInt(4), c.getLong(5), c.getLong(6))
+            }
+        }
+        return LearnedCapitals().load(LearnedCapitals.fromForms(forms))
+    }
+
+    /** The table's row (key, values) of every form of [rows], by word. */
+    private fun capitalRows(rows: Map<String, LearnedCapitals.Row>): LinkedHashMap<List<Any>, List<Any?>> {
+        val wanted = LinkedHashMap<List<Any>, List<Any?>>()
+        for ((word, row) in rows) for (f in LearnedCapitals.formRowsOf(word, row)) {
+            wanted[listOf(f.word, f.form)] = listOf(f.uses.toLong(), f.lowerUses.toLong(), f.sinceUndo.toLong(), f.undoneAt, f.lastUsed)
+        }
+        return wanted
+    }
+
+    /** Puts [capitals] in place of the capitals of [lang], writing only what changed. Returns the number of rows they have. */
+    fun writeCapitals(db: SQLiteDatabase, lang: String, capitals: LearnedCapitals, now: Long): Int {
+        val wanted = capitalRows(capitals.snapshot())
+        sync(db, Table.CAPITAL, lang, wanted, now)
+        return wanted.size
+    }
+
+    /**
+     * Writes the capitals of [changes], as [capitals] holds them now ([LearnedCapitals.rowsOf]): of each word
+     * the stored forms are made the forms it has, none when it is gone. Returns the rows written or deleted.
+     */
+    fun writeCapitalChanges(db: SQLiteDatabase, lang: String, capitals: LearnedCapitals, changes: LearnedCapitals.Changes, now: Long): Int {
+        if (changes.whole) return writeCapitals(db, lang, capitals, now)
+        var written = 0
+        for ((word, row) in capitals.rowsOf(changes)) {
+            val wanted = capitalRows(if (row == null) emptyMap() else mapOf(word to row))
+            written += sync(db, Table.CAPITAL, lang, wanted, now, " AND word = ?", listOf(word))
+        }
+        return written
+    }
+
     // ------------------------------------------------------------ writing what changed (#727)
 
     /**
@@ -436,6 +483,7 @@ internal object StoreRows {
         COUNT("personal_count", listOf("kind", "key"), listOf("value")),
         TOUCH("touch", listOf("large", "letter"), listOf("count", "dx", "dy")),
         VALUE("personal_value", listOf("name"), listOf("value")),
+        CAPITAL("learned_capital", listOf("word", "form"), listOf("capital_uses", "lower_uses", "undone", "undone_at", "last_used")),
     }
 
     /**

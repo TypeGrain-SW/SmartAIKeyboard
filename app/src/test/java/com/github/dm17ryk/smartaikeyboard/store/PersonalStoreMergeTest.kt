@@ -110,7 +110,7 @@ class PersonalStoreMergeTest {
     @Test
     fun `a file after an import into a fresh install is merged, never put in place of the import (#736)`() {
         val store = store()
-        assertTrue(store.replaceAll(mapOf("ru" to firstWords()), mapOf("ru" to firstModel())))
+        assertTrue(store.replaceAll(mapOf("ru" to firstWords()), mapOf("ru" to firstModel()), emptyMap()))
         assertTrue(store.moveModelIn("ru", write(PersonalStore.MODEL, "later model")) { laterModel() })
         assertEquals(PersonalStore.Took.MERGED, store.lastTook)
         assertTrue(store.moveWordsIn("ru", write(PersonalStore.WORDS, "later words")) { laterWords() })

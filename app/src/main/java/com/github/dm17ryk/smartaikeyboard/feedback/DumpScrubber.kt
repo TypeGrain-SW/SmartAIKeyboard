@@ -209,6 +209,8 @@ object DumpScrubber {
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
+        // A name written with a capital in the middle of a sentence, counted (#679): which kind of use, how many of each so far.
+        "learn_capital" to mapOf("capital" to B, "uses" to N, "lower" to N, LANG),
         "learn_pick_skipped" to mapOf("skipped" to ID, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
