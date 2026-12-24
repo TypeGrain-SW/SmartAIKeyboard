@@ -393,6 +393,49 @@ class LateReportServiceTest {
         assertEquals(" fs", text())
     }
 
+    // ------------------------------------------------------------------ a tap merged into late reports (#772)
+    // Two late reports of the keyboard's are read and found true; the editor then merges the rest into the
+    // tap's. That report must be read again, not taken as late because the earlier ones were.
+
+    @Test
+    fun `a slide on Delete after a tap merged into late reports takes the word before the cursor`() {
+        tapMergedBeforeComma()
+        slide(SpecialKey.SELECT_WORDS)
+        slide(SpecialKey.DELETE_WORD)
+        assertEquals("a ,", text())
+    }
+
+    @Test
+    fun `a letter after a tap merged into late reports goes where the cursor went`() {
+        tapMergedBeforeComma()
+        typeLate("x", lag = 0)
+        assertEquals("a sox,", text())
+    }
+
+    @Test
+    fun `a letter after a tap on a place the keyboard's edits left goes there without the comma's space`() {
+        // The tap's report, the others merged into it, is of the cursor after "i": one of the keyboard's
+        // own, but the read finds the cursor right there, not after the comma: a tap (#791).
+        typeLate("i,", lag = 99)
+        assertEquals("I,", text())
+        tap(1, dropComposing = true)
+        mergeDue()
+        typeLate("h", lag = 0)
+        assertEquals("Ih,", text())
+    }
+
+    @Test
+    fun `a Backspace after a tap merged into late reports deletes there and leaves the correction`() {
+        typeLate("the the teh ", lag = 99)
+        assertEquals("the the the ", text())
+        repeat(4) { report(due.removeFirst()) }
+        tap("the the ".length, dropComposing = true)
+        mergeDue()
+        key(null)
+        reportAll()
+        assertEquals("the thethe ", text())
+    }
+
     // ------------------------------------------------------------------ nothing written where the cursor was (#763 review)
 
     @Test
@@ -565,6 +608,22 @@ class LateReportServiceTest {
         tap("a ".length, dropComposing = true)
         due.clear()
         report(afterSpace)
+    }
+
+    /** "a so," typed, two of its reports handed over, a tap before the comma, and the rest merged into the tap's report. */
+    private fun tapMergedBeforeComma() {
+        typeLate("a so,", lag = 99)
+        assertEquals("a so,", text())
+        repeat(2) { report(due.removeFirst()) }
+        tap("a so".length, dropComposing = true)
+        mergeDue()
+    }
+
+    /** The editor hands over only the last report due: the earlier ones are merged into it. */
+    private fun mergeDue() {
+        val lastDue = due.last()
+        due.clear()
+        report(lastDue)
     }
 
     /** The field holds [after] already, the cursor at its start. */

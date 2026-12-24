@@ -158,7 +158,8 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     /**
      * The last report was [Report.LATE] and its composing span is the one the keyboard itself had set in that
      * older state: the field's composing text is still the keyboard's own, only told late (#772). The service
-     * must not take such a span for the app's own composing text.
+     * must not take such a span for the app's own composing text. Never in an editor seen keeping composing
+     * text ([composingKept], #381): the keyboard's edits there leave no state with composing text known.
      */
     var lateComposingOurs = false
         private set
@@ -229,7 +230,10 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * With no word but an edit of the keyboard's waiting for its report (a correction Backspace may take
      * back, the space after a comma, a word to join), a report of one of the keyboard's older selections
      * is late too when [confirmLate] says so: the keyboard reads where the editor's cursor is now, and
-     * finds it where its own edits left it (#772). Asked only for such a report, never otherwise.
+     * finds it where its own edits left it (#772). Asked only for such a report, never otherwise. When
+     * the read finds the cursor elsewhere, the report is not late, but a selection of the keyboard's
+     * still to be reported is still taken for its own (NEWEST), as before; the keyboard, which knows
+     * what it read, takes it for a tap when the cursor was found right there (#791).
      *
      * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
      * the keyboard's edits arrived (the selection moved or not), composing text where they left none

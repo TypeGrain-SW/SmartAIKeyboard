@@ -1560,7 +1560,6 @@ class LlmKeyboardService : InputMethodService() {
         editedSinceRead = false
         historyUnsure = false
         composingNotOurs = false
-        lateConfirmedAt = null // a read in the field before says nothing about this one (#772)
         expected.fieldStarted()
         wordSure() // a word of the old field is not checked against the new one (#763)
         addressInField = false
@@ -1904,10 +1903,15 @@ class LlmKeyboardService : InputMethodService() {
         // with newer ones still to be reported.
         val open = expected.openStates
         lateConfirmedCursor = -1
-        val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
+        readCursor = null
+        val notOurs = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
             ownCursorConfirmed()
         }
-        val report = if (emptied) ExpectedField.Report.OTHER else expected.lastReport
+        // One of the keyboard's selections, where the read just found the cursor though its edits left it
+        // further on: a tap landed there (#791). Found elsewhere still, the report of the move is to come.
+        val movedByRead = expected.lastReport == ExpectedField.Report.NEWEST && newSelStart == newSelEnd && readCursor == newSelEnd
+        val movedByOthers = notOurs || movedByRead
+        val report = if (emptied || movedByRead) ExpectedField.Report.OTHER else expected.lastReport
         // A late report of the keyboard's own older composing text: that text is still ours (#772).
         if (report == ExpectedField.Report.LATE && expected.lateComposingOurs) composingNotOurs = false
         // A selection past the end of the text: the app changed it, even if the read due finds the same
@@ -2093,24 +2097,25 @@ class LlmKeyboardService : InputMethodService() {
     /** The cursor read for the report being handled, which told it late ([ownCursorConfirmed]); -1 for none. */
     private var lateConfirmedCursor = -1
 
-    /** The keyboard's field state a read last found the cursor at ([ownCursorConfirmed]): no read again until it changes. */
-    private var lateConfirmedAt: FieldState? = null
+    /** The cursor [ownCursorConfirmed] read for the report being handled (-1: a selection); null when it read none. */
+    private var readCursor: Int? = null
 
     /**
      * Whether a report of one of the keyboard's older selections, with no word open, is late (#772): only
      * while an edit waits for its report (a correction Backspace takes back, the space after a comma, a
      * word to join, the late check), and only when the editor's cursor, read now, is where the keyboard's
-     * edits left it. A tap there cannot be told apart, and ends the pending edit as before. One read per
-     * state of the keyboard's: further late reports before its next edit are taken as late without one.
+     * edits left it. Read for every such report: an editor that merges its reports may hand over a tap as
+     * the next one, so what an earlier read found says nothing about it. A read that finds the cursor
+     * elsewhere, where the report says, tells a tap that landed on a place the keyboard's edits left
+     * ([readCursor], #791).
      */
     private fun ownCursorConfirmed(): Boolean {
         if (!session.hasPendingEdit && !lateCheckDue) return false
         val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
-        if (known != lateConfirmedAt) {
-            val ic = connection ?: return false
-            if (reportedCursor(ic) != known.selEnd) return false
-            lateConfirmedAt = known
-        }
+        val ic = connection ?: return false
+        val cursor = reportedCursor(ic) ?: return false
+        readCursor = cursor
+        if (cursor != known.selEnd) return false
         lateConfirmedCursor = known.selEnd
         return true
     }
@@ -2781,16 +2786,13 @@ class LlmKeyboardService : InputMethodService() {
      * The corrector came after a word was finished, its report still on the way, and the next word
      * begins (#772): the late check runs now, before the letter, if the editor's cursor, read once, is
      * where the keyboard's edits left it. Once the next word is open, the check waits for that word to
-     * be finished, and by then the words it was for may be too far back to change. One read at most,
-     * and none when a late report at the same state was already found where it should be.
+     * be finished, and by then the words it was for may be too far back to change. One read, before
+     * the letter: a tap may have come since any earlier one.
      */
     private fun lateCheckBeforeWord(ic: InputConnection) {
         if (!lateCheckDue || session.currentWord.isNotEmpty()) return
         val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return
-        if (known != lateConfirmedAt) {
-            if (reportedCursor(ic) != known.selEnd) return
-            lateConfirmedAt = known
-        }
+        if (reportedCursor(ic) != known.selEnd) return
         lateCheckDue = false
         checkLateWords() // the letter's own edit shows the strip next
     }
