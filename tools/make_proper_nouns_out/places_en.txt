@@ -5,7 +5,7 @@
 Acre	israel	48900	103	Acre	1	18	not listed: an everyday word, one of the 20000 most frequent
 Afula	israel	60000	50	Afula	0	0	name: no lower-case word of en_US, nor of Tatoeba
 Akko	israel	0	0	Acre	0	0	name: no lower-case word of en_US, nor of Tatoeba
-Amr	israel	41600	36	Shefa-Amr	0	0	name, added, kept though two letters swapped of "arm": a town of Israel of 20000 people or more
+Amr	israel	41600	36	Shefa-Amr	0	0	not taken: two letters swapped of "arm"
 Arad	israel	24436	54	Arad	0	0	name: no lower-case word of en_US, nor of Tatoeba
 Arara	israel	25823	16	Ar'ara	0	0	name, added
 Arraba	israel	27000	24	Arraba	0	0	name, added
@@ -43,7 +43,7 @@ Hanna	israel	42100	20	Pardes Hanna-Karkur	1	0	listed by another rule
 HaSharon	israel	56659	41	Hod HaSharon	0	0	name, added
 Herzlia	israel	0	0	Herzliya	0	0	name, added
 Herzliya	israel	95100	62	Herzliya	0	0	name, added
-Hod	israel	56659	41	Hod HaSharon	0	0	name, added, kept though a near key of "god": a town of Israel of 20000 people or more
+Hod	israel	56659	41	Hod HaSharon	0	0	not taken: a near key of "god"
 Holon	israel	194300	65	Holon	0	0	name: no lower-case word of en_US, nor of Tatoeba
 Hura	israel	23942	15	Hura	0	0	name, added
 Illit	israel	24158	36	Yokneam Illit	0	0	name, added
@@ -64,7 +64,7 @@ Lod	israel	75700	62	Lod	0	0	name, added, kept though a near key of "pod": a town
 Maalot	israel	23550	36	Ma'alot-Tarshiha	0	0	name, added
 Maccabim	israel	97097	46	Modi'in-Maccabim-Re'ut	0	0	name, added
 Maghar	israel	23624	21	Maghar	0	0	name, added
-Makr	israel	21508	14	Jadeidi-Makr	0	0	name, added, kept though two letters swapped of "mark": a town of Israel of 20000 people or more
+Makr	israel	21508	14	Jadeidi-Makr	0	0	not taken: two letters swapped of "mark"
 Malachi	israel	23100	39	Kiryat Malachi	0	0	listed by another rule
 Manda	israel	20188	16	Kafr Manda	0	0	name: no lower-case word of en_US, nor of Tatoeba
 Mevaseret	israel	24445	23	Mevaseret Zion	0	0	name, added
@@ -79,7 +79,7 @@ Ness	israel	50200	37	Ness Ziona	12	1	name: no lower-case word of en_US, nor of T
 Netanya	israel	217200	75	Netanya	0	0	name: no lower-case word of en_US, nor of Tatoeba
 Netivot	israel	31314	41	Netivot	0	0	name, added
 Neve	israel	25000	10	Neve Yaakov	0	0	name: no lower-case word of en_US, nor of Tatoeba
-Nof	israel	41200	48	Nof HaGalil	0	0	name, added, kept though a near key of "nod": a town of Israel of 20000 people or more
+Nof	israel	41200	48	Nof HaGalil	0	0	not taken: a near key of "nod"
 Ofakim	israel	29000	40	Ofakim	0	0	name, added
 Ono	israel	41900	41	Kiryat Ono	4	0	listed by another rule
 Or	israel	36706	40	Or Yehuda	5	17155	not taken: fewer than 3 letters

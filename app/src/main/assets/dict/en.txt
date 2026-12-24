@@ -142163,7 +142163,6 @@ alphafold	1
 alpina	1
 altria	1
 amigaos	1
-amr	1
 amstrad	1
 anthropic	1
 antix	1
@@ -142359,7 +142358,6 @@ hesburger	1
 hilti	1
 hisense	1
 hisilicon	1
-hod	1
 hoechst	1
 hongqi	1
 horch	1
@@ -142451,7 +142449,6 @@ macromedia	1
 maemo	1
 maersk	1
 maghar	1
-makr	1
 malwarebytes	1
 manpowergroup	1
 marimekko	1
@@ -142516,7 +142513,6 @@ nextcloud	1
 niconico	1
 nismo	1
 nmap	1
-nof	1
 nordea	1
 nordica	1
 nordvpn	1

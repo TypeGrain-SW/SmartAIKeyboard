@@ -304,7 +304,6 @@ Amish
 Amman
 Amos
 Amparo
-Amr
 Amritsar
 Amsterdam
 Amstrad
@@ -3607,7 +3606,6 @@ Hobbes
 Hobbs
 Hobson
 Hockney
-Hod
 Hodge
 Hodges
 Hodgkin
@@ -5007,7 +5005,6 @@ Majesty ?
 Majid
 Majorca
 Makita ?
-Makr
 Malabar
 Malacca
 Malachi
@@ -5935,7 +5932,6 @@ Nobel
 NoDoz
 Noelle
 Noemi
-Nof
 Noh
 Nokia
 Nola

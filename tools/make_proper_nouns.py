@@ -183,8 +183,9 @@ and SNAPSHOT.txt); it is read as data only.
     alone when it is one of the COMMON_RANK most frequent ("Bat", "Beer"), else only offered; one that is
     no ordinary word is a name ("Netanya"), its proof in OUT_DIR/proofs_en.txt. A word the dictionary
     lacks is a name and added to it, unless one slip from a frequent word (one_slip) types it; a town of
-    Israel of ISRAEL_SURE_POP people or more and the hand list are kept all the same, as in #731 ("Lod",
-    "pod"). Every word is written to OUT_DIR/places_en.txt with what became of it.
+    Israel of ISRAEL_SURE_POP people or more whose whole name is that word, and the hand list, are kept
+    all the same, as in #731 ("Lod", "pod"). A word of a longer name is not ("Hod" of "Hod HaSharon", a
+    slip of "god"): nobody types it alone. Every word is written to OUT_DIR/places_en.txt with what became of it.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 
@@ -2047,12 +2048,13 @@ def english_places(folder, rank, entries, capital, lower, spelling, pairs, missp
         if pop < ISRAEL_SURE_POP and links < SETTLEMENT_MIN_LINKS:
             continue
         group = 'israel' if pop >= ISRAEL_SURE_POP else 'israel-small'
-        for word in EN_WORD_SPLIT.split(label):
-            if not EN_PLACE_WORD.match(word):
-                continue  # "al" of "Umm al-Fahm": a particle, written in lower case
+        # Not "al" of "Umm al-Fahm": a particle, written in lower case.
+        words = [w for w in EN_WORD_SPLIT.split(label) if EN_PLACE_WORD.match(w)]
+        for word in words:
             # The dictionary has no apostrophes ("dont"): "Ra'anana" is "Raanana", the other usual spelling.
+            # A slip word is kept for a big town only as its whole name ("Lod"), not as a word of a longer one.
             consider(word.replace("'", ''), group, pop, links, label,
-                     group == 'israel' and 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
+                     group == 'israel' and len(words) == 1 and 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
     return listed, added, proof, table
 
 

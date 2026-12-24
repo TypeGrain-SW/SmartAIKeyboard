@@ -10,5 +10,5 @@ Test:
 - Type `a cold beer` and press Space: `beer` stays.
 
 Watch for:
-- A town put in where an ordinary word was meant ("saved" mistyped as "safed" now stays "Safed").
-- A short town typed alone still changed into a common word ("lod" to "Los").
+- A town put in where an ordinary word was meant ("saved" mistyped as "safed" now stays "Safed"; "i lod" was "i lost" and is now "i Lod").
+- "makr", "amr", "hod" or "nof" written as a town: only whole town names are known, not a word of a longer one ("Hod" of "Hod HaSharon").

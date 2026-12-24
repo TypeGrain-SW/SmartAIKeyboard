@@ -67,7 +67,7 @@ domain), from a pinned snapshot in tools/wikidata_names, and from the tool's own
 brands ("Авито", "Venmo"). Since #725, ru.txt's block also holds the case forms of common first names
 and short forms ("Юле", "Диме") the list lacked, from the same snapshot, the tool's hand list and
 OpenCorpora (see ../names/NOTICE.txt), and since #731 the case forms of places ("Екатеринбурге",
-"Хайфе"); since #748, en.txt's block also holds the words of Israel's towns ("ashdod", "herzliya"). After it, a "#generated words of places" line starts ru.txt's last block: the adjectives
+"Хайфе"); since #748, en.txt's block also holds the words of Israel's towns ("ashdod", "herzliya"). After ru.txt's block, a "#generated words of places" line starts its last block: the adjectives
 and the words for the people of common places ("екатеринбургский", "минчанин"), ordinary words in
 lower case, each form from OpenCorpora or by the usual endings, from the tool's hand list. They are written by
 tools/make_proper_nouns.py with ../names/<lang>.txt (see ../names/NOTICE.txt). Only the names are
