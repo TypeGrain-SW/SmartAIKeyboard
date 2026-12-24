@@ -94,10 +94,6 @@ class MisspellingSessionTest {
     }
 
     /**
-     * Two words typed right are never glued into a misspelling the corrector learned by use ("ктоб"
-     * typed often): the list writes them apart (#753 review). One the user keeps is their spelling.
-     */
-    /**
      * "ухты" is a form of the town Ухта too, but in chat it is the interjection: put in as "ух ты", with the
      * names on, never "Ухты" (#757 review). "из Ухты" takes one undo.
      */
@@ -116,6 +112,10 @@ class MisspellingSessionTest {
         }
     }
 
+    /**
+     * Two words typed right are never glued into a misspelling the corrector learned by use ("ктоб"
+     * typed often): the list writes them apart (#753 review). One the user keeps is their spelling.
+     */
     @Test
     fun `two words a misspelling learned by use writes apart stay apart`() {
         for (source in listOf(WordSource.TYPED, WordSource.UNKNOWN)) {
@@ -171,6 +171,20 @@ class MisspellingSessionTest {
         for (ch in "и еслиб ") if (ch == ' ') nextSession.onSpace() else nextSession.onLetter(ch.toString())
         assertEquals("и еслиб ", next.toString())
         assertEquals(emptyList<String>(), learned)
+    }
+
+    /** The right form picked on the strip teaches nothing of what was typed (#773: "колограм", "нарежте"). */
+    @Test
+    fun `a misspelling put right by a pick does not become known`() {
+        val learned = ArrayList<String>()
+        ru.onWordLearned = { word, _, _ -> learned += word }
+        for ((typed, right) in listOf("колограм" to "килограмм", "нарежте" to "нарежьте")) {
+            type("два $typed")
+            session.pick(right) // puts its own space after the word
+            assertFalse(typed, ru.isKnown(typed))
+        }
+        assertEquals("два килограмм два нарежьте ", editor.toString())
+        assertTrue("$learned", learned.none { it == "колограм" || it == "нарежте" })
     }
 
     @Test

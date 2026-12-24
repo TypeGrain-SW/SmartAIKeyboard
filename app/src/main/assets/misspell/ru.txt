@@ -62,7 +62,8 @@
 покрайней	по крайней
 стобой	с тобой
 оттебя	от тебя
-# "ухты" is also a form of the town Ухта ("из Ухты"); kept: the interjection is far more common, and one undo keeps the town (#757).
+# "ухты" is also a form of the town Ухта ("из Ухты"); kept: the interjection is far more common. An undo keeps the town where it
+# was typed; the word is learned, and stays as typed afterwards, only once it was kept so before (#89, #757).
 ухты	ух ты
 какже	как же
 ктому	к тому
@@ -219,6 +220,8 @@
 # Reported misspellings the dictionary does not have (#497): reviewed by hand like the rest. The
 # spelling slips (assets/spelling) put such words right too; a word listed here needs no lead.
 дезайнер	дизайнер
+# Written as said (#570): no Russian word is spelled so.
+севодня	сегодня
 # A particle glued on (#753): "еслиб" was typed and kept on the phone. Without the table it was put in
 # as "если", the particle lost, or kept once learned.
 хотяб	хотя б
@@ -258,6 +261,14 @@
 просходит	происходит
 присходит	происходит
 просиходит	происходит
+
+# A unit written with one "м" (#773). The dictionary held these as words, so they were never put right,
+# and "колограм" stayed as typed. "Грам" is also a surname (Gram), but it is no name of the list, and the
+# names in other cases ("по Граму") are not touched.
+килограм	килограмм
+миллиграм	миллиграмм
+грам	грамм
+грама	грамма
 
 # "-ться" and "-тся" mixed up, where the spelling is no form of any verb. Pairs where both are
 # words ("нравиться", "вернутся", "извинятся") are left out, as above.

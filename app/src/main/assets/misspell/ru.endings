@@ -1,0 +1,26 @@
+# Russian endings typed without their soft sign (#773, #762), and the words the rule leaves alone.
+# An ending is of one of two kinds; take the first only where no other word ends so:
+# - put in ("wrong<TAB>right"): a typed word in none of the dictionaries with the wrong ending, whose
+#   form with the right ending is a dictionary word, gets that form ("нарежте": "нарежьте"); and the
+#   keyboard makes up no form with the wrong ending of a word that has the right one.
+# - forms only ("wrong<TAB>right<TAB>forms"): where the wrong ending is also another word's ending with
+#   a letter lost. The typed word is judged as any other ("убиват" may be "убивает" or "убивать"); only
+#   no form with the wrong ending is made up from another typed word ("подкибыват" never gives
+#   "подкидыват", neither put in nor on the strip).
+# A dictionary word with the ending stays (почте, мечте, мачте, Будапеште, хват, ват), as does a word
+# the user added. A line with one word is a word in no dictionary that is no slip and stays. "#" starts
+# a comment. A language without this file has no such rule.
+
+# The imperative plural after ж, ш, ч: "режьте", "ешьте", "прячьте". No word ends in -жте, -ште;
+# of those in -чте only the dictionary's (почте). "-жете" with its "е" lost ("нарежте" for "нарежете")
+# was measured: the rule changes none of them.
+жте	жьте
+ште	шьте
+чте	чьте
+# The infinitive in -вать: "подкидывать". "-ват" is also "-вает" or "-вают" with the vowel lost
+# ("убиват": убивает) and "-вата", "-вати" with the last letter lost ("кроват": кровати).
+ват	вать	forms
+
+# Short forms of adjectives in -оватый, whose verb in -овать is a dictionary word (pymorphy3).
+вороват
+пустоват

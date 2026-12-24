@@ -77,6 +77,7 @@ data class LanguageManifest(
             LanguageEntry.WORDS -> "words.tsv"
             LanguageEntry.BIGRAMS -> "bigrams.tsv"
             LanguageEntry.MISSPELLINGS -> "misspell.tsv"
+            LanguageEntry.MISSPELLED_ENDINGS -> "misspell_endings.tsv" // #773: builds before it refuse a pack that holds it
             LanguageEntry.SPELLING -> "spelling.tsv"
             LanguageEntry.ABBREVIATIONS -> "abbrev.tsv"
             LanguageEntry.NAMES -> "names.tsv"
