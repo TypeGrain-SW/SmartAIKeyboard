@@ -667,6 +667,31 @@ class TypistFitterTest {
 
     private fun slipsOf(log: LogWriter) = SlipFit(layouts).fit(listOf(log.lines.mapNotNull(TypistFitter::parseLine)))
 
+    @Test
+    fun `a correction put back for an address and given back again counts as before (#774)`() {
+        /** "abc" corrected to "abd" at its period as word 7, then [after]. */
+        fun corrected(vararg after: String): Map<SlipKind, Int> {
+            val log = LogWriter()
+            listOf("a", "b", "c", ".").forEach { log.key(it) }
+            log.event("""{"e":"word","typed":"abc","committed":"abd","corrected":true,"n":7,"lang":"en"}""")
+            after.forEach(log::event)
+            return slipsOf(log).slips
+        }
+        val plain = corrected()
+        assertEquals(1, plain.values.sum())
+        val kept = """{"e":"address_kept","n":7}"""
+        // Put back as typed when a letter came after the period: no slip.
+        assertEquals(emptyMap<SlipKind, Int>(), corrected(kept))
+        // The letter deleted again, or a stray one: the correction is in the text again, a slip as before.
+        for (how in listOf("deleted", "single")) {
+            assertEquals(how, plain, corrected(kept, """{"e":"address_dropped","n":7,"how":"$how"}"""))
+        }
+        // Back and put back again by the next letter: no slip.
+        assertEquals(emptyMap<SlipKind, Int>(), corrected(kept, """{"e":"address_dropped","n":7,"how":"deleted"}""", kept))
+        // Another word's number gives nothing back.
+        assertEquals(emptyMap<SlipKind, Int>(), corrected(kept, """{"e":"address_dropped","n":8,"how":"deleted"}"""))
+    }
+
     /** A correction of "abc" to "abd", then enough other words that an undo could no longer take it back. */
     private fun settledCorrection(): LogWriter {
         val log = LogWriter()

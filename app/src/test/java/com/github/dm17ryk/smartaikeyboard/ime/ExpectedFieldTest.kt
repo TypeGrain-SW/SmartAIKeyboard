@@ -425,6 +425,50 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `with no word being typed a report of an older state is late when the cursor is found where the edits left it (#772)`() {
+        // As in the test above: the field read before the reports of " " and "b" came.
+        field.fieldStarted()
+        read("a")
+        field.committed(" ", 1)
+        field.committed("b", 1)
+        read("a b")
+        var asked = 0
+        field.selectionReported(2, 2) { asked++; true }
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertEquals("asked once", 1, asked)
+        assertEquals("the field as the keyboard's edits leave it stays", FieldState("a b", 3, 3), field.state)
+        field.selectionReported(3, 3) { asked++; true }
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals("never asked for the newest", 1, asked)
+        // The cursor found elsewhere: the report is taken as a move, as a tap there.
+        field.fieldStarted()
+        read("a")
+        field.committed(" ", 1)
+        field.committed("b", 1)
+        read("a b")
+        assertTrue("the step ends there", field.selectionReported(2, 2) { false })
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a late report's composing text is the keyboard's own when that older state had it (#772)`() {
+        field.fieldStarted()
+        read("a ")
+        field.composed("f", 1)
+        field.composed("fs", 1)
+        field.composed("fsr", 1)
+        field.selectionReported(3, 3, 2, 3, wordOpen = true)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertTrue("the composing text of \"f\": the keyboard's", field.lateComposingOurs)
+        field.selectionReported(4, 4, wordOpen = true) // a selection alone, its composing text to come
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertFalse("no composing text reported", field.lateComposingOurs)
+        field.selectionReported(5, 5, 2, 5, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertFalse("only a late report is told so", field.lateComposingOurs)
+    }
+
+    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")
