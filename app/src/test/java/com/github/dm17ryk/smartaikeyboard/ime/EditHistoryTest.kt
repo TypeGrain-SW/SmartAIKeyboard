@@ -24,6 +24,38 @@ class EditHistoryTest {
     private fun redo(): String? = history.redo()?.target?.text
 
     @Test
+    fun `an undo or redo that was not sent leaves the history as it was before it`() {
+        fun build() = EditHistory().apply {
+            for (t in listOf("", "one", "one two", "one two three")) observe(FieldState(t, t.length, t.length), stepEnds = true)
+        }
+        /** Every undo, then every redo, as target texts. */
+        fun walk(h: EditHistory): List<String?> =
+            List(h.undoSteps) { h.undo()?.target?.text } + List(h.redoSteps) { h.redo()?.target?.text }
+
+        val want = walk(build())
+        val undone = build()
+        val was = undone.present!!
+        undone.notSent(undone.undo()!!, was)
+        assertEquals(was, undone.present)
+        assertEquals(want, walk(undone))
+
+        val redone = build()
+        redone.undo()
+        val below = redone.present!!
+        redone.notSent(redone.redo()!!, below)
+        assertEquals(below, redone.present)
+        assertEquals(1, redone.redoSteps)
+        assertEquals("one two three", redone.redo()?.target?.text)
+
+        // A field that is not where the move started: the history starts afresh from it.
+        val other = build()
+        val move = other.undo()!!
+        other.notSent(move, FieldState("else", 4, 4))
+        assertFalse(other.canUndo || other.canRedo)
+        assertEquals(FieldState("else", 4, 4), other.present)
+    }
+
+    @Test
     fun `a letter typed before the same letter is the one undo and redo change`() {
         history.observe(FieldState("aab", 0, 0))
         history.observe(FieldState("aaab", 1, 1)) // an "a" typed at the start, before the two there
