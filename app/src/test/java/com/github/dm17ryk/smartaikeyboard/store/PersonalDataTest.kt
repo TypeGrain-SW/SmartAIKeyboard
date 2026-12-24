@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.MergedManifest
+import com.github.dm17ryk.smartaikeyboard.TypegrainApp
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -646,6 +647,73 @@ class PersonalDataTest {
         assertNotSame(firstStore, PersonalStore.of(next))
         assertThrows(RejectedExecutionException::class.java) { first.await() }
         PersonalData.wipeForTest(app)
+    }
+
+    /** An earlier test's app, as Robolectric makes one per test. */
+    private fun earlierApp(app: Context) = object : ContextWrapper(app) {
+        override fun getApplicationContext(): Context = this
+    }
+
+    @Test
+    fun `a late thread with an ended app gets that app's own owner, stopped - the present owner stays (#780)`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        PersonalData.wipeForTest(app)
+        val earlier = earlierApp(app)
+        val old = PersonalData.of(earlier)
+        PersonalData.appEnded(earlier) // the earlier test ends
+        val present = PersonalData.of(app)
+        val presentStore = PersonalStore.of(app)
+        // A thread the earlier test left (the corrector's loader) asks with its app.
+        val late = CompletableFuture.supplyAsync { PersonalData.of(earlier) }.get(10, TimeUnit.SECONDS)
+        present.await() // still running: this test's page holds it
+        assertSame(present, PersonalData.of(app))
+        assertSame(presentStore, PersonalStore.of(app))
+        assertSame(old, late)
+        assertThrows(RejectedExecutionException::class.java) { late.getBlocking("en") }
+        PersonalData.wipeForTest(app)
+    }
+
+    @Test
+    fun `a late thread with an ended app that had no owner gets one that never ran (#780)`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        PersonalData.wipeForTest(app)
+        val earlier = earlierApp(app)
+        PersonalData.appEnded(earlier) // ended before its loader got to the personal data
+        val present = PersonalData.of(app)
+        val presentStore = PersonalStore.of(app)
+        val late = CompletableFuture.supplyAsync { PersonalData.of(earlier) }.get(10, TimeUnit.SECONDS)
+        present.await()
+        assertSame(present, PersonalData.of(app))
+        assertSame(presentStore, PersonalStore.of(app))
+        assertNotSame(present, late)
+        assertThrows(RejectedExecutionException::class.java) { late.getBlocking("en") }
+        assertThrows(RejectedExecutionException::class.java) { late.editWords("en", { true }) {} }
+        assertFalse(late.saver.saveNow())
+        late.changed() // a word the old keyboard learns late: nothing scheduled, no error
+        assertSame(late, PersonalData.of(earlier))
+        // With no owner at all (the next test's start), the ended app still makes none.
+        PersonalData.resetForTest()
+        assertSame(late, PersonalData.of(earlier))
+        PersonalData.wipeForTest(app)
+    }
+
+    @Test
+    fun `the app's end marks it ended - its owner, once another app's is made, answers it stopped (#780)`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        PersonalData.wipeForTest(app)
+        val mine = PersonalData.of(app)
+        (app as TypegrainApp).onTerminate()
+        assertSame("still the process's one until another app asks", mine, PersonalData.of(app))
+        val next = earlierApp(app) // here: the next test's app
+        val nextOwner = PersonalData.of(next)
+        assertNotSame(mine, nextOwner)
+        val late = CompletableFuture.supplyAsync { PersonalData.of(app) }.get(10, TimeUnit.SECONDS)
+        assertSame(mine, late)
+        assertThrows(RejectedExecutionException::class.java) { late.await() }
+        nextOwner.await()
+        assertSame(nextOwner, PersonalData.of(next))
+        PersonalData.resetForTest()
+        PersonalData.wipeForTest(next)
     }
 
     @Test
