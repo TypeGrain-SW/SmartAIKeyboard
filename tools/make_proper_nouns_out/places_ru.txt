@@ -156,11 +156,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Азоре	0	0	азор (NOUN): the place is read as this word	-	?	offered	Азор
 Азором	0	0	азор (NOUN): the place is read as this word	взором 0.3 / 1.4	?	offered	Азор
 Азору	0	0	азор (NOUN): the place is read as this word	взору 0.1 / 3.6	?	offered	Азор
-Аир	0	0	аир (NOUN): the place is this word as well	ари 2.7 / 5.9	-	left out: a slip of "ари" types it, and no form of the place is counted	Аир
-Аира	0	0	аир (NOUN): the place is this word as well	пира 0.2 / 2.8	-	left out: its nominative "Аир" is	Аир
-Аире	0	0	аир (NOUN): the place is this word as well	вире 0.0 / 3.0	-	left out: its nominative "Аир" is	Аир
-Аиром	0	0	аир (NOUN): the place is this word as well	сиром 0.0 / 0.5	-	left out: its nominative "Аир" is	Аир
-Аиру	0	0	аир (NOUN): the place is this word as well	пиру 0.1 / 1.2	-	left out: its nominative "Аир" is	Аир
+Аир	0	0	аир (NOUN): the place is this word as well	ари 2.7 / 5.9	-	left out: a slip of "ари" types it, and no form of the place is counted; not marked " ^": slips of words written with a capital inside a sentence 1.56, meant 5.9	Аир
+Аира	0	0	аир (NOUN): the place is this word as well	пира 0.2 / 2.8	-	left out: its nominative "Аир" is; not marked " ^": slips of words written with a capital inside a sentence 2.05, meant 2.8	Аир
+Аире	0	0	аир (NOUN): the place is this word as well	вире 0.0 / 3.0	-	left out: its nominative "Аир" is; not marked " ^": its nominative "Аир" is not	Аир
+Аиром	0	0	аир (NOUN): the place is this word as well	сиром 0.0 / 0.5	-	left out: its nominative "Аир" is; not marked " ^": its nominative "Аир" is not	Аир
+Аиру	0	0	аир (NOUN): the place is this word as well	пиру 0.1 / 1.2	-	left out: its nominative "Аир" is; not marked " ^": its nominative "Аир" is not	Аир
 Айн-Накуба	0	0	-	-	sure	name	Айн-Накуба
 Айн-Накубе	0	0	-	-	sure	name	Айн-Накуба
 Айн-Накубой	0	0	-	-	sure	name	Айн-Накуба
@@ -3238,16 +3238,16 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Дзержинскому	0	0	дзержинский (ADJF): a form of an adjective too	-	?	offered	Дзержинский
 Дзержинску	0	0	-	-	sure	name	Дзержинск
 Диего-Гарсия	0	0	-	-	sure	name	Диего-Гарсия
-Дили	0	1	Tatoeba in lower case	лили 20.1 / 5.9	-	left out: a slip of "лили" more often than meant	Дили
+Дили	0	1	Tatoeba in lower case	лили 20.1 / 5.9	-	left out: a slip of "лили" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 10.89, meant 5.9	Дили
 Дилос	0	0	-	-	sure	name	Дилос
 Дилоса	0	0	-	-	sure	name	Дилос
 Дилосе	0	0	-	-	sure	name	Дилос
 Дилосом	0	0	-	-	sure	name	Дилос
 Дилосу	0	0	-	-	sure	name	Дилос
-Диль	0	0	диля (NOUN): the place is read as this word; a well-known place	жиль 0.8 / 2.8	-	left out: its nominative "Дили" is	Дили
-Дилям	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
-Дилями	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
-Дилях	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is	Дили
+Диль	0	0	диля (NOUN): the place is read as this word; a well-known place	жиль 0.8 / 2.8	-	left out: its nominative "Дили" is; not marked " ^": slips of words written with a capital inside a sentence 0.41, meant 2.8	Дили
+Дилям	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is; not marked " ^": its nominative "Дили" is not	Дили
+Дилями	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is; not marked " ^": its nominative "Дили" is not	Дили
+Дилях	0	0	диля (NOUN): the place is read as this word; a well-known place	-	-	left out: its nominative "Дили" is; not marked " ^": its nominative "Дили" is not	Дили
 Димитровград	0	0	-	-	sure	name	Димитровград
 Димитровграда	0	0	-	-	sure	name	Димитровград
 Димитровграде	0	0	-	-	sure	name	Димитровград
@@ -7835,7 +7835,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Оше	0	0	-	роше 0.3 / 3.0	-	left out: its nominative "Ош" is	Ош
 Ошем	0	0	-	-	-	left out: its nominative "Ош" is	Ош
 Ошская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ошская область
-Ошу	0	0	-	шоу 26.5 / 1.2	-	left out: a slip of "шоу" more often than meant	Ош
+Ошу	0	0	-	шоу 26.5 / 1.2	-	left out: a slip of "шоу" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 1.72, meant 1.2	Ош
 Павлова	4	0	-	-	-	listed by another rule	Павлово
 Павлове	0	0	-	-	sure	name	Павлово
 Павлово	0	0	-	-	sure	name	Павлово
@@ -8238,7 +8238,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Праги	7	0	-	-	-	listed by another rule	Прага
 Прагой	0	0	-	-	sure	name	Прага
 Прагу	10	0	-	-	-	listed by another rule	Прага
-Прае	0	0	-	паре 3.2 / 4.1	-	left out: its nominative "Прая" is	Прая
+Прае	0	0	-	паре 3.2 / 4.1	-	left out: its nominative "Прая" is; not marked " ^": slips of words written with a capital inside a sentence 0.44, meant 4.1	Прая
 Праей	0	0	-	-	-	left out: its nominative "Прая" is	Прая
 Праи	0	0	-	пари 4.0 / 2.8	-	left out: its nominative "Прая" is	Прая
 Праю	0	0	-	парю 0.1 / 2.9	-	left out: its nominative "Прая" is	Прая
@@ -8584,11 +8584,11 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 рижском	0	0	-	-	-	word added	рижский
 рижскому	0	0	-	-	-	word added	рижский
 рижскую	0	0	-	-	-	word added	рижский
-Рила	0	0	рил (NOUN) 34	пила 3.0 / 3.0	-	left out: a slip of "пила" types it, and no form of the place is counted	Рила
-Риле	0	0	рил (NOUN) 34	гриле 0.6 / 4.1	-	left out: its nominative "Рила" is	Рила
-Рилой	0	0	-	милой 0.7 / 0.5	-	left out: its nominative "Рила" is	Рила
-Рилу	0	0	рил (NOUN) 34	пилу 0.5 / 2.9	-	left out: its nominative "Рила" is	Рила
-Рилы	0	0	рил (NOUN) 34	пилы 0.3 / 2.8	-	left out: its nominative "Рила" is	Рила
+Рила	0	0	рил (NOUN) 34	пила 3.0 / 3.0	-	left out: a slip of "пила" types it, and no form of the place is counted; not marked " ^": slips of words written with a capital inside a sentence 0.66, meant 3.0	Рила
+Риле	0	0	рил (NOUN) 34	гриле 0.6 / 4.1	-	left out: its nominative "Рила" is; not marked " ^": its nominative "Рила" is not	Рила
+Рилой	0	0	-	милой 0.7 / 0.5	-	left out: its nominative "Рила" is; not marked " ^": its nominative "Рила" is not	Рила
+Рилу	0	0	рил (NOUN) 34	пилу 0.5 / 2.9	-	left out: its nominative "Рила" is; not marked " ^": its nominative "Рила" is not	Рила
+Рилы	0	0	рил (NOUN) 34	пилы 0.3 / 2.8	-	left out: its nominative "Рила" is; not marked " ^": its nominative "Рила" is not	Рила
 Рим	92	0	-	-	-	listed by another rule	Рим
 Рима	73	0	-	-	-	listed by another rule	Рим
 Риме	153	0	-	-	-	listed by another rule	Рим
@@ -9019,7 +9019,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Саратову	0	0	-	-	sure	name	Саратов
 Саргассово море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Саргассово море
 Сарк	0	0	-	старк 2.9 / 5.9	sure	name	Сарк
-Сарка	0	0	-	марка 5.9 / 2.8	-	left out: a slip of "марка" more often than meant	Сарк
+Сарка	0	0	-	марка 5.9 / 2.8	-	left out: a slip of "марка" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 2.44, meant 2.8	Сарк
 Сарке	0	0	-	парке 2.0 / 3.0	sure	name, a slip close	Сарк
 Сарком	0	0	саркома (NOUN) 43	старком 0.2 / 0.5	?	offered, a slip close	Сарк
 Сарку	0	0	-	марку 2.1 / 1.2	sure	name, a slip close	Сарк
@@ -9909,7 +9909,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Таншань	0	0	-	-	sure	name	Таншань
 Таншаню	0	0	-	-	sure	name	Таншань
 Таншаня	0	0	-	-	sure	name	Таншань
-Таны	0	0	тан (NOUN) 594	штаны 19.1 / 8.3	-	left out: a slip of "штаны" more often than meant	Тана
+Таны	0	0	тан (NOUN) 594	штаны 19.1 / 8.3	-	left out: a slip of "штаны" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 1.09, meant 8.3	Тана
 Таоюане	0	0	-	-	sure	name	Таоюань
 Таоюанем	0	0	-	-	sure	name	Таоюань
 Таоюань	0	0	-	-	sure	name	Таоюань
