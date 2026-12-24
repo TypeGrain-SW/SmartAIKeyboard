@@ -3098,12 +3098,13 @@ class LlmKeyboardService : InputMethodService() {
                 // The same touches Space will use, so the middle suggestion is what Space commits.
                 val touches = session.currentTouches()
                 val autoCapital = session.autoCapital
+                val ownCapital = session.ownCapital
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue)
+                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital)
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the

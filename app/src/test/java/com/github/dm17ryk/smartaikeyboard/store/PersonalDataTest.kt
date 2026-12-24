@@ -512,7 +512,7 @@ class PersonalDataTest {
         }
         val first = start()
         val backup = LearnedWords().apply { add("restored", WordSource.TYPED, 5L) }
-        assertTrue(first.importAll(mapOf("en" to backup), emptyMap()))
+        assertTrue(first.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
         first.deleteTextsLeft() // the restore is written whole
         assertTrue("it could not be deleted", real.exists())
         first.await()
