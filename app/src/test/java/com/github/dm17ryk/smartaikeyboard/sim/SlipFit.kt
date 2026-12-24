@@ -361,6 +361,16 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             }
         }
 
+        /**
+         * An `address_dropped` (#774): the keyboard's correction of number [n], which an `address_kept` took
+         * back, is in the text again, so its claim counts again.
+         */
+        fun claimBack(n: Int?) {
+            val claim = claims.lastOrNull { n != null && it.n == n && it.byKeyboard && it.gone } ?: return
+            claim.gone = false
+            claim.settled = false
+        }
+
         /** A `learn_revert` without its words (#336): the open claim of its number, or of the same typed length. */
         fun learnRevertWordFree(len: Int?, n: Int?) {
             val claim = named(n, null, null, len) ?: return
@@ -534,6 +544,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 "learn_undo" -> w.dropUndone()
                 // A correction put back as typed inside an address (#411): the claim of that number is gone.
                 "address_kept" -> w.learnRevertWordFree(null, ev.wordId())
+                // That correction back after all, the text being no address (#774): the claim counts again.
+                "address_dropped" -> w.claimBack(ev.wordId())
                 "text" -> { w.reset(); w.textRead(i) }
                 "merge" -> w.merged(ev, i)
                 else -> when (val use = SlipEvents.use(name)) {
