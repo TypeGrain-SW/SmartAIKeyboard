@@ -122,4 +122,18 @@
     <string name="learned_changed_to">Изменено на %1$s</string>
     <string name="learned_restore">Вернуть</string>
     <string name="learned_restore_desc">Вернуть %1$s</string>
+    <!-- Откуда взялось выученное слово (#759) -->
+    <string name="learned_source_typed">Часто набиралось</string>
+    <string name="learned_source_edited">Вы исправили на него слово</string>
+    <string name="learned_source_undo">Вы отменили исправление</string>
+    <string name="learned_source_picked">Вы выбрали его в подсказках</string>
+    <string name="learned_source_hand">Добавлено вами</string>
+    <string name="learned_source_ai">Добавлено проверкой ИИ</string>
+    <string name="learned_source_unknown">Выучено раньше</string>
+    <!-- Почему слово убрано (#759) -->
+    <string name="learned_removed_deleted">Удалено вами</string>
+    <string name="learned_removed_edited">Изменено вами</string>
+    <string name="learned_removed_fixed">Вы потом его исправили</string>
+    <string name="learned_removed_cleanup">Очистка</string>
+    <string name="learned_removed_review">Проверка словаря</string>
 </resources>
