@@ -56,7 +56,7 @@ class RecheckSessionTest {
             session.trace = { event, fields -> events += event to fields.toMap() }
             learner.trace = { event, fields -> learned += event to fields.toMap() }
             session.onCommitted = { learner.onCommitted(it) }
-            session.onUndone = { restored, word -> learner.onUndone(restored, word) }
+            session.onUndone = { restored, word, after -> learner.onUndone(restored, word, after) }
             session.rejectedHere = learner::rejectedHere
         }
 

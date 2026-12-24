@@ -119,7 +119,8 @@ class AddressSessionTest {
         val (typo) = corrected(en, EN_TYPOS)
         assertEquals("$typo.x ", type(en, "$typo.x "))
         val (ruTypo) = corrected(ru, RU_TYPOS)
-        assertEquals("$ruTypo.е ", type(ru, "$ruTypo.е "))
+        // With its own period: one Cyrillic letter ended by Space was a slip next to the period (#774).
+        assertEquals("$ruTypo.е. ", type(ru, "$ruTypo.е. "))
     }
 
     @Test
@@ -167,16 +168,21 @@ class AddressSessionTest {
     }
 
     @Test
-    fun `Backspace after the first part of an address takes nothing back`() {
-        // Once put back, the correction is gone: Backspace deletes the letter, then the period, as usual.
+    fun `Backspace after the first part of an address gives the correction back, then works as after the period`() {
+        // The letter after the period deleted again: the text is no address, and the correction is back
+        // (#774). The next Backspace does what it does right after the period.
         val (user) = corrected(en, EN_TYPOS)
         val editor = Editor()
         val session = AutocorrectSession(editor) { en }
         typeInto(session, "$user.x")
         session.onBackspace { editor.deleteBefore(1) }
-        assertEquals("$user.", editor.toString())
+        assertEquals("${fixed(en, user)}.", editor.toString())
         session.onBackspace { editor.deleteBefore(1) }
-        assertEquals(user, editor.toString())
+        val plain = Editor()
+        val after = AutocorrectSession(plain) { en }
+        typeInto(after, "$user.")
+        after.onBackspace { plain.deleteBefore(1) }
+        assertEquals(plain.toString(), editor.toString())
     }
 
     @Test
