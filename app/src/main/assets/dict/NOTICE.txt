@@ -25,12 +25,12 @@ Link: https://tatoeba.org/
 Note: Counted from the Tatoeba sentences (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt in the source), and compiled with the word lists into en.lex, ru.lex and he.lex.
 
 Name: Brand names
-Files: en.lex ru.lex
+Files: en.lex ru.lex he.lex
 By: Wikidata contributors
 License: CC0 1.0
 License link: https://creativecommons.org/publicdomain/zero/1.0/
 Link: https://www.wikidata.org/
-Note: Brand, product and company names the list lacked, and (ru.txt) the case forms of common first names (#725) and places (#731) and the adjectives and people-words of common places, added after its "#generated brand names" line (en.txt, ru.txt in the source) by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list, and compiled with the list into en.lex and ru.lex. Names only.
+Note: Brand, product and company names the list lacked, (en.txt) the words of Israel's towns (#748), and (ru.txt) the case forms of common first names (#725) and places (#731) and the adjectives and people-words of common places, added after its "#generated brand names" line (en.txt, ru.txt in the source) by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list, and compiled with the list into en.lex and ru.lex. In Hebrew (#748), the names of places and people the list lacked, after he.txt's "#generated places and names" line, and the word pairs of Israel's town names, after he.bigrams.txt's "#generated pairs" line, compiled into he.lex. Names only.
 
 Word frequency dictionaries (en.txt, ru.txt, he.txt)
 
@@ -67,12 +67,18 @@ domain), from a pinned snapshot in tools/wikidata_names, and from the tool's own
 brands ("Авито", "Venmo"). Since #725, ru.txt's block also holds the case forms of common first names
 and short forms ("Юле", "Диме") the list lacked, from the same snapshot, the tool's hand list and
 OpenCorpora (see ../names/NOTICE.txt), and since #731 the case forms of places ("Екатеринбурге",
-"Хайфе"). After it, a "#generated words of places" line starts ru.txt's last block: the adjectives
+"Хайфе"); since #748, en.txt's block also holds the words of Israel's towns ("ashdod", "herzliya"). After ru.txt's block, a "#generated words of places" line starts its last block: the adjectives
 and the words for the people of common places ("екатеринбургский", "минчанин"), ordinary words in
 lower case, each form from OpenCorpora or by the usual endings, from the tool's hand list. They are written by
 tools/make_proper_nouns.py with ../names/<lang>.txt (see ../names/NOTICE.txt). Only the names are
 used. Run it again after tools/dict_paradigms, which rewrites everything after the first
 "#generated" line.
+
+Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
+names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata
+snapshot and the tool's own hand lists, written by tools/make_proper_nouns.py. he.bigrams.txt ends,
+after a "#generated pairs" line, with the word pairs of the names of Israel's towns ("ראש העין"),
+each with count 1, from the same snapshot; they are not Tatoeba counts.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)
 

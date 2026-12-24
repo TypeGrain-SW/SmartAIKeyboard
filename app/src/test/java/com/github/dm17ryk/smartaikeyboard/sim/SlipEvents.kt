@@ -38,6 +38,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `text_check_apply` | RESET | the spelling and punctuation check's fixes put in between keys (#126) |
  * | `text_check`, `text_check_list`, `text_check_ignore`, `text_check_pack` | IGNORED | the check found something, its list opened, its findings were ignored, or its rules failed to load (#126): the text is not touched |
  * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
+ * | `word_moved` | RESET | the word being typed was left as it is (#763): a report put the cursor elsewhere ("report"), or, after late reports were let pass, the check before a key or after a pause found it gone from before the cursor ("check"); a key's letter then starts afresh, as after `word_lost` |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
@@ -95,7 +96,7 @@ internal object SlipEvents {
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost", "word_moved",
             "text_check_apply",
         ).forEach { put(it, Use.RESET) }
         listOf(
