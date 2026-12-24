@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
+import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +41,24 @@ class BuiltInLanguagesTest {
             assertNull("$lang BIGRAMS", source.open(LanguageEntry.BIGRAMS))
         }
         assertNull(BuiltInLanguages.source(assets, "he").open(LanguageEntry.NAMES))
+    }
+
+    /**
+     * The names lists ship with the app (#743): a build reads its own assets/names, " ^" lines and all,
+     * and no bundled pack lists a names file, so no build reads a list newer than itself.
+     */
+    @Test
+    fun `the names lists are the app's own, and no bundled pack brings one`() {
+        for (lang in listOf("en", "ru")) {
+            val read = BuiltInLanguages.source(assets, lang).open(LanguageEntry.NAMES)!!.use { it.readLines() }
+            assertEquals(lang, File(TestData.assetsDir, "names/$lang.txt").readLines(Charsets.UTF_8), read)
+        }
+        val ru = BuiltInLanguages.source(assets, "ru").open(LanguageEntry.NAMES)!!.use { ProperNouns.load(it) }
+        assertTrue(ru.isCapitalOnly("Юля"))
+        for (lang in listOf("en", "ru", "he")) {
+            val manifest = File(TestData.assetsDir, "langpacks/$lang/manifest.json").readText(Charsets.UTF_8)
+            assertFalse(lang, LanguageManifest.fileOf(LanguageEntry.NAMES) in manifest)
+        }
     }
 
     @get:Rule
