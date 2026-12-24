@@ -75,7 +75,9 @@ internal open class FittedButton(context: Context) : Button(context) {
 
     /**
      * Tells the keycap where the label's letters are, from its resting face's middle (#598): a skin's shade under
-     * the legend ([KeycapDrawable.followsLegend]) reaches a large keyboard's wider label too.
+     * the legend ([KeycapDrawable.followsLegend]) reaches a large keyboard's wider label too. It runs on layout only:
+     * these keys get their text before they are laid out and keep it, so the box stays the label's; a key that
+     * changed its text at a fixed size, with no new layout, would have to report it again.
      */
     private fun reportInk() {
         val line = layout

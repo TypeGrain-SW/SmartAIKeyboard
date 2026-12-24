@@ -60,7 +60,7 @@ data class PressHatch(
  * Draws the cap effects of #478 and #483 ([SparkEdge], [Facets], [FaceScanlines], [PressHatch]) for
  * [SkinCapPainter]. Their paths are made once per face size, so drawing allocates nothing.
  */
-internal class CapExtras(look: CapLook, private val density: Float, legendInk: RectF? = null) {
+internal class CapExtras(look: CapLook, private val density: Float, legendInk: RectF? = null, tableInk: RectF? = legendInk) {
     private val sparks = look.cap<SparkEdge>()
     private val facets = look.cap<Facets>()
     private val scan = look.cap<FaceScanlines>()
@@ -70,10 +70,20 @@ internal class CapExtras(look: CapLook, private val density: Float, legendInk: R
     /** The stitching, quilting, dials, knurling, stones and balance wheel of #612. */
     private val atelier = AtelierCaps(look, density, legendInk).takeUnless { it.isEmpty }
 
-    /** Whether a dial here leaves out an hour mark under the key's label, so the key reports where it is drawn (#598). */
-    val followsLegend: Boolean get() = atelier?.followsLegend == true
-    /** The step-cut stones in their settings of #611. */
-    private val gems = GemCaps(look, density).takeUnless { it.isEmpty }
+    /** The step-cut stones in their settings of #611, the table built round [tableInk] (#663). */
+    private val gems = GemCaps(look, density, tableInk).takeUnless { it.isEmpty }
+
+    /** How many times the stone was built ([GemCaps.builds]); 0 with none. */
+    val gemBuilds: Int get() = gems?.builds ?: 0
+
+    /**
+     * Whether something here follows the key's label, so the key reports where it is drawn: a dial leaves out an hour
+     * mark under it (#598), a gem's table grows round it (#663).
+     */
+    val followsLegend: Boolean get() = atelier?.followsLegend == true || gems?.followsLegend == true
+
+    /** Whether the face keeps clear under a letter's tail: a dial's missing hour mark (#598), not a gem's table, which holds the whole label. */
+    val liftsTails: Boolean get() = atelier?.followsLegend == true
 
     /** Whether it has nothing to draw. */
     val isEmpty: Boolean get() = sparks == null && facets == null && scan == null && hatch == null && atelier == null && gems == null
