@@ -523,7 +523,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         session.onCommitted = { learner.onCommitted(it) }
-        session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
+        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
         // Before the first dictionary loads, so it never offers one of them (#45).
         applyNeverSuggest()
