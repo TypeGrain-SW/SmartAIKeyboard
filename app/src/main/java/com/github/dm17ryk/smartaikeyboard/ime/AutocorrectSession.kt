@@ -224,6 +224,23 @@ class AutocorrectSession(
         private set
 
     /**
+     * The first letter of the word being typed is a capital the user's own Shift put in (#743): not
+     * one auto caps gave it (for a sentence, or for every word of a field that asks for that), and not
+     * a word picked up again, whose capital's source is not known, unless it is the word just finished
+     * with such a capital ([ownCapitalWord]). Caps Lock types all the letters in
+     * capitals: such a word is an acronym to the corrector, never this. See [Corrector.correct].
+     */
+    var ownCapital = false
+        private set
+
+    /**
+     * The word just finished, as put in, when the user's own Shift typed its first letter ([ownCapital])
+     * and that letter is still its first: picked up again by Backspace ("Юля", Backspace twice, "я"), all
+     * of it or the start of it, it keeps that capital (#743). Any other word, pick or move forgets it.
+     */
+    private var ownCapitalWord: String? = null
+
+    /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
      * ([sentenceStartsAfter]): not after "e.g. " or "Wait... ", whatever the field asks for.
      */
@@ -247,6 +264,7 @@ class AutocorrectSession(
         val id: Int,
         val identifier: Boolean,
         val autoCapital: Boolean,
+        val ownCapital: Boolean,
     )
 
     private val word = StringBuilder()
@@ -429,6 +447,8 @@ class AutocorrectSession(
         previousWords = emptyList()
         wordBeforeDash = null
         recheckOffer = null
+        // A word picked up after the move may be another one written the same way (#743 review).
+        ownCapitalWord = null
     }
 
     /**
@@ -478,7 +498,10 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
-        if (fresh && picked == 0) this.autoCapital = autoCapital && sentenceStartsAtCursor()
+        if (fresh && picked == 0) {
+            this.autoCapital = autoCapital && sentenceStartsAtCursor()
+            ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
+        }
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)
@@ -529,10 +552,15 @@ class AutocorrectSession(
     private fun pickUpWord(): Int {
         replacesUndone = false
         autoCapital = false
+        ownCapital = false
         // Read once: whether a word is picked up, and whether the new one goes in before letters.
         val after = if (correctionEnabled) target.textAfter(1) else null
         beforeLetters = after?.firstOrNull()?.let(::isWordChar) == true
         val existing = wordAtCursor(after)
+        // Backspace took only letters off its end, so the first is still the one Shift typed.
+        ownCapital = !existing.isNullOrEmpty() && ownCapitalWord?.startsWith(existing) == true
+        // Not when nothing is picked up: the Backspace that takes the space after the word comes first.
+        if (existing != null) ownCapitalWord = null
         inIdentifier = gluedToIdentifier(existing?.length ?: 0)
         inAddress = addressBefore(existing?.length ?: 0)
         pickedUp = existing != null
@@ -807,6 +835,7 @@ class AutocorrectSession(
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
         previousWords = emptyList()
+        ownCapitalWord = null
         undo = null
         head = null
         recheckOffer = null
@@ -912,6 +941,7 @@ class AutocorrectSession(
      */
     fun reset(dropped: Boolean = false) {
         keepRestored()
+        ownCapitalWord = null
         spaceDue = false
         colonTook = 0
         if (word.isNotEmpty()) {
@@ -950,6 +980,7 @@ class AutocorrectSession(
         val dashed = wordBeforeDash
         wordBeforeDash = null
         lastFinished = null
+        ownCapitalWord = null
         val pending = head
         head = null
         correctedAtMark = null
@@ -988,6 +1019,7 @@ class AutocorrectSession(
         val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
         val touched = touches.toList()
         val capital = autoCapital
+        val own = ownCapital
         val replaces = takeReplaces()
         word.setLength(0)
         touches.clear()
@@ -997,10 +1029,10 @@ class AutocorrectSession(
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
-        if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
+        if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next, own)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue)
+        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
@@ -1036,13 +1068,14 @@ class AutocorrectSession(
         ))
         target.commit(out + trailing)
         lastFinished = Previous(typed, out, asTyped = asTyped)
+        ownCapitalWord = out.takeIf { own && it.firstOrNull() == asTyped.firstOrNull() }
         // The word before, read again now that this one, kept as typed, shows it was two words (#190).
         // Not when this word goes on as an identifier, a contraction or a hyphenated word.
         val split = if (c != null && autoCorrectEnabled && auto == null && replaces == 0 && apostrophe == null && !identifier && !address &&
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
+        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START)
@@ -1299,7 +1332,7 @@ class AutocorrectSession(
             val context = if (i == 0) late.context else checked[i - 1].committed
             val cue = if (i == 0) late.cue else context
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue)
+            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
                 ?: p.committed
@@ -1419,9 +1452,12 @@ class AutocorrectSession(
 
     /**
      * Joins the word being finished with the previous one or two words when the spaces between them
-     * were accidents ("пр ивет", "при в ет", "бол шое" with the space hit instead of "ь").
+     * were accidents ("пр ивет", "при в ет", "бол шое" with the space hit instead of "ь"). Not a name the
+     * list keeps only for a capital typed by hand ([Corrector.isCapitalOnly]) where the user's own Shift
+     * ([own]) typed it: "и Юля" is no "июля" (#743).
      */
-    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String): Boolean {
+    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String, own: Boolean): Boolean {
+        if (own && typed.drop(1).none(Char::isUpperCase) && c.isCapitalOnly(typed)) return false
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
             // A word that ends a split's journal entry (#190) is not merged: the merge would take that whole entry's place.

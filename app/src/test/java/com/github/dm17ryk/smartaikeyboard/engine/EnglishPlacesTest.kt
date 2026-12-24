@@ -72,7 +72,7 @@ class EnglishPlacesTest {
     /**
      * Typed with its capital inside a sentence ("I live in Lod", "near Hod HaSharon"), such a town stays as
      * typed. Not yet "in Nof" ("Not") and "jadeidi Makr" ("Make"): a word the dictionary lacks, typed with a
-     * capital by hand, that a slip of a frequent word types; left for #743.
+     * capital by hand, that a slip of a frequent word types; left for #784.
      */
     @Test
     fun `a short town typed with its capital stays as typed`() {
