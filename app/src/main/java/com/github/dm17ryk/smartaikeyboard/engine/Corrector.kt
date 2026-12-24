@@ -353,6 +353,17 @@ class Corrector(
         /** Cost of a space typed in place of a hyphen ("кто то" -> "кто-то"). */
         val hyphenSpaceCost: Double = 0.3,
         /**
+         * Cost of a letter left out of an ending the language lists for it ([Misspellings.endingFixOf]:
+         * Russian "нарежте" for "нарежьте", #773): none, as the form is what
+         * was meant, not a press that never registered (1.4, where "нарежет", two letters swapped, tied
+         * with it). The words with such an ending are dictionary words ("почте") or listed as no slip,
+         * so the form with "ь" leads unless a word a slip away is far more common ("слыште": "слышите").
+         * Of 684 typed imperatives (and contexts) 0 puts the form in for 568 and first on the strip for
+         * 588, against 542 and 548 at 0.3 and 90 and 144 at 1.4. Only for endings that are put in
+         * ([Misspellings.Ending.putIn]): Russian "-ват" is not.
+         */
+        val softSignCost: Double = 0.0,
+        /**
          * How much more often (log) the dictionary must have a hyphenated word than the same letters
          * typed as a dictionary word of their own before the hyphenated word replaces it: 30 times.
          * "чтото" (89) becomes "что-то" (162833) and "дайка" (93) "дай-ка" (2951), but "wifi" (318)
@@ -836,6 +847,24 @@ class Corrector(
     private fun keepsMisspelling(word: String): Boolean =
         word in keptWords || word in userWords && !((word in typedOften || word in learnedEarlier) && mayForget(word))
 
+    /**
+     * [lower] with the ending it lost a letter from put right ("нарежте": "нарежьте", "подкидыват":
+     * "подкидывать", #773, #762), or null: the language's endings ([Misspellings.endingFixOf]) give no such
+     * form, or the form is no dictionary word.
+     */
+    private fun endingForm(lower: String): Misspellings.EndingFix? =
+        misspellings.endingFixOf(lower)?.takeIf { lexicon.contains(it.form) }
+
+    /**
+     * Whether [form], a form missingForms would make up for the [typed] word, has an ending the language
+     * writes with one more letter, and that form is a dictionary word ([endingForm]). The typed word itself
+     * is such a form only where its ending is put in ([Misspellings.Ending.putIn]): "убиват" may be "убивает".
+     * The typed word counts in any of its spellings ([spellingKey]): "завоёвыват" for a typed "завоевыват"
+     * stays as without the endings.
+     */
+    private fun lacksEndingLetter(form: String, typed: String): Boolean =
+        endingForm(form)?.let { it.putIn || spellingKey(form) != spellingKey(typed) } == true
+
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
         val w = word.lowercase()
@@ -1093,6 +1122,12 @@ class Corrector(
                     generatedForms += form.text
                     offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
                 }
+            }
+            // An ending without its soft sign that is put in ("нарежте", #773): the form with "ь" at [Config.softSignCost].
+            // A fix the user taught for the word ("нарежет", mended so twice) wins over it: the form then gets no such cost.
+            misspellings.endingFixOf(lower)?.takeIf { fix -> fix.putIn && trusted.none { it != fix.form } }?.let { fix ->
+                val id = lexicon.rank(fix.form) ?: return@let
+                offer(Suggestion(fix.form, lp(id) - config.alpha * config.softSignCost + personalBonus(fix.form), config.softSignCost, Kind.CORRECTION))
             }
             // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
             // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
@@ -3258,9 +3293,10 @@ class Corrector(
                     val to = typed.substring(typed.length - keep)
                     if (to == from) continue
                     val form = inflections.join(stem, to)
-                    // A known misspelling ("прийди") is left out of the dictionary, not missing from it.
+                    // A known misspelling ("прийди") is left out of the dictionary, not missing from it; and so is
+                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762).
                     if (form == word || lexicon.contains(form) || form in userWords || misspellings.fixOf(form) != null ||
-                        !isPlausibleSpelling(form)) continue
+                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form)) continue
                     val cost = weightedCost(form, typing)
                     if (cost >= sourceCost) continue
                     val reliability = inflections.reliability(stem.last(), from, to)

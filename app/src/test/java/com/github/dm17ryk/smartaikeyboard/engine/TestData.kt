@@ -88,9 +88,10 @@ object TestData {
     fun textLexicon(lang: String): Lexicon =
         required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words) }
 
-    /** The app's misspellings table of [lang] (assets/misspell); empty for a language without one. */
+    /** The app's misspellings table of [lang] (assets/misspell), with its endings; empty for a language without one. */
     fun misspellings(lang: String): Misspellings =
-        source(lang).open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
+        (source(lang).open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY)
+            .let { table -> source(lang).open(LanguageEntry.MISSPELLED_ENDINGS)?.use(table::withEndings) ?: table }
 
     /** The app's spelling slips of [lang] (assets/spelling, #497); empty for a language without them. */
     fun spellingSlips(lang: String): SpellingSlips =
