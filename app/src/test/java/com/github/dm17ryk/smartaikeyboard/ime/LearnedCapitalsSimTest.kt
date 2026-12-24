@@ -164,6 +164,13 @@ class LearnedCapitalsSimTest {
             val right = names.gained + friends.values.sumOf { it.gained }
             println("  total: right $right, wrong $wrong")
             assertTrue("${l.lang}: ten right for one wrong ($right:$wrong)", right >= 10 * wrong)
+            // The groups that must come to nothing: a capital that is only the sentence's, or Caps Lock, is no use
+            // (S and K have no row at all); one slip of Shift in the middle is a row, never put in.
+            for ((label, g) in groups) {
+                assertTrue("${l.lang} $label: ${g.words} words, none put in (${g.putIn})", g.words > 0 && g.putIn == 0)
+                if (!label.startsWith("A")) assertEquals("${l.lang} $label: no row", 0, g.rows)
+            }
+            assertEquals("${l.lang}: no ordinary word given a capital", 0, names.harmed)
         }
         // Hebrew takes no part: the learner is given no capitals, nothing is counted.
         val u = User("he")

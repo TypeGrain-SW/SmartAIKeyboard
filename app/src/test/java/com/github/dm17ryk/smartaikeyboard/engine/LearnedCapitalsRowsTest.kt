@@ -95,6 +95,21 @@ class LearnedCapitalsRowsTest {
     }
 
     @Test
+    fun `a row dated after now, the phone's date was ahead and put right, counts as used now`() {
+        val day = 24L * 60 * 60 * 1000
+        now = LearnedCapitals.CLOCK_FLOOR_MS + 400 * day
+        val future = now + 1500 * day
+        val c = capitals().load(LearnedCapitals.parse("k\tзорбекс\tЗорбекс\t3\t0\t0\t0\t$future\n"))
+        c.dropIdle()
+        assertEquals(now, c.row("зорбекс")!!.lastUsed)
+        assertEquals(setOf("зорбекс"), c.takeChanges().words)
+        // From now on it is idle like any other, and the trim no longer takes it for the newest.
+        now += 19L * 30 * day
+        c.dropIdle()
+        assertEquals(0, c.size)
+    }
+
+    @Test
     fun `rowsOf gives the row as it is now, null for a word that is gone`() {
         val c = capitals()
         c.noteCapital("зорбекс", "Зорбекс")

@@ -189,13 +189,15 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     /**
      * Drops the rows not used for [IDLE_MS] with fewer than [IDLE_KEEP_USES] capital uses. A row whose
      * last use is before [CLOCK_FLOOR_MS] was written while the phone's date was wrong (1970): when it was
-     * used is unknown, so it counts as used now and is kept, not dropped as idle.
+     * used is unknown, so it counts as used now and is kept, not dropped as idle. One dated after now
+     * (the date was 2030, then put right) would never be idle and would outlast every other row when the
+     * table is trimmed: it counts as used now too.
      */
     @Synchronized fun dropIdle() {
         val now = clock()
         val before = now - IDLE_MS
         for ((word, r) in rows.entries.toList()) {
-            if (r.lastUsed < CLOCK_FLOOR_MS) {
+            if (r.lastUsed < CLOCK_FLOOR_MS || r.lastUsed > now) {
                 // Still a wrong date: nothing to set it to yet.
                 if (now >= CLOCK_FLOOR_MS && rows.replace(word, r, r.copy(lastUsed = now))) changedWords += word
             } else if (r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES && rows.remove(word, r)) {

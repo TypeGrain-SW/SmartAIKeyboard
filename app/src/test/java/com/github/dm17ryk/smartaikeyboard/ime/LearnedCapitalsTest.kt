@@ -253,6 +253,22 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `nothing is counted for a word whose dictionary is not loaded any more after a language switch`() {
+        var current: Corrector? = corrector
+        val own = LearnedCapitals()
+        val switching = FinalEditLearner { current }.also { it.capitals = { lang -> own.takeIf { lang == "en" } } }
+        repeat(2) {
+            listOf("we", "met", "Zorbex").forEach { switching.onCommitted(CommittedWord(it, it, corrected = false, touches = null)) }
+            current = TestData.corrector("en").also { it.personal = PersonalModel("en") } // another dictionary is loaded now
+            switching.finish("we met Zorbex")
+            current = corrector
+        }
+        assertNull("no dictionary to ask: no row", own.row("zorbex"))
+        send("we met Zorbex", on = switching)
+        assertEquals(1, own.row("zorbex")!!.capitalUses)
+    }
+
+    @Test
     fun `a name the list keeps only where the user types its capital is never learned, nor put in over a slip`() {
         // "Юля" is a name the list keeps only typed with Shift: a lower-case "юля" is mostly a slip of "для".
         val ru = TestData.corrector("ru", withNames = true).also { it.personal = PersonalModel("ru") }

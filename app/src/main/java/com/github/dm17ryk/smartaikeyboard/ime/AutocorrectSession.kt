@@ -873,6 +873,8 @@ class AutocorrectSession(
         keptAtMark = null
         val typed = currentWord
         val touched = touches.toList()
+        // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
+        val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         word.setLength(0)
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
@@ -883,7 +885,8 @@ class AutocorrectSession(
         recheckOffer = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
-            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic))
+            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic,
+                startOfSentence = sentenceStart))
         }
     }
 
