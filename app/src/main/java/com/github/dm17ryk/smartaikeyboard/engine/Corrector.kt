@@ -676,8 +676,8 @@ class Corrector(
     fun capitalsChanged() { changes.incrementAndGet() }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?): Result {
-        val computed = compute(typed, previous, touches, autoCapital)
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
+        val computed = compute(typed, previous, touches, autoCapital, ownCapital)
         return withoutBlocked(named(computed, cue, previous), computed)
     }
 
@@ -832,6 +832,7 @@ class Corrector(
         val touches: List<Touch?>?,
         val autoCapital: Boolean,
         val cue: String?,
+        val ownCapital: Boolean,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -904,6 +905,8 @@ class Corrector(
      * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
      * [cue] is the word a person's name that is also a word is read after ([ProperNouns], #643):
      * [previous], or the word before an address comma ("привет, роза"), which [previous] is not.
+     * [ownCapital] is true when the user's own Shift put in the first capital of [typed]: not auto caps,
+     * not a field's capital for every word, not Caps Lock (#743, see [keepName]).
      */
     fun correct(
         typed: String,
@@ -911,10 +914,11 @@ class Corrector(
         touches: List<Touch?>? = null,
         autoCapital: Boolean = false,
         cue: String? = previous,
+        ownCapital: Boolean = false,
     ): Result {
         val me = personal
         val request =
-            Request(typed, previous, touches?.toList(), autoCapital, cue, changes.get(), me, me?.version ?: 0L, geometry)
+            Request(typed, previous, touches?.toList(), autoCapital, cue, ownCapital, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -922,11 +926,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches, autoCapital, cue)
+                    return answer(typed, previous, touches, autoCapital, cue, ownCapital)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue, ownCapital) }
         latest = request to task
         task.run()
         return await(task)
@@ -941,7 +945,7 @@ class Corrector(
             throw e.cause ?: e
         }
 
-    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean): Result {
         val lower = typed.lowercase()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
@@ -1212,7 +1216,7 @@ class Corrector(
             ?: judged
         // A known misspelling or a hyphen put back is the same word, whatever its case.
         val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
-        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness)
+        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital)
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
@@ -1934,7 +1938,9 @@ class Corrector(
      * offered ([Kept.NAME]). An acronym ("GOP") always stays. A likely name stays unless the typo is
      * obvious: it is no dictionary word ([unknown]), the correction is one edit away ([isOneEdit]),
      * and it leads the next different candidate and keeping the typed word by [Config.nameLead].
-     * A fix the user has made by hand more than once is still made.
+     * A name the list keeps out as a slip ([ProperNouns.isCapitalOnly], #743) is no obvious typo
+     * where the user's own Shift ([ownCapital]) typed its capital, its other letters in lower case:
+     * nobody presses Shift by a slip. A fix the user has made by hand more than once is still made.
      */
     private fun keepName(
         typed: String,
@@ -1945,10 +1951,12 @@ class Corrector(
         ranked: List<Suggestion>,
         typedScore: Double,
         boldness: Double,
+        ownCapital: Boolean,
     ): Pick {
         val text = decided.text ?: return decided
         if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
-        if (isAcronym(typed) || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
+        val ownName = ownCapital && !isAcronym(typed) && typed.drop(1).none(Char::isUpperCase) && properNouns.isCapitalOnly(lower)
+        if (isAcronym(typed) || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
         val next = ranked.firstOrNull { spellingKey(it.text) != spellingKey(text) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)

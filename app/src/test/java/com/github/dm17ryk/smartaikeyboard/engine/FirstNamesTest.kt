@@ -151,6 +151,8 @@ class FirstNamesTest {
                 outcome.startsWith("left out") -> {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
+                    // Kept only where the user's own Shift typed its capital (#743).
+                    assertTrue(form, names.isCapitalOnly(word))
                 }
                 outcome.startsWith("listed by another rule") -> assertTrue(form, word in entries)
                 outcome.startsWith("not taken") -> Unit  // not a first name of the tool; another rule may list it ("Петр")

@@ -170,6 +170,8 @@ class PlacesTest {
                 outcome.startsWith("left out") -> {
                     assertNull(form, names.lookup(word))
                     assertFalse(form, lexicon.contains(word))
+                    // Kept only where the user's own Shift typed its capital (#743).
+                    assertTrue(form, names.isCapitalOnly(word))
                 }
                 outcome == "listed by another rule" -> assertTrue(form, word in entries)
                 outcome == "word added" -> assertTrue(form, lexicon.contains(word) && word !in entries)

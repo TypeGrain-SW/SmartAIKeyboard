@@ -224,6 +224,15 @@ class AutocorrectSession(
         private set
 
     /**
+     * The first letter of the word being typed is a capital the user's own Shift put in (#743): not
+     * one auto caps gave it (for a sentence, or for every word of a field that asks for that), and not
+     * a word picked up again, whose capital's source is not known. Caps Lock types all the letters in
+     * capitals: such a word is an acronym to the corrector, never this. See [Corrector.correct].
+     */
+    var ownCapital = false
+        private set
+
+    /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
      * ([sentenceStartsAfter]): not after "e.g. " or "Wait... ", whatever the field asks for.
      */
@@ -247,6 +256,7 @@ class AutocorrectSession(
         val id: Int,
         val identifier: Boolean,
         val autoCapital: Boolean,
+        val ownCapital: Boolean,
     )
 
     private val word = StringBuilder()
@@ -478,7 +488,10 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
-        if (fresh && picked == 0) this.autoCapital = autoCapital && sentenceStartsAtCursor()
+        if (fresh && picked == 0) {
+            this.autoCapital = autoCapital && sentenceStartsAtCursor()
+            ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
+        }
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)
@@ -529,6 +542,7 @@ class AutocorrectSession(
     private fun pickUpWord(): Int {
         replacesUndone = false
         autoCapital = false
+        ownCapital = false
         // Read once: whether a word is picked up, and whether the new one goes in before letters.
         val after = if (correctionEnabled) target.textAfter(1) else null
         beforeLetters = after?.firstOrNull()?.let(::isWordChar) == true
@@ -988,6 +1002,7 @@ class AutocorrectSession(
         val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
         val touched = touches.toList()
         val capital = autoCapital
+        val own = ownCapital
         val replaces = takeReplaces()
         word.setLength(0)
         touches.clear()
@@ -1000,7 +1015,7 @@ class AutocorrectSession(
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue)
+        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
@@ -1042,7 +1057,7 @@ class AutocorrectSession(
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
+        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START)
@@ -1299,7 +1314,7 @@ class AutocorrectSession(
             val context = if (i == 0) late.context else checked[i - 1].committed
             val cue = if (i == 0) late.cue else context
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue)
+            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
                 ?: p.committed
