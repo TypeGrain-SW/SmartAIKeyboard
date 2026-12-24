@@ -582,6 +582,32 @@ class LateReportServiceTest {
         assertTrue("read just now", fresh.getBoolean(service))
     }
 
+    @Test
+    fun `the toolbar's Undo, then Redo, with reports on time teaches nothing`() {
+        // The word Undo puts back is taught as rejected only once it is kept; Redo brings the correction back first.
+        val learner = field("learner") as FinalEditLearner
+        val taught = ArrayList<String>()
+        val logged = learner.trace
+        learner.trace = { event, fields -> if (event == "learn_undo") taught += event; logged(event, fields) }
+        typeLate("a fsr ", lag = 0)
+        assertEquals("a far ", text())
+        call("undoTap")
+        idle()
+        note()
+        reportAll()
+        assertEquals("a fsr", text().trimEnd())
+        call("redoTap")
+        idle()
+        note()
+        reportAll()
+        assertEquals("a far", text().trimEnd())
+        settle()
+        typeLate("x ", lag = 0)
+        settle()
+        assertEquals("no rejection learned", emptyList<String>(), taught)
+        assertFalse("the correction may be made again here", learner.rejectedHere("fsr", "far"))
+    }
+
     /** "a fsr " typed with every report [lag] keys late, then the toolbar's Undo at once: the correction goes. */
     private fun toolbarUndo(lag: Int) {
         typeLate("a fsr ", lag = lag)
