@@ -864,7 +864,7 @@ class PersonalStore(
     fun replaceAll(
         words: Map<String, LearnedWords>,
         models: Map<String, PersonalModel>,
-        capitals: Map<String, LearnedCapitals> = emptyMap(),
+        capitals: Map<String, LearnedCapitals>,
     ): Boolean {
         val lines = pending?.all().orEmpty()
         var committed = false

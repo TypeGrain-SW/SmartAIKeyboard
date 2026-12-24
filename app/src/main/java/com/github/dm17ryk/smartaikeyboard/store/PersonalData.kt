@@ -154,6 +154,9 @@ class PersonalData @VisibleForTesting internal constructor(
         val data = store.load(lang) ?: if (store.broken) PersonalStore.Loaded(LearnedWords(), PersonalModel(lang)) else throw Unreadable()
         // A table past its cap is pruned here, not in the learn call on the typing thread (#733).
         data.model.pruneLater = { pruneOnOwner(data.model) }
+        // A name idle for 18 months with few uses goes (#679): the text of the data inventory says so. Saved with the rest.
+        data.capitals.dropIdle()
+        if (data.capitals.hasChanges) saver.changed()
         loaded[lang] = data
         if (!restQueued) {
             restQueued = true
@@ -484,7 +487,7 @@ class PersonalData @VisibleForTesting internal constructor(
     fun importAll(
         words: Map<String, LearnedWords>,
         models: Map<String, PersonalModel>,
-        capitals: Map<String, LearnedCapitals> = emptyMap(),
+        capitals: Map<String, LearnedCapitals>,
     ): Boolean = onExecutor {
         val done = store.replaceAll(words, models, capitals)
         loaded.clear()

@@ -39,7 +39,9 @@ class PersonalCapitalsTest {
     private val dbFile by lazy { File(tmp.root, "databases/${PersonalStore.NAME}") }
     private val executor = Executors.newSingleThreadScheduledExecutor()
     private val stores = ArrayList<PersonalStore>()
-    private var now = 1_000L
+    // The real time: rows a language loads are checked against the clock ([LearnedCapitals.dropIdle]).
+    private val t0 = System.currentTimeMillis()
+    private var now = t0
 
     @After
     fun tearDown() {
@@ -112,7 +114,7 @@ class PersonalCapitalsTest {
         val store = newStore()
         val c = capitals().also { it.noteCapital("альфа", "Альфа") }
         store.save("ru", LearnedWords(), PersonalModel("ru"), c)
-        now = 2_000L
+        now = t0 + 1_000L
         c.noteCapital("зорбекс", "Зорбекс")
         c.forget("марк")
         assertTrue(store.save("ru", LearnedWords(), PersonalModel("ru"), c))
@@ -122,7 +124,7 @@ class PersonalCapitalsTest {
             db.rawQuery("SELECT word, form, changed_at FROM learned_capital", null).use {
                 while (it.moveToNext()) changed[it.getString(0) + "/" + it.getString(1)] = it.getLong(2)
             }
-            assertEquals(mapOf("зорбекс/Зорбекс" to 2_000L, "альфа/Альфа" to 1_000L), changed)
+            assertEquals(mapOf("зорбекс/Зорбекс" to t0 + 1_000L, "альфа/Альфа" to t0), changed)
         }
     }
 
@@ -271,7 +273,45 @@ class PersonalCapitalsTest {
 
         // A backup of an older app has no lines: what the phone had is replaced by none.
         val older = data(newStore())
-        assertTrue(older.importAll(emptyMap(), parsed))
+        assertTrue(older.importAll(emptyMap(), parsed, emptyMap()))
         assertTrue(stored("ru").snapshot().isEmpty())
+    }
+
+    @Test
+    fun `a row idle for eighteen months with few uses is dropped when its language loads, one with five uses or recent stays (#679)`() {
+        val month = 30L * 24 * 60 * 60 * 1000
+        val old = t0 - 20 * month
+        val store = newStore()
+        val c = LearnedCapitals { now }
+        c.restore("зорбекс", LearnedCapitals.Row(mapOf("Зорбекс" to 3), 3, 0, 0L, 0, old)) // idle, few uses: goes
+        c.restore("марк", LearnedCapitals.Row(mapOf("Марк" to 6), 6, 0, 0L, 0, old)) // idle, many uses: stays
+        c.restore("альфа", LearnedCapitals.Row(mapOf("Альфа" to 2), 2, 0, 0L, 0, t0 - month)) // recent: stays
+        store.save("ru", LearnedWords(), PersonalModel("ru"), c)
+        store.close()
+
+        val data = data(newStore())
+        val ru = data.getNow("ru")
+        assertEquals(setOf("марк", "альфа"), ru.capitals.snapshot().keys)
+        // Written with the next save, not only dropped in memory.
+        data.saver.saveNow()
+        data.await()
+        assertEquals(setOf("марк", "альфа"), stored("ru").snapshot().keys)
+    }
+
+    @Test
+    fun `a word deleted on a page takes its capitals, whatever its case and with yo as ye`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        ru.words.add("ёлка", WordSource.TYPED, 5L)
+        ru.capitals.restore("ёлка", LearnedCapitals.Row(mapOf("Ёлка" to 3), 3, 0, 0L, 0, 10L))
+        ru.capitals.restore("мама", LearnedCapitals.Row(mapOf("Мама" to 3), 3, 0, 0L, 0, 10L))
+        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { data.editCapitals("ru", { true }, it) }.getOrThrow())
+
+        var done: PersonalStore.Deleted? = null
+        data.deleteWord("ru", "ЕЛКА", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.MADE, done)
+        assertEquals(setOf("мама"), ru.capitals.snapshot().keys)
+        assertEquals(setOf("мама"), stored("ru").snapshot().keys)
     }
 }

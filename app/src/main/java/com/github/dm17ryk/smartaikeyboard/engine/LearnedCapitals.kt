@@ -21,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
  * name. Neither is put in after the user undid a capital of ours, before [USES_AFTER_UNDO] new capital uses.
  *
  * Written by the learner on the main thread, read by the suggestion worker: rows are replaced whole.
+ * Every change, and [takeChanges], run under one lock: a word noted while the changes are taken is
+ * either in them or noted for the next save, never lost. Reads take no lock.
  */
 class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis) {
 
@@ -102,7 +104,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * Puts the rows the store holds in place of every row here, as read: nothing is noted changed.
      * Only for an object just made; [MAX_ROWS] still holds.
      */
-    fun load(stored: Map<String, Row>): LearnedCapitals {
+    @Synchronized fun load(stored: Map<String, Row>): LearnedCapitals {
         rows.clear()
         stored.entries.sortedByDescending { it.value.lastUsed }.take(MAX_ROWS).forEach { rows[it.key] = it.value }
         return this
@@ -112,7 +114,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * The rows of the words [gone] compares as the same word (any case, "ё" as "е": [ForgottenWord]) are
      * dropped, the user deleted the word. Returns them (word to row), for [restore] when the deletion fails.
      */
-    fun forgetWord(gone: ForgottenWord): Map<String, Row> {
+    @Synchronized fun forgetWord(gone: ForgottenWord): Map<String, Row> {
         val dropped = HashMap<String, Row>()
         for ((word, row) in rows.entries.toList()) {
             if (gone.isWord(word) || row.forms.keys.any(gone::isWord)) {
@@ -124,7 +126,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     /** Puts back a row [forgetWord] dropped, as it was. */
-    fun restore(word: String, row: Row) {
+    @Synchronized fun restore(word: String, row: Row) {
         rows[word] = row
         changedWords += word
     }
@@ -144,7 +146,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     fun entryFor(word: String, ordinary: Boolean): Entry? = rows[word.lowercase()]?.let { Entry(it.form, it.putIn(ordinary)) }
 
     /** The user wrote [word] (lower case) as [form], with a capital of their own. */
-    fun noteCapital(word: String, form: String) {
+    @Synchronized fun noteCapital(word: String, form: String) {
         val now = clock()
         rows.compute(word) { _, old ->
             if (old == null) {
@@ -166,26 +168,26 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * The user wrote [word] (lower case) without a capital, in the middle of a sentence. Only a word with a
      * row counts. True when a row changed.
      */
-    fun noteLower(word: String): Boolean =
+    @Synchronized fun noteLower(word: String): Boolean =
         (rows.computeIfPresent(word) { _, old -> old.copy(lowerUses = old.lowerUses + 1, lastUsed = clock()) } != null).also { if (it) changedWords += word }
 
     /** The user undid the capital the keyboard put in [word] (lower case): not put in again before [USES_AFTER_UNDO] new capital uses. True when a row changed. */
-    fun noteUndone(word: String): Boolean =
+    @Synchronized fun noteUndone(word: String): Boolean =
         (rows.computeIfPresent(word) { _, old -> old.copy(undoneAt = clock(), capitalsSinceUndo = 0) } != null).also { if (it) changedWords += word }
 
-    fun forget(word: String) {
+    @Synchronized fun forget(word: String) {
         val key = word.lowercase()
         if (rows.remove(key) != null) changedWords += key
     }
 
-    fun clear() {
+    @Synchronized fun clear() {
         rows.clear()
         changedWords.clear()
         changedWhole = true
     }
 
     /** Drops the rows not used for [IDLE_MS] with fewer than [IDLE_KEEP_USES] capital uses. */
-    fun dropIdle() {
+    @Synchronized fun dropIdle() {
         val before = clock() - IDLE_MS
         for ((word, r) in rows.entries.toList()) if (r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES && rows.remove(word, r)) changedWords += word
     }
