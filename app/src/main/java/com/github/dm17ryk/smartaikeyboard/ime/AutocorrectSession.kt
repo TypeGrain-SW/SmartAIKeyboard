@@ -1054,7 +1054,9 @@ class AutocorrectSession(
         // dagesh ("за́мок", "בּ") are not in the dictionary: keep them as typed. So is an emoji code
         // (":rose", #42) left without picking an emoji, and an emoticon ending in letters ("xD", #288).
         val emoticon = correctionEnabled && typingEmoticon(next)
-        val correctable = correctionEnabled && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
+        // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
+        val correctable = correctionEnabled && !attached && asTyped.none(::isMark) && !hyphenAtEnd(asTyped) &&
+            emojiCodeAt() == null && !emoticon
         // Still journaled as typed, like any word kept, but never checked or changed (#411).
         val address = correctable && inLink
         val around = if (correctable) wordBefore() else WordBefore.NONE
@@ -1513,6 +1515,7 @@ class AutocorrectSession(
         attached -> "fragment"
         typed.any(::isMark) -> "marks"
         emoticon -> "emoticon"
+        hyphenAtEnd(typed) -> "hyphen"
         address -> "address"
         else -> whyNoCorrector()
     }
@@ -1737,6 +1740,12 @@ class AutocorrectSession(
 
         /** A character that belongs to a word: a letter or a mark inside a word ([isMark]). */
         internal fun isWordChar(c: Char): Boolean = c.isLetter() || isMark(c)
+
+        /**
+         * A word typed with a hyphen at its start or end ("пред-", "-то", "-"): a part of a word the user
+         * leaves open, kept as typed. Hyphens inside ("кто-то") are checked as always (#796).
+         */
+        private fun hyphenAtEnd(word: String): Boolean = word.startsWith('-') || word.endsWith('-')
 
         /**
          * Whether [head], the text glued right before a word (from the last whitespace on), starts an

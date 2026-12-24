@@ -104,6 +104,35 @@ class HyphenSessionTest {
     }
 
     @Test
+    fun `a hyphen at the end of a word stays, before Space, Enter and a comma, in every language (#796)`() {
+        val words = mapOf("en" to "hello", "ru" to "привет", "uk" to "привіт", "he" to "שלום")
+        for ((lang, word) in words) {
+            val c = TestData.corrector(lang)
+            for ((end, shown) in listOf(" " to " ", "\n" to "\n", "," to ",")) {
+                val field = FakeEditor()
+                val s = AutocorrectSession(field) { c }
+                for (ch in word + "-") s.onLetter(ch.toString())
+                when (end) {
+                    " " -> s.onSpace()
+                    "\n" -> s.onEnter { field.commit("\n") }
+                    else -> s.onSeparator(end)
+                }
+                assertEquals("$lang, \"${end}\"", "$word-$shown", field.toString())
+            }
+        }
+    }
+
+    @Test
+    fun `words left open by a hyphen stay as typed, the hyphens inside are still put back (#796)`() {
+        type("пред- и пост- ")
+        assertEquals("пред- и пост- ", editor.toString())
+        editor.text.setLength(0)
+        session.reset()
+        type("какой-то -то - ктото ")
+        assertEquals("какой-то -то - кто-то ", editor.toString())
+    }
+
+    @Test
     fun `real-word pairs stay as typed`() {
         type("я также думаю, я так же думаю, я тоже, то же самое, чтобы что бы ни было ")
         assertEquals("я также думаю, я так же думаю, я тоже, то же самое, чтобы что бы ни было ", editor.toString())
