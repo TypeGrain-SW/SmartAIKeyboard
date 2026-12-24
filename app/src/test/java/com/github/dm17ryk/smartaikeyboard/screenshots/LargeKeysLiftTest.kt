@@ -172,7 +172,7 @@ class LargeKeysLiftTest(
 
     /**
      * With hints and Shift, the page's capitals go up together (#669) until every tail keeps its room, or the
-     * capitals stand where their small letters do (their drop used up), or one comes [LEGEND_GAP_DP] under its hint:
+     * capitals stand where their small letters do (their drop used up), or one comes [LEGEND_GAP_DP] and its glow (#768) under its hint:
      * when tails still lack room, one of them stands under its hint at the gap. A capital BESIDE its hint, however
      * near, does not stop them: going up does not bring it nearer (a T or F a pixel inside the gap once kept a whole
      * page's Щ and Ц low, on a 7 inch tablet and with a large font).
@@ -185,7 +185,7 @@ class LargeKeysLiftTest(
         val gap = LEGEND_GAP_DP * density
         val stopped = capitals.any { (cap, _) ->
             val hint = cap.hint
-            hint != null && cap.ink.right > hint.left && cap.ink.left < hint.right && cap.ink.top - hint.bottom <= gap + SLACK_PX
+            hint != null && cap.ink.right > hint.left && cap.ink.left < hint.right && cap.ink.top - hint.bottom <= gap + cap.glow + SLACK_PX
         }
         assertTrue("$this: ${short.joinToString("") { it.first.text }} lack room under their tails, yet no capital is under its hint at the gap", stopped)
     }
@@ -207,6 +207,7 @@ class LargeKeysLiftTest(
         val liftsTails: Boolean,
         val size: Float,
         val row: Int,
+        val glow: Float = 0f,
     )
 
     /** The letters of the page's letter rows (not the bottom row), with their faces and hints. */
@@ -231,7 +232,7 @@ class LargeKeysLiftTest(
             shown, inkOf(main), face, corner?.let { inkOf(it) },
             hintLineTop = corner?.top?.toFloat() ?: 0f, hintAt = corner?.let { it.top + it.translationY } ?: 0f,
             dy = main.translationY, capitalDrop = KeyLegend.capitalDrop(main.paint), liftsTails = cap.liftsTails, size = main.textSize,
-            row = row,
+            row = row, glow = main.shadowRadius,
         )
     }
 

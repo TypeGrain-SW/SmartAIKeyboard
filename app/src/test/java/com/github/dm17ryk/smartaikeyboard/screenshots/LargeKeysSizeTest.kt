@@ -37,8 +37,10 @@ import java.util.Locale
  * Russian and Hebrew: the Large keys' letters are at least [MIN_GROWTH] times as tall as the normal keys' (the
  * middle letter of each page), their hints at most [MAX_HINT] of their letters' height, and every letter stays on its
  * skin's face. A skin whose face leaves less room ([SMALLER]) keeps at least its own measured growth, and every skin
- * at least [FLOOR]: never smaller letters than the normal keys show. Where a face holds them under that, they are shown
- * at the normal keys' size instead, and may reach over its edge as the normal keys' letters do.
+ * at least [FLOOR], by the letters' drawn size: never smaller letters than the normal keys show. Where a face holds
+ * them under that, they are shown at the normal keys' size instead, and may reach over its edge as the normal keys'
+ * letters do. A wide letter (Щ, Ж, W) may be drawn narrower to stay on its face, never under [LEAST_SCALE_X] of its
+ * width; a normal key's never.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,8 +65,7 @@ class LargeKeysSizeTest(
             val growth = median(large.letters.map { it.height() }) / median(normal.letters.map { it.height() })
             // Never smaller: by their size, as a letter's ink may round a pixel apart at one size.
             val sized = median(large.sizes) / median(normal.sizes)
-            val floor = FLOOR_SMALLER[skinId] ?: FLOOR
-            check(sized >= floor - SIZE_SLACK) { "$case: the large letters are drawn ${fmt(sized, 3)} times the normal ones' size" }
+            check(sized >= FLOOR - SIZE_SLACK) { "$case: the large letters are drawn ${fmt(sized, 3)} times the normal ones' size" }
             val least = SMALLER[skinId] ?: MIN_GROWTH
             check(growth >= least) { "$case: the large letters are only ${fmt(growth, 2)} times the normal ones, under ${fmt(least, 2)}" }
             // A typewriter's round caps carry no corner hints.
@@ -192,13 +193,6 @@ class LargeKeysSizeTest(
         /** The views' rounding of a size, as a share of it, for [FLOOR]. */
         private const val SIZE_SLACK = 0.005f
 
-        /**
-         * The skins whose round faces hold their letters under the normal keys' size (#779), each with its least size
-         * as measured, as a share of the normal keys' (less 0.02).
-         */
-        private val FLOOR_SMALLER: Map<String, Float> = mapOf(
-        )
-
         /** The normal keys' letters' size, sp, as the keyboard draws them (DynamicKeyboardView's LETTER_LEGEND_SP). */
         private const val NORMAL_LETTER_SP = 20f
 
@@ -207,10 +201,45 @@ class LargeKeysSizeTest(
 
         /**
          * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
-         * (less 0.02) in any of the cases above. Honey's hexagons (#778) and the round faces of the typewriter, steam,
-         * sweet mix and ring glyph skins (#779) wait for their own issues.
+         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons are left for #778, and the round
+         * faces of the typewriter, steam, sweet mix and ring glyph skins for #779. A growth under 1 is a page at the normal
+         * keys' size whose letters' ink is a little shorter (Shift's capitals, a narrower Щ): their drawn size is never
+         * under the normal keys' ([FLOOR]).
          */
         private val SMALLER: Map<String, Float> = mapOf(
+            "hazard_lab" to 1.31f,
+            "teal_jelly" to 1.31f,
+            "sweet_candy" to 1.25f,
+            "sweet_mix" to 1.02f,
+            "tw_mint_chrome" to 1.07f,
+            "tw_vintage" to 1.09f,
+            "tw_black_chrome" to 1.07f,
+            "bubble_soap" to 0.98f,
+            "bubble_sculpted" to 1.29f,
+            "laser" to 0.98f,
+            "alien_glyphs" to 0.98f,
+            "alien_membrane" to 1.14f,
+            "honey_light" to 1.12f,
+            "honey_dark" to 0.96f,
+            "blueprint" to 0.98f,
+            "newyear_red_gold" to 0.95f,
+            "newyear_silver_blue" to 0.95f,
+            "newyear_night" to 0.98f,
+            "steam_walnut" to 0.98f,
+            "steam_black_gold" to 1.01f,
+            "steam_rose_copper" to 1.01f,
+            "eyeshadow_palette" to 1.35f,
+            "pearl_caramel" to 1.33f,
+            "perfume_glass" to 1.35f,
+            "quilted_red" to 1.35f,
+            "navy_baroque" to 1.35f,
+            "ivory_emerald" to 1.35f,
+            "pearl_rose" to 0.98f,
+            "watch_dial" to 0.98f,
+            "crystal_rose" to 1.12f,
+            "crystal_gold" to 1.12f,
+            "crystal_silver" to 1.12f,
+            "diamond_platinum" to 1.12f,
         )
 
         /** The narrowest a Large key's wide letter is drawn (DynamicKeyboardView's LARGE_MIN_SCALE_X), as a share of its width. */

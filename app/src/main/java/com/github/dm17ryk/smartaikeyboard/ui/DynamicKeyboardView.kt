@@ -1929,8 +1929,8 @@ class DynamicKeyboardView(
             pageMiddle = letters?.centerY(), footRoom = largeTailMargin * fit.fullPx,
             // A large letter keeps clear of a gem's plate under its hint too (#768), not only of the hint.
             hintPlate = if (large) cap.hintPlatePad else 0f,
-            // A large letter grown up beside its hint keeps its glow off it too (#768): its halo lit the hint.
-            besideGap = if (large && fit.corner is TextView) fit.main.shadowRadius else 0f,
+            // A large letter keeps its glow off its hint too (#768): its halo lit the hint beside it or over it.
+            glowGap = if (large && fit.corner is TextView) fit.main.shadowRadius else 0f,
         ) { dropsCapital(it) }
     }
 
@@ -2055,7 +2055,9 @@ class DynamicKeyboardView(
      * at a normal key's size ([normalLetterPx]) under hints no larger than a normal key's ([normalHintPx]), in the
      * highest of their places where their hints leave them that (the face's middle first). They may then reach over
      * a face's edge as a normal key's letters do: a hexagon or a dial is no reason to show them smaller. A
-     * typewriter's round face still holds them ([KeyLegend.Place.free]).
+     * typewriter's round face still holds them ([KeyLegend.Place.free]). A wide letter is drawn narrower as far as that
+     * keeps it on its face, and one still off it a little smaller ([KeyLegend.squeezeOnFace]): a Щ ran onto a circle's
+     * glowing edge.
      */
     private fun keepLargeFloor() {
         largeFloorShare = null
@@ -2072,10 +2074,18 @@ class DynamicKeyboardView(
         for (i in 0 until count) {
             large.forEach { it.chooseFree(i, hint) }
             val share = minOf(labelShare(shifted = false), if (cased) labelShare(shifted = true) else 1f)
-            if (share >= floor) return
+            if (share >= floor) {
+                best = i
+                break
+            }
             if (share > bestShare + PLACE_SLACK) { best = i; bestShare = share }
         }
+        // A wide letter the face does not hold at the page's size is drawn narrower, as far as that keeps it on the
+        // face, and only then a little smaller ([KeyLegend.squeezeOnFace]).
         large.forEach { it.chooseFree(best, hint) }
+        val rest = labelShare(shifted = false)
+        val shift = if (cased) labelShare(shifted = true) else rest
+        large.forEach { it.squeezeOnFace(rest, shift) }
     }
 
     /**
@@ -2106,7 +2116,7 @@ class DynamicKeyboardView(
         val share = labelShare(shifted())
         // A large key's hint keeps its size with Shift (#768): it is sized to the letters with Shift off.
         val hintFor = if (shifted() && largeCaps.isNotEmpty()) labelShare(shifted = false) else share
-        legends.forEach { it.apply(share, hintFor) }
+        legends.forEach { it.apply(share, hintFor, shifted()) }
         // Each key's layout runs this. The large keys' places (#669) are measured once every one of them has its
         // size, as the last key is laid out: not again for each key before it, which only measures more text.
         if (largeCaps.isEmpty() || largeCaps.keys.any { it.width <= 0 || it.height <= 0 }) {
