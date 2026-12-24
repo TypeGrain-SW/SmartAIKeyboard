@@ -8,8 +8,8 @@
 #   no form with the wrong ending is made up from another typed word ("подкибыват" never gives
 #   "подкидыват", neither put in nor on the strip).
 # A dictionary word with the ending stays (почте, мечте, мачте, Будапеште, хват, ват), as does a word
-# the user added. A line with one word is a word in no dictionary that is no slip and stays. "#" starts
-# a comment. A language without this file has no such rule.
+# the user added. A line with one word is a word the rule leaves alone: it is judged as without this
+# file. "#" starts a comment. A language without this file has no such rule.
 
 # The imperative plural after ж, ш, ч: "режьте", "ешьте", "прячьте". No word ends in -жте, -ште;
 # of those in -чте only the dictionary's (почте). "-жете" with its "е" lost ("нарежте" for "нарежете")
@@ -20,6 +20,13 @@
 # The infinitive in -вать: "подкидывать". "-ват" is also "-вает" or "-вают" with the vowel lost
 # ("убиват": убивает) and "-вата", "-вати" with the last letter lost ("кроват": кровати).
 ват	вать	forms
+
+# Words in -чте that are mostly a slip of another word, т for its neighbour ь: "собачье", "прочие",
+# "противоречие", "дурачье".
+собачте
+прочте
+противоречте
+дурачте
 
 # Short forms of adjectives in -оватый, whose verb in -овать is a dictionary word (pymorphy3).
 вороват

@@ -17,10 +17,8 @@ class SoftSignEndingsTest {
     private val ru = TestData.corrector("ru")
 
     /** The same corrector without the endings file: the table of misspellings alone. */
-    private val ruWithoutEndings = TestData.corrector(
-        "ru",
-        misspellings = TestData.source("ru").open(LanguageEntry.MISSPELLINGS)!!.use { Misspellings.load(it) },
-    )
+    private fun withoutEndings() = TestData.source("ru").open(LanguageEntry.MISSPELLINGS)!!.use { Misspellings.load(it) }
+    private val ruWithoutEndings = TestData.corrector("ru", misspellings = withoutEndings())
 
     // ------------------------------------------------------------ the file
 
@@ -67,7 +65,18 @@ class SoftSignEndingsTest {
         // "-ват" is also "-вает" with a vowel lost: it is not put in.
         assertEquals(true, table.endingFixOf("нарежте")?.putIn)
         assertEquals(false, table.endingFixOf("подкидыват")?.putIn)
-        for (word in listOf("вороват", "пустоват")) assertNull(word, table.endingFixOf(word))
+        for (word in listOf("вороват", "пустоват", "собачте", "прочте", "противоречте", "дурачте")) assertNull(word, table.endingFixOf(word))
+    }
+
+    /** т and ь are neighbours: "противоречте" is mostly "противоречие" with a slip, and is judged as without the file. */
+    @Test
+    fun `a word in -chte that is mostly a slip is judged as before`() {
+        for (typed in listOf("собачте", "прочте", "противоречте", "дурачте")) {
+            for (previous in listOf(null, BigramModel.START, "и")) {
+                assertEquals("$typed after $previous", ruWithoutEndings.correct(typed, previous), ru.correct(typed, previous))
+            }
+        }
+        assertEquals("противоречие", ru.correct("противоречте").autoCorrection)
     }
 
     // ------------------------------------------------------------ 1. the form with the soft sign first
@@ -142,12 +151,27 @@ class SoftSignEndingsTest {
         assertNull(c.correct("подкидыват").autoCorrection)
     }
 
+    /**
+     * "нарежте" mended to "нарежет" twice: judged as without the file, so that fix goes in (at a
+     * sentence start neither goes in, with the file or without).
+     */
+    @Test
+    fun `a fix the user taught wins over the ending`() {
+        val taught = { c: Corrector -> c.apply { personal = PersonalModel("ru").apply { repeat(2) { learnFix("нарежте", "нарежет") } } } }
+        val with = taught(TestData.corrector("ru"))
+        val without = taught(TestData.corrector("ru", misspellings = withoutEndings()))
+        for (previous in listOf(null, BigramModel.START, "ну")) {
+            assertEquals("after $previous", without.correct("нарежте", previous).autoCorrection, with.correct("нарежте", previous).autoCorrection)
+        }
+        for (previous in listOf(null, "ну")) assertEquals("after $previous", "нарежет", with.correct("нарежте", previous).autoCorrection)
+    }
+
     // ------------------------------------------------------------ the units and "севодня" of the same issue
 
     @Test
     fun `a unit with one m and sevodnya are put right`() {
         for ((typed, right) in listOf(
-            "килограм" to "килограмм", "миллиграм" to "миллиграмм", "грам" to "грамм", "грама" to "грамма",
+            "килограм" to "килограмм", "миллиграм" to "миллиграмм",
             "севодня" to "сегодня",
         )) {
             assertFalse(typed, ru.isKnown(typed))

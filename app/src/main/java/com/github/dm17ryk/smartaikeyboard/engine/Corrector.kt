@@ -834,12 +834,11 @@ class Corrector(
      * Whether [form], a form missingForms would make up for the [typed] word, has an ending the language
      * writes with one more letter, and that form is a dictionary word ([endingForm]). The typed word itself
      * is such a form only where its ending is put in ([Misspellings.Ending.putIn]): "убиват" may be "убивает".
-     * The typed word counts with "ё" read as "е": "завоёвыват" for a typed "завоевыват" stays as on master.
+     * The typed word counts in any of its spellings ([spellingKey]): "завоёвыват" for a typed "завоевыват"
+     * stays as without the endings.
      */
     private fun lacksEndingLetter(form: String, typed: String): Boolean =
-        endingForm(form)?.let { it.putIn || foldYo(form) != foldYo(typed) } == true
-
-    private fun foldYo(word: String) = word.lowercase().replace('ё', 'е')
+        endingForm(form)?.let { it.putIn || spellingKey(form) != spellingKey(typed) } == true
 
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
@@ -1078,7 +1077,8 @@ class Corrector(
                 else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
             }
             // An ending without its soft sign that is put in ("нарежте", #773): the form with "ь" at [Config.softSignCost].
-            misspellings.endingFixOf(lower)?.takeIf { it.putIn }?.let { fix ->
+            // A fix the user taught for the word ("нарежет", mended so twice) wins over it: the form then gets no such cost.
+            misspellings.endingFixOf(lower)?.takeIf { fix -> fix.putIn && trusted.none { it != fix.form } }?.let { fix ->
                 val id = lexicon.rank(fix.form) ?: return@let
                 offer(Suggestion(fix.form, lp(id) - config.alpha * config.softSignCost + personalBonus(fix.form), config.softSignCost, Kind.CORRECTION))
             }
