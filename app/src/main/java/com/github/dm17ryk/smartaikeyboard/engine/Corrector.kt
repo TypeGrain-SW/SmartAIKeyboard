@@ -249,6 +249,29 @@ class Corrector(
          */
         val doubleSlipMinLength: Int = 9,
         /**
+         * How much dearer than a form the dictionary lacks ([missingForms], #284) a dictionary word
+         * may read the typed keys, and still keep that form from being put in (#762): the form stays
+         * first on the strip, one tap away. "ккраигски" gives the form "украинскии" (cost 3.00), no
+         * word at all, against the real "украинский" (3.40); a form made up from another word's
+         * ending is often one nobody can guess, and a dictionary word nearly as close is the safer
+         * fix. Where no such word reads the keys, the form goes in as before: "подкибыват" still
+         * becomes "подкидыват" (1.47) against "подкидывать" (2.87), a gap of 1.40; 1.5 would keep it
+         * out too but loses 37% to 49% of the right forms (ru, en). A negative infinity turns the
+         * rule off. Only the forms [missingForms] makes; a word the dictionary has is never held back.
+         *
+         * Measured where today's pick is a word in no dictionary (CorrectorEvalTest sentences and
+         * held-out rare words, typed with touch scatter 0.28/0.35/0.42; right = the meant word,
+         * ru wrong picks checked against pymorphy3, which the app does not use). Seeds 7+8, then
+         * unseen seeds 9+10 (right:wrong, share of today's right picks no longer put in):
+         * ru today 877:110 and 901:130, with 1.0 736:55 (16%) and 759:64 (16%), with 1.25 719:43 (18%)
+         * and 732:59 (19%), with 1.5 548:16 (37%) and 542:25 (40%); en today 266:40 and 263:33, with
+         * 1.0 182:23 (32%) and 195:15 (26%), with 1.25 175:16 (34%) and 184:11 (30%), with 1.5 141:8
+         * (47%) and 134:5 (49%). The no-word picks in ru fall from 73 to 30 (seeds 7+8). 1.25 is the
+         * first value that holds ten right for one wrong in both languages on both pairs of seeds.
+         * What it gives up (the form still on the strip) is 158:67 in ru and 91:24 in en on seeds 7+8.
+         */
+        val formNearWordBand: Double = 1.25,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -556,6 +579,8 @@ class Corrector(
          * The best reading is one that is only offered: the right form of a hyphen written for a
          * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
          * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
+         * A form no dictionary has ([missingForms]) with a dictionary word nearly as close is only
+         * offered too (#762, [Config.formNearWordBand]).
          */
         OFFERED("offered"),
     }
@@ -1026,6 +1051,8 @@ class Corrector(
         // A form the dictionary lacks of a word it has, with the ending that was typed (#284): the
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
+        // The corrections that are such forms, no dictionary word: not put in beside a near word (#762).
+        val generatedForms = HashSet<String>()
         // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
         val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
@@ -1035,7 +1062,10 @@ class Corrector(
             for (s in prefixedWords(lower, typing, touches)) offer(s.copy(score = s.score + unseenContext + personalBonus(s.text)))
             for (form in missingForms(lower, typing, best.values.toList())) {
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
-                else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                else {
+                    generatedForms += form.text
+                    offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+                }
             }
             // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
             // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
@@ -1172,7 +1202,11 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                bySpelling?.let { Pick(it.text) } ?: byKeys
+                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A form no dictionary has is put in only where no dictionary word reads the keys
+                // nearly as well; otherwise it stays first on the strip (#762).
+                if (verdict.text != null && verdict.text in generatedForms && hasNearWord(verdict.text, ranked)) Pick(null, Kept.OFFERED)
+                else verdict
             }
             // A learned swap alone is never context for changing a real word.
             context != null && lower !in keptWords -> {
@@ -3148,6 +3182,15 @@ class Corrector(
 
     private fun split(left: String, right: String, logProb: Double, cost: Double) =
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
+
+    /**
+     * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
+     * dearer than the generated form [form] (#762): such a form is not put in.
+     */
+    private fun hasNearWord(form: String, ranked: List<Suggestion>): Boolean {
+        val formCost = ranked.firstOrNull { it.text == form }?.cost ?: return false
+        return ranked.any { it.text != form && it.kind != Kind.SPLIT && lexicon.contains(it.text) && it.cost <= formCost + config.formNearWordBand }
+    }
 
     /**
      * Forms the dictionary lacks of the best dictionary words among [found], with the ending of
