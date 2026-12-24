@@ -61,9 +61,9 @@ class EditTrackingConnection(
     override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean =
         edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCorrection(correctionInfo) }
 
-    // Batches change nothing themselves: timed as edits, not reported.
-    override fun beginBatchEdit(): Boolean = timing.editorCall(read = false) { super.beginBatchEdit() }
-    override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit() }
+    // Batches change nothing themselves: timed as edits, not reported. The editor reports a batch once, at its end (#763).
+    override fun beginBatchEdit(): Boolean = timing.editorCall(read = false) { expected.batchStarted(); super.beginBatchEdit() }
+    override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit().also { expected.batchEnded() } }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
         if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n, { read { super.getTextBeforeCursor(it, 0) } }, ::around)

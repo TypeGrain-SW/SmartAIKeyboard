@@ -173,6 +173,19 @@ and SNAPSHOT.txt); it is read as data only.
     A form another rule listed keeps its entry. The hand list SURE_NAMES lists places and well-known
     people's surnames that are names in every case form ("Урал", "Лукашенко"), checked against slips as
     the first names are. #731 takes the other places.
+  - Israel's towns in English (places.tsv, #748): each word of the English label of a town of Israel of
+    ISRAEL_SURE_POP people or more, or of SETTLEMENT_MIN_LINKS sitelinks or more, and the other spellings of
+    EN_HAND_PLACES ("Herzlia", "Akko"); each word gets its capital ("Ramat", "Gan"). Not a district or a
+    council (EN_NOT_A_PLACE), a particle in lower case ("al"), nor a word of fewer than EN_MIN_LENGTH
+    letters; an apostrophe is dropped, as the dictionary has none ("Ra'anana": "Raanana"). A word another
+    rule lists keeps its entry. A word of the dictionary that is an ordinary word too (en_US has it in
+    lower case, Tatoeba writes it so more than LEXICON_LOWER_SHARE of the times, or OFFER_ONLY) is left
+    alone when it is one of the COMMON_RANK most frequent ("Bat", "Beer"), else only offered; one that is
+    no ordinary word is a name ("Netanya"), its proof in OUT_DIR/proofs_en.txt. A word the dictionary
+    lacks is a name and added to it, unless one slip from a frequent word (one_slip) types it; a town of
+    Israel of ISRAEL_SURE_POP people or more whose whole name is that word, and the hand list, are kept
+    all the same, as in #731 ("Lod", "pod"). A word of a longer name is not ("Hod" of "Hod HaSharon", a
+    slip of "god"): nobody types it alone. Every word is written to OUT_DIR/places_en.txt with what became of it.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 
@@ -740,6 +753,22 @@ PLACE_WORDS = {
 PLACE_WORDS_MARKER = ('#generated words of places (adjectives, people), added by tools/make_proper_nouns.py (#731), '
                       'not counted in the corpus')
 PLACE_WORDS_START = '#generated words of places'
+
+# English places (#748): see the docstring.
+# Israel's towns in the other spelling people write, from the issue, with the town: the snapshot has one
+# English label each ("Herzliya"), and none for Karmiel.
+EN_HAND_PLACES = {
+    'Herzlia': 'Herzliya', 'Petach': 'Petah Tikva', 'Sheva': 'Beersheba', 'Raanana': "Ra'anana",
+    'Rechovot': 'Rehovot', 'Karmiel': 'Karmiel', 'Carmiel': 'Karmiel', 'Tzfat': 'Safed', 'Akko': 'Acre',
+}
+# English labels of the snapshot that are no town to type: districts, councils, church provinces, a quarter, a region.
+EN_NOT_A_PLACE = re.compile(r"\b(District|Subdistrict|sub-district|Council|Archeparchy|Exarchate|Quarter)\b|^Gush ")
+# How an English label splits into words: spaces and hyphens ("Modi'in-Maccabim-Re'ut").
+EN_WORD_SPLIT = re.compile(r'[ \-]+')
+# A word of a town's name: a capital, then letters, an apostrophe or another capital ("Ra'anana", "HaSharon").
+EN_PLACE_WORD = re.compile(r"^[A-Z][A-Za-z']*$")
+# A word shorter than this is not taken ("Or" of "Or Yehuda").
+EN_MIN_LENGTH = 3
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -1962,6 +1991,73 @@ def place_words(lang, morph, rank, entries, lower, counts, common, near, letters
     return out, rows
 
 
+def english_places(folder, rank, entries, capital, lower, spelling, pairs, misspelt=frozenset()):
+    """
+    The words of Israel's towns in English (#748, see the docstring): {word: (written form, mark)} to
+    list, the words the dictionary lacks, to add to it, {word: proof} and the table's rows.
+    """
+    common = {w for w, r in rank.items() if r < SLIP_RANK and not (w in entries and not entries[w][1])}
+    near = near_keys('en')
+    listed, added, proof, table, seen = {}, set(), {}, [], set()
+
+    def consider(written, group, pop, links, label, sure):
+        key = written.lower()
+        if key in seen:
+            return
+        seen.add(key)
+        caps, low = capital[key], lower[key]
+        ordinary = (spelling is not None and spelling.lookup(key)) or low > LEXICON_LOWER_SHARE * (caps + low) \
+            or offer_only('en', key, rank, capital, lower)
+        mark, why = None, ''
+        if len(key) < EN_MIN_LENGTH:
+            outcome = 'not taken: fewer than %d letters' % EN_MIN_LENGTH
+        elif key in misspelt:
+            outcome = 'not taken: a known misspelling (misspell/)'
+        elif key in entries:
+            outcome = 'listed by another rule'
+        elif key in rank and ordinary and rank[key] < COMMON_RANK:
+            outcome = 'not listed: an everyday word, one of the %d most frequent' % COMMON_RANK  # "Bat", "Beer"
+        elif key in rank and ordinary:
+            mark, outcome = '?', 'offered: an ordinary word too'
+        elif key in rank:
+            mark, outcome = '', 'name: no lower-case word of en_US, nor of Tatoeba'
+            why = 'en_US: no lower-case word; Wikidata: a town of Israel (%s), counts: %d with a capital, %d in ' \
+                  'lower case' % (label, caps, low)
+        else:
+            slip = one_slip(written, 'en', common, pairs, near)
+            if slip and not sure:
+                outcome = 'not taken: ' + slip
+            else:
+                mark, outcome = '', 'name, added' + (', kept though %s: %s' % (slip, sure) if slip else '')
+        if mark is not None:
+            listed[key] = (written, mark)
+            if key not in rank:
+                added.add(key)
+            if why:
+                proof[key] = why
+        table.append((written, group, pop, links, label, caps, low, outcome))
+
+    for written, town in EN_HAND_PLACES.items():
+        consider(written, 'israel', 0, 0, town, 'a spelling of the hand list EN_HAND_PLACES')
+    for row in sorted(read_tsv(folder, 'places.tsv'), key=lambda r: (-int(r[3]), r[0])):
+        label = row[5].strip() if len(row) > 5 else ''
+        kinds = row[1].split(',')
+        if not label or 'in:Q801' not in kinds or 'Q6256' in kinds or EN_NOT_A_PLACE.search(label):
+            continue
+        pop, links = int(row[2]), int(row[3])
+        if pop < ISRAEL_SURE_POP and links < SETTLEMENT_MIN_LINKS:
+            continue
+        group = 'israel' if pop >= ISRAEL_SURE_POP else 'israel-small'
+        # Not "al" of "Umm al-Fahm": a particle, written in lower case.
+        words = [w for w in EN_WORD_SPLIT.split(label) if EN_PLACE_WORD.match(w)]
+        for word in words:
+            # The dictionary has no apostrophes ("dont"): "Ra'anana" is "Raanana", the other usual spelling.
+            # A slip word is kept for a big town only as its whole name ("Lod"), not as a word of a longer one.
+            consider(word.replace("'", ''), group, pop, links, label,
+                     group == 'israel' and len(words) == 1 and 'a town of Israel of %d people or more' % ISRAEL_SURE_POP)
+    return listed, added, proof, table
+
+
 def write_places(lang, table):
     """
     Writes OUT_DIR/places_<lang>.txt (#731): every form of every place, with the numbers that decide it,
@@ -1975,6 +2071,18 @@ def write_places(lang, table):
     lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[0].lower(), r[0]))]
     os.makedirs(OUT_DIR, exist_ok=True)
     write_lines(os.path.join(OUT_DIR, 'places_%s.txt' % lang), lines)
+
+
+def write_english_places(table):
+    """Writes OUT_DIR/places_en.txt (#748): every word of Israel's towns looked at, and what became of it."""
+    lines = ['# Every English word of the towns of Israel #748 looked at, and what became of it. Written by',
+             '# tools/make_proper_nouns.py; read by EnglishPlacesTest. Columns: written form, group (israel: a town',
+             '# of Israel of %d people or more, or of the hand list; israel-small), people, sitelinks, the label,'
+             % ISRAEL_SURE_POP,
+             '# Tatoeba with a capital, in lower case (inside sentences), the outcome.']
+    lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[1], r[0].lower()))]
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'places_en.txt'), lines)
 
 
 def write_dictionary_names(dictionary, added, words=()):
@@ -2117,6 +2225,16 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             print('note: %s: %s' % (lang, note), file=sys.stderr)
         entries.update(place)
         added |= place_added
+        if lang == 'en':
+            # Israel's towns in English (#748), after the brands and names: a word listed already keeps its entry.
+            towns, towns_added, towns_proof, towns_table = english_places(
+                wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary), misspelt)
+            entries.update(towns)
+            added |= towns_added
+            place_proof.update(towns_proof)
+            write_english_places(towns_table)
+            print('en: %d words of the towns of Israel listed (%d offered only), %d of them added to the dictionary'
+                  % (len(towns), sum(1 for _, m in towns.values() if m), len(towns_added)))
         # The first names and places whose proof is written: the words of the list, and the ordinary words too.
         plain = ('OpenCorpora: a name in every reading', 'hand list HAND_NAMES', 'hand list SURE_NAMES',
                  'hand list HAND_DECLINED', 'OpenCorpora: a place in every reading', 'OpenCorpora: no reading of it',
