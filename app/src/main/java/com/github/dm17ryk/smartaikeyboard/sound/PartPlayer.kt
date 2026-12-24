@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * Plays parts of a sound one after the other as they are read (#702), so what is heard is what is used, places cut out
  * skipped, and a long file is never held in memory. Some seconds are read ahead: going on after a long place cut out
  * takes a moment, which must not be heard. Other apps' music pauses meanwhile, and a call stops the playing.
- * Called on the main thread; one plays at a time.
+ * Louder by the gain given, for a faint recording. Called on the main thread; one plays at a time.
  */
 object PartPlayer {
     /** How a playing ended by itself. */
@@ -30,6 +30,8 @@ object PartPlayer {
     private class Run(val parts: List<Cut>, val track: AudioTrack, val audio: AudioManager) {
         @Volatile var stopped = false
         @Volatile var written = 0
+        /** Played out or given up, and emptied: its position says nothing any more. */
+        @Volatile var ended = false
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -45,7 +47,7 @@ object PartPlayer {
      * Plays [parts] of [source] ([rate] samples a second). [onEnd] is told how it ended, later and on the main thread;
      * not when it was stopped.
      */
-    fun play(ctx: Context, source: SoundSource, rate: Int, parts: List<Cut>, onEnd: (End) -> Unit) {
+    fun play(ctx: Context, source: SoundSource, rate: Int, parts: List<Cut>, gain: Float = 1f, onEnd: (End) -> Unit) {
         stop()
         if (parts.isEmpty()) return
         val track = track(rate)
@@ -63,7 +65,7 @@ object PartPlayer {
         }
         run = r
         gaps = 0
-        Thread({ loop(source, rate, r, onEnd) }, "own-sounds-play").apply { isDaemon = true }.start()
+        Thread({ loop(source, rate, r, gain, onEnd) }, "own-sounds-play").apply { isDaemon = true }.start()
     }
 
     /** Another app plays now, or a call came in: this stops, and is started again by the user. */
@@ -73,7 +75,7 @@ object PartPlayer {
 
     /** The sample heard now, or null when nothing plays. */
     fun position(): Int? {
-        val r = run ?: return null
+        val r = run?.takeIf { !it.ended } ?: return null
         var played = try {
             r.track.playbackHeadPosition
         } catch (e: IllegalStateException) {
@@ -110,11 +112,11 @@ object PartPlayer {
         r.audio.abandonAudioFocus(focus)
     }
 
-    private fun loop(source: SoundSource, rate: Int, r: Run, onEnd: (End) -> Unit) {
+    private fun loop(source: SoundSource, rate: Int, r: Run, gain: Float, onEnd: (End) -> Unit) {
         var end = End.UNREADABLE
         try {
             r.track.play()
-            end = write(source, rate, r)
+            end = write(source, rate, r, gain)
             gaps = r.track.underrunCount
             playOut(rate, r)
         } catch (e: NoSoundTrackException) {
@@ -123,6 +125,7 @@ object PartPlayer {
             Log.w(TAG, "playing stopped", e)
             end = End.BUSY
         } finally {
+            r.ended = true
             silence(r)
             main.post {
                 r.track.release()
@@ -136,12 +139,12 @@ object PartPlayer {
     }
 
     /** Writes the parts to the track as it takes them. */
-    private fun write(source: SoundSource, rate: Int, r: Run): End {
+    private fun write(source: SoundSource, rate: Int, r: Run, gain: Float): End {
         var pcm = ShortArray(0)
         var taken = true
         val read = source.readParts(r.parts) { x, n ->
             if (pcm.size < n) pcm = ShortArray(n)
-            for (i in 0 until n) pcm[i] = pcm16(x[i])
+            for (i in 0 until n) pcm[i] = pcm16(x[i] * gain)
             var at = 0
             // In short pieces, so a stop is heard at once.
             while (at < n && taken && !r.stopped) {

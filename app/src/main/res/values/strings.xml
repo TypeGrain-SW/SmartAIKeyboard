@@ -834,14 +834,9 @@
     <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file, or an mp4 or webm video.</string>
     <string name="my_sounds_no_track">There is no sound in this file. Pick another one.</string>
     <string name="my_sounds_new">New sounds</string>
-    <plurals name="my_sounds_found">
-        <item quantity="one">%d sound found. Choose the keys it plays on.</item>
-        <item quantity="other">%d sounds found. Choose the keys each one plays on.</item>
-    </plurals>
     <string name="my_sounds_none_found">No sounds were found in the recording. Tap Record and play the sounds, then tap Stop.</string>
     <string name="my_sounds_no_pause">No pause was found, so the sounds could not be told apart. Record again with a short silence between the sounds, or cut the recording evenly.</string>
     <string name="my_sounds_even_cut">Cut evenly</string>
-    <string name="my_sounds_waveform">The recording, with the cut sounds marked</string>
     <string name="my_sounds_piece">Sound %1$d · %2$s s</string>
     <string name="my_sounds_play">Play</string>
     <string name="my_sounds_remove">Remove</string>
@@ -902,4 +897,46 @@
     <string name="part_later">%1$s: a tenth of a second later</string>
     <string name="part_wave_desc">The sound. The part is from %1$s to %2$s. Places removed: %3$d</string>
     <string name="part_put_back">Put back %1$s to %2$s</string>
+    <!-- The sounds cut from a recording or a file, corrected by hand (#702) -->
+    <string name="part_by_hand">Cut by hand</string>
+    <string name="cut_desc">Hear, move, split and join the sounds, and choose their keys</string>
+    <string name="cut_none_yet">Set the edges around a sound and tap \"Add a sound\". Each sound becomes a band.</string>
+    <string name="cut_new">New sound · %1$s s</string>
+    <string name="cut_full">No room for another sound here</string>
+    <string name="cut_most">%1$d sounds is the most, no more can be added</string>
+    <string name="cut_hear">Hear this sound as it will be saved</string>
+    <string name="cut_split">Split here</string>
+    <string name="cut_join">Join with the next</string>
+    <string name="cut_delete">Remove the sound</string>
+    <string name="cut_add">Add a sound</string>
+    <string name="cut_quiet_spot">quiet spot</string>
+    <string name="cut_previous">The sound before</string>
+    <string name="cut_next">The next sound</string>
+    <string name="cut_earlier">%1$s: a hundredth of a second earlier</string>
+    <string name="cut_later">%1$s: a hundredth of a second later</string>
+    <string name="cut_no_letters">No sound on Letters yet: put at least one there.</string>
+    <string name="cut_as_letters">%1$s: plays a letter\'s sound</string>
+    <string name="cut_length_note">For the sounds found by themselves. One you moved, split, joined or added stays as you made it.</string>
+    <string name="cut_drop">Don\'t save</string>
+    <string name="cut_replace">You changed the sounds by hand. Cutting again replaces them.</string>
+    <string name="cut_replace_yes">Cut again</string>
+    <string name="cut_marker">Marker</string>
+    <string name="cut_drop_ask">You changed the sounds by hand. They will be gone.</string>
+    <string name="cut_turns">They take turns: each letter you type plays the next one, then the first again.</string>
+    <string name="cut_on_key">%1$s: sound %2$s</string>
+    <string name="cut_on_keys">%1$s: sounds %2$s, in turn</string>
+    <string name="cut_waiting">You have sounds that are not saved yet.</string>
+    <string name="cut_continue">Go on</string>
+    <plurals name="cut_found">
+        <item quantity="one">%d sound. Tap it to hear and correct it.</item>
+        <item quantity="other">%d sounds. Tap one to hear and correct it.</item>
+    </plurals>
+    <plurals name="cut_letters">
+        <item quantity="one">Letters play one sound: %2$s.</item>
+        <item quantity="other">Letters have %1$d sounds: %2$s.</item>
+    </plurals>
+    <plurals name="cut_wave_desc">
+        <item quantity="one">The recording with %d sound</item>
+        <item quantity="other">The recording with %d sounds</item>
+    </plurals>
 </resources>

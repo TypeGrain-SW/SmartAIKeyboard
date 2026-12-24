@@ -20,11 +20,11 @@ class Outline internal constructor(val block: Int, val size: Int, private val le
 }
 
 /**
- * Makes an [Outline] as the sound is read (#702). A block is 10 ms; past [MAX_BLOCKS] of them (20 minutes) two become
+ * Makes an [Outline] as the sound is read (#702). A block is 10 ms, unless [blocksPerSecond] says otherwise; past [MAX_BLOCKS] of them (20 minutes) two become
  * one, again and again, so a file of any length takes no more than a few hundred kilobytes.
  */
-class OutlineMaker(rate: Int) {
-    private var block = (rate / 100).coerceAtLeast(1)
+class OutlineMaker(rate: Int, blocksPerSecond: Int = 100) {
+    private var block = (rate / blocksPerSecond).coerceAtLeast(1)
     private var levels = ShortArray(1024)
     private var blocks = 0
     private var size = 0

@@ -40,7 +40,12 @@ import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
 import com.github.dm17ryk.smartaikeyboard.settings.MySounds
+import com.github.dm17ryk.smartaikeyboard.settings.BandsView
+import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.MemorySource
+import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
+import android.os.SystemClock
+import android.view.MotionEvent
 import java.util.concurrent.Executor
 import com.github.dm17ryk.smartaikeyboard.settings.HomeCardPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
@@ -123,6 +128,8 @@ enum class SettingsScreen(
     val mySounds: MySoundsShot? = null,
     /** Choosing the part of a sound (#702): the file just opened, or two places cut out of it. */
     val soundPart: SoundPartShot? = null,
+    /** The sounds being cut by hand (#702). */
+    val soundCut: SoundCutShot? = null,
     /** Home keeps its tip and announcement cards (#181); every other image has them closed. */
     val homeCards: Boolean = false,
     /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
@@ -274,13 +281,8 @@ enum class SettingsScreen(
      * record, the Length row, Record and Pick a file, and what is kept.
      */
     MY_SOUNDS("my_sounds", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.PACKS),
-    /**
-     * My sounds with six sounds just cut from a recording: how many were found, the waveform with each sound
-     * marked, the Length row, and the sounds, each with its play and remove buttons and its keys.
-     */
+    /** My sounds with sounds cut but not saved yet (#702): they wait there, to go on with or to drop. */
     MY_SOUNDS_DRAFT("my_sounds_draft", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.DRAFT),
-    /** The same page in Russian, for the store screenshots. */
-    MY_SOUNDS_DRAFT_RU("my_sounds_draft_ru", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.DRAFT, russian = true),
     /** My sounds in Russian: every length of a sound reads in full (#711), and the button for a sound or a video. */
     MY_SOUNDS_RU("my_sounds_ru", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.PACKS, russian = true),
     /**
@@ -293,12 +295,83 @@ enum class SettingsScreen(
     SOUND_PART_CUT("sound_part_cut", SettingsPage.MY_SOUNDS, soundPart = SoundPartShot.CUT_OUT),
     SOUND_PART_CUT_RU("sound_part_cut_ru", SettingsPage.MY_SOUNDS, soundPart = SoundPartShot.CUT_OUT, russian = true),
     /**
+     * The sounds cut from a recording (#702): each a band in its keys' color with its number and their sign, one picked
+     * with its two edges, its times and keys, Split, Join, Delete and Add, and which sounds take turns.
+     */
+    SOUND_CUT("sound_cut", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.FOUND),
+    SOUND_CUT_RU("sound_cut_ru", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.FOUND, russian = true),
+    /** An edge being dragged, close up: its time, and the quiet spot it went to. */
+    SOUND_CUT_DRAG_RU("sound_cut_drag_ru", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.DRAGGED, russian = true),
+    /** Cut by hand from nothing: two sounds added, the edges around the next. */
+    SOUND_CUT_HAND("sound_cut_hand", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.BY_HAND),
+    SOUND_CUT_HAND_RU("sound_cut_hand_ru", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.BY_HAND, russian = true),
+    /**
      * Toolbar buttons (#24) with nothing saved: the five default tools on the bar, each with its arrows
      * and switch, the bar full, then the first tools that are only in the tools panel.
      */
     TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
     /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
     TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
+}
+
+/** The sounds being cut by hand (#702), as an image shows them. */
+enum class SoundCutShot {
+    FOUND, DRAGGED, BY_HAND;
+
+    fun show(activity: SettingsActivity) {
+        val pcm = Pcm(recording(), RATE)
+        MySounds.showForTests(if (this == BY_HAND) SoundDraft.uncut(pcm, filtered = true) else SoundDraft.ofFiltered(pcm))
+        val cuts = checkNotNull(MySounds.cuts)
+        val s = { v: Double -> (v * RATE).toInt() }
+        when (this) {
+            FOUND, DRAGGED -> {
+                cuts.pick(3)
+                cuts.marker = s(2.61)
+            }
+            BY_HAND -> {
+                cuts.step(cuts.draft.added(Cut(s(0.32), s(0.75)), PieceGroup.LETTERS).added(Cut(s(0.99), s(1.36)), PieceGroup.LETTERS), -1)
+                cuts.pickFree(s(1.78))
+                cuts.marker = s(1.8)
+            }
+        }
+        if (this == DRAGGED) cuts.track.show(s(1.9), s(2.0))
+        activity.open(SettingsPage.SOUND_CUT)
+        idle()
+        if (this == DRAGGED) drag(activity)
+    }
+
+    /** A finger on the flag of the picked sound's end, moved to between its two halves, not lifted. */
+    private fun drag(activity: SettingsActivity) {
+        val v = descendants(activity.window.decorView).filterIsInstance<BandsView>().first()
+        val dp = activity.resources.displayMetrics.density
+        val w = checkNotNull(MySounds.cuts).track.shown
+        fun x(at: Int) = 30 * dp + (at - w.start).toFloat() / w.length * (v.width - 60 * dp)
+        val end = checkNotNull(MySounds.cuts).edges!!.end
+        val now = SystemClock.uptimeMillis()
+        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to end, MotionEvent.ACTION_MOVE to (2.8 * RATE).toInt(), MotionEvent.ACTION_MOVE to (2.6 * RATE).toInt())) {
+            MotionEvent.obtain(now, now, action, x(at) + 14 * dp, v.height - 10 * dp, 0).also { v.dispatchTouchEvent(it); it.recycle() }
+        }
+        idle()
+    }
+
+    private companion object {
+        const val RATE = 8000
+
+        /** Nine taps that die away, the fourth and fifth too close for a pause between them; always the same. */
+        fun recording(): FloatArray {
+            val x = FloatArray((6.2 * RATE).toInt())
+            val r = java.util.Random(5)
+            for (i in x.indices) x[i] = (r.nextGaussian() * 0.0008).toFloat()
+            for ((t, amp, fade) in listOf(
+                Triple(0.35, 0.8, 0.045), Triple(1.02, 0.9, 0.035), Triple(1.62, 0.62, 0.05), Triple(2.3, 0.95, 0.055), Triple(2.62, 0.7, 0.045),
+                Triple(3.35, 0.8, 0.035), Triple(3.98, 0.5, 0.06), Triple(4.75, 0.85, 0.05), Triple(5.45, 0.75, 0.055),
+            )) {
+                val at = (t * RATE).toInt()
+                for (i in 0 until (fade * 7 * RATE).toInt()) x[at + i] += (amp * kotlin.math.exp(-i / (fade * RATE)) * (r.nextDouble() * 2 - 1)).toFloat()
+            }
+            return x
+        }
+    }
 }
 
 /** The part of a sound being chosen (#702), as an image shows it. */
@@ -319,7 +392,7 @@ enum class SoundPartShot {
                 part.history.step(checkNotNull(part.edit.cutOut()))
             }
             part.marker = s(31.0)
-            part.showAll(part.edit.frame)
+            part.track.showAll(part.edit.frame)
         }
         activity.open(SettingsPage.SOUND_PART)
         idle()
@@ -474,6 +547,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             }
         }
         case.screen.soundPart?.show(activity)
+        case.screen.soundCut?.show(activity)
         if (case.screen.crash) {
             // The card is drawn once the kept crashes are read, off the main thread.
             idleUntil("the crash card") {
@@ -686,7 +760,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val lens = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LENS, Device.PHONE, it) } +
                 SettingsCase(SettingsScreen.KEYS_LENS_RU, Device.PHONE, Look.LIGHT)
             // Settings in Russian (#604): the phone, light.
-            val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.MY_SOUNDS_DRAFT_RU)
+            val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU)
                 .map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
@@ -698,7 +772,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
             val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
             // My sounds (#542), its packs and sounds just cut: the phone, light, dark and Hebrew.
-            val mySounds = listOf(SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_CUT)
+            val mySounds = listOf(SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_CUT, SettingsScreen.SOUND_CUT_HAND)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
@@ -733,9 +807,10 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.MY_SOUNDS_RU,
                 SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_PART_CUT_RU,
+                SettingsScreen.SOUND_CUT, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND, SettingsScreen.SOUND_CUT_HAND_RU,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
-                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.MY_SOUNDS_DRAFT_RU, SettingsScreen.HOME_CARDS,
+                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
             )
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
@@ -749,7 +824,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
             return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds +
-                listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
+                listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
     }
 }
