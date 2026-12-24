@@ -439,7 +439,8 @@ class CorrectorRepository(
         val language = BuiltInLanguages.source(context.assets, lang, lexiconCopies)
         // The language left is the spare only when the heap has room for both; otherwise switchTo already
         // let it go, so it can be collected before this one is built (#625).
-        val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
+        val misspellings = (language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY)
+            .let { table -> language.open(LanguageEntry.MISSPELLED_ENDINGS)?.use(table::withEndings) ?: table }
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.

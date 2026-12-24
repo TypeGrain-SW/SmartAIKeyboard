@@ -96,6 +96,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             show(SettingsPage.LOGS_STEP)
             return
         }
+        // From the sounds cut out of a file back to its part (#702); a recording's part is not on the way.
+        if (page == SettingsPage.SOUND_CUT && MySounds.part?.source?.filtered == false) {
+            show(SettingsPage.SOUND_PART)
+            return
+        }
         // A report opened from the keyboard (#676): Back, or Done after sending it, returns to the app typed in.
         if (page == SettingsPage.FEEDBACK && feedbackFrom == null && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
             finish()

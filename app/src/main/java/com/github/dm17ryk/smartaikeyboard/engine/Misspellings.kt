@@ -10,10 +10,33 @@ import java.io.BufferedReader
  *
  * Read from assets/misspell/<lang>.txt, one "wrong<TAB>right" line per word; the right form may
  * hold a space. "#" starts a comment. Lines that do not parse are skipped.
+ *
+ * And the endings that a word of the language often loses a letter from ([withEndings], #773, #762):
+ * Russian "нарежте" for "нарежьте", "подкидыват" for "подкидывать". Read from assets/misspell/<lang>.endings.
  */
-class Misspellings(fixes: Map<String, String>) {
+class Misspellings(
+    fixes: Map<String, String>,
+    /** Wrong endings and their right ones ("жте" to "жьте"). */
+    endings: List<Ending> = emptyList(),
+    /** Words that end like that but are no slip ("вороват"): [endingFixOf] leaves them alone. */
+    private val endingWords: Set<String> = emptySet(),
+) {
+
+    /**
+     * A wrong ending and its right one. Where [putIn], a typed word with it gets the form with the right
+     * ending ("нарежте": "нарежьте"); otherwise the typed word is judged as any other, and only no form
+     * with the wrong ending is made up from another typed word ("подкибыват" never gives "подкидыват",
+     * while "убиват" may be "убивает" as well as "убивать").
+     */
+    data class Ending(val wrong: String, val right: String, val putIn: Boolean = true)
+
+    /** A word with its ending put right ([form]), and the [Ending.putIn] of that ending. */
+    data class EndingFix(val form: String, val putIn: Boolean)
 
     private val fixes: Map<String, String> = fixes.mapKeys { it.key.lowercase() }
+
+    /** The longest wrong ending first. */
+    private val endings: List<Ending> = endings.sortedByDescending { it.wrong.length }
 
     /** The misspelled words (lower case), to take out of the dictionary. */
     val words: Set<String> get() = fixes.keys
@@ -23,8 +46,42 @@ class Misspellings(fixes: Map<String, String>) {
     /** The right spelling of [word] (lower case, may hold a space); null when it is not in the table. */
     fun fixOf(word: String): String? = fixes[word.lowercase()]
 
+    /**
+     * [word] (lower case) with its wrong ending put right ("нарежте": "нарежьте"), and that ending's kind; null when it has no
+     * such ending, is nothing but the ending, or is one of the words the file leaves alone. Whether the
+     * result is a word is the dictionary's to say.
+     */
+    fun endingFixOf(word: String): EndingFix? {
+        if (word in endingWords) return null
+        val ending = endings.firstOrNull { word.length > it.wrong.length && word.endsWith(it.wrong) } ?: return null
+        return EndingFix(word.dropLast(ending.wrong.length) + ending.right, ending.putIn)
+    }
+
+    /**
+     * This table with the endings and words read from [reader] (the language's .endings file); itself when
+     * null. A line is "wrong<TAB>right" (put in), "wrong<TAB>right<TAB>forms" (no made-up forms only, see
+     * [Ending.putIn]), or one word that stays. A line with another third field is skipped.
+     */
+    fun withEndings(reader: BufferedReader?): Misspellings {
+        if (reader == null) return this
+        val read = ArrayList<Ending>()
+        val alone = HashSet<String>()
+        for (raw in reader.lineSequence()) {
+            val parts = raw.substringBefore('#').trim().split('\t').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            when (parts.size) {
+                1 -> alone += parts[0]
+                2 -> read += Ending(parts[0], parts[1])
+                3 -> if (parts[2] == FORMS_ONLY) read += Ending(parts[0], parts[1], putIn = false)
+            }
+        }
+        return Misspellings(fixes, endings + read, endingWords + alone)
+    }
+
     companion object {
         val EMPTY = Misspellings(emptyMap())
+
+        /** The third field of an .endings line whose ending is not put in ([Ending.putIn]). */
+        private const val FORMS_ONLY = "forms"
 
         fun load(reader: BufferedReader): Misspellings = Misspellings(
             reader.lineSequence()
