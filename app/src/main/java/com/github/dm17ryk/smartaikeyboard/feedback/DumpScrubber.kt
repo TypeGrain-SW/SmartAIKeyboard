@@ -189,6 +189,8 @@ object DumpScrubber {
         "word_moved" to mapOf("len" to N, "open" to N, "how" to ID),
         // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
         "address_kept" to mapOf("n" to N, LANG),
+        // That correction back after all: the letters after the period deleted, or one stray letter (#774).
+        "address_dropped" to mapOf("n" to N, "how" to ID, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285);
         // whether another language stays loaded for a switch back, and the heap's limit in MB (#625).
         "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "heapMb" to N, LANG),
