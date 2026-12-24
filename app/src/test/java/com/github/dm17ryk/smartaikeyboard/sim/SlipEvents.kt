@@ -102,7 +102,7 @@ internal object SlipEvents {
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_pick_skipped", "suggest", "cursor_word", "nlm_predict",
-            "skin_pick", "skin_geometry",
+            "skin_pick", "skin_geometry", "sticker_saved", "sticker_save_failed", "sticker_pick_failed",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
