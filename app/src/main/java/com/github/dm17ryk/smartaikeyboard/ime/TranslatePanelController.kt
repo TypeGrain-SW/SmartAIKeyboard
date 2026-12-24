@@ -235,10 +235,10 @@ class TranslatePanelController(
         val ic = host.inputConnection ?: return null
         val start = minOf(host.selStart, host.selEnd)
         if (start < 0) return null
-        // Any read unanswered (a slow editor, #782) leaves the field unknown; see [RewriteEdit.read].
+        // A read the limit cut (a slow editor, #782) leaves the field unknown; see [RewriteEdit.read].
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
-        val selected = RewriteEdit.selectedText(ic, host.selStart, host.selEnd) ?: return null
-        val after = ic.getTextAfterCursor(window, 0)?.toString() ?: return null
+        val selected = RewriteEdit.orUncut(ic, ic.getSelectedText(0)) ?: return null
+        val after = RewriteEdit.orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
         return RewriteEdit.Field(before, selected, after, start, start + selected.length)
     }
 

@@ -1686,7 +1686,8 @@ class LlmKeyboardService : InputMethodService() {
      * does (and the typed word may be learned the same way); otherwise the last step of the history.
      */
     private fun undoTap() {
-        val what = historyTap { ic -> takeBackCorrection(ic) ?: stepTo(ic, history.undo()) } ?: return
+        // The field as read before the move: undo() moves the history's present on at once.
+        val what = historyTap { ic -> takeBackCorrection(ic) ?: stepTo(ic, history.present, history.undo()) } ?: return
         // Counts only, never text.
         DebugLog.event("undo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
@@ -1772,7 +1773,7 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
-    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.redo()) }
+    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.present, history.redo()) }
 
     /** The toolbar's Redo: puts back what Undo took back. */
     private fun redoTap() {
@@ -1848,10 +1849,12 @@ class LlmKeyboardService : InputMethodService() {
         if (!selected(ic, state.text, start, end)) {
             // The editor did not select it, or could not be read (#782): nothing is written, the cursor
             // goes back where it was (else the next key types over the text), and the correction is no
-            // longer offered.
+            // longer offered. The history starts afresh only from an editor that answered: one the read
+            // limit cut still holds the field as read, and loses only this tap.
             ic.setSelection(end, end)
+            val cut = readLimit.refusing
             session.textReplaced()
-            history.clear()
+            if (!cut) history.clear()
             return "refused"
         }
         var taken = false
@@ -1878,13 +1881,18 @@ class LlmKeyboardService : InputMethodService() {
         return "correction"
     }
 
-    /** Sends [move], an undo or redo of the history, as one replacement; "none" when there is nothing to move to. */
-    private fun stepTo(ic: InputConnection, move: EditHistory.Move?): String {
+    /**
+     * Sends [move], an undo or redo of the history, as one replacement; "none" when there is nothing to
+     * move to. [before] is the history's present before the move was taken: the field as read just
+     * before ([historyTap]).
+     */
+    private fun stepTo(ic: InputConnection, before: FieldState?, move: EditHistory.Move?): String {
         if (move == null) return "none"
         // The word being typed stays as typed; text an undo restored is not learned, it goes away again.
         session.textReplaced()
-        // Where the selection is now, read just before ([historyTap]), to put it back if Undo gives up.
-        val was = history.present?.takeIf { it.text == move.from }
+        // Where the selection is now, to put it back if Undo gives up. Not the last reported one: with
+        // reports late, that one is in older text, and the next key would go there (#782).
+        val was = before?.takeIf { it.text == move.from }
         val finished = ic.finishComposingText()
         ic.setSelection(move.change.start, move.change.end)
         // Only once the editor shows the text to replace selected: else nothing is sent, and the
@@ -1892,7 +1900,9 @@ class LlmKeyboardService : InputMethodService() {
         // where it was, also when the check could not be read (#782): the next key would type over it.
         if (!finished || !selected(ic, move.from, move.change.start, move.change.end)) {
             if (was != null) ic.setSelection(was.selStart, was.selEnd) else ic.setSelection(selStart, selEnd)
-            history.clear()
+            // A check the read limit cut says nothing against the history: it stays, and only this tap
+            // is not made.
+            if (finished && was != null && readLimit.refusing) history.notSent(move, was) else history.clear()
             return "refused"
         }
         ic.beginBatchEdit()

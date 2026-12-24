@@ -269,6 +269,77 @@ class ReadLimitServiceTest {
     }
 
     @Test
+    fun `an Undo or Redo given up with reports late leaves the cursor where it was, and the history as it was`() {
+        val scenes = mapOf<String, () -> String>(
+            // The last reported cursor is before "three ": Undo must not put the next letter there.
+            "undo, a step unreported" to { type("one two "); settle(); reporting = false; type("three "); "undoTap" },
+            // "teh " corrected to "the ", the space's report still to come.
+            "undo, a correction one report late" to { type("one two teh"); settle(); reporting = false; type(" "); "undoTap" },
+            "redo, reports held" to {
+                type("one two "); settle(); reporting = false; type("three ")
+                call("undoTap"); note()
+                "redoTap"
+            },
+        )
+        for ((name, scene) in scenes) {
+            val want = lateThenX(scene, quickReads = -1)
+            for (quick in 0..10) {
+                val got = lateThenX(scene, quick)
+                assertTrue("$name, read ${quick + 1} slow: \"$got\", quick \"$want\", not done \"$shown\"", got == want || got == shown)
+            }
+        }
+    }
+
+    /**
+     * [scene] (which holds the reports back and names the tap), the tap with one read of 450 ms after the
+     * first [quickReads] (-1: none slow), then "x" with the reports still held. [shown] is the field
+     * before the tap with "x" at its cursor. A tap that changed nothing must not clear the history.
+     */
+    private fun lateThenX(scene: () -> String, quickReads: Int): String {
+        fresh()
+        val tap = scene()
+        val text = field.text.toString()
+        val at = Selection.getSelectionEnd(field.text)
+        shown = text.substring(0, at) + "x" + text.substring(at)
+        val had = history().canUndo || history().canRedo
+        if (quickReads >= 0) {
+            editor.quickReads = quickReads
+            editor.slowReads = 1
+            editor.slowMs = 450
+        }
+        call(tap)
+        note()
+        val after = field.text
+        assertEquals("nothing selected after $tap", Selection.getSelectionStart(after), Selection.getSelectionEnd(after))
+        if (had && after.toString() == text) assertTrue("the history cleared by $tap that did nothing", history().canUndo || history().canRedo)
+        editor.slowMs = 0
+        pressTimed(keysOf("x").single())
+        reporting = true
+        settle()
+        return field.text.toString()
+    }
+
+    @Test
+    fun `the tools read an editor that answers null at once for nothing after the cursor`() {
+        type("one two")
+        settle()
+        val nothingAfter = object : InputConnectionWrapper(connection(), false) {
+            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = null
+            override fun getSelectedText(flags: Int): CharSequence? = null
+        }
+        val read = RewriteEdit.read(nothingAfter, 7, 7)
+        assertEquals("one two", read?.before)
+        assertEquals("", read?.after)
+        assertEquals("", read?.selected)
+        // The keyboard's own connection, its reads not cut: the same.
+        editor.nothingAfter = true
+        val own = RewriteEdit.read(connection(), 7, 7)
+        editor.nothingAfter = false
+        assertEquals("one two", own?.before)
+        assertEquals("", own?.after)
+    }
+
+    @Test
     fun `after a tap at the word's end still to be reported and a slow cursor read, the next key does not put the word in again`() {
         for ((key, want) in listOf(DEL to "ok hel", keysOf("x").single() to "ok helox", SPACE to "ok helo ")) {
             fresh()
@@ -458,6 +529,8 @@ class ReadLimitServiceTest {
 
     private fun limit() = field("readLimit") as ReadLimit
 
+    private fun history() = field("history") as EditHistory
+
     private fun serviceField(name: String, value: Any) {
         InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
     }
@@ -483,6 +556,8 @@ class ReadLimitServiceTest {
         var slowReads = Int.MAX_VALUE
         var quickReads = 0
         var nothing = false
+        /** The text after the cursor and the selected text are null at once, as some editors answer at the end. */
+        var nothingAfter = false
         /** When over 0, only every [slowEvery]-th read is slow. */
         var slowEvery = 0
         /** The reads that reached the editor. */
@@ -500,8 +575,8 @@ class ReadLimitServiceTest {
         }
 
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = read { super.getTextBeforeCursor(n, flags) }
-        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }
-        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }?.takeUnless { nothingAfter }
+        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = read { super.getExtractedText(request, flags) }
         override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =

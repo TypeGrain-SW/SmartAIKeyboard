@@ -125,25 +125,26 @@ object RewriteEdit {
 
     /**
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
-     * [window] characters on each side; null when the editor does not give its text: any of the three
-     * reads unanswered (a slow editor, #782), the selected text included when there is a selection.
+     * [window] characters on each side; null when the editor does not give the text before it, or when
+     * the read limit cut one of the three reads (a slow editor, #782).
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
         if (start < 0) return null
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
-        val selected = selectedText(ic, selStart, selEnd) ?: return null
-        val after = ic.getTextAfterCursor(window, 0)?.toString() ?: return null
+        val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
+        val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
         return Field(before, selected, after, start, start + selected.length)
     }
 
     /**
-     * The selected text: empty with nothing selected, as editors give null then; null when there is a
-     * selection the editor did not give (#782).
+     * [text] as just read from [ic]. Null from the editor is empty, as editors answer with nothing
+     * selected or nothing after the cursor; null from the read limit ([EditTrackingConnection.readsCut])
+     * is unread, and stays null (#782).
      */
-    fun selectedText(ic: InputConnection, selStart: Int, selEnd: Int): String? =
-        ic.getSelectedText(0)?.toString() ?: "".takeIf { selStart == selEnd }
+    fun orUncut(ic: InputConnection, text: CharSequence?): String? =
+        text?.toString() ?: "".takeUnless { (ic as? EditTrackingConnection)?.readsCut == true }
 
     /** Puts [edit] into the field as one batch, so the editor's own undo takes it back in one step. */
     fun write(ic: InputConnection, edit: Edit) {

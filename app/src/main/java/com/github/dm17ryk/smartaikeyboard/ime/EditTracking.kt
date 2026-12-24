@@ -98,6 +98,12 @@ class EditTrackingConnection(
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
         read(null) { super.getExtractedText(request, flags) }
 
+    /**
+     * Reads are refused now ([ReadLimit.refusing]): a null just read was the limit's, not the editor's
+     * answer, and says nothing about the text (#782).
+     */
+    val readsCut: Boolean get() = limit.refusing
+
     /** One read of the editor, timed and limited ([limit]); [none] when it is refused. */
     private inline fun <T> read(none: T, crossinline block: () -> T): T = limit.read(none) { timing.editorCall(read = true) { block() } }
 
