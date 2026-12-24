@@ -278,10 +278,19 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /**
      * The last auto-correction was undone, and the user kept what it restored: the editor has what
-     * was typed. [learned] is the word the undo added to the user's words, if it added one.
+     * was typed. [learned] is the word the undo added to the user's words, if it added one. [after]: the
+     * journal's last entries that came after the undone correction's and stay as they are, after the words
+     * put back (a stray letter after its period, #774).
      */
-    fun onUndone(restored: String, learned: String? = null) {
+    fun onUndone(restored: String, learned: String? = null, after: Int = 0) {
         if (!enabled) return
+        val later = List(after.coerceIn(0, journal.size)) { journal.removeAt(journal.lastIndex) }.asReversed()
+        undoneLast(restored, learned)
+        journal += later
+    }
+
+    /** [onUndone] with the undone correction's entry the journal's last. */
+    private fun undoneLast(restored: String, learned: String?) {
         val words = restored.split(' ').filter { it.isNotEmpty() }
         val undone = takeUndone(words.size) ?: return
         if (undone.size > 1) return undoneEach(undone, words, learned)

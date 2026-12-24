@@ -898,6 +898,12 @@ class Corrector(
         if (abbreviations.isAbbreviation(word)) null
         else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
 
+    /**
+     * Whether [text] spells one of the language's known abbreviations, whatever its case or marks
+     * ("сш.а" is "США"), an ordinary word that may be one included ([Abbreviations.lookup]).
+     */
+    fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
+
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
 
