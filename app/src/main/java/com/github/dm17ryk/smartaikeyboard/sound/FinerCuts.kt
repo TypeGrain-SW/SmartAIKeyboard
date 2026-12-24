@@ -35,10 +35,9 @@ object FinerCuts {
     /** A place to split sound number [sound] at: the sample [at], where it is this [deep], 0 for silence. */
     class Dip(val sound: Int, val at: Int, val deep: Double)
 
-    /** The clear dips in the loudness of each of [cuts] of [x] at [rate]. */
-    fun dips(x: FloatArray, rate: Int, cuts: List<Cut>): List<Dip> {
-        val hop = max(1, rate / 1000)
-        val loudness = loudness(x, hop, RecordingCleanup.ms(WINDOW_MS, rate))
+    /** The clear dips in the loudness of each of [cuts] of [x] at [rate], where [loudness] is that of [x]. */
+    fun dips(x: FloatArray, rate: Int, cuts: List<Cut>, loudness: DoubleArray = loudness(x, rate)): List<Dip> {
+        val hop = hop(rate)
         return cuts.flatMapIndexed { i, cut ->
             val from = cut.start / hop
             val to = min(loudness.size, (cut.end + hop - 1) / hop)
@@ -68,6 +67,11 @@ object FinerCuts {
         val s = v.filterIndexed { i, _ -> i != but }.sorted()
         return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
     }
+
+    /** How loud [x] at [rate] is, a thousand times a second. It goes through all of [x]: not for the main thread. */
+    fun loudness(x: FloatArray, rate: Int): DoubleArray = loudness(x, hop(rate), RecordingCleanup.ms(WINDOW_MS, rate))
+
+    private fun hop(rate: Int): Int = max(1, rate / 1000)
 
     /** The RMS of [x] over [window] samples around each [hop]th one: summed on the way, as a recording may be a minute long. */
     private fun loudness(x: FloatArray, hop: Int, window: Int): DoubleArray {

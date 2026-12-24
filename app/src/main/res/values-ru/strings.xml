@@ -821,8 +821,9 @@
     <string name="cut_on_key">%1$s: звук %2$s</string>
     <string name="cut_on_keys">%1$s: звуки %2$s, по очереди</string>
     <!-- Quick sounds parted, stray clicks left out (#696) -->
-    <string name="cut_finer_one">Этот мельче</string>
-    <string name="cut_finer_all">Все мельче</string>
+    <string name="cut_finer_one">Разбить звук</string>
+    <string name="cut_finer_all">Разбить все</string>
+    <string name="cut_finer_hint">Делит звук там, где внутри становится тихо.</string>
     <string name="cut_finer_none">Ничего не разрезано: внутри нет явных провалов громкости.</string>
     <string name="cut_finer_full">Больше %1$d звуков нельзя, поэтому разрезано не всё.</string>
     <string name="cut_limit">Больше %1$d звуков нельзя: остальное из записи не взято.</string>

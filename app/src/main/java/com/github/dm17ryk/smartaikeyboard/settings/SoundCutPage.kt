@@ -105,7 +105,7 @@ private class SoundCutScreen(
 
     /** The phone would not play the last time: that is said until something else is done. */
     private var refused = false
-    /** What came of the last "Cut finer", when there is something to say; until something else is done. */
+    /** What came of the last "Split up", when there is something to say; until something else is done. */
     private var finerSaid: String? = null
     /** An edge is on its way: what changes is said once it is there. */
     private var dragging = false
@@ -151,8 +151,8 @@ private class SoundCutScreen(
         update()
     }
     private val pickedTools = tools.pairs(split, join, delete, addAnother)
-    private val finerOne = tools.soft(R.string.cut_finer_one) { finer(cuts.picked) }
-    private val finerAll = tools.soft(R.string.cut_finer_all) { finer(null) }
+    private val finerOne = tools.soft(R.string.cut_finer_one) { finer(cuts.picked) }.saying(R.string.cut_finer_hint)
+    private val finerAll = tools.soft(R.string.cut_finer_all) { finer(null) }.saying(R.string.cut_finer_hint)
     /** A line for each sound left out (#696): a click is too narrow a band to find on the waveform alone. */
     private val leftOut = ctx.column()
     private var leftOutShown: List<Cut?> = emptyList()
@@ -210,6 +210,7 @@ private class SoundCutScreen(
         addView(add, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(pickedTools, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
         addView(tools.sideBySide(finerOne, finerAll, leftToRight = false))
+        addView(ctx.note(R.string.cut_finer_hint))
         addView(turns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
         if (MySounds.part != null) addView(ctx.outlinedButton(R.string.part_choose) { host.open(SettingsPage.SOUND_PART) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(ctx.subheading(R.string.my_sounds_length))
@@ -302,11 +303,11 @@ private class SoundCutScreen(
     private fun finer(only: Int?) {
         val was = cuts.draft
         val at = cuts.edges?.start
+        val range = cuts.range
         val next = was.finer(only)
         change(next.draft, if (next.draft === was) cuts.picked else at?.let(next.draft::indexAt) ?: 0)
-        // A free place was picked: it still is.
-        if (cuts.picked < 0 && at != null) {
-            cuts.pickFree(at)
+        if (range != null) {
+            cuts.keepFree(range)
             update()
         }
         finerSaid = when {
@@ -487,22 +488,26 @@ private class SoundCutScreen(
         leftOut.removeAllViews()
         cuts.draft.leftOut.forEach { p ->
             val text = ctx.getString(R.string.cut_left_out, PartTime.hundredths(p.extent!!.start, cuts.rate))
-            leftOut.addView(LinearLayout(ctx).apply {
+            val line = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(tools.icon(R.drawable.ic_part_play, R.string.part_play) { onLeftOut(p) }.apply { contentDescription = ctx.getString(R.string.part_play) + ". " + text }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
                 addView(TextView(ctx).apply {
                     this.text = text
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(tools.soft(R.string.cut_take_back) {
-                    val at = p.extent.start
-                    val next = cuts.draft.takenBack(p)
-                    change(next, next.indexAt(at))
-                    playPicked()
-                }.apply { contentDescription = ctx.getString(R.string.cut_take_back) + ". " + text }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })
-            })
+            }
+            val back = tools.soft(R.string.cut_take_back) {
+                val at = p.extent.start
+                val next = cuts.draft.takenBack(p)
+                change(next, next.indexAt(at))
+                playPicked()
+            }.apply { contentDescription = ctx.getString(R.string.cut_take_back) + ". " + text }
+            leftOut.addView(tools.lineWithButton(line, back))
         }
     }
+
+    /** For TalkBack: its name, then what it does. */
+    private fun MaterialButton.saying(hint: Int) = apply { contentDescription = "$text. ${ctx.getString(hint)}" }
 
     private fun enableAll(view: View, on: Boolean) {
         view.isEnabled = on

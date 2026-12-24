@@ -926,8 +926,9 @@
     <string name="cut_on_key">%1$s: sound %2$s</string>
     <string name="cut_on_keys">%1$s: sounds %2$s, in turn</string>
     <!-- Quick sounds parted, stray clicks left out (#696) -->
-    <string name="cut_finer_one">Cut this finer</string>
-    <string name="cut_finer_all">Cut all finer</string>
+    <string name="cut_finer_one">Split it up</string>
+    <string name="cut_finer_all">Split all up</string>
+    <string name="cut_finer_hint">Splits a sound where it gets quiet inside.</string>
     <string name="cut_finer_none">Nothing was split: there are no clear dips inside.</string>
     <string name="cut_finer_full">%1$d sounds is the most, so not all could be split.</string>
     <string name="cut_limit">%1$d sounds is the most: the rest of the recording was left out.</string>

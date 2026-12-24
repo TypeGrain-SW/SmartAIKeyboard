@@ -590,12 +590,16 @@ class SoundCutPageTest {
 
     @Test
     fun `cut all finer with a free place picked keeps it picked`() = open(x = quick()) { activity ->
-        tapAt(activity, draft.cuts[5].end + rate / 4)
+        tapAt(activity, draft.cuts[5].end + rate / 2)
+        cuts.during(start = cuts.range!!.start + rate / 50)
         val at = checkNotNull(cuts.range)
         tap(activity, R.string.cut_finer_all)
         assertEquals(7, draft.pieces.size)
         assertEquals(-1, cuts.picked)
-        assertTrue("${cuts.range}", cuts.range?.let { it.start <= at.start && it.end > at.start } == true)
+        assertEquals("the same stretch, as long as it was dragged", at, cuts.range)
+        repeat(2) { tap(activity, R.string.cut_finer_all) }
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+        assertEquals("nothing split, nothing moved", at, cuts.range)
         assertTrue(shown(activity, R.string.cut_add)!!.isEnabled)
         assertFalse(says(activity, activity.getString(R.string.cut_full)))
     }
@@ -672,6 +676,29 @@ class SoundCutPageTest {
     fun `each Take it back says which sound it is of`() = open(x = quick(click = true)) { activity ->
         val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
         assertEquals(activity.getString(R.string.cut_take_back) + ". " + at, shown(activity, R.string.cut_take_back)!!.contentDescription)
+    }
+
+    @Test
+    fun `with large letters Take it back stands under its line`() {
+        for ((scale, under) in listOf(1f to false, 2f to true)) {
+            MySounds.reset()
+            RuntimeEnvironment.setFontScale(scale)
+            open(x = quick(click = true)) { activity ->
+                val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
+                fun top(v: View) = IntArray(2).also(v::getLocationInWindow)[1]
+                val line = views(activity).filterIsInstance<TextView>().first { it.text.toString() == at }
+                assertEquals("at $scale", under, top(shown(activity, R.string.cut_take_back)!!) >= top(line) + line.height)
+            }
+        }
+    }
+
+    @Test
+    fun `the two buttons that split say what they do`() = open(x = quick()) { activity ->
+        val hint = activity.getString(R.string.cut_finer_hint)
+        assertTrue(says(activity, hint))
+        for (name in listOf(R.string.cut_finer_one, R.string.cut_finer_all)) {
+            assertEquals(activity.getString(name) + ". " + hint, shown(activity, name)!!.contentDescription)
+        }
     }
 
     @Test

@@ -822,8 +822,9 @@
     <string name="cut_on_key">%1$s: צליל %2$s</string>
     <string name="cut_on_keys">%1$s: צלילים %2$s, לסירוגין</string>
     <!-- Quick sounds parted, stray clicks left out (#696) -->
-    <string name="cut_finer_one">זה עדין יותר</string>
-    <string name="cut_finer_all">הכול עדין יותר</string>
+    <string name="cut_finer_one">פיצול הצליל</string>
+    <string name="cut_finer_all">פיצול הכול</string>
+    <string name="cut_finer_hint">מפצל צליל במקום שבו נעשה שקט בתוכו.</string>
     <string name="cut_finer_none">שום דבר לא פוצל: אין בפנים ירידות ברורות בעוצמה.</string>
     <string name="cut_finer_full">אפשר לכל היותר %1$d צלילים, ולכן לא הכול פוצל.</string>
     <string name="cut_limit">אפשר לכל היותר %1$d צלילים: שאר ההקלטה הושמט.</string>

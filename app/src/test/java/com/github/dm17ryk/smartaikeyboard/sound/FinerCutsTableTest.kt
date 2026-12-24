@@ -224,6 +224,29 @@ class FinerCutsTableTest {
         assertTrue("$mb MB", mb < 12)
     }
 
+    /** On the page this is on the main thread: by its first press, before anything is warm, and by later ones. */
+    @Test
+    fun `how long a minute of quick sounds takes to split`() {
+        val r = Random(9)
+        // Groups of three sounds, 30 ms apart in each: sixteen sounds are found, and there are dips in all of them.
+        val x = FloatArray(60 * rate) { (r.nextGaussian() * 0.0005).toFloat() }
+        for (g in 0 until 16) for (k in 0 until 3) for (i in 0 until rate / 2) {
+            x[(g * 3.7 * rate).toInt() + rate / 4 + k * (rate / 2 + rate * 30 / 1000) + i] += (0.4 * kotlin.math.sin(i / 15.0)).toFloat()
+        }
+        val groups = SoundDraft.ofFiltered(Pcm(x, rate))
+        assertEquals(16, groups.pieces.size)
+        val oneSound = SoundDraft.ofFiltered(Pcm(FloatArray(60 * rate) { (0.4 * kotlin.math.sin(it / 15.0) * if (it % (rate / 5) < rate * 17 / 100) 1.0 else 0.08).toFloat() }, rate))
+        assertTrue(oneSound.noPause)
+        for ((what, d) in listOf("with pauses" to groups, "without any" to oneSound)) {
+            val times = List(12) {
+                val start = System.nanoTime()
+                assertEquals(RecordingCleanup.MAX_PIECES, d.finer().draft.pieces.size)
+                (System.nanoTime() - start) / 1e6
+            }
+            println("#696 Split all up, a minute at $rate Hz $what: first %.1f ms, then %.1f ms in the middle, %.1f at most".format(times[0], times.drop(1).sorted()[5], times.drop(1).max()))
+        }
+    }
+
     /** The bytes this thread has allocated; by name, as Android's own classes, which tests compile against, lack it. */
     private fun allocated(): Long {
         val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)

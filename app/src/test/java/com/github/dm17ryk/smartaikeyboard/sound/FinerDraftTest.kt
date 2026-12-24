@@ -128,6 +128,9 @@ class FinerDraftTest {
         assertEquals(RecordingCleanup.MAX_PIECES, d.pieces.size)
         assertTrue(d.limited)
         assertFalse(draft(recording(*IntArray(24) { 500 + 400 * it })).limited)
+        // A click after the last sound taken is in the part left out as a whole: only the one before is shown.
+        val clicks = recording(*IntArray(30) { 700 + 400 * it }).also { x -> listOf(300, 700 + 400 * 26 + 270).forEach { OwnSoundSignals.burst(x, it, 9, 0.02f, 900.0) } }
+        assertEquals(listOf(0.3), draft(clicks).leftOut.map { Math.round(it.cut!!.start * 10.0 / rate) / 10.0 })
     }
 
     /** Six sounds with a stray click of 9 ms before the first. */

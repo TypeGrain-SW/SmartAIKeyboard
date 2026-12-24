@@ -62,6 +62,8 @@ class SoundDraft private constructor(
     private val clicks: List<DraftPiece> = emptyList(),
     /** The recording had more sounds than a pack takes: those after the first [RecordingCleanup.MAX_PIECES] are not here. */
     val limited: Boolean = false,
+    /** How loud [audio] is ([FinerCuts.loudness]): made with the draft, off the main thread, so that [finer] is quick on it. */
+    private val loudness: DoubleArray? = null,
 ) {
     /**
      * Sounds of the recording that look like stray clicks (#696, [FinerCuts.stray]): not among the [pieces], so not saved,
@@ -190,7 +192,7 @@ class SoundDraft private constructor(
             noPause -> RecordingCleanup.evenCuts(x, rate, count = 1)
             else -> emptyList()
         }
-        val dips = FinerCuts.dips(x, rate, whole).filter { if (only != null) it.sound == only else pieces.getOrNull(it.sound)?.byHand != true }
+        val dips = FinerCuts.dips(x, rate, whole, checkNotNull(loudness)).filter { if (only != null) it.sound == only else pieces.getOrNull(it.sound)?.byHand != true }
         // With room for some only, the clearest.
         val taken = dips.sortedBy { it.deep }.take(RecordingCleanup.MAX_PIECES - whole.size)
         val full = taken.size < dips.size
@@ -244,10 +246,12 @@ class SoundDraft private constructor(
         val sounds = cuts.indices - left
         val taken = sounds.take(RecordingCleanup.MAX_PIECES)
         val groups = PieceGroup.handOut(taken.size)
+        // Of a recording with too many sounds, what comes after the last one taken is left out as a whole.
+        val clicks = if (sounds.size > taken.size) left.filter { it < taken.last() } else left
         return copy(
             noPause = noPause,
             pieces = taken.mapIndexed { k, i -> piece(x, cuts[i], extents[i], groups[k], byHand = false) },
-            clicks = left.sorted().map { piece(x, cuts[it], extents[it], PieceGroup.LETTERS, byHand = false) },
+            clicks = clicks.sorted().map { piece(x, cuts[it], extents[it], PieceGroup.LETTERS, byHand = false) },
             limited = sounds.size > taken.size,
         )
     }
@@ -258,7 +262,7 @@ class SoundDraft private constructor(
         noPause: Boolean = this.noPause,
         clicks: List<DraftPiece> = this.clicks,
         limited: Boolean = this.limited,
-    ): SoundDraft = SoundDraft(rate, audio, pieces, limit, noPause, editing, name, clicks, limited)
+    ): SoundDraft = SoundDraft(rate, audio, pieces, limit, noPause, editing, name, clicks, limited, loudness)
 
     companion object {
         /**
@@ -288,11 +292,16 @@ class SoundDraft private constructor(
 
         /** [pcm] cleaned, with no sound cut from it yet: the user cuts them by hand (#702). [filtered]: as [ofFiltered]'s. */
         fun uncut(pcm: Pcm, filtered: Boolean, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
-            SoundDraft(pcm.rate, RecordingCleanup.noiseGate(if (filtered) pcm.samples else RecordingCleanup.highPassed(pcm), pcm.rate), emptyList(), limit, false, null, null)
+            gated(if (filtered) pcm.samples else RecordingCleanup.highPassed(pcm), pcm.rate, limit)
 
         private fun ofHighPassed(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): SoundDraft =
-            SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
-                .withCuts(cuts, noPause = cuts.isEmpty(), stray = true)
+            gated(x, rate, limit).withCuts(cuts, noPause = cuts.isEmpty(), stray = true)
+
+        /** The high-passed recording [x] with its noise taken out, and no sound cut from it. */
+        private fun gated(x: FloatArray, rate: Int, limit: LengthLimit): SoundDraft {
+            val audio = RecordingCleanup.noiseGate(x, rate)
+            return SoundDraft(rate, audio, emptyList(), limit, false, null, null, loudness = FinerCuts.loudness(audio, rate))
+        }
 
         /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
         fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundDraft =
