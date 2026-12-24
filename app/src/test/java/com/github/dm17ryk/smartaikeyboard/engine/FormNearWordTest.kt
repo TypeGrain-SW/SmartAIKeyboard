@@ -47,6 +47,63 @@ class FormNearWordTest {
     }
 
     @Test
+    fun `a form spelt with yo for a word the dictionary has with ye is put in`() {
+        // The dictionary has "шелковое" but not "шёлковое": the right form is not held back for its own spelling.
+        assertEquals("шёлковое", ru.correct("шёлеовое", "они").autoCorrection)
+        assertEquals("платёжной", ru.correct("платёжеой", "они").autoCorrection)
+        assertEquals("разъярённой", ru.correct("разъярёеной", "они").autoCorrection)
+    }
+
+    @Test
+    fun `a form that is a dictionary word less its last letters is held back whatever the band`() {
+        val result = ru.correct("подкибыват", "они")
+        assertNull(result.autoCorrection)
+        assertEquals(Corrector.Kept.OFFERED, result.kept)
+        assertTrue(result.suggestions.any { it.text == "подкидывать" })
+        val far = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 0.0))
+        assertNull(far.correct("подкибыват", "они").autoCorrection)
+        assertNull(far.correct("отсылаед", "они").autoCorrection)
+        val off = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 0.0, formBeginningLetters = 0))
+        assertEquals("отсылае", off.correct("отсылаед", "они").autoCorrection)
+    }
+
+    @Test
+    fun `the held form leads the strip`() {
+        assertEquals("отсылае", ru.correct("отсылаед", "они").suggestions.first().text)
+        assertEquals("подкидыват", ru.correct("подкибыват", "они").suggestions.first().text)
+    }
+
+    @Test
+    fun `a fix the user has taught is put in`() {
+        val taught = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        val model = PersonalModel("ru")
+        repeat(6) { model.learnFix("отсылаед", "отсылае") }
+        taught.personal = model
+        assertEquals("отсылае", taught.correct("отсылаед", "они").autoCorrection)
+    }
+
+    @Test
+    fun `a form a dictionary word 1_25 to 2_0 dearer is put in, a wider band holds it back`() {
+        // The band's upper side: with 2.0 these two are held back, with 1.25 they go in.
+        val wide = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 2.0))
+        for (typed in listOf("аботаемм", "некотрыхх")) {
+            assertEquals(typed, typed.dropLast(1), ru.correct(typed, "они").autoCorrection)
+            assertNull(typed, wide.correct(typed, "они").autoCorrection)
+        }
+    }
+
+    @Test
+    fun `Hebrew is left as it was`() {
+        val he = TestData.corrector("he", Corrector.Config(maxResults = 8))
+        val heWithoutRule = TestData.corrector("he", Corrector.Config(maxResults = 8, formNearWordBand = Double.NEGATIVE_INFINITY))
+        val words = TestData.lexicon("he").words().take(1500).filter { it.length >= 4 }
+        for (word in words) {
+            val typed = word.removeRange(1, 2)
+            assertEquals(typed, heWithoutRule.correct(typed).autoCorrection, he.correct(typed).autoCorrection)
+        }
+    }
+
+    @Test
     fun `a typed form of a rare word is still kept as typed`() {
         for (prev in listOf(BigramModel.START, "они", "это")) {
             assertNull("after $prev", ru.correct("хризантема", prev).autoCorrection)
