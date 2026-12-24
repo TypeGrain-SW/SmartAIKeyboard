@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
@@ -151,6 +152,7 @@ class CorrectorRepository(
             generation++
             personalModels.clear()
             learnedWords.clear()
+            learnedCapitals.clear()
             listOfNotNull(corrector, spare).forEach { old ->
                 // Words still on their way to it must not bring the removed ones back.
                 old.onWordLearned = { _, _, _ -> }
@@ -483,6 +485,9 @@ class CorrectorRepository(
         val personal = cached(personalModels, lang, gen) { data.model }.also { it.blocked = blocked }
         personal.largeKeys = wanted.large
         val learned = cached(learnedWords, lang, gen) { data.words }
+        // The names the user writes with a capital (#679): the owner's object, shared with the learner and the
+        // settings pages; a language that takes no part (Hebrew) has none.
+        if (LearnedCapitals.takesPart(lang)) built.learnedCapitals = cached(learnedCapitals, lang, gen) { data.capitals }
         learned.list().forEach { built.addUserWord(it.word, restoredSource(it)) }
         // Set after loading: only what changes from now on is saved.
         built.onWordLearned = { word, source, inUse ->
@@ -510,6 +515,15 @@ class CorrectorRepository(
      * dropped by [reloadIfChanged] when the settings change the files.
      */
     private val learnedWords = ConcurrentHashMap<String, LearnedWords>()
+
+    /** One set of learned capitals per language, like [learnedWords] (#679). */
+    private val learnedCapitals = ConcurrentHashMap<String, LearnedCapitals>()
+
+    /** The learned capitals of [lang], when it takes part and its corrector was built (#679); the learner counts into them. */
+    fun capitalsOf(lang: String): LearnedCapitals? = learnedCapitals[lang]
+
+    /** A learned capital changed: the owner saves what changed soon (#679). */
+    fun saveCapitals() = personalData().changed()
 
     /** Guards the caches against [reloadIfChanged] clearing them while a load fills them. */
     private val cacheLock = Any()

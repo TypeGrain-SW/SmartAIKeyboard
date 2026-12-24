@@ -98,6 +98,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      */
     var capitals: (lang: String) -> LearnedCapitals? = { null }
 
+    /** A learned capital changed (counted, or undone): the owner saves what changed soon (#679). */
+    var onCapitalsChanged: () -> Unit = {}
+
     /** The field capitalises words for the user (a name or title field): what it holds says nothing about names (#679). */
     var fieldCapitalizes: Boolean = false
 
@@ -409,7 +412,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /** The user undid the capital the keyboard put on [e]'s word: a name it had learned is not put in again by itself (#679). */
     private fun undoCapital(e: Entry) {
         val capitals = capitals(e.model.lang) ?: return
-        if (capitals.noteUndone(e.word.typed.lowercase())) dictionaryOf(e)?.capitalsChanged()
+        if (capitals.noteUndone(e.word.typed.lowercase())) {
+            dictionaryOf(e)?.capitalsChanged()
+            onCapitalsChanged()
+        }
     }
 
     /**
@@ -578,13 +584,17 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val words = spans.mapIndexed { i, m -> CapitalUses.Word(m.value, m.range, withContext[i].second) }
         val seen = HashSet<Triple<String, String, Boolean>>()
         val touched = LinkedHashSet<Corrector>()
+        var anyChanged = false
         for (use in CapitalUses.scan(finalText, words, { fi -> CapitalUses.sourceOf(entryAt(fi)?.word) }, countAfterComma)) {
             // A word dropped unchecked (#763) may be a typo: no name is learned from it.
             val entry = entryAt(use.index)?.takeIf { !it.word.dropped } ?: continue
             val capitals = capitals(entry.model.lang) ?: continue
+            // A name the list keeps only where the user types its capital ("Юля", a slip of "для" in lower case, #785): no row.
+            if (dictionaryOf(entry)?.isCapitalOnly(use.key) == true) continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
             val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
             if (!changed) continue
+            anyChanged = true
             dictionaryOf(entry)?.let { touched += it }
             // Counts and a flag only; the word goes through the mask as in learn_word (an address is masked, #662).
             capitals.row(use.key)?.let { row ->
@@ -592,6 +602,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
         }
         touched.forEach(Corrector::capitalsChanged)
+        if (anyChanged) onCapitalsChanged()
     }
 
     /** A use of [word], typed as [entry]: counted in the learned words of the entry's own language. */

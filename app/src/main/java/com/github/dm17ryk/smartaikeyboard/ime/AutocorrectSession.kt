@@ -205,6 +205,7 @@ class AutocorrectSession(
         val of: Int,
         val last: CommittedWord?,
         val fields: List<Pair<String, Any?>>,
+        val startOfSentence: Boolean = false,
     )
     private var recheckOffer: RecheckOffer? = null
 
@@ -250,7 +251,7 @@ class AutocorrectSession(
     }
 
     /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
-    private data class EntryStart(val typed: String, val committed: String)
+    private data class EntryStart(val typed: String, val committed: String, val startOfSentence: Boolean = false)
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
@@ -295,7 +296,7 @@ class AutocorrectSession(
      * A word finished by an apostrophe, whose correction waits for the rest of the word: "o'm" is
      * "i'm", but "o'clock" and "y'all" are words of their own (see [finishContraction]).
      */
-    private class Head(val typed: String, val corrected: String, val apostrophe: String, val asTyped: String = typed)
+    private class Head(val typed: String, val corrected: String, val apostrophe: String, val asTyped: String = typed, val startOfSentence: Boolean = false)
     private var head: Head? = null
 
     /**
@@ -413,7 +414,8 @@ class AutocorrectSession(
         trace("recheck", o.fields +listOf("made" to true, "how" to "tap", "n" to id))
         // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
         val replaces = if (o.last != null) 2 else 1
-        onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id))
+        onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id,
+            startOfSentence = o.startOfSentence))
         o.last?.let(onCommitted)
         previousWords = emptyList()
         undo = null
@@ -1036,7 +1038,7 @@ class AutocorrectSession(
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
-        if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped)
+        if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
@@ -1086,12 +1088,13 @@ class AutocorrectSession(
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
-                replaces = 1, id = split.id))
+                replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence))
         } else if (correctable && late == null) {
             // The word before changed: its entry, still the journal's last, is now the correction.
             if (recheck != null) {
                 val e = recheck.earlier
-                onCommitted(CommittedWord(e.typed, recheck.fix, corrected = true, touches = e.touches, replaces = 1, id = recheck.id))
+                onCommitted(CommittedWord(e.typed, recheck.fix, corrected = true, touches = e.touches, replaces = 1, id = recheck.id,
+                    startOfSentence = e.scoredAfter == BigramModel.START))
             }
             onCommitted(entry)
         }
@@ -1173,7 +1176,8 @@ class AutocorrectSession(
         }
         if (!back.made || !autoCorrectEnabled) {
             trace("recheck", fields + listOf("made" to false, "how" to "offer"))
-            recheckOffer = RecheckOffer(p.committed, back.word, " " + out + trailing, p.typed, p.touches, p.id, last, fields)
+            recheckOffer = RecheckOffer(p.committed, back.word, " " + out + trailing, p.typed, p.touches, p.id, last, fields,
+                startOfSentence = p.scoredAfter == BigramModel.START)
             return null
         }
         val id = takeWordId()
@@ -1358,7 +1362,7 @@ class AutocorrectSession(
             // Journaled in the field's order: not after a word that already is.
             if (run.drop(i + 1).all { it.late != null }) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
-                    heldBack = heldBack(c, result)))
+                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START))
             }
             checked += p.copy(committed = out, late = null)
         }
@@ -1443,7 +1447,7 @@ class AutocorrectSession(
         val id = takeWordId()
         trace("contraction", listOf("typed" to typed, "committed" to fixed, "n" to id))
         // Replaces the head's journal entry, which recorded it as typed.
-        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id))
+        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id, startOfSentence = head.startOfSentence))
         // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
         undo = Undo(fixed + trailing, head.asTyped + head.apostrophe + rest, learnWord = head.typed)
         previousWords = emptyList()
@@ -1486,13 +1490,14 @@ class AutocorrectSession(
             target.commit(merged + trailing)
             // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
             undo = Undo(merged + trailing, parts.joinToString(" ") { it.asTyped } + " " + asTyped, learnWord = null)
-            onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id))
+            onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id,
+                startOfSentence = context == BigramModel.START))
             previousWords = emptyList()
             // "не т." + "е": the words were an abbreviation after a word, put back if a letter follows (#377).
             if (next == PERIOD && trailing.isEmpty()) {
                 val words = parts.map { CommittedWord(it.typed, it.committed, corrected = it.committed != it.typed, touches = null, id = id) } +
                     CommittedWord(typed, asTyped, corrected = false, touches = null, id = id)
-                correctedAtMark = CorrectedAtMark(expected, merged, PERIOD, id, journal = listOf(words[0].copy(replaces = 1)) + words.drop(1))
+                correctedAtMark = CorrectedAtMark(expected, merged, PERIOD, id, journal = listOf(words[0].copy(replaces = 1, startOfSentence = context == BigramModel.START)) + words.drop(1))
             }
             return true
         }
@@ -1523,7 +1528,10 @@ class AutocorrectSession(
         val s = c.splitBack(p.typed, context, out) ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
-        val entry = EntryStart(listOfNotNull(earlier?.typed, p.typed).joinToString(" "), listOfNotNull(earlier?.committed, s.split).joinToString(" "))
+        val entry = EntryStart(
+            listOfNotNull(earlier?.typed, p.typed).joinToString(" "), listOfNotNull(earlier?.committed, s.split).joinToString(" "),
+            startOfSentence = earlier?.startOfSentence ?: (context == BigramModel.START),
+        )
         // The user undid this very split in this field (#410), the entry as the journal had it: the word stays.
         val rejected = s.made && rejectedHere(entry.typed + " " + typed, entry.committed + " " + out)
         fun log(made: Boolean, why: String?, id: Int?) = trace("split_back", listOf(

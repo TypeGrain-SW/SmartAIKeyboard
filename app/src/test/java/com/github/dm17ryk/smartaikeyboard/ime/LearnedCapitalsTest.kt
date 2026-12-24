@@ -235,6 +235,42 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `the owner is told when a capital is counted or undone, not when nothing changed`() {
+        var told = 0
+        learner.onCapitalsChanged = { told++ }
+        send("we met people")
+        assertEquals("a message with no name changes nothing", 0, told)
+        send("we met Zorbex")
+        assertEquals(1, told)
+        repeat(2) { send("we met Zorbex") }
+        learner.onCommitted(CommittedWord("we", "we", false, null))
+        learner.onCommitted(CommittedWord("met", "met", false, null))
+        learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = true, touches = null))
+        val before = told
+        learner.onUndone("zorbex")
+        learner.finish("we met zorbex")
+        assertTrue("the undo is saved too", told > before)
+    }
+
+    @Test
+    fun `a name the list keeps only where the user types its capital is never learned, nor put in over a slip`() {
+        // "Юля" is a name the list keeps only typed with Shift: a lower-case "юля" is mostly a slip of "для".
+        val ru = TestData.corrector("ru", withNames = true).also { it.personal = PersonalModel("ru") }
+        assertTrue(ru.isCapitalOnly("Юля"))
+        val own = LearnedCapitals()
+        val ruLearner = FinalEditLearner { ru }.also { it.capitals = { lang -> own.takeIf { lang == "ru" } } }
+        repeat(6) { send("мы встретили Юля", on = ruLearner) }
+        assertNull("typed with the user's own Shift, still no row", own.row("юля"))
+        // A row that an older build wrote, or a backup brought, is not applied either.
+        repeat(6) { own.noteCapital("юля", "Юля") }
+        ru.learnedCapitals = own
+        assertNotEquals("Юля", ru.correct("юля", previous = "встретили").autoCorrection)
+        // Any other name is.
+        repeat(6) { own.noteCapital("зорбекс", "Зорбекс") }
+        assertEquals("Зорбекс", ru.correct("зорбекс", previous = "встретили").autoCorrection)
+    }
+
+    @Test
     fun `an undone capital at the start of a sentence does not block the name`() {
         repeat(2) { send("we met Zorbex") }
         learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = true, touches = null, startOfSentence = true))
@@ -272,7 +308,7 @@ class LearnedCapitalsTest {
 
     @Test
     fun `Russian names count too, with ё`() {
-        val ru = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
+        val ru = TestData.corrector("ru", withNames = true).also { it.personal = PersonalModel("ru") }
         val store = LearnedCapitals()
         val russian = FinalEditLearner { ru }.also { it.capitals = { lang -> store.takeIf { lang == "ru" } } }
         repeat(2) { send("мы видели Алёна вчера", on = russian) }

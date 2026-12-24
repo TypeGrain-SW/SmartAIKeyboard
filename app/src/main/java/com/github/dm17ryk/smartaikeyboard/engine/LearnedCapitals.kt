@@ -186,10 +186,22 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         changedWhole = true
     }
 
-    /** Drops the rows not used for [IDLE_MS] with fewer than [IDLE_KEEP_USES] capital uses. */
+    /**
+     * Drops the rows not used for [IDLE_MS] with fewer than [IDLE_KEEP_USES] capital uses. A row whose
+     * last use is before [CLOCK_FLOOR_MS] was written while the phone's date was wrong (1970): when it was
+     * used is unknown, so it counts as used now and is kept, not dropped as idle.
+     */
     @Synchronized fun dropIdle() {
-        val before = clock() - IDLE_MS
-        for ((word, r) in rows.entries.toList()) if (r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES && rows.remove(word, r)) changedWords += word
+        val now = clock()
+        val before = now - IDLE_MS
+        for ((word, r) in rows.entries.toList()) {
+            if (r.lastUsed < CLOCK_FLOOR_MS) {
+                // Still a wrong date: nothing to set it to yet.
+                if (now >= CLOCK_FLOOR_MS && rows.replace(word, r, r.copy(lastUsed = now))) changedWords += word
+            } else if (r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES && rows.remove(word, r)) {
+                changedWords += word
+            }
+        }
     }
 
     private fun trim() {
@@ -204,14 +216,21 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * user's is written. Only in the middle of a sentence ([previous] is a word, not [BigramModel.START] or
      * null): the capital at a sentence start is the sentence's. A word typed in capitals ("ANNA") or with
      * capitals of its own stays as typed. [ordinary]: the dictionary has the word as an ordinary word.
+     * [capitalOnly]: the list keeps the word as a name only where the user typed its capital by hand ("Юля",
+     * a slip of "для" when typed in lower case, #785): such a word gets no learned form, whatever its row says.
      */
-    fun apply(result: Corrector.Result, maxResults: Int, previous: String?, ordinary: (String) -> Boolean): Corrector.Result {
+    fun apply(
+        result: Corrector.Result, maxResults: Int, previous: String?, ordinary: (String) -> Boolean,
+        capitalOnly: (String) -> Boolean = { false },
+    ): Corrector.Result {
         if (rows.isEmpty() || previous == null || previous == BigramModel.START) return result
         val typed = result.typed
         if (typed != typed.lowercase() && typed != typed.lowercase().replaceFirstChar(Char::uppercase)) return result
         val auto = result.autoCorrection
         val target = auto ?: typed
-        fun entry(word: String): Entry? = entryFor(word, ordinary(word.lowercase()))
+        // The row first: most words have none, and whether the dictionary has a word as an ordinary one is dearer to ask.
+        fun entry(word: String): Entry? = rows[word.lowercase()]?.takeUnless { capitalOnly(word) }
+            ?.let { Entry(it.form, it.putIn(ordinary(word.lowercase()))) }
         /** [word] in the user's form, when that is put in and differs from [word] only in its capitals. */
         fun writtenAs(word: String): String? = entry(word)?.takeIf { it.putIn && it.form != word && it.form.equals(word, ignoreCase = true) }?.form
         val sure = writtenAs(target)
@@ -252,6 +271,9 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         const val MAX_ROWS = 1500
         private const val IDLE_MS = 18L * 30 * 24 * 60 * 60 * 1000
         private const val IDLE_KEEP_USES = 5
+
+        /** A date before this (1 Jan 2024, before the app) is a wrong clock: the use time is unknown. */
+        const val CLOCK_FLOOR_MS = 1_704_067_200_000L
 
         /** Languages whose names the keyboard knows and whose nouns take no capital (not Hebrew, not German). */
         fun takesPart(lang: String): Boolean = lang == "ru" || lang == "en"
