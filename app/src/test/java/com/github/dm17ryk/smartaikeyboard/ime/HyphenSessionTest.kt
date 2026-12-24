@@ -61,7 +61,7 @@ class HyphenSessionTest {
         type("кто то ")
         assertEquals("кто-то ", editor.toString())
         // Word number 2: "кто" was the first.
-        assertEquals(CommittedWord("кто то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2), committed.last())
+        assertEquals(CommittedWord("кто то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2, startOfSentence = true), committed.last())
         backspace()
         assertEquals("кто то", editor.toString())
         type(" пришёл ")
