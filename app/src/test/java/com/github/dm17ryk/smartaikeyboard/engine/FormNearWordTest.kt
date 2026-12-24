@@ -102,6 +102,17 @@ class FormNearWordTest {
         assertTrue("the sample has forms the rule would act on ($forms)", forms > 0)
     }
 
+    /** Two typos whose form the rule would hold back, were it on for Hebrew: both stay as typed then. */
+    @Test
+    fun `Hebrew forms beside a near word are put in`() {
+        val he = TestData.corrector("he", Corrector.Config(maxResults = 8))
+        val lex = TestData.lexicon("he")
+        for ((typed, form) in listOf("אגודךי" to "אגודלי", "העבריעני" to "העברייני")) {
+            assertTrue(form, !lex.contains(form))
+            assertEquals(typed, form, he.correct(typed).autoCorrection)
+        }
+    }
+
     @Test
     fun `the same wide band does hold forms back in Russian`() {
         val wide = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 1e9))

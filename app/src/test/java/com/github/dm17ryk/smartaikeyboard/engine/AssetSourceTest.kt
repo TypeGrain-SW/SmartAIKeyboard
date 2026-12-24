@@ -16,6 +16,8 @@ class AssetSourceTest {
         LanguageEntry.WORDS -> "dict/$lang.txt"
         LanguageEntry.BIGRAMS -> "dict/$lang.bigrams.txt"
         LanguageEntry.MISSPELLINGS -> "misspell/$lang.txt"
+        // New with #773: no file was read before.
+        LanguageEntry.MISSPELLED_ENDINGS -> "misspell/$lang.endings"
         // New with #497: no file was read before.
         LanguageEntry.SPELLING -> "spelling/$lang.txt"
         LanguageEntry.ABBREVIATIONS -> "abbrev/$lang.txt"
@@ -66,6 +68,9 @@ class AssetSourceTest {
         assertNull(TestData.source("he").open(LanguageEntry.NAMES))
         assertNull(TestData.source("he").open(LanguageEntry.SPELLING))
         for (lang in listOf("en", "ru")) assertNotNull(lang, TestData.source(lang).open(LanguageEntry.SPELLING)?.use { it.readLine() })
+        // Only Russian has endings that lack their soft sign (#773, #762).
+        assertNotNull(TestData.source("ru").open(LanguageEntry.MISSPELLED_ENDINGS)?.use { it.readLine() })
+        assertNull(TestData.source("en").open(LanguageEntry.MISSPELLED_ENDINGS))
     }
 
     @Test
