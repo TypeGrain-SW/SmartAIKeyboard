@@ -55,22 +55,9 @@ class FormNearWordTest {
     }
 
     @Test
-    fun `a form that is a dictionary word less its last letters is held back whatever the band`() {
-        val result = ru.correct("подкибыват", "они")
-        assertNull(result.autoCorrection)
-        assertEquals(Corrector.Kept.OFFERED, result.kept)
-        assertTrue(result.suggestions.any { it.text == "подкидывать" })
-        val far = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 0.0))
-        assertNull(far.correct("подкибыват", "они").autoCorrection)
-        assertNull(far.correct("отсылаед", "они").autoCorrection)
-        val off = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 0.0, formBeginningLetters = 0))
-        assertEquals("отсылае", off.correct("отсылаед", "они").autoCorrection)
-    }
-
-    @Test
     fun `the held form leads the strip`() {
         assertEquals("отсылае", ru.correct("отсылаед", "они").suggestions.first().text)
-        assertEquals("подкидыват", ru.correct("подкибыват", "они").suggestions.first().text)
+        assertEquals("украинскии", ru.correct("ккраигски", "они").suggestions.first().text)
     }
 
     @Test
@@ -92,15 +79,38 @@ class FormNearWordTest {
         }
     }
 
+    /**
+     * A band so wide that the rule acts on every form that has a near word. Words with their last letter
+     * changed, so that the generator makes a form of the dictionary word ([Corrector.Config.formNearWordBand]).
+     */
+    private fun lastLetterSlips(lang: String, letters: String): List<String> {
+        val lex = TestData.lexicon(lang)
+        return lex.words().take(1500).filter { it.length >= 4 }.flatMap { w -> letters.map { w.dropLast(1) + it } }.filter { !lex.contains(it) }
+    }
+
     @Test
-    fun `Hebrew is left as it was`() {
-        val he = TestData.corrector("he", Corrector.Config(maxResults = 8))
-        val heWithoutRule = TestData.corrector("he", Corrector.Config(maxResults = 8, formNearWordBand = Double.NEGATIVE_INFINITY))
-        val words = TestData.lexicon("he").words().take(1500).filter { it.length >= 4 }
-        for (word in words) {
-            val typed = word.removeRange(1, 2)
-            assertEquals(typed, heWithoutRule.correct(typed).autoCorrection, he.correct(typed).autoCorrection)
+    fun `Hebrew is left as it was where the rule would act`() {
+        val wide = TestData.corrector("he", Corrector.Config(maxResults = 8, formNearWordBand = 1e9))
+        val off = TestData.corrector("he", Corrector.Config(maxResults = 8, formNearWordBand = Double.NEGATIVE_INFINITY))
+        val lex = TestData.lexicon("he")
+        var forms = 0
+        for (typed in lastLetterSlips("he", "תםיוהן")) {
+            val without = off.correct(typed).autoCorrection
+            if (without != null && !lex.contains(without)) forms++
+            assertEquals(typed, without, wide.correct(typed).autoCorrection)
         }
+        assertTrue("the sample has forms the rule would act on ($forms)", forms > 0)
+    }
+
+    @Test
+    fun `the same wide band does hold forms back in Russian`() {
+        val wide = TestData.corrector("ru", Corrector.Config(maxResults = 8, formNearWordBand = 1e9))
+        val lex = TestData.lexicon("ru")
+        val held = lastLetterSlips("ru", "тмиуеь").count { typed ->
+            val without = ruWithoutRule.correct(typed).autoCorrection
+            without != null && !lex.contains(without) && wide.correct(typed).autoCorrection == null
+        }
+        assertTrue("held $held", held > 0)
     }
 
     @Test

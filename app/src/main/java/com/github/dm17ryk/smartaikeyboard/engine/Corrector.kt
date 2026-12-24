@@ -255,32 +255,22 @@ class Corrector(
          * word at all, against the real "украинский" (3.40); a form made up from another word's
          * ending is often one nobody can guess, and a dictionary word nearly as close is the safer
          * fix. Where no such word reads the keys, the form goes in as before: "подкибыват" still
-         * becomes "подкидыват" (1.47) against "подкидывать" (2.87), a gap of 1.40; 1.5 would keep it
-         * out too but loses 37% to 49% of the right forms (ru, en). A negative infinity turns the
-         * whole rule off. Only the forms [missingForms] makes; a word the dictionary has is never held
-         * back, nor a form spelt with ё for a word the dictionary has with е ("шёлковое"), nor a form
-         * the user taught as a fix, nor any form in a language with attached prefixes (Hebrew). A form
-         * that is a dictionary word less its last one or two letters ("отсылае") is held back whatever
-         * the band. The held form leads the strip.
+         * becomes "подкидыват" (1.47) against "подкидывать" (2.87), a gap of 1.40, over the band; the
+         * forms in -ват are stopped at their source (#773), not here. A negative infinity turns the
+         * rule off. Only the forms [missingForms] makes; a word the dictionary has is never held back.
+         * A word that is only the form's other spelling (ё for е: "шелковое" beside "шёлковое") is no
+         * near word ([spellingKey]). Never held back: a form the user taught as a fix, and any form in
+         * a language with attached prefixes (Hebrew). The held form leads the strip.
          *
-         * Measured where today's pick is a word in no dictionary (CorrectorEvalTest sentences and
-         * held-out rare words, typed with touch scatter 0.28/0.35/0.42; right = the meant word,
-         * ru wrong picks checked against pymorphy3, which the app does not use). Seeds 7+8, then
-         * unseen seeds 9+10 (right:wrong, share of today's right picks no longer put in):
-         * ru today 877:110 and 901:130, with 1.0 736:55 (16%) and 759:64 (16%), with 1.25 719:43 (18%)
-         * and 732:59 (19%), with 1.5 548:16 (37%) and 542:25 (40%); en today 266:40 and 263:33, with
-         * 1.0 182:23 (32%) and 195:15 (26%), with 1.25 175:16 (34%) and 184:11 (30%), with 1.5 141:8
-         * (47%) and 134:5 (49%). The no-word picks in ru fall from 73 to 30 (seeds 7+8). 1.25 is the
-         * first value that holds ten right for one wrong in both languages on both pairs of seeds.
-         * What it gives up (the form still on the strip) is 158:67 in ru and 91:24 in en on seeds 7+8.
+         * Measured where the pick without the rule is a word in no dictionary (CorrectorEvalTest
+         * sentences and held-out rare words, typed with touch scatter 0.28/0.35/0.42; right = the meant
+         * word), on seeds 11+12 and 13+14, none used to choose the value (right:wrong, without the
+         * rule, then with it): ru 893:121 and 837:110, then 762:51 and 704:44; en 269:41 and 250:47,
+         * then 179:24 and 171:20. In ru sentence words alone 98:36 and 91:21, then 82:10 and 77:5.
+         * The words with ё alone (ru): 57:12 and 48:8, then 45:11 and 39:4. 1.0 and 1.5 were measured
+         * before ё was exempt: 1.0 held back too little, 1.5 lost 37% to 49% of the right forms.
          */
         val formNearWordBand: Double = 1.25,
-        /**
-         * A generated form that is a dictionary word less its last this many letters or fewer
-         * ("отсылае" of "отсылает") is not put in, whatever the band (#762); 0 turns it off. 2 holds
-         * back "подкибыват" -> "подкидыват" (a typed beginning is rarely what was meant).
-         */
-        val formBeginningLetters: Int = 2,
         /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
@@ -1177,7 +1167,7 @@ class Corrector(
             lexicon.contains(lower) && properNouns.isName(lower)
         // A reading one edit away that kept a dictionary word from a correction two edits away ([nearerReading], #571).
         var nearer: Suggestion? = null
-        // A generated form that was not put in ([heldAsForm]): it leads the strip, one tap away (#762).
+        // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
         var heldForm: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
@@ -1226,10 +1216,10 @@ class Corrector(
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
                 val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
                 // A form no dictionary has is put in only where no dictionary word reads the keys
-                // nearly as well, and it is no word's beginning; otherwise it leads the strip (#762).
-                // Never a form the user taught (fixed to by hand), nor one that is a dictionary word spelt otherwise (ё).
+                // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
+                // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
                 if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
-                    heldAsForm(verdict.text, ranked)
+                    wordPrefixes.isEmpty() && hasNearWord(verdict.text, ranked)
                 ) {
                     heldForm = ranked.firstOrNull { it.text == verdict.text }
                     Pick(null, Kept.OFFERED)
@@ -3226,35 +3216,6 @@ class Corrector(
             it.text != form && it.kind != Kind.SPLIT && lexicon.contains(it.text) &&
                 spellingKey(it.text) != formKey && it.cost <= formCost + config.formNearWordBand
         }
-    }
-
-    /**
-     * Whether the generated form [form] is not put in on Space (#762): a dictionary word reads the
-     * keys nearly as well ([hasNearWord]), or the form is a dictionary word less its last one or two
-     * letters (a typed beginning, whatever the band). Never for a form that is a dictionary word
-     * spelt otherwise (ё for е), and never in a language with attached prefixes (Hebrew).
-     */
-    private fun heldAsForm(form: String, ranked: List<Suggestion>): Boolean {
-        if (wordPrefixes.isNotEmpty() || config.formNearWordBand == Double.NEGATIVE_INFINITY) return false
-        if (lexicon.contains(form) || lexicon.contains(form.replace('ё', 'е'))) return false
-        return hasNearWord(form, ranked) || isWordBeginning(form)
-    }
-
-    /** Whether some dictionary word is [form] plus up to [Config.formBeginningLetters] letters. */
-    private fun isWordBeginning(form: String): Boolean {
-        if (config.formBeginningLetters <= 0) return false
-        val node = lexicon.nodeFor(form) ?: return false
-        return hasWordBelow(lexicon.firstChild(node), config.formBeginningLetters)
-    }
-
-    private fun hasWordBelow(firstChild: Int, depth: Int): Boolean {
-        var child = firstChild
-        while (child >= 0) {
-            if (lexicon.wordAt(child) >= 0) return true
-            if (depth > 1 && hasWordBelow(lexicon.firstChild(child), depth - 1)) return true
-            child = lexicon.nextSibling(child)
-        }
-        return false
     }
 
     /**
