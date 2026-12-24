@@ -346,7 +346,7 @@
 Вадимом	0	0	-	-	sure	name	Вадим
 Вадиму	0	0	-	-	sure	name	Вадим
 Вале	0	0	вал (NOUN) 562	-	?d	offered	Валя
-Валей	0	0	-	вашей 13.6 / 6.5	-	left out: a slip of "вашей" more often than meant	Валя
+Валей	0	0	-	вашей 13.6 / 6.5	-	left out: a slip of "вашей" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 1.90, meant 6.5	Валя
 Валентин	4	0	-	-	-	listed by another rule	Валентин
 Валентина	28	0	-	-	-	listed by another rule	Валентин
 Валентине	0	0	-	-	-	listed by another rule	Валентин
@@ -386,7 +386,7 @@
 Варя	0	0	-	-	sure	name	Варя
 Васе	1	0	a frequent word's form (offer_only)	все 300.0 / 33.2	-	left out: a slip of "все" more often than meant	Вася
 Васей	2	0	-	всей 6.9 / 23.9	sure	name	Вася
-Васи	3	0	-	вами 123.9 / 39.2	-	left out: a slip of "вами" more often than meant	Вася
+Васи	3	0	-	вами 123.9 / 39.2	-	left out: a slip of "вами" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 13.86, meant 39.2	Вася
 Васил	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Васил
 Василием	0	0	-	-	sure	name	Василий
 Василии	0	0	-	-	sure	name	Василий
@@ -1356,7 +1356,7 @@
 Морице	0	0	-	-	sure	name	Мориц
 Морицем	0	0	-	-	sure	name	Мориц
 Морицу	0	0	-	-	sure	name	Мориц
-Моте	0	0	мот (NOUN) 25	мое 9.3 / 1.1	-	left out: a slip of "мое" more often than meant	Мотя
+Моте	0	0	мот (NOUN) 25	мое 9.3 / 1.1	-	left out: a slip of "мое" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 0.45, meant 1.1	Мотя
 Мотей	0	0	-	моей 17.0 / 0.8	-	left out: a slip of "моей" more often than meant	Мотя
 Моти	0	1	Tatoeba in lower case	-	?o	offered	Мотя
 Мотю	0	0	-	мою 10.3 / 1.2	-	left out: a slip of "мою" more often than meant	Мотя
@@ -1588,7 +1588,7 @@
 Пётр	25	0	-	-	-	listed by another rule	Пётр
 Рае	0	0	рай (NOUN) 3254	-	?d	offered	Рая
 Раей	0	0	-	рай 0.3 / 0.8	sure	name	Рая
-Раи	0	0	-	ради 85.2 / 1.4	-	left out: a slip of "ради" more often than meant	Рая
+Раи	0	0	-	ради 85.2 / 1.4	-	left out: a slip of "ради" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 0.21, meant 1.4	Рая
 Раиса	0	0	-	-	-	listed by another rule	Раиса
 Раисе	0	0	-	-	sure	name	Раиса
 Раисой	0	0	-	-	sure	name	Раиса
@@ -1912,7 +1912,7 @@
 Уильяму	2	0	-	-	-	listed by another rule	Уильям
 Уле	0	0	a frequent word's form (offer_only)	пуле 1.8 / 1.1	sure	name, by hand, a slip close	Уля
 Улей	0	8	Tatoeba in lower case	-	?o	offered	Уля
-Ули	0	0	-	ушли 29.6 / 1.4	-	left out: a slip of "ушли" more often than meant	Уля
+Ули	0	0	-	ушли 29.6 / 1.4	-	left out: a slip of "ушли" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 3.23, meant 1.4	Уля
 Ульяна	1	0	-	-	sure	name	Ульяна
 Ульяне	0	0	-	-	sure	name	Ульяна
 Ульяной	0	0	-	-	sure	name	Ульяна

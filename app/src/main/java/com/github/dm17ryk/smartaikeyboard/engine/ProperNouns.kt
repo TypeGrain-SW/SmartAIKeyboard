@@ -23,8 +23,20 @@ import java.io.BufferedReader
  * ("позвонил Розе"); not with another case ("спросила розу" may be about a rose).
  * Marked " !" instead of " ?", a name that is one of the most frequent words ("Mark !p", "Любовь !f") is
  * put in after a cue the same way, and otherwise not even offered, so the strip keeps its words.
+ *
+ * Marked " ^", a name that a slip of a frequent word types more often than people mean it ("Юля ^", a
+ * slip of "для", #743): no dictionary word, and no entry of this list either. [lookup], [isName] and
+ * [apply] never see it; only [isCapitalOnly] does, so that a capital the user typed by hand inside a
+ * sentence keeps it (see [Corrector.correct]). In lower case and at a sentence start it is the slip as before.
+ * A downloaded names pack (LanguageManifest names.tsv) with " ^" lines needs a minimum app version: a
+ * build before #743 reads "Юля ^" as a sure name and capitalises every slip of "для".
  */
-class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap()) {
+class ProperNouns(
+    entries: List<Entry>,
+    cues: Map<String, Set<Char>> = emptyMap(),
+    /** The forms marked " ^", in lower case (see the class). */
+    private val capitalOnly: Set<String> = emptySet(),
+) {
 
     /**
      * One written form. [person]: the mark of a person's name that is also an ordinary word ('f', 'm',
@@ -48,6 +60,9 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
      * ([Entry.ambiguous], "Turkey" and "turkey"). Its lower-case spelling is then no word as written (#464).
      */
     fun isName(word: String): Boolean = lookup(word)?.ambiguous == false
+
+    /** Whether [word] (any case) is marked " ^": a name only where the user typed its capital (see the class). */
+    fun isCapitalOnly(word: String): Boolean = word.lowercase() in capitalOnly
 
     /**
      * [result] with its proper nouns written as names. [kept]: whether the user keeps a word (lower
@@ -131,6 +146,8 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
         private const val AMBIGUOUS = '?'
         /** A person's name that is a very frequent word: put in after a cue, never offered otherwise. */
         private const val CUE_ONLY = '!'
+        /** A name only where the user typed its capital (see the class). */
+        private const val CAPITAL_ONLY = "^"
         /** A cue line: `@name-after <class> <words>` (see the class). */
         private const val CUE_LINE = "@name-after"
         /** The cue class that goes with every person's name. */
@@ -155,6 +172,7 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
         fun load(reader: BufferedReader): ProperNouns {
             val entries = ArrayList<Entry>()
             val cues = HashMap<String, MutableSet<Char>>()
+            val capitalOnly = HashSet<String>()
             for (line in reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }) {
                 val parts = line.split(Regex("\\s+"))
                 if (parts[0] == CUE_LINE) {
@@ -163,6 +181,10 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
                     continue
                 }
                 val mark = parts.getOrNull(1)
+                if (mark == CAPITAL_ONLY) {
+                    capitalOnly += parts[0].lowercase()
+                    continue
+                }
                 val ambiguous = mark?.firstOrNull() == AMBIGUOUS || mark?.firstOrNull() == CUE_ONLY
                 entries += Entry(
                     parts[0], ambiguous,
@@ -170,7 +192,7 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
                     offered = mark?.firstOrNull() != CUE_ONLY,
                 )
             }
-            return ProperNouns(entries, cues)
+            return ProperNouns(entries, cues, capitalOnly)
         }
     }
 }

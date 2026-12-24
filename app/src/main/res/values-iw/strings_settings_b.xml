@@ -122,4 +122,18 @@
     <string name="learned_changed_to">שונתה ל-%1$s</string>
     <string name="learned_restore">שחזור</string>
     <string name="learned_restore_desc">שחזור %1$s</string>
+    <!-- מאיפה הגיעה מילה שנלמדה (#759) -->
+    <string name="learned_source_typed">הוקלדה לעיתים קרובות</string>
+    <string name="learned_source_edited">ערכתם מילה אליה</string>
+    <string name="learned_source_undo">ביטלתם תיקון</string>
+    <string name="learned_source_picked">בחרתם בה בהצעות</string>
+    <string name="learned_source_hand">נוספה על ידיכם</string>
+    <string name="learned_source_ai">נוספה בבדיקת ה-AI</string>
+    <string name="learned_source_unknown">נלמדה קודם</string>
+    <!-- למה מילה הוסרה (#759) -->
+    <string name="learned_removed_deleted">נמחקה על ידיכם</string>
+    <string name="learned_removed_edited">שונתה על ידיכם</string>
+    <string name="learned_removed_fixed">תיקנתם אותה מאוחר יותר</string>
+    <string name="learned_removed_cleanup">ניקוי</string>
+    <string name="learned_removed_review">בדיקת המילון</string>
 </resources>
