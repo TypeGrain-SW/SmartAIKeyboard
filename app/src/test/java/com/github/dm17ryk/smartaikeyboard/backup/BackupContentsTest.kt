@@ -358,14 +358,18 @@ class BackupContentsTest {
         } catch (e: BackupException) {
             assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
         }
+        // The rollback took the store's words in again, and an import deletes the copy: the next load
+        // queues the file again behind it. No room for the copy before that load, so it stays (#786).
+        noRoom()
         assertTrue("the file stays after the rollback", stuck.exists())
         val rolledBack = PersonalData.of(ctx).getBlocking("en").words
         assertTrue("mine" in rolledBack)
         assertFalse("backed" in rolledBack)
+        PersonalData.of(ctx).await() // what that load queued behind it has run: nothing races the restore
+        assertTrue("still no room for the copy: the file stays", stuck.exists())
 
         // The restore goes through, still without room for the copy: the backup's words in, the file it
         // replaced gone.
-        noRoom()
         AppBackupStore.restore(ctx, plan)
         assertFalse(stuck.exists())
         val restored = PersonalData.of(ctx).getBlocking("en").words

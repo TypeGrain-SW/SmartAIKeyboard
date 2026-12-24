@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 
 /**
@@ -46,6 +47,15 @@ class TypegrainApp : Application() {
         if (now == night) return
         night = now
         if (ownsSettings()) LauncherIcon.onSystemNight(this, now)
+    }
+
+    /**
+     * Never called on a phone; Robolectric calls it at the end of each test. A thread the test left
+     * then never stops the next test's personal-data owner ([PersonalData.appEnded], #780).
+     */
+    override fun onTerminate() {
+        PersonalData.appEnded(this)
+        super.onTerminate()
     }
 
     private fun isNight(config: Configuration) =

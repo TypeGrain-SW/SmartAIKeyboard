@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
@@ -151,4 +153,24 @@ internal fun ClipTime.label(ctx: Context): String = ctx.getString(when (this) {
     ClipTime.MIN_5 -> R.string.clip_time_min_5
     ClipTime.MIN_15 -> R.string.clip_time_min_15
     ClipTime.HOUR_1 -> R.string.clip_time_hour_1
+})
+
+// Where a learned word came from and why one was removed (#759): the saved value is the enum's code.
+
+internal fun WordSource.label(ctx: Context): String = ctx.getString(when (this) {
+    WordSource.TYPED -> R.string.learned_source_typed
+    WordSource.EDITED -> R.string.learned_source_edited
+    WordSource.UNDO -> R.string.learned_source_undo
+    WordSource.PICKED -> R.string.learned_source_picked
+    WordSource.HAND -> R.string.learned_source_hand
+    WordSource.AI -> R.string.learned_source_ai
+    WordSource.UNKNOWN -> R.string.learned_source_unknown
+})
+
+internal fun RemovedReason.label(ctx: Context): String = ctx.getString(when (this) {
+    RemovedReason.DELETED -> R.string.learned_removed_deleted
+    RemovedReason.EDITED -> R.string.learned_removed_edited
+    RemovedReason.FIXED -> R.string.learned_removed_fixed
+    RemovedReason.CLEANUP -> R.string.learned_removed_cleanup
+    RemovedReason.REVIEW -> R.string.learned_removed_review
 })

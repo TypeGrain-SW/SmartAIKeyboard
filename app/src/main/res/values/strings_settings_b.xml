@@ -120,4 +120,18 @@
     <string name="learned_changed_to">Changed to %1$s</string>
     <string name="learned_restore">Restore</string>
     <string name="learned_restore_desc">Restore %1$s</string>
+    <!-- Where a learned word came from (#759) -->
+    <string name="learned_source_typed">Typed often</string>
+    <string name="learned_source_edited">You edited a word to it</string>
+    <string name="learned_source_undo">You undid a correction</string>
+    <string name="learned_source_picked">You picked it in the suggestions</string>
+    <string name="learned_source_hand">Added by you</string>
+    <string name="learned_source_ai">Added by the AI review</string>
+    <string name="learned_source_unknown">Learned earlier</string>
+    <!-- Why a word was removed (#759) -->
+    <string name="learned_removed_deleted">Deleted by you</string>
+    <string name="learned_removed_edited">Changed by you</string>
+    <string name="learned_removed_fixed">You corrected it later</string>
+    <string name="learned_removed_cleanup">Clean-up</string>
+    <string name="learned_removed_review">Dictionary review</string>
 </resources>
