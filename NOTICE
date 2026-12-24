@@ -61,10 +61,12 @@ Proper nouns (app/src/main/assets/names/*.txt)
     copy, modify, distribute and sell the word lists provided the copyright
     notice appears in all copies.
   - in en.txt and ru.txt, brand, product and company names, and (ru.txt) family
-    names, from Wikidata, https://www.wikidata.org/, a pinned snapshot in
-    tools/wikidata_names (#678). Names only. License: Creative Commons CC0 1.0
-    (public domain). The brands the word lists lacked are also added at the end
-    of app/src/main/assets/dict/en.txt and ru.txt.
+    names, first names and places, from Wikidata, https://www.wikidata.org/, a
+    pinned snapshot in tools/wikidata_names (#678, #725, #731). Names only.
+    License: Creative Commons CC0 1.0 (public domain). The brands, first-name
+    and place forms the word lists lacked, and (ru.txt) the adjectives and
+    people-words of common places, are also added at the end of
+    app/src/main/assets/dict/en.txt and ru.txt.
   See app/src/main/assets/names/NOTICE.txt.
 
 Emoji data (app/src/main/assets/emoji/emoji.tsv)

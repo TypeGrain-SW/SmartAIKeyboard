@@ -118,6 +118,18 @@ class KeycapDrawable(
             invalidateSelf()
         }
 
+    /**
+     * Whether the key is one of the Large keys layout's (#387): a skin's washes may reach its larger letters
+     * further ([SkinCapPainter.largeKey], #669).
+     */
+    var largeKey: Boolean = false
+        set(value) {
+            if (value == field) return
+            field = value
+            skinCap?.largeKey = value
+            invalidateSelf()
+        }
+
     /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
     val followsLegend: Boolean get() = skinCap?.followsLegend == true
 
@@ -138,6 +150,19 @@ class KeycapDrawable(
         if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
         ink.set(left, top, right, bottom)
         skin.scaleLabel() // a mechanical key scales it when it draws ([drawScaledSkinFace])
+        invalidateSelf()
+    }
+
+    /**
+     * The box every form of the key's label takes (the letter and its capital), as [setLegendInk] takes one: a
+     * skin's glint dot keeps clear of it on both, so Shift does not make it come and go (#669).
+     */
+    fun setLegendExtent(left: Float, top: Float, right: Float, bottom: Float) {
+        val skin = skinCap ?: return
+        val box = skin.reportedExtent
+        if (box.left == left && box.top == top && box.right == right && box.bottom == bottom) return
+        box.set(left, top, right, bottom)
+        skin.scaleLabel()
         invalidateSelf()
     }
 
@@ -194,6 +219,10 @@ class KeycapDrawable(
     /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
     @VisibleForTesting
     internal val skinBuilds: Int get() = (skinCap?.outline?.builds ?: 0) + (decor?.builds ?: 0)
+
+    /** How many times this key built a gem skin's stone (#663): once per size and label, not per frame of a press. */
+    @VisibleForTesting
+    internal val gemBuilds: Int get() = skinCap?.gemBuilds ?: 0
 
     /**
      * Which key this is (its label or key code): a worn rim (#435) takes its patina from it, so a key keeps
@@ -738,7 +767,11 @@ class KeycapDrawable(
         val top = body.top + w * 0.2f + shift * 0.65f
         val bottom = body.bottom - w + shift * 0.65f
         face.set(body.left + side, top, body.right - side, bottom)
+        restTopHeight = (body.bottom - w) - (b.top + density + w * 0.2f)
     }
+
+    /** The height of a mechanical key's top at rest ([mechanicalGeometry]): a press makes it shorter (#663). */
+    private var restTopHeight = 0f
 
     /**
      * A mechanical keycap: its contact shadow, the body with four walls lit from above and a little to the
@@ -826,9 +859,11 @@ class KeycapDrawable(
         topFace.set(face)
         toTop.setRectToRect(skinFace, topFace, Matrix.ScaleToFit.FILL)
         face.set(skinFace)
-        // The key's view reports its label on the top it is drawn on: here it is told on the face laid out for it (#598).
+        // The key's view reports its label on the top it is drawn on: here it is told on the face laid out for it (#598),
+        // and on the top at rest for what is built round it, which then stays as the key goes down (#663).
         val sx = skinFace.width() / topFace.width()
-        skinCap?.scaleLabel(sx, skinFace.height() / topFace.height())
+        val restY = if (restTopHeight > 0f) skinFace.height() / restTopHeight else skinFace.height() / topFace.height()
+        skinCap?.scaleLabel(sx, skinFace.height() / topFace.height(), restY)
         decor?.labelHalf = legendHalfWidth * sx
         canvas.save()
         canvas.concat(toTop)

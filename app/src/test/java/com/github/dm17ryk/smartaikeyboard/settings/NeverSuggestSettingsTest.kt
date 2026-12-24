@@ -12,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
-import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.google.android.material.button.MaterialButton
@@ -26,10 +25,15 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowDialog
 import java.util.Locale
+import java.io.File
+import org.junit.After
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 
 /** The Never suggest list (#45): how it is kept, its page, and the quick way in from the learned words. */
 @RunWith(RobolectricTestRunner::class)
 class NeverSuggestSettingsTest {
+    @After
+    fun letGo() = PersonalData.resetForTest()
 
     private val app: Context = ApplicationProvider.getApplicationContext()
 
@@ -182,11 +186,12 @@ class NeverSuggestSettingsTest {
 
     @Test
     fun `a learned word is put on the list from its actions and taken off again`() {
-        UserWords.save(app.filesDir, "en", LearnedWords.parse("learned-words v1\nw\tzorbly\tt\t3\t1\t2\t0\n"))
+        // A text file a build before the store wrote: the personal data takes it in.
+        File(File(app.filesDir, UserWords.DICT_DIR), "en.txt").apply { parentFile!!.mkdirs(); writeText("learned-words v1\nw\tzorbly\tt\t3\t1\t2\t0\n") }
         withPage(SettingsPage.LEARNED_WORDS) { activity ->
             pickAction(activity, "zorbly", activity.getString(R.string.learned_never_suggest))
             assertTrue("zorbly" in NeverSuggest(app))
-            assertTrue("the word stays a learned word", UserWords.load(app.filesDir, "en") { null }.get("zorbly") != null)
+            assertTrue("the word stays a learned word", PersonalData.of(app).getBlocking("en").words.get("zorbly") != null)
             val tag = activity.getString(R.string.learned_never_suggested_tag)
             assertTrue(texts(activity).any { tag in it })
 
@@ -214,6 +219,9 @@ class NeverSuggestSettingsTest {
         val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, page.name)
         Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
             val activity = controller.setup().get()
+            idle()
+            // The pages ask the personal data on its thread (#736): its answer, then the redraw.
+            PersonalData.of(app).await()
             idle()
             check(activity)
         }

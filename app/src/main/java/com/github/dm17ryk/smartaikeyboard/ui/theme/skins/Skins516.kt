@@ -53,7 +53,8 @@ internal object Skins516 {
             // The space bar's is as wide as its language name and a little stronger: the name's strokes are thin.
             if (legendShade != 0) {
                 add(CapEffect.Spot(legendShade, widthDp = SHADE_DP, heightDp = SHADE_DP, softDp = SHADE_SOFT_DP,
-                    roles = KeyRole.ALL - enter - space, middle = true, legendReach = Skins122.LEGEND_SHADE_REACH))
+                    roles = KeyRole.ALL - enter - space, middle = true, legendReach = Skins122.LEGEND_SHADE_REACH,
+                    largeReach = LARGE_SHADE_REACH))
                 add(CapEffect.Spot(ColorUtils.setAlphaComponent(legendShade, minOf(255, (legendShade ushr 24) * SPACE_SHADE_GAIN / 100)),
                     widthDp = SHADE_DP, heightDp = SPACE_SHADE_DP, softDp = SHADE_SOFT_DP,
                     roles = space, middle = true, labelReach = SHADE_LABEL_REACH))
@@ -116,6 +117,11 @@ internal object Skins516 {
     /** A legend's soft light: its size before it grows to the letters, and its soft edge, dp. */
     private const val SHADE_DP = 20f
     private const val SHADE_SOFT_DP = 5f
+    /**
+     * How far a legend's light reaches round a Large keys letter's box ([CapEffect.Spot.largeReach], #669): a wide
+     * letter's top corners (Ы, Л) on its light, where the face's dark patches came through its soft edge.
+     */
+    private const val LARGE_SHADE_REACH = 2.3f
     /** The space bar's light: its height, dp, how far it reaches past the language name (in half the name's widths), and its strength (percent of the others'). */
     private const val SPACE_SHADE_DP = 22f
     private const val SHADE_LABEL_REACH = 1.3f

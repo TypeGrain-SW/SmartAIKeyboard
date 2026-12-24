@@ -80,6 +80,7 @@
     <string name="dict_forget_title">לשכוח את כל מה שנלמד?</string>
     <string name="dict_forget_message">המילים השמורות שלכם וכל מה שנלמד מההקלדה שלכם יימחקו מהטלפון הזה. אי אפשר לבטל פעולה זו.</string>
     <string name="dict_forget_yes">לשכוח</string>
+    <string name="dict_forget_failed">לא הכול נמחק. נסו שוב.</string>
 
     <!-- דף המילים שנלמדו (#604) -->
     <string name="learned_intro">המילים שהמקלדת למדה מכם, ומאיפה הגיעה כל אחת. הקישו על מילה כדי למחוק, לערוך או לשמור אותה. מילה שנשמרה לא תוסר לעולם בניקוי.</string>
@@ -98,6 +99,12 @@
     <string name="learned_edit">לערוך</string>
     <string name="learned_delete">למחוק</string>
     <string name="learned_deleted">נמחקה. אפשר לשחזר אותה תחת „הוסרו”.</string>
+    <string name="learned_deleted_pending">נמחקה. השאר ינוקה ברקע.</string>
+    <string name="learned_delete_failed">לא ניתן למחוק את המילה: האחסון של הטלפון לא קיבל את השינוי. היא עדיין ברשימה.</string>
+    <string name="learned_loading">טוען את המילים שלכם…</string>
+    <string name="learned_load_failed">לא ניתן לקרוא את המילים שלכם. נסו שוב מאוחר יותר.</string>
+    <string name="learned_change_not_saved">שונה, אך עדיין לא נשמר.</string>
+    <string name="learned_change_not_kept">הפעילו מחדש את הטלפון: כרגע לא ניתן לשמור מילים, והשינוי יאבד.</string>
     <string name="learned_edit_title">עריכת מילה</string>
     <string name="learned_save">שמירה</string>
     <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>
@@ -115,4 +122,18 @@
     <string name="learned_changed_to">שונתה ל-%1$s</string>
     <string name="learned_restore">שחזור</string>
     <string name="learned_restore_desc">שחזור %1$s</string>
+    <!-- מאיפה הגיעה מילה שנלמדה (#759) -->
+    <string name="learned_source_typed">הוקלדה לעיתים קרובות</string>
+    <string name="learned_source_edited">ערכתם מילה אליה</string>
+    <string name="learned_source_undo">ביטלתם תיקון</string>
+    <string name="learned_source_picked">בחרתם בה בהצעות</string>
+    <string name="learned_source_hand">נוספה על ידיכם</string>
+    <string name="learned_source_ai">נוספה בבדיקת ה-AI</string>
+    <string name="learned_source_unknown">נלמדה קודם</string>
+    <!-- למה מילה הוסרה (#759) -->
+    <string name="learned_removed_deleted">נמחקה על ידיכם</string>
+    <string name="learned_removed_edited">שונתה על ידיכם</string>
+    <string name="learned_removed_fixed">תיקנתם אותה מאוחר יותר</string>
+    <string name="learned_removed_cleanup">ניקוי</string>
+    <string name="learned_removed_review">בדיקת המילון</string>
 </resources>

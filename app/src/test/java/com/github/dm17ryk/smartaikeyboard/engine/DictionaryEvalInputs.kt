@@ -39,14 +39,28 @@ internal object DictionaryEvalInputs {
     fun hebrewPrefixEval(rnd: Random): PrefixEvalWords {
         val prefixes = TestData.source("he").rules.wordPrefixes
         val full = TestData.lexicon("he")
+        // Drawn as from the corpus words: a stem that is only a generated name (#748) moves no word in or out.
+        val generated = generatedWords("he")
+        val corpus = { w: String -> w !in generated && full.contains(w) }
         val letters = TestData.letterRows("he").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
         val band = (PREFIX_EVAL_FROM until minOf(PREFIX_EVAL_TO, full.size)).map(full::word)
             .filter { w -> w.length >= PREFIX_EVAL_MIN_LETTERS && w.all { it in letters } }
-        val heldOut = band.filter { prefixOf(it, full, prefixes) != null }.shuffled(rnd).take(PREFIX_EVAL_WORDS).toSet()
-        val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && full.contains(w.substring(it.length)) } }
+        val heldOut = band.filter { w -> corpusPrefixOf(w, corpus, prefixes) != null }.shuffled(rnd).take(PREFIX_EVAL_WORDS).toSet()
+        val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && corpus(w.substring(it.length)) } }
             .shuffled(rnd).take(PREFIX_EVAL_WORDS)
         return PrefixEvalWords(heldOut, plain)
     }
+
+    private fun corpusPrefixOf(word: String, known: (String) -> Boolean, prefixes: List<String>): String? =
+        prefixes.sortedByDescending { it.length }.firstOrNull { p ->
+            word.length - p.length >= AttachedPrefixes.MIN_STEM && word.startsWith(p) && known(word.substring(p.length))
+        }
+
+    /** The words after the first "#generated" line of [lang]'s word list: names the tools added, not corpus words. */
+    private fun generatedWords(lang: String): Set<String> =
+        java.io.File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").readLines(Charsets.UTF_8)
+            .dropWhile { !it.startsWith("#generated") }.filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t').lowercase() }.toSet()
 
     /** Every word the dictionary-sampled evals of [lang] type or leave out. */
     fun words(lang: String): Set<String> {

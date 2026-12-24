@@ -1,0 +1,7 @@
+# The Russian labels of the given names given_names_ru.rq found (sent in batches in place of the VALUES
+# placeholder) (#725). Run by fetch.py on https://query.wikidata.org/.
+SELECT ?name ?label WHERE {
+  VALUES ?name { %VALUES% }
+  ?name rdfs:label ?label .
+  FILTER(LANG(?label) = "ru")
+}

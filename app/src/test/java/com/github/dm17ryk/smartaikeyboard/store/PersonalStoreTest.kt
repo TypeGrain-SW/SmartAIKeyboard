@@ -144,7 +144,7 @@ class PersonalStoreTest {
         val store = store()
         assertEquals(listOf("ёлка", "елка"), words.forget("ЁЛКА", 70L))
         model.forgetWord("ЁЛКА")
-        assertTrue(store.deleteWord("ru", "ЁЛКА", words, model))
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "ЁЛКА", words, model))
 
         val holding = rows().filter { holdsForm(it.text, "елка") }
         // Only the Removed list's own rows: the two forms, as words, with no note naming them.
@@ -168,7 +168,7 @@ class PersonalStoreTest {
         // Taken off a Removed list that only names it in a note: the note goes.
         words.remove("привет", RemovedReason.DELETED, 70L)
         store.replaceWords("ru", words)
-        assertTrue(store.dropRemoved("ru", "привет"))
+        assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "привет"))
         assertTrue(words.dropRemoved("привет"))
         assertNull(words.removedList().single { it.word == "превед" }.note)
         assertEquals(listOf<String>(), rows().filter { holdsForm(it.text, "привет") }.map { it.text })
@@ -178,7 +178,7 @@ class PersonalStoreTest {
         val again = words()
         store.replaceWords("ru", again)
         again.remove("привет", RemovedReason.DELETED, 80L)
-        assertTrue(store.deleteWord("ru", "привет", again, PersonalModel("ru")))
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "привет", again, PersonalModel("ru")))
         assertEquals(
             listOf("removed_word word привет"),
             rows().filter { holdsForm(it.text, "привет") }.map { "${it.table} ${it.column} ${it.text}" },
@@ -205,11 +205,11 @@ class PersonalStoreTest {
 
             words.forget("ёлка", 2L)
             model.forgetWord("ёлка")
-            assertTrue(store.deleteWord("ru", "ёлка", words, model))
+            assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "ёлка", words, model))
             val afterDelete = bytesOnDisk()
             for (text in listOf("наша ёлка", "зелёная\tёлка", "ёлак\tёлка")) assertFalse("$secureDelete $text", afterDelete.holds(text))
 
-            assertTrue(store.dropRemoved("ru", "ёлка"))
+            assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "ёлка"))
             assertFalse("secure_delete $secureDelete", bytesOnDisk().holdsAny("ёлка"))
             store.close()
         }
@@ -220,7 +220,7 @@ class PersonalStoreTest {
         val words = words()
         val store = store()
         store.replaceWords("ru", words)
-        assertTrue(store.clearRemoved("ru"))
+        assertEquals(PersonalStore.Deleted.MADE, store.clearRemoved("ru"))
         val disk = bytesOnDisk()
         assertFalse(disk.holdsAny("кот"))
         assertFalse(disk.holdsAny("превед"))
@@ -228,21 +228,37 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a checkpoint a reader holds up is reported and finished at the next use`() {
+    fun `a checkpoint a reader holds up does not stop the deletion and is finished at the next use`() {
         val words = words()
         val store = store()
         store.replaceWords("ru", words)
         store.busyCheckpoints = 3
         words.remove("мама", RemovedReason.DELETED, 70L)
-        assertFalse("the word may still be in the log", store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        // Made: the owed checkpoint is made at the next use and at every open.
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        assertTrue("owed", File(dbFile.path + "-wal").length() > 0)
         assertNotNull(store.loadWords("ru")) // the next use finishes the checkpoint
         assertEquals(0L, File(dbFile.path + "-wal").length())
-        assertTrue(store.dropRemoved("ru", "мама"))
+        assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "мама"))
         assertFalse(bytesOnDisk().holdsAny("мама"))
     }
 
     @Test
-    fun `a real reader on an older snapshot makes the checkpoint busy, and the deletion is not reported done`() {
+    fun `a checkpoint owed again and again is counted, and the count ends when it finishes`() {
+        val store = store()
+        store.replaceWords("ru", words())
+        store.busyCheckpoints = 6 // two rounds of tries
+        assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "кот"))
+        assertEquals(1, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // owed again at this use
+        assertEquals(2, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // finished
+        assertEquals(0, store.owedInARow)
+        assertEquals(0L, File(dbFile.path + "-wal").length())
+    }
+
+    @Test
+    fun `a real reader on an older snapshot makes the checkpoint busy, so it is owed and finished at the next use`() {
         val words = words()
         val store = store()
         store.replaceWords("ru", words)
@@ -253,7 +269,9 @@ class PersonalStoreTest {
             reader.beginTransactionReadOnly()
             reader.rawQuery("SELECT count(*) FROM learned_word", null).use { assertTrue(it.moveToFirst()) }
             words.remove("мама", RemovedReason.DELETED, 70L)
-            assertFalse("the checkpoint did not finish", store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+            // Made all the same (#727): the checkpoint is owed, and made at the next use and at every open.
+            assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+            assertEquals("the checkpoint did not finish", 1, store.owedInARow)
             assertTrue("the log was not truncated", File(dbFile.path + "-wal").length() > 0)
             reader.endTransaction()
         } finally {
@@ -261,7 +279,7 @@ class PersonalStoreTest {
         }
         assertNotNull(store.loadWords("ru")) // the owed checkpoint is finished at the next use
         assertEquals(0L, File(dbFile.path + "-wal").length())
-        assertTrue(store.dropRemoved("ru", "мама"))
+        assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "мама"))
         assertFalse(bytesOnDisk().holdsAny("мама"))
     }
 
@@ -304,7 +322,7 @@ class PersonalStoreTest {
         val store = store()
         store.replaceWords("ru", words)
         store.busyCheckpoints = 3
-        assertFalse(store.dropRemoved("ru", "кот")) // the checkpoint is owed: "кот" is still in the log
+        assertEquals(PersonalStore.Deleted.MADE, store.dropRemoved("ru", "кот")) // the checkpoint is owed: "кот" is still in the log
         val crashed = crashCopy()
         store.close()
         assertTrue("the log holds the word", bytesOnDisk(crashed).holdsAny("кот"))
@@ -344,36 +362,47 @@ class PersonalStoreTest {
 
     @Test
     fun `a move-in killed at any step leaves the text file or the whole store`() {
-        for (step in PersonalStore.Step.entries) {
-            for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
-                tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
-                val text = textFile("ru", what).apply { parentFile!!.mkdirs(); writeText("the old file") }
-                val words = words()
-                val model = model()
-                val store = store()
-                store.replaceWords("ru", LearnedWords().apply { add("старое", WordSource.TYPED, 1L) })
-                store.failAt = step
-                assertThrows(PersonalStore.InjectedFailure::class.java) {
-                    if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text, words) else store.moveModelIn("ru", text, model)
-                }
-                // The process dies here: no clean close, no checkpoint. The files as they are now.
-                val crashed = crashCopy()
-                store.close()
+        // Seeded: the store has words of its own, so the words file is merged; not: the first move of both (#751).
+        for (seeded in listOf(true, false)) {
+            for (step in PersonalStore.Step.entries) {
+                for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
+                    tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+                    val text = textFile("ru", what).apply { parentFile!!.mkdirs(); writeText("the old file") }
+                    val words = words()
+                    val model = model()
+                    val store = store()
+                    val own = if (seeded) listOf("старое") else emptyList()
+                    if (seeded) store.replaceWords("ru", LearnedWords().apply { add("старое", WordSource.TYPED, 1L) })
+                    store.failAt = step
+                    assertThrows(PersonalStore.InjectedFailure::class.java) {
+                        if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text) { words } else store.moveModelIn("ru", text) { model }
+                    }
+                    // The process dies here: no clean close, no checkpoint. The files as they are now.
+                    val crashed = crashCopy()
+                    store.close()
 
-                val next = store(crashed)
-                val moved = next.isMoved("ru", what)!!
-                val label = "$step $what"
-                if (moved) {
-                    if (what == PersonalStore.WORDS) assertEquals(label, words.toText(), next.loadWords("ru")!!.toText())
-                    else assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
-                } else {
-                    assertEquals(label, "the old file", text.readText())
-                    assertEquals(label, listOf("старое"), next.loadWords("ru")!!.entries().map { it.word })
-                    assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
+                    val next = store(crashed)
+                    val label = "seeded=$seeded $step $what"
+                    val taken = step >= PersonalStore.Step.AFTER_COMMIT
+                    if (taken) {
+                        // Seeded, the words meet the store's own "старое": merged with it, never moved over it (#736).
+                        if (what == PersonalStore.WORDS) {
+                            val all = (own + words.entries().map { it.word }).sorted()
+                            assertEquals(label, all, next.loadWords("ru")!!.entries().map { it.word }.sorted())
+                        } else {
+                            assertEquals(label, model.lines(), next.loadModel("ru")!!.lines())
+                        }
+                    } else {
+                        assertEquals(label, "the old file", text.readText())
+                        assertEquals(label, own, next.loadWords("ru")!!.entries().map { it.word })
+                        assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
+                    }
+                    // Only a first move marks the file moved: the model always, the words when the store had none.
+                    val firstMove = what == PersonalStore.MODEL || !seeded
+                    assertEquals(label, firstMove && taken, next.isMoved("ru", what))
+                    assertTrue(label, text.exists())
+                    next.close()
                 }
-                assertEquals(label, step >= PersonalStore.Step.AFTER_COMMIT, moved)
-                assertTrue(label, text.exists())
-                next.close()
             }
         }
     }
@@ -382,22 +411,54 @@ class PersonalStoreTest {
     fun `a move-in deletes the text file, and once moved only deletes a left-over one`() {
         val text = textFile("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("the old file") }
         val store = store()
-        assertTrue(store.moveWordsIn("ru", text, words()))
+        assertTrue(store.moveWordsIn("ru", text) { words() })
+        assertEquals(PersonalStore.Took.MOVED, store.lastTook)
         assertFalse(text.exists())
         assertEquals(true, store.isMoved("ru", PersonalStore.WORDS))
         assertEquals(false, store.isMoved("ru", PersonalStore.MODEL))
 
-        // A copy left over (a kill before its delete, an old backup put back): not read in again.
-        text.writeText("a left-over copy")
-        assertTrue(store.moveWordsIn("ru", text, LearnedWords().apply { add("другое", WordSource.TYPED, 1L) }))
+        // The same file left over (a kill before its delete): its hash is known, it is not read in again.
+        text.writeText("the old file")
+        assertTrue(store.moveWordsIn("ru", text) { error("a left-over is not read") })
+        assertEquals(PersonalStore.Took.LEFT_OVER, store.lastTook)
         assertFalse(text.exists())
         assertEquals(words().toText(), store.loadWords("ru")!!.toText())
 
         // A delete of a word takes a left-over copy along: it holds the word as plain text.
-        text.writeText("ёлка")
+        text.writeText("the old file")
         val words = words().apply { forget("ёлка", 70L) }
-        assertTrue(store.deleteWord("ru", "ёлка", words, PersonalModel("ru")))
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "ёлка", words, PersonalModel("ru")))
         assertFalse(text.exists())
+
+        // No file: nothing to take in, nothing marked.
+        assertTrue(store.moveModelIn("ru", text) { error("no file to read") })
+        assertEquals(PersonalStore.Took.NOTHING, store.lastTook)
+        assertEquals(false, store.isMoved("ru", PersonalStore.MODEL))
+    }
+
+    @Test
+    fun `a file of unknown hash is not deleted with a word, and its merge does not bring the word back`() {
+        val text = textFile("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("the old file") }
+        val store = store()
+        assertTrue(store.moveWordsIn("ru", text) { words() })
+
+        // A build without the store wrote a new file, which learned the word again.
+        text.writeText("written later")
+        val words = words().apply { forget("мама", 70L) }
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        assertEquals("written later", text.readText())
+
+        val later = LearnedWords().apply {
+            add("мама", WordSource.TYPED, 80L)
+            add("новое", WordSource.TYPED, 80L)
+        }
+        assertTrue(store.moveWordsIn("ru", text) { later })
+        assertEquals(PersonalStore.Took.MERGED, store.lastTook)
+        assertFalse(text.exists())
+        val stored = store.loadWords("ru")!!
+        assertFalse("мама" in stored)
+        assertTrue(stored.isRemoved("мама"))
+        assertTrue("новое" in stored)
     }
 
     @Test
@@ -492,7 +553,7 @@ class PersonalStoreTest {
         store(clock = { now }).apply { loadWords("ru"); close() }
         assertEquals(0, asideDir.list().orEmpty().size)
 
-        for (delete in listOf<PersonalStore.() -> Boolean>(
+        for (delete in listOf<PersonalStore.() -> PersonalStore.Deleted>(
             { deleteWord("ru", "мама", words().apply { forget("мама", 70L) }, PersonalModel("ru")) },
             { dropRemoved("ru", "кот") },
             { clearRemoved("ru") },
@@ -500,7 +561,7 @@ class PersonalStoreTest {
         )) {
             File(asideDir, now.toString()).apply { mkdirs(); File(this, PersonalStore.NAME).writeText("мама") }
             val store = store(clock = { now })
-            assertTrue(store.delete())
+            assertEquals(PersonalStore.Deleted.MADE, store.delete())
             assertFalse(asideDir.exists())
             store.close()
         }
@@ -509,9 +570,9 @@ class PersonalStoreTest {
     @Test
     fun `deleting a language or everything leaves nothing behind`() {
         val store = store()
-        assertTrue(store.moveWordsIn("ru", File(tmp.root, "none.txt"), words()))
+        assertTrue(store.moveWordsIn("ru", File(tmp.root, "ru.txt").apply { writeText("the old file") }) { words() })
         store.replaceWords("en", LearnedWords().apply { add("hello", WordSource.TYPED, 1L) })
-        assertTrue(store.deleteLanguage("ru"))
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteLanguage("ru"))
         assertEquals(0, store.loadWords("ru")!!.size)
         assertEquals(1, store.loadWords("en")!!.size)
         assertEquals("not moved in again", true, store.isMoved("ru", PersonalStore.WORDS))
@@ -578,7 +639,7 @@ class PersonalStoreTest {
         val word = name(5)
         words.forget(word, 9L)
         model.forgetWord(word)
-        val delete = timed { store.deleteWord("ru", word, words, model) }
+        val delete = timed { store.deleteWord("ru", word, words, model) == PersonalStore.Deleted.MADE }
         println("PersonalStore at the caps, $counts counts: first write $first ms, flush of one change ${flush.joinToString()} ms, deleteWord $delete ms")
         assertTrue("$counts counts", counts >= 55_000)
         // A generous bound for a desktop: the real measure is on a phone (PR 2 writes only changed keys).
