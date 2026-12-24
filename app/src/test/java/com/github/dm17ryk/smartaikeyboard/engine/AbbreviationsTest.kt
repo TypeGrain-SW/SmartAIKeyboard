@@ -61,6 +61,8 @@ class AbbreviationsTest {
             .map { it.substringBefore('#').trim() }
             .filter { it.isNotEmpty() }
             .map { it.split(' ')[0] }
+            // A short form is written with its period instead ("עמ.", #795).
+            .filterNot { it.endsWith('.') }
         assertTrue(forms.size >= 20)
         for (form in forms) assertEquals(form, '״', form[form.length - 2])
     }

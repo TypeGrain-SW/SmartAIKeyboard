@@ -86,3 +86,63 @@ IQ
 AM ?
 PM ?
 AIDS ?
+
+# Short forms with a period (#795): typed with its period, the word stays ("approx.", "vs.").
+# Each was measured against the slips of a frequent word at a sentence end (10:1 at touches 0.24-0.36).
+# " ?": only offered, its slips are too many; the correction at the period goes on.
+# " ^": only with the user's own capital ("Mr.").
+# Left out: "nos.", "sr.", "tue.", "tues.", "yd.", "mins."; and words of their own ("fig.", "min.", "St.").
+approx.
+dept.
+etc.
+govt.
+incl.
+misc.
+ext.
+vol.
+vs.
+univ.
+assoc.
+bros.
+corp.
+inc.
+ltd.
+feb.
+mar.
+jun.
+jul.
+aug.
+sep.
+sept.
+oct.
+thu.
+fri.
+ft.
+lb.
+lbs.
+eg.
+Mr. ^
+Mrs. ^
+Ms. ^
+Dr. ^
+Prof. ^
+Ave. ^
+Blvd. ^
+Capt. ^
+Lt. ^
+Sgt. ^
+Rev. ^
+Hon. ^
+est. ?
+ref. ?
+pp. ?
+jr. ?
+apr. ?
+nov. ?
+dec. ?
+thur. ?
+thurs. ?
+hr. ?
+hrs. ?
+cf. ?
+ie. ?

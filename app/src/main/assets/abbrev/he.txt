@@ -29,3 +29,31 @@
 ראשל״צ
 פ״ת ?
 ב״ש ?
+
+# Short forms with a period (#795): typed with its period, the word stays ("עמ." is not "עם.").
+# Each was measured against the slips of a frequent word at a sentence end (10:1 at touches 0.24-0.36).
+# " ?": only offered, its slips are too many; the correction at the period goes on.
+# Left out: "חב.", "מנ.", "בנ.", "סה."; and words of their own ("גב.", "מס.").
+עמ.
+שד.
+פקס.
+דר.
+פרופ.
+וכו.
+וגו.
+סמנ.
+דוא.
+קומ.
+אינג.
+בס.
+ות.
+רח. ?
+טל. ?
+בע. ?
+עי. ?
+כנ. ?
+דיר. ?
+שכ. ?
+הנ. ?
+לפ. ?
+אפ. ?

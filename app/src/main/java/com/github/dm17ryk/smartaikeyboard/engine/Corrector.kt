@@ -720,7 +720,21 @@ class Corrector(
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         val computed = compute(typed, previous, touches, autoCapital, ownCapital)
-        return withoutBlocked(named(computed, cue, previous), computed)
+        return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
+    }
+
+    /**
+     * [result] with the short form [typed] spells offered second on the strip, period and all, when it is
+     * one only offered ("кв. ?", #795): the correction at its period goes on, so this is where the user
+     * can have the form. One that stays needs no offer: its period keeps it. Not one the user blocked.
+     */
+    private fun withShortForm(result: Result, typed: String, ownCapital: Boolean): Result {
+        val entry = abbreviations.shortForm(typed, ownCapital)?.takeIf { it.ambiguous } ?: return result
+        val form = matchCase(typed, entry.form)
+        if (blocked.hits(form) || result.suggestions.any { it.text == form }) return result
+        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
+        val suggestions = (result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)).take(config.maxResults)
+        return result.copy(suggestions = suggestions)
     }
 
     /**
@@ -932,6 +946,14 @@ class Corrector(
      * ("сш.а" is "США"), an ordinary word that may be one included ([Abbreviations.lookup]).
      */
     fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
+
+    /**
+     * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
+     * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Мих.")
+     * only with the user's own capital. One only offered (" ?") does not stay ([Abbreviations]).
+     */
+    fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean =
+        abbreviations.shortForm(typed, ownCapital)?.ambiguous == false
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())

@@ -1074,13 +1074,16 @@ class AutocorrectSession(
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
-        if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next, own)) return
+        // A short form typed with its period stays ("др.", not "до.", #795), also apart from the word
+        // before it ("и гр.", not "игр.").
+        val shortForm = next == PERIOD && c?.keepsAtPeriod(typed, own) == true
+        if (c != null && autoCorrectEnabled && !address && !shortForm && mergeAccidentalSpaces(c, typed, asTyped, trailing, next, own)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
         val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
-        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
+        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm }
         if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
