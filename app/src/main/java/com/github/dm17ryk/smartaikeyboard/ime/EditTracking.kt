@@ -22,6 +22,9 @@ import androidx.annotation.RequiresApi
  * The text around the cursor is read through [cursorText] (#345): while a key is handled, its readers
  * share one read, and each edit sent here keeps that text up to date or has it read again. Only the
  * reads that reach the editor are timed and counted.
+ *
+ * Every read waits for the editor no longer than [limit] lets it (#782): past that it gives null, as an
+ * editor that gives nothing does, or 0 for the caps mode.
  */
 class EditTrackingConnection(
     target: InputConnection,
@@ -31,6 +34,7 @@ class EditTrackingConnection(
     private val onEdit: () -> Unit,
     /** The text a Paste puts in (the clipboard's, as the editor takes it); null when not known. */
     private val pasteText: () -> String? = { null },
+    private val limit: ReadLimit = ReadLimit(),
 ) : InputConnectionWrapper(target, false) {
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
         expected.committed(text, newCursorPosition)
@@ -66,15 +70,15 @@ class EditTrackingConnection(
     override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit().also { expected.batchEnded() } }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n, { read { super.getTextBeforeCursor(it, 0) } }, ::around)
+        if (flags != 0) read(null) { super.getTextBeforeCursor(n, flags) } else cursorText.before(n, { read(null) { super.getTextBeforeCursor(it, 0) } }, ::around)
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n, { read { super.getTextAfterCursor(it, 0) } }, ::around)
-    override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
+        if (flags != 0) read(null) { super.getTextAfterCursor(n, flags) } else cursorText.after(n, { read(null) { super.getTextAfterCursor(it, 0) } }, ::around)
+    override fun getSelectedText(flags: Int): CharSequence? = read(null) { super.getSelectedText(flags) }
     @RequiresApi(Build.VERSION_CODES.S)
     override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
-        read { super.getSurroundingText(beforeLength, afterLength, flags) }
+        read(null) { super.getSurroundingText(beforeLength, afterLength, flags) }
     override fun getCursorCapsMode(reqModes: Int): Int =
-        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }, { read { super.getCursorCapsMode(reqModes) } }, ::around)
+        cursorText.capsMode(reqModes, { read(null) { super.getTextBeforeCursor(it, 0) } }, { read(0) { super.getCursorCapsMode(reqModes) } }, ::around)
 
     /**
      * With text selected, before this key's first edit: the selected text and the text around it, in one
@@ -88,13 +92,14 @@ class EditTrackingConnection(
     /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
     private fun around(): CursorText.Around? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val read = read { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
+        val read = read(null) { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
         return CursorText.Around(read.text.toString(), read.selectionStart, read.selectionEnd)
     }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
-        read { super.getExtractedText(request, flags) }
+        read(null) { super.getExtractedText(request, flags) }
 
-    private inline fun <T> read(block: () -> T): T = timing.editorCall(read = true, block)
+    /** One read of the editor, timed and limited ([limit]); [none] when it is refused. */
+    private inline fun <T> read(none: T, crossinline block: () -> T): T = limit.read(none) { timing.editorCall(read = true) { block() } }
 
     private fun isPaste(id: Int): Boolean = id == android.R.id.paste || id == android.R.id.pasteAsPlainText
 

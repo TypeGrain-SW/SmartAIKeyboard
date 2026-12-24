@@ -97,9 +97,17 @@ class CursorText(
     var surroundingGiven: Boolean? = null
         private set
 
+    /**
+     * Reads give null now without asking the editor (#782, [ReadLimit.refusing]): a null then says
+     * nothing about what the editor gives.
+     */
+    var readsRefused: () -> Boolean = { false }
+
     /** Finds out [surroundingGiven], once for a field, between keys: [probe] asks the editor for it. */
     fun learnSurrounding(probe: () -> Boolean) {
-        if (surroundingGiven == null && !active) surroundingGiven = probe()
+        if (surroundingGiven != null || active) return
+        val given = probe()
+        if (given || !readsRefused()) surroundingGiven = given
     }
 
     /** A new field: nothing is known of its text or whether it gives surrounding text, and it has no composing text yet. */
@@ -187,7 +195,7 @@ class CursorText(
         if (around == null || surroundingGiven != true || edited || before != null || after != null || !selectionExpected()) return
         val read = around()
         if (read == null) {
-            surroundingGiven = false
+            if (!readsRefused()) surroundingGiven = false
             return
         }
         val a = minOf(read.selStart, read.selEnd)

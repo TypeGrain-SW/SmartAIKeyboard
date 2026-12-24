@@ -1,0 +1,162 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.os.SystemClock
+
+/**
+ * How long the keyboard waits for the editor (#782). Each read is a call into the app that waits for
+ * its answer, up to 2 s per read on Android 12 to 16 (the system's own limit; then it gives null), and
+ * a key can make about a dozen. An app that is busy then holds the keyboard's main thread for 20 s or
+ * more, past the 5 s after which Android reports the keyboard as not responding.
+ *
+ * - One key, a pick from the strip, a selection report ([during], a "scope") may wait [limitMs] in all.
+ *   Once its reads took that long, every later read of it gives null without asking the editor ("a
+ *   cut"): the worst scope waits [limitMs] and one read more. Null, as an editor that gives nothing:
+ *   never empty text, which would read as the start of the field.
+ * - After a cut the editor is not asked at all for a while ([pausedUntil]): 1 s, ended sooner by the
+ *   next selection report ([reportArrived]); after a cut again 2 s, then 4 s, which only time ends; a
+ *   read that answers in time sets it back to 1 s. Keys in that time type plain ([plain]).
+ * - A read outside a scope (a read due after the keys, a tool) is a scope of its own, and refused too
+ *   while a pause lasts.
+ *
+ * What a cut leaves unread is not known: the readers that would write by it go the safe way instead
+ * ([refusing]). Main thread only.
+ */
+class ReadLimit(
+    private val limitMs: Long = LIMIT_MS,
+    private val clock: () -> Long = { SystemClock.uptimeMillis() },
+) {
+    /** One cut, for the debug log's `read_cut`: counts and times only. */
+    data class Cut(val kind: String, val ms: Long, val reads: Int, val refused: Int, val pauseMs: Long)
+
+    /** Called once for each cut, when its scope ends. */
+    var onCut: (Cut) -> Unit = {}
+
+    private var depth = 0
+    private var kind = ""
+    /** The time this scope's reads took, and how many reached the editor or were refused. */
+    private var spent = 0L
+    private var reads = 0
+    private var refused = 0
+    /** This scope was cut, starting a pause of [cutPause] ms. */
+    private var cutHere = false
+    private var cutPause = 0L
+
+    /** The editor is not asked before this time (uptime ms); 0 for no pause. */
+    private var pausedUntil = 0L
+    /** How long the next cut pauses. */
+    private var nextPause = FIRST_PAUSE_MS
+    /** The pause on now came from a cut after another one: only its time ends it, not a report. */
+    private var pauseLong = false
+
+    /** The cuts so far (for the tests). */
+    var cuts = 0
+        private set
+
+    /**
+     * This scope began within a pause: it reads nothing at all, and a key types exactly what was
+     * pressed, as in a field with no correction.
+     */
+    var plain = false
+        private set
+
+    /** Reads now give null without asking the editor: this scope was cut or is [plain], or a pause is on. */
+    val refusing: Boolean
+        get() = (depth > 0 && (plain || spent >= limitMs)) || clock() < pausedUntil
+
+    /** Runs [block] as one scope named [kind] (the log's key kind); a scope inside another is part of it. */
+    fun <T> during(kind: String, block: () -> T): T {
+        if (depth == 0) begin(kind)
+        depth++
+        try {
+            return block()
+        } finally {
+            depth--
+            if (depth == 0) end()
+        }
+    }
+
+    private fun begin(kind: String) {
+        this.kind = kind
+        spent = 0L
+        reads = 0
+        refused = 0
+        cutHere = false
+        cutPause = 0L
+        plain = clock() < pausedUntil
+    }
+
+    private fun end() {
+        if (cutHere) onCut(Cut(kind, spent, reads, refused, cutPause))
+        plain = false
+    }
+
+    /**
+     * One read: [block] asks the editor, unless reads are refused ([refusing]); then [none], what an
+     * editor that gives nothing answers.
+     */
+    fun <T> read(none: T, block: () -> T): T {
+        if (refusing) {
+            refused++
+            return none
+        }
+        val started = clock()
+        val answer = block()
+        took(clock() - started)
+        return answer
+    }
+
+    private fun took(ms: Long) {
+        if (depth == 0) {
+            // A read of its own: cut, and logged, when it alone took the limit.
+            if (ms < limitMs) return inTime()
+            cut()
+            onCut(Cut(OUTSIDE, ms, 1, 0, cutPause))
+            return
+        }
+        reads++
+        spent += ms
+        if (spent < limitMs) inTime() else if (!cutHere) {
+            cut()
+            cutHere = true
+        }
+    }
+
+    private fun inTime() {
+        nextPause = FIRST_PAUSE_MS
+    }
+
+    private fun cut() {
+        cuts++
+        cutPause = nextPause
+        pauseLong = nextPause > FIRST_PAUSE_MS
+        pausedUntil = clock() + nextPause
+        nextPause = (nextPause * 2).coerceAtMost(MAX_PAUSE_MS)
+    }
+
+    /**
+     * A selection report came: the app answers again, so a first pause ends ([pauseLong] ones go on).
+     * Call before the report's own scope.
+     */
+    fun reportArrived() {
+        if (!pauseLong) pausedUntil = 0L
+    }
+
+    /** A new field: no pause carries over to it. */
+    fun fieldStarted() {
+        pausedUntil = 0L
+        nextPause = FIRST_PAUSE_MS
+        pauseLong = false
+    }
+
+    companion object {
+        /**
+         * What one scope may wait for the editor in all. The owner's phone, over 47,940 keys: 15 ms a
+         * key at the median, 162 ms at the 99th percentile, 180 ms at most; a slower phone still has room.
+         */
+        const val LIMIT_MS = 400L
+        const val FIRST_PAUSE_MS = 1000L
+        const val MAX_PAUSE_MS = 4000L
+        /** The log's kind for a read outside any scope. */
+        const val OUTSIDE = "between"
+    }
+}

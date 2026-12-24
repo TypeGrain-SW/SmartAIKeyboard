@@ -1,0 +1,380 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.text.Selection
+import android.view.KeyEvent
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SurroundingText
+import android.widget.EditText
+import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+
+/**
+ * The keyboard waits for a slow editor no longer than [ReadLimit] lets it (#782). The editor here is a
+ * real EditText whose reads take as long as the test says (the clock moves by that much), as an app that
+ * is busy answers them; Android itself waits up to 2 s for each. Keys must stay short, and the text
+ * must be what was typed, whatever the reads give.
+ */
+@RunWith(RobolectricTestRunner::class)
+class ReadLimitServiceTest {
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+    private lateinit var editor: SlowConnection
+    /** The session's `word` events: what was typed, what went in. */
+    private val words = ArrayList<Map<String, Any?>>()
+    private var reportedStart = 0
+    private var reportedEnd = 0
+    /** Reports are handed to the keyboard after each key; false: the app is too busy to send them. */
+    private var reporting = true
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        service = keyboard.service
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        editor = SlowConnection(field.onCreateInputConnection(EditorInfo())!!)
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_NONE
+        }
+        // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
+        serviceField("mStartedInputConnection", editor)
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        idleUntil("the English dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        idle()
+        session().trace = { event, fields -> if (event == "word") words.add(fields.toMap()) }
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    // ------------------------------------------------------------------ an editor that stays slow
+
+    @Test
+    fun `with reads of two seconds no key waits longer than the limit and one read, and the text is as typed`() {
+        val typed = "Hi there, the wrold"
+        val keys = keysOf(typed) + listOf(DEL, DEL, ENTER) + keysOf("ok") + listOf(SPACE)
+        editor.slowMs = SLOW_MS
+        reporting = false // a busy app sends its reports when it is free again
+        val times = keys.map { pressTimed(it) }
+        reportAll()
+        println("key times: $times")
+        assertTrue("a key took ${times.max()} ms", times.all { it <= ReadLimit.LIMIT_MS + SLOW_MS })
+        assertEquals("Hi there, the wro\nok ", field.text.toString())
+        assertTrue("nothing corrected: $words", words.none { it["corrected"] == true })
+    }
+
+    @Test
+    fun `with reads of two seconds at most one of ten quick keys waits for the editor`() {
+        editor.slowMs = SLOW_MS
+        for (reports in listOf(false, true)) {
+            fresh()
+            editor.slowMs = SLOW_MS
+            reporting = reports
+            val times = keysOf("abcdefghij").map { pressTimed(it) }
+            println("reports $reports: $times")
+            val slow = times.count { it > ReadLimit.LIMIT_MS }
+            // With reports on time, the report after the first cut ends its pause: the next key may wait
+            // once more, then the pauses only time ends (2 s, 4 s) hold.
+            assertTrue("reports $reports: $slow slow keys of ten: $times", slow <= if (reports) 2 else 1)
+            reportAll()
+            assertEquals("abcdefghij", field.text.toString())
+        }
+    }
+
+    @Test
+    fun `a pick, an emoji and a slide with reads of two seconds wait no longer than the limit and one read`() {
+        // A pick from the strip, shown while the editor was quick.
+        type("helo")
+        settle()
+        editor.slowMs = SLOW_MS
+        val pick = timed { call("onSuggestionPicked", SuggestionStripView.Item("hello")) }
+        reportAll()
+        println("pick: $pick ms, \"${field.text}\"")
+        assertTrue("$pick ms", pick <= ReadLimit.LIMIT_MS + SLOW_MS)
+        // The pick's one slow read is let through, so the pick is made.
+        assertEquals("hello ", field.text.toString())
+
+        // An emoji from the panel goes in where the cursor is.
+        fresh()
+        type("ok ")
+        settle()
+        editor.slowMs = SLOW_MS
+        val emoji = timed { call("commitEmoji", "😀") }
+        reportAll()
+        assertTrue("$emoji ms", emoji <= ReadLimit.LIMIT_MS + SLOW_MS)
+        assertEquals("ok 😀", field.text.toString())
+
+        // A slide from Delete: the first takes its word with one slow read; the second
+        // comes in the pause, reads nothing and so deletes nothing.
+        fresh()
+        type("one two")
+        settle()
+        editor.slowMs = SLOW_MS
+        val slide = pressTimed(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD, count = 1))
+        val again = pressTimed(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD, count = 1))
+        reportAll()
+        println("slide: $slide, $again ms, \"${field.text}\"")
+        assertTrue("$slide, $again ms", slide <= ReadLimit.LIMIT_MS + SLOW_MS && again <= ReadLimit.LIMIT_MS + SLOW_MS)
+        assertEquals("one ", field.text.toString())
+    }
+
+    // ------------------------------------------------------------------ an editor slow once
+
+    @Test
+    fun `an editor slow once corrects again within the next word`() {
+        type("I think ")
+        editor.slowReads = 1 // one read, then quick again
+        editor.slowMs = SLOW_MS
+        type("the wrold is ")
+        settle()
+        println("slow once: \"${field.text}\", ${words.map { it["typed"] to it["committed"] }}")
+        assertEquals("I think the world is ", field.text.toString())
+    }
+
+    // ------------------------------------------------------------------ editors that are not slow
+
+    @Test
+    fun `an editor that answers null at once is never cut`() {
+        editor.nothing = true
+        type("Hi there wrold ")
+        assertEquals(0, limit().cuts)
+        assertTrue("\"${field.text}\"", field.text.toString().startsWith("Hi there"))
+    }
+
+    @Test
+    fun `reads of up to 180 ms a key change nothing`() {
+        val text = "Hi there, the wrold is a big place. Thsi is it"
+        type(text)
+        settle()
+        val quick = field.text.toString()
+        val quickWords = words.map { listOf(it["typed"], it["committed"], it["corrected"]) }
+        fresh()
+        words.clear()
+        editor.slowMs = 45 // a key makes up to four reads: 180 ms
+        type(text)
+        settle()
+        assertEquals(0, limit().cuts)
+        assertEquals(quick, field.text.toString())
+        assertEquals(quickWords, words.map { listOf(it["typed"], it["committed"], it["corrected"]) })
+    }
+
+    // ------------------------------------------------------------------ a tap still to be reported
+
+    @Test
+    fun `a key after a tap still to be reported goes where the cursor went, however the reads are cut`() {
+        val scenes = mapOf<String, List<DynamicKeyboardView.KeyEvent>>(
+            "letter" to keysOf("s"),
+            "space" to listOf(SPACE),
+            "comma" to keysOf(","),
+            "delete" to listOf(DEL),
+            "letters" to keysOf("st"),
+        )
+        for ((name, keys) in scenes) {
+            val want = tapThen(keys, quickReads = -1)
+            for (quick in 0..4) {
+                val got = tapThen(keys, quickReads = quick)
+                assertEquals("$name, $quick reads in time", want, got)
+            }
+        }
+    }
+
+    /** "one two" typed, a tap after "one" still to be reported, then [keys]; reads slow after the first [quickReads] (-1: never). */
+    private fun tapThen(keys: List<DynamicKeyboardView.KeyEvent>, quickReads: Int): String {
+        fresh()
+        type("one two")
+        settle()
+        field.setSelection(3) // the tap; its report has not come yet
+        if (quickReads >= 0) {
+            editor.quickReads = quickReads
+            editor.slowMs = SLOW_MS
+        }
+        reporting = false
+        keys.forEach { pressTimed(it) }
+        editor.slowMs = 0
+        reportAll()
+        return field.text.toString()
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun keysOf(text: String) = text.map { c ->
+        when (c) {
+            ' ' -> SPACE
+            '\n' -> ENTER
+            else -> DynamicKeyboardView.KeyEvent(text = c.toString())
+        }
+    }
+
+    /** Types [text] at a quick typist's pace, each key's report after it. */
+    private fun type(text: String) = keysOf(text).forEach { pressTimed(it) }
+
+    /** One key, the editor's report of it when [reporting], and the pause to the next key; returns how long the key took. */
+    private fun pressTimed(ev: DynamicKeyboardView.KeyEvent): Long {
+        val took = timed { call("timedKey", ev) }
+        note()
+        if (reporting) reportAll()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(KEY_GAP_MS))
+        return took
+    }
+
+    private fun timed(block: () -> Unit): Long {
+        val start = SystemClock.uptimeMillis()
+        block()
+        return SystemClock.uptimeMillis() - start
+    }
+
+    /** An empty field, a quick editor, every report in, and the pauses of the last run over. */
+    private fun fresh() {
+        editor.slowMs = 0
+        editor.slowReads = Int.MAX_VALUE
+        editor.quickReads = 0
+        editor.nothing = false
+        reporting = true
+        reportAll()
+        field.setText("")
+        note()
+        reportAll()
+        settle()
+        limit().fieldStarted()
+        words.clear()
+    }
+
+    /** Every report in, then a pause long enough for every timer and pause of the keyboard. */
+    private fun settle() {
+        reportAll()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(5000))
+        reportAll()
+    }
+
+    /** What one report of the editor says: the selection and the composing text (-1: none). */
+    private data class Report(val start: Int, val end: Int, val composingStart: Int, val composingEnd: Int)
+
+    private val due = ArrayDeque<Report>()
+    private var last = Report(0, 0, -1, -1)
+
+    private fun reportAll() {
+        while (due.isNotEmpty()) {
+            val r = due.removeFirst()
+            service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
+            reportedStart = r.start
+            reportedEnd = r.end
+            idle()
+            note()
+        }
+    }
+
+    /** A change of the selection or the composing text since the last one noted is due to be reported. */
+    private fun note() {
+        val text = field.text
+        val now = Report(
+            Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        if (now == last) return
+        due.addLast(now)
+        last = now
+    }
+
+    private fun session() = field("session") as AutocorrectSession
+
+    private fun limit() = field("readLimit") as ReadLimit
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any) {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        method.invoke(service, *args)
+    }
+
+    /**
+     * The field's connection, whose reads take [slowMs] each (the clock moves by that much) after the
+     * first [quickReads], [slowReads] of them; with [nothing], every read answers null at once. Delete and
+     * Enter key events are done as the editor does them: the harness has no window to send them through.
+     */
+    private inner class SlowConnection(target: InputConnection) : InputConnectionWrapper(target, true) {
+        var slowMs = 0L
+        var slowReads = Int.MAX_VALUE
+        var quickReads = 0
+        var nothing = false
+
+        private fun <T> read(answer: () -> T): T? {
+            if (quickReads > 0) quickReads-- else if (slowMs > 0 && slowReads > 0) {
+                slowReads--
+                ShadowSystemClock.advanceBy(Duration.ofMillis(slowMs))
+            }
+            return if (nothing) null else answer()
+        }
+
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = read { super.getTextBeforeCursor(n, flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }
+        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
+        override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = read { super.getExtractedText(request, flags) }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
+            read { super.getSurroundingText(beforeLength, afterLength, flags) }
+
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.action != KeyEvent.ACTION_DOWN) return true
+            val text = field.text
+            val a = minOf(Selection.getSelectionStart(text), Selection.getSelectionEnd(text))
+            val b = maxOf(Selection.getSelectionStart(text), Selection.getSelectionEnd(text))
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DEL -> if (a != b) text.delete(a, b) else if (a > 0) text.delete(a - 1, a)
+                KeyEvent.KEYCODE_ENTER -> text.replace(a, b, "\n")
+                else -> return super.sendKeyEvent(event)
+            }
+            return true
+        }
+    }
+
+    private companion object {
+        /** How long each read of the slow editor takes: what Android waits at most. */
+        const val SLOW_MS = 2000L
+        /** The pause between two keys of a quick typist. */
+        const val KEY_GAP_MS = 80L
+        val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
+        val DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
+        val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
+    }
+}
