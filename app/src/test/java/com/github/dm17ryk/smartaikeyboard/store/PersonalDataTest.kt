@@ -649,13 +649,19 @@ class PersonalDataTest {
         PersonalData.wipeForTest(app)
     }
 
+    private companion object {
+        /** How often [System.gc] is asked before an app still held counts as kept. */
+        const val GC_TRIES = 50
+        const val GC_PAUSE_MS = 20L
+    }
+
     /** An earlier test's app, as Robolectric makes one per test. */
     private fun earlierApp(app: Context) = object : ContextWrapper(app) {
         override fun getApplicationContext(): Context = this
     }
 
     @Test
-    fun `a late thread with an ended app gets that app's own owner, stopped - the present owner stays (#780)`() {
+    fun `a late thread with an ended app that had an owner gets a stopped one - the present owner stays (#780)`() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         PersonalData.wipeForTest(app)
         val earlier = earlierApp(app)
@@ -668,8 +674,33 @@ class PersonalDataTest {
         present.await() // still running: this test's page holds it
         assertSame(present, PersonalData.of(app))
         assertSame(presentStore, PersonalStore.of(app))
-        assertSame(old, late)
+        assertNotSame(present, late)
         assertThrows(RejectedExecutionException::class.java) { late.getBlocking("en") }
+        assertThrows(RejectedExecutionException::class.java) { old.await() }
+        PersonalData.wipeForTest(app)
+    }
+
+    /** An ended app whose owner was let go, made and dropped here: only the returned reference is left. */
+    private fun endedAndLetGo(app: Context): java.lang.ref.WeakReference<Context> {
+        val earlier = earlierApp(app)
+        PersonalData.of(earlier).getBlocking("en")
+        PersonalData.appEnded(earlier)
+        PersonalData.of(app) // the next app: the earlier one's owner and store are let go
+        CompletableFuture.supplyAsync { PersonalData.of(earlier) }.get(10, TimeUnit.SECONDS) // a late caller
+        return java.lang.ref.WeakReference(earlier)
+    }
+
+    @Test
+    fun `an ended app is not kept - nothing of the personal data holds it (#780)`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        PersonalData.wipeForTest(app)
+        val ref = endedAndLetGo(app)
+        var tries = 0
+        while (ref.get() != null && tries++ < GC_TRIES) {
+            System.gc()
+            Thread.sleep(GC_PAUSE_MS)
+        }
+        assertNull("the ended app is collected", ref.get())
         PersonalData.wipeForTest(app)
     }
 
@@ -698,7 +729,7 @@ class PersonalDataTest {
     }
 
     @Test
-    fun `the app's end marks it ended - its owner, once another app's is made, answers it stopped (#780)`() {
+    fun `the app's end marks it ended - once another app's owner is made, it gets a stopped one (#780)`() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         PersonalData.wipeForTest(app)
         val mine = PersonalData.of(app)
@@ -708,7 +739,7 @@ class PersonalDataTest {
         val nextOwner = PersonalData.of(next)
         assertNotSame(mine, nextOwner)
         val late = CompletableFuture.supplyAsync { PersonalData.of(app) }.get(10, TimeUnit.SECONDS)
-        assertSame(mine, late)
+        assertNotSame(nextOwner, late)
         assertThrows(RejectedExecutionException::class.java) { late.await() }
         nextOwner.await()
         assertSame(nextOwner, PersonalData.of(next))
