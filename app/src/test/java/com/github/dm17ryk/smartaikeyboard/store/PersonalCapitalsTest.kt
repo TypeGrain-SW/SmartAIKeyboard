@@ -1,0 +1,277 @@
+package com.github.dm17ryk.smartaikeyboard.store
+
+import android.database.sqlite.SQLiteDatabase
+import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
+import com.github.dm17ryk.smartaikeyboard.backup.BackupData
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.BufferedReader
+import java.io.File
+import java.io.StringReader
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * The capitals the user keeps on words (#679) in the personal store and its owner: written with the
+ * changes, read back, deleted with their word, exported and imported with a backup. Nothing of it is
+ * seen by the user yet: no one counts them until the learner is wired.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PersonalCapitalsTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val filesDir by lazy { File(tmp.root, "files") }
+    private val dbFile by lazy { File(tmp.root, "databases/${PersonalStore.NAME}") }
+    private val executor = Executors.newSingleThreadScheduledExecutor()
+    private val stores = ArrayList<PersonalStore>()
+    private var now = 1_000L
+
+    @After
+    fun tearDown() {
+        executor.shutdownNow()
+        stores.forEach(PersonalStore::close)
+    }
+
+    private fun text(lang: String, what: String) = PersonalData.textFileOf(filesDir, lang, what)
+
+    private val pendingFile by lazy { File(tmp.root, "pending.txt") }
+
+    private fun newStore() = PersonalStore(dbFile, File(tmp.root, "aside"), { now }, { lang, what -> text(lang, what) }, pendingFile)
+        .also { stores += it }
+
+    private fun data(store: PersonalStore = newStore()) =
+        PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, textDirs = PersonalData.textDirsIn(filesDir))
+
+    private fun PersonalData.getNow(lang: String): PersonalStore.Loaded {
+        var got: PersonalStore.Loaded? = null
+        val done = CountDownLatch(1)
+        get(lang) {
+            got = it.getOrThrow()
+            done.countDown()
+        }
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        return got!!
+    }
+
+    private fun <T> answer(ask: ((Result<T>) -> Unit) -> Unit): Result<T> {
+        val got = CompletableFuture<Result<T>>()
+        ask { got.complete(it) }
+        return got.get(10, TimeUnit.SECONDS)
+    }
+
+    /** The capitals of [lang] as a store opened anew over the same file finds them. */
+    private fun stored(lang: String): LearnedCapitals {
+        stores.forEach(PersonalStore::close)
+        return newStore().loadCapitals(lang)!!
+    }
+
+    private fun LearnedCapitals.rows() = snapshot().mapValues { (_, r) -> r.forms to r.lowerUses }
+
+    /** [rows] put into [into] as uses that were just counted: they are changes to save. */
+    private fun fill(into: LearnedCapitals, rows: Map<String, LearnedCapitals.Row> = capitals().snapshot()) =
+        rows.forEach { (word, row) -> into.restore(word, row) }
+
+    private fun capitals(clock: () -> Long = { now }) = LearnedCapitals(clock).apply {
+        noteCapital("зорбекс", "Зорбекс")
+        noteCapital("зорбекс", "Зорбекс")
+        noteCapital("марк", "Марк")
+        noteCapital("марк", "МАРК")
+        noteLower("марк")
+    }
+
+    @Test
+    fun `what was counted is saved with the words and comes back as it was`() {
+        val store = newStore()
+        val words = LearnedWords()
+        val model = PersonalModel("ru")
+        val c = capitals()
+        assertTrue(store.save("ru", words, model, c))
+        assertFalse("the changes are taken", c.hasChanges)
+        assertEquals(c.rows(), stored("ru").rows())
+        assertEquals(c.snapshot(), stored("ru").snapshot())
+        assertTrue(stored("en").snapshot().isEmpty())
+    }
+
+    @Test
+    fun `a save writes only the word that changed, and a word that went has no row left`() {
+        val store = newStore()
+        val c = capitals().also { it.noteCapital("альфа", "Альфа") }
+        store.save("ru", LearnedWords(), PersonalModel("ru"), c)
+        now = 2_000L
+        c.noteCapital("зорбекс", "Зорбекс")
+        c.forget("марк")
+        assertTrue(store.save("ru", LearnedWords(), PersonalModel("ru"), c))
+        store.close()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            val changed = HashMap<String, Long>()
+            db.rawQuery("SELECT word, form, changed_at FROM learned_capital", null).use {
+                while (it.moveToNext()) changed[it.getString(0) + "/" + it.getString(1)] = it.getLong(2)
+            }
+            assertEquals(mapOf("зорбекс/Зорбекс" to 2_000L, "альфа/Альфа" to 1_000L), changed)
+        }
+    }
+
+    @Test
+    fun `a form given up leaves its row, the word keeps the others`() {
+        val store = newStore()
+        val c = capitals()
+        store.save("ru", LearnedWords(), PersonalModel("ru"), c)
+        assertEquals(setOf("Марк", "МАРК"), stored("ru").row("марк")!!.forms.keys)
+        c.forget("марк")
+        c.noteCapital("марк", "Марк")
+        c.noteCapital("марк", "Марк")
+        assertTrue(newStore().save("ru", LearnedWords(), PersonalModel("ru"), c))
+        assertEquals(mapOf("Марк" to 2), stored("ru").row("марк")!!.forms)
+    }
+
+    @Test
+    fun `a save that fails gives the changes back, the next one writes them`() {
+        val store = newStore()
+        val c = capitals()
+        store.failingSaves = 1
+        assertFalse(store.save("ru", LearnedWords(), PersonalModel("ru"), c))
+        assertTrue(c.hasChanges)
+        assertTrue(store.save("ru", LearnedWords(), PersonalModel("ru"), c))
+        assertEquals(c.snapshot(), stored("ru").snapshot())
+    }
+
+    @Test
+    fun `a deleted word takes its capitals with it, from the store and from memory, and the Removed list holds it`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        ru.words.add("зорбекс", WordSource.TYPED, 5L)
+        fill(ru.capitals)
+        ru.capitals.noteCapital("марк", "Марк")
+        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { data.editCapitals("ru", { true }, it) }.getOrThrow())
+        assertEquals(setOf("зорбекс", "марк"), stored("ru").snapshot().keys)
+
+        val again = data(newStore())
+        val loaded = again.getNow("ru")
+        var done: PersonalStore.Deleted? = null
+        again.deleteWord("ru", "Зорбекс", 9L) { done = it.getOrNull() }
+        again.await()
+        assertEquals(PersonalStore.Deleted.MADE, done)
+        assertNull(loaded.capitals.row("зорбекс"))
+        assertNotNull(loaded.capitals.row("марк"))
+        assertTrue(loaded.words.isRemoved("зорбекс"))
+        assertEquals(setOf("марк"), stored("ru").snapshot().keys)
+    }
+
+    @Test
+    fun `a deletion that failed puts the capitals back`() {
+        // No pending list: a deletion the store cannot make is neither made nor kept.
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { now }, { lang, what -> text(lang, what) }).also { stores += it }
+        val data = data(store)
+        val ru = data.getNow("ru")
+        fill(ru.capitals)
+        store.failingDeletions = 1
+        var done: PersonalStore.Deleted? = null
+        data.deleteWord("ru", "зорбекс", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.FAILED, done)
+        assertNotNull(ru.capitals.row("зорбекс"))
+    }
+
+    @Test
+    fun `a deletion still pending is made on the capitals loaded, before anyone sees them`() {
+        val first = newStore()
+        first.save("ru", LearnedWords(), PersonalModel("ru"), capitals())
+        first.failingDeletions = 5 // not made: the line waits in the pending list
+        first.deleteWord("ru", "зорбекс", LearnedWords().also { it.forget("зорбекс", 9L) }, PersonalModel("ru"))
+        first.close()
+        val loaded = newStore().load("ru")!!
+        assertNull(loaded.capitals.row("зорбекс"))
+        assertNotNull(loaded.capitals.row("марк"))
+    }
+
+    @Test
+    fun `forget all and a language's deletion leave no capitals`() {
+        val data = data()
+        fill(data.getNow("ru").capitals)
+        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { data.editCapitals("ru", { true }, it) }.getOrThrow())
+        val forgot = CompletableFuture<Boolean>()
+        data.forgetAll { forgot.complete(it) }
+        assertTrue(forgot.get(10, TimeUnit.SECONDS))
+        assertTrue(stored("ru").snapshot().isEmpty())
+
+        val store = newStore()
+        store.save("ru", LearnedWords(), PersonalModel("ru"), capitals())
+        store.deleteLanguage("ru")
+        assertTrue(stored("ru").snapshot().isEmpty())
+    }
+
+    @Test
+    fun `a page's change is written at once, no change writes nothing`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        assertEquals(PersonalData.Edited.UNCHANGED, answer<PersonalData.Edited> { data.editCapitals("ru", { false }, it) }.getOrThrow())
+        val edited = answer<PersonalData.Edited> { data.editCapitals("ru", { it.noteCapital("зорбекс", "Зорбекс"); true }, it) }
+        assertEquals(PersonalData.Edited.SAVED, edited.getOrThrow())
+        assertEquals(ru.capitals.snapshot(), stored("ru").snapshot())
+    }
+
+    @Test
+    fun `the timer's save writes the capitals too`() {
+        val data = data()
+        fill(data.getNow("ru").capitals)
+        data.getNow("ru").capitals.noteCapital("альфа", "Альфа")
+        data.saver.saveNow()
+        data.await()
+        assertEquals(setOf("альфа", "зорбекс", "марк"), stored("ru").snapshot().keys)
+    }
+
+    @Test
+    fun `a backup takes the capitals as lines of the model's text, also of a language with nothing else`() {
+        val data = data()
+        fill(data.getNow("ru").capitals)
+        data.getNow("en").capitals.noteCapital("zorbex", "Zorbex")
+        val (_, models) = data.exportTexts()
+        assertEquals(setOf("ru", "en"), models.keys)
+        assertEquals(3, models.getValue("ru").lines().count { it.startsWith("k\t") })
+        assertTrue(models.getValue("en").startsWith("personal-model v1"))
+        assertEquals(LearnedCapitals.parse(models.getValue("ru")), data.getNow("ru").capitals.snapshot())
+        // An older app's reader takes the model and skips the lines.
+        PersonalModel.load("ru", BufferedReader(StringReader(models.getValue("ru"))))
+    }
+
+    @Test
+    fun `a restore puts the capitals of the backup in place of every other, and a backup with none empties them`() {
+        val source = data()
+        fill(source.getNow("ru").capitals)
+        val (words, models) = source.exportTexts()
+
+        val plan = BackupContents.plan(BackupData(1, "x", 1L, emptyMap(), words, models))
+        assertEquals(3, plan.learned.getValue("ru").lines().count { it.startsWith("k\t") })
+
+        val target = data()
+        for (lang in listOf("ru", "he")) {
+            val word = if (lang == "ru") "лишнее" else "אבג"
+            assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { target.editCapitals(lang, { it.noteCapital(word, word.replaceFirstChar(Char::uppercase)); true }, it) }.getOrThrow())
+        }
+        val parsed = plan.learned.mapValues { (lang, t) -> PersonalModel.load(lang, BufferedReader(StringReader(t))) }
+        val capitals = plan.learned.mapValues { (_, t) -> LearnedCapitals().load(LearnedCapitals.parse(t)) }
+        assertTrue(target.importAll(emptyMap(), parsed, capitals))
+        assertEquals(setOf("зорбекс", "марк"), stored("ru").snapshot().keys)
+        assertTrue("a language the backup does not have", stored("he").snapshot().isEmpty())
+
+        // A backup of an older app has no lines: what the phone had is replaced by none.
+        val older = data(newStore())
+        assertTrue(older.importAll(emptyMap(), parsed))
+        assertTrue(stored("ru").snapshot().isEmpty())
+    }
+}

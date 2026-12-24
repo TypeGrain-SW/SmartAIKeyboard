@@ -51,14 +51,94 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         }
     }
 
+    /** One stored form of a word: a row of the table, or a `k` line (fields as in [save]). */
+    class FormRow(val word: String, val form: String, val uses: Int, val lowerUses: Int, val sinceUndo: Int, val undoneAt: Long, val lastUsed: Long)
+
     /** What the corrector gets for a word: its written [form], and whether it is [putIn] or only offered. */
     data class Entry(val form: String, val putIn: Boolean)
 
     private val rows = ConcurrentHashMap<String, Row>()
 
+    /** The words whose row changed since the last [takeChanges] (gone ones too); [changedWhole]: all of them. */
+    private val changedWords = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile private var changedWhole = false
+
     val size: Int get() = rows.size
 
     fun row(word: String): Row? = rows[word.lowercase()]
+
+    /** Every row, by word, as it is now: a copy. */
+    fun snapshot(): Map<String, Row> = HashMap(rows)
+
+    // ------------------------------------------------------------ what the personal store keeps (#679)
+
+    /** What changed between two saves: the [words] whose row changed or went, or [whole]: everything (then no words are listed). */
+    class Changes(val words: Set<String>, val whole: Boolean = false) {
+        val isEmpty: Boolean get() = !whole && words.isEmpty()
+    }
+
+    /** Whether anything changed since the last [takeChanges]. */
+    val hasChanges: Boolean get() = changedWhole || changedWords.isNotEmpty()
+
+    /** What changed since the last call, which starts noting anew. */
+    @Synchronized fun takeChanges(): Changes {
+        val whole = changedWhole
+        changedWhole = false
+        val words = changedWords.toHashSet()
+        changedWords.clear()
+        return Changes(if (whole) emptySet() else words, whole)
+    }
+
+    /** [changes] were not written: they are noted again, for the next save. */
+    @Synchronized fun giveBack(changes: Changes) {
+        if (changes.whole) changedWhole = true else if (!changedWhole) changedWords += changes.words
+    }
+
+    /** The rows of [changes] as they are now: a word that is gone has null. */
+    fun rowsOf(changes: Changes): Map<String, Row?> = changes.words.associateWith { rows[it] }
+
+    /**
+     * Puts the rows the store holds in place of every row here, as read: nothing is noted changed.
+     * Only for an object just made; [MAX_ROWS] still holds.
+     */
+    fun load(stored: Map<String, Row>): LearnedCapitals {
+        rows.clear()
+        stored.entries.sortedByDescending { it.value.lastUsed }.take(MAX_ROWS).forEach { rows[it.key] = it.value }
+        return this
+    }
+
+    /**
+     * The rows of the words [gone] compares as the same word (any case, "ё" as "е": [ForgottenWord]) are
+     * dropped, the user deleted the word. Returns them (word to row), for [restore] when the deletion fails.
+     */
+    fun forgetWord(gone: ForgottenWord): Map<String, Row> {
+        val dropped = HashMap<String, Row>()
+        for ((word, row) in rows.entries.toList()) {
+            if (gone.isWord(word) || row.forms.keys.any(gone::isWord)) {
+                if (rows.remove(word, row)) dropped[word] = row
+            }
+        }
+        changedWords += dropped.keys
+        return dropped
+    }
+
+    /** Puts back a row [forgetWord] dropped, as it was. */
+    fun restore(word: String, row: Row) {
+        rows[word] = row
+        changedWords += word
+    }
+
+    /** One `k` line for each form of each word, in the text of a model ([PersonalModel.save]) of a backup: older apps skip it. */
+    fun save(out: Appendable) {
+        for ((word, row) in rows.entries.sortedBy { it.key }) {
+            for ((form, uses) in row.forms.entries.sortedBy { it.key }) {
+                out.append(LINE).append('\t').append(word).append('\t').append(form).append('\t').append(uses.toString())
+                    .append('\t').append(row.lowerUses.toString()).append('\t').append(row.capitalsSinceUndo.toString())
+                    .append('\t').append(row.undoneAt.toString()).append('\t').append(row.lastUsed.toString()).append('\n')
+            }
+        }
+    }
 
     /** The form of [word] (any case) and how it is used; null when the user never wrote it with a capital. */
     fun entryFor(word: String, ordinary: Boolean): Entry? = rows[word.lowercase()]?.let { Entry(it.form, it.putIn(ordinary)) }
@@ -78,6 +158,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
                 )
             }
         }
+        changedWords += word
         trim()
     }
 
@@ -85,24 +166,33 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * The user wrote [word] (lower case) without a capital, in the middle of a sentence. Only a word with a
      * row counts. True when a row changed.
      */
-    fun noteLower(word: String): Boolean = rows.computeIfPresent(word) { _, old -> old.copy(lowerUses = old.lowerUses + 1, lastUsed = clock()) } != null
+    fun noteLower(word: String): Boolean =
+        (rows.computeIfPresent(word) { _, old -> old.copy(lowerUses = old.lowerUses + 1, lastUsed = clock()) } != null).also { if (it) changedWords += word }
 
     /** The user undid the capital the keyboard put in [word] (lower case): not put in again before [USES_AFTER_UNDO] new capital uses. True when a row changed. */
-    fun noteUndone(word: String): Boolean = rows.computeIfPresent(word) { _, old -> old.copy(undoneAt = clock(), capitalsSinceUndo = 0) } != null
+    fun noteUndone(word: String): Boolean =
+        (rows.computeIfPresent(word) { _, old -> old.copy(undoneAt = clock(), capitalsSinceUndo = 0) } != null).also { if (it) changedWords += word }
 
-    fun forget(word: String) { rows.remove(word.lowercase()) }
+    fun forget(word: String) {
+        val key = word.lowercase()
+        if (rows.remove(key) != null) changedWords += key
+    }
 
-    fun clear() = rows.clear()
+    fun clear() {
+        rows.clear()
+        changedWords.clear()
+        changedWhole = true
+    }
 
     /** Drops the rows not used for [IDLE_MS] with fewer than [IDLE_KEEP_USES] capital uses. */
     fun dropIdle() {
         val before = clock() - IDLE_MS
-        rows.entries.removeIf { (_, r) -> r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES }
+        for ((word, r) in rows.entries.toList()) if (r.lastUsed < before && r.capitalUses < IDLE_KEEP_USES && rows.remove(word, r)) changedWords += word
     }
 
     private fun trim() {
         if (rows.size <= MAX_ROWS) return
-        rows.entries.sortedBy { it.value.lastUsed }.take(rows.size - MAX_ROWS).forEach { rows.remove(it.key) }
+        rows.entries.sortedBy { it.value.lastUsed }.take(rows.size - MAX_ROWS).forEach { if (rows.remove(it.key) != null) changedWords += it.key }
     }
 
     /**
@@ -163,5 +253,51 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
 
         /** Languages whose names the keyboard knows and whose nouns take no capital (not Hebrew, not German). */
         fun takesPart(lang: String): Boolean = lang == "ru" || lang == "en"
+
+        /** The tag of a capitals line in a model text. */
+        const val LINE = "k"
+
+        /**
+         * The rows [forms] make: one row per word, its forms together, the other counts the largest among them.
+         * A form row that cannot be a form of its word, or has a negative count, is dropped (a damaged file), and so is
+         * a word with no form left. At most [MAX_ROWS] words, the most recently used.
+         */
+        fun fromForms(forms: List<FormRow>): Map<String, Row> {
+            val byWord = forms.filter { it.word.isNotEmpty() && it.word == it.word.lowercase() && it.form.lowercase() == it.word && it.uses > 0 &&
+                it.lowerUses >= 0 && it.sinceUndo >= 0 && it.undoneAt >= 0 && it.lastUsed >= 0 }.groupBy { it.word }
+            val rows = byWord.mapValues { (_, list) ->
+                val usesByForm = list.groupBy { it.form }.mapValues { (_, same) -> same.sumOf { it.uses } }
+                Row(
+                    forms = usesByForm,
+                    capitalUses = usesByForm.values.sum(),
+                    lowerUses = list.maxOf { it.lowerUses },
+                    undoneAt = list.maxOf { it.undoneAt },
+                    capitalsSinceUndo = list.maxOf { it.sinceUndo },
+                    lastUsed = list.maxOf { it.lastUsed },
+                )
+            }
+            return rows.entries.sortedByDescending { it.value.lastUsed }.take(MAX_ROWS).associate { it.key to it.value }
+        }
+
+        /** The form rows of [row] ([word] lower case), one per form: what the table keeps. */
+        fun formRowsOf(word: String, row: Row): List<FormRow> =
+            row.forms.map { (form, uses) -> FormRow(word, form, uses, row.lowerUses, row.capitalsSinceUndo, row.undoneAt, row.lastUsed) }
+
+        /** The rows in the `k` lines of [text] (other lines are skipped); see [save]. */
+        fun parse(text: String): Map<String, Row> {
+            val forms = ArrayList<FormRow>()
+            for (line in text.lineSequence()) {
+                if (!line.startsWith("$LINE\t")) continue
+                val f = line.split('\t')
+                if (f.size != 8) continue
+                val uses = f[3].toIntOrNull() ?: continue
+                val lower = f[4].toIntOrNull() ?: continue
+                val since = f[5].toIntOrNull() ?: continue
+                val undoneAt = f[6].toLongOrNull() ?: continue
+                val lastUsed = f[7].toLongOrNull() ?: continue
+                forms += FormRow(f[1], f[2], uses, lower, since, undoneAt, lastUsed)
+            }
+            return fromForms(forms)
+        }
     }
 }

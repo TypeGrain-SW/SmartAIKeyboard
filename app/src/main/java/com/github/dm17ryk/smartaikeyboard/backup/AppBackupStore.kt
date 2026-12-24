@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.backup
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -19,8 +20,8 @@ import java.io.StringReader
  */
 class AppBackupStore(
     context: Context,
-    private val importAll: (Map<String, LearnedWords>, Map<String, PersonalModel>) -> Boolean =
-        { words, models -> PersonalData.of(context).importAll(words, models) },
+    private val importAll: (Map<String, LearnedWords>, Map<String, PersonalModel>, Map<String, LearnedCapitals>) -> Boolean =
+        { words, models, capitals -> PersonalData.of(context).importAll(words, models, capitals) },
 ) : BackupStore {
     private val app = context.applicationContext
 
@@ -70,7 +71,9 @@ class AppBackupStore(
         langs.forEach { require(BackupFile.isLanguageCode(it)) { "language code" } }
         val models = texts.learned.mapValues { (lang, text) -> PersonalModel.load(lang, BufferedReader(StringReader(text))) }
         val words = texts.words.mapValues { (_, text) -> LearnedWords.parse(text) }
-        if (!importAll(words, models)) throw IOException("the personal store did not take the words")
+        // The capitals ride in the model's text, as `k` lines (#679): the model's reader skips them.
+        val capitals = texts.learned.mapValues { (_, text) -> LearnedCapitals().load(LearnedCapitals.parse(text)) }
+        if (!importAll(words, models, capitals)) throw IOException("the personal store did not take the words")
     }
 
     /**

@@ -584,7 +584,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val capitals = capitals(entry.model.lang) ?: continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
             val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
-            if (changed) dictionaryOf(entry)?.let { touched += it }
+            if (!changed) continue
+            dictionaryOf(entry)?.let { touched += it }
+            // Counts and a flag only; the word goes through the mask as in learn_word (an address is masked, #662).
+            capitals.row(use.key)?.let { row ->
+                trace("learn_capital", withFlag(entry.word, listOf("word" to use.key, "capital" to use.capital, "uses" to row.capitalUses, "lower" to row.lowerUses)))
+            }
         }
         touched.forEach(Corrector::capitalsChanged)
     }

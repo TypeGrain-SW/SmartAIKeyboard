@@ -270,12 +270,12 @@ class BackupContentsTest {
         changePhone()
         val before = includedState() to excludedState()
         var refused = false
-        val refusing = AppBackupStore(ctx) { words, models ->
+        val refusing = AppBackupStore(ctx) { words, models, capitals ->
             if (!refused) {
                 refused = true
                 false
             } else {
-                PersonalData.of(ctx).importAll(words, models)
+                PersonalData.of(ctx).importAll(words, models, capitals)
             }
         }
         try {

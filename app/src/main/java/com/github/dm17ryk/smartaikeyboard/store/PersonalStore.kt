@@ -9,6 +9,8 @@ import android.database.sqlite.SQLiteFullException
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
+import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import java.io.Closeable
@@ -216,8 +218,12 @@ class PersonalStore(
     @Synchronized
     fun isMoved(lang: String, what: String): Boolean? = using(null) { StoreRows.isMoved(it, lang, what) }
 
-    /** The learned words and the personal model of one language, as [load] gives them. */
-    class Loaded(val words: LearnedWords, val model: PersonalModel)
+    /** The capitals the user keeps on words of [lang] (#679): empty when none are stored; null when the store cannot be used this run. */
+    @Synchronized
+    fun loadCapitals(lang: String): LearnedCapitals? = using(null) { StoreRows.readCapitals(it, lang) }
+
+    /** The learned words, the personal model and the capitals of one language, as [load] gives them. */
+    class Loaded(val words: LearnedWords, val model: PersonalModel, val capitals: LearnedCapitals = LearnedCapitals())
 
     /**
      * The learned words and the personal model of [lang], with every deletion still pending for it
@@ -231,7 +237,8 @@ class PersonalStore(
         if (textCopy?.expire() == false) Log.w(TAG, "the copy of the text files is past its days and could not be deleted")
         val words = loadWords(lang) ?: return null
         val model = loadModel(lang) ?: return null
-        var loaded = Loaded(words, model)
+        val capitals = loadCapitals(lang) ?: return null
+        var loaded = Loaded(words, model, capitals)
         for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d)) loaded = forgetLoaded(d, loaded)
         runPending(lang, loaded.words, loaded.model)
         return loaded
@@ -243,6 +250,7 @@ class PersonalStore(
             PendingDeletions.Action.WORD -> {
                 loaded.words.forget(d.word, clock())
                 loaded.model.forgetWord(d.word)
+                loaded.capitals.forgetWord(ForgottenWord(d.word))
             }
             PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
             PendingDeletions.Action.CLEAR_REMOVED -> loaded.words.clearRemoved()
@@ -263,11 +271,12 @@ class PersonalStore(
      * are kept for the next save.
      */
     @Synchronized
-    fun save(lang: String, words: LearnedWords, model: PersonalModel): Boolean {
+    fun save(lang: String, words: LearnedWords, model: PersonalModel, capitals: LearnedCapitals? = null): Boolean {
         if (!runPending(lang, words, model)) return false
         val wordChanges = words.takeChanges()
         val modelChanges = model.takeChanges()
-        if (wordChanges.isEmpty && modelChanges.isEmpty) {
+        val capitalChanges = capitals?.takeChanges()
+        if (wordChanges.isEmpty && modelChanges.isEmpty && capitalChanges?.isEmpty != false) {
             lastSavedRows = 0
             return true
         }
@@ -281,7 +290,8 @@ class PersonalStore(
                 val now = clock()
                 lastSavedRows = db.inTransaction {
                     StoreRows.writeWordChanges(db, lang, words, wordChanges, now) +
-                        StoreRows.writeModelChanges(db, lang, model, modelChanges, now)
+                        StoreRows.writeModelChanges(db, lang, model, modelChanges, now) +
+                        (if (capitals != null && capitalChanges != null) StoreRows.writeCapitalChanges(db, lang, capitals, capitalChanges, now) else 0)
                 }
                 true
             }
@@ -289,6 +299,7 @@ class PersonalStore(
             if (!saved) {
                 words.giveBack(wordChanges)
                 model.giveBack(modelChanges)
+                if (capitals != null && capitalChanges != null) capitals.giveBack(capitalChanges)
             }
         }
         return saved
@@ -321,6 +332,19 @@ class PersonalStore(
             true
         }
         if (!written) model.giveBack(changes)
+        return written
+    }
+
+    /** Stores [capitals] in place of the capitals of [lang], the pending deletions first as in [replaceWords]. */
+    @Synchronized
+    fun replaceCapitals(lang: String, capitals: LearnedCapitals): Boolean {
+        if (!runPending(lang, null, null)) return false
+        val changes = capitals.takeChanges() // all of them written now
+        val written = using(false) { db ->
+            db.inTransaction { StoreRows.writeCapitals(db, lang, capitals, clock()) }
+            true
+        }
+        if (!written) capitals.giveBack(changes)
         return written
     }
 
@@ -837,7 +861,11 @@ class PersonalStore(
      * - a copy of the text files that cannot be deleted goes at the next start ([TextCopy.deleteAll]).
      */
     @Synchronized
-    fun replaceAll(words: Map<String, LearnedWords>, models: Map<String, PersonalModel>): Boolean {
+    fun replaceAll(
+        words: Map<String, LearnedWords>,
+        models: Map<String, PersonalModel>,
+        capitals: Map<String, LearnedCapitals> = emptyMap(),
+    ): Boolean {
         val lines = pending?.all().orEmpty()
         var committed = false
         val clean = try {
@@ -847,8 +875,10 @@ class PersonalStore(
                     val stored = StoreRows.languages(db)
                     for (lang in stored - words.keys) StoreRows.WORD_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
                     for (lang in stored - models.keys) StoreRows.MODEL_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) }
+                    for (lang in stored - capitals.keys) db.delete("learned_capital", "lang = ?", arrayOf(lang))
                     words.forEach { (lang, w) -> StoreRows.writeWords(db, lang, w, now) }
                     models.forEach { (lang, m) -> StoreRows.writeModel(db, lang, m, now) }
+                    capitals.forEach { (lang, c) -> StoreRows.writeCapitals(db, lang, c, now) }
                     lines.filter { it.id.isNotEmpty() }.forEach { StoreRows.markMade(db, it.id) }
                 }
                 true
@@ -862,6 +892,7 @@ class PersonalStore(
         if (!clean && !checkpointOwed) owe("a step after an import failed")
         words.values.forEach { it.takeChanges() }
         models.values.forEach { it.takeChanges() }
+        capitals.values.forEach { it.takeChanges() }
         // A forget all left unfinished is made before any import ([PersonalData]): every line goes.
         if (pending?.clear() == false && lines.any { it.id.isEmpty() }) {
             Log.w(TAG, "pending deletions without an id stay after an import: the list could not be written")
