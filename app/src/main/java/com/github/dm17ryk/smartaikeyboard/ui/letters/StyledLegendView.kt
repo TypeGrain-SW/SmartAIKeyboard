@@ -36,6 +36,7 @@ class StyledLegendView(context: Context, internal val letterStyle: LetterStyle) 
     /** What [paths] were looked up for; the text object itself, so an unchanged label is not compared. */
     private var pathsFor: CharSequence? = null
     private var pathsSize = 0f
+    private var pathsScaleX = 1f
     private var paths: LetterPaths? = null
 
     /**
@@ -50,26 +51,34 @@ class StyledLegendView(context: Context, internal val letterStyle: LetterStyle) 
             invalidate()
         }
 
-    /** The letter as drawn: its paths when the style draws it, else null (drawn as text). */
+    /**
+     * The letter as drawn: its paths when the style draws it, else null (drawn as text). As narrow as the text's
+     * scale ([getTextScaleX]) makes it (#768), as the font's letters would be; a ring glyph keeps its shape.
+     */
     internal fun shownPaths(): LetterPaths? {
         if (plainText) return null
         val shown = text
         val size = textSize
-        if (shown !== pathsFor || size != pathsSize) {
+        val scaleX = shownScaleX()
+        if (shown !== pathsFor || size != pathsSize || scaleX != pathsScaleX) {
             pathsFor = shown
             pathsSize = size
-            paths = LetterPaths.of(context, shown?.toString().orEmpty(), letterStyle, size)
+            pathsScaleX = scaleX
+            paths = LetterPaths.of(context, shown?.toString().orEmpty(), letterStyle, size, scaleX)
         }
         return paths
     }
 
+    /** The text's scale across the letter is drawn at (#768): a ring glyph is laid out by its key, never narrower. */
+    private fun shownScaleX(): Float = if (letterStyle == LetterStyle.RINGS) 1f else textScaleX
+
     /**
-     * How [label] would be drawn at [textPx]: its paths, or null when it is drawn as text. The key's
-     * fitting measures these, not the font, as the styled letter keeps its own proportions whatever the
-     * legend font is (a wide W stays wide under a condensed font).
+     * How [label] would be drawn at [textPx], [scaleX] times as wide (#768): its paths, or null when it is drawn as
+     * text. The key's fitting measures these, not the font, as the styled letter keeps its own proportions whatever
+     * the legend font is (a wide W stays wide under a condensed font).
      */
-    fun pathsAt(label: String, textPx: Float): LetterPaths? =
-        if (plainText) null else LetterPaths.of(context, label, letterStyle, textPx)
+    fun pathsAt(label: String, textPx: Float, scaleX: Float = 1f): LetterPaths? =
+        if (plainText) null else LetterPaths.of(context, label, letterStyle, textPx, if (letterStyle == LetterStyle.RINGS) 1f else scaleX)
 
     /**
      * A rimmed key's round face (#598), its centre [RoundFace.centerDx], [RoundFace.centerDy] px from this

@@ -1,0 +1,229 @@
+package com.github.dm17ryk.smartaikeyboard.screenshots
+
+import android.app.Activity
+import android.graphics.Rect
+import android.graphics.RectF
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The Large keys layout (#387) is there for big letters (#768). Under a skin, more so with the mechanical style and
+ * glowing letters, its letters came out hardly larger than a normal key's (1.05 times), and its corner hints larger
+ * than its letters: each label was fitted to its skin's face where it was laid out, low under the hint, its whole glow
+ * inside the face, and the face's narrowing foot held the page's tails (q, y, р, ק) and with them every letter.
+ *
+ * For every skin and the look with none, flat and mechanical, with glowing letters, with hints and without, in English,
+ * Russian and Hebrew: the Large keys' letters are at least [MIN_GROWTH] times as tall as the normal keys' (the
+ * middle letter of each page), their hints at most [MAX_HINT] of their letters' height, and every letter stays on its
+ * skin's face. A skin whose face leaves less room ([SMALLER]) keeps at least its own measured growth, and every skin
+ * at least [FLOOR]: never smaller letters than the normal keys show. Where a face holds them under that, they are shown
+ * at the normal keys' size instead, and may reach over its edge as the normal keys' letters do.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LargeKeysSizeTest(
+    private val skinId: String,
+    private val mechanical: Boolean,
+    private val page: LegendPage,
+) {
+
+    @Test
+    fun largeLettersAreLargeAndTheirHintsSmaller() {
+        for (hints in listOf(false, true)) {
+            val normal = page(hints, large = false)
+            val large = page(hints, large = true)
+            val case = "$this${if (hints) " with hints" else ""}"
+            assertTrue("$case: no letters found", normal.letters.size >= MIN_LETTERS && large.letters.size >= MIN_LETTERS)
+            val growth = median(large.letters.map { it.height() }) / median(normal.letters.map { it.height() })
+            // Never smaller: by their size, as a letter's ink may round a pixel apart at one size.
+            val sized = median(large.sizes) / median(normal.sizes)
+            val floor = FLOOR_SMALLER[skinId] ?: FLOOR
+            assertTrue("$case: the large letters are drawn %.3f times the normal ones' size".format(sized), sized >= floor - SIZE_SLACK)
+            val least = SMALLER[skinId] ?: MIN_GROWTH
+            assertTrue("$case: the large letters are only %.2f times the normal ones, under %.2f".format(growth, least), growth >= least)
+            // A typewriter's round caps carry no corner hints.
+            if (hints && large.hints.isNotEmpty()) {
+                val hint = median(large.hints.map { it.height() }) / median(large.letters.map { it.height() })
+                assertTrue("$case: the hints are %.2f of the letters".format(hint), hint <= MAX_HINT)
+            }
+            // At the normal keys' size, the letters may reach over the face as theirs do.
+            val atNormal = median(large.sizes) <= normalPx(normal.density) * NORMAL_SLACK
+            if (!atNormal) assertTrue("$case: letters off their faces: ${large.offFace}", large.offFace.isEmpty())
+            // A wide letter is drawn narrower (#768), never past the least width; a normal key's never.
+            assertTrue("$case: normal letters drawn narrower: ${normal.narrowed}", normal.narrowed.isEmpty())
+            val tooNarrow = large.narrowed.filter { it.second < LEAST_SCALE_X - SCALE_SLACK }
+            assertTrue("$case: letters drawn narrower than %.2f: $tooNarrow".format(LEAST_SCALE_X), tooNarrow.isEmpty())
+        }
+    }
+
+    /** The normal keys' letters' size, px, the size the large ones keep at the least ([FLOOR]). */
+    private fun normalPx(density: Float): Float {
+        val base = KeyboardStyle(entrance = false)
+        val look = Skins.byId(skinId)?.let { base.withSkin(it) } ?: base
+        return NORMAL_LETTER_SP * look.legendPct / 100f * KeyboardSize.legendScale(look) * density
+    }
+
+    /**
+     * A page's letters and hints as drawn, in their keys' px, the letters' sizes (px, as scaled), the letters whose ink
+     * leaves their skin's face, the screen's density, and the letters drawn narrower than their width, with how much.
+     */
+    private class Page(
+        val letters: List<RectF>,
+        val hints: List<RectF>,
+        val sizes: List<Float>,
+        val offFace: List<String>,
+        val density: Float,
+        val narrowed: List<Pair<String, Float>>,
+    )
+
+    private fun page(hints: Boolean, large: Boolean): Page {
+        applyScreen(Device.PHONE, Look.DARK)
+        page.language?.let { RuntimeEnvironment.setQualifiers("+${if (it == "he") "iw" else it}") }
+        var result: Page? = null
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+            DynamicKeyboardView(activity) { }.apply {
+                val base = KeyboardStyle(entrance = false, showHints = hints, lighting = LightingStyle(reflections = false))
+                val skinned = Skins.byId(skinId)?.let { base.withSkin(it) } ?: base
+                val look = skinned.copy(mechanical = mechanical, glowLegends = true)
+                style = (if (large) look.withLargeKeys() else look).shown(systemNight = true)
+                langLabel = "x"
+                buildInto(keys, letterPage(KeyboardLoader.load(activity, page.xml)))
+                pauseLights()
+            }
+            idle()
+            result = measure(keys)
+        }
+        idle()
+        return result!!
+    }
+
+    private fun measure(keys: ViewGroup): Page {
+        val letters = mutableListOf<RectF>()
+        val hints = mutableListOf<RectF>()
+        val sizes = mutableListOf<Float>()
+        val offFace = mutableListOf<String>()
+        val narrowed = mutableListOf<Pair<String, Float>>()
+        val rows = (0 until keys.childCount).map { keys.getChildAt(it) }.dropLast(1)
+        for (cell in rows.flatMap { descendants(it).filterIsInstance<FrameLayout>().toList() }) {
+            val cap = cell.getChildAt(0)?.background as? KeycapDrawable ?: continue
+            val texts = (0 until cell.childCount).map { cell.getChildAt(it) }.filterIsInstance<TextView>()
+            val main = texts.firstOrNull { it.layoutParams.width == MATCH_PARENT } ?: continue
+            val shown = main.text.toString()
+            if (shown.length != 1 || !shown[0].isLetter()) continue
+            val ink = inkOf(main)
+            letters += ink
+            sizes += main.textSize * main.scaleY
+            if (main.textScaleX != 1f) narrowed += shown to main.textScaleX
+            texts.firstOrNull { it !== main && it.text.isNotBlank() }?.let { hints += inkOf(it) }
+            // A ring glyph is laid out by its face (#483); a rimmed key's round face is fitted as such.
+            if ((main as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) continue
+            val face = cap.restingSkinFace(cell.width, cell.height) ?: continue
+            val rect = RectF().also { cap.setBounds(0, 0, cell.width, cell.height); cap.restingFace(it, keepToCurve = false) }
+            val inner = RectF(ink).apply { inset(SLACK_PX, SLACK_PX) }
+            val corners = listOf(inner.left to inner.top, inner.right to inner.top, inner.left to inner.bottom, inner.right to inner.bottom)
+            if (corners.any { (x, y) -> !face.holds(x - rect.centerX(), y - rect.centerY(), 0f) }) offFace += "$shown $ink on $rect"
+        }
+        return Page(letters, hints, sizes, offFace, keys.resources.displayMetrics.density, narrowed)
+    }
+
+    /**
+     * Where [tv]'s letters are drawn in its key, px: centred lines, no font padding (as the keyboard lays them out),
+     * moved and scaled as the view is.
+     */
+    private fun inkOf(tv: TextView): RectF {
+        val shown = tv.text.toString()
+        val r = Rect().also { tv.paint.getTextBounds(shown, 0, shown.length, it) }
+        val m = tv.paint.fontMetrics
+        val innerH = tv.height - tv.paddingTop - tv.paddingBottom
+        val baseline = tv.paddingTop + innerH / 2f - (m.descent - m.ascent) / 2f - m.ascent
+        val middle = tv.paddingLeft + (tv.width - tv.paddingLeft - tv.paddingRight) / 2f
+        val paths = (tv as? StyledLegendView)?.shownPaths()?.bounds
+        val ink = paths?.let { RectF(middle + it.left, baseline + it.top, middle + it.right, baseline + it.bottom) }
+            ?: (middle - tv.paint.measureText(shown) / 2f).let { left -> RectF(left + r.left, baseline + r.top, left + r.right, baseline + r.bottom) }
+        return ink.also {
+            tv.matrix.mapRect(it)
+            it.offset(tv.left.toFloat(), tv.top.toFloat())
+        }
+    }
+
+    private fun median(values: List<Float>): Float = values.sorted()[values.size / 2]
+
+    override fun toString() = "$skinId ${if (mechanical) "mechanical" else "flat"} ${page.id}"
+
+    companion object {
+        /** How much taller the Large keys' letters are than the normal keys', at least. */
+        private const val MIN_GROWTH = 1.4f
+
+        /** How much taller the Large keys' letters are than the normal keys' on every skin, at least: never smaller. */
+        private const val FLOOR = 1.0f
+
+        /** The views' rounding of a size, as a share of it, for [FLOOR]. */
+        private const val SIZE_SLACK = 0.005f
+
+        /**
+         * The skins whose round faces hold their letters under the normal keys' size (#779), each with its least size
+         * as measured, as a share of the normal keys' (less 0.02).
+         */
+        private val FLOOR_SMALLER: Map<String, Float> = mapOf(
+        )
+
+        /** The normal keys' letters' size, sp, as the keyboard draws them (DynamicKeyboardView's LETTER_LEGEND_SP). */
+        private const val NORMAL_LETTER_SP = 20f
+
+        /** A letter this much larger than the normal keys' size is still drawn at it, the views' rounding aside. */
+        private const val NORMAL_SLACK = 1.01f
+
+        /**
+         * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
+         * (less 0.02) in any of the cases above. Honey's hexagons (#778) and the round faces of the typewriter, steam,
+         * sweet mix and ring glyph skins (#779) wait for their own issues.
+         */
+        private val SMALLER: Map<String, Float> = mapOf(
+        )
+
+        /** The narrowest a Large key's wide letter is drawn (DynamicKeyboardView's LARGE_MIN_SCALE_X), as a share of its width. */
+        private const val LEAST_SCALE_X = 0.8f
+
+        /** Float rounding, for [LEAST_SCALE_X]. */
+        private const val SCALE_SLACK = 0.001f
+
+        /** How tall a Large key's hint is, at most, as a share of its letter. */
+        private const val MAX_HINT = 0.7f
+
+        /** A pixel or so for the views' rounding: how far past its face a letter's box may be measured. */
+        private const val SLACK_PX = 2f
+
+        /** Any letter page has at least this many letters. */
+        private const val MIN_LETTERS = 20
+
+        private val SKINS = listOf("none") + Skins.ALL.map { it.id }
+        private val PAGES = listOf(LegendPage.EN, LegendPage.RU, LegendPage.HE)
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} mechanical={1} {2}")
+        fun cases(): List<Array<Any>> = SKINS.flatMap { s -> listOf(false, true).flatMap { m -> PAGES.map { arrayOf<Any>(s, m, it) } } }
+    }
+}

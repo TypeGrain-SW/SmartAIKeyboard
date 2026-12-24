@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.letters
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.LruCache
@@ -25,6 +26,12 @@ class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
         }
     }
 
+    /** The letter [scaleX] times as wide about its middle (#768), its strokes as wide as they were. */
+    private fun squeezed(scaleX: Float): LetterPaths {
+        val m = Matrix().apply { setScale(scaleX, 1f) }
+        return LetterPaths(Path(fill).apply { transform(m) }, lines?.let { Path(it).apply { transform(m) } }, lineWidth)
+    }
+
     companion object {
         /** Letters in a style at a size, built once each: a keyboard page shows each a few times. */
         private val cache = object : LruCache<String, LetterPaths>(CACHE_SIZE) {}
@@ -35,9 +42,16 @@ class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
         /**
          * [letter] in [style] for a font of [textPx] pixels, or null when [style] is the font itself or
          * the letter has no centre line (it is then drawn in the font). Main thread.
+         * [scaleX] draws it narrower, as a font's text scale does (#768): a large key's wide letter fits its face so.
+         * Its strokes keep their width.
          */
-        fun of(context: Context, letter: String, style: LetterStyle, textPx: Float): LetterPaths? {
+        fun of(context: Context, letter: String, style: LetterStyle, textPx: Float, scaleX: Float = 1f): LetterPaths? {
             if (style == LetterStyle.NORMAL || letter.isEmpty()) return null
+            if (scaleX != 1f) {
+                val key = "${style.name}|$letter|$textPx|$scaleX"
+                cache.get(key)?.let { return it }
+                return of(context, letter, style, textPx)?.squeezed(scaleX)?.also { cache.put(key, it) }
+            }
             val key = "${style.name}|$letter|$textPx"
             cache.get(key)?.let { return it }
             val shapeKey = "${style.name}|$letter"
