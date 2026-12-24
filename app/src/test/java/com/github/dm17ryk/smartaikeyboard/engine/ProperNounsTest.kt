@@ -17,6 +17,9 @@ private const val COMMON_RANK = 20000
 /** tools/make_proper_nouns.py WIKIDATA_MARKER: the brand names after it (#678). */
 private const val BRAND_MARKER = "#generated brand names"
 
+/** tools/make_proper_nouns.py PLACE_WORDS_START: the ordinary words of places after it (#731), which end the dictionary. */
+private const val PLACE_WORDS_MARKER = "#generated words of places"
+
 /**
  * Proper nouns typed in lower case get their capitals (#370): countries, cities, companies, people's
  * names, and in English weekdays, months, languages and nationalities. Words that are also ordinary
@@ -149,11 +152,15 @@ class ProperNounsTest {
         for (lang in listOf("en", "ru")) {
             val words = HashSet<String>()
             val block = HashSet<String>()
+            val placeWords = HashSet<String>()
             var inBlock = false
+            var inPlaceWords = false
             File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").forEachLine(Charsets.UTF_8) { line ->
                 when {
                     line.startsWith(BRAND_MARKER) -> inBlock = true
+                    line.startsWith(PLACE_WORDS_MARKER) -> inPlaceWords = true
                     line.startsWith("#") || line.isBlank() -> Unit
+                    inPlaceWords -> placeWords += line.substringBefore('\t')
                     inBlock -> block += line.substringBefore('\t')
                     else -> words += line.substringBefore('\t')
                 }
@@ -177,6 +184,12 @@ class ProperNounsTest {
             for (word in block) {
                 assertFalse("$lang: $word of the brand block is a word of the list", word in words)
                 assertTrue("$lang: $word of the brand block is listed", word in entries)
+            }
+            // The words of places (#731) are ordinary words: in lower case, new, and on no list.
+            for (word in placeWords) {
+                assertEquals("$lang: $word", word.lowercase(), word)
+                assertFalse("$lang: $word of the places' words is a word of the dictionary", word in words || word in block)
+                assertFalse("$lang: $word of the places' words is listed", word in entries)
             }
         }
     }
@@ -378,10 +391,14 @@ class ProperNounsTest {
         }
     }
 
-    /** The written forms a names file lists: every line but comments and the "@name-after" cue lines (#643). */
+    /**
+     * The written forms a names file lists: every line but comments, the "@name-after" cue lines (#643)
+     * and the names kept only for a capital typed by hand (" ^", #743), which are no entries.
+     */
     private fun listedForms(file: File): List<String> =
         file.readLines(Charsets.UTF_8).map { it.substringBefore('#').trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("@") }.map { it.split(Regex("\\s+"))[0] }
+            .filter { it.isNotEmpty() && !it.startsWith("@") }.map { it.split(Regex("\\s+")) }
+            .filter { it.getOrNull(1) != "^" }.map { it[0] }
 
     /** tools/make_proper_nouns.py english_number_forms: "dungeons" -> "dungeon", "dodger" -> "dodgers". */
     private fun englishNumberForms(key: String): Set<String> {
@@ -416,8 +433,7 @@ class ProperNounsTest {
         // Every form of these adjectives in the list is offered only (tools/make_proper_nouns.py, ADJECTIVE_STEMS).
         val stems = Regex("^(южн|северн|западн|восточн|центральн|средн|верхн|нижн|ближн|дальн|нов|стар|велик|больш|мал|красн|бел|чёрн|черн|зелён|зелен|син|золот|свят)(ый|ий|ой|ая|яя|ую|юю|ое|ее|ого|его|ому|ему|ом|ем|ым|им|ых|их|ыми|ими)$")
         val list = TestData.properNouns("ru")
-        val forms = File(TestData.moduleDir, "src/main/assets/names/ru.txt").readLines(Charsets.UTF_8)
-            .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(' ')[0] }
+        val forms = listedForms(File(TestData.moduleDir, "src/main/assets/names/ru.txt"))
         for (form in forms.filter { stems.matches(it.lowercase()) }) {
             assertTrue("$form is put in by itself", list.lookup(form)!!.ambiguous)
         }

@@ -1,1816 +1,1800 @@
 # FROZEN split (#550) of en, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.
-# seed 20261218; typos: dictionary ranks 20000..40000, rare words: counted words ranked past 40000;
+# seed 731; typos: dictionary ranks 20000..40000, rare words: counted words ranked past 40000;
 # no word of a case is in the held-out sentences, heldout_en.txt, the regression set or the
 # words the dictionary-sampled evals draw (DictionaryEvalInputs);
 # no typo and no rare word is known to the corrector whose dictionary lacks the rare words.
-typo	TRANSPOSE	cofner	confer
-typo	INSERT	mnaybes	maybes
-typo	NEIGHBOUR	administratofs	administrators
-typo	OMIT	smolderig	smoldering
-typo	TRANSPOSE	munchign	munching
-typo	NEIGHBOUR	tutoded	tutored
-typo	NEIGHBOUR	kpe	ope
-typo	NEIGHBOUR	hunbling	humbling
-typo	DOUBLE	hiyyah	hiyah
-typo	INSERT	ejacuilate	ejaculate
-typo	NEIGHBOUR	wearon	wearin
-typo	EXTRA_SPACE	pharm+acies	pharmacies
-typo	INSERT	diuddy	diddy
-typo	EXTRA_SPACE	d+iction	diction
-typo	TRANSPOSE	diulted	diluted
-typo	NEIGHBOUR	huped	hyped
-typo	INSERT	doih	doh
-typo	NEIGHBOUR	subsidee	subsided
-typo	NEIGHBOUR	tqpeworm	tapeworm
-typo	TRANSPOSE	ocntinuance	continuance
-typo	DOUBLE	aallocated	allocated
-typo	INSERT	tyheology	theology
-typo	EXTRA_SPACE	submerg+e	submerge
-typo	NEIGHBOUR	compensatimg	compensating
-typo	INSERT	myuka	myka
-typo	TRANSPOSE	projectionsit	projectionist
-typo	DOUBLE	guangdoong	guangdong
-typo	OMIT	norri	norrie
-typo	NEIGHBOUR	csthartic	cathartic
-typo	DOUBLE	hheadgear	headgear
-typo	OMIT	persited	persisted
-typo	INSERT	sijsko	sisko
-typo	NEIGHBOUR	prophewied	prophesied
-typo	NEIGHBOUR	pertunent	pertinent
-typo	TRANSPOSE	heartde	hearted
-typo	NEIGHBOUR	akberta	alberta
-typo	INSERT	bucklked	buckled
-typo	EXTRA_SPACE	co+ntagion	contagion
-typo	EXTRA_SPACE	awok+en	awoken
-typo	NEIGHBOUR	gratifocation	gratification
-typo	NEIGHBOUR	gacks	hacks
-typo	OMIT	blackbur	blackburn
-typo	MISSING_SPACE	snowfallplaywright	snowfall playwright
-typo	OMIT	ctatonic	catatonic
-typo	NEIGHBOUR	windbwg	windbag
-typo	OMIT	brbra	barbra
-typo	NEIGHBOUR	oago	lago
-typo	INSERT	estreogen	estrogen
-typo	INSERT	lopszided	lopsided
-typo	TRANSPOSE	postmakr	postmark
-typo	NEIGHBOUR	conquisradors	conquistadors
-typo	NEIGHBOUR	uasu	yasu
-typo	NEIGHBOUR	xafar	zafar
-typo	INSERT	kirtan	kiran
-typo	NEIGHBOUR	affirmatikn	affirmation
-typo	DOUBLE	acaademics	academics
-typo	NEIGHBOUR	buytering	buttering
-typo	NEIGHBOUR	buklion	bullion
-typo	OMIT	fatalitie	fatalities
-typo	NEIGHBOUR	bowdwn	bowden
-typo	INSERT	augustfe	auguste
-typo	NEIGHBOUR	alcovw	alcove
-typo	NEIGHBOUR	yiramisu	tiramisu
-typo	NEIGHBOUR	dygout	dugout
-typo	NEIGHBOUR	altnan	altman
-typo	OMIT	hps	hops
-typo	INSERT	siphonb	siphon
-typo	DOUBLE	gaant	gant
-typo	NEIGHBOUR	dudo	dido
-typo	NEIGHBOUR	sacrilehious	sacrilegious
-typo	EXTRA_SPACE	disappe+arances	disappearances
-typo	INSERT	jinnaqh	jinnah
-typo	INSERT	gambnit	gambit
-typo	NEIGHBOUR	whie	whir
-typo	OMIT	cligula	caligula
-typo	NEIGHBOUR	predentable	presentable
-typo	NEIGHBOUR	immortwls	immortals
-typo	TRANSPOSE	intubaet	intubate
-typo	NEIGHBOUR	krakem	kraken
-typo	TRANSPOSE	innemrost	innermost
-typo	MISSING_SPACE	foxtrotune	foxtrot une
-typo	NEIGHBOUR	procpaims	proclaims
-typo	INSERT	crtoatian	croatian
-typo	NEIGHBOUR	exquisitepy	exquisitely
-typo	OMIT	ameru	wameru
-typo	OMIT	ucaracha	cucaracha
-typo	NEIGHBOUR	subsidd	subside
-typo	TRANSPOSE	cassettse	cassettes
-typo	MISSING_SPACE	rossinihurricanes	rossini hurricanes
-typo	NEIGHBOUR	telenovels	telenovela
-typo	NEIGHBOUR	hekfer	heifer
-typo	NEIGHBOUR	sniffrr	sniffer
-typo	OMIT	idekicks	sidekicks
-typo	NEIGHBOUR	diminishung	diminishing
-typo	NEIGHBOUR	teade	reade
-typo	DOUBLE	orrly	orly
-typo	NEIGHBOUR	rrnu	renu
-typo	OMIT	confdante	confidante
-typo	INSERT	mnorley	morley
-typo	NEIGHBOUR	inauspucious	inauspicious
-typo	INSERT	kreypton	krypton
-typo	NEIGHBOUR	pwroxide	peroxide
-typo	OMIT	shsta	shasta
-typo	TRANSPOSE	subcsriber	subscriber
-typo	NEIGHBOUR	euvall	duvall
-typo	NEIGHBOUR	auyopilot	autopilot
-typo	INSERT	loooser	looser
-typo	EXTRA_SPACE	li+s	lis
-typo	MISSING_SPACE	hoistedreluctantly	hoisted reluctantly
-typo	NEIGHBOUR	coqsts	coasts
-typo	NEIGHBOUR	mvmillan	mcmillan
-typo	NEIGHBOUR	grievew	grieves
-typo	NEIGHBOUR	hungriwr	hungrier
-typo	INSERT	tsunjg	tsung
-typo	INSERT	aiurlift	airlift
-typo	MISSING_SPACE	interceptingglock	intercepting glock
-typo	INSERT	karaiu	karai
-typo	NEIGHBOUR	jacingo	jacinto
-typo	TRANSPOSE	mditry	dmitry
-typo	TRANSPOSE	tortilal	tortilla
-typo	NEIGHBOUR	attacgments	attachments
-typo	OMIT	pusuits	pursuits
-typo	TRANSPOSE	imffed	miffed
-typo	OMIT	fasetto	falsetto
-typo	NEIGHBOUR	wutsec	witsec
-typo	MISSING_SPACE	armingdowney	arming downey
-typo	TRANSPOSE	simoen	simeon
-typo	TRANSPOSE	goanan	goanna
-typo	MISSING_SPACE	pixelreza	pixel reza
-typo	NEIGHBOUR	programner	programmer
-typo	INSERT	legvate	legate
-typo	NEIGHBOUR	tutorisl	tutorial
-typo	MISSING_SPACE	agrippagranddaddy	agrippa granddaddy
-typo	NEIGHBOUR	vif	vir
-typo	MISSING_SPACE	trailedtransformer	trailed transformer
-typo	NEIGHBOUR	soaes	soars
-typo	DOUBLE	eemi	emi
-typo	TRANSPOSE	mencaing	menacing
-typo	MISSING_SPACE	gottliebfueled	gottlieb fueled
-typo	INSERT	inbthe	inthe
-typo	OMIT	eaed	eased
-typo	NEIGHBOUR	ginsberf	ginsberg
-typo	DOUBLE	inntrusive	intrusive
-typo	MISSING_SPACE	subtextcentres	subtext centres
-typo	NEIGHBOUR	trevillw	treville
-typo	NEIGHBOUR	harbester	harvester
-typo	NEIGHBOUR	guddh	guddu
-typo	NEIGHBOUR	bganu	bhanu
-typo	NEIGHBOUR	jislaid	mislaid
-typo	TRANSPOSE	mlelo	mello
-typo	NEIGHBOUR	falxons	falcons
-typo	NEIGHBOUR	toughneas	toughness
-typo	TRANSPOSE	periphearl	peripheral
-typo	MISSING_SPACE	blindfoldsclement	blindfolds clement
-typo	NEIGHBOUR	indirq	indira
-typo	TRANSPOSE	unsonud	unsound
-typo	OMIT	grenel	grendel
-typo	NEIGHBOUR	teerors	terrors
-typo	NEIGHBOUR	sigjifies	signifies
-typo	INSERT	keregan	keegan
-typo	MISSING_SPACE	deteriorationcamila	deterioration camila
-typo	OMIT	genties	gentiles
-typo	EXTRA_SPACE	montro+se	montrose
-typo	INSERT	intasngible	intangible
-typo	NEIGHBOUR	crsfted	crafted
-typo	INSERT	mnaigret	maigret
-typo	OMIT	multivere	multiverse
-typo	NEIGHBOUR	rwstitution	restitution
-typo	NEIGHBOUR	facine	racine
-typo	TRANSPOSE	relfective	reflective
-typo	DOUBLE	ennclosure	enclosure
-typo	NEIGHBOUR	byzajtium	byzantium
-typo	NEIGHBOUR	idolde	isolde
-typo	NEIGHBOUR	wgarton	wharton
-typo	NEIGHBOUR	hower	bower
-typo	MISSING_SPACE	grigorykiran	grigory kiran
-typo	NEIGHBOUR	tornqdoes	tornadoes
-typo	NEIGHBOUR	grqppling	grappling
-typo	NEIGHBOUR	sideburna	sideburns
-typo	NEIGHBOUR	homeownwr	homeowner
-typo	DOUBLE	mulddoon	muldoon
-typo	EXTRA_SPACE	ind+iscriminately	indiscriminately
-typo	NEIGHBOUR	jstty	jetty
-typo	EXTRA_SPACE	bitte+rly	bitterly
-typo	NEIGHBOUR	ags	aga
-typo	NEIGHBOUR	psychedekic	psychedelic
-typo	NEIGHBOUR	agutate	agitate
-typo	NEIGHBOUR	ninprofit	nonprofit
-typo	OMIT	phlanx	phalanx
-typo	INSERT	resemblingy	resembling
-typo	EXTRA_SPACE	m+onoxide	monoxide
-typo	NEIGHBOUR	ilpuminate	illuminate
-typo	INSERT	tutui	tutu
-typo	DOUBLE	buurly	burly
-typo	EXTRA_SPACE	occurrenc+es	occurrences
-typo	MISSING_SPACE	capricetrespasses	caprice trespasses
-typo	NEIGHBOUR	kany	kant
-typo	OMIT	bellierent	belligerent
-typo	NEIGHBOUR	sprons	aprons
-typo	DOUBLE	nztt	nzt
-typo	OMIT	hahha	hahaha
-typo	DOUBLE	joselitoo	joselito
-typo	MISSING_SPACE	fortescueugliness	fortescue ugliness
-typo	MISSING_SPACE	sturgisrikers	sturgis rikers
-typo	MISSING_SPACE	registeringvietcong	registering vietcong
-typo	EXTRA_SPACE	migr+atory	migratory
-typo	OMIT	publishe	publishes
-typo	OMIT	collctively	collectively
-typo	NEIGHBOUR	oembleton	pembleton
-typo	TRANSPOSE	slalie	sallie
-typo	NEIGHBOUR	cpmpares	compares
-typo	NEIGHBOUR	disciplimes	disciplines
-typo	MISSING_SPACE	litteringdigestion	littering digestion
-typo	NEIGHBOUR	assomilation	assimilation
-typo	OMIT	recupeate	recuperate
-typo	NEIGHBOUR	despides	despises
-typo	OMIT	mafield	mayfield
-typo	NEIGHBOUR	swuirming	squirming
-typo	NEIGHBOUR	chiejo	chieko
-typo	TRANSPOSE	weasesl	weasels
-typo	NEIGHBOUR	deliverwnce	deliverance
-typo	EXTRA_SPACE	malwa+re	malware
-typo	INSERT	smkoother	smoother
-typo	EXTRA_SPACE	mut+hu	muthu
-typo	DOUBLE	bbundled	bundled
-typo	TRANSPOSE	graysosn	graysons
-typo	NEIGHBOUR	dulxinea	dulcinea
-typo	OMIT	biryan	biryani
-typo	OMIT	caigslist	craigslist
-typo	NEIGHBOUR	enr	dnr
-typo	INSERT	temjpus	tempus
-typo	NEIGHBOUR	projecyiles	projectiles
-typo	NEIGHBOUR	uncyt	uncut
-typo	NEIGHBOUR	stibson	stinson
-typo	MISSING_SPACE	permirishman	perm irishman
-typo	INSERT	frylkock	frylock
-typo	TRANSPOSE	ahnky	hanky
-typo	OMIT	nurosurgery	neurosurgery
-typo	NEIGHBOUR	conkuring	conjuring
-typo	NEIGHBOUR	ziyzag	zigzag
-typo	NEIGHBOUR	interrogationa	interrogations
-typo	NEIGHBOUR	ritger	rutger
-typo	NEIGHBOUR	girliws	girlies
-typo	NEIGHBOUR	tesgue	teague
-typo	MISSING_SPACE	whirlingmont	whirling mont
-typo	NEIGHBOUR	dpmes	domes
-typo	NEIGHBOUR	swimdling	swindling
-typo	TRANSPOSE	meeda	medea
-typo	INSERT	kedri	keri
-typo	NEIGHBOUR	listrnin	listenin
-typo	OMIT	diputed	disputed
-typo	NEIGHBOUR	lreying	preying
-typo	INSERT	sweatpanmts	sweatpants
-typo	NEIGHBOUR	sabitaging	sabotaging
-typo	MISSING_SPACE	dugganwastes	duggan wastes
-typo	MISSING_SPACE	aikencoca	aiken coca
-typo	OMIT	poportional	proportional
-typo	DOUBLE	cconsortium	consortium
-typo	NEIGHBOUR	insipix	insipid
-typo	NEIGHBOUR	eaine	raine
-typo	NEIGHBOUR	branf	brant
-typo	NEIGHBOUR	coolusion	collusion
-typo	TRANSPOSE	rotsov	rostov
-typo	DOUBLE	ddor	dor
-typo	EXTRA_SPACE	sharpshoote+r	sharpshooter
-typo	NEIGHBOUR	fostees	fosters
-typo	TRANSPOSE	hanvoer	hanover
-typo	NEIGHBOUR	dirrcts	directs
-typo	NEIGHBOUR	bangpadesh	bangladesh
-typo	NEIGHBOUR	wlectrocute	electrocute
-typo	DOUBLE	coohn	cohn
-typo	OMIT	eveling	leveling
-typo	NEIGHBOUR	poyo	pogo
-typo	NEIGHBOUR	cyechen	chechen
-typo	NEIGHBOUR	wslling	welling
-typo	INSERT	dewiutt	dewitt
-typo	NEIGHBOUR	sjit	ajit
-typo	NEIGHBOUR	unns	inns
-typo	EXTRA_SPACE	solicitati+on	solicitation
-typo	NEIGHBOUR	swsnk	swank
-typo	NEIGHBOUR	belchrr	belcher
-typo	NEIGHBOUR	equilinrium	equilibrium
-typo	INSERT	sapos	saps
-typo	DOUBLE	deafeninng	deafening
-typo	NEIGHBOUR	sfrumming	strumming
-typo	TRANSPOSE	matises	matisse
-typo	OMIT	stoneheng	stonehenge
-typo	NEIGHBOUR	assrrt	assert
-typo	OMIT	hardcastl	hardcastle
-typo	MISSING_SPACE	disintegratedfaber	disintegrated faber
-typo	INSERT	mojitoi	mojito
-typo	DOUBLE	gayee	gaye
-typo	EXTRA_SPACE	potoma+c	potomac
-typo	NEIGHBOUR	excrlsior	excelsior
-typo	OMIT	roocop	robocop
-typo	NEIGHBOUR	awnijg	awning
-typo	INSERT	bvargained	bargained
-typo	INSERT	ghamer	gamer
-typo	NEIGHBOUR	nolotov	molotov
-typo	INSERT	amaqdor	amador
-typo	TRANSPOSE	dishnoored	dishonored
-typo	INSERT	sunjroof	sunroof
-typo	INSERT	quyinoa	quinoa
-typo	INSERT	venas	vena
-typo	NEIGHBOUR	remandes	remanded
-typo	MISSING_SPACE	gulpingdinky	gulping dinky
-typo	NEIGHBOUR	liaba	liana
-typo	NEIGHBOUR	coetisone	cortisone
-typo	INSERT	aridf	arid
-typo	NEIGHBOUR	goughed	coughed
-typo	NEIGHBOUR	spooes	spokes
-typo	NEIGHBOUR	voldest	coldest
-typo	OMIT	supplemntal	supplemental
-typo	OMIT	drawbride	drawbridge
-typo	OMIT	eutsch	deutsch
-typo	OMIT	handhed	handheld
-typo	NEIGHBOUR	oater	pater
-typo	NEIGHBOUR	underestimatinh	underestimating
-typo	NEIGHBOUR	rkwboat	rowboat
-typo	INSERT	badea	bada
-typo	MISSING_SPACE	hatununofficially	hatun unofficially
-typo	DOUBLE	zacharriah	zachariah
-typo	TRANSPOSE	renewalbe	renewable
-typo	DOUBLE	esteela	estela
-typo	NEIGHBOUR	walutes	salutes
-typo	NEIGHBOUR	galsn	galan
-typo	NEIGHBOUR	pawty	pasty
-typo	NEIGHBOUR	inyestine	intestine
-typo	NEIGHBOUR	blasohemous	blasphemous
-typo	INSERT	thaweds	thawed
-typo	INSERT	mollkoy	molloy
-typo	EXTRA_SPACE	fle+es	flees
-typo	TRANSPOSE	manfiestations	manifestations
-typo	NEIGHBOUR	kadit	kadir
-typo	TRANSPOSE	dgogies	doggies
-typo	MISSING_SPACE	demureprosthetic	demure prosthetic
-typo	EXTRA_SPACE	a+pprehensive	apprehensive
-typo	INSERT	inhedrits	inherits
-typo	OMIT	ortified	mortified
-typo	NEIGHBOUR	knucklehesds	knuckleheads
-typo	EXTRA_SPACE	tes+ticle	testicle
-typo	OMIT	betse	betsey
-typo	NEIGHBOUR	susannab	susannah
-typo	TRANSPOSE	cihnook	chinook
-typo	NEIGHBOUR	tweger	teeger
-typo	EXTRA_SPACE	h+ury	hury
-typo	INSERT	ewlif	elif
-typo	MISSING_SPACE	misdirectiontangle	misdirection tangle
-typo	NEIGHBOUR	finepy	finely
-typo	NEIGHBOUR	reyulated	regulated
-typo	NEIGHBOUR	ciyed	cited
-typo	INSERT	miocrobe	microbe
-typo	NEIGHBOUR	johsnsen	johansen
-typo	NEIGHBOUR	zubterfuge	subterfuge
-typo	INSERT	stainlkess	stainless
-typo	EXTRA_SPACE	warri+ck	warrick
-typo	DOUBLE	amphetaminee	amphetamine
-typo	NEIGHBOUR	hormomal	hormonal
-typo	NEIGHBOUR	baravbas	barabbas
-typo	DOUBLE	macadaamia	macadamia
-typo	NEIGHBOUR	goxsey	godsey
-typo	NEIGHBOUR	clarificatikn	clarification
-typo	TRANSPOSE	obse	bose
-typo	NEIGHBOUR	nhmm	mhmm
-typo	NEIGHBOUR	cusding	cussing
-typo	INSERT	nakas	naka
-typo	TRANSPOSE	shearton	sheraton
-typo	NEIGHBOUR	oedilus	oedipus
-typo	OMIT	prompte	prompted
-typo	NEIGHBOUR	kixnappings	kidnappings
-typo	OMIT	incrsion	incursion
-typo	INSERT	peddlingh	peddling
-typo	NEIGHBOUR	umberti	umberto
-typo	INSERT	francva	franca
-typo	NEIGHBOUR	zweatpants	sweatpants
-typo	TRANSPOSE	msaonry	masonry
-typo	INSERT	looserly	loosely
-typo	NEIGHBOUR	ebac	evac
-typo	NEIGHBOUR	twlugu	telugu
-typo	NEIGHBOUR	muorfield	muirfield
-typo	NEIGHBOUR	wumps	wimps
-typo	NEIGHBOUR	instillwd	instilled
-typo	NEIGHBOUR	shaklows	shallows
-typo	TRANSPOSE	inocmpatible	incompatible
-typo	NEIGHBOUR	messief	messier
-typo	NEIGHBOUR	mimna	minna
-typo	INSERT	rtefrigeration	refrigeration
-typo	TRANSPOSE	ganhdiji	gandhiji
-typo	OMIT	swping	swiping
-typo	NEIGHBOUR	stoola	stools
-typo	NEIGHBOUR	sulj	sulk
-typo	INSERT	adamsdon	adamson
-typo	INSERT	cxrassus	crassus
-typo	NEIGHBOUR	hsms	hams
-typo	TRANSPOSE	harrwoing	harrowing
-typo	NEIGHBOUR	bakera	bakers
-typo	INSERT	plpume	plume
-typo	EXTRA_SPACE	geral+do	geraldo
-typo	EXTRA_SPACE	r+acks	racks
-typo	MISSING_SPACE	petticoatviolins	petticoat violins
-typo	NEIGHBOUR	trsnsfusions	transfusions
-typo	INSERT	instanmces	instances
-typo	NEIGHBOUR	ootions	potions
-typo	DOUBLE	beresfoord	beresford
-typo	INSERT	ethnjicity	ethnicity
-typo	INSERT	pinginmg	pinging
-typo	OMIT	sph	soph
-typo	DOUBLE	kolkataa	kolkata
-typo	INSERT	canberras	canberra
-typo	NEIGHBOUR	babcroft	bancroft
-typo	OMIT	esuvius	vesuvius
-typo	INSERT	ascertaiuned	ascertained
-typo	OMIT	minam	minami
-typo	NEIGHBOUR	vudal	vidal
-typo	NEIGHBOUR	roppled	toppled
-typo	NEIGHBOUR	matara	katara
-typo	DOUBLE	allurinng	alluring
-typo	NEIGHBOUR	acec	avec
-typo	NEIGHBOUR	ponyviple	ponyville
-typo	OMIT	valrius	valerius
-typo	OMIT	appeton	appleton
-typo	OMIT	proza	prozac
-typo	EXTRA_SPACE	fibr+e	fibre
-typo	NEIGHBOUR	payim	payin
-typo	NEIGHBOUR	collifing	colliding
-typo	NEIGHBOUR	grigcs	griggs
-typo	OMIT	valiated	validated
-typo	MISSING_SPACE	pestodoofus	pesto doofus
-typo	NEIGHBOUR	houlihaj	houlihan
-typo	DOUBLE	ttobe	tobe
-typo	OMIT	contestd	contested
-typo	OMIT	conveyo	conveyor
-typo	NEIGHBOUR	loopt	loopy
-typo	NEIGHBOUR	swkndlers	swindlers
-typo	NEIGHBOUR	muzuno	mizuno
-typo	DOUBLE	connsumes	consumes
-typo	NEIGHBOUR	smjrfs	smurfs
-typo	NEIGHBOUR	lyres	lures
-typo	NEIGHBOUR	wposter	wooster
-typo	DOUBLE	cateredd	catered
-typo	NEIGHBOUR	laprika	paprika
-typo	INSERT	localpized	localized
-typo	OMIT	ucchini	zucchini
-typo	NEIGHBOUR	morelpo	morello
-typo	DOUBLE	wallowiing	wallowing
-typo	MISSING_SPACE	raiderghouls	raider ghouls
-typo	NEIGHBOUR	rouzed	roused
-typo	NEIGHBOUR	scapy	scaly
-typo	INSERT	disinfdectant	disinfectant
-typo	NEIGHBOUR	motoeist	motorist
-typo	MISSING_SPACE	rousexbox	rouse xbox
-typo	NEIGHBOUR	hekoise	heloise
-typo	TRANSPOSE	ahider	haider
-typo	INSERT	negastivity	negativity
-typo	NEIGHBOUR	prrsentable	presentable
-typo	NEIGHBOUR	tpc	tlc
-typo	INSERT	kungfuy	kungfu
-typo	TRANSPOSE	paies	paise
-typo	TRANSPOSE	afctual	factual
-typo	NEIGHBOUR	heib	hein
-typo	NEIGHBOUR	muktiverse	multiverse
-typo	MISSING_SPACE	insidiousjeweler	insidious jeweler
-typo	INSERT	warets	warts
-typo	TRANSPOSE	neryd	nerdy
-typo	EXTRA_SPACE	vagabon+d	vagabond
-typo	NEIGHBOUR	subjectuve	subjective
-typo	NEIGHBOUR	zld	zod
-typo	NEIGHBOUR	buklard	bullard
-typo	NEIGHBOUR	inafraid	unafraid
-typo	TRANSPOSE	sasp	saps
-typo	INSERT	issas	issa
-typo	INSERT	iunkling	inkling
-typo	TRANSPOSE	foreasw	foresaw
-typo	NEIGHBOUR	suntsn	suntan
+typo	DOUBLE	selltzer	seltzer
+typo	EXTRA_SPACE	s+choolhouse	schoolhouse
+typo	MISSING_SPACE	orsinidorms	orsini dorms
+typo	NEIGHBOUR	thithee	thither
+typo	TRANSPOSE	longtmie	longtime
+typo	TRANSPOSE	campeblls	campbells
+typo	EXTRA_SPACE	coinci+des	coincides
+typo	TRANSPOSE	somres	somers
+typo	NEIGHBOUR	reimvursed	reimbursed
+typo	MISSING_SPACE	morphinuntimely	morphin untimely
+typo	NEIGHBOUR	hsdji	hadji
+typo	INSERT	simulaqtions	simulations
+typo	NEIGHBOUR	clippibg	clipping
+typo	EXTRA_SPACE	o+ta	ota
+typo	NEIGHBOUR	jouveau	nouveau
+typo	INSERT	humphjries	humphries
+typo	NEIGHBOUR	savsr	saver
+typo	NEIGHBOUR	sceeened	screened
+typo	NEIGHBOUR	aldrun	aldrin
+typo	OMIT	lisings	listings
+typo	NEIGHBOUR	tuirties	thirties
+typo	TRANSPOSE	pickernig	pickering
+typo	NEIGHBOUR	canpbells	campbells
+typo	NEIGHBOUR	kidnsps	kidnaps
+typo	OMIT	glm	glum
+typo	NEIGHBOUR	tampob	tampon
+typo	OMIT	seekrs	seekers
+typo	INSERT	midsomere	midsomer
+typo	TRANSPOSE	escalatde	escalated
+typo	NEIGHBOUR	hlossy	glossy
+typo	NEIGHBOUR	rogwlio	rogelio
+typo	NEIGHBOUR	goc	gov
+typo	NEIGHBOUR	incubaror	incubator
+typo	NEIGHBOUR	kaykee	kaylee
+typo	NEIGHBOUR	abignon	avignon
+typo	TRANSPOSE	imptaiently	impatiently
+typo	TRANSPOSE	ahjushsi	ahjusshi
+typo	OMIT	entitleent	entitlement
+typo	TRANSPOSE	frausd	frauds
+typo	INSERT	hopy	hoy
+typo	DOUBLE	turnipps	turnips
+typo	DOUBLE	grinngos	gringos
+typo	NEIGHBOUR	thpm	thom
+typo	TRANSPOSE	arunchy	raunchy
+typo	NEIGHBOUR	dishonoue	dishonour
+typo	MISSING_SPACE	neighborlynicaragua	neighborly nicaragua
+typo	NEIGHBOUR	auperstars	superstars
+typo	OMIT	appetizig	appetizing
+typo	OMIT	workmaship	workmanship
+typo	NEIGHBOUR	transplanys	transplants
+typo	TRANSPOSE	stacikng	stacking
+typo	NEIGHBOUR	ssah	sssh
+typo	DOUBLE	delacrooix	delacroix
+typo	NEIGHBOUR	snooxe	snooze
+typo	NEIGHBOUR	tzi	tzu
+typo	DOUBLE	barmann	barman
+typo	MISSING_SPACE	maurotoads	mauro toads
+typo	NEIGHBOUR	ptovo	provo
+typo	INSERT	cinematyic	cinematic
+typo	TRANSPOSE	corrutping	corrupting
+typo	EXTRA_SPACE	meticulous+ly	meticulously
+typo	NEIGHBOUR	nutjib	nutjob
+typo	DOUBLE	sloovak	slovak
+typo	DOUBLE	fflowering	flowering
+typo	INSERT	intermediatye	intermediate
+typo	NEIGHBOUR	maveeicks	mavericks
+typo	EXTRA_SPACE	rar+est	rarest
+typo	OMIT	henas	hyenas
+typo	OMIT	dilutd	diluted
+typo	OMIT	michaea	michaela
+typo	OMIT	sunnyale	sunnyvale
+typo	NEIGHBOUR	guoia	gioia
+typo	NEIGHBOUR	excide	excise
+typo	NEIGHBOUR	dersiled	derailed
+typo	DOUBLE	danzigg	danzig
+typo	NEIGHBOUR	pickpocjets	pickpockets
+typo	EXTRA_SPACE	dor+sal	dorsal
+typo	NEIGHBOUR	crsgen	cragen
+typo	NEIGHBOUR	inteeplanetary	interplanetary
+typo	NEIGHBOUR	disquakify	disqualify
+typo	TRANSPOSE	pahsers	phasers
+typo	NEIGHBOUR	docunenting	documenting
+typo	OMIT	concedd	conceded
+typo	NEIGHBOUR	atonewall	stonewall
+typo	NEIGHBOUR	huskg	husky
+typo	NEIGHBOUR	upnolding	upholding
+typo	NEIGHBOUR	hiff	hoff
+typo	NEIGHBOUR	ostrqcized	ostracized
+typo	NEIGHBOUR	vozag	vizag
+typo	DOUBLE	tomss	toms
+typo	NEIGHBOUR	tarran	tartan
+typo	NEIGHBOUR	subsctibers	subscribers
+typo	OMIT	mdicare	medicare
+typo	OMIT	objeting	objecting
+typo	MISSING_SPACE	finalizecalder	finalize calder
+typo	NEIGHBOUR	lassoter	lassiter
+typo	OMIT	stingrs	stingers
+typo	NEIGHBOUR	juaniti	juanito
+typo	NEIGHBOUR	kckee	mckee
+typo	NEIGHBOUR	qthenian	athenian
+typo	NEIGHBOUR	deabirds	seabirds
+typo	OMIT	mediatr	mediator
+typo	NEIGHBOUR	crusos	crusoe
+typo	NEIGHBOUR	fedvor	fervor
+typo	NEIGHBOUR	yomely	homely
+typo	NEIGHBOUR	cdematorium	crematorium
+typo	NEIGHBOUR	scaked	scaled
+typo	NEIGHBOUR	barnan	barman
+typo	TRANSPOSE	leapsed	elapsed
+typo	NEIGHBOUR	maxume	maxime
+typo	OMIT	ontingent	contingent
+typo	NEIGHBOUR	psllet	pallet
+typo	DOUBLE	burnnside	burnside
+typo	NEIGHBOUR	jsnos	janos
+typo	NEIGHBOUR	molos	milos
+typo	DOUBLE	displaaced	displaced
+typo	NEIGHBOUR	nirkhoff	birkhoff
+typo	NEIGHBOUR	bonhan	bonham
+typo	OMIT	investiates	investigates
+typo	NEIGHBOUR	hpnoria	honoria
+typo	NEIGHBOUR	aghressor	aggressor
+typo	EXTRA_SPACE	timberlak+e	timberlake
+typo	OMIT	ilkie	wilkie
+typo	NEIGHBOUR	thriged	thrived
+typo	OMIT	frezied	frenzied
+typo	OMIT	valentnes	valentines
+typo	MISSING_SPACE	dastardlytextile	dastardly textile
+typo	NEIGHBOUR	mdager	meager
+typo	OMIT	unfeelig	unfeeling
+typo	EXTRA_SPACE	b+utted	butted
+typo	NEIGHBOUR	gikrno	giorno
+typo	MISSING_SPACE	tykekee	tyke kee
+typo	EXTRA_SPACE	m+ics	mics
+typo	INSERT	iabh	iab
+typo	EXTRA_SPACE	glori+es	glories
+typo	INSERT	bannermnan	bannerman
+typo	NEIGHBOUR	trabsference	transference
+typo	DOUBLE	painstakiing	painstaking
+typo	INSERT	lasvinia	lavinia
+typo	INSERT	gelpler	geller
+typo	NEIGHBOUR	fentaur	centaur
+typo	NEIGHBOUR	hiciok	hickok
+typo	NEIGHBOUR	humpw	humps
+typo	EXTRA_SPACE	winifr+ed	winifred
+typo	TRANSPOSE	dlai	dali
+typo	INSERT	hairdresseres	hairdressers
+typo	INSERT	spheresz	spheres
+typo	INSERT	untreatedf	untreated
+typo	NEIGHBOUR	gpgo	gogo
+typo	INSERT	burmeses	burmese
+typo	INSERT	pagansw	pagans
+typo	NEIGHBOUR	aemtex	semtex
+typo	INSERT	siorree	sirree
+typo	NEIGHBOUR	incuff	uncuff
+typo	MISSING_SPACE	bulkypiping	bulky piping
+typo	INSERT	cherz	chez
+typo	NEIGHBOUR	deadwkod	deadwood
+typo	NEIGHBOUR	croatis	croatia
+typo	NEIGHBOUR	induatrialists	industrialists
+typo	NEIGHBOUR	skulliin	skullion
+typo	TRANSPOSE	chabmermaid	chambermaid
+typo	NEIGHBOUR	imshun	inshun
+typo	NEIGHBOUR	pibdar	pindar
+typo	NEIGHBOUR	gidfyup	giddyup
+typo	OMIT	mythc	mythic
+typo	NEIGHBOUR	ruva	riva
+typo	NEIGHBOUR	shodsy	shoddy
+typo	NEIGHBOUR	squapor	squalor
+typo	EXTRA_SPACE	s+taples	staples
+typo	EXTRA_SPACE	stopwa+tch	stopwatch
+typo	EXTRA_SPACE	rhe+toric	rhetoric
+typo	NEIGHBOUR	bynter	bunter
+typo	MISSING_SPACE	spinstermonika	spinster monika
+typo	NEIGHBOUR	dropput	dropout
+typo	NEIGHBOUR	lrieger	krieger
+typo	NEIGHBOUR	mcxermott	mcdermott
+typo	NEIGHBOUR	noat	moat
+typo	NEIGHBOUR	enzgmes	enzymes
+typo	NEIGHBOUR	maeako	masako
+typo	NEIGHBOUR	apasms	spasms
+typo	NEIGHBOUR	baboins	baboons
+typo	EXTRA_SPACE	dock+et	docket
+typo	OMIT	nely	neely
+typo	EXTRA_SPACE	wo+rdsworth	wordsworth
+typo	NEIGHBOUR	leaprd	leaped
+typo	NEIGHBOUR	pawnd	pawns
+typo	NEIGHBOUR	bsshing	bashing
+typo	DOUBLE	paagans	pagans
+typo	NEIGHBOUR	ondistinguishable	indistinguishable
+typo	INSERT	asugh	augh
+typo	NEIGHBOUR	onnocently	innocently
+typo	NEIGHBOUR	reignibg	reigning
+typo	NEIGHBOUR	tolkiver	tolliver
+typo	DOUBLE	estepp	estep
+typo	NEIGHBOUR	refouted	rerouted
+typo	OMIT	ancors	anchors
+typo	INSERT	gfluten	gluten
+typo	NEIGHBOUR	kidey	kiddy
+typo	NEIGHBOUR	vmdr	cmdr
+typo	TRANSPOSE	strala	starla
+typo	NEIGHBOUR	mcgregoe	mcgregor
+typo	INSERT	ewmbers	embers
+typo	NEIGHBOUR	bueners	burners
+typo	OMIT	poicing	policing
+typo	NEIGHBOUR	onscured	obscured
+typo	OMIT	kaeem	kareem
+typo	DOUBLE	reinner	reiner
+typo	NEIGHBOUR	verificatipn	verification
+typo	OMIT	ephyr	zephyr
+typo	MISSING_SPACE	lolitahamper	lolita hamper
+typo	NEIGHBOUR	dalons	salons
+typo	INSERT	doingsw	doings
+typo	NEIGHBOUR	chauvinust	chauvinist
+typo	OMIT	boed	booed
+typo	INSERT	deetsd	deets
+typo	NEIGHBOUR	handsomewt	handsomest
+typo	INSERT	whiplassh	whiplash
+typo	INSERT	cardinalsz	cardinals
+typo	DOUBLE	belllo	bello
+typo	OMIT	freno	fresno
+typo	EXTRA_SPACE	po+sitioning	positioning
+typo	NEIGHBOUR	draugjt	draught
+typo	NEIGHBOUR	knackwred	knackered
+typo	NEIGHBOUR	poggyback	piggyback
+typo	INSERT	overrdosed	overdosed
+typo	NEIGHBOUR	divineky	divinely
+typo	NEIGHBOUR	cruncjes	crunches
+typo	DOUBLE	lazzlo	lazlo
+typo	NEIGHBOUR	mojitps	mojitos
+typo	DOUBLE	raspputin	rasputin
+typo	NEIGHBOUR	vakedictorian	valedictorian
+typo	INSERT	strangbles	strangles
+typo	INSERT	rumkba	rumba
+typo	INSERT	scorchued	scorched
+typo	DOUBLE	ssift	sift
+typo	OMIT	haugty	haughty
+typo	TRANSPOSE	tactiel	tactile
+typo	NEIGHBOUR	boheyman	bogeyman
+typo	TRANSPOSE	ubnks	bunks
+typo	OMIT	nisily	noisily
+typo	OMIT	adons	addons
+typo	NEIGHBOUR	dlamenco	flamenco
+typo	NEIGHBOUR	inlisted	unlisted
+typo	OMIT	pauette	paulette
+typo	MISSING_SPACE	coriandersparkly	coriander sparkly
+typo	EXTRA_SPACE	geno+vese	genovese
+typo	EXTRA_SPACE	birya+ni	biryani
+typo	INSERT	steradman	steadman
+typo	INSERT	serpentys	serpents
+typo	DOUBLE	betoo	beto
+typo	NEIGHBOUR	waaabi	wasabi
+typo	NEIGHBOUR	caporira	capoeira
+typo	TRANSPOSE	froster	forster
+typo	MISSING_SPACE	tubscicero	tubs cicero
+typo	OMIT	sgarcane	sugarcane
+typo	OMIT	bikin	biking
+typo	NEIGHBOUR	ssperstein	saperstein
+typo	NEIGHBOUR	yoshiho	yoshino
+typo	OMIT	olicewoman	policewoman
+typo	NEIGHBOUR	palpitatoons	palpitations
+typo	INSERT	sauroin	sauron
+typo	TRANSPOSE	conrtibutors	contributors
+typo	NEIGHBOUR	cobtrollers	controllers
+typo	DOUBLE	cemmal	cemal
+typo	INSERT	pimk	pim
+typo	NEIGHBOUR	cornflakds	cornflakes
+typo	EXTRA_SPACE	d+ike	dike
+typo	OMIT	fonana	fontana
+typo	NEIGHBOUR	pird	pied
+typo	NEIGHBOUR	ferhardt	gerhardt
+typo	TRANSPOSE	paet	pate
+typo	NEIGHBOUR	favto	facto
+typo	NEIGHBOUR	johnmo	johnno
+typo	EXTRA_SPACE	cyberneti+c	cybernetic
+typo	OMIT	chirg	chirag
+typo	TRANSPOSE	rertactor	retractor
+typo	INSERT	racehjorse	racehorse
+typo	OMIT	rllercoaster	rollercoaster
+typo	EXTRA_SPACE	po+thead	pothead
+typo	OMIT	mgger	mugger
+typo	NEIGHBOUR	ttove	trove
+typo	NEIGHBOUR	inhibitiond	inhibitions
+typo	NEIGHBOUR	indigniyy	indignity
+typo	TRANSPOSE	keyohle	keyhole
+typo	NEIGHBOUR	fhming	fuming
+typo	INSERT	diaqrrhoea	diarrhoea
+typo	NEIGHBOUR	ckrtes	cortes
+typo	EXTRA_SPACE	s+olovyov	solovyov
+typo	NEIGHBOUR	samisas	samosas
+typo	NEIGHBOUR	lockwmith	locksmith
+typo	NEIGHBOUR	aptons	aprons
+typo	TRANSPOSE	saubro	saburo
+typo	NEIGHBOUR	vaporixe	vaporize
+typo	NEIGHBOUR	snookef	snooker
+typo	OMIT	stafs	staffs
+typo	NEIGHBOUR	peobed	probed
+typo	NEIGHBOUR	qasom	qasim
+typo	NEIGHBOUR	skavic	slavic
+typo	OMIT	abored	aborted
+typo	TRANSPOSE	wastebsaket	wastebasket
+typo	INSERT	matchboiok	matchbook
+typo	NEIGHBOUR	parkq	parka
+typo	NEIGHBOUR	bilinguak	bilingual
+typo	NEIGHBOUR	evkke	evoke
+typo	NEIGHBOUR	longtimw	longtime
+typo	EXTRA_SPACE	w+helan	whelan
+typo	DOUBLE	marrshes	marshes
+typo	DOUBLE	taaxpayer	taxpayer
+typo	OMIT	eefy	beefy
+typo	TRANSPOSE	shakcled	shackled
+typo	NEIGHBOUR	trlethon	telethon
+typo	TRANSPOSE	hobibt	hobbit
+typo	TRANSPOSE	decreasnig	decreasing
+typo	NEIGHBOUR	ksnan	kanan
+typo	OMIT	eprehensible	reprehensible
+typo	MISSING_SPACE	glidersubjective	glider subjective
+typo	DOUBLE	cripplees	cripples
+typo	MISSING_SPACE	algiersswindler	algiers swindler
+typo	INSERT	nikm	nik
+typo	DOUBLE	frrye	frye
+typo	NEIGHBOUR	torpedord	torpedoed
+typo	NEIGHBOUR	doeu	dieu
+typo	OMIT	cruely	cruelly
+typo	NEIGHBOUR	kourtmey	kourtney
+typo	NEIGHBOUR	cyxlists	cyclists
+typo	TRANSPOSE	kinsohita	kinoshita
+typo	NEIGHBOUR	figurativeoy	figuratively
+typo	INSERT	clpitoris	clitoris
+typo	DOUBLE	higguchi	higuchi
+typo	EXTRA_SPACE	pu+rification	purification
+typo	OMIT	teaful	tearful
+typo	TRANSPOSE	forhdam	fordham
+typo	TRANSPOSE	anointde	anointed
+typo	NEIGHBOUR	grinss	grinds
+typo	NEIGHBOUR	disonfect	disinfect
+typo	INSERT	appreciatinbg	appreciating
+typo	NEIGHBOUR	contemptinle	contemptible
+typo	MISSING_SPACE	garfunkelirishman	garfunkel irishman
+typo	OMIT	gaur	gauri
+typo	NEIGHBOUR	jqfar	jafar
+typo	NEIGHBOUR	rsndi	randi
+typo	TRANSPOSE	margnial	marginal
+typo	INSERT	fartes	fares
+typo	NEIGHBOUR	segregayion	segregation
+typo	NEIGHBOUR	spackng	spacing
+typo	INSERT	grimky	grimy
+typo	NEIGHBOUR	gou	hou
+typo	TRANSPOSE	sitffed	stiffed
+typo	EXTRA_SPACE	jyot+i	jyoti
+typo	OMIT	claped	clamped
+typo	TRANSPOSE	paartheid	apartheid
+typo	EXTRA_SPACE	c+omposers	composers
+typo	TRANSPOSE	klaeidoscope	kaleidoscope
+typo	MISSING_SPACE	tarantulaarsonist	tarantula arsonist
+typo	NEIGHBOUR	syamper	stamper
+typo	TRANSPOSE	viisbly	visibly
+typo	INSERT	sasvour	savour
+typo	NEIGHBOUR	leu	ley
+typo	NEIGHBOUR	contudion	contusion
+typo	MISSING_SPACE	unconscionableactivation	unconscionable activation
+typo	NEIGHBOUR	inposition	imposition
+typo	NEIGHBOUR	epapsed	elapsed
+typo	TRANSPOSE	miufne	mifune
+typo	NEIGHBOUR	smbo	ambo
+typo	INSERT	reyker	ryker
+typo	MISSING_SPACE	brancohymns	branco hymns
+typo	TRANSPOSE	kapr	karp
+typo	NEIGHBOUR	bylihe	byline
+typo	NEIGHBOUR	zilliom	zillion
+typo	INSERT	dexteriuty	dexterity
+typo	DOUBLE	jjanek	janek
+typo	NEIGHBOUR	amendmejts	amendments
+typo	NEIGHBOUR	marralech	marrakech
+typo	TRANSPOSE	idsowned	disowned
+typo	INSERT	tioffin	tiffin
+typo	NEIGHBOUR	snjffed	sniffed
+typo	OMIT	wristbad	wristband
+typo	NEIGHBOUR	torbwn	torben
+typo	OMIT	pothoes	potholes
+typo	MISSING_SPACE	kiyokomocha	kiyoko mocha
+typo	OMIT	legalie	legalize
+typo	MISSING_SPACE	maloryconverting	malory converting
+typo	OMIT	oexistence	coexistence
+typo	NEIGHBOUR	hysterivally	hysterically
+typo	NEIGHBOUR	hwader	header
+typo	OMIT	deadlins	deadlines
+typo	NEIGHBOUR	knifted	knitted
+typo	DOUBLE	leddgers	ledgers
+typo	NEIGHBOUR	unveiles	unveiled
+typo	NEIGHBOUR	derices	derives
+typo	DOUBLE	kkarsten	karsten
+typo	MISSING_SPACE	millersmariano	millers mariano
+typo	OMIT	mcgnty	mcginty
+typo	NEIGHBOUR	sadsened	saddened
+typo	MISSING_SPACE	cockerslammer	cocker slammer
+typo	NEIGHBOUR	frayrd	frayed
+typo	NEIGHBOUR	mijp	mijo
+typo	TRANSPOSE	bfuord	buford
+typo	MISSING_SPACE	convoysconverse	convoys converse
+typo	NEIGHBOUR	wng	eng
+typo	NEIGHBOUR	scprned	scorned
+typo	NEIGHBOUR	whid	whir
+typo	EXTRA_SPACE	lev+ers	levers
+typo	NEIGHBOUR	hdadway	headway
+typo	NEIGHBOUR	mindtrel	minstrel
+typo	NEIGHBOUR	cornes	cornea
+typo	TRANSPOSE	amndrake	mandrake
+typo	NEIGHBOUR	bosoks	bosoms
+typo	TRANSPOSE	dismembeerd	dismembered
+typo	DOUBLE	commmuter	commuter
+typo	NEIGHBOUR	majorihg	majoring
+typo	TRANSPOSE	inudction	induction
+typo	NEIGHBOUR	gooseberty	gooseberry
+typo	NEIGHBOUR	fabricw	fabrice
+typo	NEIGHBOUR	hymiw	hymie
+typo	NEIGHBOUR	mckjnnon	mckinnon
+typo	TRANSPOSE	cojnugal	conjugal
+typo	NEIGHBOUR	blushrd	blushed
+typo	NEIGHBOUR	retsiler	retailer
+typo	NEIGHBOUR	mifair	midair
+typo	NEIGHBOUR	accountanys	accountants
+typo	INSERT	tootsioe	tootsie
+typo	INSERT	iksotope	isotope
+typo	EXTRA_SPACE	jenn+er	jenner
+typo	INSERT	wallowijng	wallowing
+typo	TRANSPOSE	resnetful	resentful
+typo	OMIT	xpressway	expressway
+typo	NEIGHBOUR	unaettled	unsettled
+typo	INSERT	inhibitionms	inhibitions
+typo	NEIGHBOUR	parateoopers	paratroopers
+typo	INSERT	mbva	mba
+typo	NEIGHBOUR	nobky	nobly
+typo	INSERT	unfulfilledd	unfulfilled
+typo	EXTRA_SPACE	sun+aina	sunaina
+typo	OMIT	mcculough	mccullough
+typo	MISSING_SPACE	kuifamed	kui famed
+typo	NEIGHBOUR	pqlsy	palsy
+typo	DOUBLE	nggo	ngo
+typo	OMIT	calligrphy	calligraphy
+typo	INSERT	mjagnification	magnification
+typo	NEIGHBOUR	alvion	albion
+typo	NEIGHBOUR	citlet	cutlet
+typo	NEIGHBOUR	delijquents	delinquents
+typo	NEIGHBOUR	slwepers	sleepers
+typo	TRANSPOSE	obney	boney
+typo	NEIGHBOUR	tomnie	tommie
+typo	OMIT	giselda	griselda
+typo	TRANSPOSE	prorgammers	programmers
+typo	NEIGHBOUR	amnulled	annulled
+typo	MISSING_SPACE	elitesweirdly	elites weirdly
+typo	INSERT	barti	bari
+typo	NEIGHBOUR	maradonq	maradona
+typo	NEIGHBOUR	heidlooms	heirlooms
+typo	TRANSPOSE	mayroal	mayoral
+typo	NEIGHBOUR	sabyro	saburo
+typo	TRANSPOSE	boelix	obelix
+typo	DOUBLE	cllawed	clawed
+typo	OMIT	congratuation	congratulation
+typo	EXTRA_SPACE	san+dman	sandman
+typo	NEIGHBOUR	ooa	opa
+typo	NEIGHBOUR	exexs	execs
+typo	OMIT	fathad	fathead
+typo	NEIGHBOUR	tatdu	tatsu
+typo	NEIGHBOUR	dosband	disband
+typo	OMIT	cosmoloy	cosmology
+typo	DOUBLE	fannta	fanta
+typo	INSERT	svenssonb	svensson
+typo	INSERT	gfabbar	gabbar
+typo	NEIGHBOUR	ctewman	crewman
+typo	NEIGHBOUR	lqncer	lancer
+typo	NEIGHBOUR	charmakne	charmaine
+typo	DOUBLE	romanianss	romanians
+typo	NEIGHBOUR	gotdy	gordy
+typo	DOUBLE	shockkingly	shockingly
+typo	TRANSPOSE	clobert	colbert
+typo	OMIT	balplayer	ballplayer
+typo	OMIT	hacher	hatcher
+typo	NEIGHBOUR	hesuit	jesuit
+typo	NEIGHBOUR	ijjector	injector
+typo	DOUBLE	jeffeersonian	jeffersonian
+typo	NEIGHBOUR	hangoverz	hangovers
+typo	INSERT	samiras	samira
+typo	OMIT	sangri	sangria
+typo	INSERT	triestew	trieste
+typo	NEIGHBOUR	sunik	sunil
+typo	NEIGHBOUR	difnitaries	dignitaries
+typo	NEIGHBOUR	headbsnd	headband
+typo	NEIGHBOUR	soloisr	soloist
+typo	NEIGHBOUR	byyn	byun
+typo	NEIGHBOUR	bqchchan	bachchan
+typo	NEIGHBOUR	capea	capes
+typo	EXTRA_SPACE	wart+s	warts
+typo	MISSING_SPACE	stabilizingearthlings	stabilizing earthlings
+typo	TRANSPOSE	opl	pol
+typo	OMIT	cemically	chemically
+typo	MISSING_SPACE	butterworthhooded	butterworth hooded
+typo	INSERT	wasaabi	wasabi
+typo	NEIGHBOUR	gakety	gaiety
+typo	TRANSPOSE	bicsotti	biscotti
+typo	DOUBLE	doctorinng	doctoring
+typo	NEIGHBOUR	trqsk	trask
+typo	DOUBLE	unattacched	unattached
+typo	NEIGHBOUR	coynterattack	counterattack
+typo	MISSING_SPACE	indonesiancompliance	indonesian compliance
+typo	INSERT	inexdplicably	inexplicably
+typo	MISSING_SPACE	lightestpromotions	lightest promotions
+typo	NEIGHBOUR	outweich	outweigh
+typo	NEIGHBOUR	lirt	litt
+typo	NEIGHBOUR	abduxtions	abductions
+typo	INSERT	huid	hud
+typo	NEIGHBOUR	dhao	shao
+typo	TRANSPOSE	daivde	davide
+typo	NEIGHBOUR	kissibger	kissinger
+typo	INSERT	orewn	oren
+typo	OMIT	terifies	terrifies
+typo	NEIGHBOUR	cria	cris
+typo	NEIGHBOUR	nalding	balding
+typo	NEIGHBOUR	serrayed	serrated
+typo	NEIGHBOUR	incignito	incognito
+typo	INSERT	nonprtofit	nonprofit
+typo	NEIGHBOUR	bipers	vipers
+typo	DOUBLE	presideente	presidente
+typo	TRANSPOSE	ktis	kits
+typo	EXTRA_SPACE	b+uttermilk	buttermilk
+typo	INSERT	besdtest	bestest
+typo	NEIGHBOUR	battlementd	battlements
+typo	OMIT	chestuts	chestnuts
+typo	NEIGHBOUR	piexing	piecing
+typo	MISSING_SPACE	kazandelirium	kazan delirium
+typo	DOUBLE	zooltan	zoltan
+typo	NEIGHBOUR	honeycimb	honeycomb
+typo	NEIGHBOUR	icrbox	icebox
+typo	EXTRA_SPACE	ma+jesties	majesties
+typo	NEIGHBOUR	apprenyiceship	apprenticeship
+typo	OMIT	muggr	mugger
+typo	NEIGHBOUR	scipii	scipio
+typo	OMIT	haun	hatun
+typo	EXTRA_SPACE	renewab+le	renewable
+typo	MISSING_SPACE	meatyamit	meaty amit
+typo	OMIT	lubbed	clubbed
+typo	NEIGHBOUR	bteam	bream
+typo	NEIGHBOUR	breelabd	breeland
+typo	NEIGHBOUR	hatv	harv
+typo	MISSING_SPACE	sickestharboring	sickest harboring
+typo	MISSING_SPACE	caddierecovers	caddie recovers
+typo	NEIGHBOUR	achmen	acumen
+typo	NEIGHBOUR	jphnston	johnston
+typo	NEIGHBOUR	vwrnish	varnish
+typo	NEIGHBOUR	marwuesa	marquesa
+typo	NEIGHBOUR	grifory	grigory
+typo	TRANSPOSE	tranpsonder	transponder
+typo	DOUBLE	adalindd	adalind
+typo	TRANSPOSE	highatil	hightail
+typo	MISSING_SPACE	originalityplankton	originality plankton
+typo	NEIGHBOUR	sorbojne	sorbonne
+typo	NEIGHBOUR	liberacw	liberace
+typo	INSERT	keiosuke	keisuke
+typo	INSERT	mastodonm	mastodon
+typo	OMIT	nar	narf
+typo	OMIT	oacher	poacher
+typo	TRANSPOSE	inetr	inter
+typo	NEIGHBOUR	savirar	savitar
+typo	NEIGHBOUR	bloght	blight
+typo	EXTRA_SPACE	dmit+ri	dmitri
+typo	NEIGHBOUR	nrttie	nettie
+typo	NEIGHBOUR	koera	kiera
+typo	NEIGHBOUR	wgiter	whiter
+typo	MISSING_SPACE	tusseriesinsurgents	tusseries insurgents
+typo	MISSING_SPACE	walkmanwinthrop	walkman winthrop
+typo	NEIGHBOUR	tosjio	toshio
+typo	OMIT	repetiton	repetition
+typo	OMIT	oads	toads
+typo	DOUBLE	micchelin	michelin
+typo	NEIGHBOUR	ducwts	ducats
+typo	NEIGHBOUR	gsgarin	gagarin
+typo	TRANSPOSE	appteites	appetites
+typo	MISSING_SPACE	nurturedmais	nurtured mais
+typo	NEIGHBOUR	xapitalists	capitalists
+typo	INSERT	opverseer	overseer
+typo	NEIGHBOUR	rumouref	rumoured
+typo	MISSING_SPACE	moneybagsmistrial	moneybags mistrial
+typo	EXTRA_SPACE	pl+ywood	plywood
+typo	NEIGHBOUR	endiwed	endowed
+typo	NEIGHBOUR	dusloyalty	disloyalty
+typo	OMIT	backacking	backpacking
+typo	EXTRA_SPACE	l+at	lat
+typo	OMIT	prnographic	pornographic
+typo	NEIGHBOUR	soaeed	soared
+typo	OMIT	oresaw	foresaw
+typo	NEIGHBOUR	belir	bekir
+typo	INSERT	chije	chie
+typo	INSERT	digbhy	digby
+typo	NEIGHBOUR	pelrs	pelts
+typo	OMIT	andrids	androids
+typo	NEIGHBOUR	blpwed	blowed
+typo	NEIGHBOUR	enthusiastkcally	enthusiastically
+typo	OMIT	wenchs	wenches
+typo	NEIGHBOUR	wafwr	wafer
+typo	NEIGHBOUR	relueves	relieves
+typo	NEIGHBOUR	automotivw	automotive
+typo	OMIT	incidentl	incidental
+typo	TRANSPOSE	frauk	faruk
+typo	INSERT	humnmingbird	hummingbird
+typo	EXTRA_SPACE	l+ago	lago
+typo	NEIGHBOUR	foreveemore	forevermore
+typo	OMIT	addock	haddock
+typo	OMIT	fetilize	fertilize
+typo	INSERT	aqpostle	apostle
+typo	TRANSPOSE	refrigeratino	refrigeration
+typo	TRANSPOSE	disuqalify	disqualify
+typo	NEIGHBOUR	maurixio	maurizio
+typo	NEIGHBOUR	nlacky	blacky
+typo	OMIT	dcomp	decomp
+typo	NEIGHBOUR	epude	elude
+typo	DOUBLE	momentouus	momentous
+typo	TRANSPOSE	ugano	guano
+typo	NEIGHBOUR	vectprs	vectors
+typo	NEIGHBOUR	bandagdd	bandaged
+typo	TRANSPOSE	illeagls	illegals
+typo	INSERT	ausatralians	australians
+typo	NEIGHBOUR	patiqual	pariqual
+typo	NEIGHBOUR	umdersea	undersea
+typo	NEIGHBOUR	torrejte	torrente
+typo	OMIT	tka	taka
+typo	OMIT	gievances	grievances
+typo	OMIT	stottemeyer	stottlemeyer
+typo	DOUBLE	refinementt	refinement
+typo	NEIGHBOUR	sqooping	swooping
+typo	NEIGHBOUR	modicim	modicum
+typo	NEIGHBOUR	sahre	sabre
+typo	NEIGHBOUR	albeecht	albrecht
+typo	NEIGHBOUR	jangls	jangle
+typo	NEIGHBOUR	nstalya	natalya
+typo	OMIT	btswana	botswana
+typo	DOUBLE	dduds	duds
+typo	NEIGHBOUR	edicating	educating
+typo	MISSING_SPACE	slumpedoutlets	slumped outlets
+typo	MISSING_SPACE	arkadyspineless	arkady spineless
+typo	NEIGHBOUR	polarkids	polaroids
+typo	NEIGHBOUR	fentists	dentists
+typo	NEIGHBOUR	bariyone	baritone
+typo	NEIGHBOUR	fredeik	fredrik
+typo	NEIGHBOUR	disnount	dismount
+typo	NEIGHBOUR	latinim	latinum
+typo	EXTRA_SPACE	collegiat+e	collegiate
+typo	NEIGHBOUR	lini	lino
+typo	OMIT	sussx	sussex
+typo	OMIT	iggis	figgis
+typo	NEIGHBOUR	foas	foss
+typo	NEIGHBOUR	constrainrs	constraints
+typo	OMIT	colider	collider
+typo	NEIGHBOUR	hesdliner	headliner
+typo	TRANSPOSE	khalde	khaled
+typo	INSERT	polky	poly
+typo	TRANSPOSE	usbhash	subhash
+typo	NEIGHBOUR	cedaes	cedars
+typo	INSERT	daydrteams	daydreams
+typo	NEIGHBOUR	tamnourine	tambourine
+typo	EXTRA_SPACE	dialogu+es	dialogues
+typo	EXTRA_SPACE	n+oo	noo
+typo	NEIGHBOUR	sibscriber	subscriber
+typo	NEIGHBOUR	grammts	grammys
+typo	NEIGHBOUR	costabza	costanza
+typo	OMIT	olies	oldies
+typo	OMIT	miski	misaki
+typo	OMIT	vacines	vaccines
+typo	DOUBLE	breakffasts	breakfasts
+typo	INSERT	hnyneman	hyneman
+typo	NEIGHBOUR	prodanity	profanity
+typo	INSERT	grtanada	granada
+typo	NEIGHBOUR	nilge	bilge
+typo	NEIGHBOUR	myrob	myron
+typo	INSERT	razda	raza
+typo	NEIGHBOUR	dusmal	dismal
+typo	OMIT	pessimim	pessimism
+typo	DOUBLE	appetittes	appetites
+typo	TRANSPOSE	allocaetd	allocated
+typo	OMIT	solitaie	solitaire
+typo	INSERT	unhjook	unhook
+typo	NEIGHBOUR	deviatoon	deviation
+typo	NEIGHBOUR	nasonry	masonry
+typo	INSERT	rokwed	rowed
+typo	NEIGHBOUR	bertl	beryl
+typo	NEIGHBOUR	sooradic	sporadic
+typo	NEIGHBOUR	cropes	cripes
+typo	DOUBLE	armameents	armaments
+typo	EXTRA_SPACE	spo+tty	spotty
+typo	NEIGHBOUR	berifying	verifying
+typo	TRANSPOSE	clogigng	clogging
+typo	DOUBLE	mmook	mook
+typo	MISSING_SPACE	nitintuttle	nitin tuttle
+typo	OMIT	etinguish	extinguish
+typo	OMIT	levn	levon
+typo	TRANSPOSE	akyne	kayne
+typo	OMIT	hji	haji
+typo	DOUBLE	luciiana	luciana
+typo	NEIGHBOUR	bres	brea
+typo	INSERT	saseko	saeko
+typo	NEIGHBOUR	givend	givens
+typo	TRANSPOSE	expendituer	expenditure
+typo	OMIT	bdel	abdel
+typo	NEIGHBOUR	pessimidt	pessimist
+typo	NEIGHBOUR	vicwnte	vicente
+typo	TRANSPOSE	chceklist	checklist
+typo	NEIGHBOUR	abswerable	answerable
+typo	OMIT	catault	catapult
+typo	EXTRA_SPACE	simula+tions	simulations
+typo	MISSING_SPACE	prunesbrainless	prunes brainless
+typo	TRANSPOSE	hellamn	hellman
+typo	NEIGHBOUR	beqdy	beady
+typo	EXTRA_SPACE	c+hasers	chasers
+typo	NEIGHBOUR	ansurdity	absurdity
+typo	TRANSPOSE	frakle	farkle
+typo	NEIGHBOUR	dammw	damme
+typo	NEIGHBOUR	binles	bibles
+typo	NEIGHBOUR	niblemen	noblemen
+typo	NEIGHBOUR	gtmnast	gymnast
+typo	NEIGHBOUR	sgipyards	shipyards
+typo	TRANSPOSE	tihaca	ithaca
+typo	MISSING_SPACE	kiltsilencer	kilt silencer
+typo	OMIT	onderin	wonderin
+typo	DOUBLE	mmatti	matti
+typo	EXTRA_SPACE	woo+dman	woodman
+typo	MISSING_SPACE	oksanacretin	oksana cretin
+typo	TRANSPOSE	certifibale	certifiable
+typo	NEIGHBOUR	mooe	moos
+typo	DOUBLE	kraaang	kraang
+typo	TRANSPOSE	chnageling	changeling
+typo	TRANSPOSE	eyssir	yessir
+typo	DOUBLE	geendarme	gendarme
+typo	DOUBLE	hellee	helle
+typo	OMIT	jerris	jerries
+typo	TRANSPOSE	banoc	banco
+typo	OMIT	renow	renown
+typo	DOUBLE	pathwaay	pathway
+typo	MISSING_SPACE	santibeagle	santi beagle
+typo	EXTRA_SPACE	d+eathly	deathly
+typo	NEIGHBOUR	ganesba	ganesha
+typo	NEIGHBOUR	tomahawl	tomahawk
+typo	MISSING_SPACE	uncoveringchakra	uncovering chakra
+typo	MISSING_SPACE	aaaghflammable	aaagh flammable
+typo	MISSING_SPACE	hotcakesspinster	hotcakes spinster
+typo	DOUBLE	hahnn	hahn
+typo	NEIGHBOUR	anointrd	anointed
+typo	NEIGHBOUR	husterically	hysterically
+typo	MISSING_SPACE	floozyannihilated	floozy annihilated
+typo	MISSING_SPACE	tsunamisaltering	tsunamis altering
+typo	NEIGHBOUR	toiked	toiled
+typo	NEIGHBOUR	raxhid	rachid
+typo	NEIGHBOUR	plunmet	plummet
 typo	EXTRA_SPACE	mc+garry	mcgarry
-typo	NEIGHBOUR	niggtie	nightie
-typo	NEIGHBOUR	neagre	meagre
-typo	OMIT	syla	sylar
-typo	INSERT	aqilments	ailments
-typo	INSERT	lydeckjer	lydecker
-typo	INSERT	conbtraction	contraction
-typo	NEIGHBOUR	cknverge	converge
-typo	NEIGHBOUR	wundervar	wunderbar
-typo	NEIGHBOUR	rebabilitated	rehabilitated
-typo	OMIT	uku	yuku
-typo	NEIGHBOUR	mulyiplied	multiplied
-typo	INSERT	dsoherty	doherty
-typo	TRANSPOSE	mahdav	madhav
-typo	EXTRA_SPACE	coral+s	corals
-typo	OMIT	doey	dopey
-typo	INSERT	erscapee	escapee
-typo	EXTRA_SPACE	g+obbled	gobbled
-typo	OMIT	foddr	fodder
-typo	NEIGHBOUR	nevklaces	necklaces
-typo	INSERT	tesszie	tessie
-typo	MISSING_SPACE	chuckingconnolly	chucking connolly
-typo	NEIGHBOUR	doofuw	doofus
-typo	TRANSPOSE	brnena	brenna
-typo	TRANSPOSE	raidate	radiate
-typo	OMIT	ivination	divination
-typo	NEIGHBOUR	viij	viii
-typo	MISSING_SPACE	acronymmutated	acronym mutated
-typo	NEIGHBOUR	natches	batches
-typo	OMIT	tatistic	statistic
-typo	NEIGHBOUR	pudxles	puddles
-typo	NEIGHBOUR	togress	tigress
-typo	OMIT	mldoon	muldoon
-typo	NEIGHBOUR	mournrd	mourned
-typo	NEIGHBOUR	mufry	muffy
-typo	TRANSPOSE	stwo	stow
-typo	OMIT	yowing	yowling
-typo	DOUBLE	niightlife	nightlife
-typo	OMIT	rihelieu	richelieu
-typo	NEIGHBOUR	bqrnyard	barnyard
-typo	DOUBLE	triis	tris
-typo	NEIGHBOUR	townsfolj	townsfolk
-typo	NEIGHBOUR	keannot	jeannot
-typo	NEIGHBOUR	mistreaged	mistreated
-typo	OMIT	amuets	amulets
-typo	NEIGHBOUR	applesquce	applesauce
-typo	INSERT	ionma	iona
-typo	NEIGHBOUR	dismsy	dismay
-typo	TRANSPOSE	jmamer	jammer
-typo	EXTRA_SPACE	imog+en	imogen
-typo	NEIGHBOUR	biogrqpher	biographer
-typo	NEIGHBOUR	jiytery	jittery
-typo	TRANSPOSE	apndey	pandey
-typo	INSERT	nmatty	natty
-typo	EXTRA_SPACE	lan+i	lani
-typo	EXTRA_SPACE	mortgag+es	mortgages
-typo	EXTRA_SPACE	anak+in	anakin
-typo	INSERT	mnania	mania
-typo	EXTRA_SPACE	mic+ke	micke
-typo	NEIGHBOUR	mcdowrll	mcdowell
-typo	OMIT	aadeus	amadeus
-typo	INSERT	sofioe	sofie
-typo	EXTRA_SPACE	tiern+ey	tierney
-typo	NEIGHBOUR	unsignia	insignia
-typo	TRANSPOSE	cnosisted	consisted
-typo	NEIGHBOUR	syes	dyes
-typo	NEIGHBOUR	bavent	havent
-typo	EXTRA_SPACE	hefferna+n	heffernan
-typo	EXTRA_SPACE	mau+rizio	maurizio
-typo	NEIGHBOUR	biscotto	biscotti
-typo	NEIGHBOUR	faacinate	fascinate
-typo	NEIGHBOUR	chrustos	christos
-typo	TRANSPOSE	bnadwidth	bandwidth
-typo	INSERT	omna	oma
-typo	EXTRA_SPACE	em+powering	empowering
-typo	TRANSPOSE	kirster	krister
-typo	NEIGHBOUR	instqllations	installations
-typo	NEIGHBOUR	nuttered	buttered
-typo	TRANSPOSE	wavre	waver
-typo	OMIT	coparatively	comparatively
-typo	NEIGHBOUR	psrlay	parlay
-typo	NEIGHBOUR	soud	sous
-typo	DOUBLE	blaab	blab
-typo	INSERT	immertsion	immersion
-typo	TRANSPOSE	paos	apos
-typo	EXTRA_SPACE	tidi+ngs	tidings
-typo	NEIGHBOUR	saoutes	salutes
-typo	NEIGHBOUR	pwlts	pelts
-typo	NEIGHBOUR	aaryi	aarti
-typo	NEIGHBOUR	fpdder	fodder
-typo	INSERT	nickioe	nickie
-typo	NEIGHBOUR	comforred	comforted
-typo	DOUBLE	niin	nin
-typo	MISSING_SPACE	smartenhodja	smarten hodja
-typo	NEIGHBOUR	loudom	loudon
-typo	OMIT	headwy	headway
-typo	TRANSPOSE	vinicuis	vinicius
-typo	NEIGHBOUR	durabke	durable
-typo	NEIGHBOUR	icenan	iceman
-typo	OMIT	materializ	materialize
-typo	NEIGHBOUR	dso	dao
-typo	OMIT	admirbly	admirably
-typo	EXTRA_SPACE	corni+sh	cornish
-typo	NEIGHBOUR	servicrd	serviced
-typo	EXTRA_SPACE	thirtie+s	thirties
-typo	INSERT	amphetamiune	amphetamine
-typo	NEIGHBOUR	kunsl	kunal
-typo	NEIGHBOUR	dairway	fairway
-typo	NEIGHBOUR	gares	fares
-typo	INSERT	amphjibious	amphibious
-typo	NEIGHBOUR	peovenza	provenza
-typo	NEIGHBOUR	euplex	duplex
-typo	NEIGHBOUR	sumtan	suntan
-typo	OMIT	wettr	wetter
-typo	OMIT	cravt	cravat
-typo	NEIGHBOUR	lgl	lfl
-typo	INSERT	mcxcartney	mccartney
-typo	NEIGHBOUR	recpunt	recount
-typo	MISSING_SPACE	aguasnowflake	agua snowflake
-typo	OMIT	cripling	crippling
-typo	DOUBLE	amoroous	amorous
-typo	INSERT	opptic	optic
-typo	NEIGHBOUR	spellboune	spellbound
-typo	NEIGHBOUR	prussiaj	prussian
-typo	TRANSPOSE	pipsuqeak	pipsqueak
-typo	NEIGHBOUR	mwe	mee
-typo	OMIT	athur	mathur
-typo	NEIGHBOUR	philistinds	philistines
-typo	EXTRA_SPACE	hat+ter	hatter
-typo	OMIT	geeers	geezers
-typo	OMIT	curan	curran
-typo	EXTRA_SPACE	kk+k	kkk
-typo	OMIT	spwning	spawning
-typo	MISSING_SPACE	moonlightingproclamation	moonlighting proclamation
-typo	NEIGHBOUR	hypotendive	hypotensive
-typo	NEIGHBOUR	foxhoke	foxhole
-typo	DOUBLE	coollant	coolant
-typo	OMIT	cnferred	conferred
-typo	NEIGHBOUR	oversweing	overseeing
-typo	NEIGHBOUR	johride	joyride
-typo	NEIGHBOUR	aeabed	seabed
-typo	NEIGHBOUR	repuvnant	repugnant
-typo	EXTRA_SPACE	que+stionnaire	questionnaire
-typo	MISSING_SPACE	siamfountains	siam fountains
-typo	NEIGHBOUR	dictiin	diction
-typo	DOUBLE	siimulated	simulated
-typo	EXTRA_SPACE	ba+rca	barca
-typo	NEIGHBOUR	pawnshoo	pawnshop
-typo	NEIGHBOUR	rubifon	rubicon
-typo	NEIGHBOUR	agfravation	aggravation
-typo	TRANSPOSE	lanedr	lander
-typo	DOUBLE	alooof	aloof
-typo	NEIGHBOUR	staxe	stace
-typo	OMIT	demot	dermot
-typo	MISSING_SPACE	knockinbrainless	knockin brainless
-typo	NEIGHBOUR	importinc	importing
-typo	INSERT	duvert	duvet
-typo	OMIT	pembrke	pembroke
-typo	MISSING_SPACE	kanyeaddy	kanye addy
-typo	NEIGHBOUR	yyuki	yuuki
-typo	MISSING_SPACE	quiveringrealms	quivering realms
-typo	MISSING_SPACE	ironcladsnare	ironclad snare
-typo	NEIGHBOUR	ckl	col
-typo	INSERT	tildfa	tilda
-typo	NEIGHBOUR	ptoposes	proposes
-typo	NEIGHBOUR	eoeful	woeful
-typo	NEIGHBOUR	margella	marbella
-typo	NEIGHBOUR	minasteries	monasteries
-typo	EXTRA_SPACE	hah+n	hahn
-typo	NEIGHBOUR	hklman	holman
-typo	MISSING_SPACE	budgetschrome	budgets chrome
-typo	INSERT	michbi	michi
-typo	DOUBLE	locca	loca
-typo	EXTRA_SPACE	who+pping	whopping
-typo	NEIGHBOUR	edohard	edouard
-typo	TRANSPOSE	gnuk	gunk
-typo	EXTRA_SPACE	dob+erman	doberman
-typo	INSERT	dfeserting	deserting
-typo	NEIGHBOUR	squisbed	squished
-typo	TRANSPOSE	mipacts	impacts
-typo	INSERT	sztoic	stoic
-typo	INSERT	greowers	growers
-typo	INSERT	erasder	eraser
-typo	NEIGHBOUR	cakderon	calderon
-typo	NEIGHBOUR	laertws	laertes
-typo	OMIT	heade	header
-typo	NEIGHBOUR	belchinf	belching
-typo	OMIT	xpanse	expanse
-typo	NEIGHBOUR	woundung	wounding
-typo	NEIGHBOUR	ininterrupted	uninterrupted
-typo	OMIT	presenations	presentations
-typo	OMIT	expliitly	explicitly
-typo	NEIGHBOUR	reassuref	reassured
-typo	TRANSPOSE	kumabya	kumbaya
-typo	NEIGHBOUR	unparalleped	unparalleled
-typo	INSERT	vocaliost	vocalist
-typo	NEIGHBOUR	spudd	spuds
-typo	NEIGHBOUR	reprsss	repress
-typo	NEIGHBOUR	lahndromat	laundromat
-typo	NEIGHBOUR	katduragi	katsuragi
-typo	NEIGHBOUR	rampons	tampons
-typo	INSERT	gracijously	graciously
-typo	NEIGHBOUR	southeestern	southwestern
-typo	MISSING_SPACE	tornadoespaintball	tornadoes paintball
-typo	INSERT	soundlky	soundly
-typo	NEIGHBOUR	aditu	aditi
-typo	OMIT	faafel	falafel
-typo	MISSING_SPACE	dissolvesdomingo	dissolves domingo
-typo	TRANSPOSE	umppets	muppets
-typo	INSERT	biullboards	billboards
-typo	NEIGHBOUR	sqks	saks
-typo	NEIGHBOUR	irrrgularities	irregularities
-typo	NEIGHBOUR	korak	kodak
-typo	MISSING_SPACE	milosswirling	milos swirling
-typo	INSERT	fclier	flier
-typo	NEIGHBOUR	braibless	brainless
-typo	NEIGHBOUR	sgukla	shukla
-typo	DOUBLE	wantonn	wanton
-typo	MISSING_SPACE	appropriatelyannihilated	appropriately annihilated
-typo	DOUBLE	basssett	bassett
-typo	INSERT	concededs	conceded
-typo	TRANSPOSE	vif	ivf
-typo	OMIT	absntee	absentee
-typo	OMIT	pachecks	paychecks
-typo	OMIT	hlst	holst
-typo	NEIGHBOUR	subsiduary	subsidiary
-typo	NEIGHBOUR	justofies	justifies
-typo	TRANSPOSE	maamn	maman
-typo	NEIGHBOUR	hystanders	bystanders
-typo	OMIT	amorra	camorra
-typo	NEIGHBOUR	cocksuckees	cocksuckers
-typo	NEIGHBOUR	impropriett	impropriety
-typo	NEIGHBOUR	dekorean	delorean
-typo	NEIGHBOUR	dieg	sieg
-typo	OMIT	readot	readout
-typo	OMIT	evaluatin	evaluating
-typo	NEIGHBOUR	bearsble	bearable
-typo	OMIT	barkep	barkeep
-typo	DOUBLE	rishii	rishi
-typo	NEIGHBOUR	fada	tada
-typo	NEIGHBOUR	qdaptable	adaptable
-typo	INSERT	atytache	attache
-typo	MISSING_SPACE	patchworkwickham	patchwork wickham
-typo	NEIGHBOUR	sprqng	sprang
-typo	NEIGHBOUR	dishdartened	disheartened
-typo	NEIGHBOUR	vipees	vipers
-typo	OMIT	aze	baze
-typo	NEIGHBOUR	ferhie	fergie
-typo	NEIGHBOUR	clacjs	clacks
-typo	NEIGHBOUR	hprseshoe	horseshoe
-typo	NEIGHBOUR	seasonibg	seasoning
-typo	DOUBLE	confouunded	confounded
-typo	INSERT	realiusm	realism
-typo	INSERT	leafglets	leaflets
-typo	OMIT	ummus	hummus
-typo	OMIT	cirag	chirag
-typo	NEIGHBOUR	wuimby	quimby
-typo	NEIGHBOUR	udin	usin
-typo	OMIT	bittrly	bitterly
-typo	NEIGHBOUR	kqjal	kajal
-typo	NEIGHBOUR	cohrted	courted
-typo	MISSING_SPACE	randiviki	randi viki
-typo	NEIGHBOUR	tailots	tailors
-typo	NEIGHBOUR	handpickez	handpicked
-typo	NEIGHBOUR	criwtal	cristal
-typo	INSERT	waqxing	waxing
-typo	NEIGHBOUR	etupt	erupt
-typo	NEIGHBOUR	sylfate	sulfate
-typo	MISSING_SPACE	sprinklesicarus	sprinkles icarus
-typo	NEIGHBOUR	aharpened	sharpened
-typo	NEIGHBOUR	awtoria	astoria
-typo	INSERT	philipls	philips
-typo	INSERT	adjusatable	adjustable
-typo	NEIGHBOUR	conveege	converge
-typo	OMIT	massaed	massaged
-typo	NEIGHBOUR	proclamatipn	proclamation
-typo	OMIT	upheava	upheaval
-typo	NEIGHBOUR	refecorated	redecorated
-typo	TRANSPOSE	zipyp	zippy
-typo	INSERT	erectilke	erectile
-typo	NEIGHBOUR	mtka	myka
-typo	NEIGHBOUR	mointainous	mountainous
-typo	DOUBLE	ttreehouse	treehouse
-typo	EXTRA_SPACE	sv+u	svu
-typo	NEIGHBOUR	clarer	claret
-typo	NEIGHBOUR	mobler	nobler
-typo	NEIGHBOUR	sicoened	sickened
-typo	NEIGHBOUR	unjudtly	unjustly
-typo	DOUBLE	siloo	silo
-typo	EXTRA_SPACE	disinte+gration	disintegration
-typo	NEIGHBOUR	precofious	precocious
-typo	NEIGHBOUR	htpnotist	hypnotist
-typo	NEIGHBOUR	wthic	ethic
-typo	DOUBLE	toppical	topical
-typo	NEIGHBOUR	uourjob	yourjob
-typo	EXTRA_SPACE	cons+ciously	consciously
-typo	TRANSPOSE	roveer	rovere
-typo	NEIGHBOUR	bivles	bibles
-typo	INSERT	chnarlemagne	charlemagne
-typo	NEIGHBOUR	wrongfullh	wrongfully
-typo	INSERT	shaswna	shawna
-typo	OMIT	trentn	trenton
-typo	NEIGHBOUR	dkit	skit
-typo	OMIT	alson	alyson
-typo	NEIGHBOUR	furiklo	furillo
-typo	EXTRA_SPACE	b+ailout	bailout
-typo	EXTRA_SPACE	boar+droom	boardroom
-typo	MISSING_SPACE	skimumbilical	skim umbilical
-typo	NEIGHBOUR	rwminiscent	reminiscent
-typo	NEIGHBOUR	schwmatics	schematics
-typo	TRANSPOSE	gustign	gusting
-typo	INSERT	astroploger	astrologer
-typo	NEIGHBOUR	gillus	gillis
-typo	NEIGHBOUR	covwted	coveted
-typo	INSERT	peewked	peeked
-typo	NEIGHBOUR	propowes	proposes
-typo	NEIGHBOUR	aaaaay	aaaaah
-typo	TRANSPOSE	joatro	jotaro
-typo	EXTRA_SPACE	ge+es	gees
-typo	NEIGHBOUR	verting	vetting
-typo	NEIGHBOUR	corosman	corpsman
-typo	NEIGHBOUR	combqtants	combatants
-typo	TRANSPOSE	falshbacks	flashbacks
-typo	OMIT	cgovern	mcgovern
-typo	EXTRA_SPACE	mcgin+ty	mcginty
-typo	NEIGHBOUR	eclectix	eclectic
-typo	NEIGHBOUR	mongrrls	mongrels
-typo	NEIGHBOUR	playwrught	playwright
-typo	TRANSPOSE	midlnad	midland
-typo	DOUBLE	buckarooo	buckaroo
-typo	NEIGHBOUR	tamnen	tannen
-typo	NEIGHBOUR	exledient	expedient
-typo	NEIGHBOUR	ialle	kalle
-typo	NEIGHBOUR	rerrell	terrell
-typo	NEIGHBOUR	volr	volt
-typo	EXTRA_SPACE	enf+orced	enforced
-typo	MISSING_SPACE	grouchosplendor	groucho splendor
-typo	NEIGHBOUR	keystond	keystone
-typo	TRANSPOSE	pecrhed	perched
-typo	OMIT	jouls	joules
-typo	MISSING_SPACE	nattyexterminated	natty exterminated
-typo	TRANSPOSE	wolife	wolfie
-typo	OMIT	sdhu	sadhu
-typo	NEIGHBOUR	barj	bari
-typo	EXTRA_SPACE	m+asaki	masaki
-typo	NEIGHBOUR	transpinder	transponder
-typo	INSERT	bunbgled	bungled
-typo	NEIGHBOUR	expredses	expresses
-typo	INSERT	juid	jud
-typo	NEIGHBOUR	jqbs	jabs
-typo	TRANSPOSE	toino	tonio
-typo	INSERT	lettrerman	letterman
-typo	DOUBLE	callendars	calendars
-typo	TRANSPOSE	forstre	forster
-typo	INSERT	alkisha	alisha
-typo	NEIGHBOUR	intetned	interned
-typo	OMIT	sprin	sprain
-typo	NEIGHBOUR	telecasr	telecast
-typo	MISSING_SPACE	eidaugusta	eid augusta
-typo	NEIGHBOUR	dobaghy	donaghy
-typo	NEIGHBOUR	martrll	martell
-typo	NEIGHBOUR	elkibs	elkins
-typo	EXTRA_SPACE	succum+b	succumb
-typo	NEIGHBOUR	sstire	satire
-typo	OMIT	abourer	labourer
-typo	OMIT	higeru	shigeru
-typo	NEIGHBOUR	foctitious	fictitious
-typo	OMIT	prtisan	partisan
-typo	TRANSPOSE	frazzlde	frazzled
-typo	INSERT	concforde	concorde
-typo	NEIGHBOUR	lwonie	leonie
-typo	NEIGHBOUR	teleparh	telepath
-typo	INSERT	hgairpin	hairpin
-typo	INSERT	supermnarkets	supermarkets
-typo	TRANSPOSE	srufaced	surfaced
-typo	DOUBLE	spartanss	spartans
-typo	NEIGHBOUR	vqlery	valery
-typo	OMIT	byassed	bypassed
-typo	NEIGHBOUR	jugfernaut	juggernaut
-typo	NEIGHBOUR	pibhead	pinhead
-typo	TRANSPOSE	naivn	navin
-typo	INSERT	overcomews	overcomes
-typo	MISSING_SPACE	lawyeredmanifestation	lawyered manifestation
-typo	TRANSPOSE	defectro	defector
-typo	MISSING_SPACE	hungrierprowl	hungrier prowl
-typo	TRANSPOSE	ewrin	erwin
-typo	NEIGHBOUR	lancsshire	lancashire
-typo	NEIGHBOUR	chrpnos	chronos
-typo	NEIGHBOUR	burmesw	burmese
-typo	MISSING_SPACE	buckingcarlyle	bucking carlyle
-typo	NEIGHBOUR	paxaca	oaxaca
-typo	OMIT	authoritaria	authoritarian
-typo	NEIGHBOUR	binforf	binford
-typo	DOUBLE	lightyeear	lightyear
-typo	OMIT	bosu	bosun
-typo	TRANSPOSE	greoc	greco
-typo	OMIT	gistening	glistening
-typo	TRANSPOSE	agrb	garb
-typo	NEIGHBOUR	narten	marten
-typo	NEIGHBOUR	fatr	farr
-typo	NEIGHBOUR	enrolk	enroll
-typo	NEIGHBOUR	huadalupe	guadalupe
-typo	NEIGHBOUR	bohar	bihar
-typo	NEIGHBOUR	codinth	corinth
-typo	MISSING_SPACE	paralyticklan	paralytic klan
-typo	INSERT	jackassaes	jackasses
-typo	DOUBLE	yooshie	yoshie
-typo	TRANSPOSE	dicserning	discerning
-typo	NEIGHBOUR	eystace	eustace
-typo	NEIGHBOUR	teprisals	reprisals
-typo	NEIGHBOUR	flinky	flunky
-typo	NEIGHBOUR	stilper	stiller
-typo	NEIGHBOUR	nosos	nodos
-typo	EXTRA_SPACE	regul+atory	regulatory
-typo	EXTRA_SPACE	h+offa	hoffa
-typo	NEIGHBOUR	injuriouw	injurious
-typo	MISSING_SPACE	genoaswimmers	genoa swimmers
-typo	NEIGHBOUR	bucki	bucko
-typo	EXTRA_SPACE	c+ortes	cortes
-typo	NEIGHBOUR	kioj	kion
-typo	OMIT	noseleeds	nosebleeds
-typo	NEIGHBOUR	unlicensrd	unlicensed
-typo	TRANSPOSE	untcracker	nutcracker
-typo	OMIT	aorted	aborted
-typo	NEIGHBOUR	tenctonsse	tenctonese
-typo	INSERT	coissacks	cossacks
-typo	INSERT	atkinsaon	atkinson
-typo	NEIGHBOUR	ihdra	indra
-typo	DOUBLE	euphoricc	euphoric
-typo	OMIT	developmentl	developmental
-typo	NEIGHBOUR	neeer	newer
-typo	INSERT	roseyu	rosey
-typo	NEIGHBOUR	unintenrional	unintentional
-typo	INSERT	crowdinmg	crowding
-typo	MISSING_SPACE	clottingfrazier	clotting frazier
-typo	EXTRA_SPACE	b+ehest	behest
-typo	INSERT	gauylt	gault
-typo	NEIGHBOUR	bayoneg	bayonet
-typo	DOUBLE	edducator	educator
-typo	TRANSPOSE	civiliyt	civility
-typo	MISSING_SPACE	porquepedigree	porque pedigree
-typo	NEIGHBOUR	foothilld	foothills
-typo	NEIGHBOUR	dafkened	darkened
-typo	TRANSPOSE	annievrsaries	anniversaries
-typo	EXTRA_SPACE	k+itano	kitano
-typo	EXTRA_SPACE	io+u	iou
-typo	NEIGHBOUR	hygiwnic	hygienic
-typo	EXTRA_SPACE	tit+i	titi
-typo	TRANSPOSE	malfunctoins	malfunctions
-typo	OMIT	cinc	cinco
-typo	OMIT	fecki	feckin
-typo	OMIT	rhan	orhan
-typo	OMIT	waterd	watered
-typo	NEIGHBOUR	ahinsengumi	shinsengumi
-typo	NEIGHBOUR	ktantz	krantz
-typo	DOUBLE	blackwoood	blackwood
-typo	OMIT	cheie	chewie
-typo	DOUBLE	schooolmaster	schoolmaster
-typo	NEIGHBOUR	bowdem	bowden
-typo	OMIT	prcipice	precipice
-typo	NEIGHBOUR	jeqeller	jeweller
-typo	OMIT	sponoring	sponsoring
-typo	NEIGHBOUR	vuardhouse	guardhouse
-typo	NEIGHBOUR	alaneda	alameda
-typo	EXTRA_SPACE	ish+ida	ishida
-typo	INSERT	gernus	genus
-typo	TRANSPOSE	electar	electra
-typo	MISSING_SPACE	sicorchestrated	sic orchestrated
-typo	NEIGHBOUR	erps	eros
-typo	NEIGHBOUR	hamsda	hamada
-typo	OMIT	repirman	repairman
-typo	NEIGHBOUR	vrtting	vetting
-typo	NEIGHBOUR	rallirs	rallies
-typo	NEIGHBOUR	inbeknownst	unbeknownst
-typo	DOUBLE	schroedder	schroeder
-typo	NEIGHBOUR	kruster	krister
-typo	NEIGHBOUR	molestee	molester
-typo	NEIGHBOUR	rowette	rosette
-typo	NEIGHBOUR	spongebov	spongebob
-typo	NEIGHBOUR	ouffing	puffing
-typo	NEIGHBOUR	cushu	cushy
-typo	OMIT	weson	wesson
-typo	TRANSPOSE	montengero	montenegro
-typo	INSERT	fragin	fagin
-typo	NEIGHBOUR	spottu	spotty
-typo	TRANSPOSE	turstee	trustee
-typo	NEIGHBOUR	kutds	kurds
-typo	NEIGHBOUR	racwuet	racquet
-typo	INSERT	escaqlade	escalade
-typo	NEIGHBOUR	vask	bask
-typo	NEIGHBOUR	mapper	mapped
-typo	NEIGHBOUR	plungdr	plunger
-typo	TRANSPOSE	bhu	buh
-typo	NEIGHBOUR	kjdo	kudo
-typo	NEIGHBOUR	pliwed	plowed
-typo	NEIGHBOUR	juliqna	juliana
-typo	NEIGHBOUR	aages	sages
-typo	NEIGHBOUR	sherbrt	sherbet
-typo	TRANSPOSE	sackign	sacking
-typo	NEIGHBOUR	subduw	subdue
-typo	NEIGHBOUR	ezorbitant	exorbitant
-typo	EXTRA_SPACE	fre+ebie	freebie
-typo	NEIGHBOUR	cjews	chews
-typo	NEIGHBOUR	crosdhairs	crosshairs
-typo	NEIGHBOUR	batiatua	batiatus
-typo	INSERT	enhanjcing	enhancing
-typo	NEIGHBOUR	contrqdicting	contradicting
-typo	OMIT	kryptonan	kryptonian
-typo	DOUBLE	moritzz	moritz
-typo	NEIGHBOUR	norrid	norrie
-typo	OMIT	strictes	strictest
-typo	TRANSPOSE	chimear	chimera
-typo	NEIGHBOUR	durhan	durham
-typo	DOUBLE	verbatimm	verbatim
-typo	TRANSPOSE	udrand	durand
-typo	DOUBLE	meringuee	meringue
-typo	OMIT	chimnys	chimneys
-typo	NEIGHBOUR	dervicing	servicing
-typo	NEIGHBOUR	tarrqnt	tarrant
-typo	OMIT	ricklayer	bricklayer
-typo	DOUBLE	uninterestiing	uninteresting
-typo	TRANSPOSE	obgey	bogey
-typo	OMIT	corcran	corcoran
-typo	NEIGHBOUR	fabkes	fables
-typo	NEIGHBOUR	swoopjng	swooping
-typo	TRANSPOSE	anniversarise	anniversaries
-typo	DOUBLE	purviss	purvis
-typo	TRANSPOSE	trigae	triage
-typo	NEIGHBOUR	syik	shik
-typo	NEIGHBOUR	procwssor	processor
-typo	DOUBLE	macarenaa	macarena
-typo	TRANSPOSE	tortuers	tortures
-typo	NEIGHBOUR	chimrra	chimera
-typo	EXTRA_SPACE	appariti+on	apparition
-typo	NEIGHBOUR	lanzaki	kanzaki
-typo	INSERT	mathjis	mathis
-typo	NEIGHBOUR	ptojectionist	projectionist
-typo	OMIT	cclaim	acclaim
-typo	OMIT	seard	seared
-typo	MISSING_SPACE	zaiuscretin	zaius cretin
-typo	DOUBLE	periiscope	periscope
-typo	TRANSPOSE	euthansaia	euthanasia
-typo	NEIGHBOUR	snibal	anibal
-typo	INSERT	cerberfus	cerberus
-typo	NEIGHBOUR	forthwitj	forthwith
-typo	EXTRA_SPACE	i+llustration	illustration
-typo	TRANSPOSE	tubign	tubing
-typo	EXTRA_SPACE	ba+ddest	baddest
-typo	NEIGHBOUR	apterations	alterations
-typo	MISSING_SPACE	temptationsdenim	temptations denim
-typo	NEIGHBOUR	bonber	bonner
-typo	DOUBLE	ddirectives	directives
-typo	TRANSPOSE	uriante	urinate
-typo	INSERT	profgiling	profiling
-typo	TRANSPOSE	rboins	robins
-typo	INSERT	jansenm	jansen
-typo	OMIT	piecig	piecing
-typo	OMIT	mund	mundy
-typo	NEIGHBOUR	pontiax	pontiac
-typo	NEIGHBOUR	waszup	wassup
-typo	NEIGHBOUR	gawming	gawking
-typo	DOUBLE	apothecaryy	apothecary
-typo	OMIT	atalogs	catalogs
-typo	NEIGHBOUR	surfwd	surfed
-typo	NEIGHBOUR	gradwr	grader
-typo	NEIGHBOUR	gantastical	fantastical
-typo	INSERT	outnumbere	outnumber
-typo	NEIGHBOUR	thredsomes	threesomes
-typo	INSERT	shamelewssly	shamelessly
-typo	OMIT	byone	bygone
-typo	NEIGHBOUR	senjority	seniority
-typo	TRANSPOSE	latvina	latvian
-typo	NEIGHBOUR	sumptuoys	sumptuous
-typo	MISSING_SPACE	nocturnalclubbing	nocturnal clubbing
-typo	NEIGHBOUR	julu	juli
-typo	NEIGHBOUR	sumeroan	sumerian
-typo	TRANSPOSE	serar	serra
-typo	OMIT	uppes	uppers
-typo	NEIGHBOUR	militantd	militants
-typo	NEIGHBOUR	roothills	foothills
-typo	INSERT	lordxy	lordy
-typo	EXTRA_SPACE	vil+ma	vilma
-typo	EXTRA_SPACE	surr+enders	surrenders
-typo	NEIGHBOUR	motivatilnal	motivational
-typo	TRANSPOSE	sitsine	sistine
-typo	INSERT	iond	ind
-typo	NEIGHBOUR	turmerjc	turmeric
-typo	DOUBLE	exemppt	exempt
-typo	NEIGHBOUR	axtivates	activates
-typo	INSERT	wqrongful	wrongful
-typo	TRANSPOSE	epxresses	expresses
-typo	NEIGHBOUR	rewrotten	rewritten
-typo	INSERT	jkanelle	janelle
-typo	INSERT	hareboring	harboring
-typo	NEIGHBOUR	rrddish	reddish
-typo	OMIT	urret	turret
-typo	NEIGHBOUR	sunsyroke	sunstroke
-typo	TRANSPOSE	warlrods	warlords
-typo	OMIT	prtake	partake
-typo	EXTRA_SPACE	spee+dway	speedway
-typo	OMIT	fshions	fashions
-typo	NEIGHBOUR	stqsi	stasi
-typo	NEIGHBOUR	positionong	positioning
-typo	DOUBLE	selttzer	seltzer
-typo	NEIGHBOUR	necklime	neckline
-typo	EXTRA_SPACE	co+llaborated	collaborated
-typo	DOUBLE	breakthhroughs	breakthroughs
-typo	OMIT	ainash	avinash
-typo	OMIT	cloiste	cloister
-typo	NEIGHBOUR	pierer	pieter
-typo	OMIT	devurs	devours
-typo	TRANSPOSE	balwing	bawling
-typo	EXTRA_SPACE	oshi+n	oshin
-typo	TRANSPOSE	aptahetic	apathetic
-typo	NEIGHBOUR	barled	barked
-typo	OMIT	wght	wight
-typo	INSERT	saurveying	surveying
-typo	NEIGHBOUR	twentieyh	twentieth
-typo	NEIGHBOUR	bandwagom	bandwagon
-typo	EXTRA_SPACE	bric+e	brice
-typo	NEIGHBOUR	vittuoso	virtuoso
-typo	INSERT	paqyal	payal
-typo	EXTRA_SPACE	smir+k	smirk
-typo	TRANSPOSE	stigning	stinging
-typo	TRANSPOSE	chimrea	chimera
-typo	OMIT	sbsidy	subsidy
-typo	TRANSPOSE	culap	culpa
-typo	TRANSPOSE	compoistions	compositions
-typo	TRANSPOSE	ohoters	hooters
-typo	OMIT	dwar	dewar
-typo	NEIGHBOUR	jaciste	maciste
-typo	NEIGHBOUR	cwlebratory	celebratory
-typo	INSERT	irtfan	irfan
-typo	OMIT	risket	brisket
-typo	TRANSPOSE	ebreft	bereft
-typo	EXTRA_SPACE	ille+gals	illegals
-typo	OMIT	oggiest	foggiest
-typo	MISSING_SPACE	squalidperi	squalid peri
-typo	NEIGHBOUR	blecb	blech
-typo	INSERT	streewp	streep
-typo	MISSING_SPACE	rakeshreassigned	rakesh reassigned
-typo	TRANSPOSE	prur	purr
-typo	NEIGHBOUR	bdamer	beamer
-typo	NEIGHBOUR	riamed	roamed
-typo	TRANSPOSE	hsaker	shaker
-typo	NEIGHBOUR	monotonoua	monotonous
-typo	MISSING_SPACE	crierbismarck	crier bismarck
-typo	DOUBLE	grattified	gratified
-typo	OMIT	iexcusable	inexcusable
-typo	NEIGHBOUR	wedgee	wedged
-typo	NEIGHBOUR	splrty	sporty
-typo	NEIGHBOUR	ventennial	centennial
-typo	NEIGHBOUR	repljcas	replicas
-typo	INSERT	cordsell	cordell
-typo	INSERT	maqrgarine	margarine
-typo	TRANSPOSE	gogue	gouge
-typo	INSERT	sulotry	sultry
-typo	INSERT	excveeds	exceeds
-typo	INSERT	zaqps	zaps
-typo	TRANSPOSE	ufnulfilled	unfulfilled
-typo	OMIT	dooy	doozy
-typo	DOUBLE	ffilii	filii
-typo	INSERT	poablito	pablito
-typo	NEIGHBOUR	cwlais	calais
-typo	TRANSPOSE	speebdoat	speedboat
-typo	NEIGHBOUR	raptute	rapture
-typo	NEIGHBOUR	vicipusly	viciously
-typo	NEIGHBOUR	backpscks	backpacks
-typo	NEIGHBOUR	hillt	hilly
-typo	NEIGHBOUR	pwcs	pecs
-typo	NEIGHBOUR	etacie	stacie
-typo	NEIGHBOUR	seamsyress	seamstress
-typo	NEIGHBOUR	hydong	hyeong
-typo	NEIGHBOUR	sgoal	shoal
-typo	INSERT	punmta	punta
-typo	OMIT	hypoteses	hypotheses
-typo	DOUBLE	installlments	installments
-typo	DOUBLE	malevollent	malevolent
-typo	INSERT	qwuint	quint
-typo	OMIT	walway	walkway
-typo	INSERT	taigfa	taiga
-typo	INSERT	sasladin	saladin
-typo	NEIGHBOUR	mosestly	modestly
-typo	NEIGHBOUR	sxulpted	sculpted
-typo	DOUBLE	vollt	volt
-typo	NEIGHBOUR	faza	raza
-typo	NEIGHBOUR	trt	tet
-typo	NEIGHBOUR	liau	luau
-typo	NEIGHBOUR	gfifter	grifter
-typo	NEIGHBOUR	abracaxabra	abracadabra
-typo	NEIGHBOUR	lneumatic	pneumatic
-typo	NEIGHBOUR	dedirected	redirected
-typo	EXTRA_SPACE	anniversari+es	anniversaries
-typo	NEIGHBOUR	sruba	aruba
-typo	NEIGHBOUR	pendrock	pendrick
-typo	NEIGHBOUR	krrbs	krebs
-typo	NEIGHBOUR	entangked	entangled
-typo	NEIGHBOUR	dittbag	dirtbag
-typo	NEIGHBOUR	reoieves	relieves
-typo	NEIGHBOUR	manloness	manliness
-typo	OMIT	invked	invoked
-typo	INSERT	patronizinbg	patronizing
-typo	OMIT	litered	littered
-typo	OMIT	bettia	bettina
-typo	NEIGHBOUR	emot	emit
-typo	NEIGHBOUR	baptiaed	baptised
-typo	INSERT	flesxing	flexing
-typo	NEIGHBOUR	mwnoj	manoj
-typo	TRANSPOSE	viriilty	virility
-typo	EXTRA_SPACE	r+obo	robo
-typo	NEIGHBOUR	ryoya	ryota
-typo	NEIGHBOUR	emoties	empties
-typo	NEIGHBOUR	cgiba	chiba
-typo	EXTRA_SPACE	down+er	downer
-typo	DOUBLE	hagglling	haggling
-typo	INSERT	anbsel	ansel
-typo	NEIGHBOUR	alinq	alina
-typo	NEIGHBOUR	grensel	grendel
-typo	INSERT	enropn	enron
-typo	OMIT	hig	haig
-typo	OMIT	fydor	fyodor
-typo	INSERT	reeforms	reforms
-typo	NEIGHBOUR	madsacres	massacres
-typo	OMIT	rcuperate	recuperate
-typo	NEIGHBOUR	kingers	lingers
-typo	NEIGHBOUR	synxh	synch
-typo	INSERT	skupinj	skupin
-typo	NEIGHBOUR	follhouse	dollhouse
-typo	MISSING_SPACE	metallicarookies	metallica rookies
-typo	NEIGHBOUR	horoscooes	horoscopes
-typo	NEIGHBOUR	sinvled	singled
-typo	DOUBLE	sanittary	sanitary
-typo	OMIT	mifed	miffed
-typo	INSERT	cvomer	comer
-typo	NEIGHBOUR	boshi	bodhi
-typo	INSERT	coprman	corman
-typo	DOUBLE	lancashiire	lancashire
-typo	OMIT	gistening	glistening
-typo	NEIGHBOUR	goaree	goatee
-typo	OMIT	unitentional	unintentional
-typo	OMIT	liberce	liberace
-typo	NEIGHBOUR	bettd	betts
-typo	NEIGHBOUR	beeler	beeper
-typo	OMIT	rampat	rampant
-typo	INSERT	hallmasrk	hallmark
-typo	DOUBLE	angeliic	angelic
-typo	INSERT	cxalder	calder
-typo	NEIGHBOUR	walloo	wallop
-typo	NEIGHBOUR	emfs	emts
-typo	NEIGHBOUR	portrayjng	portraying
-typo	NEIGHBOUR	bamgladesh	bangladesh
-typo	DOUBLE	newfooundland	newfoundland
-typo	TRANSPOSE	sginaled	signaled
-typo	NEIGHBOUR	shakyi	shakti
-typo	MISSING_SPACE	snackingtsui	snacking tsui
-typo	TRANSPOSE	strnads	strands
-typo	INSERT	etceterda	etcetera
-typo	NEIGHBOUR	lucrecis	lucrecia
-typo	NEIGHBOUR	commissiiners	commissioners
-typo	NEIGHBOUR	buvkled	buckled
-typo	INSERT	sdfu	sdu
-typo	TRANSPOSE	sobmrero	sombrero
-typo	NEIGHBOUR	merfill	merrill
-typo	INSERT	hbysterically	hysterically
-typo	MISSING_SPACE	toddystetson	toddy stetson
-typo	OMIT	ucompromising	uncompromising
-typo	INSERT	yosaemite	yosemite
-typo	NEIGHBOUR	anysy	antsy
-typo	TRANSPOSE	caebza	cabeza
-typo	NEIGHBOUR	midpri	midori
-typo	TRANSPOSE	cihldress	childress
-typo	NEIGHBOUR	rewuiring	requiring
-typo	INSERT	damswels	damsels
-typo	MISSING_SPACE	justifyingplankton	justifying plankton
-typo	NEIGHBOUR	barribg	barring
-typo	INSERT	mkva	mva
-typo	NEIGHBOUR	anghlar	angular
-typo	INSERT	compoksitions	compositions
-typo	MISSING_SPACE	wrenalgorithms	wren algorithms
-typo	OMIT	jaundce	jaundice
-typo	OMIT	krig	krieg
-typo	NEIGHBOUR	volpey	volley
-typo	TRANSPOSE	srtayed	strayed
-typo	NEIGHBOUR	dominqtes	dominates
-typo	NEIGHBOUR	coworkwr	coworker
-typo	NEIGHBOUR	uniquenesa	uniqueness
-typo	TRANSPOSE	edntists	dentists
-typo	OMIT	oq	coq
-typo	INSERT	anniversariesa	anniversaries
-typo	OMIT	santum	sanctum
-typo	INSERT	dretainees	detainees
-typo	INSERT	pocp	pcp
-typo	INSERT	brasssiere	brassiere
-typo	TRANSPOSE	cerdited	credited
-typo	NEIGHBOUR	darnlwy	darnley
-typo	NEIGHBOUR	itgy	iggy
-typo	EXTRA_SPACE	dissec+ted	dissected
-typo	NEIGHBOUR	metcald	metcalf
-typo	NEIGHBOUR	qcademically	academically
-typo	INSERT	bnukowski	bukowski
-typo	NEIGHBOUR	unplannsd	unplanned
-typo	INSERT	chitrty	chitty
-typo	OMIT	authnticated	authenticated
-typo	NEIGHBOUR	mechamisms	mechanisms
-typo	DOUBLE	dobsoon	dobson
-typo	EXTRA_SPACE	slack+s	slacks
-typo	NEIGHBOUR	qrestled	wrestled
-typo	NEIGHBOUR	benmie	bennie
-typo	INSERT	cedsars	cedars
-typo	OMIT	disciminate	discriminate
-typo	NEIGHBOUR	moithwash	mouthwash
-typo	INSERT	retasiler	retailer
-typo	NEIGHBOUR	jabitable	habitable
-typo	NEIGHBOUR	ibdy	indy
-typo	NEIGHBOUR	teembles	trembles
-typo	NEIGHBOUR	fitsts	firsts
-typo	NEIGHBOUR	goldsmirh	goldsmith
-typo	NEIGHBOUR	thirdlt	thirdly
-typo	NEIGHBOUR	bloofstained	bloodstained
-typo	DOUBLE	aggility	agility
-typo	MISSING_SPACE	moratoriumimpure	moratorium impure
-typo	NEIGHBOUR	moudy	mousy
-typo	INSERT	willerm	willem
-typo	NEIGHBOUR	steamboay	steamboat
-typo	OMIT	umming	bumming
-typo	TRANSPOSE	valrey	valery
-typo	NEIGHBOUR	cjamps	champs
-typo	INSERT	pereirta	pereira
-typo	NEIGHBOUR	sensatiins	sensations
-typo	NEIGHBOUR	yglier	uglier
-typo	NEIGHBOUR	binfore	binford
-typo	DOUBLE	successees	successes
-typo	INSERT	hanbgout	hangout
-typo	MISSING_SPACE	sabaabsorbing	saba absorbing
-typo	NEIGHBOUR	heq	hea
-typo	INSERT	formaldehyude	formaldehyde
-typo	NEIGHBOUR	lkk	kkk
-typo	INSERT	bacvkups	backups
-typo	NEIGHBOUR	ankata	ankara
-typo	NEIGHBOUR	dtillborn	stillborn
-typo	NEIGHBOUR	rwveille	reveille
-typo	OMIT	rsponsibly	responsibly
-typo	MISSING_SPACE	bashfulscorpio	bashful scorpio
-typo	NEIGHBOUR	candlesticj	candlestick
-typo	INSERT	eyrew	eyre
-typo	NEIGHBOUR	wlectrified	electrified
-typo	TRANSPOSE	olafers	loafers
-typo	INSERT	ioci	ici
-typo	OMIT	stking	staking
-typo	NEIGHBOUR	tiopy	tippy
-typo	OMIT	hubub	hubbub
-typo	NEIGHBOUR	oroented	oriented
-typo	NEIGHBOUR	nqnni	nanni
-typo	NEIGHBOUR	aeamus	seamus
-typo	INSERT	uyniversally	universally
-typo	DOUBLE	macphersson	macpherson
-typo	NEIGHBOUR	rwnato	renato
-typo	DOUBLE	duundee	dundee
-typo	INSERT	rotsd	rots
-typo	NEIGHBOUR	ssthmatic	asthmatic
-typo	NEIGHBOUR	ceuises	cruises
-typo	DOUBLE	grannada	granada
-typo	MISSING_SPACE	complacencygoddamnit	complacency goddamnit
-typo	NEIGHBOUR	cenyerpiece	centerpiece
-typo	DOUBLE	viggorously	vigorously
-typo	NEIGHBOUR	motoqn	motown
-typo	NEIGHBOUR	nicarqgua	nicaragua
-typo	DOUBLE	braahma	brahma
-typo	DOUBLE	paatting	patting
-typo	DOUBLE	weasells	weasels
-typo	OMIT	wiifred	winifred
-typo	NEIGHBOUR	bacllash	backlash
-typo	INSERT	popstponement	postponement
-typo	MISSING_SPACE	tinkerbellcharissa	tinkerbell charissa
-typo	NEIGHBOUR	culpepprr	culpepper
-typo	INSERT	oirton	orton
-typo	OMIT	jurasic	jurassic
-typo	TRANSPOSE	hcui	chui
-typo	EXTRA_SPACE	vee+ra	veera
-typo	EXTRA_SPACE	c+odfish	codfish
-typo	INSERT	fightinj	fightin
-typo	NEIGHBOUR	disbandrd	disbanded
-typo	NEIGHBOUR	joaba	joana
-typo	EXTRA_SPACE	men+thol	menthol
-typo	NEIGHBOUR	hacuenda	hacienda
-typo	NEIGHBOUR	clece	cleve
-typo	NEIGHBOUR	prrsisted	persisted
-typo	NEIGHBOUR	disaopointments	disappointments
-typo	NEIGHBOUR	admim	admin
-typo	NEIGHBOUR	glumpsed	glimpsed
-typo	OMIT	humbu	humbug
-typo	NEIGHBOUR	dyet	dyer
-typo	MISSING_SPACE	congapurses	conga purses
-typo	NEIGHBOUR	ventriclw	ventricle
-typo	NEIGHBOUR	jalipy	jalopy
-typo	NEIGHBOUR	trpjans	trojans
-typo	OMIT	ortem	mortem
-typo	MISSING_SPACE	hanukkahreplacements	hanukkah replacements
-typo	TRANSPOSE	idnira	indira
-typo	TRANSPOSE	ginoromus	ginormous
-typo	NEIGHBOUR	eveemore	evermore
-typo	TRANSPOSE	plcaenta	placenta
-typo	NEIGHBOUR	liracy	piracy
-typo	NEIGHBOUR	effortlesa	effortless
-typo	TRANSPOSE	bureaucrtaic	bureaucratic
-typo	INSERT	shgoveling	shoveling
-typo	EXTRA_SPACE	ero+sion	erosion
-typo	EXTRA_SPACE	cal+iphate	caliphate
-typo	NEIGHBOUR	plqyback	playback
-typo	OMIT	havings	shavings
-typo	DOUBLE	ccustodian	custodian
-typo	INSERT	balklantine	ballantine
-typo	NEIGHBOUR	exfesses	excesses
-typo	OMIT	shif	shifu
-typo	OMIT	inting	hinting
-typo	INSERT	blpa	bla
-typo	TRANSPOSE	reetnry	reentry
-typo	NEIGHBOUR	lsshing	lashing
-typo	DOUBLE	ssakai	sakai
-typo	INSERT	diswtantly	distantly
-typo	NEIGHBOUR	tinroil	tinfoil
-typo	NEIGHBOUR	unattsched	unattached
-typo	NEIGHBOUR	aema	sema
-typo	OMIT	tihtened	tightened
-typo	NEIGHBOUR	ensyme	enzyme
-typo	NEIGHBOUR	hert	gert
-typo	NEIGHBOUR	bridgetts	bridgette
-typo	NEIGHBOUR	consgituents	constituents
-typo	INSERT	styy	sty
-typo	INSERT	nyanjg	nyang
-typo	MISSING_SPACE	wessexsuburb	wessex suburb
-typo	TRANSPOSE	bloodlsut	bloodlust
-typo	NEIGHBOUR	dissatisfiee	dissatisfied
-typo	MISSING_SPACE	bloominkosovo	bloomin kosovo
-typo	NEIGHBOUR	xeploying	deploying
-typo	NEIGHBOUR	microbr	microbe
-typo	OMIT	imlosion	implosion
-rare	whizz
-rare	natesville
-rare	nasim
-rare	updrafts
-rare	fretted
-rare	proletarians
-rare	cajuns
-rare	dickface
-rare	nakura
-rare	squonk
-rare	giga
-rare	taronia
-rare	hatsuko
-rare	oceania
-rare	unladylike
-rare	shorting
-rare	silkscreen
-rare	belenko
-rare	freeport
-rare	lumbered
-rare	berghof
-rare	tatp
-rare	hometowns
-rare	yourhands
-rare	fujikura
-rare	grayden
-rare	cici
-rare	mcarthur
-rare	ghanima
-rare	dondi
-rare	burdon
-rare	golovina
-rare	urbain
-rare	titania
-rare	happenning
-rare	krotchy
-rare	antar
-rare	emmie
-rare	explaination
-rare	charanpur
-rare	hashemi
-rare	vaientina
-rare	magg
-rare	jeggings
-rare	treblemakers
-rare	mareuil
-rare	latecomers
-rare	ilbo
-rare	vour
-rare	stickier
-rare	shoestring
-rare	amled
-rare	agama
-rare	balle
-rare	thornberry
-rare	infuriates
-rare	maybold
-rare	lamarca
-rare	nyder
-rare	taketh
-rare	satbeer
-rare	steamships
-rare	receptionists
-rare	vanmeer
-rare	cyrene
-rare	coddling
-rare	braque
-rare	touristy
-rare	afterthem
-rare	skaro
-rare	belgica
-rare	xoxo
-rare	plasmas
-rare	redge
-rare	phalanges
-rare	anusuya
-rare	xiaoling
-rare	planer
-rare	rancour
-rare	rosatti
-rare	wilpharma
-rare	billeting
-rare	cosmokrator
-rare	relaying
-rare	greenhouses
-rare	ernakulam
-rare	matsubara
+typo	TRANSPOSE	finlya	finlay
+typo	NEIGHBOUR	meadrn	meaden
+typo	OMIT	grg	grug
+typo	TRANSPOSE	pullmna	pullman
+typo	DOUBLE	eorahha	eoraha
+typo	NEIGHBOUR	neapolitam	neapolitan
+typo	INSERT	doiminick	dominick
+typo	TRANSPOSE	chaepra	chapera
+typo	EXTRA_SPACE	c+rackhead	crackhead
+typo	NEIGHBOUR	geckin	feckin
+typo	NEIGHBOUR	gaskdt	gasket
+typo	OMIT	wyer	wyler
+typo	DOUBLE	levv	lev
+typo	NEIGHBOUR	dozie	dodie
+typo	NEIGHBOUR	haroer	harker
+typo	OMIT	uon	buon
+typo	INSERT	pedsicure	pedicure
+typo	EXTRA_SPACE	s+antino	santino
+typo	DOUBLE	unnfolds	unfolds
+typo	MISSING_SPACE	formulatednikola	formulated nikola
+typo	OMIT	octoring	doctoring
+typo	OMIT	aloy	alloy
+typo	NEIGHBOUR	pubitive	punitive
+typo	INSERT	ethnicxity	ethnicity
+typo	NEIGHBOUR	lawlessnsss	lawlessness
+typo	INSERT	alejandrea	alejandra
+typo	NEIGHBOUR	kazda	mazda
+typo	NEIGHBOUR	duzter	duster
+typo	NEIGHBOUR	legionnaiee	legionnaire
+typo	OMIT	brunswck	brunswick
+typo	NEIGHBOUR	grisba	grisha
+typo	NEIGHBOUR	bellhoo	bellhop
+typo	NEIGHBOUR	relentlezsly	relentlessly
+typo	NEIGHBOUR	delled	felled
+typo	TRANSPOSE	masquearding	masquerading
+typo	INSERT	texzans	texans
+typo	OMIT	hases	phases
+typo	NEIGHBOUR	hruiser	bruiser
+typo	DOUBLE	barmann	barman
+typo	NEIGHBOUR	smuy	smut
+typo	INSERT	koidai	kodai
+typo	TRANSPOSE	kaliedo	kaleido
+typo	EXTRA_SPACE	ran+di	randi
+typo	NEIGHBOUR	wunup	sunup
+typo	NEIGHBOUR	chemicakly	chemically
+typo	MISSING_SPACE	bestsellerbusiest	bestseller busiest
+typo	INSERT	almanjac	almanac
+typo	DOUBLE	breeeder	breeder
+typo	NEIGHBOUR	methosical	methodical
+typo	NEIGHBOUR	hardaood	hardwood
+typo	NEIGHBOUR	postuting	posturing
+typo	EXTRA_SPACE	c+utlery	cutlery
+typo	NEIGHBOUR	corniah	cornish
+typo	NEIGHBOUR	nonarchs	monarchs
+typo	NEIGHBOUR	suedw	suede
+typo	NEIGHBOUR	camaraferie	camaraderie
+typo	INSERT	timberlkake	timberlake
+typo	NEIGHBOUR	proverbe	proverbs
+typo	NEIGHBOUR	allahi	allahu
+typo	MISSING_SPACE	maneuveringpawns	maneuvering pawns
+typo	NEIGHBOUR	reactibate	reactivate
+typo	NEIGHBOUR	tioia	gioia
+typo	TRANSPOSE	buxtno	buxton
+typo	NEIGHBOUR	strrilized	sterilized
+typo	NEIGHBOUR	grouwe	grouse
+typo	OMIT	wooward	woodward
+typo	TRANSPOSE	uqacks	quacks
+typo	NEIGHBOUR	finhering	fingering
+typo	NEIGHBOUR	rakea	rakes
+typo	NEIGHBOUR	outpatieny	outpatient
+typo	TRANSPOSE	semastress	seamstress
+typo	TRANSPOSE	uactions	auctions
+typo	NEIGHBOUR	chepl	cheol
+typo	NEIGHBOUR	gearer	geared
+typo	INSERT	oxytokcin	oxytocin
+typo	MISSING_SPACE	platingcaruso	plating caruso
+typo	EXTRA_SPACE	aimle+ssly	aimlessly
+typo	NEIGHBOUR	sasism	sadism
+typo	NEIGHBOUR	katvia	latvia
+typo	DOUBLE	stubbornnness	stubbornness
+typo	NEIGHBOUR	sispensed	dispensed
+typo	OMIT	shril	shrill
+typo	NEIGHBOUR	sabueo	saburo
+typo	NEIGHBOUR	jangljng	jangling
+typo	OMIT	pilage	pillage
+typo	MISSING_SPACE	girardunfriendly	girard unfriendly
+typo	NEIGHBOUR	barnia	narnia
+typo	EXTRA_SPACE	euro+vision	eurovision
+typo	OMIT	anie	anime
+typo	NEIGHBOUR	groindskeeper	groundskeeper
+typo	TRANSPOSE	higuhci	higuchi
+typo	MISSING_SPACE	nanitesradically	nanites radically
+typo	NEIGHBOUR	qalther	walther
+typo	EXTRA_SPACE	spra+ng	sprang
+typo	INSERT	uncomnpromising	uncompromising
+typo	OMIT	arter	barter
+typo	NEIGHBOUR	djimn	djinn
+typo	INSERT	saluty	salut
+typo	MISSING_SPACE	sgcjaneiro	sgc janeiro
+typo	INSERT	heawlers	healers
+typo	NEIGHBOUR	blocu	bloch
+typo	NEIGHBOUR	bretob	breton
+typo	EXTRA_SPACE	b+ois	bois
+typo	INSERT	hytbrids	hybrids
+typo	NEIGHBOUR	fordy	cordy
+typo	INSERT	unmcouth	uncouth
+typo	TRANSPOSE	slikcer	slicker
+typo	NEIGHBOUR	ehinos	rhinos
+typo	NEIGHBOUR	vulle	ville
+typo	NEIGHBOUR	atrands	strands
+typo	DOUBLE	wugoong	wugong
+typo	NEIGHBOUR	tirah	torah
+typo	DOUBLE	yyasuko	yasuko
+typo	INSERT	afxfiliated	affiliated
+typo	MISSING_SPACE	carnivorousscams	carnivorous scams
+typo	TRANSPOSE	decoedr	decoder
+typo	OMIT	demetius	demetrius
+typo	NEIGHBOUR	shiomates	shipmates
+typo	NEIGHBOUR	recorderd	recorders
+typo	OMIT	frwarding	forwarding
+typo	INSERT	ruycksack	rucksack
+typo	NEIGHBOUR	cemtaur	centaur
+typo	EXTRA_SPACE	percha+nce	perchance
+typo	NEIGHBOUR	caressinh	caressing
+typo	NEIGHBOUR	abeasions	abrasions
+typo	INSERT	nhao	nao
+typo	NEIGHBOUR	traches	trachea
+typo	INSERT	hochstetterr	hochstetter
+typo	NEIGHBOUR	msdea	madea
+typo	EXTRA_SPACE	r+ic	ric
+typo	DOUBLE	burniin	burnin
+typo	INSERT	pathoigen	pathogen
+typo	NEIGHBOUR	antekope	antelope
+typo	NEIGHBOUR	otheeworldly	otherworldly
+typo	NEIGHBOUR	advenr	advent
+typo	TRANSPOSE	aneglic	angelic
+typo	OMIT	leity	levity
+typo	NEIGHBOUR	cosganza	costanza
+typo	EXTRA_SPACE	m+iyamoto	miyamoto
+typo	INSERT	ewlif	elif
+typo	NEIGHBOUR	vinico	vinick
+typo	INSERT	crerdited	credited
+typo	NEIGHBOUR	runmy	rummy
+typo	NEIGHBOUR	playzate	playdate
+typo	NEIGHBOUR	bavble	babble
+typo	NEIGHBOUR	airwopf	airwolf
+typo	NEIGHBOUR	famouzly	famously
+typo	INSERT	hoimeowners	homeowners
+typo	NEIGHBOUR	willfuply	willfully
+typo	TRANSPOSE	ugerre	guerre
+typo	EXTRA_SPACE	p+andemic	pandemic
+typo	OMIT	gliz	glitz
+typo	INSERT	insurgenty	insurgent
+typo	NEIGHBOUR	tbrives	thrives
+typo	EXTRA_SPACE	consu+merism	consumerism
+typo	TRANSPOSE	skyscrpaers	skyscrapers
+typo	DOUBLE	folsoom	folsom
+typo	TRANSPOSE	cabsah	casbah
+typo	NEIGHBOUR	tpda	toda
+typo	NEIGHBOUR	lamini	kamini
+typo	DOUBLE	gaables	gables
+typo	NEIGHBOUR	flsgstaff	flagstaff
+typo	OMIT	squirrlly	squirrelly
+typo	NEIGHBOUR	shutylecraft	shuttlecraft
+typo	OMIT	greefield	greenfield
+typo	DOUBLE	aans	ans
+typo	NEIGHBOUR	libwria	liberia
+typo	NEIGHBOUR	ghorax	thorax
+typo	NEIGHBOUR	shbterranean	subterranean
+typo	NEIGHBOUR	hypnotust	hypnotist
+typo	NEIGHBOUR	undonesian	indonesian
+typo	TRANSPOSE	iwno	wino
+typo	MISSING_SPACE	awkwardnessdismal	awkwardness dismal
+typo	NEIGHBOUR	qpothecary	apothecary
+typo	TRANSPOSE	guardhoues	guardhouse
+typo	NEIGHBOUR	leeps	peeps
+typo	NEIGHBOUR	wsrranted	warranted
+typo	NEIGHBOUR	kqta	kata
+typo	MISSING_SPACE	kittiesvomited	kitties vomited
+typo	NEIGHBOUR	eggsgell	eggshell
+typo	DOUBLE	rrenfield	renfield
+typo	INSERT	jeannewtte	jeannette
+typo	MISSING_SPACE	storefrontimprovised	storefront improvised
+typo	EXTRA_SPACE	hit+omi	hitomi
+typo	INSERT	mnundo	mundo
+typo	NEIGHBOUR	crawlwr	crawler
+typo	TRANSPOSE	hteorist	theorist
+typo	NEIGHBOUR	conprised	comprised
+typo	INSERT	dopdds	dodds
+typo	OMIT	homewners	homeowners
+typo	TRANSPOSE	ohrsing	horsing
+typo	NEIGHBOUR	salxburg	salzburg
+typo	NEIGHBOUR	refresbment	refreshment
+typo	TRANSPOSE	cahnd	chand
+typo	NEIGHBOUR	dsytona	daytona
+typo	INSERT	swalons	salons
+typo	NEIGHBOUR	mongok	mongol
+typo	INSERT	kiupling	kipling
+typo	NEIGHBOUR	disorirntation	disorientation
+typo	INSERT	gervasde	gervase
+typo	OMIT	ennant	pennant
+typo	NEIGHBOUR	bloodef	blooded
+typo	NEIGHBOUR	cokdest	coldest
+typo	MISSING_SPACE	housedkensington	housed kensington
+typo	INSERT	georfgian	georgian
+typo	NEIGHBOUR	amothering	smothering
+typo	NEIGHBOUR	wmazement	amazement
+typo	EXTRA_SPACE	w+ifi	wifi
+typo	NEIGHBOUR	unfukfilled	unfulfilled
+typo	TRANSPOSE	earhtworm	earthworm
+typo	NEIGHBOUR	mogrants	migrants
+typo	OMIT	porue	porque
+typo	OMIT	repite	respite
+typo	NEIGHBOUR	bapa	bala
+typo	NEIGHBOUR	appropriatelu	appropriately
+typo	NEIGHBOUR	oab	oan
+typo	NEIGHBOUR	multutude	multitude
+typo	TRANSPOSE	hcekhov	chekhov
+typo	TRANSPOSE	inutbation	intubation
+typo	NEIGHBOUR	disconcerying	disconcerting
+typo	NEIGHBOUR	immortwls	immortals
+typo	TRANSPOSE	arisnig	arising
+typo	NEIGHBOUR	autobomous	autonomous
+typo	MISSING_SPACE	bestiesbaird	besties baird
+typo	NEIGHBOUR	nirkoff	birkoff
+typo	OMIT	adybug	ladybug
+typo	NEIGHBOUR	nolla	holla
+typo	INSERT	hitcxhhikers	hitchhikers
+typo	NEIGHBOUR	vasfly	vastly
+typo	TRANSPOSE	tnider	tinder
+typo	MISSING_SPACE	duvetmusicals	duvet musicals
+typo	OMIT	isks	disks
+typo	INSERT	petalk	petal
+typo	EXTRA_SPACE	u+nbalanced	unbalanced
+typo	NEIGHBOUR	alrering	altering
+typo	NEIGHBOUR	agfie	aggie
+typo	MISSING_SPACE	mumsexcavation	mums excavation
+typo	DOUBLE	captioon	caption
+typo	INSERT	dsaddies	daddies
+typo	NEIGHBOUR	attackwrs	attackers
+typo	NEIGHBOUR	shoveping	shoveling
+typo	INSERT	amphgibians	amphibians
+typo	NEIGHBOUR	levlar	kevlar
+typo	MISSING_SPACE	blowjobsulterior	blowjobs ulterior
+typo	INSERT	preszsurized	pressurized
+typo	INSERT	dyinj	dyin
+typo	OMIT	wellng	welling
+typo	OMIT	disrespeced	disrespected
+typo	INSERT	cvabana	cabana
+typo	EXTRA_SPACE	marksm+an	marksman
+typo	OMIT	aucasus	caucasus
+typo	NEIGHBOUR	msrr	marr
+typo	INSERT	mayus	mays
+typo	MISSING_SPACE	sahilkeegan	sahil keegan
+typo	NEIGHBOUR	appraidal	appraisal
+typo	NEIGHBOUR	cobutn	coburn
+typo	NEIGHBOUR	auinine	quinine
+typo	OMIT	mldy	moldy
+typo	EXTRA_SPACE	wave+lengths	wavelengths
+typo	OMIT	wona	wonka
+typo	NEIGHBOUR	grammgs	grammys
+typo	NEIGHBOUR	sclerosos	sclerosis
+typo	OMIT	layfully	playfully
+typo	MISSING_SPACE	catwalkbenz	catwalk benz
+typo	NEIGHBOUR	unrecognizabpe	unrecognizable
+typo	OMIT	jyti	jyoti
+typo	DOUBLE	tiightened	tightened
+typo	INSERT	muchase	muchas
+typo	INSERT	mariposas	mariposa
+typo	EXTRA_SPACE	impatien+tly	impatiently
+typo	NEIGHBOUR	cgamps	champs
+typo	NEIGHBOUR	heartwarminf	heartwarming
+typo	NEIGHBOUR	dqellings	dwellings
+typo	INSERT	blaqcker	blacker
+typo	INSERT	slinghing	slinging
+typo	DOUBLE	sslits	slits
+typo	NEIGHBOUR	unveul	unveil
+typo	TRANSPOSE	tricordre	tricorder
+typo	NEIGHBOUR	misatp	misato
+typo	INSERT	incitede	incited
+typo	INSERT	plroblemo	problemo
+typo	NEIGHBOUR	iapil	kapil
+typo	NEIGHBOUR	iloja	ilona
+typo	OMIT	gannn	gannon
+typo	EXTRA_SPACE	stauf+fenberg	stauffenberg
+typo	NEIGHBOUR	roised	roused
+typo	NEIGHBOUR	lsminated	laminated
+typo	INSERT	gazas	gaza
+typo	INSERT	buynty	bunty
+typo	INSERT	chandfeliers	chandeliers
+typo	NEIGHBOUR	accumulste	accumulate
+typo	TRANSPOSE	lbindsided	blindsided
+typo	NEIGHBOUR	hushef	hushed
+typo	INSERT	aqppreciating	appreciating
+typo	NEIGHBOUR	josefte	josette
+typo	OMIT	laudedale	lauderdale
+typo	OMIT	phoograph	phonograph
+typo	NEIGHBOUR	fernamd	fernand
+typo	NEIGHBOUR	midoei	midori
+typo	NEIGHBOUR	mej	meh
+typo	NEIGHBOUR	squaq	squaw
+typo	INSERT	invulnberable	invulnerable
+typo	NEIGHBOUR	oinata	pinata
+typo	NEIGHBOUR	electrishock	electroshock
+typo	NEIGHBOUR	fungo	fungi
+typo	TRANSPOSE	zaraa	zaara
+typo	OMIT	stnker	stinker
+typo	OMIT	whr	whir
+typo	DOUBLE	temperamentall	temperamental
+typo	MISSING_SPACE	mcclurerequiring	mcclure requiring
+typo	DOUBLE	toshioo	toshio
+typo	NEIGHBOUR	rikko	rikki
+typo	NEIGHBOUR	lullw	lulla
+typo	NEIGHBOUR	wealthiwst	wealthiest
+typo	OMIT	hiin	hidin
+typo	NEIGHBOUR	orotagonist	protagonist
+typo	NEIGHBOUR	cpuntermeasures	countermeasures
+typo	TRANSPOSE	sdeuces	seduces
+typo	NEIGHBOUR	funnilu	funnily
+typo	EXTRA_SPACE	abnormal+ities	abnormalities
+typo	NEIGHBOUR	drhmroll	drumroll
+typo	INSERT	englpishmen	englishmen
+typo	INSERT	frameworkj	framework
+typo	NEIGHBOUR	grosdly	grossly
+typo	NEIGHBOUR	auffolk	suffolk
+typo	NEIGHBOUR	snioe	snipe
+typo	INSERT	unplpug	unplug
+typo	EXTRA_SPACE	rep+ayment	repayment
+typo	MISSING_SPACE	vermeerbores	vermeer bores
+typo	NEIGHBOUR	criminwlly	criminally
+typo	INSERT	dastarddly	dastardly
+typo	OMIT	undrtakers	undertakers
+typo	OMIT	uds	suds
+typo	MISSING_SPACE	facelesspsychics	faceless psychics
+typo	DOUBLE	ffilly	filly
+typo	OMIT	ucuff	uncuff
+typo	NEIGHBOUR	goldsteib	goldstein
+typo	NEIGHBOUR	catslan	catalan
+typo	DOUBLE	nnao	nao
+typo	NEIGHBOUR	eept	sept
+typo	NEIGHBOUR	peintout	printout
+typo	NEIGHBOUR	chantelpe	chantelle
+typo	MISSING_SPACE	marxistremand	marxist remand
+typo	DOUBLE	buttermiilk	buttermilk
+typo	NEIGHBOUR	rkverdale	riverdale
+typo	NEIGHBOUR	sjank	shank
+typo	OMIT	ory	wory
+typo	EXTRA_SPACE	ap+ropos	apropos
+typo	NEIGHBOUR	wst	wat
+typo	INSERT	kinhoshita	kinoshita
+typo	EXTRA_SPACE	torture+r	torturer
+typo	NEIGHBOUR	dysfuncgion	dysfunction
+typo	OMIT	frebie	freebie
+typo	NEIGHBOUR	lirer	lifer
+typo	DOUBLE	appriseed	apprised
+typo	TRANSPOSE	punegnt	pungent
+typo	NEIGHBOUR	atatollah	ayatollah
+typo	DOUBLE	protestorrs	protestors
+typo	NEIGHBOUR	huntingtkn	huntington
+typo	NEIGHBOUR	gallupoli	gallipoli
+typo	OMIT	simulatd	simulated
+typo	NEIGHBOUR	gentilew	gentiles
+typo	TRANSPOSE	hceaters	cheaters
+typo	TRANSPOSE	vibarte	vibrate
+typo	NEIGHBOUR	irko	urko
+typo	INSERT	prostheticx	prosthetic
+typo	EXTRA_SPACE	is+ak	isak
+typo	OMIT	drfts	drafts
+typo	INSERT	darrelk	darrel
+typo	NEIGHBOUR	plucjy	plucky
+typo	NEIGHBOUR	mivrowaves	microwaves
+typo	DOUBLE	heyywood	heywood
+typo	NEIGHBOUR	chillqx	chillax
+typo	NEIGHBOUR	undwcided	undecided
+typo	OMIT	perrn	perrin
+typo	NEIGHBOUR	beewed	brewed
+typo	NEIGHBOUR	authoritaruan	authoritarian
+typo	OMIT	apua	papua
+typo	MISSING_SPACE	cellphonesgeraldine	cellphones geraldine
+typo	NEIGHBOUR	speedwsy	speedway
+typo	OMIT	helmad	helmand
+typo	TRANSPOSE	haningan	hannigan
+typo	OMIT	cubbing	clubbing
+typo	NEIGHBOUR	spdinkler	sprinkler
+typo	INSERT	axcelrod	axelrod
+typo	INSERT	bouncesz	bounces
+typo	NEIGHBOUR	roshnu	roshni
+typo	NEIGHBOUR	gtouping	grouping
+typo	OMIT	iie	iive
+typo	NEIGHBOUR	cadmud	cadmus
+typo	TRANSPOSE	trnaslations	translations
+typo	NEIGHBOUR	drpning	droning
+typo	NEIGHBOUR	firaging	foraging
+typo	INSERT	oimit	omit
+typo	MISSING_SPACE	embarrassesmoat	embarrasses moat
+typo	OMIT	buttermil	buttermilk
+typo	NEIGHBOUR	mukhrrjee	mukherjee
+typo	OMIT	bafling	baffling
+typo	MISSING_SPACE	crosswordsarches	crosswords arches
+typo	INSERT	piotre	piotr
+typo	NEIGHBOUR	grqff	graff
+typo	NEIGHBOUR	mayfpower	mayflower
+typo	MISSING_SPACE	multiversehyacinth	multiverse hyacinth
+typo	OMIT	stuntan	stuntman
+typo	INSERT	czerchs	czechs
+typo	NEIGHBOUR	doprknobs	doorknobs
+typo	TRANSPOSE	seqeustered	sequestered
+typo	TRANSPOSE	cshoolwork	schoolwork
+typo	MISSING_SPACE	armamentsfricking	armaments fricking
+typo	INSERT	complexesz	complexes
+typo	TRANSPOSE	expsoition	exposition
+typo	NEIGHBOUR	lardashian	kardashian
+typo	NEIGHBOUR	valjesn	valjean
+typo	MISSING_SPACE	manchufightin	manchu fightin
+typo	NEIGHBOUR	elecfrodes	electrodes
+typo	DOUBLE	vvik	vik
+typo	NEIGHBOUR	lavidh	lavish
+typo	NEIGHBOUR	frntanyl	fentanyl
+typo	TRANSPOSE	imr	mir
+typo	MISSING_SPACE	decompressseinfeld	decompress seinfeld
+typo	INSERT	drumstickl	drumstick
+typo	NEIGHBOUR	sqig	swig
+typo	DOUBLE	rretrospective	retrospective
+typo	EXTRA_SPACE	lexu+s	lexus
+typo	NEIGHBOUR	gfumble	grumble
+typo	OMIT	saming	shaming
+typo	NEIGHBOUR	gsnges	ganges
+typo	NEIGHBOUR	blibdside	blindside
+typo	MISSING_SPACE	senderlassiter	sender lassiter
+typo	EXTRA_SPACE	sures+h	suresh
+typo	NEIGHBOUR	abandonmrnt	abandonment
+typo	NEIGHBOUR	cocjrane	cochrane
+typo	NEIGHBOUR	mcvord	mccord
+typo	NEIGHBOUR	neutrinps	neutrinos
+typo	EXTRA_SPACE	mich+a	micha
+typo	NEIGHBOUR	capour	vapour
+typo	OMIT	biocemistry	biochemistry
+typo	TRANSPOSE	duleing	dueling
+typo	EXTRA_SPACE	wife+y	wifey
+typo	OMIT	crazil	crazily
+typo	MISSING_SPACE	schoolgirlslupus	schoolgirls lupus
+typo	OMIT	maloy	malory
+typo	TRANSPOSE	chornos	chronos
+typo	NEIGHBOUR	tatterd	tatters
+typo	OMIT	epdural	epidural
+typo	NEIGHBOUR	wstimation	estimation
+typo	NEIGHBOUR	ceafted	crafted
+typo	EXTRA_SPACE	applaud+s	applauds
+typo	NEIGHBOUR	tafs	tats
+typo	EXTRA_SPACE	rose+nthal	rosenthal
+typo	NEIGHBOUR	kyni	kuni
+typo	NEIGHBOUR	kello	kelli
+typo	MISSING_SPACE	marzipanrampant	marzipan rampant
+typo	NEIGHBOUR	tpasty	toasty
+typo	INSERT	helluvba	helluva
+typo	INSERT	embarfking	embarking
+typo	NEIGHBOUR	dedcon	defcon
+typo	OMIT	skethed	sketched
+typo	NEIGHBOUR	lsndau	landau
+typo	TRANSPOSE	galnces	glances
+typo	INSERT	encephalitris	encephalitis
+typo	INSERT	mcvbeal	mcbeal
+typo	NEIGHBOUR	nuiced	juiced
+typo	NEIGHBOUR	metamirphosis	metamorphosis
+typo	NEIGHBOUR	devepopmental	developmental
+typo	INSERT	alexcx	alexx
+typo	OMIT	fugi	fungi
+typo	NEIGHBOUR	fixee	fixer
+typo	NEIGHBOUR	chwri	cheri
+typo	NEIGHBOUR	muyako	miyako
+typo	OMIT	oohoo	woohoo
+typo	NEIGHBOUR	pejberton	pemberton
+typo	INSERT	belklow	bellow
+typo	NEIGHBOUR	ellinvton	ellington
+typo	INSERT	ntsz	nts
+typo	NEIGHBOUR	lrle	lele
+typo	EXTRA_SPACE	moles+ting	molesting
+typo	EXTRA_SPACE	mo+okie	mookie
+typo	NEIGHBOUR	tollum	gollum
+typo	NEIGHBOUR	crpwing	crowing
+typo	OMIT	clvicle	clavicle
+typo	NEIGHBOUR	treadung	treading
+typo	OMIT	soals	shoals
+typo	OMIT	cocord	concord
+typo	NEIGHBOUR	supplementa	supplements
+typo	NEIGHBOUR	menqgerie	menagerie
+typo	INSERT	pouit	pout
+typo	NEIGHBOUR	siddhartj	siddharth
+typo	NEIGHBOUR	biysy	bitsy
+typo	INSERT	cycflists	cyclists
+typo	MISSING_SPACE	kmsberman	kms berman
+typo	NEIGHBOUR	onterject	interject
+typo	DOUBLE	innhibit	inhibit
+typo	NEIGHBOUR	caterpilkars	caterpillars
+typo	DOUBLE	cluump	clump
+typo	INSERT	norese	norse
+typo	INSERT	hokgg	hogg
+typo	NEIGHBOUR	habjtats	habitats
+typo	NEIGHBOUR	unvasive	invasive
+typo	NEIGHBOUR	frdya	fedya
+typo	NEIGHBOUR	sif	sig
+typo	TRANSPOSE	quaohg	quahog
+typo	MISSING_SPACE	mayfieldpickpocket	mayfield pickpocket
+typo	INSERT	trerraces	terraces
+typo	NEIGHBOUR	sripulated	stipulated
+typo	DOUBLE	bbeyonce	beyonce
+typo	NEIGHBOUR	sputtets	sputters
+typo	NEIGHBOUR	uffy	iffy
+typo	NEIGHBOUR	crudty	crusty
+typo	INSERT	dsamning	damning
+typo	NEIGHBOUR	twru	taru
+typo	EXTRA_SPACE	patr+onage	patronage
+typo	NEIGHBOUR	stagjant	stagnant
+typo	MISSING_SPACE	malachistd	malachi std
+typo	DOUBLE	nitroo	nitro
+typo	INSERT	scurdrying	scurrying
+typo	NEIGHBOUR	niakl	niall
+typo	NEIGHBOUR	bolkies	bookies
+typo	EXTRA_SPACE	k+oh	koh
+typo	INSERT	chickike	chickie
+typo	TRANSPOSE	quaarntined	quarantined
+typo	MISSING_SPACE	isaopricey	isao pricey
+typo	TRANSPOSE	amno	amon
+typo	OMIT	foggist	foggiest
+typo	NEIGHBOUR	specyral	spectral
+typo	NEIGHBOUR	tendin	tendon
+typo	INSERT	strepan	stepan
+typo	EXTRA_SPACE	spl+inters	splinters
+typo	EXTRA_SPACE	d+etermining	determining
+typo	INSERT	whoppingf	whopping
+typo	EXTRA_SPACE	vouch+ers	vouchers
+typo	MISSING_SPACE	dreimortified	drei mortified
+typo	NEIGHBOUR	pman	oman
+typo	INSERT	tywittering	twittering
+typo	EXTRA_SPACE	t+elecom	telecom
+typo	NEIGHBOUR	trucksrs	truckers
+typo	OMIT	hlomo	shlomo
+typo	OMIT	heitating	hesitating
+typo	EXTRA_SPACE	lebowsk+i	lebowski
+typo	NEIGHBOUR	esophagis	esophagus
+typo	INSERT	hightrail	hightail
+typo	OMIT	molli	mollie
+typo	NEIGHBOUR	bjrdy	birdy
+typo	OMIT	knokers	knockers
+typo	MISSING_SPACE	hobiesophistication	hobie sophistication
+typo	NEIGHBOUR	feminusts	feminists
+typo	INSERT	millimeterts	millimeters
+typo	NEIGHBOUR	godder	fodder
+typo	INSERT	sewmtex	semtex
+typo	NEIGHBOUR	ligameng	ligament
+typo	NEIGHBOUR	terracea	terraces
+typo	INSERT	brackettg	brackett
+typo	TRANSPOSE	pges	pegs
+typo	TRANSPOSE	roin	orin
+typo	NEIGHBOUR	sazons	saxons
+typo	OMIT	progrssively	progressively
+typo	NEIGHBOUR	clinicslly	clinically
+typo	MISSING_SPACE	machikoboulders	machiko boulders
+typo	INSERT	puytty	putty
+typo	NEIGHBOUR	memtors	mentors
+typo	TRANSPOSE	connolyl	connolly
+typo	INSERT	waqllop	wallop
+typo	NEIGHBOUR	wopdman	woodman
+typo	NEIGHBOUR	wrwngle	wrangle
+typo	NEIGHBOUR	gibraltat	gibraltar
+typo	INSERT	pelanbt	pelant
+typo	NEIGHBOUR	unmamned	unmanned
+typo	NEIGHBOUR	smaeten	smarten
+typo	OMIT	relenlessly	relentlessly
+typo	TRANSPOSE	amiag	amiga
+typo	INSERT	clobnber	clobber
+typo	INSERT	fopal	foal
+typo	OMIT	swahil	swahili
+typo	INSERT	lardeer	larder
+typo	INSERT	shbowy	showy
+typo	MISSING_SPACE	krayworkings	kray workings
+typo	NEIGHBOUR	infusee	infused
+typo	EXTRA_SPACE	lem+my	lemmy
+typo	NEIGHBOUR	rwmarry	remarry
+typo	INSERT	physiuque	physique
+typo	NEIGHBOUR	bystanfers	bystanders
+typo	TRANSPOSE	viev	vive
+typo	NEIGHBOUR	zined	zoned
+typo	EXTRA_SPACE	c+ritically	critically
+typo	TRANSPOSE	beflal	befall
+typo	INSERT	squiushed	squished
+typo	INSERT	nmisa	nisa
+typo	OMIT	everland	neverland
+typo	NEIGHBOUR	benidorn	benidorm
+typo	NEIGHBOUR	noomin	moomin
+typo	TRANSPOSE	udnivided	undivided
+typo	NEIGHBOUR	vassala	vassals
+typo	INSERT	overelord	overlord
+typo	TRANSPOSE	usnung	unsung
+typo	NEIGHBOUR	administrarors	administrators
+typo	NEIGHBOUR	wlaric	alaric
+typo	EXTRA_SPACE	piet+er	pieter
+typo	NEIGHBOUR	atgletics	athletics
+typo	NEIGHBOUR	vyimg	vying
+typo	TRANSPOSE	subisdy	subsidy
+typo	OMIT	burgld	burgled
+typo	NEIGHBOUR	stockbroked	stockbroker
+typo	INSERT	mascgregor	macgregor
+typo	NEIGHBOUR	deglected	deflected
+typo	NEIGHBOUR	aegos	argos
+typo	NEIGHBOUR	cusrodial	custodial
+typo	MISSING_SPACE	dekkerstephan	dekker stephan
+typo	INSERT	wholersaler	wholesaler
+typo	NEIGHBOUR	tiasting	toasting
+typo	DOUBLE	backstreeet	backstreet
+typo	NEIGHBOUR	hsnkering	hankering
+typo	MISSING_SPACE	selbyindulgence	selby indulgence
+typo	DOUBLE	brothhels	brothels
+typo	EXTRA_SPACE	shilo+h	shiloh
+typo	EXTRA_SPACE	ti+bbs	tibbs
+typo	NEIGHBOUR	telemetrt	telemetry
+typo	NEIGHBOUR	palaxzo	palazzo
+typo	DOUBLE	ssil	sil
+typo	INSERT	columbinew	columbine
+typo	NEIGHBOUR	tutoeial	tutorial
+typo	INSERT	qiaso	qiao
+typo	OMIT	ory	orry
+typo	INSERT	trippion	trippin
+typo	NEIGHBOUR	avolished	abolished
+typo	NEIGHBOUR	rsndal	randal
+typo	OMIT	digestd	digested
+typo	TRANSPOSE	bilmp	blimp
+typo	NEIGHBOUR	rmit	emit
+typo	MISSING_SPACE	eggshellsarlington	eggshells arlington
+typo	OMIT	deposiions	depositions
+typo	NEIGHBOUR	tobbling	gobbling
+typo	NEIGHBOUR	kundling	kindling
+typo	NEIGHBOUR	audscious	audacious
+typo	EXTRA_SPACE	headquarte+r	headquarter
+typo	NEIGHBOUR	ijdicator	indicator
+typo	INSERT	blakewly	blakely
+typo	EXTRA_SPACE	somme+rs	sommers
+typo	OMIT	venetan	venetian
+typo	DOUBLE	doolt	dolt
+typo	NEIGHBOUR	ovetloading	overloading
+typo	MISSING_SPACE	hellishperseverance	hellish perseverance
+typo	NEIGHBOUR	ziarrhoea	diarrhoea
+typo	OMIT	traerse	traverse
+typo	NEIGHBOUR	burdo	burro
+rare	alanna
+rare	otherthing
+rare	marije
+rare	squealers
+rare	secundum
+rare	californication
 rare	overacting
-rare	massaccesi
-rare	yourwish
-rare	lenochka
-rare	sejo
-rare	cornuto
-rare	tokairin
-rare	rebelliousness
-rare	cheesecloth
-rare	desjardin
-rare	pellot
-rare	liron
-rare	mephistophilis
-rare	tomasso
-rare	negated
-rare	yuson
-rare	antinea
-rare	brashness
-rare	rosaria
-rare	defibrillate
-rare	rannilt
-rare	razing
-rare	ozan
-rare	pictographs
-rare	janicek
-rare	higginbotham
-rare	controversially
-rare	krishnamurthy
-rare	coors
-rare	youwith
-rare	shumann
-rare	sataka
-rare	sildenafil
-rare	reclassify
-rare	overeducated
-rare	misapprehension
-rare	dellamonte
-rare	yavapai
-rare	menswear
-rare	naoshi
-rare	wukong
-rare	parliamentarians
-rare	nehi
-rare	dunstan
-rare	downforce
-rare	dimwitted
-rare	culverton
-rare	marou
-rare	kunanin
-rare	suffrage
-rare	weschler
-rare	aloise
-rare	necessay
-rare	kainene
-rare	schoolmarm
-rare	cayetano
-rare	monori
-rare	topal
-rare	aleman
-rare	wedad
-rare	wouldjust
-rare	wackiest
-rare	delegations
-rare	shirotsugh
-rare	aniceto
-rare	shitheel
-rare	oviedo
-rare	lajjo
-rare	biodome
-rare	mejia
-rare	nansen
-rare	jamnabai
-rare	quitclaim
-rare	thrasher
-rare	reincarnations
-rare	yearling
-rare	windshear
-rare	polynesians
-rare	deutch
-rare	equalization
-rare	shimbun
-rare	barkis
-rare	soryung
-rare	hypo
-rare	banh
-rare	grubber
-rare	basilar
-rare	coauthor
-rare	tuncay
-rare	flypaper
-rare	saltman
-rare	lieth
-rare	loggia
-rare	shipmate
-rare	torremolinos
-rare	mazeltov
-rare	metabolizing
-rare	ricardos
-rare	gullu
-rare	novis
-rare	botherin
-rare	gadzooks
-rare	ciera
-rare	evanson
-rare	sisina
-rare	hindquarters
-rare	underscores
-rare	lawks
-rare	mordaunt
-rare	payless
-rare	nicolino
-rare	haarp
-rare	unreality
-rare	refunded
-rare	vidiian
-rare	yanina
-rare	pasang
-rare	flambeau
-rare	iacocca
-rare	bockhorn
-rare	voles
-rare	hadou
-rare	expeditionary
-rare	prepay
-rare	amikawa
-rare	biagi
-rare	kevie
-rare	florals
-rare	wallies
-rare	funkytown
-rare	shadwell
-rare	scrutinise
-rare	quanah
-rare	harolds
-rare	itte
-rare	cisely
-rare	libretto
-rare	umetani
-rare	stainford
-rare	atsushi
-rare	rexie
-rare	astrosled
+rare	palmas
+rare	kevrah
+rare	peixoto
+rare	wamapoke
+rare	fouryears
+rare	brixos
+rare	silencing
+rare	rungis
+rare	iadg
+rare	narayanmurthy
+rare	gadhafi
+rare	brooches
+rare	bansal
+rare	mesquita
+rare	kiruna
+rare	stockbrokers
+rare	micromachine
+rare	oleksandr
+rare	atlantean
+rare	suli
+rare	overabundance
+rare	nainital
+rare	jarmusch
+rare	herold
+rare	saavik
+rare	hunan
+rare	stumm
+rare	stannard
+rare	mortmaigne
+rare	intimacies
+rare	kystle
+rare	ayan
+rare	farne
+rare	imogene
+rare	hellooo
+rare	teshima
+rare	funkhauser
+rare	criminalize
+rare	jolynn
+rare	squeezy
+rare	schon
+rare	rusy
+rare	vapid
+rare	touchstone
+rare	lulli
+rare	dunross
+rare	constanta
+rare	spesh
+rare	tumescence
+rare	chinless
+rare	aldgate
+rare	miereveld
+rare	ginzburg
+rare	fiending
+rare	parochial
+rare	vilcabamba
+rare	bronchus
+rare	eiga
+rare	boki
+rare	matronly
+rare	atolls
+rare	brevis
+rare	snarry
+rare	flik
+rare	wicky
+rare	jolanda
+rare	varese
+rare	tomcatting
+rare	pachelbel
+rare	rizumu
+rare	fleecy
+rare	kielce
+rare	kirkbaum
+rare	gaidel
+rare	towpath
+rare	saiko
+rare	beane
+rare	microsecond
+rare	cultura
+rare	tisho
+rare	lameness
+rare	rega
+rare	bannockburn
+rare	hasher
+rare	drownin
+rare	sphincters
+rare	serpentor
+rare	schultzy
+rare	pouvez
+rare	plugots
+rare	spiers
+rare	longway
+rare	frisian
+rare	untaxed
+rare	dhariwal
+rare	thrinng
+rare	heenan
+rare	plasmapheresis
+rare	thripp
+rare	thejaps
+rare	zhivago
+rare	shinda
+rare	shuntaro
+rare	falange
+rare	lairs
+rare	deager
+rare	pantanal
+rare	taewook
+rare	geir
+rare	bonheur
+rare	primm
+rare	vespania
+rare	marthy
+rare	couldnae
+rare	krcal
+rare	carpathia
+rare	exemplify
+rare	tupi
+rare	muscat
+rare	baiazid
+rare	yodoshi
+rare	beasties
+rare	rafik
+rare	feitosa
+rare	giggsy
+rare	mckechnie
+rare	opting
+rare	mightbe
+rare	bethie
+rare	toynton
+rare	belters
+rare	ryman
+rare	standbys
+rare	melek
+rare	lenez
+rare	deactivates
+rare	spriggs
+rare	reformatted
+rare	sonderkommando
+rare	haemophilia
+rare	diddley
+rare	asiak
+rare	lamina
+rare	zohra
+rare	wolfbloods
+rare	kavanagh
+rare	jrzac
+rare	kurou
+rare	payer
+rare	doodhwadi
+rare	obligingly
+rare	humblest
+rare	mitsue
+rare	toppers
+rare	bertel
+rare	reichsfuhrer
+rare	martinus
+rare	brothas
+rare	samsonite
+rare	hissy
 rare	rais
-rare	loincloth
-rare	fabretti
-rare	ladyfingers
-rare	lobero
-rare	merano
-rare	fastener
-rare	skintight
-rare	drainer
-rare	koheiji
-rare	tibias
-rare	bellanger
-rare	humberto
-rare	bankrupts
-rare	osen
-rare	agonised
-rare	tonik
-rare	vasquel
-rare	scalds
-rare	borusa
-rare	lancre
-rare	kangs
-rare	blazers
-rare	glendon
-rare	carraclough
-rare	denobulan
-rare	sonatina
-rare	miming
-rare	lyusya
-rare	vasilyevna
-rare	fremantle
-rare	fievel
-rare	vivica
-rare	lakatos
-rare	cozies
-rare	nikolaus
-rare	simpering
-rare	supplemented
-rare	wangcheng
-rare	scratchers
-rare	onyou
-rare	shivs
-rare	unwound
-rare	chaapa
-rare	blackfellas
-rare	epitomizes
-rare	lanzarote
-rare	segura
-rare	marquart
-rare	rexxx
-rare	bremmer
-rare	exacerbated
-rare	petiot
-rare	peeve
-rare	gordi
-rare	peal
-rare	motherfucka
-rare	tchotchke
-rare	tribals
-rare	berwick
-rare	hotspot
-rare	soundstage
-rare	cobblers
-rare	skydivers
-rare	fedayeen
-rare	boracay
-rare	eeeh
-rare	secession
-rare	silversmith
-rare	tabtim
-rare	kilkenny
-rare	cymbal
-rare	tourneur
-rare	qiuming
-rare	haibach
-rare	freest
-rare	carhop
-rare	alberts
-rare	murmurings
-rare	portugee
-rare	bulba
-rare	katzman
-rare	leggett
-rare	rawal
-rare	muti
-rare	inglorious
-rare	addamses
-rare	tomoka
-rare	hsbc
-rare	disembowelled
-rare	copse
-rare	haricots
-rare	windblade
-rare	prolapse
-rare	umrao
-rare	synonyms
-rare	guddi
-rare	mitsuhide
-rare	steadfastness
-rare	lemarc
-rare	overblown
-rare	moreaux
-rare	tumnus
-rare	bedingfield
-rare	honnou
-rare	daito
-rare	compiegne
-rare	gemstones
-rare	machinists
-rare	americain
-rare	antecedent
-rare	barthes
-rare	kazmi
-rare	irked
-rare	giovanelli
-rare	railhead
-rare	woodall
-rare	stavrou
-rare	dashiki
-rare	gouverneur
-rare	backpage
-rare	kumanda
-rare	wizened
-rare	thankee
-rare	fengriffen
-rare	decamp
-rare	biribiri
-rare	teleconference
-rare	kenyatta
+rare	unfitness
+rare	totodile
+rare	snogging
+rare	qwerty
+rare	deterministic
+rare	wildman
+rare	infernally
+rare	erybody
+rare	rosmarie
+rare	nosedive
+rare	aadhavan
+rare	dragica
+rare	stavisky
+rare	zarco
+rare	animator
+rare	tass
+rare	docherty
+rare	permesso
+rare	nighties
+rare	adhesives
+rare	approx
+rare	strutt
+rare	recusal
+rare	dongmei
+rare	orgon
+rare	popovitch
+rare	dacians
+rare	parabolic
+rare	sticklers
+rare	brocks
+rare	ferra
+rare	fathima
+rare	counterrevolutionary
+rare	felu
+rare	noida
+rare	ziplining
+rare	saltimbocca
+rare	petroglyph
+rare	gujral
+rare	trocadero
+rare	footages
+rare	brookfield
+rare	stargazing
+rare	hainault
+rare	roundabouts
+rare	riffs
+rare	bobbito
+rare	sadtech
+rare	crispness
+rare	megalord
+rare	kidan
+rare	polarizing
+rare	valla
+rare	heterosexuals
+rare	nstead
+rare	valere
+rare	ector
+rare	geli
+rare	kindergartener
+rare	fiinished
+rare	nermal
+rare	brandis
+rare	putek
+rare	arabel
+rare	yaguchi
+rare	wombat
+rare	statham
+rare	equips
 rare	troub
-rare	duvalle
-rare	thoms
-rare	olursa
-rare	pagle
-rare	satch
-rare	inaction
-rare	modot
-rare	trepanation
-rare	usama
-rare	belial
-rare	mitchison
-rare	apanatschi
-rare	whicher
-rare	segovia
-rare	catharine
-rare	swayzie
-rare	sherice
-rare	culkin
-rare	finessed
-rare	coochy
-rare	photostats
-rare	lawyerly
-rare	stigmatize
-rare	dollop
-rare	moondoor
-rare	doxepin
-rare	unbelieveable
-rare	jerkoffs
-rare	brinkleys
-rare	gani
-rare	vulcanized
-rare	denison
-rare	destabilised
-rare	bakey
-rare	stamatiad
-rare	stojanovic
-rare	opar
-rare	cuspidor
-rare	conformist
-rare	alyce
-rare	chatelet
+rare	mirek
+rare	hasidic
+rare	mangya
+rare	uvas
+rare	swellest
+rare	upperclassmen
+rare	laught
+rare	erasure
+rare	diro
+rare	carradine
+rare	alfreda
+rare	underlies
+rare	devdhar
+rare	krei
+rare	samanosuke
+rare	genia
+rare	blotchy
+rare	argentineans
+rare	overeat
+rare	chakravarty
+rare	cumbias
+rare	zeniya
+rare	shanhou
+rare	budda
+rare	manoa
+rare	ammidon
+rare	soichi
+rare	croutons
+rare	prakha
+rare	matin
+rare	freck
+rare	autographing
+rare	sriracha
+rare	kalo
+rare	makana
+rare	aumea
+rare	forgivable
+rare	dorottya
+rare	howwe
+rare	pigheadedness
+rare	nejdra
+rare	tripper
+rare	brandine
+rare	unsuccessfully
+rare	ocampa
+rare	monkford
+rare	doit
+rare	hadar
+rare	metalworks
+rare	rrrgh
+rare	chatterer
+rare	traherne
+rare	raintree
+rare	loudhailer
+rare	schuler
+rare	cornflower
+rare	sportsmen
+rare	rebounded
+rare	corsi
+rare	taillandier
+rare	arthropod
+rare	lechner
+rare	benjen
+rare	unrepentant
+rare	slayton
+rare	uplift
+rare	derailing
+rare	burhan
+rare	leastways
+rare	lunchboxes
+rare	pleaseth
+rare	rozy
+rare	escarfail
+rare	legislations
+rare	tiptoeing
+rare	coveting
+rare	aspirating
+rare	thorvaldsen
+rare	luckhurst
+rare	sinewy
+rare	inba
+rare	dadar
+rare	approvingly
+rare	laurier
+rare	brigida
+rare	corresponded
+rare	waaf
+rare	conche
+rare	equivalency
+rare	karlstejn
+rare	hooty
+rare	shipboard
+rare	kahlil
+rare	mohel
+rare	levitin
+rare	headers
+rare	geon
+rare	hotbed
+rare	hamton
+rare	qali
+rare	microprocessor
+rare	pajarito
+rare	tazbek
+rare	rohrer
+rare	ponticelli
+rare	salvato
+rare	baisley
+rare	drawstring
+rare	savoring
+rare	cronshaw
+rare	peop
+rare	fanda
+rare	hoeing
+rare	modak
+rare	untutored
+rare	takura
+rare	hostetler
+rare	tonopah
+rare	engravers
+rare	petrakis
+rare	insulators
+rare	yourword
+rare	jaslra
+rare	nulty
+rare	amoy
+rare	jolinar
+rare	sotero
+rare	hernadi
+rare	taxied
+rare	orso
+rare	langhorn
+rare	hizzy
+rare	visigoths
+rare	panopticon
+rare	momochi
+rare	kushal
+rare	kochanski
+rare	capitulating
+rare	masago
+rare	catacomb
+rare	solemnity
+rare	dariusz
+rare	bubbe
+rare	anga
+rare	alaskans
+rare	dwyte
+rare	varicella
+rare	hafta
+rare	iridescence
+rare	fuori
+rare	lotty
+rare	mamo
+rare	melvina
+rare	tegucigalpa
+rare	weems
+rare	noticeably
+rare	stupefy
+rare	kinkajou
+rare	kaled
+rare	sterno
+rare	observatories
+rare	euphemistic
+rare	lefay

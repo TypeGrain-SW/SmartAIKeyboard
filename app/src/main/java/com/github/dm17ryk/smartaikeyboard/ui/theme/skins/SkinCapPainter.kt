@@ -137,8 +137,26 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
 
     /** [legendInk] as the key's view reports it, on the face as drawn: a mechanical key's smaller top (#623, [scaleLabel]). */
     val reportedInk = RectF()
+
+    /**
+     * The box every form of the key's label takes, the letter and its capital together, in px from the face's middle
+     * as the key's view reports it ([reportedExtent]); empty when not reported (#669). The glint's dot keeps clear of
+     * it, so it stays out with Shift on and off alike, and does not come and go.
+     */
+    val reportedExtent = RectF()
+    private val legendExtent = RectF()
+
+    /**
+     * The box a gem's table is built round (#663), in px from the face's middle: every form of a large key's label
+     * ([reportedExtent]), so Shift does not move the facets, else the label as reported ([reportedInk]); on a
+     * mechanical key, as on its top at rest ([scaleLabel]), so the stone stays as it is while the key goes down.
+     */
+    val tableInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
-    private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
+    private val extras = CapExtras(look, density, legendInk, tableInk).takeUnless { it.isEmpty }
+
+    /** How many times a gem's stone was built ([GemCaps.builds]); 0 with none. */
+    val gemBuilds: Int get() = extras?.gemBuilds ?: 0
     /** The dome, glass block, ridges and shimmer of #613. */
     private val beauty = BeautyCaps(look, density).takeUnless { it.isEmpty }
     private val spot = look.cap<CapEffect.Spot>()
@@ -334,7 +352,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             if (tail != null) drawRimUnderTail(canvas, face, box, r, tail)
         }
         if (spot?.middle == false) drawSpot(canvas, face, box)
-        glint?.draw(canvas, box)
+        // On a large key only (#669) its dot keeps clear of the label: other keys keep their dot where it was.
+        glint?.draw(canvas, box, if (!largeKey) null else if (legendExtent.isEmpty) legendInk else legendExtent)
         extras?.drawOver(canvas, face, box)
         beauty?.drawOver(canvas, face, box)
     }
@@ -411,9 +430,20 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     var labelHalf = 0f
 
     /**
+     * Whether the key is one of the Large keys layout's (#387): a shade under the legend reaches its larger letters
+     * as far as [CapEffect.Spot.largeReach] says, and the face's light as far down as [CapEffect.FaceShade.largeSpan] (#669).
+     */
+    var largeKey = false
+        set(value) {
+            if (value == field) return
+            field = value
+            shaderW = -1f // the face's shade is built anew
+        }
+
+    /**
      * Whether something on the face follows the key's label as drawn, so the key reports it ([legendInk], #598):
      * the shade under the legend ([CapEffect.Spot.legendReach]), the rim's color under a letter's tail
-     * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
+     * ([CapEffect.Rim.underTail]), a dial's hour mark under it, or a gem's table round it (#663).
      */
     val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
         (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
@@ -422,17 +452,21 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
      * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
      */
-    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
+    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.liftsTails == true
 
     private var labelX = 1f
 
     /**
      * Tells the label ([reportedInk], [labelHalf]) on the face as it is laid out: [x] times as wide and [y] times as
-     * tall as the top it is reported on (#623). A flat key's face is drawn as laid out: 1.
+     * tall as the top it is reported on (#623), and [restY] times as tall as the top at rest, which a mechanical key's
+     * press squeezes: the gem's table ([tableInk]) keeps to that. A flat key's face is drawn as laid out: 1.
      */
-    fun scaleLabel(x: Float = 1f, y: Float = 1f) {
+    fun scaleLabel(x: Float = 1f, y: Float = 1f, restY: Float = y) {
         labelX = x
         legendInk.set(reportedInk.left * x, reportedInk.top * y, reportedInk.right * x, reportedInk.bottom * y)
+        legendExtent.set(reportedExtent.left * x, reportedExtent.top * y, reportedExtent.right * x, reportedExtent.bottom * y)
+        val held = if (reportedExtent.isEmpty) reportedInk else reportedExtent
+        tableInk.set(held.left * x, held.top * restY, held.right * x, held.bottom * restY)
     }
 
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
@@ -451,9 +485,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
             // it moves to their middle and grows to them.
             val ink = legendInk
-            if (s.legendReach > 0f && !ink.isEmpty) {
-                val needW = (ink.width() / 2f + density) * s.legendReach
-                val needH = (ink.height() / 2f + density) * s.legendReach
+            val reach = if (largeKey && s.largeReach > 0f) s.largeReach else s.legendReach
+            if (reach > 0f && !ink.isEmpty) {
+                val needW = (ink.width() / 2f + density) * reach
+                val needH = (ink.height() / 2f + density) * reach
                 if (abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
                     cx = ink.centerX()
                     cy = ink.centerY()
@@ -501,7 +536,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             val a = (g.alpha.coerceIn(0f, 1f) * 255).toInt()
             shinePaint.shader = LinearGradient(0f, 0f, 0f, h * g.share, (a shl 24) or 0xFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         }
-        shade?.let { s -> shadePaint.shader = LinearGradient(0f, 0f, 0f, h, s.top, s.bottom, Shader.TileMode.CLAMP) }
+        shade?.let { s ->
+            val span = if (largeKey) s.largeSpan else 1f
+            shadePaint.shader = LinearGradient(0f, 0f, 0f, h * span, s.top, s.bottom, Shader.TileMode.CLAMP)
+        }
         if (film != null) {
             filmPaint.shader = SweepGradient(w / 2f, h / 2f, FILM_HUES, null)
             filmEdge.shader = SweepGradient(w / 2f, h / 2f, FILM_HUES, null)

@@ -96,6 +96,8 @@ class AbbreviationsTest {
         assertEquals("ארה״ב", he.correct("ארהב").autoCorrection)
         assertEquals("מנכ״ל", he.correct("מנכל").autoCorrection)
         assertEquals("בע״מ", he.correct("בעמ").autoCorrection)
+        // A town's short form (#748).
+        assertEquals("ראשל״צ", he.correct("ראשלצ").autoCorrection)
     }
 
     @Test
@@ -121,6 +123,17 @@ class AbbreviationsTest {
             assertNotEquals(typed, form, result.autoCorrection)
             assertTrue(typed, form in shownOnStrip(result))
         }
+    }
+
+    /** "פת" (bread) and "בש" are words: the towns' short forms are only offered, typed with or without a mark (#748). */
+    @Test
+    fun `the short forms of petah tikva and beersheba are only offered`() {
+        for ((typed, form) in listOf("פת" to "פ״ת", "פ\"ת" to "פ״ת", "בש" to "ב״ש", "ב\"ש" to "ב״ש")) {
+            val result = he.correct(typed)
+            assertNotEquals(typed, form, result.autoCorrection)
+            assertTrue(typed, form in shownOnStrip(result))
+        }
+        for (form in listOf("פ״ת", "ב״ש")) assertEquals(form, null, he.correct(form).autoCorrection)
     }
 
     @Test

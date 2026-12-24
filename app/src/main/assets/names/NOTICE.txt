@@ -30,7 +30,7 @@ By: Wikidata contributors
 License: CC0 1.0
 License link: https://creativecommons.org/publicdomain/zero/1.0/
 Link: https://www.wikidata.org/
-Note: Brand, product and company names written as one word, and Russian family names, from a pinned Wikidata snapshot (tools/wikidata_names, #678). Names only: no descriptions, slogans or logos.
+Note: Brand, product and company names written as one word, Russian family names, first names and places, and the words of Israel's towns in English, from a pinned Wikidata snapshot (tools/wikidata_names, #678, #725, #731, #748). Names only: no descriptions, slogans or logos.
 
 Proper nouns (en.txt, ru.txt), #370
 
@@ -74,3 +74,34 @@ left out. A brand the word list lacks is added to ../dict/<lang>.txt as well (se
 keyboard can write it, unless it is one slip of a key from an everyday word. For ru.txt, a surname
 that OpenCorpora tags only as a surname but that the Tatoeba sentences never capitalise is kept, only
 offered, when Wikidata has its base form as a family name.
+
+First names (#725), ru.txt: the Russian labels in Russian letters of the given names (Wikidata P735)
+that 30 or more people of Russia and its neighbours have in the same pinned snapshot, without another
+language's spelling of a Russian name ("Алег" for "Олег"), and the tool's hand list of short and
+affectionate forms ("Юля", "Дима", "Серёжа"), each with its singular case forms from OpenCorpora (a few
+by hand). A form that is an ordinary word too ("поля", "соня") is a sure name only when the Tatoeba
+sentences write it with a capital at least 3 times and in 90% of the times; otherwise it is only offered
+(" ?"). The sure names are added to ../dict/ru.txt as well when it lacks them, but not a form that a
+slip of a key in an everyday word types more often than people mean it ("юля" of "для"). The same hand
+list adds a few places and well-known people's surnames ("Урал", "Лукашенко") in every case form, and the
+block also holds the brands above. A few names people in Israel write every day ("Шмуэль", "Ханна") are
+declined by hand.
+
+Places (#731), ru.txt: the Russian labels of one word (or words joined by hyphens: "Тель-Авив") of the
+countries, regions, continents, seas, rivers, lakes, mountains, islands and peninsulas with enough Wikidata sitelinks, the cities
+of 1,000,000 people or with 150 sitelinks, the towns and regions of Russia and its neighbours above
+a size limit per country, and every town of Israel of 2,000 people, from the same pinned snapshot, with
+a short hand list ("Ростов", "Яффо"), each with its case forms from OpenCorpora or by the usual endings.
+A city's district is left out. The same rules as for the first names decide each form: a place that is
+an ordinary word too ("Орёл", "Белая") is only offered, and a form a slip of a key in an everyday word
+types more often than people mean it is left out ("Обь" of "об"), unless the hand list keeps it
+("Курск").
+
+Israel's towns (#748), en.txt: each word of the English labels of the towns of Israel of 20,000 people
+or with 20 Wikidata sitelinks (links from any Wikimedia wiki, not only the Wikipedias), from the same
+pinned snapshot, and the tool's hand list of their other spellings ("Herzlia", "Akko", "Tzfat"), each
+with its capital ("Ramat", "Gan"), without an apostrophe ("Raanana"). A word that is an ordinary word too
+is only offered, or left alone when it is an everyday word ("Bat", "Beer"). A word the word list lacks is
+added to ../dict/en.txt as well, unless one slip of a key in an everyday word types it; the whole name of
+a town of 20,000 people or more is kept all the same ("Lod"), a word of a longer name is not ("Hod" of
+"Hod HaSharon").

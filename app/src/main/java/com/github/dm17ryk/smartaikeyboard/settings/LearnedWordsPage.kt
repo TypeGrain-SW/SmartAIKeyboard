@@ -25,11 +25,14 @@ import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedWord
 import com.github.dm17ryk.smartaikeyboard.engine.WordSort
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // "Learned words" (#90): the words the keyboard learned, per language, with where each came from and
-// how often it was used. Delete, edit, keep or add a word; restore a removed one.
+// how often it was used. Delete, edit, keep or add a word; restore a removed one. The words come from
+// their one owner ([PersonalData], #736), loaded and changed on its thread: the page never waits for it.
 
 /** The English name of a known language ([KnownLanguages]); the id of any other. */
 internal fun languageName(lang: String): String = KnownLanguages.byId(lang)?.englishName ?: lang
@@ -41,9 +44,18 @@ fun learnedWordsPage(host: SettingsHost): PageContent {
 }
 
 private class LearnedWordsScreen(private val ctx: Context) {
-    private val langs = UserWords.languages(ctx.filesDir)
-    private var stores: Map<String, LearnedWords> = load()
-    private var lang = langs.firstOrNull { stores.getValue(it).size > 0 } ?: langs.first()
+    private val data = PersonalData.of(ctx)
+
+    /** The languages with a keyboard dictionary, shown even while empty; any other with data follows them. */
+    private val known = KnownLanguages.ids
+    private var langs: List<String> = known
+
+    /**
+     * The learned words of each language: the owner's own objects, which the keyboard learns into too
+     * (their methods are synchronized). Null until the owner first answers.
+     */
+    private var stores: Map<String, LearnedWords>? = null
+    private var lang = langs.first()
     private var sort = WordSort.NEWEST
     private var query = ""
     /** The Never suggest list (#45), read again on every redraw: its page may have changed it. */
@@ -52,8 +64,6 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private val langRow = FrameLayout(ctx)
     private val list = ctx.column()
     private val removedList = ctx.column()
-
-    private val words: LearnedWords get() = stores.getValue(lang)
 
     private val search = EditText(ctx).typedText().apply {
         hint = ctx.getString(R.string.learned_search_hint)
@@ -89,26 +99,49 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
     init {
         render()
+        reload()
     }
 
-    private fun load(): Map<String, LearnedWords> = langs.associateWith { UserWords.load(ctx.filesDir, it) }
+    /** The owner could not read the words, and none were read before: the page says so instead of loading. */
+    private var loadFailed = false
 
-    /** Reads the files again (the keyboard or this page changed them) and redraws. */
+    /**
+     * Asks the owner for every language's words (the keyboard or this page changed them), then redraws;
+     * when it could not read them, the words read before stay, or the page says they could not be read.
+     * Nothing happens once the activity is gone ([onPage]).
+     */
     fun reload() {
-        stores = load()
-        render()
+        data.allWords(known) { result ->
+            onPage(ctx) {
+                result.onSuccess { all ->
+                    val first = stores == null
+                    stores = all
+                    loadFailed = false
+                    langs = all.keys.toList()
+                    if (first) lang = langs.firstOrNull { all.getValue(it).size > 0 } ?: langs.first()
+                }.onFailure { loadFailed = stores == null }
+                render()
+            }
+        }
     }
 
     private fun render() {
         langRow.removeAllViews()
-        langRow.addView(ctx.choiceRow(langs.map { "${languageName(it)} (${stores.getValue(it).size})" }, langs.indexOf(lang)) {
+        list.removeAllViews()
+        removedList.removeAllViews()
+        val all = stores
+        if (all == null) {
+            list.addView(ctx.note(if (loadFailed) R.string.learned_load_failed else R.string.learned_loading))
+            return
+        }
+        val words = all.getValue(lang)
+        langRow.addView(ctx.choiceRow(langs.map { "${languageName(it)} (${all.getValue(it).size})" }, langs.indexOf(lang)) {
             if (langs[it] != lang) {
                 lang = langs[it]
                 render()
             }
         })
 
-        list.removeAllViews()
         never = NeverSuggest(ctx).blocked()
         val shown = words.list(query, sort)
         when {
@@ -118,18 +151,46 @@ private class LearnedWordsScreen(private val ctx: Context) {
         shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, e.word in never) { actions(e) }) }
         if (shown.size > MAX_ROWS) list.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, shown.size)))
 
-        removedList.removeAllViews()
         val removed = words.removedList(query)
         if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
-        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change { it.restore(r.word) } }) }
+        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word) }) }) }
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
-    /** Changes the words of the shown language on disk (the keyboard follows), then redraws. */
-    private fun change(edit: (LearnedWords) -> Boolean): Boolean {
-        val changed = editLearnedWords(ctx, lang, edit)
-        reload()
-        return changed
+    /**
+     * Changes the words of the shown language through their owner (the keyboard follows); [done] hears
+     * what it came to, null when it failed, after the redraw. A change not saved, or one that failed, is
+     * said in a toast, also once the activity is gone; nothing of the page is touched then ([editLearnedWords]).
+     */
+    private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
+        editLearnedWords(ctx, lang, edit) { edited ->
+            render()
+            done(edited)
+        }
+    }
+
+    /**
+     * Deletes [word] in the shown language ([PersonalData.deleteWord]). The list changes only once the
+     * owner answers: made, or kept durably to be made later (at the next save or start; said in plain
+     * words), the word leaves the list for Removed; not made nor kept, or failed, the page says so and the
+     * word stays. The keyboard is told, and the toast shown through the app, also when the page is gone
+     * by then (its activity was recreated, #751).
+     */
+    private fun delete(word: String) {
+        val app = ctx.applicationContext ?: ctx
+        data.deleteWord(lang, word, now()) { result ->
+            val deleted = result.getOrDefault(PersonalStore.Deleted.FAILED)
+            onMain {
+                if (deleted != PersonalStore.Deleted.FAILED) TypingPrefs(app).markDictionaryChanged()
+                val message = when (deleted) {
+                    PersonalStore.Deleted.MADE -> R.string.learned_deleted
+                    PersonalStore.Deleted.PENDING -> R.string.learned_deleted_pending
+                    PersonalStore.Deleted.FAILED -> R.string.learned_delete_failed
+                }
+                Toast.makeText(app, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                if (!ctx.isGone()) render()
+            }
+        }
     }
 
     /** The actions on one word: keep (or stop keeping), edit, delete, never suggest (or suggest again, #45). */
@@ -145,11 +206,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
             .setTitle(e.word)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> change { it.setKept(e.word, !e.kept) }
+                    0 -> change({ it.setKept(e.word, !e.kept) })
                     1 -> editWord(e.word)
-                    2 -> if (change { it.remove(e.word, RemovedReason.DELETED, now()) }) {
-                        Toast.makeText(ctx, R.string.learned_deleted, Toast.LENGTH_SHORT).show()
-                    }
+                    2 -> delete(e.word)
                     3 -> neverSuggest(e.word, !blocked)
                 }
             }
@@ -174,32 +233,43 @@ private class LearnedWordsScreen(private val ctx: Context) {
         render()
     }
 
-    private fun editWord(word: String) = wordDialog(ctx.getString(R.string.learned_edit_title), word, ctx.getString(R.string.learned_save)) { typed ->
+    private fun editWord(word: String) = wordDialog(ctx.getString(R.string.learned_edit_title), word, ctx.getString(R.string.learned_save)) { typed, report ->
         val to = LearnedWords.normalize(typed)
         when {
-            !LearnedWords.isValid(to) -> ctx.getString(R.string.never_suggest_not_one_word)
-            to == word -> null
-            !change { it.rename(word, to, now()) } -> ctx.getString(R.string.learned_change_failed)
-            else -> null
+            !LearnedWords.isValid(to) -> report(ctx.getString(R.string.never_suggest_not_one_word))
+            to == word -> report(null)
+            else -> change({ it.rename(word, to, now()) }) { edited ->
+                report(if (edited == null || edited == PersonalData.Edited.UNCHANGED) ctx.getString(R.string.learned_change_failed) else null)
+            }
         }
     }
 
     private fun addWord() = wordDialog(
         ctx.getString(R.string.learned_add_title, languageName(lang)), "", ctx.getString(R.string.never_suggest_add_action),
-    ) { typed ->
+    ) { typed, report ->
         val w = LearnedWords.normalize(typed)
-        when {
-            !LearnedWords.isValid(w) -> ctx.getString(R.string.never_suggest_not_one_word)
-            !change { it.add(w, WordSource.HAND, now()) } -> ctx.getString(R.string.learned_already, w)
-            else -> null
+        if (!LearnedWords.isValid(w)) {
+            report(ctx.getString(R.string.never_suggest_not_one_word))
+        } else {
+            // A word learned only by use becomes the user's own: a misspelling among them stays as typed (#753).
+            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) }) { edited ->
+                report(
+                    when (edited) {
+                        null -> ctx.getString(R.string.learned_change_failed)
+                        PersonalData.Edited.UNCHANGED -> ctx.getString(R.string.learned_already, w)
+                        else -> null
+                    },
+                )
+            }
         }
     }
 
     /**
-     * A dialog with one word to type. [onDone] returns what is wrong with the word (the dialog then
-     * stays open), or null when it was used.
+     * A dialog with one word to type. [onDone] is given the word and reports, on the main thread, what
+     * is wrong with it (the dialog then stays open), or null once it was used. A report that comes
+     * after the activity is gone is dropped (the dialog went with it), never passed to the dialog.
      */
-    private fun wordDialog(title: String, start: String, action: String, onDone: (String) -> String?) {
+    private fun wordDialog(title: String, start: String, action: String, onDone: (String, (String?) -> Unit) -> Unit) {
         val field = EditText(ctx).typedText().apply {
             setText(start)
             setSelection(start.length)
@@ -218,9 +288,14 @@ private class LearnedWordsScreen(private val ctx: Context) {
             .setPositiveButton(action, null)
             .show()
         // Set here, not in the builder: a wrong word keeps the dialog open.
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val problem = onDone(field.text.toString())
-            if (problem == null) dialog.dismiss() else field.error = problem
+        val positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+        positive.setOnClickListener {
+            positive.isEnabled = false // one answer at a time
+            onDone(field.text.toString()) { problem ->
+                if (ctx.isGone() || !dialog.isShowing) return@onDone
+                positive.isEnabled = true
+                if (problem == null) dialog.dismiss() else field.error = problem
+            }
         }
     }
 
@@ -236,7 +311,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -> Unit): View = twoLineRow(
     e.word,
     listOfNotNull(
-        e.source.label,
+        e.source.label(this),
         resources.getQuantityString(R.plurals.learned_uses, e.count, e.count),
         e.added.takeIf { it > 0 }?.let { getString(R.string.learned_added, shortDate(it)) },
         getString(R.string.learned_tag_kept).takeIf { e.kept },
@@ -245,13 +320,13 @@ private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -
 ).apply {
     val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
     setBackgroundResource(ripple.resourceId)
-    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label)
+    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label(context))
     setOnClickListener { onTap() }
 }
 
 /** A removed word: why and when, and a Restore button. */
 private fun Context.removedRow(r: RemovedWord, onRestore: () -> Unit): View {
-    val why = if (r.reason == RemovedReason.EDITED && r.note != null) getString(R.string.learned_changed_to, r.note) else r.reason.label
+    val why = if (r.reason == RemovedReason.EDITED && r.note != null) getString(R.string.learned_changed_to, r.note) else r.reason.label(this)
     return twoLineRow(r.word, "$why · ${shortDate(r.removedAt)}").apply {
         addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = getString(R.string.learned_restore)

@@ -465,6 +465,7 @@
     <string name="backup_error_too_large">הקובץ גדול מדי בשביל גיבוי של Typegrain. שום דבר לא השתנה.</string>
     <string name="backup_error_newer">הגיבוי הזה נוצר בגרסה חדשה יותר של Typegrain. עדכנו את האפליקציה ואז שחזרו אותו. שום דבר לא השתנה.</string>
     <string name="backup_error_not_written">לא ניתן היה לכתוב את השחזור, ולכן הכול הוחזר למצבו הקודם.</string>
+    <string name="backup_error_words_unreadable">פנו מקום או הפעילו מחדש את הטלפון: לא ניתן לקרוא את המילים שנלמדו.</string>
     <string name="backup_error_read">לא ניתן לקרוא את הקובץ. שום דבר לא השתנה.</string>
 
     <!-- מילון ולמידה > לעולם לא להציע (#45) -->
@@ -599,7 +600,8 @@
     <string name="move_failed_check">האפליקציה שהורדה לא עברה את הבדיקה, ולכן נמחקה.</string>
     <string name="move_failed_download">ההורדה נכשלה (%1$s).</string>
     <string name="move_failed_install">‏Android לא התקין אותה (%1$s).</string>
-    <string name="move_failed_hand_over">לא ניתן היה להעביר את המילים וההגדרות (%1$s).</string>
+    <string name="move_failed_hand_over">לא ניתן היה להעביר את המילים וההגדרות.</string>
+    <string name="move_failed_words_unreadable">לא ניתן היה לקרוא כרגע את המילים שנלמדו. פנו מקום בטלפון או הפעילו אותו מחדש.</string>
     <string name="move_failed_no_pins">הגרסה הזו לא יכולה לבדוק את האפליקציה החדשה.</string>
     <string name="move_failed_signer">ה־Typegrain שמותקנת בשם החדש אינה חתומה במפתח של Typegrain, ולכן לא הועבר אליה דבר. הסירו אותה קודם.</string>
     <string name="move_failed_not_taken">ה־Typegrain החדשה לא קיבלה את המילים וההגדרות.</string>

@@ -41,11 +41,40 @@ After a change to how a screen looks:
    change: a change to a shared view shows up in many images.
 3. Commit the images with the change, and say in the pull request which screens changed and why.
 
-**Which machine records.** CI compares on Linux. Text and edges are drawn a little differently on
-Windows and macOS, so the comparison allows a tiny difference (`screenshotOptions` in `Capture.kt`):
-anti-aliasing passes, a moved or resized view does not. If CI still fails on an image you recorded on
-another system, take CI's image instead: the `screenshot-diffs` artifact of the failed run has
-`*_actual.png` for each changed image, next to `*_compare.png` (golden, new, and the difference).
+**The comparison is exact (#681).** One pixel that differs, in any colour channel, fails the image:
+there is no tolerance (`screenshotOptions` and `ExactImageComparator` in `ExactCompare.kt`). It was
+measured on 1013 images that Windows and CI's Linux draw every picture pixel for pixel alike, and that
+two full records on one machine are byte-identical. The old tolerance (0.2% of the pixels, a distance
+and a one-pixel shift) let real changes through: a key that turned from a pill into a circle, a comma
+key without its microphone mark (a box of 11x15 pixels). A failing check prints a line with the count
+and the box on the console of the Gradle run, behind the name of the test; the picture's path is the
+bracketed parameter of that name (`[settings/ai/phone_dark]`):
+
+```
+...SettingsScreenshotTest.settings[settings/ai/phone_dark]: SCREENSHOT DIFF: 36 px differ in a 6x6 box at the bottom right (x 500..505, y 1000..1005 of 616x1336)
+```
+
+The same line is in the test report (`reports/screenshots/index.html`, the test's standard error), and
+Roborazzi writes the `*_compare.png` of the image. A picture of another size (a page that grew) is
+stopped by Roborazzi itself before it compares: its line "The image size is changed. actual = ...,
+golden = ..." goes to the console too. `ExactCompareTest` keeps the rule: one changed pixel fails, a
+larger or a smaller picture fails. Measured on Windows and on CI's Linux only; macOS was not
+measured, so a macOS record may differ in some pixels: take CI's images then.
+
+If CI fails on an image you recorded on another system, take CI's image: the `screenshot-diffs`
+artifact of the failed run has `*_actual.png` for each changed image, next to `*_compare.png` (golden,
+new, and the difference).
+
+**When Roborazzi, the JDK, the Android SDK or the runner image is updated** and many images change at
+once (text edges, shadows), do not mix it with another change. Make a pull request of its own that
+holds only the update and the re-recorded images, look at a few of the changed images and at the
+count (anti-aliasing shows as a thin difference along edges), and say so in the description. Every
+other open pull request then updates from master and, where it still differs, records again.
+
+**Record twice to check the state.** Two `recordRoborazziDebug` runs one after the other must give
+identical files (`git status` shows nothing after the second run when the first was committed). If they
+do not, a test leaks state into the next one (preferences, a singleton): reset it in that test, do not
+loosen the comparison.
 
 ## When CI fails
 

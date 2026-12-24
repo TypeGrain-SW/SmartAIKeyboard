@@ -12,6 +12,7 @@
 #   tell: нравиться, получиться, приходиться, будишь, течении, вмести, туже, сутра, снами,
 #   небыли (plural of "небыль"), толи (genitive of the name "Толя"), растроен and растроена
 #   (forms of "растроить", to divide into three);
+# - words with "б" or "бы" that are written as one: чтоб, чтобы, кабы, дабы, либо (#753);
 # - spellings the dictionaries accept: ненарочно (one word, as an adverb, in Lopatin's and
 #   Ushakov's dictionaries);
 # - hyphenated forms the dictionary already restores ("помоему" -> "по-моему", "изза" -> "из-за").
@@ -61,6 +62,7 @@
 покрайней	по крайней
 стобой	с тобой
 оттебя	от тебя
+# "ухты" is also a form of the town Ухта ("из Ухты"); kept: the interjection is far more common, and one undo keeps the town (#757).
 ухты	ух ты
 какже	как же
 ктому	к тому
@@ -96,9 +98,8 @@
 # pair, and the hyphen is all that is known to be wrong. "что-бы" is the one exception: it
 # almost always stands for "чтобы" (about 14 to 1 against "что бы" in the counts).
 # Left out: "г-же" (госпоже), "м-ль" (мадемуазель) and "Б-же" (a way to write "Боже") are words.
-# "как-будто" is a misspelling too, but it is among the first 20000 words: taking it out moves a
-# word of the frozen eval split into the tuning evals' pool (FrozenEvalTest), so it waits for a new
-# split (#639).
+# "как-будто" (#639) came with the frozen split renewed in #731.
+как-будто	как будто
 всё-же	всё же
 все-же	все же
 что-же	что же
@@ -218,6 +219,18 @@
 # Reported misspellings the dictionary does not have (#497): reviewed by hand like the rest. The
 # spelling slips (assets/spelling) put such words right too; a word listed here needs no lead.
 дезайнер	дизайнер
+# A particle glued on (#753): "еслиб" was typed and kept on the phone. Without the table it was put in
+# as "если", the particle lost, or kept once learned.
+хотяб	хотя б
+еслиб	если б
+еслибы	если бы
+когдаб	когда б
+ктоб	кто б
+былоб	было б
+какбы	как бы
+вродебы	вроде бы
+будтобы	будто бы
+какбудто	как будто
 
 # More spelling mistakes (#445), found the same way: "черезвычайно" was offered as the
 # completion of "через". Words one edit from a far more common word are mostly real words

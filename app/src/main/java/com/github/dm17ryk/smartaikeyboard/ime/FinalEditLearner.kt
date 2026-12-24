@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -39,6 +40,23 @@ data class CommittedWord(
      * with the entry and every event made of it carries the log's address flag (#662). Only the log reads it.
      */
     val address: Boolean = false,
+    /**
+     * The user undid a capital the keyboard put on [typed] and kept it in lower case: this entry stands for
+     * the word as put back, so it is not counted as written in lower case by itself (#679).
+     */
+    val capitalUndone: Boolean = false,
+    /** A word picked from the strip was the one Space would have committed, the keyboard's own choice (#679). */
+    val autoPick: Boolean = false,
+    /** The word started a sentence (or the field): a capital put on it is the sentence's, never a name's (#679). */
+    val startOfSentence: Boolean = false,
+    /**
+     * The word was left where it was typed, never checked: a late report of the keyboard's own let it pass,
+     * and the check after it found it no longer where the keyboard had put it (`word_moved` "check", #763).
+     * What happened is not known: it may be a typo, or only the start of a word the user went on typing, so
+     * it teaches nothing: neither a word, nor a typo fixed, nor where the finger lands. Its uses of words
+     * already learned still count. A word a reported move ended teaches as any other.
+     */
+    val dropped: Boolean = false,
 )
 
 /**
@@ -73,6 +91,18 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /** Called with each model that changed, to save it. */
     var onModelChanged: (PersonalModel) -> Unit = {}
+
+    /**
+     * The names the user writes with a capital, of the language [lang] (#679); null for a language that takes
+     * no part. Counted when a message ends ([countCapitals]), never while typing.
+     */
+    var capitals: (lang: String) -> LearnedCapitals? = { null }
+
+    /** The field capitalises words for the user (a name or title field): what it holds says nothing about names (#679). */
+    var fieldCapitalizes: Boolean = false
+
+    /** Count a capital right after a comma as a use too: off, the evals measure what it would cost (#679). */
+    var countAfterComma: Boolean = false
 
     /**
      * A journaled word with the model of its language. Only the model is kept, not the corrector:
@@ -248,10 +278,19 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /**
      * The last auto-correction was undone, and the user kept what it restored: the editor has what
-     * was typed. [learned] is the word the undo added to the user's words, if it added one.
+     * was typed. [learned] is the word the undo added to the user's words, if it added one. [after]: the
+     * journal's last entries that came after the undone correction's and stay as they are, after the words
+     * put back (a stray letter after its period, #774).
      */
-    fun onUndone(restored: String, learned: String? = null) {
+    fun onUndone(restored: String, learned: String? = null, after: Int = 0) {
         if (!enabled) return
+        val later = List(after.coerceIn(0, journal.size)) { journal.removeAt(journal.lastIndex) }.asReversed()
+        undoneLast(restored, learned)
+        journal += later
+    }
+
+    /** [onUndone] with the undone correction's entry the journal's last. */
+    private fun undoneLast(restored: String, learned: String?) {
         val words = restored.split(' ').filter { it.isNotEmpty() }
         val undone = takeUndone(words.size) ?: return
         if (undone.size > 1) return undoneEach(undone, words, learned)
@@ -264,7 +303,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         restored.split(' ').filter { it.isNotEmpty() }.forEach { token ->
             val undoLearned = learnedWord != null && token.lowercase() == learnedWord.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
-            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id, address = last.word.address), last.model)
+            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id, address = last.word.address, capitalUndone = capitalUndone(last)), last.model)
         }
     }
 
@@ -306,7 +345,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val learnedWord = learnedHere ?: entry.word.typed.takeIf { addedNow }
             back.forEach { token ->
                 val undoLearned = learnedWord != null && token.equals(learnedWord, ignoreCase = true)
-                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id, address = entry.word.address), entry.model)
+                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id, address = entry.word.address, capitalUndone = capitalUndone(entry)), entry.model)
             }
         }
     }
@@ -349,6 +388,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val model = undone.model
         val typed = undone.word.typed.lowercase()
         val corrected = undone.word.committed.lowercase()
+        if (CapitalUses.capitalAdded(undone.word) && !undone.word.startOfSentence && corrected == typed) undoCapital(undone)
         model.learnRejectedCorrection(typed, corrected)
         rejectedHere += typed to corrected
         var count: Double? = null
@@ -369,6 +409,16 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         }
         trace("learn_undo", withFlag(undone.word, fields + listOf("kept" to count, "added" to added.takeIf { count != null })))
         return added
+    }
+
+    /** The capital the keyboard put on this word, and nothing else about it, was undone ([undoCapital]). */
+    private fun capitalUndone(e: Entry): Boolean =
+        CapitalUses.capitalAdded(e.word) && !e.word.startOfSentence && e.word.committed.lowercase() == e.word.typed.lowercase()
+
+    /** The user undid the capital the keyboard put on [e]'s word: a name it had learned is not put in again by itself (#679). */
+    private fun undoCapital(e: Entry) {
+        val capitals = capitals(e.model.lang) ?: return
+        if (capitals.noteUndone(e.word.typed.lowercase())) dictionaryOf(e)?.capitalsChanged()
     }
 
     /**
@@ -408,6 +458,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         fun usesBefore(model: PersonalModel, word: String): Double = countsBefore[model]?.get(word) ?: 0.0
 
         val matches = align(typedTokens.map { it.first }, finalTokens)
+        countCapitals(finalText, typedTokens, matches, finalWithContext)
         countCompounds(finalText, typedTokens, matches)
         for ((ti, fi) in matches) {
             val entry = typedTokens[ti].second
@@ -447,8 +498,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         // The words this message typed, by their place in the final text: kept as typed, or a typo fixed by
         // hand (a word rewritten into another may have been pasted).
         val typedAt = HashMap<Int, PersonalModel>()
-        for ((ti, fi) in matches) typedAt[fi] = typedTokens[ti].second.model
-        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedAt[fi] = typedTokens[ti].second.model
+        // A word dropped unchecked (#763) teaches no phrase either.
+        for ((ti, fi) in matches) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
+        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
         learnPhrases(finalText, typedAt, changed)
         changed.forEach(onModelChanged)
     }
@@ -515,6 +567,42 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         }
     }
 
+    /**
+     * Counts how the user wrote names in this message (#679, [CapitalUses]): each word at most once, as a
+     * capital use or a use in lower case, in the learned capitals of its own language. A word counts only if
+     * the message typed it ([matches]). Whether a word is an ordinary word is the dictionary's to say, so its
+     * uses before the first capital one are not counted. Runs when the message ends, with the rest of the learning.
+     */
+    private fun countCapitals(
+        finalText: String, typed: List<Pair<String, Entry>>, matches: List<Pair<Int, Int>>,
+        withContext: List<Pair<String, String?>>,
+    ) {
+        if (fieldCapitalizes) return
+        // Nothing runs for a language that takes no part (every user today, until the store is wired).
+        if (typed.none { capitals(it.second.model.lang) != null }) return
+        val spans = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
+        if (spans.size != withContext.size) return
+        val typedOf = matches.associate { (ti, fi) -> fi to ti }
+        fun entryAt(fi: Int): Entry? = typedOf[fi]?.let { typed[it].second }
+        val words = spans.mapIndexed { i, m -> CapitalUses.Word(m.value, m.range, withContext[i].second) }
+        val seen = HashSet<Triple<String, String, Boolean>>()
+        val touched = LinkedHashSet<Corrector>()
+        for (use in CapitalUses.scan(finalText, words, { fi -> CapitalUses.sourceOf(entryAt(fi)?.word) }, countAfterComma)) {
+            // A word dropped unchecked (#763) may be a typo: no name is learned from it.
+            val entry = entryAt(use.index)?.takeIf { !it.word.dropped } ?: continue
+            val capitals = capitals(entry.model.lang) ?: continue
+            if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
+            val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
+            if (!changed) continue
+            dictionaryOf(entry)?.let { touched += it }
+            // Counts and a flag only; the word goes through the mask as in learn_word (an address is masked, #662).
+            capitals.row(use.key)?.let { row ->
+                trace("learn_capital", withFlag(entry.word, listOf("word" to use.key, "capital" to use.capital, "uses" to row.capitalUses, "lower" to row.lowerUses)))
+            }
+        }
+        touched.forEach(Corrector::capitalsChanged)
+    }
+
     /** A use of [word], typed as [entry]: counted in the learned words of the entry's own language. */
     private fun noteUsed(entry: Entry, word: String) {
         val c = dictionaryOf(entry)
@@ -528,6 +616,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         // A drawn-out word ("дааа", "Даняяя") counts as the word it draws out, never as a new one (#346).
         // As written: "ООО" is an abbreviation, "ооо" a drawn-out "о".
         val counted = c?.stretchedBase(written) ?: word
+        // A word dropped unchecked (#763) is no use of its own: counted, a typo would be learned at its third.
+        if (w.dropped) return noteUsed(entry, counted)
         model.learnWord(previous, counted)
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.
@@ -540,7 +630,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             if (touches != null && touches.size == word.length) {
                 word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
-        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
+        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted) &&
+            // A name kept only for the user's own Shift ("Юля", #743) is no word typed in lower case: use
+            // teaches nothing, or "юля" would stay for "для" ever after. Added by hand, it counts as any word.
+            !c.isCapitalOnly(counted)
+        ) {
             c.addUserWord(counted, WordSource.TYPED)
             trace("learn_word", withFlag(w, listOf("word" to counted, "count" to model.wordCount(counted))))
         }
@@ -558,6 +652,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     ): Boolean {
         val w = entry.word
         if (w.committed.contains(' ') || w.typed.contains(' ')) return false // splits and merges
+        // Dropped unchecked (#763): often only the start of the word the user went on typing, never a typo fixed.
+        if (w.dropped) return false
         val typed = w.typed.lowercase()
         // The events' words are in lower case: "capital" says one of them had a capital as typed, committed
         // or sent ("Mark" to "Park"), so a log with words never keeps them (DumpScrubber, #336). "n": which
@@ -587,7 +683,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             }
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
-            val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
+            // Nor is a slip in such a name fixed ("Юлч" to "Юля", #743 review): that teaches no lower case either.
+            val added = confirmed && c != null && !c.isKnown(final) && !c.isCapitalOnly(final) && c.addUserWord(final, WordSource.EDITED)
             trace(
                 "learn_fix",
                 withFlag(

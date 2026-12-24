@@ -3,39 +3,45 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Where a learned word came from. [code] is what the file keeps: never change one. */
-enum class WordSource(val code: String, val label: String) {
+/**
+ * Where a learned word came from. [code] is what the file keeps: never change one. What the settings
+ * page shows for each is a string resource (#759).
+ */
+enum class WordSource(val code: String) {
     /** An unknown word the user kept as typed several times. */
-    TYPED("typed", "Typed often"),
+    TYPED("typed"),
     /** The user edited a word into it by hand. */
-    EDITED("edited", "You edited a word to it"),
+    EDITED("edited"),
     /** The user undid (or reverted) the keyboard's correction of it. */
-    UNDO("undo", "You undid a correction"),
+    UNDO("undo"),
     /** The user picked exactly what they typed in the suggestions. */
-    PICKED("picked", "You picked it in the suggestions"),
+    PICKED("picked"),
     /** Added on the dictionary page. */
-    HAND("hand", "Added by you"),
+    HAND("hand"),
     /** Added by the dictionary review (#91). */
-    AI("ai", "Added by the AI review"),
+    AI("ai"),
     /** Learned before the keyboard kept where words came from. */
-    UNKNOWN("unknown", "Learned earlier");
+    UNKNOWN("unknown");
 
     companion object {
         fun byCode(code: String?): WordSource = entries.firstOrNull { it.code == code } ?: UNKNOWN
     }
 }
 
-/** Why a word left the learned words. [code] is what the file keeps: never change one. */
-enum class RemovedReason(val code: String, val label: String) {
-    DELETED("deleted", "Deleted by you"),
+/**
+ * Why a word left the learned words. [code] is what the file keeps: never change one. What the settings
+ * page shows for each is a string resource (#759).
+ */
+enum class RemovedReason(val code: String) {
+    DELETED("deleted"),
     /** Renamed on the dictionary page: the old spelling. */
-    EDITED("edited", "Changed by you"),
+    EDITED("edited"),
     /** Learned from an undo, then the user corrected the word after all. */
-    FIXED("fixed", "You corrected it later"),
+    FIXED("fixed"),
     /** A clean-up of words that do not look like words (#89). */
-    CLEANUP("cleanup", "Clean-up"),
+    CLEANUP("cleanup"),
     /** The dictionary review (#91). */
-    REVIEW("review", "Dictionary review");
+    REVIEW("review");
 
     companion object {
         fun byCode(code: String?): RemovedReason = entries.firstOrNull { it.code == code } ?: DELETED
@@ -98,9 +104,22 @@ class LearnedWords {
         if (!isValid(w) || w in words) return false
         if (w in removed) {
             if (source != WordSource.HAND) return false
-            removed.remove(w)
+            unsetRemoved(w)
         }
-        words[w] = LearnedWord(w, source, max(1, count), now, now)
+        setWord(w, LearnedWord(w, source, max(1, count), now, now))
+        return true
+    }
+
+    /**
+     * The user insisted on a word learned only by use ([WordSource.TYPED], [WordSource.UNKNOWN]): it is
+     * theirs now, from [source] ([Corrector.addUserWord], #753). [inUse]: as it is put in (an undo, a
+     * pick), a use counted here, as [add] counts it, at [now]. Returns false when nothing changed.
+     */
+    @Synchronized fun insist(word: String, source: WordSource, now: Long, inUse: Boolean = false): Boolean {
+        val w = normalize(word)
+        val e = words[w] ?: return false
+        if (e.source !in UNCLAIMED || source in UNCLAIMED) return false
+        setWord(w, if (inUse) e.copy(source = source, count = e.count + 1, lastUsed = now) else e.copy(source = source))
         return true
     }
 
@@ -108,7 +127,7 @@ class LearnedWords {
     @Synchronized fun bump(word: String, now: Long): Boolean {
         val w = normalize(word)
         val e = words[w] ?: return false
-        words[w] = e.copy(count = e.count + 1, lastUsed = now)
+        setWord(w, e.copy(count = e.count + 1, lastUsed = now))
         return true
     }
 
@@ -116,17 +135,18 @@ class LearnedWords {
     @Synchronized fun remove(word: String, reason: RemovedReason, now: Long, note: String? = null): Boolean {
         val w = normalize(word)
         val e = words.remove(w) ?: return false
-        removed.remove(w) // re-inserted last: the newest removal
-        removed[w] = RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid))
-        while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
+        noteWord(w, moved = false)
+        unsetRemoved(w) // re-inserted last: the newest removal
+        setRemoved(w, RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid)))
+        while (removed.size > MAX_REMOVED) unsetRemoved(removed.keys.first())
         return true
     }
 
     /** Brings a removed word back as it was. Returns false when it is not in the removed list. */
     @Synchronized fun restore(word: String): Boolean {
         val w = normalize(word)
-        val r = removed.remove(w) ?: return false
-        if (w !in words) words[w] = r.entry
+        val r = unsetRemoved(w) ?: return false
+        if (w !in words) setWord(w, r.entry)
         return true
     }
 
@@ -135,8 +155,15 @@ class LearnedWords {
      * list names it any more either (#719).
      */
     @Synchronized fun dropRemoved(word: String): Boolean {
-        if (removed.remove(normalize(word)) == null) return false
+        if (unsetRemoved(normalize(word)) == null) return false
         clearNotes(ForgottenWord(word))
+        return true
+    }
+
+    /** Empties the Removed list. Returns false when it was empty. */
+    @Synchronized fun clearRemoved(): Boolean {
+        if (removed.isEmpty()) return false
+        removed.keys.toList().forEach(::unsetRemoved)
         return true
     }
 
@@ -156,7 +183,7 @@ class LearnedWords {
     /** Takes the note off every removed word whose note is [gone] (the new spelling of an edit). */
     private fun clearNotes(gone: ForgottenWord) {
         for ((w, r) in removed.entries.toList()) {
-            if (r.note != null && gone.isWord(r.note)) removed[w] = r.copy(note = null) // keeps its place
+            if (r.note != null && gone.isWord(r.note)) setRemoved(w, r.copy(note = null)) // keeps its place
         }
     }
 
@@ -179,8 +206,8 @@ class LearnedWords {
             )
         } ?: e.copy(word = to)
         remove(from, RemovedReason.EDITED, now, note = to)
-        removed.remove(to)
-        words[to] = merged
+        unsetRemoved(to)
+        setWord(to, merged)
         return true
     }
 
@@ -189,8 +216,135 @@ class LearnedWords {
         val w = normalize(word)
         val e = words[w] ?: return false
         if (e.kept == kept) return false
-        words[w] = e.copy(kept = kept)
+        setWord(w, e.copy(kept = kept))
         return true
+    }
+
+    // ---------------------------------------------------------------- what changed (#727)
+
+    /** The learned words changed or removed since the last [takeChanges]; [movedWords] went to the end of the order. */
+    private val changedWords = HashSet<String>()
+    private val movedWords = HashSet<String>()
+
+    /** The same for the Removed list. */
+    private val changedRemoved = HashSet<String>()
+    private val movedRemoved = HashSet<String>()
+
+    /**
+     * The notes outgrew the lists (words dropped off the Removed list stay noted while nothing takes the
+     * notes: a build that still saves to the text file): they were dropped, and the next flush writes
+     * both lists whole ([Changes.whole]). Nothing more is noted until then.
+     */
+    private var changedWhole = false
+
+    /** Puts [e] as the learned word [w], noted changed; a word not there yet goes to the end of the order. */
+    private fun setWord(w: String, e: LearnedWord) {
+        val moved = w !in words
+        words[w] = e
+        noteWord(w, moved)
+    }
+
+    private fun setRemoved(w: String, r: RemovedWord) {
+        val moved = w !in removed
+        removed[w] = r
+        noteRemoved(w, moved)
+    }
+
+    private fun unsetRemoved(w: String): RemovedWord? = removed.remove(w)?.also { noteRemoved(w, moved = false) }
+
+    private fun noteWord(w: String, moved: Boolean) {
+        if (changedWhole) return
+        if (moved) movedWords += w
+        changedWords += w
+        boundNotes()
+    }
+
+    private fun noteRemoved(w: String, moved: Boolean) {
+        if (changedWhole) return
+        if (moved) movedRemoved += w
+        changedRemoved += w
+        boundNotes()
+    }
+
+    /** Once the notes outnumber the lists by more than [MAX_REMOVED], the lists are noted changed whole. */
+    private fun boundNotes() {
+        if (changedWords.size + changedRemoved.size > words.size + removed.size + MAX_REMOVED) markWhole()
+    }
+
+    private fun markWhole() {
+        changedWhole = true
+        changedWords.clear()
+        movedWords.clear()
+        changedRemoved.clear()
+        movedRemoved.clear()
+    }
+
+    /**
+     * What changed between two flushes: the learned [words] and the [removed] ones by word, changed or
+     * gone; the [movedWords] and [movedRemoved] among them went to the end of their list's order. [whole]:
+     * both lists changed as a whole, written whole (the sets are then empty).
+     */
+    class Changes(
+        val words: Set<String>,
+        val movedWords: Set<String>,
+        val removed: Set<String>,
+        val movedRemoved: Set<String>,
+        val whole: Boolean = false,
+    ) {
+        val isEmpty: Boolean get() = !whole && words.isEmpty() && removed.isEmpty()
+    }
+
+    /** A word of [Changes] still there: [moved] when it went to the end of its list's order. */
+    class Row<T>(val value: T, val moved: Boolean)
+
+    /**
+     * What [Changes] hold, as the lists are at the moment of the call: the [words] and [removed] ones
+     * still there, in their lists' order, and those [goneWords] and [goneRemoved].
+     */
+    class Rows(
+        val words: List<Row<LearnedWord>>,
+        val goneWords: List<String>,
+        val removed: List<Row<RemovedWord>>,
+        val goneRemoved: List<String>,
+    )
+
+    /** Whether anything changed since the last [takeChanges]. */
+    @get:Synchronized val hasChanges: Boolean get() = changedWhole || changedWords.isNotEmpty() || changedRemoved.isNotEmpty()
+
+    /** What changed since the last call, which starts noting anew. */
+    @Synchronized fun takeChanges(): Changes =
+        Changes(changedWords.toHashSet(), movedWords.toHashSet(), changedRemoved.toHashSet(), movedRemoved.toHashSet(), changedWhole).also {
+            changedWhole = false
+            changedWords.clear()
+            movedWords.clear()
+            changedRemoved.clear()
+            movedRemoved.clear()
+        }
+
+    /** [changes] were not written: they are noted again, for the next flush. */
+    @Synchronized fun giveBack(changes: Changes) {
+        if (changes.whole) {
+            markWhole()
+            return
+        }
+        if (changedWhole) return
+        changedWords += changes.words
+        movedWords += changes.movedWords
+        changedRemoved += changes.removed
+        movedRemoved += changes.movedRemoved
+        boundNotes()
+    }
+
+    /** The rows of [changes] as the lists hold them now, not when they were taken: a word removed since is gone. */
+    @Synchronized fun rowsOf(changes: Changes): Rows {
+        val learned = if (changes.words.isEmpty()) emptyList() else words.values.filter { it.word in changes.words }
+        val gone = changes.words.filter { it !in words }
+        val stillRemoved = if (changes.removed.isEmpty()) emptyList() else removed.values.filter { it.word in changes.removed }
+        val goneRemoved = changes.removed.filter { it !in removed }
+        return Rows(
+            learned.map { Row(it, it.word in changes.movedWords) }, gone,
+            stillRemoved.map { Row(it, it.word in changes.movedRemoved) }, goneRemoved,
+        )
     }
 
     /** The learned words containing [query] (any case), in [sort] order. */
@@ -250,6 +404,8 @@ class LearnedWords {
         const val MAX_REMOVED = 500
         /** Longer "words" are not words. */
         const val MAX_WORD_LENGTH = 64
+        /** A word learned only by use, or before the source was saved: the user has not insisted on it ([insist]). */
+        private val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
 
         fun normalize(word: String): String = word.trim().lowercase()
 
