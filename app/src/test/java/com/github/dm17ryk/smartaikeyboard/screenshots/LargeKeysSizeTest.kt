@@ -25,6 +25,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /**
  * The Large keys layout (#387) is there for big letters (#768). Under a skin, more so with the mechanical style and
@@ -49,6 +50,11 @@ class LargeKeysSizeTest(
 
     @Test
     fun largeLettersAreLargeAndTheirHintsSmaller() {
+        // Every case is checked, with hints and without, before the test fails: each shortfall is reported with its value.
+        val failed = mutableListOf<String>()
+        fun check(ok: Boolean, what: () -> String) {
+            if (!ok) failed += what()
+        }
         for (hints in listOf(false, true)) {
             val normal = page(hints, large = false)
             val large = page(hints, large = true)
@@ -58,23 +64,26 @@ class LargeKeysSizeTest(
             // Never smaller: by their size, as a letter's ink may round a pixel apart at one size.
             val sized = median(large.sizes) / median(normal.sizes)
             val floor = FLOOR_SMALLER[skinId] ?: FLOOR
-            assertTrue("$case: the large letters are drawn %.3f times the normal ones' size".format(sized), sized >= floor - SIZE_SLACK)
+            check(sized >= floor - SIZE_SLACK) { "$case: the large letters are drawn ${fmt(sized, 3)} times the normal ones' size" }
             val least = SMALLER[skinId] ?: MIN_GROWTH
-            assertTrue("$case: the large letters are only %.2f times the normal ones, under %.2f".format(growth, least), growth >= least)
+            check(growth >= least) { "$case: the large letters are only ${fmt(growth, 2)} times the normal ones, under ${fmt(least, 2)}" }
             // A typewriter's round caps carry no corner hints.
             if (hints && large.hints.isNotEmpty()) {
                 val hint = median(large.hints.map { it.height() }) / median(large.letters.map { it.height() })
-                assertTrue("$case: the hints are %.2f of the letters".format(hint), hint <= MAX_HINT)
+                check(hint <= MAX_HINT) { "$case: the hints are ${fmt(hint, 2)} of the letters" }
             }
             // At the normal keys' size, the letters may reach over the face as theirs do.
             val atNormal = median(large.sizes) <= normalPx(normal.density) * NORMAL_SLACK
-            if (!atNormal) assertTrue("$case: letters off their faces: ${large.offFace}", large.offFace.isEmpty())
+            if (!atNormal) check(large.offFace.isEmpty()) { "$case: letters off their faces: ${large.offFace}" }
             // A wide letter is drawn narrower (#768), never past the least width; a normal key's never.
-            assertTrue("$case: normal letters drawn narrower: ${normal.narrowed}", normal.narrowed.isEmpty())
+            check(normal.narrowed.isEmpty()) { "$case: normal letters drawn narrower: ${normal.narrowed}" }
             val tooNarrow = large.narrowed.filter { it.second < LEAST_SCALE_X - SCALE_SLACK }
-            assertTrue("$case: letters drawn narrower than %.2f: $tooNarrow".format(LEAST_SCALE_X), tooNarrow.isEmpty())
+            check(tooNarrow.isEmpty()) { "$case: letters drawn narrower than ${fmt(LEAST_SCALE_X, 2)}: $tooNarrow" }
         }
+        assertTrue(failed.joinToString("; "), failed.isEmpty())
     }
+
+    private fun fmt(value: Float, digits: Int): String = String.format(Locale.ROOT, "%.${digits}f", value)
 
     /** The normal keys' letters' size, px, the size the large ones keep at the least ([FLOOR]). */
     private fun normalPx(density: Float): Float {

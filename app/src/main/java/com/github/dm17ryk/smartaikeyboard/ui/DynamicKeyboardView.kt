@@ -1683,7 +1683,7 @@ class DynamicKeyboardView(
      * How far up, in px, every label of the large keys layout (#387) goes (#669). They sat below the middle of their
      * faces, under the room kept for a corner hint, and a tail (ק, ן, у, р) ran onto the face's lower edge, whose
      * colour the letters were not made for. The page's letters go up only as far as that takes: until the lowest ink
-     * of any letter keeps [LARGE_TAIL_MARGIN] of its size above the face's lower edge. A page whose
+     * of any letter keeps [largeTailMargin] of its size above the face's lower edge. A page whose
      * letters all keep it stays where it was. All by the same amount, so the baselines stay even across the page.
      * Measured on the labels as shown with Shift off, at the page's size then ([restShare]), and kept while Shift is
      * on: a Shift press (with each sentence, by itself) moves no small letter's place; a capital's tail takes its
@@ -1716,7 +1716,7 @@ class DynamicKeyboardView(
                 paint.set(tv.paint)
                 paint.textSize = legend.fullPx * restShare
                 largeInk(tv, legend, form, paint, restDrop(tv, form, paint))?.let { ink ->
-                    need = maxOf(need, ink.bottom + LARGE_TAIL_MARGIN * paint.textSize - faceRect.bottom)
+                    need = maxOf(need, ink.bottom + largeTailMargin * paint.textSize - faceRect.bottom)
                     over = minOf(over, ink.top - faceRect.top)
                     under = minOf(under, faceRect.bottom - ink.bottom)
                 }
@@ -1805,7 +1805,7 @@ class DynamicKeyboardView(
 
     /**
      * How much less, in px, every capital of the large keys layout drops than on other keys (#669): the least that
-     * lets the tail of every capital (Щ, Q) keep [LARGE_TAIL_MARGIN] of its size above its face's lower edge, at
+     * lets the tail of every capital (Щ, Q) keep [largeTailMargin] of its size above its face's lower edge, at
      * the page's size with Shift ([shiftShare]). One amount for the page, so its capitals keep one baseline; never
      * more than a capital's drop, so a Shift press moves a letter between none and its capital's drop, all alike;
      * and never so much that a capital under its corner hint comes closer to it than [LEGEND_GAP_DP], as a small
@@ -1826,7 +1826,7 @@ class DynamicKeyboardView(
             paint.textSize = legend.fullPx * shiftShare
             room = minOf(room, capitalDrop(paint))
             val ink = largeInk(tv, legend, form, paint, restDrop(tv, form, paint) - largeLift) ?: continue
-            val short = ink.bottom + LARGE_TAIL_MARGIN * paint.textSize - faceRect.bottom
+            val short = ink.bottom + largeTailMargin * paint.textSize - faceRect.bottom
             if (short > 0f) need = maxOf(need, ceil(short).toInt())
             // Up no further than leaves this capital, when under its hint, as clear of it as a small letter is
             // ([LEGEND_GAP_DP], [KeyFit]). One beside its hint does not stop the page, however near: going up does
@@ -1920,18 +1920,23 @@ class DynamicKeyboardView(
         // hint, both measured at full size and drawn far smaller, so a pixel more keeps their rounding off the gap.
         val large = fit.main in largeCaps
         if (large) fit.maxHintPerLabelPx = largeHintCap()
-        // An icon in the corner (the microphone over the comma, when SHOW_VOICE_MARK is on) keeps clear of the label's glow
-        // as well; so does a large key's hint (#768): a large letter grown up beside it lit the hint with its halo.
-        val glowGap = if (fit.corner is ImageView || large) fit.main.shadowRadius else 0f
-        val legendGap = density * LEGEND_GAP_DP + glowGap + if (large) LARGE_ROUNDING_PX else 0f
+        // An icon in the corner (the microphone over the comma, when SHOW_VOICE_MARK is on) keeps clear of the label's glow as well.
+        val iconGap = if (fit.corner is ImageView) fit.main.shadowRadius else 0f
+        val legendGap = density * LEGEND_GAP_DP + iconGap + if (large) LARGE_ROUNDING_PX else 0f
         fit.measure(
             w, h, faceDy, gap = legendGap, face = face, faceGap = gapPx, skinFace = skinFace,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
-            pageMiddle = letters?.centerY(), footRoom = LARGE_TAIL_MARGIN * fit.fullPx,
+            pageMiddle = letters?.centerY(), footRoom = largeTailMargin * fit.fullPx,
             // A large letter keeps clear of a gem's plate under its hint too (#768), not only of the hint.
             hintPlate = if (large) cap.hintPlatePad else 0f,
+            // A large letter grown up beside its hint keeps its glow off it too (#768): its halo lit the hint.
+            besideGap = if (large && fit.corner is TextView) fit.main.shadowRadius else 0f,
         ) { dropsCapital(it) }
     }
+
+    /** The room a large key's lowest letter keeps above its face's lower edge, as a share of its size (#669, #768). */
+    private val largeTailMargin: Float
+        get() = if (style.mechanical) LARGE_TAIL_MARGIN_MECHANICAL else LARGE_TAIL_MARGIN
 
     /**
      * The largest size of a large key's corner hint per px of its label's (#768): the page's middle hint as tall as
@@ -2393,6 +2398,12 @@ class DynamicKeyboardView(
          * stem up (ל, d, i) reached into it when they went higher.
          */
         const val LARGE_TAIL_MARGIN = 0.10f
+
+        /**
+         * [LARGE_TAIL_MARGIN] on a mechanical key's face (#768): a tenth of the letters' size was a deal of its deep
+         * face kept clear under every page's tails, and held a Russian page with hints to a normal key's size.
+         */
+        const val LARGE_TAIL_MARGIN_MECHANICAL = 0.05f
         /** The text size the font's capital height is measured at. */
         const val MEASURE_PX = 100f
     }

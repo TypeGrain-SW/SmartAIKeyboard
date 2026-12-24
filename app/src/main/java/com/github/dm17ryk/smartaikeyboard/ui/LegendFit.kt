@@ -99,6 +99,11 @@ data class KeyFit(
     val maxHintPerLabel: Float = Float.MAX_VALUE,
     /** The largest share of its size the hint keeps, whatever room it has (#768): a normal key's hint's size. */
     val hintCeiling: Float = 1f,
+    /**
+     * The room, px, a label standing beside its hint keeps from it besides [gap] (#768): a glowing large letter's halo,
+     * which lit a hint beside it. A label under its hint keeps [gap] only: kept there too, it cost a large page its size.
+     */
+    val besideGap: Float = 0f,
 ) {
     /** The right and top edges of a label's letters, from its centre, at full size. */
     data class Letters(val right: Float, val top: Float)
@@ -166,7 +171,7 @@ data class KeyFit(
      */
     fun labelShare(hintShare: Float = 1f): Float {
         val x = anchorX ?: return 1f
-        val left = x - hintLeft * hintShare - gap
+        val left = x - hintLeft * hintShare - gap - besideGap
         val bottom = anchorY + hintBottom * hintShare + gap
         return letters.minOfOrNull { (right, top) ->
             if (centerX + right <= left || centerY + top >= bottom) return@minOfOrNull 1f
@@ -185,7 +190,7 @@ data class KeyFit(
     fun liftRoom(labelShare: Float): Float {
         val x = anchorX ?: return Float.MAX_VALUE
         val share = hintShare(labelShare)
-        val left = x - hintLeft * share - gap
+        val left = x - hintLeft * share - gap - besideGap
         val bottom = anchorY + hintBottom * share + gap
         return letters.minOfOrNull { (right, top) ->
             if (centerX + right * labelShare <= left) Float.MAX_VALUE else centerY + top * labelShare - bottom
@@ -200,7 +205,7 @@ data class KeyFit(
     fun hintShare(labelShare: Float): Float {
         val x = anchorX ?: return 1f
         val clear = letters.minOfOrNull { (right, top) ->
-            val beside = if (hintLeft > 0f) (x - gap - centerX - right * labelShare) / hintLeft else 1f
+            val beside = if (hintLeft > 0f) (x - gap - besideGap - centerX - right * labelShare) / hintLeft else 1f
             val over = if (hintBottom > 0f) (centerY + top * labelShare - gap - anchorY) / hintBottom else 1f
             maxOf(beside, over)
         }?.coerceIn(minHintShare, 1f) ?: 1f
@@ -355,6 +360,7 @@ internal class KeyLegend(
      *
      * Under a hint set on a plate ([hintPlate], px the plate reaches past the hint's line: a gem skin's, #611) the label
      * keeps clear of the plate, the hint's whole line and that much round it, not only of the hint's letters (#768).
+     * Beside its hint, it keeps [besideGap] px more ([KeyFit.besideGap]).
      *
      * A label that may be drawn narrower ([minScaleX] under 1, #768) is measured that narrow too ([squeezed]); [squeeze]
      * measures it again between the two as the page needs.
@@ -372,10 +378,11 @@ internal class KeyLegend(
         pageMiddle: Float? = null,
         footRoom: Float = 0f,
         hintPlate: Float = 0f,
+        besideGap: Float = 0f,
         isCapital: (String) -> Boolean,
     ) {
         val at = { scaleX: Float, only: Int? ->
-            measureAt(scaleX, only, w, h, faceDy, gap, face, faceGap, skinFace, restForm, shiftForm, pageMiddle, footRoom, hintPlate, isCapital)
+            measureAt(scaleX, only, w, h, faceDy, gap, face, faceGap, skinFace, restForm, shiftForm, pageMiddle, footRoom, hintPlate, besideGap, isCapital)
         }
         remeasure = at
         narrower.clear()
@@ -400,6 +407,7 @@ internal class KeyLegend(
         pageMiddle: Float?,
         footRoom: Float,
         hintPlate: Float,
+        besideGap: Float,
         isCapital: (String) -> Boolean,
     ): List<Place> {
         val r = Rect()
@@ -500,7 +508,7 @@ internal class KeyLegend(
             return placed.copy(
                 anchorX = if (middle) w / 2f else (w - lp.rightMargin).toFloat(), hintLeft = hintBox.first,
                 anchorY = lp.topMargin.toFloat(), hintBottom = hintBox.second, maxHintPerLabel = hintCap,
-                gap = gap + hintPlate,
+                gap = gap + hintPlate, besideGap = besideGap,
             )
         }
         // The same fit held only by the key and the hint, not by a skin's face: as a normal key's label is held. A
