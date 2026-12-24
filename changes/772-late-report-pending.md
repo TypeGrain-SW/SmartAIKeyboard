@@ -1,0 +1,14 @@
+title: Undo and Backspace still take a correction back when the phone is slow
+issue: 772
+events: undo_tap
+---
+When the phone was busy and the app's news about the cursor came two keys or more late, a correction could not always be taken back. Backspace right after Space deleted the space instead of bringing back what you typed, Undo in the toolbar did nothing, and the space after a comma, the joining of a split word and the late check of a word typed before the dictionary was ready could be lost. The keyboard took the late news of its own Space for a tap. Now, while one of these is waiting, it checks once where the cursor is; if it is where its own typing left it, nothing is lost. With news on time nothing changes.
+
+Test:
+- Type quickly «a i» and Space, then press Backspace at once: «i» comes back as typed.
+- Type a typo and Space quickly, then tap Undo in the toolbar at once: the typo comes back.
+- Type «hello,» and a word quickly: the space after the comma is still added.
+
+Watch for:
+- Backspace that deletes the space after a correction instead of taking the correction back.
+- `undo_tap` events with what = composing right after a correction.

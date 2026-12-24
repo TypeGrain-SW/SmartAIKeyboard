@@ -509,6 +509,49 @@ class LateReportServiceTest {
         assertTrue((field("correctors") as CorrectorRepository).get("en")!!.isKnown("flombix"))
     }
 
+    // ------------------------------------------------------------------ what is pending outlives late reports (#772)
+
+    @Test
+    fun `Backspace takes back a correction after a word with no word open while reports are two keys late`() {
+        // The issue's smallest case: the report of the first Space came while "I" waited to be taken back.
+        typeLate("a i ", lag = 2)
+        assertEquals("a I ", text())
+        key(null)
+        settle()
+        assertEquals("a i", text().trimEnd())
+    }
+
+    @Test
+    fun `the toolbar's Undo takes back the correction Space just made while reports are one key late`() = toolbarUndo(lag = 1)
+
+    @Test
+    fun `the toolbar's Undo takes back the correction Space just made while reports are two keys late`() = toolbarUndo(lag = 2)
+
+    @Test
+    fun `the selection read after a late report counts as fresh until the next edit`() {
+        tapJustAsLate() // a late report: what writes by the selection reads it first ([LlmKeyboardService.knowSelection])
+        val fresh = LlmKeyboardService::class.java.getDeclaredField("selectionFresh").apply { isAccessible = true }
+        setField("selectionUnsure", true)
+        setField("selectionFresh", false)
+        val read = LlmKeyboardService::class.java.getDeclaredMethod("knowSelection", InputConnection::class.java)
+            .apply { isAccessible = true }
+        assertTrue(read.invoke(service, field.onCreateInputConnection(EditorInfo())) as Boolean)
+        assertTrue("read just now", fresh.getBoolean(service))
+    }
+
+    /** "a fsr " typed with every report [lag] keys late, then the toolbar's Undo at once: the correction goes. */
+    private fun toolbarUndo(lag: Int) {
+        typeLate("a fsr ", lag = lag)
+        assertEquals("a far ", text())
+        call("undoTap")
+        idle()
+        note()
+        val undone = text()
+        settle()
+        assertEquals("a fsr", undone.trimEnd())
+        assertEquals("nothing after it changes it", undone, text())
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun text() = field.text.toString()
