@@ -2,9 +2,7 @@ title: A stray letter after a period no longer takes the correction back for goo
 issue: 774
 events: address_dropped
 ---
-A word corrected at its period goes back to what you typed when a letter follows the period, since the text may be an address or a file name. Now the correction comes back when the text turns out to be none:
-- You delete the letters after the period again.
-- What follows the period ends as one Russian or Hebrew letter, with Space, Enter, a comma, `!` or `?`. That letter was a slip next to the period, so it stays and the word before it is corrected again.
+A word corrected at its period goes back to what you typed when a letter follows the period, since the text may be an address or a file name. Now the correction comes back when the text turns out to be none: when you delete the letters after the period again, or when what follows ends as one Russian or Hebrew letter, with Space, Enter, a comma, `!` or `?` (that letter was a slip next to the period, so it stays).
 Real addresses (`site.ru`, `name.p`), abbreviations (`т.е.`, `и.о.`) and two or more letters after the period stay as typed. The toolbar's Undo takes the correction back again in one step.
 
 Test:
