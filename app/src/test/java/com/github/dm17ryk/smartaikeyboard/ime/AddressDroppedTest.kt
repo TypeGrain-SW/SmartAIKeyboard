@@ -47,20 +47,41 @@ class AddressDroppedTest {
         val editor = Editor()
         val session = AutocorrectSession(editor) { corrector }
         val events = ArrayList<Pair<String, Map<String, Any?>>>()
-        /** The learner's journal as the session's entries leave it ([CommittedWord.replaces]). */
+        /** What the learner did: `learn_undo`, `learn_fix`, `learn_revert` and the like. */
+        val learned = ArrayList<Pair<String, Map<String, Any?>>>()
+        /**
+         * The learner's journal as the session's entries leave it ([CommittedWord.replaces]), and an undo kept:
+         * the words put back in the undone entry's place, the [after] entries after it kept.
+         */
         val journal = ArrayList<CommittedWord>()
 
         init {
             corrector.personal = PersonalModel(lang)
             session.trace = { event, fields -> events += event to fields.toMap() }
+            learner.trace = { event, fields -> learned += event to fields.toMap() }
             session.onCommitted = { w ->
                 repeat(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
                 journal += w
                 learner.onCommitted(w)
             }
-            session.onUndone = { restored, word -> learner.onUndone(restored, word) }
+            session.onUndone = { restored, word, after ->
+                val later = List(after) { journal.removeAt(journal.lastIndex) }.asReversed()
+                journal.removeAt(journal.lastIndex)
+                restored.split(' ').forEach { journal += CommittedWord(it, it, corrected = false, touches = null) }
+                journal += later
+                learner.onUndone(restored, word, after)
+            }
             session.rejectedHere = learner::rejectedHere
         }
+
+        /** The toolbar's Redo after [toolbarUndo]: the service puts the correction back and tells the session. */
+        fun toolbarRedo(text: String) {
+            session.textReplaced()
+            editor.text.setLength(0)
+            editor.text.append(text)
+        }
+
+        fun learned(name: String) = learned.filter { it.first == name }.map { it.second }
 
         fun type(text: String) {
             for (ch in text) when {
@@ -299,13 +320,69 @@ class AddressDroppedTest {
         s.type("щачем.ю ")
         assertTrue(s.toolbarUndo())
         assertEquals("щачем.ю ", s.text)
-        // The journal is as after the letter: both words as typed, nothing learned from the undo.
-        assertEquals(listOf("щачем", "ю"), s.words)
-        assertFalse(s.journal.any { it.corrected })
+        // Nothing learned yet: Redo may still put the correction back.
+        assertEquals(listOf("зачем", "ю"), s.words)
+        assertTrue(s.learned("learn_undo").isEmpty())
         assertFalse(s.toolbarUndo())
         s.type("где ")
         assertEquals("щачем.ю где ", s.text)
+        // Kept: the word as typed in the correction's place, before the letter, as after a plain undo.
+        assertEquals(listOf("щачем", "ю", "где"), s.words)
+        assertFalse(s.journal.any { it.corrected })
+        assertEquals(1, s.learned("learn_undo").size)
+        assertTrue(s.learner.rejectedHere("щачем", "зачем"))
         assertFalse(ru.isKnown("щачем"))
+        // The text sent as it is teaches no fix.
+        s.learner.finish(s.text)
+        assertTrue(s.learned.filter { it.first == "learn_fix" || it.first == "learn_revert" }.toString(),
+            s.learned("learn_fix").isEmpty() && s.learned("learn_revert").isEmpty())
+    }
+
+    @Test
+    fun `the word typed again after the toolbar's Undo of the correction that came back stays as typed`() {
+        // As after a plain correction undone: "щачем " Backspace, then "щачем" again.
+        val plain = ru()
+        plain.type("щачем ")
+        assertTrue(plain.toolbarUndo())
+        plain.type(" щачем ")
+        assertEquals("щачем щачем ", plain.text)
+        for (end in listOf(" ", ",")) {
+            val s = ru()
+            s.type("щачем.ю$end")
+            assertTrue(s.toolbarUndo())
+            s.type("${if (end == ",") " " else ""}щачем ")
+            assertEquals("щачем.ю$end${if (end == ",") " " else ""}щачем ", s.text)
+            assertEquals(1, s.learned("learn_undo").size)
+            assertEquals(listOf("щачем", "ю", "щачем"), s.words)
+        }
+    }
+
+    @Test
+    fun `Undo, then Redo, of the correction that came back teaches nothing`() {
+        val s = ru()
+        s.type("щачем.ю ")
+        assertTrue(s.toolbarUndo())
+        s.toolbarRedo("зачем.ю ")
+        s.type("где ")
+        assertEquals("зачем.ю где ", s.text)
+        // The journal holds the correction and the letter, as the text does.
+        assertEquals(listOf("зачем", "ю", "где"), s.words)
+        assertTrue(s.journal[0].corrected)
+        assertTrue(s.learned("learn_undo").isEmpty())
+        assertFalse(s.learner.rejectedHere("щачем", "зачем"))
+        s.learner.finish(s.text)
+        assertTrue(s.learned.toString(), s.learned("learn_fix").isEmpty() && s.learned("learn_revert").isEmpty())
+    }
+
+    @Test
+    fun `Backspace after the toolbar's Undo of the correction that came back learns nothing from the undo`() {
+        val s = ru()
+        s.type("щачем.ю ")
+        assertTrue(s.toolbarUndo())
+        s.backspace()
+        s.type(" ")
+        assertEquals("щачем.ю ", s.text)
+        assertTrue(s.learned("learn_undo").isEmpty())
     }
 
     @Test

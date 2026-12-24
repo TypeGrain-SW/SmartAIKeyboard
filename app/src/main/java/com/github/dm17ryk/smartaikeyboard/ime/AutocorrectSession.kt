@@ -121,9 +121,10 @@ class AutocorrectSession(
 
     /**
      * The last auto-correction was undone and the user kept what it restored: [restored] is what
-     * they had typed, [learned] the word this added to the user's words (null if none).
+     * they had typed, [learned] the word this added to the user's words (null if none). [after]: how
+     * many journal entries came after the correction's and stay as they are (the stray letter of #774).
      */
-    var onUndone: (restored: String, learned: String?) -> Unit = { _, _ -> }
+    var onUndone: (restored: String, learned: String?, after: Int) -> Unit = { _, _, _ -> }
 
     /**
      * Whether the user rejected the correction of typed to corrected in this field (FinalEditLearner.rejectedHere,
@@ -139,8 +140,8 @@ class AutocorrectSession(
      * when only [whole] is to be taken back (the last word was not changed), so Backspace deletes as
      * it always does. [tail]: the mark that ended the edit's words and made it ("of the violin." after
      * a re-check, #495), after both [committed] and [original]: put back with them, never learned.
-     * [journal]: what the learner's journal holds again once it is taken back, the typing put back
-     * teaching nothing: a correction that came back after a stray letter ([strayLetter], #774).
+     * [entriesAfter]: not null for a correction that came back after a stray letter ([strayLetter], #774):
+     * how many journal entries came after its own (the letter's, 0 or 1), which an undo kept leaves as they are.
      */
     private data class Undo(
         val committed: String,
@@ -150,14 +151,18 @@ class AutocorrectSession(
         val whole: Undo? = null,
         val byBackspace: Boolean = true,
         val tail: String = "",
-        val journal: List<CommittedWord>? = null,
+        val entriesAfter: Int? = null,
     )
 
     /** The undo of a re-check the last word just made (#495), until the mark that ended it is in ([onSeparator]). */
     private var recheckMade: Undo? = null
 
-    /** Text an undo put back right before the cursor, waiting to be kept (learned) or edited (not). */
-    private data class Restored(val text: String, val learnWord: String?)
+    /**
+     * Text an undo put back, waiting to be kept (learned) or edited (not): right before the cursor, or, with
+     * [entriesAfter] ([Undo.entriesAfter]), before the stray letter and the mark after it, which a letter
+     * typed next does not edit: it keeps the undo (#774).
+     */
+    private data class Restored(val text: String, val learnWord: String?, val entriesAfter: Int? = null)
     private var restored: Restored? = null
     /**
      * The word being typed was picked up from text an undo had just restored: once committed, it
@@ -499,6 +504,8 @@ class AutocorrectSession(
 
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
     fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
+        // A letter after the stray letter's mark starts another word: the word put back stays (#774).
+        if (restored?.entriesAfter != null) keepRestored()
         // A period that gets its space (#40) ends a sentence: the letter is not glued to it, so the word
         // before it is no address to put back as typed.
         if (word.isEmpty()) keptAtMark = null
@@ -607,7 +614,7 @@ class AutocorrectSession(
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
         if (!learningEnabled) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
-        onUndone(r.text, learned)
+        onUndone(r.text, learned, r.entriesAfter ?: 0)
     }
 
     /**
@@ -831,12 +838,9 @@ class AutocorrectSession(
                 // went (edits) is worked out by WordFree.extra, only when the event is recorded.
                 "len" to u.original.length,
             ))
-            if (u.journal != null) {
-                u.journal.forEach(onCommitted)
-                return true
-            }
-            // Learned only once kept: an edit right away means the typo was not meant.
-            restored = Restored(u.original, u.learnWord)
+            // Learned only once kept: an edit right away means the typo was not meant. The journal too
+            // changes only then: Redo puts the correction back in, and its entry is still there.
+            restored = Restored(u.original, u.learnWord, u.entriesAfter)
             return true
         }
         return false
@@ -1375,16 +1379,18 @@ class AutocorrectSession(
 
     /**
      * After [strayLetter] gave a correction back and the stray letter was finished, followed by [tail]
-     * (the space or mark that ended it): the toolbar's Undo takes that correction back again, the text as
-     * typed and the journal as after the letter ([Undo.journal]), as one step. Backspace deletes as always:
-     * the last word is the letter, not the correction.
+     * (the space or mark that ended it): the toolbar's Undo takes that correction back again, as one step,
+     * and the undo is kept or not as any other: kept, the correction is rejected in the field and the word
+     * as typed takes the place of its journal entry, before the letter's ([Undo.entriesAfter]); Redo puts the
+     * correction back, its entry still there. Backspace deletes as always: the last word is the letter, not
+     * the correction.
      */
     private fun strayUndo(stray: KeptAtMark, tail: String) {
         val at = stray.at
-        val letter = lastEntry
-        val journal = listOf(at.journal[0].copy(replaces = if (letter != null) 2 else 1)) + at.journal.drop(1) + listOfNotNull(letter?.copy(replaces = 0))
         val after = (lastFinished?.committed ?: return) + tail
-        undo = Undo(at.committed + at.mark, at.typed + at.mark, learnWord = null, byBackspace = false, tail = after, journal = journal)
+        // A word joined at the period ("при вет." -> "привет.") is several words put back, never learned as one.
+        undo = Undo(at.committed, at.typed, learnWord = at.entry.typed.takeIf { ' ' !in it }, byBackspace = false,
+            tail = at.mark + after, entriesAfter = if (lastEntry != null) 1 else 0)
     }
 
     /**

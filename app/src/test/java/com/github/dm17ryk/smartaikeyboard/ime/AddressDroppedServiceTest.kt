@@ -11,6 +11,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -21,6 +22,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -97,6 +99,66 @@ class AddressDroppedServiceTest {
         println("deleted, then a word: $deleted")
         assertEquals("зачем. где ", deleted[0])
         for ((lag, text) in deleted) assertTrue("$lag keys late: $text", text in setOf("зачем. где ", "щачем. где "))
+    }
+
+    @Test
+    fun `the word typed again after the toolbar's Undo stays as typed at every delay`() {
+        val learner = field("learner") as FinalEditLearner
+        val got = (0..MAX_LAG).associateWith { lag ->
+            unlearned()
+            afresh {
+                typeLate("щачем.ю ", lag)
+                if (field.text.toString() == "зачем.ю ") {
+                    toolbar("undoTap", lag)
+                    assertEquals("$lag keys late", "щачем.ю ", field.text.toString())
+                    typeLate("щачем ", lag)
+                    settle()
+                    assertTrue("$lag keys late: the undo counts as a rejection", learner.rejectedHere("щачем", "зачем"))
+                }
+            }
+        }
+        println("undone, then the word again: $got")
+        for ((lag, text) in got) assertEquals("$lag keys late", "щачем.ю щачем ", text)
+    }
+
+    @Test
+    fun `the toolbar's Undo, then Redo, teaches nothing at every delay`() {
+        val learner = field("learner") as FinalEditLearner
+        val logged = learner.trace
+        val taught = ArrayList<String>()
+        learner.trace = { event, fields -> if (event in TAUGHT) taught += "$event $fields"; logged(event, fields) }
+        val got = (0..MAX_LAG).associateWith { lag ->
+            unlearned()
+            afresh {
+                typeLate("щачем.ю ", lag)
+                if (field.text.toString() == "зачем.ю ") {
+                    toolbar("undoTap", lag)
+                    toolbar("redoTap", lag)
+                    assertEquals("$lag keys late", "зачем.ю ", field.text.toString())
+                    typeLate("где ", lag)
+                    settle()
+                    assertFalse("$lag keys late: the correction may be made again", learner.rejectedHere("щачем", "зачем"))
+                    learner.finish(field.text.toString())
+                    assertEquals("$lag keys late: nothing taught", emptyList<String>(), taught)
+                }
+            }
+        }
+        println("undone, then redone: $got")
+        for ((lag, text) in got) assertEquals("$lag keys late", "зачем.ю где ", text)
+    }
+
+    /** As in a new field, with nothing learned yet: what one run teaches does not change the next. */
+    private fun unlearned() {
+        (field("learner") as FinalEditLearner).newField()
+        (field("correctors") as CorrectorRepository).get("ru")!!.personal = PersonalModel("ru")
+    }
+
+    /** The toolbar's [button] ("undoTap" or "redoTap"); its reports reach the keyboard [lag] keys late, as the keys'. */
+    private fun toolbar(button: String, lag: Int) {
+        call(button)
+        idle()
+        note()
+        while (due.size > lag) report(due.removeFirst())
     }
 
     /** Runs [typing] in an empty field, every report in before it; returns the field's text after it. */
@@ -191,5 +253,8 @@ class AddressDroppedServiceTest {
     private companion object {
         /** The most keys late a report comes here. */
         const val MAX_LAG = 4
+
+        /** What the learner teaches from a fix, a revert or an undo kept. */
+        val TAUGHT = setOf("learn_fix", "learn_revert", "learn_undo")
     }
 }
