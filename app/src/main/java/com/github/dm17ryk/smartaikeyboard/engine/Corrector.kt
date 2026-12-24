@@ -230,6 +230,25 @@ class Corrector(
          */
         val farSlipLead: Double = 2.5,
         /**
+         * From this length of the word meant, a double letter of the word typed once is not
+         * counted as a slip for the [farSlipLead] gate (#704): "заоегистрировпные"
+         * is two near slips from "зарегистрированные" and the dropped "н", not three, and went
+         * unfixed. Measured with touch scatter (TouchProbeTest: a double dropped from words of 7
+         * letters or more, and ordinary typing of the same words; only calls the rule changes).
+         * The limit was picked on seeds 7 and 8: from 9 letters ru 36:2 and en 18:1 (54:3, 55:3
+         * with Hebrew's 1:0), from 8 letters ru 45:4, en 30:4 and Hebrew 11:8 (29:11 from 7),
+         * under the ten for one asked. On four unseen seeds (11 to 14) with the finished rule,
+         * the two halves of the probe apart: with a double dropped on purpose ru 80:4, en 25:2,
+         * Hebrew 2:1 (it has few words of 9 letters), ru and en together 105:6; ordinary typing
+         * of the same words gains nothing (no right fix) and has 2 wrong in ru (0:2): all right
+         * fixes come from the first half, so the ratio depends on how often a double is dropped.
+         * In one user's logs (December) 17 of 75 words of 9 letters or more with a double letter
+         * were typed with a double missing, about one in four. Valid words the dictionary lacks, 9
+         * letters or more (held-out sets, alone and after four different words): none changed.
+         * Left as it is: a word with two doubles, one dropped, gains nothing.
+         */
+        val doubleSlipMinLength: Int = 9,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -2513,6 +2532,11 @@ class Corrector(
         val lowerWord = word.text.lowercase()
         val prefix = word.kind == Kind.COMPLETION
         var slips = slipCount(lowerTyped, lowerWord, prefix, equivalentLetters)
+        if (slips > config.nearSlips && lowerWord.length >= config.doubleSlipMinLength) {
+            // A double letter of the word typed once is no slip in a long word (#704). A letter typed
+            // twice that the word has once is one, as before: "песпттание" (#543).
+            slips = minOf(slips, slipCount(lowerTyped, collapseDoubles(lowerWord), prefix, equivalentLetters))
+        }
         if (slips > config.nearSlips) {
             for (wrong in misspellingsOf[lowerWord].orEmpty()) slips = minOf(slips, slipCount(lowerTyped, wrong, prefix, equivalentLetters))
         }
@@ -3705,6 +3729,13 @@ class Corrector(
             // Within a run of one letter, the first difference falls right after the run.
             val i = typed.indices.firstOrNull { typed[it] != word[it] } ?: typed.length
             return i > 0 && word[i - 1] == word[i] && typed.regionMatches(i, word, i + 1, typed.length - i)
+        }
+
+        /** [s] with each run of one letter cut to a single letter ("зарегистрированные" -> "зарегистрированые"). */
+        internal fun collapseDoubles(s: String): String {
+            val sb = StringBuilder(s.length)
+            for (c in s) if (sb.isEmpty() || sb.last() != c) sb.append(c)
+            return sb.toString()
         }
 
         /**
