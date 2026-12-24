@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -84,10 +85,13 @@ class SoftSignEndingsTest {
         assertEquals("Нарежьте", ru.correct("Нарежте", BigramModel.START).autoCorrection)
     }
 
-    /** "убиват" is "убивает" as often as "убивать": a word typed in -ват is judged as without the file. */
+    /**
+     * "убиват" is "убивает" as often as "убивать": a word typed in -ват is judged as without the file, also
+     * where its form is spelled with "ё" ("завоевыват", "завоёвыват").
+     */
     @Test
     fun `a word typed in -vat is judged as before`() {
-        for (typed in listOf("подкидыват", "убиват", "кроват", "переоцениват")) {
+        for (typed in listOf("подкидыват", "убиват", "кроват", "переоцениват", "завоевыват", "завоёвыват", "прочесыват")) {
             for (previous in listOf(null, BigramModel.START, "надо", "он")) {
                 assertEquals("$typed after $previous", ruWithoutEndings.correct(typed, previous), ru.correct(typed, previous))
             }
@@ -106,12 +110,16 @@ class SoftSignEndingsTest {
 
     // ------------------------------------------------------------ 2. no made-up form without its soft sign
 
+    /** #762: no -ват form is made from another typed word, neither put in nor on the strip. */
     @Test
     fun `a slip on top never leads to a form without its soft sign`() {
-        for (previous in listOf(null, BigramModel.START, "надо")) {
+        for (previous in listOf(null, BigramModel.START, "надо", "они")) {
             val result = ru.correct("подкибыват", previous)
-            assertTrue("after $previous: ${result.autoCorrection}", result.autoCorrection == null || result.autoCorrection == "подкидывать")
+            assertNotEquals("after $previous", "подкидыват", result.autoCorrection)
             assertTrue("after $previous: ${result.suggestions}", result.suggestions.none { it.text == "подкидыват" })
+            if (previous != "они") {
+                assertTrue("after $previous: ${result.autoCorrection}", result.autoCorrection == null || result.autoCorrection == "подкидывать")
+            }
         }
     }
 

@@ -834,9 +834,12 @@ class Corrector(
      * Whether [form], a form missingForms would make up for the [typed] word, has an ending the language
      * writes with one more letter, and that form is a dictionary word ([endingForm]). The typed word itself
      * is such a form only where its ending is put in ([Misspellings.Ending.putIn]): "убиват" may be "убивает".
+     * The typed word counts with "ё" read as "е": "завоёвыват" for a typed "завоевыват" stays as on master.
      */
     private fun lacksEndingLetter(form: String, typed: String): Boolean =
-        endingForm(form)?.let { it.putIn || form != typed } == true
+        endingForm(form)?.let { it.putIn || foldYo(form) != foldYo(typed) } == true
+
+    private fun foldYo(word: String) = word.lowercase().replace('ё', 'е')
 
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
