@@ -311,7 +311,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -> Unit): View = twoLineRow(
     e.word,
     listOfNotNull(
-        e.source.label,
+        e.source.label(this),
         resources.getQuantityString(R.plurals.learned_uses, e.count, e.count),
         e.added.takeIf { it > 0 }?.let { getString(R.string.learned_added, shortDate(it)) },
         getString(R.string.learned_tag_kept).takeIf { e.kept },
@@ -320,13 +320,13 @@ private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -
 ).apply {
     val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
     setBackgroundResource(ripple.resourceId)
-    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label)
+    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label(context))
     setOnClickListener { onTap() }
 }
 
 /** A removed word: why and when, and a Restore button. */
 private fun Context.removedRow(r: RemovedWord, onRestore: () -> Unit): View {
-    val why = if (r.reason == RemovedReason.EDITED && r.note != null) getString(R.string.learned_changed_to, r.note) else r.reason.label
+    val why = if (r.reason == RemovedReason.EDITED && r.note != null) getString(R.string.learned_changed_to, r.note) else r.reason.label(this)
     return twoLineRow(r.word, "$why · ${shortDate(r.removedAt)}").apply {
         addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = getString(R.string.learned_restore)
