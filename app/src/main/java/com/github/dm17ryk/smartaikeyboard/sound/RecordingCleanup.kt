@@ -88,6 +88,11 @@ object RecordingCleanup {
      */
     private const val FAINTEST_SOUND = 1e-3f
 
+    /** How long a stretch a place's loudness is measured over, when a quiet one is looked for. */
+    private const val QUIET_WINDOW_MS = 4
+    /** A sound cut by hand is at least this long (#702). */
+    const val MIN_HAND_MS = 20
+
     /** Kept before each sound, so its start is never clipped. */
     const val PRE_ROLL_MS = 5
     /** Kept after a sound drops under the threshold: the end of its decay. */
@@ -293,13 +298,50 @@ object RecordingCleanup {
      * tail (never reaching into the sound before or after it), cut to [limit], faded in and out, levelled.
      */
     fun pieces(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): List<FloatArray> =
+        extents(x.size, rate, cuts, limit).map { taken(x, rate, it) }
+
+    /** What of a recording of [size] samples each of [cuts] takes: with its pre-roll and tail, cut to [limit]. */
+    fun extents(size: Int, rate: Int, cuts: List<Cut>, limit: LengthLimit): List<Cut> =
         cuts.mapIndexed { i, cut ->
             val from = max(cut.start - ms(PRE_ROLL_MS, rate), if (i > 0) cuts[i - 1].end else 0).coerceAtLeast(0)
-            var to = min(cut.end + ms(TAIL_MS, rate), if (i + 1 < cuts.size) cuts[i + 1].start else x.size).coerceAtMost(x.size)
+            var to = min(cut.end + ms(TAIL_MS, rate), if (i + 1 < cuts.size) cuts[i + 1].start else size).coerceAtMost(size)
             limit.ms?.let { to = min(to, from + ms(it, rate)) }
             to = min(to, from + MAX_PIECE_SAMPLES)
-            level(fade(x.copyOfRange(from, max(from, to)), rate), rate)
+            Cut(from, max(from, to))
         }
+
+    /** The sound [extent] of [x], faded in and out and levelled: as it is saved. */
+    fun taken(x: FloatArray, rate: Int, extent: Cut): FloatArray = level(fade(x.copyOfRange(extent.start, extent.end), rate), rate)
+
+    /**
+     * A quieter place no further than [reach] from [at] in [x], to cut at without a click (#702): half as loud as [at]
+     * at most, and there the sample nearest to nothing. [at] itself when it is as good as silent already, or no
+     * louder than [hush]; null when there is none.
+     */
+    fun quietSpot(x: FloatArray, rate: Int, at: Int, reach: Int, hush: Float = 0f): Int? {
+        val half = max(1, ms(QUIET_WINDOW_MS, rate) / 2)
+        fun loud(i: Int) = rms(x, max(0, i - half), min(x.size, i + half))
+        val here = loud(at)
+        if (here <= max(FAINTEST_SOUND, hush)) return at
+        var best = at
+        var least = here
+        val step = max(1, half / 2)
+        var d = step
+        while (d <= reach) {
+            // The nearer one first, so of two as quiet the nearer is taken.
+            for (i in intArrayOf(at - d, at + d)) {
+                if (i < 0 || i > x.size) continue
+                val l = loud(i)
+                if (l < least) {
+                    least = l
+                    best = i
+                }
+            }
+            d += step
+        }
+        if (least > here / 2) return null
+        return (max(0, best - step)..min(x.size - 1, best + step)).minByOrNull { abs(x[it]) }
+    }
 
     /** [p] with a [FADE_IN_MS] fade in and a [FADE_OUT_MS] fade out (each at most a quarter of it), in place. */
     fun fade(p: FloatArray, rate: Int): FloatArray {

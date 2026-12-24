@@ -1,30 +1,24 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
-import android.annotation.SuppressLint
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.PartEdit
 import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
-import com.google.android.material.button.MaterialButton
-import java.util.Locale
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // Choosing the part of a file or a recording the user's own key sounds are cut from (#702), opened from My sounds. No
 // live keyboard: the waveform has the room.
@@ -41,30 +35,21 @@ fun soundPartPage(host: SettingsHost): PageContent {
     return PageContent(screen.root, onStart = screen::update, actions = screen.actions)
 }
 
-/** Times in a sound: "4:32" and "0:12.4", as the phone's language writes the point. */
-internal object PartTime {
-    fun short(seconds: Int): String = String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60)
-
-    fun tenths(samples: Int, rate: Int): String {
-        val t = (samples * 10L + rate / 2) / rate
-        return String.format(Locale.getDefault(), "%d:%04.1f", t / 600, (t % 600) / 10f)
-    }
-
-    fun seconds(samples: Int, rate: Int): String = String.format(Locale.getDefault(), "%.1f", samples.toFloat() / rate)
-}
-
 private class SoundPartScreen(private val host: SettingsHost, private val part: SoundPart) : PartView.Actions {
     private val ctx = host.activity
     private val main = Handler(Looper.getMainLooper())
     private val updater: () -> Unit = { update() }
-    private val colors = TextView(ctx).currentTextColor.let { ink -> PartColors(ink, ctx.accent(), onAccent(), MARKER) }
+    private val tools = PartTools(ctx)
+    private val colors = tools.colors
 
-    private val undo = icon(R.drawable.ic_tb_undo, R.string.part_undo) { step { part.history.undo() } }
-    private val redo = icon(R.drawable.ic_tb_redo, R.string.part_redo) { step { part.history.redo() } }
+    private val undo = tools.icon(R.drawable.ic_tb_undo, R.string.part_undo) { step { part.history.undo() } }
+    private val redo = tools.icon(R.drawable.ic_tb_redo, R.string.part_redo) { step { part.history.redo() } }
     val actions: List<View> = listOf(undo, redo)
 
     /** The file's name and length, and what is wrong with it. */
     private val about = ctx.note("")
+    /** An edge is on its way: its time is said once it is there. */
+    private var dragging = false
     /** Why playing failed, or 0. */
     @StringRes private var trouble = 0
     private val strip = PartStrip(ctx, part, colors) { redraw() }
@@ -74,31 +59,23 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         val w = part.window
         change(part.edit.movedTo(w.start + w.length / 2, w.length * 3 / 4))
     }.apply { insetTop = 0; insetBottom = 0; minHeight = 0; minimumHeight = ctx.dp(HERE_DP) }
-    private val play = icon(R.drawable.ic_part_play, R.string.part_play, ::playOrPause).apply {
-        background = GradientDrawable().also {
-            it.shape = GradientDrawable.OVAL
-            it.setColor(colors.accent)
-        }
-        setColorFilter(colors.onAccent)
-    }
-    private val start = Edge(R.string.part_start) { e, by -> e.withStart(e.start + by) }
-    private val end = Edge(R.string.part_end) { e, by -> e.withEnd(e.end + by) }
-    private val keep = soft(R.string.part_keep) {
+    private val play = tools.play(::playOrPause)
+    private val start = tools.edge(R.string.part_start, part.rate / 10, R.string.part_earlier, R.string.part_later, { by -> nudge(part.edit.withStart(part.edit.start + by)) { it.start } }, ::onDragEnd)
+    private val end = tools.edge(R.string.part_end, part.rate / 10, R.string.part_earlier, R.string.part_later, { by -> nudge(part.edit.withEnd(part.edit.end + by)) { it.end } }, ::onDragEnd)
+    private val keep = tools.soft(R.string.part_keep) {
         change(part.edit.keep())
-        part.showAll(Cut(part.edit.start, part.edit.end))
+        part.track.showAll(Cut(part.edit.start, part.edit.end))
         update()
     }
-    private val cutOut = soft(R.string.part_cut_out) {
+    private val cutOut = tools.soft(R.string.part_cut_out) {
         val next = part.edit.cutOut() ?: return@soft
         change(next)
-        part.showAll(next.frame)
+        part.track.showAll(next.frame)
         update()
     }
     private val taken = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) }
-    private val auto = ctx.button(R.string.part_auto) {
-        PartPlayer.stop()
-        if (MySounds.cutPart()) host.open(SettingsPage.MY_SOUNDS)
-    }
+    private val auto = ctx.button(R.string.part_auto) { cut(byHand = false) }
+    private val byHand = ctx.outlinedButton(R.string.part_by_hand) { cut(byHand = true) }
 
     val root: LinearLayout = ctx.column {
         addView(about)
@@ -107,42 +84,13 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
             addView(wave, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(here, FrameLayout.LayoutParams(WRAP_CONTENT, ctx.dp(HERE_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
-        addView(LinearLayout(ctx).apply {
-            // As time runs in the waveform, on a right-to-left screen too.
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.CENTER_VERTICAL
-            listOf(
-                icon(R.drawable.ic_part_zoom_out, R.string.part_zoom_out) { zoom(1 / ZOOM) },
-                icon(R.drawable.ic_part_to_start, R.string.part_to_start) { onMarker(part.edit.start) },
-                play,
-                icon(R.drawable.ic_part_to_end, R.string.part_to_end) { onMarker(part.edit.end) },
-                icon(R.drawable.ic_part_zoom_in, R.string.part_zoom_in) { zoom(ZOOM) },
-            ).forEachIndexed { i, v ->
-                if (i > 0) addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-                val size = ctx.dp(if (v === play) 56 else 48)
-                addView(v, LinearLayout.LayoutParams(size, size))
-            }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) })
-        val narrow = resources.configuration.run { screenWidthDp / fontScale } < SIDE_BY_SIDE_DP
-        addView(LinearLayout(ctx).apply {
-            orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            listOf(start.view, end.view).forEachIndexed { i, v ->
-                val gap = if (i == 0) 0 else ctx.dp(8)
-                addView(v, if (narrow) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap }
-                else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = gap })
-            }
-        })
-        addView(LinearLayout(ctx).apply {
-            orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            listOf(keep, cutOut).forEachIndexed { i, v ->
-                addView(v, if (narrow) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-                else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = ctx.dp(8) })
-            }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
+        addView(tools.controls(::zoom, R.string.part_to_start, { onMarker(part.edit.start) }, play, R.string.part_to_end, { onMarker(part.edit.end) }))
+        addView(tools.sideBySide(start.view, end.view))
+        addView(tools.sideBySide(keep, cutOut, leftToRight = false), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(ctx.note(R.string.part_keep_note))
         addView(taken, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
         addView(auto, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
+        addView(byHand)
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 part.onChange = updater
@@ -165,7 +113,7 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
                 return
             }
             part.marker = at
-            part.bringIntoView(at)
+            part.track.bringIntoView(at)
             redraw()
             main.postDelayed(this, FOLLOW_MS)
         }
@@ -179,11 +127,13 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     override fun onDrag(edit: PartEdit) {
         stop()
+        dragging = true
         part.history.during(edit)
         update()
     }
 
     override fun onDragEnd() {
+        dragging = false
         part.history.done()
         update()
     }
@@ -191,7 +141,7 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     override fun onMarker(at: Int) {
         stop()
         part.marker = at
-        part.bringIntoView(at)
+        part.track.bringIntoView(at)
         update()
     }
 
@@ -200,6 +150,29 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     override fun onWindow() = redraw()
 
     // The buttons.
+
+    private fun nudge(next: PartEdit, edge: (PartEdit) -> Int) {
+        onDrag(next)
+        part.track.bringIntoView(edge(part.edit))
+        redraw()
+    }
+
+    /** On to the sounds, found or to be cut [byHand]; sounds already changed by hand are not lost without a word. */
+    private fun cut(byHand: Boolean) {
+        PartPlayer.stop()
+        fun go() {
+            if (MySounds.cutPart(byHand)) host.open(SettingsPage.SOUND_CUT)
+        }
+        if (MySounds.cuts?.edited != true) {
+            go()
+            return
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setMessage(R.string.cut_replace)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cut_replace_yes) { _, _ -> go() }
+            .show()
+    }
 
     private fun change(next: PartEdit) = step { part.history.step(next) }
 
@@ -211,13 +184,14 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     private fun zoom(by: Float) {
         val w = part.window
-        part.zoom(by, if (part.marker in w.start..w.end) part.marker else w.start + w.length / 2)
+        part.track.zoom(by, if (part.marker in w.start..w.end) part.marker else w.start + w.length / 2)
         redraw()
     }
 
     private fun stop() {
         // The marker stays where the sound stops, not where it was drawn last.
-        part.marker = PartPlayer.position() ?: return
+        if (!PartPlayer.playing) return
+        PartPlayer.position()?.let { part.marker = it }
         PartPlayer.stop()
         main.removeCallbacks(follow)
     }
@@ -258,10 +232,10 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         if (about.text.toString() != text) about.text = text
         // TalkBack says what is wrong as it turns up, not each length on the way.
         about.accessibilityLiveRegion = if (part.reading && trouble == 0) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
-        enable(undo, part.history.canUndo)
-        enable(redo, part.history.canRedo)
-        start.show(e.start)
-        end.show(e.end)
+        tools.enable(undo, part.history.canUndo)
+        tools.enable(redo, part.history.canRedo)
+        start.show(PartTime.tenths(e.start, part.rate), speak = !dragging)
+        end.show(PartTime.tenths(e.end, part.rate), speak = !dragging)
         cutOut.isEnabled = e.cutOut() != null
         val seconds = PartTime.seconds(e.length, part.rate)
         val fits = e.fits
@@ -271,7 +245,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
             else -> ctx.getString(R.string.part_too_long, seconds, RecordingCleanup.MAX_SECONDS)
         }
         auto.isEnabled = fits
-        enable(play, e.length > 0)
+        byHand.isEnabled = fits
+        tools.enable(play, e.length > 0)
         val playing = PartPlayer.playing
         play.setImageResource(if (playing) R.drawable.ic_part_pause else R.drawable.ic_part_play)
         play.contentDescription = ctx.getString(if (playing) R.string.part_pause else R.string.part_play)
@@ -286,113 +261,6 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         wave.invalidate()
         strip.invalidate()
     }
-
-    private fun enable(v: View, on: Boolean) {
-        v.isEnabled = on
-        v.alpha = if (on) 1f else 0.3f
-    }
-
-    /** An edge's time with its two buttons, a tenth of a second each way; held, they go on. */
-    private inner class Edge(@StringRes private val label: Int, private val moved: (PartEdit, Int) -> PartEdit) {
-        private val time = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            // TalkBack says the new time after each step.
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        val view: View = LinearLayout(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = ctx.outline()
-            setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(2), ctx.dp(4))
-            addView(ctx.column {
-                addView(TextView(context).apply {
-                    setText(label)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    alpha = 0.75f
-                })
-                addView(time)
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(stepper("\u2212", R.string.part_earlier, -1), LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(48)))
-            addView(stepper("+", R.string.part_later, 1), LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(48)))
-        }
-
-        fun show(at: Int) {
-            val text = PartTime.tenths(at, part.rate)
-            if (time.text.toString() != text) time.text = text
-            time.contentDescription = ctx.getString(label) + " " + text
-        }
-
-        @SuppressLint("ClickableViewAccessibility") // the touch only repeats what a click does; TalkBack clicks
-        private fun stepper(glyph: String, @StringRes desc: Int, way: Int) = TextView(ctx).apply {
-            text = glyph
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setTextColor(colors.accent)
-            contentDescription = ctx.getString(desc, ctx.getString(label))
-            val ripple = TypedValue().also { ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
-            setBackgroundResource(ripple.resourceId)
-            fun next() = moved(part.edit, way * part.rate / 10)
-            fun follow() = part.bringIntoView(if (label == R.string.part_start) part.edit.start else part.edit.end)
-            setOnClickListener {
-                change(next())
-                follow()
-                update()
-            }
-            var held = false
-            val repeat = object : Runnable {
-                override fun run() {
-                    held = true
-                    onDrag(next())
-                    follow()
-                    redraw()
-                    postDelayed(this, REPEAT_MS)
-                }
-            }
-            setOnTouchListener { _, e ->
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        held = false
-                        postDelayed(repeat, HOLD_MS)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        removeCallbacks(repeat)
-                        if (held) {
-                            onDragEnd()
-                            isPressed = false
-                        }
-                    }
-                }
-                // A hold was its own step: its lift is not a tap too.
-                held && e.actionMasked == MotionEvent.ACTION_UP
-            }
-        }
-    }
-
-    /** The theme's color for what is drawn on its accent: white by day, dark on the night's pale accent. */
-    private fun onAccent(): Int = TypedValue().let {
-        ctx.theme.resolveAttribute(com.google.android.material.R.attr.colorOnPrimary, it, true)
-        it.data
-    }
-
-    private fun icon(@DrawableRes image: Int, @StringRes desc: Int, onClick: () -> Unit) = ImageView(ctx).apply {
-        setImageResource(image)
-        scaleType = ImageView.ScaleType.CENTER
-        setColorFilter(TextView(ctx).currentTextColor)
-        contentDescription = ctx.getString(desc)
-        val ripple = TypedValue().also { ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
-        setBackgroundResource(ripple.resourceId)
-        minimumWidth = ctx.dp(48)
-        minimumHeight = ctx.dp(48)
-        setOnClickListener { onClick() }
-    }
-
-    /** A button of less weight than the page's main one. */
-    private fun soft(@StringRes text: Int, onClick: () -> Unit) =
-        MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            setText(text)
-            isAllCaps = false
-            setPaddingRelative(ctx.dp(8), paddingTop, ctx.dp(8), paddingBottom)
-            setOnClickListener { onClick() }
-        }
 
     init {
         // For TalkBack: a place cut out is put back from the waveform's actions, each named by its times.
@@ -414,16 +282,9 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     }
 
     private companion object {
-        /** The play marker: apart from the page's accent, on light and on dark. */
-        val MARKER = 0xFFD9480F.toInt()
-        const val ZOOM = 1.6f
         /** The height of the button that moves the part here: a flag's, and a little of the waveform. */
         const val HERE_DP = 40
         const val FOLLOW_MS = 40L
-        const val HOLD_MS = 400L
-        const val REPEAT_MS = 70L
-        /** Narrower than this, the two times and the two buttons go under each other. */
-        const val SIDE_BY_SIDE_DP = 380
         val CUT_ACTIONS = intArrayOf(
             R.id.part_cut_1, R.id.part_cut_2, R.id.part_cut_3, R.id.part_cut_4, R.id.part_cut_5, R.id.part_cut_6, R.id.part_cut_7, R.id.part_cut_8,
         )
