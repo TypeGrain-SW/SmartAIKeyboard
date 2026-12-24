@@ -366,9 +366,9 @@ class LlmKeyboardService : InputMethodService() {
         val firstEdit = cursorText.unedited && !handlingReport
         val agrees = if (firstEdit) expected.state?.let(::keyAgrees) else null
         val read = when {
-            agrees == false -> { takeFieldSnapshot(); true }
+            agrees == false -> takeFieldSnapshot()
             readOwed && agrees == true -> { noteExpected(); true }
-            readOwed -> { takeFieldSnapshot(); true }
+            readOwed -> takeFieldSnapshot()
             else -> false
         }
         if (firstEdit && !rawDelete && expected.state == null) historyUnsure = true
@@ -1518,26 +1518,29 @@ class LlmKeyboardService : InputMethodService() {
     /**
      * Reads the field's text, so the learner can compare it with what the keyboard typed. When a
      * field with text turns empty, the message was most likely sent: its last text is final.
-     * Never in password and private fields.
+     * Never in password and private fields. False when a read due was not made: the editor stopped
+     * answering in time (#782).
      */
-    private fun takeFieldSnapshot() {
+    private fun takeFieldSnapshot(): Boolean {
         mainHandler.removeCallbacks(snapshotRunnable)
         snapshotPending = false
         val learns = session.learningEnabled && !fieldHadIncognito
-        if (!learns && !historyAllowed) return
-        val ic = connection ?: return
-        // The editor stopped answering in time (#782): nothing is read now, and the read stays due.
-        if (readLimit.refusing) return snapshotLater()
+        if (!learns && !historyAllowed) return true
+        val ic = connection ?: return true
+        // The editor stopped answering in time (#782): nothing is read now, and the read stays due
+        // ([readOwed]) for the next key or report, which read the field anyway; never on a timer of its
+        // own, which would hold the main thread again and again while the app is busy.
+        if (readLimit.refusing) return false
         // One read serves both: the undo history (#367) wants the whole field, the learner its window of it.
         val before = ic.getTextBeforeCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS, 0)
         val after = if (before == null) null else ic.getTextAfterCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS / 4, 0)
         val state = if (historyAllowed) fieldState(ic, before, after) else null
         // Cut while reading: what was read may be only part of the field, which is no field at all.
-        if (readLimit.refusing) return snapshotLater()
+        if (readLimit.refusing) return false
         if (historyAllowed) noteHistory(state)
         // Between keys, once for a field: whether a key can read the selection with the text around it in one (#345).
         if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
-        if (!learns || before == null) return
+        if (!learns || before == null) return true
         // The field read whole, a selection in it included; else the text on each side of the selection,
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
         val window = state?.let(::learnerWindow) ?: FieldWindow.of(before, after, FIELD_TEXT_CHARS)
@@ -1549,14 +1552,7 @@ class LlmKeyboardService : InputMethodService() {
             learner.finish(fieldText?.takeIf { it.isNotBlank() })
         }
         fieldWindow = window
-    }
-
-    /**
-     * The field's read was due, but the editor is not read now (#782): it runs a while later, or before
-     * the next key's edit ([keyEdited]), as any read due does.
-     */
-    private fun snapshotLater() {
-        if (historyAllowed) scheduleSnapshot(ReadLimit.FIRST_PAUSE_MS)
+        return true
     }
 
     override fun onFinishInput() {
@@ -1794,11 +1790,16 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection ?: return null
         applyingHistory = true
         val what = try {
-            takeFieldSnapshot()
-            if (composingNotOurs) "composing" else tap(ic)
+            when {
+                // The field could not be read (#782): Undo would select text it cannot check. Nothing is done.
+                !takeFieldSnapshot() -> UNREAD
+                composingNotOurs -> "composing"
+                else -> tap(ic)
+            }
         } finally {
             applyingHistory = false
         }
+        if (what == UNREAD) return what
         if (what in HISTORY_CHANGED) quickFix?.historyMoved()
         // The field was read back after the edits: [history] has it, and what the keyboard expects starts there.
         editedSinceRead = false
@@ -1845,7 +1846,10 @@ class LlmKeyboardService : InputMethodService() {
         if (state != made || state.selStart != end || start < 0 || !state.text.startsWith(committed, start)) return null
         ic.setSelection(start, end)
         if (!selected(ic, state.text, start, end)) {
-            // The editor did not select it: nothing is written, and the correction is no longer offered.
+            // The editor did not select it, or could not be read (#782): nothing is written, the cursor
+            // goes back where it was (else the next key types over the text), and the correction is no
+            // longer offered.
+            ic.setSelection(end, end)
             session.textReplaced()
             history.clear()
             return "refused"
@@ -1879,11 +1883,15 @@ class LlmKeyboardService : InputMethodService() {
         if (move == null) return "none"
         // The word being typed stays as typed; text an undo restored is not learned, it goes away again.
         session.textReplaced()
+        // Where the selection is now, read just before ([historyTap]), to put it back if Undo gives up.
+        val was = history.present?.takeIf { it.text == move.from }
         val finished = ic.finishComposingText()
         ic.setSelection(move.change.start, move.change.end)
         // Only once the editor shows the text to replace selected: else nothing is sent, and the
-        // history, which no longer matches what can be done, starts afresh.
+        // history, which no longer matches what can be done, starts afresh. The selection goes back
+        // where it was, also when the check could not be read (#782): the next key would type over it.
         if (!finished || !selected(ic, move.from, move.change.start, move.change.end)) {
+            if (was != null) ic.setSelection(was.selStart, was.selEnd) else ic.setSelection(selStart, selEnd)
             history.clear()
             return "refused"
         }
@@ -2780,7 +2788,11 @@ class LlmKeyboardService : InputMethodService() {
         if (reported != cursor) return cursorMovedUnreported(ic, keyComing = true, sure = true)
         if (ic.getTextBeforeCursor(word.length, 0)?.toString() == word && ic.setComposingRegion(cursor - word.length, cursor)) {
             cursorText.composingBefore(word.length)
+            return
         }
+        // The text before the cursor went unread (#782): the word may no longer be composing, and the
+        // next letter would put the whole word in again. It is left as it is.
+        dropUnchecked()
     }
 
     private fun rerender() {
@@ -4533,6 +4545,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val SENTENCE_ENDS = ".!?…"
         /** What an Undo or Redo tap says ([historyTap]) when it changed the field: a correction taken back, or a step. */
         private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
+        /** What an Undo or Redo tap says when the field could not be read first (#782): nothing was done. */
+        private const val UNREAD = "unread"
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,

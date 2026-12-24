@@ -13,8 +13,8 @@ import android.os.SystemClock
  *   cut"): the worst scope waits [limitMs] and one read more. Null, as an editor that gives nothing:
  *   never empty text, which would read as the start of the field.
  * - After a cut the editor is not asked at all for a while ([pausedUntil]): 1 s, ended sooner by the
- *   next selection report ([reportArrived]); after a cut again 2 s, then 4 s, which only time ends; a
- *   read that answers in time sets it back to 1 s. Keys in that time type plain ([plain]).
+ *   next selection report ([reportArrived]); after a cut again 2 s, then 4 s, which only time ends;
+ *   [RECOVER_MS] with no cut sets it back to 1 s. Keys in that time type plain ([plain]).
  * - A read outside a scope (a read due after the keys, a tool) is a scope of its own, and refused too
  *   while a pause lasts.
  *
@@ -47,6 +47,8 @@ class ReadLimit(
     private var nextPause = FIRST_PAUSE_MS
     /** The pause on now came from a cut after another one: only its time ends it, not a report. */
     private var pauseLong = false
+    /** When the last cut was (uptime ms). */
+    private var lastCutAt = Long.MIN_VALUE / 2
 
     /** The cuts so far (for the tests). */
     var cuts = 0
@@ -108,24 +110,26 @@ class ReadLimit(
     private fun took(ms: Long) {
         if (depth == 0) {
             // A read of its own: cut, and logged, when it alone took the limit.
-            if (ms < limitMs) return inTime()
+            if (ms < limitMs) return
             cut()
             onCut(Cut(OUTSIDE, ms, 1, 0, cutPause))
             return
         }
         reads++
         spent += ms
-        if (spent < limitMs) inTime() else if (!cutHere) {
+        if (spent >= limitMs && !cutHere) {
             cut()
             cutHere = true
         }
     }
 
-    private fun inTime() {
-        nextPause = FIRST_PAUSE_MS
-    }
-
     private fun cut() {
+        // No cut for a while: the editor was well again, and this is a first cut. Not after a quick
+        // read, nor a quick key: with every second read slow, a key or a report of one read is quick
+        // half the time, and the pauses would never grow.
+        val now = clock()
+        if (now - lastCutAt >= RECOVER_MS) nextPause = FIRST_PAUSE_MS
+        lastCutAt = now
         cuts++
         cutPause = nextPause
         pauseLong = nextPause > FIRST_PAUSE_MS
@@ -156,6 +160,8 @@ class ReadLimit(
         const val LIMIT_MS = 400L
         const val FIRST_PAUSE_MS = 1000L
         const val MAX_PAUSE_MS = 4000L
+        /** Time with no cut that makes the next cut a first one again, its pause [FIRST_PAUSE_MS]. */
+        const val RECOVER_MS = 10_000L
         /** The log's kind for a read outside any scope. */
         const val OUTSIDE = "between"
     }

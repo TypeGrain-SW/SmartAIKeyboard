@@ -228,7 +228,152 @@ class ReadLimitServiceTest {
         return field.text.toString()
     }
 
+    // ------------------------------------------------------------------ found in the review of #804
+
+    @Test
+    fun `Undo with one slow read anywhere leaves nothing selected, and the next letter types after the text`() {
+        for (before in listOf("one two teh ", "one two three ")) {
+            val want = undoThenX(before, quickReads = -1)
+            for (quick in 0..14) {
+                val got = undoThenX(before, quick)
+                // Undone as with a quick editor, or not undone at all: "x" after the text as it was.
+                assertTrue("\"$before\", read ${quick + 1} slow: \"$got\", quick \"$want\"", got == want || got == shown + "x")
+            }
+        }
+    }
+
+    /** The field before the last Undo of [undoThenX]. */
+    private var shown = ""
+
+    /** [before] typed, Undo with one read of 450 ms after the first [quickReads] (-1: none slow), then "x". */
+    private fun undoThenX(before: String, quickReads: Int): String {
+        fresh()
+        type(before)
+        settle()
+        shown = field.text.toString()
+        if (quickReads >= 0) {
+            editor.quickReads = quickReads
+            editor.slowReads = 1
+            editor.slowMs = 450
+        }
+        call("undoTap")
+        note()
+        reportAll()
+        val text = field.text
+        assertEquals("nothing selected after Undo of \"$before\"", Selection.getSelectionStart(text), Selection.getSelectionEnd(text))
+        editor.slowMs = 0
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+        type("x")
+        settle()
+        return field.text.toString()
+    }
+
+    @Test
+    fun `after a tap at the word's end still to be reported and a slow cursor read, the next key does not put the word in again`() {
+        for ((key, want) in listOf(DEL to "ok hel", keysOf("x").single() to "ok helox", SPACE to "ok helo ")) {
+            fresh()
+            type("ok hel")
+            settle()
+            reporting = false // the report of "o" is still to come
+            pressTimed(keysOf("o").single())
+            // A tap right at the word's end: the editor drops the composing text and keeps the cursor.
+            BaseInputConnection.removeComposingSpans(field.text)
+            editor.slowReads = 1 // the key's first read, the cursor's, is slow; the rest are cut
+            editor.slowMs = SLOW_MS
+            pressTimed(key)
+            editor.slowMs = 0
+            reporting = true
+            settle()
+            assertEquals(want, field.text.toString())
+        }
+        // A pick from the strip for that word is not made: the word is no longer known to be there.
+        fresh()
+        type("ok hel")
+        settle()
+        reporting = false
+        pressTimed(keysOf("o").single())
+        BaseInputConnection.removeComposingSpans(field.text)
+        editor.slowReads = 1
+        editor.slowMs = SLOW_MS
+        call("onSuggestionPicked", SuggestionStripView.Item("hello"))
+        editor.slowMs = 0
+        reporting = true
+        note()
+        settle()
+        assertTrue("\"${field.text}\"", field.text.toString() in setOf("ok helo", "ok hello "))
+    }
+
+    @Test
+    fun `the tools read nothing when one of their reads goes unanswered`() {
+        type("one two three four ")
+        settle()
+        field.setSelection(4, 7)
+        note()
+        settle()
+        for (slow in 0..2) {
+            editor.quickReads = slow
+            editor.slowReads = 1
+            editor.slowMs = SLOW_MS
+            val read = RewriteEdit.read(connection(), 4, 7)
+            editor.slowMs = 0
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+            assertTrue("read ${slow + 1} slow: $read", read == null || read.selected == "two" && read.before == "one " && read.after.startsWith(" three"))
+        }
+    }
+
+    @Test
+    fun `a word begun while the reads were cut is not corrected inside an address`() {
+        val want = addressThenTypo(quickReads = -1)
+        for (quick in 0..4) assertEquals("read ${quick + 1} slow", want, addressThenTypo(quick))
+    }
+
+    /** "see visit. now", the cursor put after "visit.", "teh " typed with one read of 2 s after the first [quickReads]. */
+    private fun addressThenTypo(quickReads: Int): String {
+        fresh()
+        type("see visit. now")
+        settle()
+        field.setSelection(10)
+        note()
+        settle()
+        if (quickReads >= 0) {
+            editor.quickReads = quickReads
+            editor.slowReads = 1
+            editor.slowMs = SLOW_MS
+        }
+        type("teh ")
+        editor.slowMs = 0
+        settle()
+        return field.text.toString()
+    }
+
+    @Test
+    fun `a read put off is not tried again while nothing happens`() {
+        editor.slowMs = SLOW_MS
+        type("the wrold is ")
+        settle()
+        val asked = editor.answered
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        assertEquals("reads in an idle minute", asked, editor.answered)
+    }
+
+    @Test
+    fun `with every second read slow, a quick read between does not cut the pauses short`() {
+        editor.slowEvery = 2
+        editor.slowMs = SLOW_MS
+        val times = keysOf("the quick brown fox jumps over it").map { pressTimed(it) }
+        println("every second read slow: $times")
+        val slow = times.count { it > ReadLimit.LIMIT_MS }
+        assertTrue("$slow slow keys of ${times.size}: $times", slow <= 4)
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The keyboard's own connection to the field, its reads limited. */
+    private fun connection(): InputConnection {
+        val getter = LlmKeyboardService::class.java.declaredMethods.first { it.name == "getConnection" }
+        getter.isAccessible = true
+        return getter.invoke(service) as InputConnection
+    }
 
     private fun keysOf(text: String) = text.map { c ->
         when (c) {
@@ -261,6 +406,7 @@ class ReadLimitServiceTest {
         editor.slowMs = 0
         editor.slowReads = Int.MAX_VALUE
         editor.quickReads = 0
+        editor.slowEvery = 0
         editor.nothing = false
         reporting = true
         reportAll()
@@ -337,9 +483,16 @@ class ReadLimitServiceTest {
         var slowReads = Int.MAX_VALUE
         var quickReads = 0
         var nothing = false
+        /** When over 0, only every [slowEvery]-th read is slow. */
+        var slowEvery = 0
+        /** The reads that reached the editor. */
+        var answered = 0
+        private var count = 0
 
         private fun <T> read(answer: () -> T): T? {
-            if (quickReads > 0) quickReads-- else if (slowMs > 0 && slowReads > 0) {
+            answered++
+            val due = slowEvery <= 0 || ++count % slowEvery == 0
+            if (quickReads > 0) quickReads-- else if (slowMs > 0 && slowReads > 0 && due) {
                 slowReads--
                 ShadowSystemClock.advanceBy(Duration.ofMillis(slowMs))
             }

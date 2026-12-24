@@ -49,8 +49,10 @@ class ReadLimitTest {
         }
         now += ReadLimit.FIRST_PAUSE_MS
         limit.during("letter") { assertFalse(limit.plain); assertEquals("x", read(1)) }
-        // Cut again, then a report: the pause of a first cut ends with it.
+        // Cut again after a while with no cut, then a report: the pause of a first cut ends with it.
+        now += ReadLimit.RECOVER_MS
         limit.during("letter") { read(2000) }
+        assertEquals(ReadLimit.FIRST_PAUSE_MS, cuts.last().pauseMs)
         limit.reportArrived()
         limit.during("space") { assertFalse(limit.plain) }
     }
@@ -66,10 +68,28 @@ class ReadLimitTest {
             now += cuts.last().pauseMs
         }
         assertEquals(listOf(1000L, 2000L, 4000L, 4000L), pauses)
-        // A read in time sets it back.
-        limit.during("letter") { read(10) }
+        // A while with no cut sets it back.
+        now += ReadLimit.RECOVER_MS
         limit.during("letter") { read(500) }
         assertEquals(ReadLimit.FIRST_PAUSE_MS, cuts.last().pauseMs)
+    }
+
+    @Test
+    fun `quick reads and quick keys among slow ones do not set the pause back`() {
+        // Every second read slow: each key reads a quick one, then a slow one.
+        val pauses = ArrayList<Long>()
+        repeat(4) {
+            limit.during("letter") { read(5); read(2000) }
+            pauses += cuts.last().pauseMs
+            now += cuts.last().pauseMs
+            // A report of one quick read between the keys.
+            limit.during("report") { read(5) }
+        }
+        assertEquals(listOf(1000L, 2000L, 4000L, 4000L), pauses)
+        // Nor does a quick read of its own, outside any key.
+        read(5)
+        limit.during("letter") { read(2000) }
+        assertEquals(ReadLimit.MAX_PAUSE_MS, cuts.last().pauseMs)
     }
 
     @Test
