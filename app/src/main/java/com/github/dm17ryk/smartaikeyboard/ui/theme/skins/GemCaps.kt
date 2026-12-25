@@ -107,6 +107,12 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
     private val hint = RectF()
     private val plate = Path()
 
+    /**
+     * How far the plate reaches past the hint's line on every side, px; 0 with no plate. A large key's letter keeps
+     * clear of the plate, not only of the hint's letters (#768).
+     */
+    val platePad: Float get() = if (gem != null && gem.plate ushr 24 != 0) PLATE_PAD_DP * density else 0f
+
     /** Takes where the key's corner hint lies, from the face's top left; whether that changes the drawing. */
     fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean {
         if (gem == null || (hint.left == left && hint.top == top && hint.right == right && hint.bottom == bottom)) return false

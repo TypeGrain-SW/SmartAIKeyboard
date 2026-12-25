@@ -14,7 +14,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * A gem's table grows round the label (#663): whatever box the key reports, the table stays a whole octagon inside
- * the step and the stone; and a mechanical gem key builds its stone once, not on every frame of a press.
+ * the step and the stone; and a mechanical gem key builds its stone once, not on every frame of a press, and again
+ * when its label changes (#768).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +55,11 @@ class GemTableTest {
                 cap.draw(canvas)
             }
             assertEquals("${skin.id}: a press and its release build nothing", 1, cap.gemBuilds)
+            // Another label (a smaller letter, Shift off): its table grows round the new box, so the stone is built again.
+            cap.setLegendInk(-20f, -24f, 22f, 26f)
+            cap.setLegendExtent(-22f, -28f, 24f, 26f)
+            cap.draw(canvas)
+            assertEquals("${skin.id}: a new label builds the stone once more", 2, cap.gemBuilds)
         }
     }
 

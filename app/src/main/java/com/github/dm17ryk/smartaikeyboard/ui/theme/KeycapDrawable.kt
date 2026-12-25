@@ -130,6 +130,18 @@ class KeycapDrawable(
             invalidateSelf()
         }
 
+    /**
+     * Whether the key is on a page of the Large keys layout (#387), large or not: a skin's shade under the legend is
+     * centred on the label ([SkinCapPainter.shadeOnLegend], #768).
+     */
+    var onLargePage: Boolean = false
+        set(value) {
+            if (value == field) return
+            field = value
+            skinCap?.shadeOnLegend = value
+            invalidateSelf()
+        }
+
     /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
     val followsLegend: Boolean get() = skinCap?.followsLegend == true
 
@@ -280,6 +292,9 @@ class KeycapDrawable(
 
     private val hintFace = RectF()
     private val hintFlatFace = RectF()
+
+    /** How far a gem skin's plate reaches past its corner hint's line, px (#611, [hintAt]); 0 with no plate. */
+    val hintPlatePad: Float get() = skinCap?.hintPlatePad ?: 0f
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -1210,8 +1225,10 @@ class KeycapDrawable(
      * The face a skin draws at rest, in its own outline, were the key [w] x [h] px (#598): a large key's label
      * is fitted to it, so its letters stay on the key, off its edge and the plate. Null without a skin, and for
      * a rimmed key (its round face is fitted as such, [restingRoundFace]) or one drawn morphing.
+     * With [offLights], less where the skin's gloss or glint would fade a light legend (#768,
+     * [SkinCapPainter.keepLabelOffLights]).
      */
-    fun restingSkinFace(w: Int, h: Int): FaceArea? {
+    fun restingSkinFace(w: Int, h: Int, offLights: Boolean = false): FaceArea? {
         val skin = skinCap ?: return null
         if (shape.rimmed || morph || w <= 0 || h <= 0) return null
         val b = bounds
@@ -1221,6 +1238,7 @@ class KeycapDrawable(
             val out = RectF()
             restingFace(out, keepToCurve = false)
             val region = Region().apply { setPath(Path(skin.outline.at(CapOutline.FACE, out, cornerRatio)), Region(0, 0, w, h)) }
+            if (offLights) skin.keepLabelOffLights(region, out, ThemeColors.luminance(palette.legend) > ThemeColors.luminance(palette.top))
             return OutlineFace(region, out.centerX(), out.centerY())
         } finally {
             b.set(saved)
