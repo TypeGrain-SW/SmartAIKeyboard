@@ -124,6 +124,36 @@ class LegendFitTest {
     }
 
     @Test
+    fun `a large key's label gives way to its hint's readable least size (#768)`() {
+        // Letters to 90 at full size; beside the hint at h of its size the label keeps (40 - 10 h) / 40.
+        val key = key(right = 40f, top = -40f)
+        assertEquals(0.875f, key.labelRoom(), 1e-6f)
+        // The hint kept at 0.8 at least: the label gives way to 32 / 40, and the hint keeps its 0.8 beside it.
+        val floored = key.copy(hintFloor = 0.8f)
+        assertEquals(0.8f, floored.labelRoom(), 1e-4f)
+        assertEquals(0.8f, LegendFit.pageShare(listOf(floored), floor = 1f), 1e-4f)
+        assertEquals(0.8f, floored.hintShare(0.8f), 1e-4f)
+        // A least size that grows with the label (as tall as it here): (40 - 10 s) / 40 = s at 0.8.
+        assertEquals(0.8f, key.copy(minHintPerLabel = 1f).labelRoom(), 1e-4f)
+        // A hint with room keeps its size, and so does its label.
+        val roomy = key(right = 20f, top = -20f).copy(hintFloor = 0.8f, minHintPerLabel = 1f)
+        assertEquals(1f, roomy.labelRoom(), 0f)
+        assertEquals(1f, roomy.hintShare(1f), 0f)
+    }
+
+    @Test
+    fun `a large key's label gives way to its hint only down to its floor, then the hint gives way (#768)`() {
+        // As above, but the label at no less than 0.85: there the hint has 6 of its 10 px beside the letters.
+        val key = key(right = 40f, top = -40f).copy(hintFloor = 0.8f, letterFloor = 0.85f)
+        assertEquals(0.85f, key.labelRoom(), 1e-6f)
+        assertEquals(0.6f, key.hintShare(0.85f), 1e-4f)
+        // Never under its least share all the same: the label keeps what the half-size hint leaves (0.875) at most.
+        val tight = key.copy(letterFloor = 0.95f)
+        assertEquals(0.875f, tight.labelRoom(), 1e-6f)
+        assertEquals(LegendFit.MIN_HINT_SHARE, tight.hintShare(0.875f), 1e-4f)
+    }
+
+    @Test
     fun `a hint never shrinks below the smallest share`() {
         assertEquals(LegendFit.MIN_HINT_SHARE, key(right = 45f, top = -45f).hintShare(1f), 0f)
     }

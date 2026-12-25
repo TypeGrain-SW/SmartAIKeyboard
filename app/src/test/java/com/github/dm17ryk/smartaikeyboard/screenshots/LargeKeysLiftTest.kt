@@ -50,6 +50,9 @@ class LargeKeysLiftTest(
     private val look: Look,
 ) {
 
+    /** The room under a letter the page's look keeps, as a share of its size: less on a mechanical face (#768). */
+    private var tailMargin = TAIL_MARGIN
+
     @Test
     fun lettersKeepRoomUnderTheirTails() {
         applyScreen(device, look)
@@ -68,6 +71,7 @@ class LargeKeysLiftTest(
                 pauseLights()
             }
             idle()
+            tailMargin = if (board.style.mechanical) TAIL_MARGIN_MECHANICAL else TAIL_MARGIN
             val letters = labels(keys)
             assertTrue("$this: no letters found", letters.size >= MIN_LETTERS)
             val above = letters.minOf { it.ink.top - it.face.top }
@@ -86,7 +90,7 @@ class LargeKeysLiftTest(
             if (!hints) {
                 letters.forEach { l ->
                     val room = l.face.bottom - l.ink.bottom
-                    assertTrue("$this: too little room under '${l.text}' ($room px at ${l.size} px)", room >= TAIL_MARGIN * l.size - SLACK_PX)
+                    assertTrue("$this: too little room under '${l.text}' ($room px at ${l.size} px)", room >= tailMargin * l.size - SLACK_PX)
                 }
             }
             // Last, as they turn Shift off: a guard, and with hints the capitals rise until something stops them.
@@ -168,20 +172,20 @@ class LargeKeysLiftTest(
 
     /**
      * With hints and Shift, the page's capitals go up together (#669) until every tail keeps its room, or the
-     * capitals stand where their small letters do (their drop used up), or one comes [LEGEND_GAP_DP] under its hint:
+     * capitals stand where their small letters do (their drop used up), or one comes [LEGEND_GAP_DP] and its glow (#768) under its hint:
      * when tails still lack room, one of them stands under its hint at the gap. A capital BESIDE its hint, however
      * near, does not stop them: going up does not bring it nearer (a T or F a pixel inside the gap once kept a whole
      * page's Щ and Ц low, on a 7 inch tablet and with a large font).
      */
     private fun capitalsRiseTillStopped(shifted: List<Letter>, small: List<Letter>, density: Float) {
         val capitals = shifted.zip(small).filter { (cap, low) -> !cap.liftsTails && cap.text != low.text }
-        val short = capitals.filter { (cap, _) -> cap.face.bottom - cap.ink.bottom < TAIL_MARGIN * cap.size - SLACK_PX }
+        val short = capitals.filter { (cap, _) -> cap.face.bottom - cap.ink.bottom < tailMargin * cap.size - SLACK_PX }
         if (short.isEmpty()) return
         if (capitals.any { (cap, low) -> cap.dy - low.dy <= ONE_PX }) return
         val gap = LEGEND_GAP_DP * density
         val stopped = capitals.any { (cap, _) ->
             val hint = cap.hint
-            hint != null && cap.ink.right > hint.left && cap.ink.left < hint.right && cap.ink.top - hint.bottom <= gap + SLACK_PX
+            hint != null && cap.ink.right > hint.left && cap.ink.left < hint.right && cap.ink.top - hint.bottom <= gap + cap.glow + SLACK_PX
         }
         assertTrue("$this: ${short.joinToString("") { it.first.text }} lack room under their tails, yet no capital is under its hint at the gap", stopped)
     }
@@ -203,6 +207,7 @@ class LargeKeysLiftTest(
         val liftsTails: Boolean,
         val size: Float,
         val row: Int,
+        val glow: Float = 0f,
     )
 
     /** The letters of the page's letter rows (not the bottom row), with their faces and hints. */
@@ -227,7 +232,7 @@ class LargeKeysLiftTest(
             shown, inkOf(main), face, corner?.let { inkOf(it) },
             hintLineTop = corner?.top?.toFloat() ?: 0f, hintAt = corner?.let { it.top + it.translationY } ?: 0f,
             dy = main.translationY, capitalDrop = KeyLegend.capitalDrop(main.paint), liftsTails = cap.liftsTails, size = main.textSize,
-            row = row,
+            row = row, glow = main.shadowRadius,
         )
     }
 
@@ -271,6 +276,9 @@ class LargeKeysLiftTest(
 
         /** DynamicKeyboardView.LARGE_TAIL_MARGIN: the room under a letter, as a share of its size. */
         private const val TAIL_MARGIN = 0.10f
+
+        /** DynamicKeyboardView.LARGE_TAIL_MARGIN_MECHANICAL: the same on a mechanical key's face. */
+        private const val TAIL_MARGIN_MECHANICAL = 0.05f
 
         /** Any letter page has at least this many letters. */
         private const val MIN_LETTERS = 20
