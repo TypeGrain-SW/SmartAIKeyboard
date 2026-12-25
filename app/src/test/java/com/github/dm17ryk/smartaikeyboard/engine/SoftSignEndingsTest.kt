@@ -96,14 +96,22 @@ class SoftSignEndingsTest {
 
     /**
      * "убиват" is "убивает" as often as "убивать": a word typed in -ват is judged as without the file, also
-     * where its form is spelled with "ё" ("завоевыват", "завоёвыват").
+     * where its form is spelled with "ё" ("завоевыват", "завоёвыват"). Since #805 the verb's forms lead the
+     * strip behind the same first word, and after "он" the word before picks the -ет form (VerbFormsTest).
      */
     @Test
     fun `a word typed in -vat is judged as before`() {
         for (typed in listOf("подкидыват", "убиват", "кроват", "переоцениват", "завоевыват", "завоёвыват", "прочесыват")) {
-            for (previous in listOf(null, BigramModel.START, "надо", "он")) {
-                assertEquals("$typed after $previous", ruWithoutEndings.correct(typed, previous), ru.correct(typed, previous))
+            for (previous in listOf(null, BigramModel.START, "надо")) {
+                val before = ruWithoutEndings.correct(typed, previous)
+                val now = ru.correct(typed, previous)
+                assertEquals("$typed after $previous", before.autoCorrection, now.autoCorrection)
+                assertEquals("$typed after $previous", before.suggestions.first().text, now.suggestions.first().text)
             }
+            val afterHe = ru.correct(typed, "он").autoCorrection
+            val before = ruWithoutEndings.correct(typed, "он").autoCorrection
+            val form = (typed.dropLast(1) + "ет").replace('ё', 'е')
+            assertTrue("$typed after он: $afterHe", afterHe == before || afterHe?.replace('ё', 'е') == form)
         }
         assertTrue(ru.correct("подкидыват", BigramModel.START).suggestions.any { it.text == "подкидывать" })
     }

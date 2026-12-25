@@ -1210,6 +1210,8 @@ class Corrector(
         var nearer: Suggestion? = null
         // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
         var heldForm: Suggestion? = null
+        // The forms of a verb that end as the typed word does, where no word before chose one (#805).
+        var verbLead: List<Suggestion> = emptyList()
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1255,7 +1257,15 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A verb's forms are one reading, and the word before picks the form (#805).
+                val byVerb = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
+                    pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
+                        farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
+                        noRival = slipSplitTexts, completionPrefixes = prefixes)
+                }
+                verbLead = byVerb?.lead.orEmpty()
+                val verdict = byVerb?.pick ?: usualVerdict
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -1339,6 +1349,7 @@ class Corrector(
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
             heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
+            verbLead.isNotEmpty() && auto == null -> verbLead + inStrip.filter { s -> verbLead.none { it.text == s.text } }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
             nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
@@ -3246,6 +3257,53 @@ class Corrector(
     private fun split(left: String, right: String, logProb: Double, cost: Double) =
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
 
+    /** What [verbForm] decided: the pick to use, or null to keep the verdict; the forms that lead the strip. */
+    private class VerbForm(val pick: Pick?, val lead: List<Suggestion>)
+
+    /**
+     * A verb typed with its ending cut to its last letter (#805): "Он подкибыват" is подкидывает,
+     * "Надо подкибыват" подкидывать. The forms of one verb ([Misspellings.verbEndings] after one stem:
+     * подкидывает, подкидывал, подкидывать) read the keys alike, so they took the margin from each other
+     * and the typed word stayed, though every reading near the top was that verb. Decided in two steps:
+     * - the verb: all its forms count as one reading, at the best form's score, and that reading must
+     *   lead every other reading and the typed word as any word does ([judge], the usual rules);
+     * - the form: the word before ([Misspellings.formAfter]) decides, the infinitive after a modal
+     *   verb, -ет after "он", -ют after "они", and only a form that ends in the typed word's last letter.
+     * Where no word before decides, nothing else changes: the forms that end in the typed word's last
+     * letter, and the infinitive, lead the strip when the typed word stays. Null where the rule has nothing to say:
+     * a language without these lines, a likely name, a top reading that is no such verb.
+     * [verdict]: the usual pick; it stands unless it kept the word by the margin or picked a form of
+     * the verb. [pool]: the readings, best first.
+     */
+    private fun verbForm(
+        typed: String, verdict: Pick, pool: List<Suggestion>, previous: String?, nameLike: Boolean,
+        judge: (List<Suggestion>) -> Pick,
+    ): VerbForm? {
+        val endings = misspellings.verbEndings
+        if (endings.isEmpty() || nameLike) return null
+        val top = pool.firstOrNull() ?: return null
+        val stem = endings.sortedByDescending { it.length }
+            .firstOrNull { top.text.endsWith(it) && top.text.length > it.length + MIN_VERB_STEM }
+            ?.let { top.text.dropLast(it.length) } ?: return null
+        // A verb, not a noun that happens to end so: its infinitive (the first ending) is a word.
+        if (!lexicon.contains(stem + endings.first())) return null
+        val family = pool.filter { s -> s.text.startsWith(stem) && s.text.length > stem.length && s.text.substring(stem.length) in endings }
+        if (verdict.text != null && family.none { it.text == verdict.text }) return null
+        if (verdict.text == null && verdict.kept != Kept.MARGIN) return null
+        val last = typed.last()
+        val asked = previous?.let { misspellings.formAfter[it] }?.takeIf { it.last() == last }
+        val target = asked?.let { a -> family.firstOrNull { it.text == stem + a } }
+        if (target == null) {
+            if (verdict.text != null) return null
+            // The infinitive fits too: "подкидыват" is подкидывать without its soft sign.
+            val fitting = family.filter { it.text.last() == last || it.text.endsWith("${last}ь") }
+            return VerbForm(null, fitting)
+        }
+        val asOne = (pool.filter { s -> family.none { it === s } } + target.copy(score = top.score)).sortedByDescending { it.score }
+        val pick = judge(asOne)
+        return if (pick.text == target.text) VerbForm(Pick(target.text), emptyList()) else null
+    }
+
     /**
      * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
      * dearer than the generated form [form] (#762): such a form is not put in.
@@ -3680,6 +3738,8 @@ class Corrector(
         private const val MAX_PREFIXED = 8
         /** Longest ending swapped for the typed one ("ами" for "а"). */
         private const val MAX_ENDING = 3
+        /** A verb's stem ([verbForm], #805) is longer than this: "да" of "дать" is too short to tell. */
+        private const val MIN_VERB_STEM = 2
         /**
          * Least [Inflections.reliability] of an ending swap that makes a missing form. Real endings
          * are far above it (Russian "мы" -> "ма" 0.83, English "rs" -> "r" 0.97, Hebrew "רים" -> "ר"
