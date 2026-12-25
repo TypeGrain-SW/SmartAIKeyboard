@@ -1252,7 +1252,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun deleteUnitForward(ic: InputConnection, sentence: Boolean) {
         val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic)
+        if (selected) return deleteBack(ic, selected = true)
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
@@ -1275,9 +1275,26 @@ class LlmKeyboardService : InputMethodService() {
         if (historyAllowed && !applyingHistory && expected.state == null && history.present != null) takeFieldSnapshot()
     }
 
-    /** Backspace: the letter before the cursor, the selection, or a step back in the word being typed. */
-    private fun deleteBack(ic: InputConnection) = sessionEdit(ic) {
-        session.onBackspace { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+    /**
+     * Backspace: the letter before the cursor, the selection, or a step back in the word being typed. The
+     * word must still be before the cursor, as for a letter ([dropLostWord]): a selection whose report is
+     * still on its way is deleted, not the word's last letter (#821).
+     *
+     * With no word open, text selected right after a word's letters is deleted, not the last of them
+     * (#837). Whether text is selected is known without a read: from [selected], the caller's own check,
+     * or the last report; else from the field as the keyboard's own edits since leave it ([expected]): an
+     * edit that kept the selection (a panel opened, Copy, the app ending the composing text) brings no
+     * report, and a held Delete's steps, which go out before their reports come, leave none. Only once a
+     * word was lost is the editor asked, as the cursor may be anywhere then.
+     */
+    private fun deleteBack(ic: InputConnection, selected: Boolean? = null) = sessionEdit(ic) {
+        val lost = dropLostWord(ic)
+        val selection = selected ?: when {
+            lost -> null
+            selectionFresh -> selStart != selEnd
+            else -> expected.state?.let { it.selStart != it.selEnd } == true
+        }
+        session.onBackspace(selection) { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     }
 
     /**
@@ -1287,7 +1304,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun deleteForward(ic: InputConnection) {
         val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic)
+        if (selected) return deleteBack(ic, selected = true)
         ic.finishComposingText()
         session.reset()
         val after = ic.getTextAfterCursor(CHAR_LOOKAHEAD, 0)?.toString().orEmpty()
@@ -1327,11 +1344,18 @@ class LlmKeyboardService : InputMethodService() {
     private fun startSlide(ic: InputConnection): SlideStart? {
         // Read before any edit: an edit makes the reported position stale.
         val cursor = if (selectionFresh && selStart == selEnd && selStart >= 0) selStart else return null
+        val word = session.currentWord
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
         if (before.length > cursor) return null
+        // The word being typed is not before the cursor: the cursor moved or text was selected, and the
+        // report of it is still on its way (#821). The slide shows nothing, as with that report in.
+        if (!before.endsWith(word)) {
+            selectionFresh = false
+            return null
+        }
         return SlideStart(cursor, before, whole = before.length < SLIDE_LOOKBACK || before.length == cursor).also { slideStart = it }
     }
 
@@ -2641,8 +2665,9 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.DELETE_SENTENCE_FORWARD -> deleteUnitForward(ic, sentence = true)
             SpecialKey.ENTER -> {
                 lastSpaceAt = 0L
-                // Enter may send the message and clear the field: read the final text first.
-                sessionEdit(ic) { session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
+                // Enter may send the message and clear the field: read the final text first. The word must
+                // still be before the cursor: else Enter goes in place of a selection still to be reported (#821).
+                sessionEdit(ic) { dropLostWord(ic); session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
                 stepEnds() // a line ends: its undo step closes here (#367)
             }
 
@@ -2770,17 +2795,25 @@ class LlmKeyboardService : InputMethodService() {
      * Only where the key reads the text before the cursor anyway (with correction on, the session reads
      * it for every letter, Space and punctuation): the read is made before the edit instead of after
      * it, and serves the key's readers after it too ([CursorText.composingFound]), so no read is added (#345).
+     * True when the word was not there and was left: the cursor is not where the keyboard thought.
      */
-    private fun dropLostWord(ic: InputConnection) {
+    private fun dropLostWord(ic: InputConnection): Boolean {
         val word = session.currentWord
-        if (word.isEmpty() || !session.correctionEnabled) return
-        val before = ic.getTextBeforeCursor(word.length, 0) ?: return dropUnchecked()
+        if (word.isEmpty() || !session.correctionEnabled) return false
+        val before = ic.getTextBeforeCursor(word.length, 0)
+        if (before == null) {
+            dropUnchecked()
+            return false
+        }
         if (before.endsWith(word)) {
             cursorText.composingFound(word.length)
-            return
+            return false
         }
         DebugLog.event("word_lost", "len" to word.length)
         session.reset()
+        // The cursor is not where the last report put it: what goes by the selection reads it (#821).
+        selectionFresh = false
+        return true
     }
 
     /**
