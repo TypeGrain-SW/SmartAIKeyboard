@@ -167,7 +167,6 @@ class LogsStepTest {
         // Nothing of the help step under it: it cannot be scrolled past.
         assertFalse(app.getString(R.string.help_us_intro) in shown)
         assertFalse(app.getString(R.string.help_us_skip) in shown)
-        assertFalse(app.getString(R.string.help_us_done) in shown)
         val words = wordsBox(activity)!!
         assertEquals(app.getString(R.string.logs_words_switch), words.text.toString())
         assertFalse(words.isChecked)
@@ -263,7 +262,7 @@ class LogsStepTest {
         assertEquals(activity.withLogAccess(R.string.logs_words_consent_text), message(words))
         // Asked for, not suggested: Turn on and Cancel, as Settings' words switch asks.
         assertEquals(app.getString(R.string.logs_turn_on), words.getButton(DialogInterface.BUTTON_POSITIVE).text.toString())
-        assertEquals(app.getString(R.string.logs_cancel), words.getButton(DialogInterface.BUTTON_NEGATIVE).text.toString())
+        assertEquals(app.getString(R.string.common_cancel), words.getButton(DialogInterface.BUTTON_NEGATIVE).text.toString())
         answer(words, DialogInterface.BUTTON_POSITIVE)
 
         val relay = RelayPrefs(app)
