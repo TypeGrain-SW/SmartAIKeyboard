@@ -118,6 +118,31 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `an ordinary word the keyboard itself put on the Removed list is counted as always, a deleted name is counted nowhere (#831)`() {
+        val learned = LearnedWords()
+        corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        val model = corrector.personal!!
+        // "in" is on the list with the reason the keyboard gives (an undone correction put right by hand).
+        assertTrue(corrector.isOrdinaryWord("in"))
+        learned.add("in", WordSource.UNKNOWN, 1L)
+        assertTrue(learned.remove("in", RemovedReason.FIXED, 2L))
+        assertTrue(learned.isRemoved("in"))
+        send("see in it")
+        assertEquals("its count stays, it stops the autocorrection of a rare word", 1.0, model.wordCount("in"), 0.0)
+        assertEquals(1.0, model.pairCount("see", "in"), 0.0)
+        // A name the user deleted: no count, no pair either way, no phrase; the words around it are counted.
+        assertTrue(learned.removeName("zorbex", now = 3L))
+        send("with Zorbex today again")
+        assertEquals(0.0, model.wordCount("zorbex"), 0.0)
+        assertEquals(0.0, model.pairCount("with", "zorbex"), 0.0)
+        assertEquals(0.0, model.pairCount("zorbex", "today"), 0.0)
+        assertEquals(1.0, model.wordCount("today"), 0.0)
+        assertEquals("no phrase with it", 0.0, model.phraseCount("with zorbex today again"), 0.0)
+        send("with her today again")
+        assertEquals("a phrase of ordinary words is learned", 1.0, model.phraseCount("with her today again"), 0.0)
+    }
+
+    @Test
     fun `a name on the Removed list is offered nothing, whatever source the entry has, and the rows an older build counted do not show (#811)`() {
         corrector.learnedCapitals = capitals
         repeat(3) { sendName() }
