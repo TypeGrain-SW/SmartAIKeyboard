@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
+import android.text.InputFilter
 import android.text.InputType
 import android.text.Selection
 import android.view.KeyEvent
@@ -64,10 +65,13 @@ class LateReportServiceTest {
     private var noComposing = false
 
     @Before
-    fun setUp() {
+    fun setUp() = open("en")
+
+    /** The keyboard started in [language] on a new field, its dictionary loaded. */
+    private fun open(language: String) {
         applyScreen(Device.PHONE, Look.LIGHT)
         keyboard = KeyboardHarness(Look.LIGHT)
-        keyboard.start("en")
+        keyboard.start(language)
         service = keyboard.service
         field = EditText(keyboard.window)
         keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
@@ -79,7 +83,7 @@ class LateReportServiceTest {
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
         val correctors = field("correctors") as CorrectorRepository
-        idleUntil("the English dictionary") { correctors.get("en") != null }
+        idleUntil("the $language dictionary") { correctors.get(language) != null }
         idle()
         (field("session") as AutocorrectSession).trace = { event, fields ->
             val map = fields.toMap()
@@ -92,6 +96,16 @@ class LateReportServiceTest {
 
     @After
     fun tearDown() = keyboard.close()
+
+    /** The keyboard closed and started again in [language], on a new field whose reports are all in. */
+    private fun reopen(language: String) {
+        keyboard.close()
+        due.clear()
+        last = Report(0, 0, -1, -1)
+        reportedStart = 0
+        reportedEnd = 0
+        open(language)
+    }
 
     // ------------------------------------------------------------------ late reports keep the word
 
@@ -735,15 +749,184 @@ class LateReportServiceTest {
         }
     }
 
+    // ------------------------------------------------------------------ Delete with text selected right after a word's letters (#837)
+
+    @Test
+    fun `Delete with text selected and no word open deletes the selection only`() {
+        assertEquals(emptyList<String>(), wrongDeletes(late = false, cases = mapOf(
+            "one t[w]o three four" to "one to three four", // inside a word
+            "one t[wo] three four" to "one t three four", // to the end of a word
+            "one two three fo[ur]" to "one two three fo", // to the end of the field
+            "on[e t]wo three four" to "onwo three four", // over a space
+            "one [two] three four" to "one  three four", // a whole word
+            "one[ two] three four" to "one three four", // right after a word
+            "[on]e two three four" to "e two three four", // at the start of the field
+        )))
+    }
+
+    @Test
+    fun `Delete with text selected and no word open deletes the selection only, in Russian and Hebrew`() {
+        reopen("ru")
+        val wrong = wrongDeletes(late = false, cases = mapOf(
+            "один д[ва] три" to "один д три",
+            "один[ два] три" to "один три",
+        ))
+        reopen("he")
+        assertEquals(emptyList<String>(), wrong + wrongDeletes(late = false, cases = mapOf(
+            "אחד ש[תיים] שלוש" to "אחד ש שלוש",
+            "אחד[ שתיים] שלוש" to "אחד שלוש",
+        )))
+    }
+
+    @Test
+    fun `Delete with a word open and text selected right after a word's letters deletes the selection only, its report in time or late`() {
+        // The word open is lost when the report is late (#821): the editor is asked whether text is selected.
+        val cases = mapOf(
+            ("one t".length to "one two".length) to "one t three four",
+            ("one".length to "one two".length) to "one three four",
+            ("one two three fo".length to "one two three four".length) to "one two three fo",
+        )
+        val wrong = ArrayList<String>()
+        for ((range, expected) in cases) for (late in listOf(false, true)) {
+            val got = selectThen(late, listOf(DELETE), range.first, range.second)
+            println("$range ${if (late) "late" else "in time"}: \"$got\"")
+            if (got != expected) wrong += "$range ${if (late) "late" else "in time"}: \"$got\", expected \"$expected\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `Shift + Delete with text selected right after a word's letters deletes the selection only`() {
+        val forward = listOf(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_FORWARD))
+        assertEquals("one t three four", deleteMarked("one t[wo] three four", late = false, keys = forward))
+        assertEquals("one three four", deleteMarked("one[ two] three four", late = false, keys = forward))
+    }
+
+    @Test
+    fun `the letters left before a deleted selection are not taken for a word typed`() {
+        for (marked in listOf("one two three fo[ur]", "one t[wo] three four")) {
+            val text = deleteMarked(marked, late = false, then = listOf(SPACE))
+            println("$marked, Delete, Space: \"$text\", events $events")
+            assertEquals(marked.substringBefore('[') + " " + marked.substringAfter(']'), text)
+            assertEquals("$marked: $events", emptyList<String>(), events)
+        }
+    }
+
+    @Test
+    fun `Undo after Delete took a selection brings the selected text back`() {
+        assertEquals("one t three four", deleteMarked("one t[wo] three four", late = false))
+        assertEquals("no word open", "one two three four", undone())
+        assertEquals("one t three four", selectThen(late = false, listOf(DELETE), "one t".length, "one two".length))
+        assertEquals("a word open", "one two three four", undone())
+    }
+
+    @Test
+    fun `in a field that changes what is typed Enter ends a word as Space does`() {
+        // The word typed is not found before the cursor as typed, so it is lost before Space or Enter (#821).
+        val ended = listOf(SPACE to " ", ENTER to "\n").map { (key, mark) ->
+            fresh()
+            field.filters = arrayOf(InputFilter.AllCaps())
+            typeLate("a teh", lag = 0)
+            press(key)
+            settle()
+            val text = text()
+            field.filters = arrayOf()
+            println("all capitals, ${if (key == ENTER) "Enter" else "Space"}: \"${text.replace("\n", "\\n")}\", events $events")
+            text.removeSuffix(mark)
+        }
+        assertEquals(ended[0], ended[1])
+    }
+
+    @Test
+    fun `a letter typed over text selected right after a word's letters replaces the selection`() {
+        for (late in listOf(false, true)) {
+            val text = deleteMarked("one t[wo] three four", late, keys = listOf(DynamicKeyboardView.KeyEvent(text = "x")))
+            println("letter, ${if (late) "late" else "in time"}: \"$text\"")
+            assertEquals("one tx three four", text)
+        }
+    }
+
+    @Test
+    fun `a held Delete with no word open reads the field no more often than before`() {
+        for (late in listOf(false, true)) {
+            fresh()
+            field.setText("one two three four ")
+            Selection.setSelection(field.text, field.text.length)
+            note()
+            settle()
+            val asked = editor.reads
+            // Held: the reports of each step reach the keyboard after the next step, or with [late] not at all until the end.
+            repeat(HELD_DELETES) {
+                call("timedKey", DELETE)
+                idle()
+                note()
+                if (!late) reportAll()
+            }
+            val reads = editor.reads - asked
+            settle()
+            println("held Delete, reports ${if (late) "late" else "in time"}: $reads reads, \"${text()}\"")
+            assertTrue("$reads reads", reads <= if (late) HELD_READS_LATE else HELD_READS)
+        }
+    }
+
+    /** The toolbar's Undo, every report in: the field after it. */
+    private fun undone(): String {
+        call("undoTap")
+        idle()
+        note()
+        settle()
+        return text()
+    }
+
+    /** [deleteMarked] of each marked text of [cases]: the fields Delete left that are not what [cases] expects. */
+    private fun wrongDeletes(late: Boolean, cases: Map<String, String>): List<String> = cases.mapNotNull { (marked, expected) ->
+        val got = deleteMarked(marked, late)
+        println("$marked: \"$got\"")
+        if (got != expected) "$marked: \"$got\", expected \"$expected\"" else null
+    }
+
     /**
-     * "one two three four" typed, its last word open, every report in; then "two" selected, its report
-     * held back ([late]) or handed over, and [keys]. The field once every report is in.
+     * [marked] in the field without its brackets, the cursor at its end, no word open and every report in;
+     * then the text between the brackets selected, its report held back ([late]) or handed over, and
+     * [keys]. The field once every report is in; [events] has what happened after the selection.
      */
-    private fun selectThen(late: Boolean, keys: List<DynamicKeyboardView.KeyEvent>): String {
+    private fun deleteMarked(
+        marked: String,
+        late: Boolean,
+        keys: List<DynamicKeyboardView.KeyEvent> = listOf(DELETE),
+        then: List<DynamicKeyboardView.KeyEvent> = emptyList(),
+    ): String {
+        val start = marked.indexOf('[')
+        val end = marked.indexOf(']') - 1
+        val text = marked.replace("[", "").replace("]", "")
+        fresh()
+        field.setText(text)
+        Selection.setSelection(field.text, text.length)
+        note()
+        settle()
+        events.clear()
+        Selection.setSelection(field.text, start, end)
+        note()
+        if (!late) reportAll()
+        for (key in keys + then) press(key)
+        settle()
+        return text()
+    }
+
+    /**
+     * "one two three four" typed, its last word open, every report in; then [from] to [to] selected ("two"),
+     * its report held back ([late]) or handed over, and [keys]. The field once every report is in.
+     */
+    private fun selectThen(
+        late: Boolean,
+        keys: List<DynamicKeyboardView.KeyEvent>,
+        from: Int = "one ".length,
+        to: Int = "one two".length,
+    ): String {
         fresh()
         typeLate("one two three four", lag = 0)
         assertEquals("one two three four", text())
-        Selection.setSelection(field.text, "one ".length, "one two".length)
+        Selection.setSelection(field.text, from, to)
         note()
         if (!late) reportAll()
         for (key in keys) press(key)
@@ -999,5 +1182,11 @@ class LateReportServiceTest {
         /** The reads of a Delete and an Enter at the end of an open word before #821. */
         const val DELETE_READS = 2
         const val ENTER_READS = 8
+        val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
+        /** Deletes of a held Delete: the space, the word "four" and the space before it. */
+        const val HELD_DELETES = 6
+        /** The reads of [HELD_DELETES] with no word open before #837, their reports in time and late. */
+        const val HELD_READS = 18
+        const val HELD_READS_LATE = 12
     }
 }
