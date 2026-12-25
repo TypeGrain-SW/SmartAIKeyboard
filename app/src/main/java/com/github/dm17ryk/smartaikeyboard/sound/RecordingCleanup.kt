@@ -240,7 +240,10 @@ object RecordingCleanup {
      * pause tells them apart (nothing over the noise, too little between the noise and the loudest sound, or
      * sound nearly all the way through).
      */
-    fun findCuts(x: FloatArray, rate: Int): List<Cut> {
+    fun findCuts(x: FloatArray, rate: Int): List<Cut> = findAllCuts(x, rate).take(MAX_PIECES)
+
+    /** As [findCuts], however many there are. */
+    fun findAllCuts(x: FloatArray, rate: Int): List<Cut> {
         val block = max(1, rate * BLOCK_MS / 1000)
         val blocks = (x.size + block - 1) / block
         if (blocks == 0) return emptyList()
@@ -272,7 +275,7 @@ object RecordingCleanup {
             if (end - start >= ms(MIN_SOUND_MS, rate)) cuts += Cut(start, end)
         }
         if (cuts.sumOf { it.length } > MAX_FILLED * x.size) return emptyList()
-        return cuts.take(MAX_PIECES)
+        return cuts
     }
 
     /**
