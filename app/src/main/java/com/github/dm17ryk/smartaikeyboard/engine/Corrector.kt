@@ -740,7 +740,22 @@ class Corrector(
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         val computed = compute(typed, previous, touches, autoCapital, ownCapital)
-        return withoutBlocked(named(computed, cue, previous), computed)
+        return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
+    }
+
+    /**
+     * [result] with the short form [typed] spells offered second on the strip, period and all, when it is
+     * one only offered ("кв. ?", #795): the correction at its period goes on, so this is where the user
+     * can have the form. One that stays needs no offer: its period keeps it. Not one the user blocked.
+     */
+    private fun withShortForm(result: Result, typed: String, ownCapital: Boolean): Result {
+        val entry = abbreviations.shortForm(typed, ownCapital)?.takeIf { it.ambiguous } ?: return result
+        val form = matchCase(typed, entry.form)
+        if (blocked.hits(form) || result.suggestions.any { it.text == form }) return result
+        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
+        // Nothing is cut off the end: the re-check reads the last candidate too ("לפ שנים", #809 review).
+        val suggestions = result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)
+        return result.copy(suggestions = suggestions)
     }
 
     /**
@@ -970,6 +985,14 @@ class Corrector(
      * ("сш.а" is "США"), an ordinary word that may be one included ([Abbreviations.lookup]).
      */
     fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
+
+    /**
+     * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
+     * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Вл.")
+     * only with the user's own capital. One only offered (" ?") does not stay ([Abbreviations]).
+     */
+    fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean =
+        abbreviations.shortForm(typed, ownCapital)?.ambiguous == false
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
@@ -1295,7 +1318,13 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A verb's forms are one reading, and the word before picks the form (#805).
+                val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
+                    pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
+                        farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
+                        noRival = slipSplitTexts, completionPrefixes = prefixes)
+                } ?: usualVerdict
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
@@ -2843,7 +2872,9 @@ class Corrector(
             return model!!.logProb(ctx, id)
         }
         val single = result.suggestions.filter {
-            (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && it.text.lowercase() != typed
+            // An offered short form ("наб.", #795) is no reading of the word: it never goes in without its period.
+            (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && '.' !in it.text &&
+                it.text.lowercase() != typed
         }
         val readings = ArrayList<RecheckReading>()
         readings += RecheckReading(typed, typed, lp(typed) ?: result.typedScore)
@@ -3322,6 +3353,42 @@ class Corrector(
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
 
     /**
+     * A verb typed with its ending cut to its last letter (#805): "Он подкибыват" is подкидывает,
+     * "Надо подкибыват" подкидывать. The forms of one verb ([Misspellings.verbEndings] after one stem:
+     * подкидывает, подкидывал, подкидывать) read the keys alike, so they took the margin from each other
+     * and the typed word stayed, though every reading near the top was that verb. Decided in two steps:
+     * - the verb: all its forms count as one reading, at the best form's score, and that reading must
+     *   lead every other reading and the typed word as any word does ([judge], the usual rules);
+     * - the form: the word before ([Misspellings.formAfter]) decides, the infinitive after a modal
+     *   verb, -ет after "он", and only a form that ends in the typed word's last letter.
+     * Only where the usual [verdict] keeps the typed word by the margin: a word it puts in stays its
+     * pick ("они сделалт" stays сделали, not сделают). Null where the rule has nothing to say: a
+     * language without these lines, a likely name, a top reading that is no such verb, no word before
+     * that decides. [pool]: the readings, best first.
+     */
+    private fun verbForm(
+        typed: String, verdict: Pick, pool: List<Suggestion>, previous: String?, nameLike: Boolean,
+        judge: (List<Suggestion>) -> Pick,
+    ): Pick? {
+        val endings = misspellings.verbEndings
+        if (endings.isEmpty() || nameLike || verdict.text != null || verdict.kept != Kept.MARGIN) return null
+        val last = typed.last()
+        val asked = previous?.let { misspellings.formAfter[it] }?.takeIf { it.last() == last } ?: return null
+        val top = pool.firstOrNull() ?: return null
+        val stem = endings.sortedByDescending { it.length }
+            .firstOrNull { top.text.endsWith(it) && top.text.length > it.length + MIN_VERB_STEM }
+            ?.let { top.text.dropLast(it.length) } ?: return null
+        // A verb, not a noun that happens to end so: its infinitive (the first ending) is a word.
+        if (!lexicon.contains(stem + endings.first())) return null
+        val family = pool.filter { s -> s.text.startsWith(stem) && s.text.length > stem.length && s.text.substring(stem.length) in endings }
+        val target = family.firstOrNull { it.text == stem + asked } ?: return null
+        // Another form of the verb nearly as good is a slip of that form, not of the asked one ("он думат": думал).
+        if (family.any { it !== target && it.score > target.score - VERB_FORM_LEAD }) return null
+        val asOne = (pool.filter { s -> family.none { it === s } } + target.copy(score = top.score)).sortedByDescending { it.score }
+        return judge(asOne).takeIf { it.text == target.text }
+    }
+
+    /**
      * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
      * dearer than the generated form [form] (#762): such a form is not put in.
      */
@@ -3755,6 +3822,16 @@ class Corrector(
         private const val MAX_PREFIXED = 8
         /** Longest ending swapped for the typed one ("ами" for "а"). */
         private const val MAX_ENDING = 3
+        /** A verb's stem ([verbForm], #805) is longer than this: "да" of "дать" is too short to tell. */
+        private const val MIN_VERB_STEM = 2
+        /**
+         * Least lead of the asked verb form over the verb's other forms ([verbForm], #812 review). Without
+         * it "он" was only 3:1 right to wrong over the words after "он" at their real counts (118:43 and
+         * 102:38 on two seeds, 170:56 with the learned touch table), most wrong ones pasts in -ал: "он
+         * думат" (думал) gave думает. With 0.25 it is 132:15 (61:3 round the key centres, 71:12 with the
+         * table). 0.5 is no better and loses "Он подкибыват" with the table, whose lead is 0.47.
+         */
+        private const val VERB_FORM_LEAD = 0.25
         /**
          * Least [Inflections.reliability] of an ending swap that makes a missing form. Real endings
          * are far above it (Russian "мы" -> "ма" 0.83, English "rs" -> "r" 0.97, Hebrew "רים" -> "ר"
