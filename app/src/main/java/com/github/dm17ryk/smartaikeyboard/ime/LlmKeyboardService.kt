@@ -2804,11 +2804,16 @@ class LlmKeyboardService : InputMethodService() {
      * marked composing again, as [settleWord] does: a tap right at its end may have dropped the composing
      * text. Only a cursor surely elsewhere counts as a move: a field not known, or an editor that does not
      * say where its cursor is, leaves the word as before.
+     *
+     * With every report of the keyboard's edits in, a tap's may still be on its way all the same (#820):
+     * nothing tells the keyboard of it, so the word is marked composing again where the edits left it,
+     * without a read ([markComposingAgain]).
      */
     private fun tapInFlight(ic: InputConnection, keyComing: Boolean) {
         val word = session.currentWord
-        if (!keyComing || expected.openStates == 0 || word.isEmpty()) return
+        if (!keyComing || word.isEmpty()) return
         val cursor = expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
+        if (expected.openStates == 0) return markComposingAgain(ic, word, cursor)
         val reported = reportedCursor(ic) ?: return dropUnchecked()
         if (reported != cursor) return cursorMovedUnreported(ic, keyComing = true, sure = true)
         if (ic.getTextBeforeCursor(word.length, 0)?.toString() == word && ic.setComposingRegion(cursor - word.length, cursor)) {
@@ -2818,6 +2823,21 @@ class LlmKeyboardService : InputMethodService() {
         // The text before the cursor went unread (#782): the word may no longer be composing, and the
         // next letter would put the whole word in again. It is left as it is.
         dropUnchecked()
+    }
+
+    /**
+     * Before a key types on [word], every report of the keyboard's edits in (#820): the word is marked
+     * composing again where they left it, right before [cursor]. An editor that ends its composing text
+     * on a tap (web views, likely) may have done so with the tap's report still to come; the key's edit
+     * would then put the whole word in again at the cursor ("one twoxtwoxq"). Not read, so not checked
+     * either: a write, and no read is added to a key. A tap elsewhere still on its way then leaves the
+     * letter in the word, as in an editor that keeps its composing text; where the key reads the text
+     * before the cursor anyway, it finds the cursor gone from the word and starts afresh there
+     * ([dropLostWord]), the word left as it is. Only where the keyboard's edits left [word] composing.
+     */
+    private fun markComposingAgain(ic: InputConnection, word: String, cursor: Int) {
+        if (expected.composing != (cursor - word.length to cursor)) return
+        (ic as? EditTrackingConnection)?.composingAgain(cursor - word.length, cursor)
     }
 
     private fun rerender() {

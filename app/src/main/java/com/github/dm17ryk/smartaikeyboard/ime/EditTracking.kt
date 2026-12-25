@@ -46,6 +46,14 @@ class EditTrackingConnection(
     }) { super.setComposingText(text, newCursorPosition) }
     override fun setComposingRegion(start: Int, end: Int): Boolean =
         edit({ expected.regionSet(start, end); cursorText.regionSet() }) { super.setComposingRegion(start, end) }
+
+    /**
+     * The composing text the keyboard's own edits left, [start] to [end], marked composing again (#820).
+     * Nothing changes as the keyboard knows the field, so nothing is modelled and it is no edit for
+     * [onEdit]; only an editor that ended its composing text since, on a tap whose report is still to
+     * come, holds it composing again, and the key's edit replaces it instead of going in at the cursor.
+     */
+    fun composingAgain(start: Int, end: Int): Boolean = timing.editorCall(read = false) { super.setComposingRegion(start, end) }
     override fun finishComposingText(): Boolean = edit({ expected.finishedComposing(); cursorText.finishedComposing() }) { super.finishComposingText() }
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = edit({
         expected.deleted(beforeLength, afterLength)
