@@ -8,4 +8,8 @@
     <!-- values-ru and values-iw are translated in parts on purpose, the rest falls back to English until #185:
          reported as a warning, not an error. -->
     <issue id="MissingTranslation" severity="warning" />
+    <!-- The app finds its letter layouts by name, going through all of R.xml (KeyboardLanguages.all): lint cannot see that. -->
+    <issue id="UnusedResources">
+        <ignore path="src/main/res/xml/layout_*.xml" />
+    </issue>
 </lint>
