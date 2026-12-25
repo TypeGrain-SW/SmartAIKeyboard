@@ -106,7 +106,10 @@ class AutoSpaceKeyboardTest {
             assertEquals("hello hello ", field.text.toString())
             assertEquals(2, committed.size)
             assertTrue(committed.first().picked)
-            assertEquals(committed.first().copy(id = 0), committed.last().copy(id = 0))
+            // The first pick is at the start of the field, the second after a word: only that differs (#679).
+            assertTrue(committed.first().startOfSentence)
+            assertFalse(committed.last().startOfSentence)
+            assertEquals(committed.first().copy(id = 0, startOfSentence = false), committed.last().copy(id = 0))
             if (Distribution.DEBUG_MODE) {
                 assertEquals(1, tapped.count { it.startsWith("pick, hel, hello, completion") })
                 assertEquals(tapped, listed)
