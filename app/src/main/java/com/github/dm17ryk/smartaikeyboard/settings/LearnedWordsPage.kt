@@ -61,6 +61,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
     /** The Never suggest list (#45), read again on every redraw: its page may have changed it. */
     private var never: BlockedWords = BlockedWords.EMPTY
 
+    /** The form of a name the user writes with a capital, by language and word (#679): shown in place of the word. */
+    private var forms: Map<String, Map<String, String>> = emptyMap()
+
     private val langRow = FrameLayout(ctx)
     private val list = ctx.column()
     private val removedList = ctx.column()
@@ -123,6 +126,13 @@ private class LearnedWordsScreen(private val ctx: Context) {
                 render()
             }
         }
+        // The form the user writes a name with is only shown: deleting the word deletes it too (#679).
+        data.capitalForms(known) { result ->
+            onPage(ctx) {
+                result.onSuccess { forms = it }
+                render()
+            }
+        }
     }
 
     private fun render() {
@@ -148,7 +158,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
             shown.isEmpty() && query.isNotBlank() -> list.addView(ctx.note(ctx.getString(R.string.learned_no_match, query.trim())))
             shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(lang))))
         }
-        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, e.word in never) { actions(e) }) }
+        val written = forms[lang].orEmpty()
+        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, e.word in never) { actions(e) }) }
         if (shown.size > MAX_ROWS) list.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, shown.size)))
 
         val removed = words.removedList(query)
@@ -308,8 +319,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
 }
 
 /** A learned word: the word, then where it came from, its uses, when it was added and whether it is never suggested. */
-private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -> Unit): View = twoLineRow(
-    e.word,
+private fun Context.wordRow(e: LearnedWord, title: String, neverSuggested: Boolean, onTap: () -> Unit): View = twoLineRow(
+    title,
     listOfNotNull(
         e.source.label(this),
         resources.getQuantityString(R.plurals.learned_uses, e.count, e.count),
@@ -320,7 +331,7 @@ private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -
 ).apply {
     val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
     setBackgroundResource(ripple.resourceId)
-    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label(context))
+    contentDescription = getString(R.string.learned_row_desc, title, e.source.label(context))
     setOnClickListener { onTap() }
 }
 

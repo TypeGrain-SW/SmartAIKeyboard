@@ -119,6 +119,7 @@ class ReadLimitServiceTest {
         // A pick from the strip, shown while the editor was quick.
         type("helo")
         settle()
+        suggestionsFor("helo")
         editor.slowMs = SLOW_MS
         val pick = timed { call("onSuggestionPicked", SuggestionStripView.Item("hello")) }
         reportAll()
@@ -320,6 +321,28 @@ class ReadLimitServiceTest {
     }
 
     @Test
+    fun `an Undo of a correction whose read of the field is cut keeps the correction for the next Undo`() {
+        // Found in the review of #804 (#810): the tap's own read went through, the read of the field as the
+        // correction left it was cut. Nothing is written, and the correction is still there to take back.
+        type("one two teh")
+        settle()
+        type(" ")
+        assertEquals("one two the ", field.text.toString())
+        editor.slowMs = 450
+        editor.slowAfterExtracted = true
+        call("undoTap")
+        note()
+        reportAll()
+        assertEquals("nothing written", "one two the ", field.text.toString())
+        editor.slowMs = 0
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+        call("undoTap")
+        note()
+        reportAll()
+        assertEquals("one two teh", field.text.toString().trimEnd())
+    }
+
+    @Test
     fun `the tools read an editor that answers null at once for nothing after the cursor`() {
         type("one two")
         settle()
@@ -363,6 +386,7 @@ class ReadLimitServiceTest {
         settle()
         reporting = false
         pressTimed(keysOf("o").single())
+        suggestionsFor("helo")
         BaseInputConnection.removeComposingSpans(field.text)
         editor.slowReads = 1
         editor.slowMs = SLOW_MS
@@ -529,6 +553,13 @@ class ReadLimitServiceTest {
 
     private fun limit() = field("readLimit") as ReadLimit
 
+    /**
+     * Waits for the strip's suggestions for [word]. They are worked out on a thread of their own, in real
+     * time, whatever the test's clock says: a pick made before they came is dropped, as one for an older
+     * word (#814).
+     */
+    private fun suggestionsFor(word: String) = idleUntil("the suggestions for \"$word\"") { field("suggestionsWord") == word }
+
     private fun history() = field("history") as EditHistory
 
     private fun serviceField(name: String, value: Any) {
@@ -560,12 +591,25 @@ class ReadLimitServiceTest {
         var nothingAfter = false
         /** When over 0, only every [slowEvery]-th read is slow. */
         var slowEvery = 0
+        /** Only the read right after the next getExtractedText is slow, once: the first read a tap makes after its own read of the field. */
+        var slowAfterExtracted = false
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
+        private var extractedRead = false
 
-        private fun <T> read(answer: () -> T): T? {
+        private fun <T> read(extracted: Boolean = false, answer: () -> T): T? {
             answered++
+            if (slowAfterExtracted) {
+                if (extractedRead) {
+                    slowAfterExtracted = false
+                    extractedRead = false
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(slowMs))
+                } else if (extracted) {
+                    extractedRead = true
+                }
+                return if (nothing) null else answer()
+            }
             val due = slowEvery <= 0 || ++count % slowEvery == 0
             if (quickReads > 0) quickReads-- else if (slowMs > 0 && slowReads > 0 && due) {
                 slowReads--
@@ -578,7 +622,7 @@ class ReadLimitServiceTest {
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }?.takeUnless { nothingAfter }
         override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
-        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = read { super.getExtractedText(request, flags) }
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = read(extracted = true) { super.getExtractedText(request, flags) }
         override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
             read { super.getSurroundingText(beforeLength, afterLength, flags) }
 

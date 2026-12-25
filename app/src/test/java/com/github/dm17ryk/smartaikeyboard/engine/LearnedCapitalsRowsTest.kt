@@ -67,14 +67,46 @@ class LearnedCapitalsRowsTest {
 
     @Test
     fun `rows read from the store are no change, and an idle one dropped is`() {
-        val rows = LearnedCapitals.parse("k\tзорбекс\tЗорбекс\t3\t0\t0\t0\t10\n")
+        val used = LearnedCapitals.CLOCK_FLOOR_MS + 10L
+        val rows = LearnedCapitals.parse("k\tзорбекс\tЗорбекс\t3\t0\t0\t0\t$used\n")
         val c = capitals().load(rows)
         assertEquals(1, c.size)
         assertFalse(c.hasChanges)
-        now = 10L + 19L * 30 * 24 * 60 * 60 * 1000
+        now = used + 19L * 30 * 24 * 60 * 60 * 1000
         c.dropIdle()
         assertEquals(0, c.size)
         assertEquals(setOf("зорбекс"), c.takeChanges().words)
+    }
+
+    @Test
+    fun `a row written while the phone's date was wrong is kept as used now, not dropped as idle`() {
+        // The clock was at 1970 when the name was noted; the date is right now, years later.
+        val rows = LearnedCapitals.parse("k\tзорбекс\tЗорбекс\t3\t0\t0\t0\t5\n")
+        now = LearnedCapitals.CLOCK_FLOOR_MS + 400L * 24 * 60 * 60 * 1000
+        val c = capitals().load(rows)
+        c.dropIdle()
+        assertEquals(1, c.size)
+        assertEquals(now, c.row("зорбекс")!!.lastUsed)
+        assertEquals(setOf("зорбекс"), c.takeChanges().words)
+        // Used now, so it is dropped only after the idle time from now on.
+        now += 19L * 30 * 24 * 60 * 60 * 1000
+        c.dropIdle()
+        assertEquals(0, c.size)
+    }
+
+    @Test
+    fun `a row dated after now, the phone's date was ahead and put right, counts as used now`() {
+        val day = 24L * 60 * 60 * 1000
+        now = LearnedCapitals.CLOCK_FLOOR_MS + 400 * day
+        val future = now + 1500 * day
+        val c = capitals().load(LearnedCapitals.parse("k\tзорбекс\tЗорбекс\t3\t0\t0\t0\t$future\n"))
+        c.dropIdle()
+        assertEquals(now, c.row("зорбекс")!!.lastUsed)
+        assertEquals(setOf("зорбекс"), c.takeChanges().words)
+        // From now on it is idle like any other, and the trim no longer takes it for the newest.
+        now += 19L * 30 * day
+        c.dropIdle()
+        assertEquals(0, c.size)
     }
 
     @Test

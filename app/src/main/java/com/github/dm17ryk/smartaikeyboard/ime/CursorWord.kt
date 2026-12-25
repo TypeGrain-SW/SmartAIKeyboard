@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
+import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
@@ -91,7 +92,7 @@ data class CursorWord(
     fun headPick(picked: String, id: Int): CommittedWord? {
         if (ending.isEmpty()) return null
         val committed = learnedPick(picked)?.second ?: picked
-        return CommittedWord(checked, committed, corrected = false, touches = null, picked = true, id = id)
+        return CommittedWord(checked, committed, corrected = false, touches = null, picked = true, id = id, startOfSentence = context == BigramModel.START)
     }
 
     /**
