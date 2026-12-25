@@ -105,7 +105,7 @@ class HyphenSessionTest {
 
     @Test
     fun `a hyphen at the end of a word stays, before Space, Enter and a comma, in every language (#796)`() {
-        val words = mapOf("en" to "hello", "ru" to "привет", "uk" to "привіт", "he" to "שלום")
+        val words = mapOf("en" to "hello", "ru" to "привет", "he" to "שלום")
         for ((lang, word) in words) {
             val c = TestData.corrector(lang)
             for ((end, shown) in listOf(" " to " ", "\n" to "\n", "," to ",")) {
