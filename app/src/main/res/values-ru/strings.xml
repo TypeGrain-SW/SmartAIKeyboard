@@ -101,6 +101,7 @@
     <string name="quick_fix_stopped">Остановлено</string>
     <string name="quick_fix_undone">Отменено</string>
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
+    <string name="editor_slow">Приложение отвечает медленно, ничего не изменено</string>
 
     <!-- Проверка правописания и пунктуации (#126): плашка на панели, список и причины -->
     <string name="text_check_running">Проверяю…</string>

@@ -127,6 +127,8 @@
     <string name="quick_fix_stopped">Stopped</string>
     <string name="quick_fix_undone">Undone</string>
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
+    <!-- The toolbar's Undo or Redo did nothing: the app did not answer the keyboard in time (#808). -->
+    <string name="editor_slow">The app is answering slowly: nothing changed</string>
 
     <!-- The spelling and punctuation check (#126): its chip on the bar, its list and its reasons;
          values-ru and values-iw have them too. A row of the list reads "before → after · reason". -->
