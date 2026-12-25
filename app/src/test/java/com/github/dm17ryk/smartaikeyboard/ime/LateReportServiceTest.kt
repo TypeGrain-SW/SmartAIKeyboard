@@ -46,6 +46,7 @@ class LateReportServiceTest {
     private lateinit var keyboard: KeyboardHarness
     private lateinit var service: LlmKeyboardService
     private lateinit var field: EditText
+    private lateinit var editor: DeleteKeys
     /** The `word` and `pick_up` events of the autocorrect session, as "word typed>committed" and "pick_up letters". */
     private val events = ArrayList<String>()
     private var reportedStart = 0
@@ -72,7 +73,8 @@ class LateReportServiceTest {
         keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
         // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
-        serviceField("mStartedInputConnection", DeleteKeys(field.onCreateInputConnection(EditorInfo())!!))
+        editor = DeleteKeys(field.onCreateInputConnection(EditorInfo())!!)
+        serviceField("mStartedInputConnection", editor)
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
@@ -686,6 +688,86 @@ class LateReportServiceTest {
         assertFalse("the correction may be made again here", learner.rejectedHere("fsr", "far"))
     }
 
+    // ------------------------------------------------------------------ a selection reported late with a word open (#821)
+
+    @Test
+    fun `Delete with a word open takes a selection whose report is late`() {
+        assertEquals("one  three four", selectThen(late = true, listOf(DELETE)))
+    }
+
+    @Test
+    fun `Enter with a word open takes the place of a selection whose report is late`() {
+        assertEquals("one \n three four", selectThen(late = true, listOf(ENTER)))
+    }
+
+    @Test
+    fun `Delete, Enter and both slides on Delete do with a late selection report what they do with one in time`() {
+        val keys = mapOf(
+            "Delete" to listOf(DELETE),
+            "Enter" to listOf(ENTER),
+            "slide left" to listOf(slideKey(SpecialKey.SELECT_WORDS), slideKey(SpecialKey.DELETE_WORD)),
+            "slide up" to listOf(slideKey(SpecialKey.SELECT_SENTENCES), slideKey(SpecialKey.DELETE_SENTENCE)),
+        )
+        val differ = ArrayList<String>()
+        for ((name, key) in keys) {
+            val onTime = selectThen(late = false, key).replace("\n", "\\n")
+            val late = selectThen(late = true, key).replace("\n", "\\n")
+            println("$name: in time \"$onTime\", late \"$late\"")
+            if (late != onTime) differ += "$name: in time \"$onTime\", late \"$late\""
+        }
+        assertEquals(emptyList<String>(), differ)
+    }
+
+    @Test
+    fun `a quick Delete and Enter with a word open read the field no more often than before`() {
+        // Reads of the keys at the end of the word, the cursor where the keyboard put it: the check that the
+        // word is still before the cursor shares the key's read of it (#345).
+        for ((name, key) in listOf("Delete" to DELETE, "Enter" to ENTER)) {
+            fresh()
+            typeLate("one two three four", lag = 0)
+            settle()
+            val asked = editor.reads
+            press(key)
+            val reads = editor.reads - asked
+            settle()
+            println("$name: $reads reads")
+            assertTrue("$name: $reads reads", reads <= if (key == DELETE) DELETE_READS else ENTER_READS)
+        }
+    }
+
+    /**
+     * "one two three four" typed, its last word open, every report in; then "two" selected, its report
+     * held back ([late]) or handed over, and [keys]. The field once every report is in.
+     */
+    private fun selectThen(late: Boolean, keys: List<DynamicKeyboardView.KeyEvent>): String {
+        fresh()
+        typeLate("one two three four", lag = 0)
+        assertEquals("one two three four", text())
+        Selection.setSelection(field.text, "one ".length, "one two".length)
+        note()
+        if (!late) reportAll()
+        for (key in keys) press(key)
+        settle()
+        return text()
+    }
+
+    private fun press(key: DynamicKeyboardView.KeyEvent) {
+        call("timedKey", key)
+        idle()
+        note()
+    }
+
+    private fun slideKey(special: SpecialKey) = DynamicKeyboardView.KeyEvent(special = special, count = 1)
+
+    /** An empty field with no word open and every report in, for a test that runs several cases. */
+    private fun fresh() {
+        settle()
+        field.setText("")
+        note()
+        settle()
+        events.clear()
+    }
+
     /** "a fsr " typed with every report [lag] keys late, then the toolbar's Undo at once: the correction goes. */
     private fun toolbarUndo(lag: Int) {
         typeLate("a fsr ", lag = lag)
@@ -865,16 +947,35 @@ class LateReportServiceTest {
         last = now
     }
 
-    /** The field's connection, with Delete key events done as the editor does them: the harness has no window to send them through. */
+    /**
+     * The field's connection, with Delete and Enter key events done as the editor does them: the harness
+     * has no window to send them through. [reads] counts the reads of the field.
+     */
     private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
+        var reads = 0
+
         override fun sendKeyEvent(event: KeyEvent): Boolean {
-            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+            val del = event.keyCode == KeyEvent.KEYCODE_DEL
+            if (event.action != KeyEvent.ACTION_DOWN || !del && event.keyCode != KeyEvent.KEYCODE_ENTER) return super.sendKeyEvent(event)
             val text = field.text
-            val a = Selection.getSelectionStart(text)
-            val b = Selection.getSelectionEnd(text)
-            if (a != b) text.delete(minOf(a, b), maxOf(a, b)) else if (a > 0) text.delete(a - 1, a)
+            val a = minOf(Selection.getSelectionStart(text), Selection.getSelectionEnd(text))
+            val b = maxOf(Selection.getSelectionStart(text), Selection.getSelectionEnd(text))
+            when {
+                !del -> text.replace(a, b, "\n")
+                a != b -> text.delete(a, b)
+                a > 0 -> text.delete(a - 1, a)
+            }
             return true
         }
+
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(n, flags).also { reads++ }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = super.getTextAfterCursor(n, flags).also { reads++ }
+        override fun getSelectedText(flags: Int): CharSequence? = super.getSelectedText(flags).also { reads++ }
+        override fun getCursorCapsMode(reqModes: Int): Int = super.getCursorCapsMode(reqModes).also { reads++ }
+        override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int): android.view.inputmethod.ExtractedText? =
+            super.getExtractedText(request, flags).also { reads++ }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): android.view.inputmethod.SurroundingText? =
+            super.getSurroundingText(beforeLength, afterLength, flags).also { reads++ }
     }
 
     private fun serviceField(name: String, value: Any) {
@@ -890,5 +991,13 @@ class LateReportServiceTest {
             ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
         method.isAccessible = true
         method.invoke(service, *args)
+    }
+
+    private companion object {
+        val DELETE = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
+        val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
+        /** The reads of a Delete and an Enter at the end of an open word before #821. */
+        const val DELETE_READS = 2
+        const val ENTER_READS = 8
     }
 }

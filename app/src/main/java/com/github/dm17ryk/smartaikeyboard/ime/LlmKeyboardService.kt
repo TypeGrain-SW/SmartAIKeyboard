@@ -1263,8 +1263,13 @@ class LlmKeyboardService : InputMethodService() {
         if (historyAllowed && !applyingHistory && expected.state == null && history.present != null) takeFieldSnapshot()
     }
 
-    /** Backspace: the letter before the cursor, the selection, or a step back in the word being typed. */
+    /**
+     * Backspace: the letter before the cursor, the selection, or a step back in the word being typed. The
+     * word must still be before the cursor, as for a letter ([dropLostWord]): a selection whose report is
+     * still on its way is deleted, not the word's last letter (#821).
+     */
     private fun deleteBack(ic: InputConnection) = sessionEdit(ic) {
+        dropLostWord(ic)
         session.onBackspace { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     }
 
@@ -1315,11 +1320,18 @@ class LlmKeyboardService : InputMethodService() {
     private fun startSlide(ic: InputConnection): SlideStart? {
         // Read before any edit: an edit makes the reported position stale.
         val cursor = if (selectionFresh && selStart == selEnd && selStart >= 0) selStart else return null
+        val word = session.currentWord
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
         if (before.length > cursor) return null
+        // The word being typed is not before the cursor: the cursor moved or text was selected, and the
+        // report of it is still on its way (#821). The slide shows nothing, as with that report in.
+        if (!before.endsWith(word)) {
+            selectionFresh = false
+            return null
+        }
         return SlideStart(cursor, before, whole = before.length < SLIDE_LOOKBACK || before.length == cursor).also { slideStart = it }
     }
 
@@ -2628,8 +2640,9 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.DELETE_SENTENCE_FORWARD -> deleteUnitForward(ic, sentence = true)
             SpecialKey.ENTER -> {
                 lastSpaceAt = 0L
-                // Enter may send the message and clear the field: read the final text first.
-                sessionEdit(ic) { session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
+                // Enter may send the message and clear the field: read the final text first. The word must
+                // still be before the cursor: else Enter goes in place of a selection still to be reported (#821).
+                sessionEdit(ic) { dropLostWord(ic); session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
                 stepEnds() // a line ends: its undo step closes here (#367)
             }
 
@@ -2768,6 +2781,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         DebugLog.event("word_lost", "len" to word.length)
         session.reset()
+        // The cursor is not where the last report put it: what goes by the selection reads it (#821).
+        selectionFresh = false
     }
 
     /**
