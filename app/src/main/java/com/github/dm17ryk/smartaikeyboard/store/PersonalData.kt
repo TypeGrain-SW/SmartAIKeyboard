@@ -308,6 +308,16 @@ class PersonalData @VisibleForTesting internal constructor(
         (known + others).distinct().associateWith { load(it).words }
     }
 
+    /**
+     * The form the user writes each name with, by language and lower-case word (#679), for the words page to
+     * show: only rows whose form differs from the word itself. [done] hears them, or the error.
+     */
+    fun capitalForms(langs: List<String>, done: (Result<Map<String, Map<String, String>>>) -> Unit) = task(done) {
+        langs.associateWith { lang ->
+            load(lang).capitals.snapshot().mapNotNull { (word, row) -> row.form.takeIf { it != word }?.let { word to it } }.toMap()
+        }
+    }
+
     /** The languages the store has data of: none while it cannot be used this run; [Unreadable] when it failed to say. */
     private fun storedLanguages(): Set<String> = store.languages() ?: if (store.broken) emptySet() else throw Unreadable()
 
