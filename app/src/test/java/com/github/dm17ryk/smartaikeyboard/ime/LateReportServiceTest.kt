@@ -129,6 +129,26 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `a word typed right after Delete is corrected with reports up to five keys late`() {
+        // The Delete and the Space after it left states the read after the Delete did not keep: a late
+        // report of the Delete was taken for a tap and ended "teh" unchecked (#783). After a space taken
+        // back and typed again, and after a period taken back.
+        val wrong = listOf("on ", "on.").flatMap { typed ->
+            (0..5).mapNotNull { lag ->
+                reopen("en")
+                events.clear()
+                typeLate(typed, lag)
+                key(null)
+                while (due.size > lag) report(due.removeFirst())
+                typeLate(" teh ", lag)
+                reportAll()
+                "\"$typed\", lag $lag: \"${text()}\" $events".takeUnless { text() == "on the " && "word teh>the" in events }
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
     fun `a long word typed with every report a key late is corrected`() {
         // Before #763 every letter reset the word and picked it up again, and Space found none.
         typeLate("a beautifull day ", lag = 1)
