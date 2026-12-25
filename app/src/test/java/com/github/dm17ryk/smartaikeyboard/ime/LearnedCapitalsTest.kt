@@ -127,10 +127,12 @@ class LearnedCapitalsTest {
         // An older build reads the mark of a deleted name as a word of unknown source and may count on.
         learned.add("zorbex", WordSource.UNKNOWN, 1L)
         learned.remove("zorbex", RemovedReason.DELETED, 2L)
+        corrector.capitalsChanged() // the keyboard answers again after the list changed (the dictionary changed mark)
         assertFalse("on Removed: not offered, though the row is there", strip())
         learned.restore("zorbex")
         learned.remove("zorbex", RemovedReason.DELETED, 3L)
         learned.dropRemoved("zorbex")
+        corrector.capitalsChanged()
         assertTrue("off the list: offered again", strip())
     }
 

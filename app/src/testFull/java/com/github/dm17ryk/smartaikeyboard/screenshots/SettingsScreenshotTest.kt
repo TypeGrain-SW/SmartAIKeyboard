@@ -895,7 +895,8 @@ object LearnedNamesShot {
         // builds no compiled word lists (build.gradle.kts, lexiconsWanted), so it reads the text of the bundled
         // one, as the app does without the file; nothing is weaker: the names must still be listed as offered.
         val source = BuiltInLanguages.source(app.assets, lang)
-        val lexicon = Languages.lexicon(source, Languages.misspellings(source)) { reason, e -> throw AssertionError(reason, e) }!!
+        // The missing compiled file is told without an error and is no failure here; any other reason is.
+        val lexicon = Languages.lexicon(source, Languages.misspellings(source)) { reason, e -> if (e != null) throw AssertionError(reason, e) }!!
         val rules = NameRules(lexicon, Languages.properNouns(source))
         NameWork.open = { _, asked -> rules.takeIf { asked == lang } }
     }

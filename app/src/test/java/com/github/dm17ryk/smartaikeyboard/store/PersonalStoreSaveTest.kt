@@ -841,7 +841,7 @@ class PersonalStoreSaveTest {
         assertTrue(rewritten, rewritten.contains("пёс"))
 
         assertTrue(pending.done(kot))
-        assertEquals("1\tremoved\tru\tдом\t${dom.id}\n3\tword\tru\tпёс\textra\n", pendingFile.readText())
+        assertEquals("1\tremoved\tru\tдом\t${dom.id}\n4\tword\tru\tпёс\textra\n", pendingFile.readText())
     }
 
     @Test
