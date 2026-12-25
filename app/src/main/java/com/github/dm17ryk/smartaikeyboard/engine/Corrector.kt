@@ -183,6 +183,27 @@ class Corrector(
          */
         val autoMaxCost: Double = 3.0,
         /**
+         * The most slips ([slipsOf]) a word may need to count as a near reading behind a best word too
+         * far to go in ([autoMaxCost], #724). Such a near word leads the strip, one tap away; it is not
+         * put in (#803). 1.2 covers one slip to a key at the side (about 1.0 without touch data, 0.1 to
+         * 0.5 with a touch at the key's edge), a doubled letter typed once, and a lost last letter that
+         * costs 1.0 or a little more; a key on the diagonal (about 1.5) is left out, as is a word of two
+         * slips. "Коччит" -> "косит" costs 1.9 and stays outside.
+         *
+         * Put in, the near word was right only 3.6 (Hebrew) to 9.7 (English) times for each wrong one
+         * in natural words typed with touches (#803), and no gate on its lead or on how much cheaper
+         * it is than the top word reached ten to one with half of the right ones left. As the strip's
+         * first word it was right where the old first word was not nine times for each time it moved
+         * the right word down. A near word that is a higher word with one spelling slip ("посмотрем" behind
+         * "посмотрим") is not offered: that word was meant.
+         */
+        val nearBehindCost: Double = 1.2,
+        /**
+         * Score lead over the typed word that such a near word needs ([nearBehindCost]). None: it
+         * still has to win the usual judgement among the words near enough to go in (#803).
+         */
+        val nearBehindLead: Double = 0.0,
+        /**
          * Typed letters up to which [autoMaxCost] holds as it is. Each further letter raises it by
          * [autoMaxCostPerLetter], but only for a correction that leads every other reading by
          * [longWordLead]: three slips leave a short word many words it could be, and a long one
@@ -617,7 +638,7 @@ class Corrector(
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */
-    private data class Pick(val text: String?, val kept: Kept? = null)
+    private data class Pick(val text: String?, val kept: Kept? = null, val offer: String? = null)
 
     // Written on the main thread, read by the suggestion worker.
     private val userWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -691,25 +712,29 @@ class Corrector(
         if (!capitalizeNames) return result
         val listed = properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
         // The names the user writes with a capital (#679) are offered second, in the middle of a sentence only.
-        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, ::isOrdinaryWord, ::isCapitalOnly) ?: listed
+        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
 
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).
      */
-    fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
+    fun isOrdinaryWord(word: String): Boolean = nameRules.isOrdinaryWord(word)
 
     /**
      * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand
      * ([ProperNouns.isCapitalOnly], #743): never a word learned by use, nor part of a merge then.
      */
-    fun isCapitalOnly(word: String): Boolean = properNouns.isCapitalOnly(word)
+    fun isCapitalOnly(word: String): Boolean = nameRules.isCapitalOnly(word)
+
+    /** The rule of both, shared with the Learned words page (#811). */
+    private val nameRules = NameRules(lexicon, properNouns)
 
     /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
      * every language that takes no part. Only the case of a word changes through it, and only while
-     * [usePersonal] and [capitalizeNames] are on.
+     * [usePersonal] and [capitalizeNames] are on. A name on the Removed list ([mayLearn], #811) is offered
+     * none, whatever rows an older build counted for it.
      */
     @Volatile var learnedCapitals: LearnedCapitals? = null
         set(value) { field = value; changes.incrementAndGet() }
@@ -973,6 +998,14 @@ class Corrector(
      */
     fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean =
         abbreviations.shortForm(typed, ownCapital)?.ambiguous == false
+
+    /**
+     * Whether [typed], followed by a period, is a short form that stays as typed and that a lower-case word
+     * follows far more often than a capital one ("тыс.", "approx.", #801): Shift stays off after it. [ownCapital]
+     * as in [keepsAtPeriod]. Any other form leaves Shift as after any period ([Abbreviations]).
+     */
+    fun lowerFollowsShortForm(typed: String, ownCapital: Boolean): Boolean =
+        abbreviations.shortForm(typed, ownCapital)?.let { !it.ambiguous && it.lowerAfter } == true
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
@@ -1251,6 +1284,8 @@ class Corrector(
         var nearer: Suggestion? = null
         // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
         var heldForm: Suggestion? = null
+        // A near word behind a top word too costly to go in, not put in: it leads the strip (#803).
+        var nearOffer: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1303,6 +1338,7 @@ class Corrector(
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                         noRival = slipSplitTexts, completionPrefixes = prefixes)
                 } ?: usualVerdict
+                if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -1386,6 +1422,7 @@ class Corrector(
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
             heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
+            nearOffer != null && auto == null -> listOf(nearOffer) + inStrip.filter { it.text != nearOffer.text }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
             nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
@@ -2330,9 +2367,28 @@ class Corrector(
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
+    /** For tests: the pick of [pickAutoCorrection] for a ranked list, as (text, kept tag). */
+    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): Pair<String?, String?> {
+        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore)
+        return p.text to p.kept?.tag
+    }
+
+    /** Whether [word] is [meant] with one letter written for another as a spelling slip of the language ([spellingSlips]). */
+    private fun isSpellingSlipOf(word: String, meant: String): Boolean {
+        if (word.length != meant.length) return false
+        val at = word.indices.filter { word[it] != meant[it] }
+        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]]) != null
+    }
+
+    /** For tests: the near word [pickAutoCorrection] offers first on the strip for a ranked list (#803). */
+    internal fun offerForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): String? =
+        pickAutoCorrection(typed, ranked, maxCost, typedScore).offer
+
     /**
      * [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final.
      * [farRivals]: completions outside [pool] that a word several slips away must still lead (#648).
+     * [retried]: [pool] is already the one left once the words too costly to go in were dropped
+     * (#724); it is judged as it is, and the costly top word does not drop words a second time.
      */
     private fun pickFrom(
         typed: String,
@@ -2344,6 +2400,7 @@ class Corrector(
         noRival: Set<String>,
         completionPrefixes: Set<String>,
         farRivals: List<Suggestion> = emptyList(),
+        retried: Boolean = false,
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
@@ -2358,7 +2415,29 @@ class Corrector(
         // The lead counts every other reading, a lost-letter one included.
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
-        if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) return Pick(null, Kept.COST)
+        if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) {
+            // A top word too costly to go in must not hide a near one behind it (#724): when a word
+            // one near slip away scores over the typed word, the pool is judged again without the
+            // words that cost too much, by the usual rules (lead, margin: two near words stay a close
+            // call). The near word that wins is only offered first on the strip (#803); the typed word
+            // stays. Otherwise the costly word stays the top and the typed word is kept.
+            fun nearBehind(s: Suggestion) = s.kind != Kind.SPLIT && slipsOf(s) <= config.nearBehindCost &&
+                s.score - typedScore >= config.nearBehindLead
+            val affordable = if (retried || pool.none { it !== top && nearBehind(it) }) emptyList()
+            else pool.filter { it.cost <= maxCost && it.cost <= config.autoMaxCost }
+            if (affordable.isEmpty()) return Pick(null, Kept.COST)
+            val again = pickFrom(typed, affordable, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, retried = true)
+            // Only the near word itself is offered: a word of middling cost that the retry also leaves
+            // in the pool is a rival of it, not a reading the costly top word made room for.
+            val chosen = again.text?.let { text -> affordable.firstOrNull { it.text == text } }
+            return when {
+                again.text == null -> again
+                // Not a misspelling of a word that scores higher ("отвёртко" for "отвёртка"): that one was meant.
+                chosen != null && nearBehind(chosen) && pool.none { it.score > chosen.score && isSpellingSlipOf(chosen.text, it.text) } ->
+                    Pick(null, Kept.COST, offer = chosen.text)
+                else -> Pick(null, Kept.COST)
+            }
+        }
         val scriptNext = if (top.text in noRival) next else pool.firstOrNull {
             it !== top && spellingKey(it.text) != topKey && it.text !in noRival
         }

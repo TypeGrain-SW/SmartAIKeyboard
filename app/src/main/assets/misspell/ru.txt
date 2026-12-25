@@ -262,8 +262,17 @@
 присходит	происходит
 просиходит	происходит
 
-# "э" for "е" (#802): the dictionary held "проэкт" as a word, so "прожкт" became "проэкт".
+# "э" for "е" (#802): the dictionary held "проэкт" as a word, so "прожкт" became "проэкт". Its forms too (#803).
 проэкт	проект
+проэкта	проекта
+проэкту	проекту
+проэктом	проектом
+проэкте	проекте
+проэкты	проекты
+проэктов	проектов
+проэктам	проектам
+проэктами	проектами
+проэктах	проектах
 
 # A unit written with one "м" (#773). The dictionary held these as words, so they were never put right,
 # and "колограм" stayed as typed. "грам" and "грама" are not listed: "Грам" is a surname ("Ханс Грам"),

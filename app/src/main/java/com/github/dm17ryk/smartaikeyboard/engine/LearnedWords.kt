@@ -21,7 +21,13 @@ enum class WordSource(val code: String) {
     /** Added by the dictionary review (#91). */
     AI("ai"),
     /** Learned before the keyboard kept where words came from. */
-    UNKNOWN("unknown");
+    UNKNOWN("unknown"),
+    /**
+     * Not a learned word: the mark of a name the user deleted on the Learned words page (#811). It is on the
+     * Removed list only, so that the keyboard does not count that name's capital again; restoring it
+     * only lifts that, it brings back no word ([LearnedWords.restore]).
+     */
+    NAME("name");
 
     companion object {
         fun byCode(code: String?): WordSource = entries.firstOrNull { it.code == code } ?: UNKNOWN
@@ -142,11 +148,40 @@ class LearnedWords {
         return true
     }
 
-    /** Brings a removed word back as it was. Returns false when it is not in the removed list. */
+    /**
+     * Brings a removed word back as it was; a deleted name ([removeName]) only comes off the list, it was
+     * no word. Returns false when it is not in the removed list.
+     */
     @Synchronized fun restore(word: String): Boolean {
         val w = normalize(word)
         val r = unsetRemoved(w) ?: return false
-        if (w !in words) setWord(w, r.entry)
+        if (w !in words && r.entry.source != WordSource.NAME) setWord(w, r.entry)
+        return true
+    }
+
+    /**
+     * The user deleted the name [word] on the Learned words page (#811), whose capital rows are kept under
+     * [spellings] (as [ForgottenWord] reads them: "ё" as "е"): the learned forms of the word are [forget]ten,
+     * and [word] and every spelling go on the Removed list, none of which was a learned word, as [removeName]
+     * does. Returns what [restore] puts back, to undo it: the learned forms and the spellings marked.
+     */
+    @Synchronized fun forgetName(word: String, spellings: Collection<String>, now: Long): List<String> {
+        val forms = forget(word, now)
+        val marked = (listOf(word) + spellings).map(::normalize).distinct().filter { removeName(it, now) }
+        return forms + marked
+    }
+
+    /**
+     * The user deleted the name [word] on the Learned words page (#811), which is no learned word: it goes on
+     * the Removed list as a word does ([RemovedReason.DELETED]), so that the keyboard does not count its
+     * capital again ([Corrector.mayLearn]) until the user adds or restores it. False, and nothing changed,
+     * when it is a learned word (that one is [forget]ten) or is on the list already.
+     */
+    @Synchronized fun removeName(word: String, now: Long): Boolean {
+        val w = normalize(word)
+        if (!isValid(w) || w in words || w in removed) return false
+        setRemoved(w, RemovedWord(LearnedWord(w, WordSource.NAME, 1, now, now), now, RemovedReason.DELETED))
+        while (removed.size > MAX_REMOVED) unsetRemoved(removed.keys.first())
         return true
     }
 
@@ -349,8 +384,7 @@ class LearnedWords {
 
     /** The learned words containing [query] (any case), in [sort] order. */
     @Synchronized fun list(query: String = "", sort: WordSort = WordSort.NEWEST): List<LearnedWord> {
-        val q = normalize(query)
-        val indexed = words.values.withIndex().filter { q.isEmpty() || q in it.value.word }
+        val indexed = words.values.withIndex().filter { matches(it.value.word, query) }
         // Ties (words learned before dates were kept) fall back to the order they were learned in.
         val newest = compareByDescending<IndexedValue<LearnedWord>> { it.value.added }.thenByDescending { it.index }
         val order = when (sort) {
@@ -362,8 +396,7 @@ class LearnedWords {
 
     /** The removed words containing [query], the newest removal first. */
     @Synchronized fun removedList(query: String = ""): List<RemovedWord> {
-        val q = normalize(query)
-        return removed.values.filter { q.isEmpty() || q in it.word }.reversed()
+        return removed.values.filter { matches(it.word, query) }.reversed()
     }
 
     @Synchronized fun save(out: Appendable) {
@@ -408,6 +441,17 @@ class LearnedWords {
         private val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
 
         fun normalize(word: String): String = word.trim().lowercase()
+
+        /**
+         * Whether [word] (lower case) contains what the user typed into the search, [query]: any case, "ё" as "е"
+         * ("елка" finds "ёлка"). The one rule of the words, the removed words and the names of the page (#811).
+         */
+        fun matches(word: String, query: String): Boolean {
+            val q = normalize(query)
+            return q.isEmpty() || foldYo(q) in foldYo(word)
+        }
+
+        private fun foldYo(s: String): String = s.replace('ё', 'е')
 
         /** One word: not blank, not too long, no tabs, line breaks or other control characters. */
         fun isValid(normalized: String): Boolean =

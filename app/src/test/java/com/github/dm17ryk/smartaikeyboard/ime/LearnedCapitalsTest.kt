@@ -2,8 +2,12 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +95,48 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `a name the user deleted is not counted again while it is on the Removed list, until it is restored (#811)`() {
+        val learned = LearnedWords()
+        corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        sendName()
+        sendName()
+        assertEquals("Zorbex", offered("zorbex"))
+        // Delete on the Learned words page: the row goes, the word is on the Removed list.
+        assertTrue(learned.removeName("zorbex", now = 1L))
+        capitals.forgetWord(ForgottenWord("zorbex"))
+        corrector.personal!!.forgetWord("zorbex") // the counts go as a word's
+        assertNull(offered("zorbex"))
+        repeat(3) { sendName() }
+        assertNull("three new uses with the capital count nothing", row("zorbex"))
+        assertNull(offered("zorbex"))
+        // Restore from Removed: the name may be learned again, and the uses made meanwhile weigh nothing against it.
+        assertTrue(learned.restore("zorbex"))
+        repeat(2) { sendName() }
+        assertEquals("its capital uses are counted again", 2, row("zorbex")!!.capitalUses)
+        assertEquals("Zorbex", offered("zorbex"))
+    }
+
+    @Test
+    fun `a name on the Removed list is offered nothing, whatever source the entry has, and the rows an older build counted do not show (#811)`() {
+        corrector.learnedCapitals = capitals
+        repeat(3) { sendName() }
+        fun strip() = corrector.correct("zorbex", previous = "met").suggestions.any { it.text == "Zorbex" }
+        assertTrue("offered before", strip())
+        val learned = LearnedWords()
+        corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        // An older build reads the mark of a deleted name as a word of unknown source and may count on.
+        learned.add("zorbex", WordSource.UNKNOWN, 1L)
+        learned.remove("zorbex", RemovedReason.DELETED, 2L)
+        corrector.capitalsChanged() // the keyboard answers again after the list changed (the dictionary changed mark)
+        assertFalse("on Removed: not offered, though the row is there", strip())
+        learned.restore("zorbex")
+        learned.remove("zorbex", RemovedReason.DELETED, 3L)
+        learned.dropRemoved("zorbex")
+        corrector.capitalsChanged()
+        assertTrue("off the list: offered again", strip())
+    }
+
+    @Test
     fun `a word written ten times in one message is one use`() {
         send("see Zorbex and Zorbex and Zorbex and Zorbex and Zorbex and Zorbex")
         assertEquals(1, row("zorbex")!!.capitalUses)
@@ -134,6 +180,21 @@ class LearnedCapitalsTest {
             learner.finish("we met Zorbex")
         }
         assertNull(row("zorbex"))
+    }
+
+    @Test
+    fun `a short form kept at its period is no name, the same word without the mark is`() {
+        fun message(i: Int, shortForm: Boolean) {
+            learner.onCommitted(CommittedWord("then", "then", false, null))
+            learner.onCommitted(CommittedWord(before[i], before[i], false, null))
+            learner.onCommitted(CommittedWord("Zorb", "Zorb", corrected = false, touches = null, shortForm = shortForm))
+            learner.onCommitted(CommittedWord("today", "today", false, null))
+            learner.finish("then ${before[i]} Zorb. today")
+        }
+        repeat(3) { message(it, shortForm = true) }
+        assertNull(row("zorb"))
+        message(3, shortForm = false)
+        assertEquals(1, row("zorb")!!.capitalUses)
     }
 
     @Test
@@ -449,6 +510,56 @@ class LearnedCapitalsTest {
             val r = result("zorbex", null, "zorbez", "zorbey")
             assertEquals(r, c.apply(r, "met", notOrdinary))
         }
+    }
+
+    // What the Learned words page lists (#811): the rows the strip offers from, and those an undo stops.
+
+    @Test
+    fun `listed has the names offered now and those only an undo stops, each with its form`() {
+        val c = LearnedCapitals()
+        repeat(2) { c.noteCapital("zorbex", "Zorbex") }
+        repeat(3) { c.noteCapital("zorbal", "Zorbal") }
+        c.noteUndone("zorbal")
+        c.noteCapital("zorbel", "Zorbel")
+        val listed = c.listed(ordinary = notOrdinary)
+        assertEquals(setOf("zorbex", "zorbal"), listed.map { it.word }.toSet())
+        assertEquals("Zorbex", listed.first { it.word == "zorbex" }.form)
+        assertFalse(listed.first { it.word == "zorbex" }.stoppedByUndo)
+        assertTrue(listed.first { it.word == "zorbal" }.stoppedByUndo)
+        // Offered by the same rule: what is listed as offered is what the strip offers.
+        for (n in listed) {
+            val offer = c.offeredFor(n.word, ordinary = false)
+            assertEquals(if (n.stoppedByUndo) null else n.form, offer)
+        }
+    }
+
+    @Test
+    fun `listed leaves out an ordinary word, as the strip offers none`() {
+        val c = LearnedCapitals()
+        repeat(2) { c.noteCapital("zorbex", "Zorbex") }
+        repeat(2) { c.noteCapital("will", "Will") }
+        assertEquals(listOf("zorbex"), c.listed(ordinary = { it == "will" }).map { it.word })
+        assertNull(c.offeredFor("will", ordinary = true))
+    }
+
+    @Test
+    fun `listed has the most recently used name first`() {
+        var now = 1_800_000_000_000L
+        val c = LearnedCapitals(clock = { now })
+        for (name in listOf("Zorbex", "Zorbal")) {
+            repeat(2) { c.noteCapital(name.lowercase(), name) }
+            now += 1000
+        }
+        assertEquals(listOf("zorbal", "zorbex"), c.listed(ordinary = notOrdinary).map { it.word })
+    }
+
+    @Test
+    fun `a name the list keeps as a slip is not listed, as the strip does not offer it`() {
+        val c = learned()
+        assertEquals(listOf("zorbex"), c.listed(ordinary = notOrdinary).map { it.word })
+        assertTrue(c.listed(ordinary = notOrdinary, capitalOnly = { it == "zorbex" }).isEmpty())
+        val r = result("zorbex", null, "zorbez")
+        assertEquals(r, c.apply(r, "met", notOrdinary, capitalOnly = { it == "zorbex" }))
     }
 
     @Test

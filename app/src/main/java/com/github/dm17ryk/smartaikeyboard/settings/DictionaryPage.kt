@@ -7,6 +7,7 @@ import android.os.Looper
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -146,15 +147,20 @@ internal fun forgetEverythingLearned(ctx: Context, done: (Boolean) -> Unit = {})
  * the keyboard is told when they changed, and a change that failed or is not saved is said in a toast,
  * through the app. [done] hears what it came to, null when it failed, only while the page is there ([onPage]).
  */
-internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit) {
+internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit) =
+    PersonalData.of(ctx).editWords(lang, change) { settled(ctx, it, done) }
+
+/** The same for the names the user writes with a capital of [lang] ([PersonalData.editCapitals], #811). */
+internal fun editLearnedCapitals(ctx: Context, lang: String, change: (LearnedCapitals) -> Boolean, done: (PersonalData.Edited?) -> Unit) =
+    PersonalData.of(ctx).editCapitals(lang, change) { settled(ctx, it, done) }
+
+private fun settled(ctx: Context, result: Result<PersonalData.Edited>, done: (PersonalData.Edited?) -> Unit) {
     val app = ctx.applicationContext ?: ctx
-    PersonalData.of(ctx).editWords(lang, change) { result ->
-        val edited = result.getOrNull()
-        onMain {
-            if (edited != null && edited != PersonalData.Edited.UNCHANGED) TypingPrefs(app).markDictionaryChanged()
-            editedMessage(edited)?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
-            if (!ctx.isGone()) done(edited)
-        }
+    val edited = result.getOrNull()
+    onMain {
+        if (edited != null && edited != PersonalData.Edited.UNCHANGED) TypingPrefs(app).markDictionaryChanged()
+        editedMessage(edited)?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
+        if (!ctx.isGone()) done(edited)
     }
 }
 
