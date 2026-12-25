@@ -4679,6 +4679,21 @@ class LlmKeyboardService : InputMethodService() {
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
         override fun hasSelection(): Boolean = connection?.let(::selectionMaybe) ?: false
+
+        /** The read of [selectedNow] that found no selection, for the [composeBefore] right after it. */
+        private var readFirst: Int? = null
+        private var readTaken = false
+
+        override fun selectedNow(): Boolean {
+            val ic = connection ?: return false
+            val reported = reportedCursor(ic)
+            // A selection: no word is picked up, so no composeBefore follows to take the read.
+            if (reported == -1) return true
+            readFirst = reported
+            readTaken = true
+            return false
+        }
+
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known
@@ -4686,8 +4701,10 @@ class LlmKeyboardService : InputMethodService() {
          * and [onUpdateSelection] keeps the session.
          */
         override fun composeBefore(count: Int, text: CharSequence) {
+            val read = readTaken.also { readTaken = false }
             val ic = connection ?: return
-            val reported = reportedCursor(ic)
+            // Read once per pick-up: [selectedNow] may have read the field already (#838), with nothing edited since.
+            val reported = if (read) readFirst else reportedCursor(ic)
             // Not read in time (#782): a report may be on its way, so the last one is not trusted; the word
             // is taken from before the cursor, where this key read it.
             val cursor = if (reported == null && readLimit.refusing) null else regionCursor(selectionFresh, selStart, selEnd, count, reported)
