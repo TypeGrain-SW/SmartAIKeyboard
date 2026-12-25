@@ -7,18 +7,26 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.LexiconCopies
+import com.github.dm17ryk.smartaikeyboard.ime.installStamp
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -247,7 +255,158 @@ class LearnedWordsPageTest {
         idle()
     }
 
+    // ------------------------------------------------------------------ names (#811)
+
+    @Test
+    fun `a name the keyboard offers is listed with Delete, though no learned word holds it`() {
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            val shown = texts(activity)
+            assertTrue(shown.toString(), hasNamesSection(activity))
+            assertTrue(shown.contains(activity.getString(R.string.learned_names_note)))
+            assertTrue(shown.contains("Zorbex"))
+            assertTrue(shown.contains(activity.getString(R.string.learned_name_offered)))
+            assertTrue("the note says the keyboard offers", activity.getString(R.string.learned_names_note).contains("offers"))
+            assertFalse(activity.getString(R.string.learned_names_note).contains("writes"))
+        }
+    }
+
+    @Test
+    fun `Delete takes the name out of the list, the owner and the store, and tells the keyboard`() {
+        keepName("en", "zorbex", "Zorbex")
+        keepName("en", "zorbal", "Zorbal")
+        withPage { activity ->
+            assertEquals(0L, TypingPrefs(app).dictionaryChangedAt)
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(listOf("Zorbal"), wordRows(activity))
+            assertNull("gone in memory", PersonalData.of(app).getBlocking("en").capitals.row("zorbex"))
+            assertTrue("the keyboard is told", TypingPrefs(app).dictionaryChangedAt > 0L)
+        }
+        // The store row is gone as well: read the language again, from what was saved.
+        PersonalData.of(app).await()
+        PersonalData.resetForTest()
+        val again = PersonalData.of(app).getBlocking("en").capitals
+        assertNull("the row stays in the store: a deleted name would come back at the next start", again.row("zorbex"))
+        assertNotNull("the other name is kept", again.row("zorbal"))
+    }
+
+    @Test
+    fun `a name an undo stopped is listed, and says so`() {
+        keepName("en", "zorbex", "Zorbex", uses = 3, undone = true)
+        withPage { activity ->
+            assertEquals(listOf("Zorbex"), wordRows(activity))
+            assertTrue(texts(activity).contains(activity.getString(R.string.learned_name_stopped)))
+            assertFalse(texts(activity).contains(activity.getString(R.string.learned_name_offered)))
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(emptyList<String>(), wordRows(activity))
+        }
+    }
+
+    @Test
+    fun `a name used once is no name yet, and with no names there is no section`() {
+        keepName("en", "zorbex", "Zorbex", uses = 1)
+        withPage { activity ->
+            assertFalse(hasNamesSection(activity))
+            assertEquals(emptyList<String>(), wordRows(activity))
+        }
+    }
+
+    @Test
+    fun `a name that is also a learned word shows once, with the words`() {
+        writeWords("en", listOf("zorbex", "qwimp"))
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            assertEquals(listOf("Zorbex", "qwimp"), wordRows(activity).sorted())
+            assertFalse("no section of its own", hasNamesSection(activity))
+        }
+    }
+
+    @Test
+    fun `the search covers the names`() {
+        keepName("en", "zorbex", "Zorbex")
+        keepName("en", "quimby", "Quimby")
+        withPage { activity ->
+            assertEquals(listOf("Quimby", "Zorbex"), wordRows(activity).sorted())
+            search(activity, "zorb")
+            assertEquals(listOf("Zorbex"), wordRows(activity))
+            assertFalse("no \"no learned word\" line while a name matches", texts(activity).any { it.startsWith("No learned word has") })
+            search(activity, "nothingmatches")
+            assertEquals(emptyList<String>(), wordRows(activity))
+            assertFalse("no section when the search leaves none", hasNamesSection(activity))
+        }
+    }
+
+    @Test
+    fun `an ordinary word is listed only while no dictionary can say it is one, then never`() {
+        keepName("en", "will", "Will")
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            assertEquals("no copy of the word list to read: the lenient rule", listOf("Will", "Zorbex"), wordRows(activity).sorted())
+        }
+        makeCopy("en")
+        withPage { activity ->
+            assertEquals("the dictionary has it as an ordinary word", listOf("Zorbex"), wordRows(activity))
+        }
+    }
+
+    @Test
+    fun `the names of another language are listed under that language, and Forget all takes them away`() {
+        keepName("ru", "зорбекс", "Зорбекс")
+        withPage { activity ->
+            assertEquals("English has none", emptyList<String>(), wordRows(activity))
+            val ru = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text.startsWith("Russian") }
+            ru.performClick()
+            idle()
+            assertEquals(listOf("Зорбекс"), wordRows(activity))
+        }
+        val gone = CountDownLatch(1)
+        PersonalData.of(app).forgetAll { gone.countDown() }
+        assertTrue(gone.await(GATE_S, TimeUnit.SECONDS))
+        PersonalData.of(app).await()
+        val names = CompletableFuture<Map<String, List<LearnedCapitals.Listed>>>()
+        PersonalData.of(app).capitalNames(listOf("ru"), { null }) { names.complete(it.getOrThrow()) }
+        assertTrue(names.get(GATE_S, TimeUnit.SECONDS).isEmpty())
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The owner learns [uses] capital uses of [word] written as [form] (an undo after them when [undone]), saved. */
+    private fun keepName(lang: String, word: String, form: String, uses: Int = 2, undone: Boolean = false) {
+        val saved = CountDownLatch(1)
+        PersonalData.of(app).editCapitals(lang, { c ->
+            repeat(uses) { c.noteCapital(word, form) }
+            if (undone) c.noteUndone(word)
+            true
+        }) { saved.countDown() }
+        assertTrue(saved.await(GATE_S, TimeUnit.SECONDS))
+        PersonalData.of(app).await()
+    }
+
+    /** What the keyboard does when [lang] loads: a checked copy of its compiled word list, which the page reads. */
+    private fun makeCopy(lang: String) {
+        val copies = LexiconCopies(File(app.noBackupFilesDir, "lexicons"), installStamp(app))
+        val misspellings = Languages.misspellings(BuiltInLanguages.source(app.assets, lang))
+        Languages.lexicon(BuiltInLanguages.source(app.assets, lang, copies), misspellings) { reason, e -> throw AssertionError(reason, e) }!!
+    }
+
+    /** Whether the Names section is on the page (section headings are drawn in capitals). */
+    private fun hasNamesSection(activity: Activity) = texts(activity).any { it.equals(activity.getString(R.string.learned_names_section), ignoreCase = true) }
+
+    /** Waits for the owner twice: a change, then the page asking for the names again. */
+    private fun settle() {
+        repeat(2) {
+            PersonalData.of(app).await()
+            idle()
+        }
+    }
+
+    private fun search(activity: Activity, text: String) {
+        descendants(activity.window.decorView).filterIsInstance<android.widget.EditText>()
+            .first { it.hint?.toString() == activity.getString(R.string.learned_search_hint) }.setText(text)
+        idle()
+    }
 
     /** Types [word] in the latest dialog and taps its action, then waits for the owner. */
     private fun submit(word: String): AlertDialog {

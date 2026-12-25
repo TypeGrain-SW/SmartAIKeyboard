@@ -698,13 +698,16 @@ class Corrector(
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).
      */
-    fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
+    fun isOrdinaryWord(word: String): Boolean = nameRules.isOrdinaryWord(word)
 
     /**
      * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand
      * ([ProperNouns.isCapitalOnly], #743): never a word learned by use, nor part of a merge then.
      */
-    fun isCapitalOnly(word: String): Boolean = properNouns.isCapitalOnly(word)
+    fun isCapitalOnly(word: String): Boolean = nameRules.isCapitalOnly(word)
+
+    /** The rule of both, shared with the Learned words page (#811). */
+    private val nameRules = NameRules(lexicon, properNouns)
 
     /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in

@@ -11,6 +11,7 @@ import androidx.core.os.UserManagerCompat
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -316,6 +317,25 @@ class PersonalData @VisibleForTesting internal constructor(
         langs.associateWith { lang ->
             load(lang).capitals.snapshot().mapNotNull { (word, row) -> row.form.takeIf { it != word }?.let { word to it } }.toMap()
         }
+    }
+
+    /**
+     * The names the keyboard offers for each of [langs], and those an undo stops (#811), by language: the
+     * rows of [LearnedCapitals.listed]. [rulesOf] gives the dictionary's say on names of a language (null: it
+     * has none to read, no word is ordinary then, so the user can always see and delete a name); asked only for
+     * a language that has capital rows, here on the owner's thread. [done] hears them, or the error.
+     */
+    fun capitalNames(
+        langs: List<String>, rulesOf: (String) -> NameRules?,
+        done: (Result<Map<String, List<LearnedCapitals.Listed>>>) -> Unit,
+    ) = task(done) {
+        langs.filter { LearnedCapitals.takesPart(it) }.mapNotNull { lang ->
+            val capitals = load(lang).capitals
+            if (capitals.size == 0) return@mapNotNull null
+            val rules = rulesOf(lang)
+            val names = capitals.listed(ordinary = { rules?.isOrdinaryWord(it) ?: false }, capitalOnly = { rules?.isCapitalOnly(it) ?: false })
+            if (names.isEmpty()) null else lang to names
+        }.toMap()
     }
 
     /** The languages the store has data of: none while it cannot be used this run; [Unreadable] when it failed to say. */

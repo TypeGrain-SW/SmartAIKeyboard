@@ -451,6 +451,56 @@ class LearnedCapitalsTest {
         }
     }
 
+    // What the Learned words page lists (#811): the rows the strip offers from, and those an undo stops.
+
+    @Test
+    fun `listed has the names offered now and those only an undo stops, each with its form`() {
+        val c = LearnedCapitals()
+        repeat(2) { c.noteCapital("zorbex", "Zorbex") }
+        repeat(3) { c.noteCapital("zorbal", "Zorbal") }
+        c.noteUndone("zorbal")
+        c.noteCapital("zorbel", "Zorbel")
+        val listed = c.listed(ordinary = notOrdinary)
+        assertEquals(setOf("zorbex", "zorbal"), listed.map { it.word }.toSet())
+        assertEquals("Zorbex", listed.first { it.word == "zorbex" }.form)
+        assertFalse(listed.first { it.word == "zorbex" }.stoppedByUndo)
+        assertTrue(listed.first { it.word == "zorbal" }.stoppedByUndo)
+        // Offered by the same rule: what is listed as offered is what the strip offers.
+        for (n in listed) {
+            val offer = c.offeredFor(n.word, ordinary = false)
+            assertEquals(if (n.stoppedByUndo) null else n.form, offer)
+        }
+    }
+
+    @Test
+    fun `listed leaves out an ordinary word, as the strip offers none`() {
+        val c = LearnedCapitals()
+        repeat(2) { c.noteCapital("zorbex", "Zorbex") }
+        repeat(2) { c.noteCapital("will", "Will") }
+        assertEquals(listOf("zorbex"), c.listed(ordinary = { it == "will" }).map { it.word })
+        assertNull(c.offeredFor("will", ordinary = true))
+    }
+
+    @Test
+    fun `listed has the most recently used name first`() {
+        var now = 1_800_000_000_000L
+        val c = LearnedCapitals(clock = { now })
+        for (name in listOf("Zorbex", "Zorbal")) {
+            repeat(2) { c.noteCapital(name.lowercase(), name) }
+            now += 1000
+        }
+        assertEquals(listOf("zorbal", "zorbex"), c.listed(ordinary = notOrdinary).map { it.word })
+    }
+
+    @Test
+    fun `a name the list keeps as a slip is not listed, as the strip does not offer it`() {
+        val c = learned()
+        assertEquals(listOf("zorbex"), c.listed(ordinary = notOrdinary).map { it.word })
+        assertTrue(c.listed(ordinary = notOrdinary, capitalOnly = { it == "zorbex" }).isEmpty())
+        val r = result("zorbex", null, "zorbez")
+        assertEquals(r, c.apply(r, "met", notOrdinary, capitalOnly = { it == "zorbex" }))
+    }
+
     @Test
     fun `it changes the strip only, never the letters`() {
         val out = learned().apply(result("zorbex", null, "zorbez"), "met", notOrdinary)

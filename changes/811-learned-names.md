@@ -1,0 +1,12 @@
+title: The Learned words page lists the names the keyboard offers, each with Delete
+issue: 811
+---
+Names you write with a capital (Zorbex) are offered with it when you type them in lower case, but they had no place on the Learned words page, so one could not be removed. Now a Names section lists the names the keyboard offers now, and those an undo stopped for a while, each with Delete. The search covers them, and the section is absent when there are none.
+
+Test:
+- Type a name you invent in a sentence twice, with a capital each time, in two different phrases, and open Settings, Dictionary, Learned words: the Names section lists it.
+- Type its first letters in lower case in a sentence: the keyboard offers the name with a capital; open the page, tap the name, pick Delete: the name leaves the list, and the keyboard offers no capital for it.
+- Type the name in the search field: only the matching names and words stay.
+
+Watch for:
+- A name that stays on the page after Delete, or comes back at once.

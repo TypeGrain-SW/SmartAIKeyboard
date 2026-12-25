@@ -84,6 +84,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import java.util.Locale
 
 /**
@@ -134,6 +137,8 @@ enum class SettingsScreen(
     val homeCards: Boolean = false,
     /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
     val russian: Boolean = false,
+    /** Learned words with a few learned words and the names the keyboard offers with a capital (#811). */
+    val learnedNames: Boolean = false,
 ) {
     HOME("home", null),
     /** Home with an announcement (the new key sounds) and a tip ("Did you know?") above the categories (#181). */
@@ -243,6 +248,9 @@ enum class SettingsScreen(
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
     /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
     NEVER_SUGGEST("never_suggest", SettingsPage.NEVER_SUGGEST, neverSuggestWords = true),
+    /** Learned words (#811): a few words, then the Names section, with a name an undo stopped; the page in English or Russian, or Hebrew over English names. */
+    LEARNED_NAMES("learned_names", SettingsPage.LEARNED_WORDS, learnedNames = true, atRes = R.string.learned_names_section),
+    LEARNED_NAMES_RU("learned_names_ru", SettingsPage.LEARNED_WORDS, learnedNames = true, atRes = R.string.learned_names_section, russian = true),
     /**
      * Keys & look with Antique chosen, tuned to 30% rounding on a taller wall (#434), with the live keyboard:
      * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
@@ -509,6 +517,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         case.screen.mySounds?.prepare(app)
+        if (case.screen.learnedNames) LearnedNamesShot.prepare(app, case.screen.russian)
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -534,6 +543,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             AppMove.roleForTests = null
             InstallSource.forTests = null
             MySoundsShot.clear(app)
+            if (case.screen.learnedNames) PersonalData.resetForTest()
             Usage.usesForTests = null
         }
         idle()
@@ -550,6 +560,13 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val loading = activity.getString(R.string.learned_loading)
             idleUntil("the learned words' summary") {
                 descendants(activity.window.decorView).none { it is TextView && it.text.toString() == loading }
+            }
+        }
+        if (case.screen.learnedNames) {
+            // The words, then the names (asked after them, on the owner's thread): the page once both are in.
+            repeat(2) {
+                PersonalData.of(activity).await()
+                idle()
             }
         }
         case.screen.soundPart?.show(activity)
@@ -770,6 +787,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
+            val learnedNames = listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.RTL_DARK).map { SettingsCase(SettingsScreen.LEARNED_NAMES, Device.PHONE, it) } +
+                Look.LIGHT_DARK.map { SettingsCase(SettingsScreen.LEARNED_NAMES_RU, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
             // Keys & look's Skins (#494) and its Accents under a skin (#623): the phone, light, dark and Hebrew.
@@ -818,6 +837,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
                 SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
+                SettingsScreen.LEARNED_NAMES, SettingsScreen.LEARNED_NAMES_RU,
             )
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
@@ -830,8 +850,34 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds +
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds +
                 listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU, SettingsScreen.SOUND_CUT_LEFT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
+    }
+}
+
+/** The Learned words page with names (#811): made-up words and names, put in through the owner as the keyboard would. */
+object LearnedNamesShot {
+    private const val NOW = 1_767_268_800_000L // 2026-01-01 12:00 UTC
+
+    fun prepare(app: Context, russian: Boolean) {
+        PersonalData.resetForTest()
+        val lang = if (russian) "ru" else "en"
+        val words = if (russian) listOf("квокка", "зорбли") else listOf("quokka", "zorbly")
+        // Noted one after the other, the latest first on the page: the one an undo stopped is the last.
+        val names = if (russian) listOf("марлов" to "Марлов", "квимби" to "Квимби", "зорбекс" to "Зорбекс")
+        else listOf("marlowe" to "Marlowe", "quimby" to "Quimby", "zorbex" to "Zorbex")
+        val saved = CountDownLatch(2)
+        PersonalData.of(app).editWords(lang, { w -> words.forEach { w.add(it, WordSource.HAND, NOW) }; true }) { saved.countDown() }
+        PersonalData.of(app).editCapitals(lang, { c ->
+            names.forEachIndexed { i, (word, form) ->
+                repeat(3) { c.noteCapital(word, form) }
+                if (i == 0) c.noteUndone(word)
+                Thread.sleep(5)
+            }
+            true
+        }) { saved.countDown() }
+        check(saved.await(30, TimeUnit.SECONDS)) { "the owner did not save the words and names" }
+        PersonalData.of(app).await()
     }
 }

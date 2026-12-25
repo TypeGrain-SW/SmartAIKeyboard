@@ -90,6 +90,10 @@
     <string name="learned_add_button">הוספת מילה</string>
     <string name="learned_removed_section">הוסרו</string>
     <string name="learned_removed_note">מילים שמחקתם או שניתם, ומילים שהוסרו בניקוי. הן לא יילמדו שוב מעצמן.</string>
+    <string name="learned_names_section">שמות</string>
+    <string name="learned_names_note">שמות שהמקלדת מציעה עם אות גדולה כשמקלידים אותם באותיות קטנות. מחקו שם כדי להפסיק את ההצעה.</string>
+    <string name="learned_name_offered">מוצע עם אות גדולה</string>
+    <string name="learned_name_stopped">לא מוצע מאז שביטלתם; יחזור אחרי עוד כמה שימושים</string>
     <string name="learned_no_match">אף מילה שנלמדה לא מכילה „%1$s”.</string>
     <string name="learned_none_in">אין עדיין מילים שנלמדו ב-%1$s.</string>
     <string name="learned_showing">מוצגות %1$d מתוך %2$d. חפשו כדי למצוא את האחרות.</string>
