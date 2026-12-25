@@ -170,6 +170,17 @@ class TapReportBehindServiceTest {
     }
 
     @Test
+    fun `a key just under the tap gap reads and marks nothing more`() {
+        typeLate("one twox", lag = 0)
+        pause(TAP_GAP_MS - 1)
+        val before = editor.calls()
+        key('q')
+        assertEquals("a calm typist's key, ${TAP_GAP_MS - 1} ms after the last", before, editor.calls())
+        settle()
+        assertEquals("one twoxq", text())
+    }
+
+    @Test
     fun `a key after a pause reads the cursor once and marks the word, the quick keys after it nothing`() {
         typeLate("one twox", lag = 0)
         pause(TAP_PAUSE_MS)
@@ -402,7 +413,9 @@ class TapReportBehindServiceTest {
     }
 
     private companion object {
-        /** A finger that leaves the keys, taps the text and comes back: past the keyboard's 250 ms. */
-        const val TAP_PAUSE_MS = 300L
+        /** The keyboard's least gap between two keys with a tap between them (LlmKeyboardService.TAP_GAP_MS). */
+        const val TAP_GAP_MS = 400L
+        /** A finger that leaves the keys, taps the text and comes back: just at the keyboard's limit. */
+        const val TAP_PAUSE_MS = TAP_GAP_MS
     }
 }

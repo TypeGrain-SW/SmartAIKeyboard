@@ -2827,7 +2827,8 @@ class LlmKeyboardService : InputMethodService() {
     private fun tapInFlight(ic: InputConnection, keyComing: Boolean) {
         val word = session.currentWord
         if (!keyComing || word.isEmpty()) return
-        // Every report in: only a check after a pause, which leaves the word as before when it gets no answer.        val afterPause = expected.openStates == 0
+        // Every report in: only a check after a pause, which leaves the word as before when it gets no answer.
+        val afterPause = expected.openStates == 0
         // Where the keyboard's edits left the word. After a pause, only where they left it composing, known
         // to the letter: the end of that text, also when a read in the pause (the history's) found the
         // cursor elsewhere already, a tap whose report is still to come. Not known, nothing is checked.
@@ -4600,10 +4601,12 @@ class LlmKeyboardService : InputMethodService() {
          */
         private const val SETTLE_MS = 400L
         /**
-         * The least time between two keys with a tap on the text between them (#820): the finger leaves
-         * the keys, taps and comes back, well over 200 ms. Quicker keys are typed on without a look.
+         * The least time between two keys with a tap on the text between them (#820): the finger makes
+         * two moves, to the text and back, hardly under 400 ms. Quicker keys are typed on without a look.
+         * Not lower: a calm typist's letters inside a word are often over 250 ms apart (one user's 2,497
+         * gaps: median 309 ms, 63% over 250 ms, 37% over 400 ms), and the check would run on most keys.
          */
-        private const val TAP_GAP_MS = 250L
+        private const val TAP_GAP_MS = 400L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */
         private const val KEYS_CHECK_MS = 2500L
         /** The open clipboard panel checks for expired cards no more often than this. */
