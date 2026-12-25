@@ -168,6 +168,16 @@ class LlmKeyboardService : InputMethodService() {
     private var selEnd = -1
     /** True while [selStart] and [selEnd] are where the editor is: no edit was sent since they were reported. */
     private var selectionFresh = false
+        set(value) {
+            field = value
+            selectionKept = false
+        }
+
+    /**
+     * [selectionFresh] but for finishComposingText sent since, which moves no cursor ([beforeFinishComposing]);
+     * for [reportedSelection] only.
+     */
+    private var selectionKept = false
 
     /**
      * A selection was reported since the field was last read for the history: a read after the report
@@ -186,6 +196,20 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [selEnd], as [sureSelStart]. */
     private val sureSelEnd: Int get() = if (knowSelection()) selEnd else -1
+
+    /**
+     * [selStart]..[selEnd] while they are where the editor is: reported (or read) with no edit sent since,
+     * and no late report after them; null otherwise. A tool's read of the field checks an editor's answer
+     * that says otherwise ([RewriteEdit.read]), and its write goes by it when the read back is cut
+     * ([RewriteEdit.write], #842). A tap elsewhere not yet reported leaves it old: it is no proof. Ending the
+     * word ([selectionKept]) leaves it. Reads nothing.
+     */
+    private val reportedSelection: IntRange?
+        get() = if ((selectionFresh || selectionKept) && !selectionUnsure && selStart >= 0 && selEnd >= 0) {
+            minOf(selStart, selEnd)..maxOf(selStart, selEnd)
+        } else {
+            null
+        }
 
     /**
      * After a late report ([selectionUnsure]): [selStart] and [selEnd] read from the editor, where it is
@@ -207,7 +231,9 @@ class LlmKeyboardService : InputMethodService() {
      * or a selection report is handled, its reads of the text around the cursor share one read (#345).
      */
     private val connection: InputConnection?
-        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit) }
+        get() = currentInputConnection?.let {
+            EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit, ::beforeFinishComposing)
+        }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
     private fun pasteText(): String? = pastedText(primaryClip())
@@ -298,6 +324,16 @@ class LlmKeyboardService : InputMethodService() {
      * All of what is selected) gets none (#381).
      */
     private var composingNotOurs = false
+
+    /**
+     * [beforeEdit] for finishComposingText: the composing text ends where it is and no cursor moves, so a
+     * selection reported with no other edit since is still where the editor is ([selectionKept], #842).
+     */
+    private fun beforeFinishComposing() {
+        val kept = selectionFresh || selectionKept
+        beforeEdit()
+        selectionKept = kept
+    }
 
     /**
      * Every edit sent through [connection] comes here first: the reported selection is out of date
@@ -2119,6 +2155,9 @@ class LlmKeyboardService : InputMethodService() {
         val notOurs = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
             ownCursorConfirmed()
         }
+        // More reports of the keyboard's own to come (a write's selected range, then its cursor, #834), counted
+        // before the report is handled: an edit made while handling it (a tap ending the word) is not one of them.
+        val moreDue = expected.openStates > 0
         // One of the keyboard's selections, where the read just found the cursor though its edits left it
         // further on: a tap landed there (#791). Found elsewhere still, the report of the move is to come.
         val movedByRead = expected.lastReport == ExpectedField.Report.NEWEST && newSelStart == newSelEnd && readCursor == newSelEnd
@@ -2146,6 +2185,13 @@ class LlmKeyboardService : InputMethodService() {
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
+        // More reports of the keyboard's own to come ([moreDue]): the next report is most likely theirs, not the
+        // user's, and the selection reported is not where it stays. A tap meanwhile still shows: it matches
+        // none of them (moved by others).
+        if (moreDue) {
+            selectionFresh = false
+            return
+        }
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
         pickedCursor = -1
@@ -2750,6 +2796,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
 
         /** The setting is on, and the field is one typed with correction (not a password, address or number). */
         override fun checkAllowed(): Boolean {
@@ -4038,6 +4085,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         /** The panel's rule (#282): a search or address field never gets a line break. */
         override val multiLine get() = shared.multiLine
         // Ends the word; the session's reset refreshes the bar (onWordChanged → showSuggestions), so the
@@ -4496,6 +4544,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         // Unknown field: keep the line breaks, as before #282.
         override val multiLine get() = currentInputEditorInfo?.let { RewriteEdit.isMultiLine(it.inputType, isFullscreenMode) } ?: true
         override fun finishWord() {
@@ -4615,6 +4664,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         override fun finishWord() = shared.finishWord()
         override fun <T> limited(block: () -> T): T = shared.limited(block)
         override fun openAiSettings() = shared.openAiSettings()

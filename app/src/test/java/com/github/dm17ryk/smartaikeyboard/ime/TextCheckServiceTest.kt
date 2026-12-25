@@ -260,6 +260,43 @@ class TextCheckServiceTest {
         assertNull("no capital is offered inside a word", chip())
     }
 
+    @Test
+    fun `a row applied with the cursor right after a word keeps the chip of the next finding`() {
+        // The editor reports the edit's range and then its cursor (#842): the cursor's report is the edit's,
+        // not a tap at the word, so the chip is not hidden by words for it.
+        open(TEXT.trimEnd().removeSuffix("?"), editor = { EachSelectionEditor(it) })
+        space()
+        waitForChip()
+        openList()
+        rows().first { it.text.startsWith("how") }.performClick()
+        settle()
+        assertEquals("Hello , world. How are you", field.text.toString())
+        // Words for "you" would take the chip's place on the strip once they came.
+        assertNull("no word at the cursor is looked up", field("cursorWord"))
+        waitForChip()
+        assertEquals("1 suggestion", chip())
+    }
+
+    /**
+     * An editor that reports each selection set outside a batch on its own, and each batch's end, as editors
+     * do ([selectionsDue]): an edit selected first and written in a batch brings two reports (#842).
+     */
+    private inner class EachSelectionEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        private var batches = 0
+        override fun beginBatchEdit(): Boolean = super.beginBatchEdit().also { batches++ }
+        override fun endBatchEdit(): Boolean = super.endBatchEdit().also {
+            batches = maxOf(0, batches - 1)
+            if (batches == 0) noteSelection()
+        }
+        override fun setSelection(start: Int, end: Int): Boolean = super.setSelection(start, end).also { if (batches == 0) noteSelection() }
+        private fun noteSelection() {
+            selectionsDue.addLast(Selection.getSelectionStart(field.text) to Selection.getSelectionEnd(field.text))
+        }
+    }
+
+    /** Selections an [EachSelectionEditor] reported, oldest first, still to reach the keyboard ([report]). */
+    private val selectionsDue = ArrayDeque<Pair<Int, Int>>()
+
     /** An editor that says no to setSelection and leaves the cursor where it is. */
     private class SelectionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun setSelection(start: Int, end: Int): Boolean = false
@@ -354,6 +391,14 @@ class TextCheckServiceTest {
     }
 
     private fun report() {
+        while (selectionsDue.isNotEmpty()) {
+            val (start, end) = selectionsDue.removeFirst()
+            if (start == reportedStart && end == reportedEnd) continue
+            service.onUpdateSelection(reportedStart, reportedEnd, start, end, -1, -1)
+            reportedStart = start
+            reportedEnd = end
+            idle()
+        }
         val text = field.text
         val start = Selection.getSelectionStart(text)
         val end = Selection.getSelectionEnd(text)
