@@ -570,7 +570,8 @@ class TranslatePanelController(
     }
 
     /** Whether the next letter typed into the panel starts a sentence (for auto caps; never in the search). */
-    fun startsSentence() = !searching && TranslateLogic.startsSentence(typed)
+    fun startsSentence(lowerAfterShortForm: ((String, Boolean) -> Boolean)? = null) =
+        !searching && TranslateLogic.startsSentence(typed, lowerAfterShortForm)
 
     /** Translate (or Enter): back to the panel, translating the typed text. In the search: back to the list. */
     fun doneTyping() {

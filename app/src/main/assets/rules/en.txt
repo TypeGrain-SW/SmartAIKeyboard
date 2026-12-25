@@ -12,3 +12,4 @@ list repeat-ok sorry too night baby quick dum choo boo pom tom bora walla aye di
 list abbreviations mr. mrs. ms. dr. st. jr. sr. vs. etc. approx. no. vol. fig. inc. ltd. co. dept.
 list abbreviations est. mt. ave. jan. feb. mar. apr. jun. jul. aug. sep. sept. oct. nov. dec.
 list abbreviations prof. gen. col. lt. sgt. capt. rev. hon. pp. p. ch. ed. eds. min. max.
+list abbreviations blvd. avg.
