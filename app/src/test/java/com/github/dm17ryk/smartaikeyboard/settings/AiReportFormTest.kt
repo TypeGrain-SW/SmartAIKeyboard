@@ -61,6 +61,8 @@ class AiReportFormTest {
 
     @After
     fun clear() {
+        // A send still under way would end in the next test and drop that test's report there (#814).
+        idleUntil("the last send to end") { !FeedbackDraft.sending }
         CrashRelay.urlForTests = null
         FeedbackRelay.senderForTests = null
         FeedbackDraft.leaveReport(FeedbackDraft.report?.result)
@@ -102,7 +104,7 @@ class AiReportFormTest {
         assertTrue(RESULT_TEXT in form.texts())
         form.click(R.string.ai_report_wrong)
         form.preview()!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
-        idleUntil("the report sent") { sent.isNotEmpty() }
+        idleUntil("the report sent") { sent.isNotEmpty() && !FeedbackDraft.sending }
         assertTrue(JSONObject(sent.single()).getString("text").endsWith("Result:\n$RESULT_TEXT"))
     }
 
@@ -114,7 +116,7 @@ class AiReportFormTest {
         assertFalse(RESULT_TEXT in form.texts())
         form.click(R.string.ai_report_other)
         form.preview()!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
-        idleUntil("the report sent") { sent.isNotEmpty() }
+        idleUntil("the report sent") { sent.isNotEmpty() && !FeedbackDraft.sending }
         assertFalse(RESULT_TEXT in sent.single())
     }
 
