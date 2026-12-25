@@ -170,6 +170,12 @@ class LlmKeyboardService : InputMethodService() {
     private var selectionFresh = false
 
     /**
+     * A selection was reported since the field was last read for the history: a read after the report
+     * found where the selection is since, so the history does not take the report's selection (#810).
+     */
+    private var selectionSinceRead = false
+
+    /**
      * A late report of the keyboard's own edits came since [selStart] and [selEnd] were last set (#763):
      * it may as well have been a tap, so what writes by them reads the selection first ([knowSelection]).
      */
@@ -357,7 +363,9 @@ class LlmKeyboardService : InputMethodService() {
      *   can only take text away, a field found empty after it starts afresh anyway, and what it takes
      *   is the keyboard's only when the text before the cursor was checked right before it ([checkBeforeDelete]).
      * - At the key's first edit after a read, the selection reported since is what an undo of it gives
-     *   back, unless the key's own read just found it; typing over a selection is a step of its own.
+     *   back, unless a read since the report found the field (the key's own, or one a moment later), or a
+     *   selection of the keyboard's own edits is still to be reported: the one reported may be an older
+     *   one of theirs, late (#810). Typing over a selection is a step of its own.
      * - The field is read shortly after, even when the editor reports nothing (an edit that leaves the
      *   cursor where it was), and an edit outside the keys right after reads it first.
      */
@@ -373,7 +381,11 @@ class LlmKeyboardService : InputMethodService() {
         }
         if (firstEdit && !rawDelete && expected.state == null) historyUnsure = true
         if (!editedSinceRead) {
-            if (selectionFresh && !read) history.selectionSeen(minOf(selStart, selEnd), maxOf(selStart, selEnd))
+            // The report may be an older selection of the keyboard's own edits come late (the text an Undo
+            // selected to replace), not the user's (#810): not taken when a read since found the field, or
+            // while a selection of the keyboard's edits is still to be reported.
+            val seen = selectionFresh && selectionSinceRead && !read && expected.openStates == 0
+            if (seen) history.selectionSeen(minOf(selStart, selEnd), maxOf(selStart, selEnd))
             history.present?.let { if (it.selStart != it.selEnd) history.endStep() }
         }
         editedSinceRead = true
@@ -1644,6 +1656,7 @@ class LlmKeyboardService : InputMethodService() {
         val stepEnds = readOwed
         historyBehind = false
         readOwed = false
+        selectionSinceRead = false
         var wentOn = true
         if (historyUnsure) {
             // A key edited a field not known to the keyboard: what is read now is where Undo stops.
@@ -1834,14 +1847,15 @@ class LlmKeyboardService : InputMethodService() {
      * Takes back the autocorrection just made, as Delete right after it; Redo puts it back. The text the
      * correction put in is selected and seen selected before the typed text replaces it, and the result
      * is read back before Redo and the learning count on it. Null when there is no correction to take
-     * back here: the tap is then an ordinary undo.
+     * back here: the tap is then an ordinary undo. [UNREAD] when the field could not be read in time.
      */
     private fun takeBackCorrection(ic: InputConnection, fromMenu: Boolean = false): String? {
         val (committed, original) = session.correctionToTakeBack ?: return null
         // Only where it was made: the field just as the correction left it ([bindCorrection]). A tap
         // whose report is still to come may have put the cursor after the same word elsewhere.
         val made = correctionField?.takeIf { session.correctionToken === boundCorrection } ?: return null
-        val state = readField(ic) ?: return null
+        // Cut by the read limit (#782): nothing is done, and the correction stays for the next tap (#810).
+        val state = readField(ic) ?: return if (readLimit.refusing) UNREAD else null
         val end = state.selEnd
         val start = end - committed.length
         if (state != made || state.selStart != end || start < 0 || !state.text.startsWith(committed, start)) return null
@@ -2020,6 +2034,7 @@ class LlmKeyboardService : InputMethodService() {
         movedByOthers: Boolean, emptied: Boolean,
     ) {
         val late = report == ExpectedField.Report.LATE
+        selectionSinceRead = true
         // Moved for sure by the user or the app (#763): whatever the keyboard's last edit awaits.
         val moved = report == ExpectedField.Report.OTHER && movedByOthers
         // No edit of the keyboard's own since the last report, or not where a pick at the cursor put it: the

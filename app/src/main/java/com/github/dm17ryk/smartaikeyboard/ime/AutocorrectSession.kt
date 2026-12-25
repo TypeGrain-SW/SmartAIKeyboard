@@ -1096,7 +1096,13 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        val correctable = correctionEnabled && !cut && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
+        val checkable = correctionEnabled && !cut && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
+        // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
+        // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",
+        // "как - то", "по- моему"): joined with the words beside it, as typed, never corrected ([hyphenParts]).
+        val open = hyphenAtEnd(asTyped)
+        val correctable = checkable && !open
+        val joinable = checkable && open && !inLink
         // Still journaled as typed, like any word kept, but never checked or changed (#411).
         val address = correctable && inLink
         val around = if (correctable) wordBefore() else WordBefore.NONE
@@ -1112,14 +1118,17 @@ class AutocorrectSession(
         touches.clear()
         onWordChanged("")
         val c = if (correctable) corrector() else null
-        if (!correctable) previousWords = emptyList()
+        // A word left open at a hyphen is only joined: the corrector never reads it on its own.
+        val joiner = if (joinable) corrector() else null
+        if (!correctable && !joinable) previousWords = emptyList()
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
         // A short form typed with its period stays ("др.", not "до.", #795), also apart from the word
         // before it ("и гр.", not "игр.").
         val shortForm = next == PERIOD && c?.keepsAtPeriod(typed, own) == true
-        if (c != null && autoCorrectEnabled && !address && !shortForm && mergeAccidentalSpaces(c, typed, asTyped, trailing, next, own)) return
+        val merger = c ?: joiner
+        if (merger != null && autoCorrectEnabled && !address && !shortForm && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
         val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
@@ -1177,7 +1186,8 @@ class AutocorrectSession(
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
                 replaces = 1, id = split.id))
-        } else if (correctable && late == null) {
+        } else if ((correctable || joinable) && late == null) {
+            // A word left open at a hyphen too: a join with the words after it takes its entry's place.
             // The word before changed: its entry, still the journal's last, is now the correction.
             if (recheck != null) {
                 val e = recheck.earlier
@@ -1198,7 +1208,9 @@ class AutocorrectSession(
         }
         recheckMade = undo.takeIf { recheck != null }
         // A word of an address is never merged with the words before it either; nor the words of a split.
-        val mergeable = trailing == " " && correctable && !address
+        // A word left open at a hyphen stays there too: for a join ([hyphenParts]), and so a word before it
+        // finished while the corrector loaded is still checked once it is there ([checkLate], #796).
+        val mergeable = trailing == " " && (correctable || joinable) && !address
         val before = when {
             split != null -> emptyList()
             // The word before as it is now, never read again.
@@ -1206,11 +1218,11 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0)
+            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open)
         previousWords = if (mergeable) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
         // The corrector came while the words before this one were being typed.
-        if (c != null) checkLate(c)
+        merger?.let(::checkLate)
         // The strip asked for its words before this word went in: now it may offer the fix (#495).
         if (recheckOffer != null) onWordChanged("")
     }
@@ -1333,10 +1345,12 @@ class AutocorrectSession(
      * to keep it as typed. The suggestion strip's middle word (LlmKeyboardService.renderSuggestions),
      * so it shows what Space commits: a word glued to an identifier before it ("user_paris") gets the
      * spelling fix without the name's capitals ([autoCorrection], #370), and a word inside an address
-     * or a link ("visit.paris", "x@gmial") none at all ([inAddress], #411).
+     * or a link ("visit.paris", "x@gmial") none at all ([inAddress], #411); nor does a word with a hyphen
+     * at its start or end ("привет-", [hyphenAtEnd], #796).
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
-        if (inAddress) null else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
+        if (inAddress || hyphenAtEnd(result.typed)) null
+        else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
     private fun continuesIdentifier(next: String): Boolean =
@@ -1559,6 +1573,7 @@ class AutocorrectSession(
         attached -> "fragment"
         typed.any(::isMark) -> "marks"
         emoticon -> "emoticon"
+        hyphenAtEnd(typed) -> "hyphen"
         address -> "address"
         else -> whyNoCorrector()
     }
@@ -1632,9 +1647,13 @@ class AutocorrectSession(
                 before.substring(0, before.length - expected.length),
                 atFieldStart = before.length < CONTEXT_CHARS + expected.length,
             )
+            val tokens = parts.map { it.typed } + typed
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
             // And what went in: "ро" corrected to "по", then "ом", is "потом", not "ромом" (#507).
-            val merged = c.tryMerge(parts.map { it.typed } + typed, context, parts.map { it.committed } + typed) ?: continue
+            // With a hyphen at a word's edge, only a hyphenated word the dictionary has ([Corrector.typedHyphenWord]):
+            // "кто -то" is "кто-то", "e - mail" is "e-mail"; "hello - hello" and "- hello" stay as typed (#796).
+            val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let(c::typedHyphenWord)
+                else c.tryMerge(tokens, context, parts.map { it.committed } + typed)) ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
@@ -1670,8 +1689,9 @@ class AutocorrectSession(
     private fun splitBefore(c: Corrector, typed: String, out: String, trailing: String): SplitDone? {
         val p = previousWords.lastOrNull() ?: return null
         // A word corrected on its own, or checked late, was already judged as it went in. A word glued to an
-        // identifier before it ("user_какты", "photos/какты") is a part of that identifier.
-        if (p.late != null || p.committed != p.typed || p.identifier) return null
+        // identifier before it ("user_какты", "photos/какты") is a part of that identifier. A word left open at
+        // a hyphen ("атак-") is the user's as typed (#796).
+        if (p.late != null || p.committed != p.typed || p.identifier || hyphenAtEnd(p.typed)) return null
         val expected = p.committed + " " + out + trailing
         val before = target.textBefore(CONTEXT_CHARS + expected.length)?.toString() ?: return null
         if (!before.endsWith(expected)) return null
@@ -1783,6 +1803,24 @@ class AutocorrectSession(
 
         /** A character that belongs to a word: a letter or a mark inside a word ([isMark]). */
         internal fun isWordChar(c: Char): Boolean = c.isLetter() || isMark(c)
+
+        /**
+         * A word typed with a hyphen at its start or end ("пред-", "-то", "-"): a part of a word the user
+         * leaves open, kept as typed. Hyphens inside ("кто-то") are checked as always (#796).
+         */
+        private fun hyphenAtEnd(word: String): Boolean = word.startsWith('-') || word.endsWith('-')
+
+        /**
+         * The parts of a hyphenated word typed as [tokens] with a space beside each hyphen ("кто" "-то",
+         * "как" "-" "то", "по-" "моему"): every two tokens meet at one hyphen, and the whole is left open at
+         * neither end. Null for any other tokens ("- hello", "кто то-", "при вет-", "кто- -то"), #796.
+         */
+        private fun hyphenParts(tokens: List<String>): List<String>? {
+            val whole = tokens.joinToString("")
+            if (hyphenAtEnd(whole) || "--" in whole) return null
+            if (tokens.zipWithNext().any { (a, b) -> !a.endsWith('-') && !b.startsWith('-') }) return null
+            return whole.split('-')
+        }
 
         /**
          * Whether [head], the text glued right before a word (from the last whitespace on), starts an
