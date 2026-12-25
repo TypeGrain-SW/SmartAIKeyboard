@@ -463,6 +463,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
+        .also { it.lowerAfterShortForm = ::lowerAfterShortForm }
+
+    /** A short form a lower-case word follows (" ~" in the language's list) starts no sentence for auto caps (#801); false while the list is not loaded. */
+    private fun lowerAfterShortForm(word: String, ownCapital: Boolean): Boolean =
+        currentCorrector()?.lowerFollowsShortForm(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
     /**
@@ -1151,7 +1156,7 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection
         if (translateTyping) {
             // Typing for Translate: Shift follows the panel's own text, not the field's.
-            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence() == true)
+            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence(::lowerAfterShortForm) == true)
             return
         }
         if (styleSearching) {
@@ -1168,8 +1173,14 @@ class LlmKeyboardService : InputMethodService() {
         val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
         // The editor did not answer in time (#782): its 0 says nothing, so Shift stays as it is.
         if (readLimit.refusing) return
-        dyn.setAutoShift(caps != 0)
+        // Two quick spaces ended the sentence by the user's own gesture, after a short form too ("5 тыс. ", #801).
+        val ended = doubleSpaceEnded && modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 &&
+            ic.getTextBeforeCursor(2, 0)?.toString() == ". "
+        dyn.setAutoShift(caps != 0 || ended)
     }
+
+    /** The last key was two quick spaces made into a period and a space ([doubleSpacePeriod]); the next key clears it. */
+    private var doubleSpaceEnded = false
 
     /**
      * The caps mode with the space a period still waits for counted as typed (#40, see
@@ -1179,7 +1190,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
-        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes)
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes, lowerAfterShortForm = ::lowerAfterShortForm)
             ?: ic.getCursorCapsMode(modes)
     }
 
@@ -1201,6 +1212,7 @@ class LlmKeyboardService : InputMethodService() {
         ic.deleteSurroundingText(1, 0)
         ic.commitText(". ", 1)
         ic.endBatchEdit()
+        doubleSpaceEnded = true
         return true
     }
 
@@ -2612,6 +2624,7 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
+        doubleSpaceEnded = false
         // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
         if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
         keyTiming.measure(KeyTiming.Phase.LOG) {

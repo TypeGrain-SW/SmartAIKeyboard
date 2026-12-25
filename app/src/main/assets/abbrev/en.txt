@@ -1,6 +1,12 @@
 # Known English abbreviations, one written form per line (see engine/Abbreviations.kt).
 # Typing one in lowercase ("usa") puts in its written form ("USA") when the word ends.
 # " ?" marks a form that is also an ordinary word ("us", "it"): it is only suggested.
+# " ^" marks a short form (it ends in a period) that stays only with its capital ("Mrs.").
+# " ~" marks a short form after which a lower-case word follows, so Shift stays off after its period
+# (#801): the keyboard turns Shift on after every other word and period, "Mrs. Smith", "etc. The".
+# Chosen by counting what follows each form in English Wikipedia, Tatoeba and books (capital : lower
+# case): Mrs. 2605:7, Rev. 1250:12, etc. 725:338 are left without it, as are the others a capital follows.
+# Older versions of the keyboard skip a mark they do not know: they read "approx. ~" as "approx.".
 
 # Places and organisations
 USA
@@ -93,8 +99,8 @@ AIDS ?
 # " ^": only with the user's own capital ("Mrs.").
 # Left out: "nos.", "sr.", "tue.", "tues.", "yd.", "mins.", "mar.", "ext.", "sep.", "fri.", "ft."; words
 # of their own ("fig.", "min.", "St."); and forms that stay anyway, where the list only stops fixes ("Mr.").
-approx.
-dept.
+approx. ~
+dept. ~
 etc.
 govt.
 incl.
@@ -103,7 +109,7 @@ vol.
 vs.
 univ.
 assoc.
-inc.
+inc. ~
 ltd.
 feb.
 jul.
@@ -113,7 +119,7 @@ thu. ?
 lb.
 Mrs. ^
 Ave. ? ^
-Blvd. ^
+Blvd. ^ ~
 Capt. ^
 Sgt. ^
 Rev. ^
@@ -131,5 +137,5 @@ hr. ?
 hrs. ?
 cf. ?
 ie. ?
-avg.
+avg. ~
 Mt. ^
