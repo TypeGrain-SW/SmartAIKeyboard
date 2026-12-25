@@ -3861,11 +3861,13 @@ class LlmKeyboardService : InputMethodService() {
         ))
         lastSpaceAt = 0L
         session.onCursorMoved() // nothing typed before the cursor is undone or merged after this
-        val cursorAfter = if (knowSelection(ic)) selStart - found.before + item.text.length else -1
+        // A short form picked where the word has its period already: no second one ("кв. 7", #795).
+        val written = if (now.periodAfter && item.text.endsWith('.')) item.text.dropLast(1) else item.text
+        val cursorAfter = if (knowSelection(ic)) selStart - found.before + written.length else -1
         ic.beginBatchEdit()
         try {
             ic.deleteSurroundingText(found.before, found.after)
-            ic.commitText(item.text, 1)
+            ic.commitText(written, 1)
         } finally {
             ic.endBatchEdit()
         }
