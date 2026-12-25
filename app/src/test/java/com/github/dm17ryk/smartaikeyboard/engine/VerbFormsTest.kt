@@ -67,22 +67,24 @@ class VerbFormsTest {
     }
 
     @Test
-    fun `without a word that decides, the forms in т and the infinitive lead the strip`() {
+    fun `without a word that decides, nothing changes`() {
         for (before in listOf(null, BigramModel.START, "часто", "не")) {
-            val r = ru.correct("подкибыват", before, taps)
-            if (r.autoCorrection != null) continue
-            val first = r.suggestions.take(2).map { it.text }
-            assertTrue("$before: $first", first.all { it.startsWith("подкидыва") && (it.endsWith("т") || it.endsWith("ть")) })
+            assertEquals("$before", ruWithoutVerbs.correct("подкибыват", before, taps), ru.correct("подкибыват", before, taps))
         }
-    }
-
-    @Test
-    fun `without a word that decides, a word typed in -ват keeps master's strip`() {
-        // #773: "убиват" is "убивать" as often as "убивает"; the forms already lead, in their order.
+        // #773: "убиват" is "убивать" as often as "убивает"; the strip keeps its order.
         for (typed in listOf("подкидыват", "убиват", "переоцениват")) {
             for (before in listOf(null, BigramModel.START)) {
                 assertEquals("$typed after $before", ruWithoutVerbs.correct(typed, before), ru.correct(typed, before))
             }
+        }
+    }
+
+    @Test
+    fun `a word the usual rules put in stays their pick`() {
+        // A past form with a slip: "т" lies next to "и", so "сделалт" after "они" is сделали, not сделают.
+        assertEquals("сделали", ru.correct("сделалт", "они").autoCorrection)
+        for ((before, typed) in listOf("они" to "сделалт", "он" to "сделалт", "она" to "зналс", "они" to "зналт", "они" to "сталт")) {
+            assertEquals("$before $typed", ruWithoutVerbs.correct(typed, before), ru.correct(typed, before))
         }
     }
 

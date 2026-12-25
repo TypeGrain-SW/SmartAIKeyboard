@@ -34,16 +34,16 @@
 
 # A verb typed with its ending cut to "т" (#805): "Он подкибыват" is подкидывает, "Надо подкибыват"
 # подкидывать. Its forms (подкидывает, подкидывал, подкидывать) are one verb: they take no margin from
-# each other. The verb must lead every other reading as any word does; then the word before decides the
-# form: the infinitive after a modal or phase verb, -ет after он, -ют after они. Without such a word
-# before the typed word stays where it would have, and the forms in "т" lead the strip.
+# each other. Only where the word would otherwise stay as typed: the verb must lead every other reading as
+# any word does; then the word before decides the form: the infinitive after a modal or phase verb, -ет
+# after он. Without such a word before nothing changes.
 # "verb": the endings of one verb's forms after its stem, the infinitive first.
 verb	ть ет ют л ла ли ло
 # "after<TAB>ending<TAB>words": the words before that ask for the form in that ending. Not "все": it is
 # often "всё" typed without its ё ("все работает"). Not "который", "которое", "которые": they are often the
-# object ("фильм, который показывают"). Not "никто": it is mostly followed by "не".
+# object ("фильм, который показывают"). Not "никто": it is mostly followed by "не". Not "они": "они
+# подкибыват" already becomes подкидывают, and a past form with a slip ("они сделалт") would become -ют.
 after	ет	он она оно кто которая каждый
-after	ют	они
 after	ть	надо нужно можно нельзя должен должна должно должны пора чтобы лучше необходимо трудно легко сложно
 after	ть	хватит давай давайте может будет могу хочу хочешь можешь буду хотел можем мог нравится люблю хочет
 after	ть	будем можете хотела будешь хотите будут могли могут могла смогу собираюсь стать стал будете сможешь

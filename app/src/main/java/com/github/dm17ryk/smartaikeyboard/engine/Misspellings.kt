@@ -20,9 +20,9 @@ class Misspellings(
     endings: List<Ending> = emptyList(),
     /** Words that end like that but are no slip ("вороват"): [endingFixOf] leaves them alone. */
     private val endingWords: Set<String> = emptySet(),
-    /** The endings of one verb's forms after its stem ("ть", "ет", "ют", "л"), for [VerbForms] (#805). */
+    /** The endings of one verb's forms after its stem ("ть", "ет", "ют", "л"), for the verb forms of [Corrector] (#805). */
     val verbEndings: List<String> = emptyList(),
-    /** The ending of the verb form a word before asks for ("надо": "ть", "он": "ет"), for [VerbForms] (#805). */
+    /** The ending of the verb form a word before asks for ("надо": "ть", "он": "ет"), for the verb forms of [Corrector] (#805). */
     val formAfter: Map<String, String> = emptyMap(),
 ) {
 
@@ -65,7 +65,7 @@ class Misspellings(
      * This table with the endings and words read from [reader] (the language's .endings file); itself when
      * null. A line is "wrong<TAB>right" (put in), "wrong<TAB>right<TAB>forms" (no made-up forms only, see
      * [Ending.putIn]), or one word that stays. A line with another third field is skipped.
-     * For [VerbForms] (#805): "verb<TAB>endings" lists the endings of one verb's forms (space-separated),
+     * For the verb forms of [Corrector] (#805): "verb<TAB>endings" lists the endings of one verb's forms (space-separated),
      * "after<TAB>ending<TAB>words" the words before that ask for the form in that ending.
      */
     fun withEndings(reader: BufferedReader?): Misspellings {
