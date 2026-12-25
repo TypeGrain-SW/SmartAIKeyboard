@@ -141,9 +141,13 @@ class LargeKeysOrderTest {
     }
 
     private companion object {
-        /** Round faces at and above a normal key's size, a square one, and a honeycomb, each a few times. */
+        /**
+         * Round faces at and above a normal key's size, letter rows of their own (laser ru, #825), a rimmed key's
+         * round face (steam_walnut, #779), a square one, and a honeycomb.
+         */
         val CASES = listOf(
             Case("pearl_rose", his = true, language = "ru", hints = true),
+            Case("steam_walnut", his = false, language = "ru", hints = true),
             Case("laser", his = true, language = "he", hints = false),
             Case("space_mission", his = true, language = "ru", hints = true),
             Case("newyear_red_gold", his = false, language = "ru", hints = true),

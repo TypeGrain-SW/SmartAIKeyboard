@@ -651,6 +651,23 @@ class DynamicKeyboardView(
     private class LargeInk(val letter: Float, val hint: Float)
     /** How much less every capital of the large keys layout drops now, in px ([pageCapitalUp], #669). */
     private var capitalUp = 0
+    /** The row of the page each large key's label is in, from the top (#825). */
+    private val largeRow = HashMap<TextView, Int>()
+    /** The large keys' labels fitted on a skin's own face (#768), not on a rimmed key's round face (#779). */
+    private val onSkinFace = HashSet<TextView>()
+    /**
+     * Each large letter's share of its size with Shift off and on where the page's letter rows take sizes of their own
+     * ([fitLargeRows], #825); empty while the page takes one size.
+     */
+    private val rowShares = HashMap<TextView, LargeRows.Share>()
+    /** How far up each such letter goes, its row's own lift ([pageLift], #825); others take [largeLift]. */
+    private val rowLift = HashMap<TextView, Int>()
+    /** How much less each such letter's capital drops, its row's own ([pageCapitalUp], #825); others take [capitalUp]. */
+    private val rowCapitalUp = HashMap<TextView, Int>()
+    /** The place the page's large letters were put in ([chooseLargePlace], [keepLargeFloor]): each row starts from it (#825). */
+    private var largePlace = 0
+    /** How [keepLargeFloor] held the hints there: their share of their size and the least they give way to; null when it did not. */
+    private var floorHints: Pair<Float, Float>? = null
     /** How far up each corner hint of the large keys layout is moved now, in px ([raiseLargeHints], #669). */
     private val hintRaise = HashMap<View, Float>()
     /** Tells a large key's cap where its corner hint is drawn now, raised or not: its washes and a gem's plate follow it (#669). */
@@ -892,6 +909,13 @@ class DynamicKeyboardView(
         // A Large keys page held to a normal key's size holds only itself (#768): never the page built after it.
         largeFloorShare = null
         capitalUp = 0
+        largeRow.clear()
+        onSkinFace.clear()
+        rowShares.clear()
+        rowLift.clear()
+        rowCapitalUp.clear()
+        largePlace = 0
+        floorHints = null
         hintRaise.clear()
         placeHint.clear()
         legendShades.clear()
@@ -1152,6 +1176,7 @@ class DynamicKeyboardView(
         if (large != null) {
             capitalShift[tvMain] = 0
             largeCaps[tvMain] = cap
+            largeRow[tvMain] = buildRow
             cap.largeKey = true
         }
         if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
@@ -1698,9 +1723,10 @@ class DynamicKeyboardView(
      * raised first ([raiseLargeHints]): the letters keep their size. Labels fitted on a skin's face (#768) or a rimmed
      * key's round face (#779) ([KeyLegend.centredOn]) go instead where their size was measured, the page's letters as far over the face's middle
      * as under it, or [KeyLegend.placedDy] lower: up, or down when that place is lower than where they were laid out.
-     * Measured once every key is laid out; till then it stays.
+     * Measured once every key is laid out; till then it stays. Only the labels in [only] count, when given: a letter row
+     * of its own size (#825) goes up by its own lift, each letter at its own size ([rowShares]).
      */
-    private fun pageLift(restShare: Float, shiftShare: Float): Int {
+    private fun pageLift(restShare: Float, shiftShare: Float, only: Set<TextView>? = null): Int {
         if (largeCaps.isEmpty()) return 0
         if (largeCaps.keys.any { unsized(it) }) return largeLift
         val fits = legends.associateBy { it.main }
@@ -1713,6 +1739,9 @@ class DynamicKeyboardView(
         // How far below its face's centre a label fitted on a skin's face (#768) was fitted, px; null with none.
         var placedDy: Float? = null
         for (tv in largeCaps.keys) {
+            if (only != null && tv !in only) continue
+            val rest = rowShares[tv]?.rest ?: restShare
+            val shift = rowShares[tv]?.shift ?: shiftShare
             val legend = fits[tv] ?: continue
             val fit = legend.fit ?: continue
             // A ring glyph is laid out by its face, not on the text's line (#483): it stays where it is.
@@ -1722,7 +1751,7 @@ class DynamicKeyboardView(
             val form = displayMain(legend.forms.first(), shift = false)
             if (form.isNotBlank()) {
                 paint.set(tv.paint)
-                paint.textSize = legend.fullPx * restShare
+                paint.textSize = legend.fullPx * rest
                 largeInk(tv, legend, form, paint, restDrop(tv, form, paint))?.let { ink ->
                     need = maxOf(need, ink.bottom + largeTailMargin * paint.textSize - faceRect.bottom)
                     // Only the labels fitted on their faces: the bottom row's keys have faces of their own.
@@ -1738,7 +1767,7 @@ class DynamicKeyboardView(
             fun above(share: Float) = if (on != null) legend.labelDrop - legend.placedDy + on * share else 0f
             if (on != null) placedDy = legend.placedDy
             // The hint went up first, and left the letters that much more room under it.
-            val hintRoom = minOf(fit.liftRoom(restShare) + above(restShare), fit.liftRoom(shiftShare) + above(shiftShare))
+            val hintRoom = minOf(fit.liftRoom(rest) + above(rest), fit.liftRoom(shift) + above(shift))
             room = minOf(room, hintRoom + (legend.corner?.let { hintRaise[it] } ?: 0f))
         }
         val dy = placedDy
@@ -1799,13 +1828,17 @@ class DynamicKeyboardView(
     /**
      * How much lower [shown] sits on [tv]'s large key than a small letter at rest, in px, the page's lift
      * ([largeLift]) taken off (#669). A capital drops as on other keys ([restDrop]), less the page's [capitalUp]:
-     * the same for every capital, so a row of them keeps one baseline. At [paint]'s size: the label's own by default.
+     * the same for every capital, so a row of them keeps one baseline. A letter row of its own size (#825) takes its
+     * own lift and rise ([rowLift], [rowCapitalUp]). At [paint]'s size: the label's own by default.
      */
     private fun largeDrop(tv: TextView, shown: String, paint: Paint = tv.paint): Int {
-        val drop = restDrop(tv, shown, paint) - largeLift
+        val drop = restDrop(tv, shown, paint) - liftOf(tv)
         val capital = if (capitalDrops(tv, shown)) capitalDrop(paint) else 0
-        return drop - minOf(capitalUp, capital)
+        return drop - minOf(rowCapitalUp[tv] ?: capitalUp, capital)
     }
+
+    /** How far up [tv]'s label goes, px: its row's own lift (#825), or the page's. */
+    private fun liftOf(tv: TextView): Int = rowLift[tv] ?: largeLift
 
     /** Whether [shown] on [tv] drops as a capital: not a ring glyph, laid out by its face (#483, #598). */
     private fun capitalDrops(tv: TextView, shown: String): Boolean {
@@ -1821,8 +1854,10 @@ class DynamicKeyboardView(
      * more than a capital's drop, so a Shift press moves a letter between none and its capital's drop, all alike;
      * and never so much that a capital under its corner hint comes closer to it than [LEGEND_GAP_DP], as a small
      * letter keeps ([KeyFit.roomUnderHint]: one beside its hint does not stop them). Measured once every key is laid out.
+     * Only the labels in [only] count, when given: a letter row of its own size (#825) takes its own, each letter at its
+     * own size ([rowShares]).
      */
-    private fun pageCapitalUp(shiftShare: Float): Int {
+    private fun pageCapitalUp(shiftShare: Float, only: Set<TextView>? = null): Int {
         if (largeCaps.isEmpty()) return 0
         if (largeCaps.keys.any { unsized(it) }) return capitalUp
         val paint = Paint()
@@ -1830,14 +1865,15 @@ class DynamicKeyboardView(
         var need = 0
         var room = Int.MAX_VALUE
         for (tv in largeCaps.keys) {
+            if (only != null && tv !in only) continue
             if (tv.width <= 0 || tv.height <= 0) continue
             val legend = legends.firstOrNull { it.main === tv } ?: continue
             val form = displayMain(legend.forms.first(), shift = true)
             if (form.isBlank() || !capitalDrops(tv, form)) continue
             paint.set(tv.paint)
-            paint.textSize = legend.fullPx * shiftShare
+            paint.textSize = legend.fullPx * (rowShares[tv]?.shift ?: shiftShare)
             room = minOf(room, capitalDrop(paint))
-            val ink = largeInk(tv, legend, form, paint, restDrop(tv, form, paint) - largeLift) ?: continue
+            val ink = largeInk(tv, legend, form, paint, restDrop(tv, form, paint) - liftOf(tv)) ?: continue
             val short = ink.bottom + largeTailMargin * paint.textSize - faceRect.bottom
             if (short > 0f) need = maxOf(need, ceil(short).toInt())
             // Up no further than leaves this capital, when under its hint, as clear of it as a small letter is
@@ -1940,6 +1976,7 @@ class DynamicKeyboardView(
             face == null && fit.labelDrop > 0f && measured -> cap.restingSkinFace(w, h, offLights = true)
             else -> null
         }
+        if (skinFace != null && !centredRound) onSkinFace += fit.main else onSkinFace -= fit.main
         val gapPx = density * faceGap + if (skinFace != null && !centredRound) LARGE_GLOW_ON_FACE * fit.main.shadowRadius else 0f
         val letters = skinFace?.let { largeLetters() }
         // A large key's hint stays well under its letter (#768): it gives way first. A large letter may stand beside its
@@ -2065,6 +2102,7 @@ class DynamicKeyboardView(
             }
         }
         legends.forEach { it.choose(best, narrowest = true) }
+        largePlace = best
     }
 
     /**
@@ -2084,6 +2122,75 @@ class DynamicKeyboardView(
                 (!cased || LegendFit.keyShare(fit, floor, shifted = true) >= shift - SQUEEZE_SLACK)
         }
     }
+
+    /**
+     * Sizes each letter row of the large keys page on its own (#825) where the page needs it ([LargeRows]): its letters
+     * are fitted on a skin's own face, and its one size, the less of Shift off and on, stays under
+     * [LargeRows.NEEDED_BELOW] of a normal key's letter ([normalLetterPx]). Decided once for both, so a Shift press never
+     * changes how the page is laid out. A page that reaches about a normal key's letter keeps one size in all rows, as
+     * does a rimmed key's round face (#779). Each row is put in its own place, and each letter drawn as wide as its
+     * size there allows ([squeezeLarge]).
+     */
+    private fun fitLargeRows() {
+        rowShares.clear()
+        rowLift.clear()
+        rowCapitalUp.clear()
+        largeSizeOfNormal = 0f
+        if (!ownRowSizes) return
+        val letters = letterViews.mapTo(HashSet()) { it.mainLabel }
+        val labels = legends.filter { it.main in largeCaps && it.main in letters }
+        val rows = labels.groupBy { largeRow[it.main] }.values
+        if (rows.size < 2 || labels.any { it.main !in onSkinFace }) return
+        largeSizeOfNormal = minOf(largeRestShare, largeShiftShare) * labels.maxOf { it.fullPx } / normalLetterPx()
+        if (largeSizeOfNormal >= LargeRows.NEEDED_BELOW) return
+        val floor = LegendFit.labelFloor(systemFontScale)
+        val hints = floorHints
+        val shares = LargeRows(
+            cased = cased,
+            own = { legend, shifted -> legend.fit?.let { LegendFit.keyShare(it, floor, shifted) } ?: 1f },
+            put = { row, i ->
+                row.forEach { if (hints != null) it.chooseAtFloor(i, hints.first, hints.second) else it.choose(i, narrowest = true) }
+            },
+            places = legends.maxOf { it.squeezed.size },
+            pagePlace = largePlace,
+            pageShare = LargeRows.Share(largeRestShare, largeShiftShare),
+            floorShare = largeFloorShare,
+            floorLeast = largeFloorShare?.let { it * LARGE_FLOOR_LEAST },
+        ).fit(rows)
+        for ((legend, share) in shares) {
+            if (legend.scaleX < 1f) legend.squeeze {
+                val fit = legend.fit ?: return@squeeze true
+                LegendFit.keyShare(fit, floor) >= share.rest - SQUEEZE_SLACK &&
+                    (!cased || LegendFit.keyShare(fit, floor, shifted = true) >= share.shift - SQUEEZE_SLACK)
+            }
+            rowShares[legend.main] = share
+        }
+    }
+
+    /** Each letter row of its own size (#825): its own lift, then its capitals' own rise, at its letters' sizes. */
+    private fun liftLargeRows() {
+        for (row in rowShares.keys.groupBy { largeRow[it] }.values) {
+            val only = row.toSet()
+            val lift = pageLift(largeRestShare, largeShiftShare, only)
+            row.forEach { rowLift[it] = lift }
+            val up = pageCapitalUp(largeShiftShare, only)
+            row.forEach { rowCapitalUp[it] = up }
+        }
+    }
+
+    /** Whether a large keys page's letter rows may take sizes of their own (#825); tests turn it off to compare. */
+    internal var ownRowSizes = true
+
+    /**
+     * The large keys page's one size, the less of Shift off and on, as a share of a normal key's letter, which
+     * [fitLargeRows] decides by (#825); 0 for a page it does not weigh. For tests.
+     */
+    internal var largeSizeOfNormal = 0f
+        private set
+
+    /** Whether the large keys page shown sizes its letter rows on their own ([fitLargeRows], #825), for tests. */
+    internal val rowsOfOwnSize: Boolean
+        get() = rowShares.isNotEmpty()
 
     /**
      * The share of their size the page's labels are drawn at, Shift [shifted] or not: as large as every key allows
@@ -2122,6 +2229,7 @@ class DynamicKeyboardView(
      */
     private fun keepLargeFloor() {
         largeFloorShare = null
+        floorHints = null
         val large = legends.filter { it.main in largeCaps }
         val full = large.maxOfOrNull { it.fullPx } ?: return
         val floor = (normalLetterPx() / full).coerceAtMost(1f)
@@ -2160,6 +2268,8 @@ class DynamicKeyboardView(
         val hintsKept = hints.isEmpty() || hints[hints.size / 2] >= hint * LARGE_FLOOR_HINT_LEAST - SQUEEZE_SLACK
         val free = (freedShare > heldShare + SQUEEZE_SLACK && hintsKept) || heldShare < LARGE_FLOOR_SMALLEST * floor - SQUEEZE_SLACK
         if (!free) large.forEach { it.chooseAtFloor(held, hint, LARGE_FLOOR_HINT_LEAST) }
+        largePlace = if (free) freed else held
+        floorHints = hint to if (free) LegendFit.MIN_HINT_SHARE else LARGE_FLOOR_HINT_LEAST
     }
 
     /**
@@ -2202,16 +2312,23 @@ class DynamicKeyboardView(
         if (fitNow) {
             largeRestShare = labelShare(shifted = false)
             largeShiftShare = if (cased) labelShare(shifted = true) else largeRestShare
+            fitLargeRows()
         }
         val share = if (!large) labelShare(shifted()) else if (shifted()) largeShiftShare else largeRestShare
         // A large key's hint keeps its size with Shift (#768): it is sized to the letters with Shift off.
         val hintFor = if (large) largeRestShare else share
-        legends.forEach { it.apply(share, hintFor) }
-        // One lift with Shift off and on, measured at the page's size with Shift off (#669).
+        legends.forEach { legend ->
+            val own = rowShares[legend.main]
+            if (own == null) legend.apply(share, hintFor) else legend.apply(if (shifted()) own.shift else own.rest, own.rest)
+        }
+        // One lift with Shift off and on, measured at the page's size with Shift off (#669); each letter row of its own
+        // size (#825) its own.
         if (fitNow) {
             raiseLargeHints()
-            largeLift = pageLift(largeRestShare, largeShiftShare)
-            capitalUp = pageCapitalUp(largeShiftShare)
+            val others = if (rowShares.isEmpty()) null else largeCaps.keys - rowShares.keys
+            largeLift = pageLift(largeRestShare, largeShiftShare, others)
+            capitalUp = pageCapitalUp(largeShiftShare, others)
+            liftLargeRows()
         }
         letterViews.forEach { dropCapital(it.mainLabel) }
         if (fitNow) {
@@ -2263,7 +2380,8 @@ class DynamicKeyboardView(
             val legend = legends.firstOrNull { it.main === tv } ?: continue
             if ((tv as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) continue
             val box = RectF()
-            for ((shift, share) in listOf(false to restShare, true to shiftShare)) {
+            val own = rowShares[tv]
+            for ((shift, share) in listOf(false to (own?.rest ?: restShare), true to (own?.shift ?: shiftShare))) {
                 val form = displayMain(legend.forms.first(), shift)
                 if (form.isBlank()) continue
                 paint.set(tv.paint)
@@ -2523,14 +2641,10 @@ class DynamicKeyboardView(
          * smaller than they were. No page comes under it now; the least is 0.57 (Pearl rose, mechanical, Russian).
          */
         const val LARGE_FLOOR_SMALLEST = 0.5f
-        /**
-         * How much larger, as a share of their size, a page's letters must be in a lower place to be put there rather
-         * than a higher one (#768): a few hundredths of their size are hardly seen, letters sitting low under their
-         * hints are.
-         */
-        private const val PLACE_SLACK = 0.08f
+        /** How much larger a page's letters must be in a lower place to be put there (#768), as its rows' ([LargeRows]). */
+        private const val PLACE_SLACK = LargeRows.PLACE_SLACK
         /** How much a wider letter may take off the page's size, as a share, and still count as fitting it ([squeezeLarge]). */
-        private const val SQUEEZE_SLACK = 0.0001f
+        private const val SQUEEZE_SLACK = LargeRows.SLACK
         /**
          * The px a large key's label keeps from its hint beyond [LEGEND_GAP_DP] (#768): both are measured at full size in
          * whole px and drawn at a fraction of it, which can bring a letter beside its hint a pixel nearer than measured.
