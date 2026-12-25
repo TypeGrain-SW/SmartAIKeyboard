@@ -1235,6 +1235,46 @@ class ReadLimitServiceTest {
     }
 
     @Test
+    fun `a write whose range the editor ignored goes nowhere where only the text before the cursor matches`() {
+        // A tap at the start whose report was late, then "q" typed there, in an editor with no offset: read
+        // by the old report, the field's text starts 17 too far on, the range lies past the editor's end, and
+        // the editor, ignoring that selection, gives no selected text. The text before its cursor ("q")
+        // matches all the same; the text after it does not (#842).
+        fresh()
+        field.setText("qone two three four")
+        field.setSelection(1)
+        val ic = field.onCreateInputConnection(EditorInfo())!!
+        val read = RewriteEdit.Field("q", "", "one two three four", 18, 18)
+        assertFalse(RewriteEdit.write(ic, read, RewriteEdit.Edit(18, 36, "NEW")))
+        assertEquals("qone two three four", field.text.toString())
+        // Where the place is right the same answer goes in.
+        val right = RewriteEdit.Field("q", "", "one two three four", 1, 1)
+        assertTrue(RewriteEdit.write(ic, right, RewriteEdit.Edit(1, 19, "NEW")))
+        assertEquals("qNEW", field.text.toString())
+    }
+
+    @Test
+    fun `a tool in an editor with no offset writes nothing into text put in at a late tap's place`() {
+        // The whole tools in the scene of the write above: a tap at the start, its report late, and a letter
+        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842).
+        val wrong = ArrayList<String>()
+        for (typed in listOf(true, false)) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = true, noOffset = true, scene = {
+                field.setSelection(0)
+                note()
+                if (typed) type("q")
+            }, atTap = {
+                if (!typed) {
+                    field.text.insert(0, "q")
+                    note()
+                }
+            })
+            if (text.lowercase() != "qone two three") wrong += "${if (typed) "typed" else "put in"}, $name: \"$text\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
     fun `Use of a typed text's translation writes nothing where neither a read nor a fresh report tells the cursor`() {
         for (reportIn in listOf(true, false)) {
             fresh()

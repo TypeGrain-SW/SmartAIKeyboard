@@ -2155,6 +2155,9 @@ class LlmKeyboardService : InputMethodService() {
         val notOurs = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
             ownCursorConfirmed()
         }
+        // More reports of the keyboard's own to come (a write's selected range, then its cursor, #834), counted
+        // before the report is handled: an edit made while handling it (a tap ending the word) is not one of them.
+        val moreDue = expected.openStates > 0
         // One of the keyboard's selections, where the read just found the cursor though its edits left it
         // further on: a tap landed there (#791). Found elsewhere still, the report of the move is to come.
         val movedByRead = expected.lastReport == ExpectedField.Report.NEWEST && newSelStart == newSelEnd && readCursor == newSelEnd
@@ -2182,10 +2185,10 @@ class LlmKeyboardService : InputMethodService() {
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
-        // More reports of the keyboard's own to come (a write's selected range, then its cursor, #834): the
-        // next report is most likely theirs, not the user's, and the selection reported is not where it stays.
-        // A tap meanwhile still shows: it matches none of them (moved by others).
-        if (expected.openStates > 0) {
+        // More reports of the keyboard's own to come ([moreDue]): the next report is most likely theirs, not the
+        // user's, and the selection reported is not where it stays. A tap meanwhile still shows: it matches
+        // none of them (moved by others).
+        if (moreDue) {
             selectionFresh = false
             return
         }

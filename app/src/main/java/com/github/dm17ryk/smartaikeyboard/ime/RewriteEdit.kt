@@ -272,7 +272,13 @@ object RewriteEdit {
             // No text before the range to compare, away from the field's start: nothing tells the place. An
             // editor that ignored the selection (outside its text) leaves the cursor where it was, with any text before it.
             if (from == 0 && field.offset != 0) return false
-            return showsBefore(ic, text, from, field.offset)
+            // The text after the range too: an editor that ignored a selection past its end leaves the cursor
+            // where the text before may match all the same (a tap at the start, its report late).
+            return when (showsBefore(ic, text, from, field.offset)) {
+                null -> null
+                false -> false
+                true -> showsAfter(ic, text, to)
+            }
         }
         val range = text.substring(from, to)
         if (raw.toString() != range) return false
@@ -301,6 +307,18 @@ object RewriteEdit {
         val before = ic.getTextBeforeCursor(VERIFY_CHARS, 0)?.toString() ?: return null
         val wanted = text.substring(maxOf(0, from - VERIFY_CHARS), from)
         return if (offset == 0 && from < VERIFY_CHARS) before == wanted else before.endsWith(wanted)
+    }
+
+    /**
+     * Whether the editor's text just after the cursor (the selection's end) is [text]'s after [to]: its first
+     * [VERIFY_CHARS] characters, or exactly all of it where [text] ends sooner: a read of the field cuts its
+     * text far later, so it ends there with the field (#842). Null when it gives none or the read limit cut
+     * the read.
+     */
+    private fun showsAfter(ic: InputConnection, text: String, to: Int): Boolean? {
+        val after = ic.getTextAfterCursor(VERIFY_CHARS, 0)?.toString() ?: return null
+        val wanted = text.substring(to, minOf(text.length, to + VERIFY_CHARS))
+        return if (wanted.length < VERIFY_CHARS) after == wanted else after.startsWith(wanted)
     }
 
     /** How many characters before a place are read back to see the cursor is there ([showsBefore]). */
