@@ -225,37 +225,6 @@ class PersonalCapitalsTest {
     }
 
     @Test
-    fun `uses made while a name was blocked stay counted over a restart, and Restore takes them off the model, also over the next one (#831)`() {
-        val first = data()
-        val ru = first.getNow("ru")
-        fill(ru.capitals)
-        first.deleteName("ru", "Зорбекс", 9L) {}
-        first.await()
-        // Six uses while the name is on the Removed list: the mark counts them, the model counts them too.
-        repeat(6) {
-            assertTrue(ru.words.noteBlockedUse("зорбекс"))
-            ru.model.learnWord("был", "зорбекс")
-        }
-        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { first.editWords("ru", { true }, it) }.getOrThrow())
-        first.await()
-        stores.forEach(PersonalStore::close) // a restart
-        val second = data(newStore())
-        val again = second.getNow("ru")
-        assertEquals("the mark kept the count", 6, again.words.blockedUses("зорбекс"))
-        assertEquals(6.0, again.model.wordCount("зорбекс"), 0.0)
-        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { second.restoreWord("ru", "зорбекс", it) }.getOrThrow())
-        assertEquals("the uses made while blocked weigh nothing", 0.0, again.model.wordCount("зорбекс"), 0.0)
-        assertFalse(again.words.isRemoved("зорбекс"))
-        assertNull("a name is no word", again.words.get("зорбекс"))
-        second.await()
-        stores.forEach(PersonalStore::close) // and another one
-        val third = data(newStore()).getNow("ru")
-        assertEquals(0.0, third.model.wordCount("зорбекс"), 0.0)
-        assertFalse(third.words.isRemoved("зорбекс"))
-        assertNull(third.words.get("зорбекс"))
-    }
-
-    @Test
     fun `the process dying right after Delete of a name changes nothing, the line is pending first and made at the next start (#811)`() {
         val first = newStore()
         first.save("ru", LearnedWords(), PersonalModel("ru"), capitals())

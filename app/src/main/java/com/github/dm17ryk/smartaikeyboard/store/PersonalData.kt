@@ -242,26 +242,9 @@ class PersonalData @VisibleForTesting internal constructor(
      * once, not by the timer. [done] hears what it came to, or the error.
      */
     fun editWords(lang: String, change: (LearnedWords) -> Boolean, done: (Result<Edited>) -> Unit) =
-        editLoaded(lang, { change(it.words) }, done)
-
-    /**
-     * The user restored [word] from the Removed list of [lang] (#831): as [editWords]. The mark of a deleted
-     * name brings back no word; the uses made while it was blocked, which its mark kept ([LearnedWords.blockedUses]),
-     * are taken off the model's count, so Restore starts the name from where it was left, whatever happened
-     * since (a restart too), and what was written meanwhile does not teach the word itself.
-     */
-    fun restoreWord(lang: String, word: String, done: (Result<Edited>) -> Unit) =
-        editLoaded(lang, { data ->
-            val blocked = data.words.blockedUses(word)
-            val restored = data.words.restore(word)
-            if (restored) data.model.unlearnWord(LearnedWords.normalize(word), blocked)
-            restored
-        }, done)
-
-    private fun editLoaded(lang: String, change: (PersonalStore.Loaded) -> Boolean, done: (Result<Edited>) -> Unit) =
         with(lang, { data ->
             when {
-                !change(data) -> Edited.UNCHANGED
+                !change(data.words) -> Edited.UNCHANGED
                 store.broken -> Edited.NOT_KEPT
                 store.save(lang, data.words, data.model) -> Edited.SAVED
                 else -> {

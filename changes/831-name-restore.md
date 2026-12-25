@@ -1,11 +1,10 @@
-title: Restore of a deleted name starts it from where it was left
+title: A word you deleted stays uncounted until you restore or add it
 issue: 831
 ---
-When you delete a name on the Learned words page, the keyboard stops counting its capital. If you write the name meanwhile and then restore it from the Removed list, those uses no longer count against it, also after the keyboard was restarted: it is offered again after the same two uses as any new name, and the uses made meanwhile no longer make it a learned word on the spot. The mark of a deleted name that an older version of the app turned into a word of unknown source brings back no word when you restore it.
-
+When you delete a word or a name on the Learned words page, the keyboard now counts nothing of it while it stays on the Removed list: not its uses, not the pairs it makes with the words beside it, not its capitals. If you write it meanwhile and then restore it from the Removed list, or add it by hand, it starts from nothing, as a new word does: a name is offered after its second use with a capital, and it does not become a learned word on the spot. This holds the same after the keyboard was restarted, for a deleted name and for a deleted learned word alike.
 Test:
 - Delete a name on the Learned words page, write it with a capital six times, restart the phone or the app, then restore it from the Removed list and write it twice with a capital: it is offered after the second use.
-- Restore it and check that it is not in the list of learned words.
-
+- Do the same with a learned word, and with Add instead of Restore.
 Watch for:
-- A restored name that needs many more uses than two to be offered, or that shows up as a learned word without being typed.
+- A restored or added word that needs more than two uses to be offered, or that shows up as a learned word without being typed.
+- A word on the Removed list that still gains uses.

@@ -155,37 +155,7 @@ class LearnedWords {
     @Synchronized fun restore(word: String): Boolean {
         val w = normalize(word)
         val r = unsetRemoved(w) ?: return false
-        if (w !in words && !isNameMark(r)) setWord(w, r.entry)
-        return true
-    }
-
-    /**
-     * Whether [r] is the mark of a deleted name ([removeName]), no word. An older build that does not know
-     * [WordSource.NAME] reads its code as [WordSource.UNKNOWN] and writes it back so (#831); such a mark is
-     * known by its times, which are the moment of the deletion in all three: a word learned and deleted
-     * has its own, earlier, learning and use times.
-     */
-    private fun isNameMark(r: RemovedWord): Boolean =
-        r.entry.source == WordSource.NAME ||
-            (r.entry.source == WordSource.UNKNOWN && r.entry.added == r.removedAt && r.entry.lastUsed == r.removedAt)
-
-    /**
-     * How many uses of the deleted name [word] were made while it was on the Removed list (#831): the
-     * keyboard counts them in the mark ([noteBlockedUse]), so they are still known after a restart. 0 for
-     * a word that is no name mark.
-     */
-    @Synchronized fun blockedUses(word: String): Int =
-        removed[normalize(word)]?.takeIf(::isNameMark)?.let { (it.entry.count - 1).coerceAtLeast(0) } ?: 0
-
-    /**
-     * The user wrote [word] while its name mark is on the Removed list (#831): not counted as a name, but
-     * kept in the mark, to be taken from the model's count again at Restore ([blockedUses]). False when
-     * [word] has no such mark.
-     */
-    @Synchronized fun noteBlockedUse(word: String): Boolean {
-        val w = normalize(word)
-        val r = removed[w]?.takeIf(::isNameMark) ?: return false
-        setRemoved(w, r.copy(entry = r.entry.copy(count = r.entry.count + 1)))
+        if (w !in words && r.entry.source != WordSource.NAME) setWord(w, r.entry)
         return true
     }
 

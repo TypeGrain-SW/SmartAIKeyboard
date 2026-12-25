@@ -111,37 +111,6 @@ class LearnedWordsTest {
     }
 
     @Test
-    fun `the mark of a deleted name an older build wrote back as unknown still brings back no word (#831)`() {
-        val s = LearnedWords()
-        s.removeName("zorbex", now = 7_000L)
-        // An older build keeps the row and reads the code "name" as "unknown".
-        val older = LearnedWords.parse(s.toText().replace("\tname\t", "\tunknown\t"))
-        assertEquals(WordSource.UNKNOWN, older.removedEntries().single().entry.source)
-        assertTrue(older.restore("zorbex"))
-        assertNull("it was never a word", older.get("zorbex"))
-        // A word that was learned and then deleted comes back as a word.
-        val word = LearnedWords()
-        word.add("qwimp", WordSource.UNKNOWN, now = 1_000L)
-        word.remove("qwimp", RemovedReason.DELETED, 7_000L)
-        assertTrue(word.restore("qwimp"))
-        assertTrue("qwimp" in word)
-    }
-
-    @Test
-    fun `the uses made while a name was blocked are kept in its mark, and in no other removed word (#831)`() {
-        val s = store("qwimp" to WordSource.TYPED)
-        s.removeName("zorbex", now = 7_000L)
-        assertEquals(0, s.blockedUses("zorbex"))
-        repeat(4) { assertTrue(s.noteBlockedUse("zorbex")) }
-        assertEquals(4, s.blockedUses("zorbex"))
-        assertEquals("kept as written and read again", 4, LearnedWords.parse(s.toText()).blockedUses("zorbex"))
-        s.remove("qwimp", RemovedReason.DELETED, 8_000L)
-        assertFalse("a deleted word is no name mark", s.noteBlockedUse("qwimp"))
-        assertEquals(0, s.blockedUses("qwimp"))
-        assertFalse("nor is a word never removed", s.noteBlockedUse("other"))
-    }
-
-    @Test
     fun `the search of the words, the removed words and the names is one rule, any case and yo as ye`() {
         assertTrue(LearnedWords.matches("ёлка", "елка"))
         assertTrue(LearnedWords.matches("елка", "ЁЛК"))
