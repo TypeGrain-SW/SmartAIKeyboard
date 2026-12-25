@@ -148,6 +148,20 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `a tap into another word while one is typed keeps the tapped word's candidates after the editor's second report`() {
+        start()
+        appSets("the bronw fox ")
+        type("one tw")
+        tapAt(6) // "br|onw": the tap ends the word being typed, an edit of the keyboard's own
+        assertTrue("the tapped word's candidates: ${shown()}", "brown" in shown())
+        // The editor's second report: the same cursor, the composing text the tap ended gone (#842).
+        service.onUpdateSelection(6, 6, 6, 6, -1, -1)
+        settle()
+        assertTrue("still the tapped word's candidates: ${shown()}", "brown" in shown())
+        assertTrue("the strip is in view", stripInView())
+    }
+
+    @Test
     fun `a pick for a typed word takes that word's place in the journal`() {
         start()
         type("the quick bronw")

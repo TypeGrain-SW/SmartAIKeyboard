@@ -129,40 +129,71 @@ object RewriteEdit {
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
      * [window] characters on each side; null when the editor does not give the text before it, or when
      * the read limit cut a read (a slow editor, #782). One read where the editor gives the text around
-     * the selection at once (Android 12 and up, #808), else three.
+     * the selection at once (Android 12 and up, #808), else three. The Field's selection is where its text
+     * sits: from the one read with an offset it is the editor's own, newer than a late report ([around], #834);
+     * with [reportFresh] (no edit sent since the report) an answer that disagrees is checked first. From the
+     * three reads it is the report's, unless that cannot be right and the text before the cursor reaches the
+     * field's start (#842).
      */
-    fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
+    fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW, reportFresh: Boolean = false): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
-        if (start < 0) return null
-        around(ic, window, start, abs(selEnd - selStart))?.let { return it }
+        around(ic, window, start, abs(selEnd - selStart), reportFresh && start >= 0)?.let { return it }
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
+        val from = when {
+            start >= before.length -> start
+            // A report that puts the selection nearer the field's start than the text before it allows (an
+            // old one, or none: -1) is wrong; with less text than asked for, that text reaches the field's
+            // start and its length is where the selection starts (#842). An editor that gives less than
+            // asked elsewhere too (one that caps its answer) keeps a report that can be right.
+            before.length < window -> before.length
+            else -> return null
+        }
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
-        return Field(before, selected, after, start, start + selected.length)
+        return Field(before, selected, after, from, from + selected.length)
     }
 
     /**
      * [read] in one read of the text around the selection (getSurroundingText). Null, for the three reads
-     * instead, before Android 12, when the editor gives none, and when its answer does not agree with the
-     * selection [start] and [length] the editor reported: a selection outside its text or of another length,
-     * an offset in the field other than the one the selection gives, or less text before the selection than
-     * asked for where that is not the start of the field (an editor that cuts its answer short). Styles are
-     * dropped; text beyond [window] on either side is left out, as the three reads leave it.
+     * instead, before Android 12, when the editor gives none, when its selection lies outside its text, and
+     * when it gives less text before the selection than asked for where that is not the start of the field
+     * (an editor that cuts its answer short). Styles are dropped; text beyond [window] on either side is
+     * left out, as the three reads leave it.
+     *
+     * An answer with its offset in the field says where the editor has the selection now, so it is taken
+     * over the selection [start] and [length] the editor last reported (#834): a tool tapped while reports
+     * of typing, a tap elsewhere or a deletion are still on their way rewrites the text where it is, not
+     * where the old report puts it. An answer without its offset (-1, as the editor may give) must agree
+     * with the reported selection, as before: of its length, and at its place where the start of the field
+     * shows.
+     *
+     * With [reportFresh] (the selection reported with no edit sent since, #842) an answer that puts the
+     * selection elsewhere is either newer than the report (a tap elsewhere whose report is still on its
+     * way) or the editor's mistake (a selection always at the start). The editor's own text before the
+     * cursor and selected text tell which ([showsSelection], two reads, only then): the answer is taken when
+     * they agree with it, else the three reads go by the report.
      */
-    private fun around(ic: InputConnection, window: Int, start: Int, length: Int): Field? {
+    private fun around(ic: InputConnection, window: Int, start: Int, length: Int, reportFresh: Boolean): Field? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         val read = ic.getSurroundingText(window, window, 0) ?: return null
         val text = read.text?.toString() ?: return null
         val from = minOf(read.selectionStart, read.selectionEnd)
         val to = maxOf(read.selectionStart, read.selectionEnd)
-        if (from < 0 || to > text.length || to - from != length) return null
-        // The offset is -1 where the editor does not know it.
-        if (read.offset >= 0 && read.offset + from != start) return null
-        if (from < window && from != start) return null
+        if (from < 0 || to > text.length) return null
         val before = text.substring(maxOf(0, from - window), from)
         val after = text.substring(to, minOf(text.length, to + window))
-        return Field(before, text.substring(from, to), after, start, start + length)
+        val selected = text.substring(from, to)
+        if (read.offset >= 0) {
+            // Cut short: less text before the selection than asked for, yet not from the start of the field.
+            if (from < window && read.offset != 0) return null
+            val elsewhere = read.offset + from != start || to - from != length
+            if (reportFresh && elsewhere && showsSelection(ic, text, from, to, read.offset) != true) return null
+            return Field(before, selected, after, read.offset + from, read.offset + to)
+        }
+        if (start < 0 || to - from != length) return null
+        if (from < window && from != start) return null
+        return Field(before, selected, after, start, start + length)
     }
 
     /**
@@ -173,11 +204,123 @@ object RewriteEdit {
     fun orUncut(ic: InputConnection, text: CharSequence?): String? =
         text?.toString() ?: "".takeUnless { (ic as? EditTrackingConnection)?.readsCut == true }
 
-    /** Puts [edit] into the field as one batch, so the editor's own undo takes it back in one step. */
-    fun write(ic: InputConnection, edit: Edit) {
-        ic.beginBatchEdit()
+    /**
+     * Puts [edit] into the field, only where the editor shows the text it is for (#842): [edit]'s range is
+     * selected, then read back in one read ([shows]): a range must show [field]'s text there selected, one
+     * place [field]'s text just before it (a range too, with a second read, where its text is in [field]
+     * more than once, or where the editor gives no selected text). Only then the replacement goes in, as one
+     * batch, so the editor's own undo takes it back in one step; [cursor], when given, is where the cursor
+     * goes after it. The positions of [field] are what a read said: an editor whose offset is not where
+     * its text is in the field, or a selection report still on its way, would have the edit land on other
+     * text without this check.
+     *
+     * The selection and the read come before the batch: an editor such as Compose's applies what is sent
+     * in a batch only when the batch ends, and the read would find the old selection.
+     *
+     * Where the read is cut (a slow app, #782) or gives nothing, the place is taken as right only when
+     * [reported], the selection the editor last reported with no edit sent since, is [field]'s selection.
+     * Not written: the selection goes back to where it was ([restore]) and false comes back.
+     */
+    fun write(ic: InputConnection, field: Field, edit: Edit, reported: IntRange? = null, cursor: IntRange? = null): Boolean {
         ic.setSelection(edit.start, edit.end)
+        val shown = shows(ic, field, edit.start, edit.end)
+        if (shown == false || (shown == null && !isAt(reported, field))) {
+            restore(ic, field, reported)
+            return false
+        }
+        ic.beginBatchEdit()
         ic.commitText(edit.replacement, 1)
+        cursor?.let { ic.setSelection(it.first, it.last) }
         ic.endBatchEdit()
+        return true
     }
+
+    private fun isAt(reported: IntRange?, field: Field) =
+        reported != null && reported.first == field.selStart && reported.last == field.selEnd
+
+    /**
+     * Puts the selection back where it was before [write] moved it: at [field]'s selection, where the
+     * editor's answer put it. When [reported] (fresh) says otherwise, one read tells which was right: the
+     * text before the cursor there is [field]'s, or the editor's answer had its offset wrong and the
+     * report is where the selection was.
+     */
+    private fun restore(ic: InputConnection, field: Field, reported: IntRange?) {
+        ic.setSelection(field.selStart, field.selEnd)
+        if (reported == null || isAt(reported, field)) return
+        if (showsBefore(ic, field.text, field.before.length, field.offset) == false) ic.setSelection(reported.first, reported.last)
+    }
+
+    /**
+     * Whether the editor now shows [field]'s text at [start]..[end], as a rule in one read: a range of text selected,
+     * its text ([showsSelected]); one place, the text before it ([showsBefore]). Null when the read was cut
+     * by the read limit, or the editor gives no text before the cursor. Not getSurroundingText: an editor
+     * whose answer to that is wrong would be read back the same wrong way.
+     *
+     * A range's own text does not tell where it is when [field]'s text has it more than once: the text
+     * before it is read too, then only. An editor that gives no selected text at all (null, not a cut read)
+     * is read for the text before the range instead.
+     */
+    private fun shows(ic: InputConnection, field: Field, start: Int, end: Int): Boolean? {
+        val text = field.text
+        val from = start - field.offset
+        val to = end - field.offset
+        if (from < 0 || to > text.length || from > to) return false
+        if (from == to) return showsBefore(ic, text, from, field.offset)
+        val raw = ic.getSelectedText(0)
+        if (raw == null) {
+            if (orUncut(ic, null) == null) return null
+            // No text before the range to compare, away from the field's start: nothing tells the place. An
+            // editor that ignored the selection (outside its text) leaves the cursor where it was, with any text before it.
+            if (from == 0 && field.offset != 0) return false
+            // The text after the range too: an editor that ignored a selection past its end leaves the cursor
+            // where the text before may match all the same (a tap at the start, its report late).
+            return when (showsBefore(ic, text, from, field.offset)) {
+                null -> null
+                false -> false
+                true -> showsAfter(ic, text, to)
+            }
+        }
+        val range = text.substring(from, to)
+        if (raw.toString() != range) return false
+        return if (text.indexOf(range) != text.lastIndexOf(range)) showsBefore(ic, text, from, field.offset) else true
+    }
+
+    /** Whether the editor's selection is [text]'s [from]..[to] where [text] starts at [offset]: its selected text, then the text before it (two reads). */
+    private fun showsSelection(ic: InputConnection, text: String, from: Int, to: Int, offset: Int): Boolean? {
+        val selected = showsSelected(ic, text, from, to) ?: return null
+        return if (!selected) false else showsBefore(ic, text, from, offset)
+    }
+
+    /** Whether the editor's selected text is [text]'s [from]..[to]; null when the read limit cut the read. */
+    private fun showsSelected(ic: InputConnection, text: String, from: Int, to: Int): Boolean? {
+        // Null from the editor: nothing selected.
+        val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
+        return selected == text.substring(from, to)
+    }
+
+    /**
+     * Whether the editor's text just before the cursor is [text]'s before [from], where [text] starts at
+     * [offset] in the field: its last [VERIFY_CHARS] characters, or all of it at the start of the field.
+     * Null when it gives none or the read limit cut the read.
+     */
+    private fun showsBefore(ic: InputConnection, text: String, from: Int, offset: Int): Boolean? {
+        val before = ic.getTextBeforeCursor(VERIFY_CHARS, 0)?.toString() ?: return null
+        val wanted = text.substring(maxOf(0, from - VERIFY_CHARS), from)
+        return if (offset == 0 && from < VERIFY_CHARS) before == wanted else before.endsWith(wanted)
+    }
+
+    /**
+     * Whether the editor's text just after the cursor (the selection's end) is [text]'s after [to]: its first
+     * [VERIFY_CHARS] characters, or exactly all of it where [text] ends sooner: a read of the field cuts its
+     * text far later, so it ends there with the field (#842). Null when it gives none or the read limit cut
+     * the read.
+     */
+    private fun showsAfter(ic: InputConnection, text: String, to: Int): Boolean? {
+        val after = ic.getTextAfterCursor(VERIFY_CHARS, 0)?.toString() ?: return null
+        val wanted = text.substring(to, minOf(text.length, to + VERIFY_CHARS))
+        return if (wanted.length < VERIFY_CHARS) after == wanted else after.startsWith(wanted)
+    }
+
+    /** How many characters before a place are read back to see the cursor is there ([showsBefore]). */
+    private const val VERIFY_CHARS = 16
 }

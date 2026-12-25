@@ -1120,7 +1120,7 @@ class LateReportServiceTest {
         val ic = host.inputConnection!!
         val read = RewriteEdit.read(ic, host.selStart, host.selEnd) ?: error("no field read")
         val scope = (RewriteEdit.pick(read) as RewriteEdit.Pick.Ok).scope
-        RewriteEdit.write(ic, RewriteEdit.Edit(scope.start, scope.end, scope.text.uppercase()))
+        check(RewriteEdit.write(ic, read, RewriteEdit.Edit(scope.start, scope.end, scope.text.uppercase()))) { "not written" }
         idle()
         note()
         reportAll()

@@ -33,6 +33,8 @@ class QuickFixController(
         /** The selection as the editor last reported it (absolute; -1 when unknown). */
         val selStart: Int
         val selEnd: Int
+        /** The selection as the editor last reported it, with no edit sent since; null when not so ([RewriteEdit.write]). */
+        val reportedSelection: IntRange? get() = null
         /** Whether the field takes line breaks ([RewriteEdit.isMultiLine]); a fix goes on one line otherwise. */
         val multiLine: Boolean
         /** Ends the word being typed, so the field holds plain text. */
@@ -186,9 +188,10 @@ class QuickFixController(
                 val ic = host.inputConnection
                 if (field == null || ic == null || !RewriteEdit.stillHolds(field, req.scope)) {
                     Outcome.CHANGED_MEANWHILE
+                } else if (!write(ic, field, result.edit)) {
+                    // The editor does not show that text there (#842): nothing is written.
+                    Outcome.CHANGED_MEANWHILE
                 } else {
-                    host.finishWord()
-                    RewriteEdit.write(ic, result.edit)
                     applied = Applied(result.edit, result.original)
                     run.check(host.remembers)
                     lastFix = Fixed(run, result.edit.replacement)
@@ -225,9 +228,9 @@ class QuickFixController(
         val ic = host.inputConnection
         val outcome = if (field == null || ic == null || !RewriteEdit.canUndo(field, last.edit)) {
             Outcome.CANNOT_UNDO
+        } else if (!write(ic, field, RewriteEdit.undo(last.edit, last.original))) {
+            Outcome.CANNOT_UNDO
         } else {
-            host.finishWord()
-            RewriteEdit.write(ic, RewriteEdit.undo(last.edit, last.original))
             Outcome.UNDONE
         }
         DebugLog.event("quick_fix_undo", "outcome" to outcome.logName)
@@ -264,6 +267,17 @@ class QuickFixController(
         host.showNotice(null, null)
     }
 
+    /**
+     * Ends the word being typed and writes [edit] where [field] has its text, if the editor shows that
+     * text there ([RewriteEdit.write], #842); false when not written. The reported selection is taken
+     * before the word ends: that edit leaves it unreported, though the cursor stays.
+     */
+    private fun write(ic: InputConnection, field: RewriteEdit.Field, edit: Edit): Boolean {
+        val reported = host.reportedSelection
+        host.finishWord()
+        return RewriteEdit.write(ic, field, edit, reported)
+    }
+
     private fun readField(window: Int = RewriteEdit.WINDOW): RewriteEdit.Field? =
-        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window)
+        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window, host.reportedSelection != null)
 }
