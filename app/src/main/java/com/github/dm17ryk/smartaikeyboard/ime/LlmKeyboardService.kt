@@ -109,7 +109,7 @@ class LlmKeyboardService : InputMethodService() {
     private val fieldText: String? get() = fieldWindow?.text
     /** The field [fieldText] was read in (#427); null when none is open. */
     private var fieldKey: FieldKey? = null
-    private val snapshotRunnable = Runnable { takeFieldSnapshot() }
+    private val snapshotRunnable = Runnable { readLimit.during(SNAPSHOT_KIND) { takeFieldSnapshot() } }
     private var strip: SuggestionStripView? = null
 
     // --- toolbar and emoji panel ---
@@ -201,7 +201,7 @@ class LlmKeyboardService : InputMethodService() {
      * or a selection report is handled, its reads of the text around the cursor share one read (#345).
      */
     private val connection: InputConnection?
-        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText) }
+        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit) }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
     private fun pasteText(): String? = pastedText(primaryClip())
@@ -366,9 +366,9 @@ class LlmKeyboardService : InputMethodService() {
         val firstEdit = cursorText.unedited && !handlingReport
         val agrees = if (firstEdit) expected.state?.let(::keyAgrees) else null
         val read = when {
-            agrees == false -> { takeFieldSnapshot(); true }
+            agrees == false -> takeFieldSnapshot()
             readOwed && agrees == true -> { noteExpected(); true }
-            readOwed -> { takeFieldSnapshot(); true }
+            readOwed -> takeFieldSnapshot()
             else -> false
         }
         if (firstEdit && !rawDelete && expected.state == null) historyUnsure = true
@@ -448,6 +448,19 @@ class LlmKeyboardService : InputMethodService() {
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
+    /**
+     * How long a key, a pick or a report waits for the editor (#782), in every mode: past it, reads give
+     * null and the readers that would write by them go the safe way ([ReadLimit.refusing]).
+     */
+    private val readLimit = ReadLimit().also { limit ->
+        cursorText.readsRefused = { limit.refusing }
+        limit.onCut = { cut ->
+            DebugLog.event("read_cut", "kind" to cut.kind, "ms" to cut.ms, "reads" to cut.reads, "refused" to cut.refused, "pause" to cut.pauseMs)
+            // What was not read may have moved the word: checked against the field before a key types on it,
+            // or after a pause, and dropped when that cannot be told ([settleWord]).
+            if (session.currentWord.isNotEmpty()) wordUnsure()
+        }
+    }
     /** The next slow key carries the phone's state: the first of a field or a show (#292). */
     private var deviceStateDue = true
     /** The word the visible suggestions were computed for; null while they are outdated. */
@@ -502,6 +515,7 @@ class LlmKeyboardService : InputMethodService() {
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         session.onWordChanged = { showSuggestions(it) }
+        session.readsCut = { readLimit.refusing } // the editor stopped answering in time (#782)
         DebugLog.init(this)
         // An entrance that had to be ended: its first frame never came, or it never finished (#286), and
         // what may have held it up: the animator, the keys' window, the animation scale (#331).
@@ -1118,6 +1132,8 @@ class LlmKeyboardService : InputMethodService() {
         if (modes == 0 && allowsCorrection(info)) modes = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (modes == 0) { dyn.setAutoShift(false); return }
         val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
+        // The editor did not answer in time (#782): its 0 says nothing, so Shift stays as it is.
+        if (readLimit.refusing) return
         dyn.setAutoShift(caps != 0)
     }
 
@@ -1317,6 +1333,8 @@ class LlmKeyboardService : InputMethodService() {
         super.onStartInput(attribute, restarting)
         cancelLens()
         cursorText.fieldStarted()
+        // Another field: a pause after a slow editor (#782) does not carry over; the same field restarted keeps it.
+        if (!restarting) readLimit.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
         cursorWord = null
@@ -1500,22 +1518,29 @@ class LlmKeyboardService : InputMethodService() {
     /**
      * Reads the field's text, so the learner can compare it with what the keyboard typed. When a
      * field with text turns empty, the message was most likely sent: its last text is final.
-     * Never in password and private fields.
+     * Never in password and private fields. False when a read due was not made: the editor stopped
+     * answering in time (#782).
      */
-    private fun takeFieldSnapshot() {
+    private fun takeFieldSnapshot(): Boolean {
         mainHandler.removeCallbacks(snapshotRunnable)
         snapshotPending = false
         val learns = session.learningEnabled && !fieldHadIncognito
-        if (!learns && !historyAllowed) return
-        val ic = connection ?: return
+        if (!learns && !historyAllowed) return true
+        val ic = connection ?: return true
+        // The editor stopped answering in time (#782): nothing is read now, and the read stays due
+        // ([readOwed]) for the next key or report, which read the field anyway; never on a timer of its
+        // own, which would hold the main thread again and again while the app is busy.
+        if (readLimit.refusing) return false
         // One read serves both: the undo history (#367) wants the whole field, the learner its window of it.
         val before = ic.getTextBeforeCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS, 0)
         val after = if (before == null) null else ic.getTextAfterCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS / 4, 0)
         val state = if (historyAllowed) fieldState(ic, before, after) else null
+        // Cut while reading: what was read may be only part of the field, which is no field at all.
+        if (readLimit.refusing) return false
         if (historyAllowed) noteHistory(state)
         // Between keys, once for a field: whether a key can read the selection with the text around it in one (#345).
         if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
-        if (!learns || before == null) return
+        if (!learns || before == null) return true
         // The field read whole, a selection in it included; else the text on each side of the selection,
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
         val window = state?.let(::learnerWindow) ?: FieldWindow.of(before, after, FIELD_TEXT_CHARS)
@@ -1527,6 +1552,7 @@ class LlmKeyboardService : InputMethodService() {
             learner.finish(fieldText?.takeIf { it.isNotBlank() })
         }
         fieldWindow = window
+        return true
     }
 
     override fun onFinishInput() {
@@ -1539,6 +1565,8 @@ class LlmKeyboardService : InputMethodService() {
         fieldKey = null
         // The field is gone, and its history with it (#367).
         historyAllowed = false
+        mainHandler.removeCallbacks(snapshotRunnable) // a read put off (#782) is of this field
+        snapshotPending = false
         history.clear()
         updateUndoButtons()
         super.onFinishInput()
@@ -1658,7 +1686,8 @@ class LlmKeyboardService : InputMethodService() {
      * does (and the typed word may be learned the same way); otherwise the last step of the history.
      */
     private fun undoTap() {
-        val what = historyTap { ic -> takeBackCorrection(ic) ?: stepTo(ic, history.undo()) } ?: return
+        // The field as read before the move: undo() moves the history's present on at once.
+        val what = historyTap { ic -> takeBackCorrection(ic) ?: stepTo(ic, history.present, history.undo()) } ?: return
         // Counts only, never text.
         DebugLog.event("undo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
@@ -1744,7 +1773,7 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
-    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.redo()) }
+    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.present, history.redo()) }
 
     /** The toolbar's Redo: puts back what Undo took back. */
     private fun redoTap() {
@@ -1762,11 +1791,16 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection ?: return null
         applyingHistory = true
         val what = try {
-            takeFieldSnapshot()
-            if (composingNotOurs) "composing" else tap(ic)
+            when {
+                // The field could not be read (#782): Undo would select text it cannot check. Nothing is done.
+                !takeFieldSnapshot() -> UNREAD
+                composingNotOurs -> "composing"
+                else -> tap(ic)
+            }
         } finally {
             applyingHistory = false
         }
+        if (what == UNREAD) return what
         if (what in HISTORY_CHANGED) quickFix?.historyMoved()
         // The field was read back after the edits: [history] has it, and what the keyboard expects starts there.
         editedSinceRead = false
@@ -1813,9 +1847,14 @@ class LlmKeyboardService : InputMethodService() {
         if (state != made || state.selStart != end || start < 0 || !state.text.startsWith(committed, start)) return null
         ic.setSelection(start, end)
         if (!selected(ic, state.text, start, end)) {
-            // The editor did not select it: nothing is written, and the correction is no longer offered.
+            // The editor did not select it, or could not be read (#782): nothing is written, the cursor
+            // goes back where it was (else the next key types over the text), and the correction is no
+            // longer offered. The history starts afresh only from an editor that answered: one the read
+            // limit cut still holds the field as read, and loses only this tap.
+            ic.setSelection(end, end)
+            val cut = readLimit.refusing
             session.textReplaced()
-            history.clear()
+            if (!cut) history.clear()
             return "refused"
         }
         var taken = false
@@ -1842,17 +1881,28 @@ class LlmKeyboardService : InputMethodService() {
         return "correction"
     }
 
-    /** Sends [move], an undo or redo of the history, as one replacement; "none" when there is nothing to move to. */
-    private fun stepTo(ic: InputConnection, move: EditHistory.Move?): String {
+    /**
+     * Sends [move], an undo or redo of the history, as one replacement; "none" when there is nothing to
+     * move to. [before] is the history's present before the move was taken: the field as read just
+     * before ([historyTap]).
+     */
+    private fun stepTo(ic: InputConnection, before: FieldState?, move: EditHistory.Move?): String {
         if (move == null) return "none"
         // The word being typed stays as typed; text an undo restored is not learned, it goes away again.
         session.textReplaced()
+        // Where the selection is now, to put it back if Undo gives up. Not the last reported one: with
+        // reports late, that one is in older text, and the next key would go there (#782).
+        val was = before?.takeIf { it.text == move.from }
         val finished = ic.finishComposingText()
         ic.setSelection(move.change.start, move.change.end)
         // Only once the editor shows the text to replace selected: else nothing is sent, and the
-        // history, which no longer matches what can be done, starts afresh.
+        // history, which no longer matches what can be done, starts afresh. The selection goes back
+        // where it was, also when the check could not be read (#782): the next key would type over it.
         if (!finished || !selected(ic, move.from, move.change.start, move.change.end)) {
-            history.clear()
+            if (was != null) ic.setSelection(was.selStart, was.selEnd) else ic.setSelection(selStart, selEnd)
+            // A check the read limit cut says nothing against the history: it stays, and only this tap
+            // is not made.
+            if (finished && was != null && readLimit.refusing) history.notSent(move, was) else history.clear()
             return "refused"
         }
         ic.beginBatchEdit()
@@ -1884,6 +1934,13 @@ class LlmKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // The app answers: a pause after one slow read ends (#782). The report's reads have a limit of their own.
+        readLimit.reportArrived()
+        readLimit.during(REPORT_KIND) { selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd) }
+    }
+
+    /** [onUpdateSelection]'s work, its reads limited as a key's are (#782). */
+    private fun selectionReported(newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         val reported = if (candidatesStart >= 0 && candidatesEnd >= 0 && candidatesStart != candidatesEnd) {
             minOf(candidatesStart, candidatesEnd) to maxOf(candidatesStart, candidatesEnd)
         } else {
@@ -2086,7 +2143,7 @@ class LlmKeyboardService : InputMethodService() {
             if (start < 0 || start != around.selectionEnd || start > text.length) return null
             return text.subSequence(0, start) to text.subSequence(start, text.length)
         }
-        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
+        if (selectionMaybe(ic)) return null
         return aroundCursor(ic)
     }
 
@@ -2400,8 +2457,12 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
     }
 
-    /** One key; its reads of the text around the cursor share one read (#345). */
-    private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) = cursorText.during { handleKey(ev) }
+    /**
+     * One key; its reads of the text around the cursor share one read (#345), and it waits for the editor
+     * no longer than [readLimit] lets it (#782).
+     */
+    private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) =
+        readLimit.during(readKind(ev)) { cursorText.during { handleKey(ev) } }
 
     private fun handleKey(ev: DynamicKeyboardView.KeyEvent) {
         if (translateTyping && typeIntoTranslate(ev)) return
@@ -2423,6 +2484,7 @@ class LlmKeyboardService : InputMethodService() {
             emojiJustInserted = false
             justSwapped = false
         }
+        if (readLimit.plain && typePlain(ic, ev)) return
         when (ev.special) {
             SpecialKey.SHIFT -> Unit
             SpecialKey.LANG,
@@ -2475,6 +2537,30 @@ class LlmKeyboardService : InputMethodService() {
         if ((edits || cursorWordShown) && session.currentWord.isEmpty()) showSuggestions("")
         if (ev.special != SpecialKey.SHIFT) keyTiming.measure(KeyTiming.Phase.DRAW) { updateAutoCaps() }
         if (edits) checkAfterKey(ev)
+    }
+
+    /**
+     * A key while the editor is not read, after it stopped answering in time (#782, [ReadLimit.plain]):
+     * typed exactly as pressed, as in a field with no correction. The word being typed is left as it is
+     * and teaches nothing: whether it is still where the keyboard put it cannot be checked. Letters,
+     * marks, Space, Delete and Enter; false for the other keys, which go their usual way (their reads give
+     * null, and they change nothing by what they did not read).
+     */
+    private fun typePlain(ic: InputConnection, ev: DynamicKeyboardView.KeyEvent): Boolean {
+        val text = ev.text
+        val typesText = ev.special == null && text != null
+        if (!typesText && ev.special !in PLAIN_KEYS) return false
+        lastSpaceAt = 0L
+        session.reset(dropped = true)
+        wordSure()
+        when (ev.special) {
+            SpecialKey.SPACE -> { ic.commitText(" ", 1); stepEnds() }
+            SpecialKey.DELETE -> { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+            SpecialKey.ENTER -> { sendEnter(ic); stepEnds() }
+            else -> ic.commitText(text, 1)
+        }
+        showSuggestions("")
+        return true
     }
 
     // ------------------------------------------------------------------ the text check (#126)
@@ -2555,13 +2641,25 @@ class LlmKeyboardService : InputMethodService() {
     private fun dropLostWord(ic: InputConnection) {
         val word = session.currentWord
         if (word.isEmpty() || !session.correctionEnabled) return
-        val before = ic.getTextBeforeCursor(word.length, 0) ?: return
+        val before = ic.getTextBeforeCursor(word.length, 0) ?: return dropUnchecked()
         if (before.endsWith(word)) {
             cursorText.composingFound(word.length)
             return
         }
         DebugLog.event("word_lost", "len" to word.length)
         session.reset()
+    }
+
+    /**
+     * A check of the word being typed got no answer because the editor stopped answering in time (#782):
+     * the app may have taken the word or the cursor moved, so the key does not type on it. The word is
+     * left as it is and teaches nothing, and the key starts afresh where the cursor is. An editor that
+     * simply gives nothing keeps the word, as before.
+     */
+    private fun dropUnchecked() {
+        if (!readLimit.refusing || session.currentWord.isEmpty()) return
+        session.reset(dropped = true)
+        wordSure()
     }
 
     /**
@@ -2579,9 +2677,11 @@ class LlmKeyboardService : InputMethodService() {
         // As for a report: what the check sends (finishing a word the user moved away from) is not a key's.
         handlingReport = true
         try {
-            cursorText.during {
-                settleWord(ic, mark = false)
-                settleSelection(ic)
+            readLimit.during(SETTLE_KIND) {
+                cursorText.during {
+                    settleWord(ic, mark = false)
+                    settleSelection(ic)
+                }
             }
         } finally {
             handlingReport = false
@@ -2694,11 +2794,15 @@ class LlmKeyboardService : InputMethodService() {
         val word = session.currentWord
         if (!keyComing || expected.openStates == 0 || word.isEmpty()) return
         val cursor = expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
-        val reported = reportedCursor(ic) ?: return
+        val reported = reportedCursor(ic) ?: return dropUnchecked()
         if (reported != cursor) return cursorMovedUnreported(ic, keyComing = true, sure = true)
         if (ic.getTextBeforeCursor(word.length, 0)?.toString() == word && ic.setComposingRegion(cursor - word.length, cursor)) {
             cursorText.composingBefore(word.length)
+            return
         }
+        // The text before the cursor went unread (#782): the word may no longer be composing, and the
+        // next letter would put the whole word in again. It is left as it is.
+        dropUnchecked()
     }
 
     private fun rerender() {
@@ -2986,8 +3090,10 @@ class LlmKeyboardService : InputMethodService() {
         return emojiFor(currentLangCode(), wordBeforeSpace())
     }
 
-    /** The strip's emoji was tapped while a word is typed: the emoji takes the word's place. */
-    private fun replaceWordWithEmoji(emoji: String) {
+    /** The strip's emoji was tapped while a word is typed: the emoji takes the word's place. As a pick ([onSuggestionPicked]). */
+    private fun replaceWordWithEmoji(emoji: String) = readLimit.during(PICK_KIND) { if (!readLimit.plain) emojiForWord(emoji) }
+
+    private fun emojiForWord(emoji: String) {
         val ic = connection ?: return
         val typed = session.currentWord
         // Only for the word the strip was computed for; letters typed since would be lost.
@@ -2999,11 +3105,13 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** The toolbar's emoji was tapped after a space: the emoji goes after the word, then a space. */
-    private fun addEmojiAfterWord(emoji: String) {
+    private fun addEmojiAfterWord(emoji: String) = readLimit.during(EMOJI_KIND) { emojiAfterWord(emoji) }
+
+    private fun emojiAfterWord(emoji: String) {
         // The chip may be older than the text: add it only while the word it was offered for still ends there.
         // The selection is asked from the editor too: the last reported one may be older than the text.
-        val selected = connection?.getSelectedText(0)
-        if (emojiAfterSpace() != emoji || !selected.isNullOrEmpty()) {
+        val selected = connection?.let(::selectionMaybe) ?: false
+        if (emojiAfterSpace() != emoji || selected) {
             toolbar?.showEmoji(null)
             return
         }
@@ -3204,7 +3312,7 @@ class LlmKeyboardService : InputMethodService() {
         lastSpaceAt = 0L
         // Read live: text selected since the last selection report would be replaced by the fix too, so the
         // cursor has moved and the offer is gone (the session checks it again, for its own callers).
-        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+        if (selectionMaybe(ic)) {
             session.onCursorMoved()
             showSuggestions(session.currentWord)
             return
@@ -3380,7 +3488,15 @@ class LlmKeyboardService : InputMethodService() {
         showSuggestions(session.currentWord)
     }
 
-    private fun onSuggestionPicked(item: SuggestionStripView.Item) {
+    /**
+     * A tap on the strip: waits for the editor no longer than [readLimit] lets it (#782). While the editor
+     * is not read ([ReadLimit.plain]) the strip shows nothing to pick, so a tap on what it showed before
+     * changes nothing.
+     */
+    private fun onSuggestionPicked(item: SuggestionStripView.Item) =
+        readLimit.during(PICK_KIND) { if (!readLimit.plain) pickSuggestion(item) }
+
+    private fun pickSuggestion(item: SuggestionStripView.Item) {
         if (item.text.isEmpty()) return
         val typed = session.currentWord
         // A tap on suggestions computed for an older word would replace letters typed since.
@@ -4314,8 +4430,9 @@ class LlmKeyboardService : InputMethodService() {
         showSuggestions(session.currentWord)
     }
 
-    private fun commitEmoji(text: String) {
-        val ic = connection ?: return
+    /** An emoji from the panel, or the toolbar's after a word: one key, waiting no longer than [readLimit] lets it (#782). */
+    private fun commitEmoji(text: String) = readLimit.during(EMOJI_KIND) {
+        val ic = connection ?: return@during
         ic.finishComposingText()
         session.reset()
         lastSpaceAt = 0L
@@ -4341,7 +4458,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun deleteBefore(count: Int) { connection?.deleteSurroundingText(count, 0) }
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
-        override fun hasSelection(): Boolean = !connection?.getSelectedText(0).isNullOrEmpty()
+        override fun hasSelection(): Boolean = connection?.let(::selectionMaybe) ?: false
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known
@@ -4351,7 +4468,9 @@ class LlmKeyboardService : InputMethodService() {
         override fun composeBefore(count: Int, text: CharSequence) {
             val ic = connection ?: return
             val reported = reportedCursor(ic)
-            val cursor = regionCursor(selectionFresh, selStart, selEnd, count, reported)
+            // Not read in time (#782): a report may be on its way, so the last one is not trusted; the word
+            // is taken from before the cursor, where this key read it.
+            val cursor = if (reported == null && readLimit.refusing) null else regionCursor(selectionFresh, selStart, selEnd, count, reported)
             ic.beginBatchEdit()
             try {
                 when {
@@ -4364,6 +4483,15 @@ class LlmKeyboardService : InputMethodService() {
                 ic.endBatchEdit()
             }
         }
+    }
+
+    /**
+     * Text is selected, as the editor says right now; also when it did not answer in time (#782): an edit
+     * made as if nothing were selected would replace a selection too.
+     */
+    private fun selectionMaybe(ic: InputConnection): Boolean {
+        val selected = ic.getSelectedText(0)
+        return !selected.isNullOrEmpty() || selected == null && readLimit.refusing
     }
 
     /**
@@ -4429,11 +4557,21 @@ class LlmKeyboardService : InputMethodService() {
         private const val SENTENCE_ENDS = ".!?…"
         /** What an Undo or Redo tap says ([historyTap]) when it changed the field: a correction taken back, or a step. */
         private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
+        /** What an Undo or Redo tap says when the field could not be read first (#782): nothing was done. */
+        private const val UNREAD = "unread"
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,
             SpecialKey.DELETE_SENTENCE, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD,
         )
+        /** The `read_cut` kinds of what is not a key (#782): a selection report, a pick from the strip, the check after a pause. */
+        private const val REPORT_KIND = "report"
+        private const val PICK_KIND = "pick"
+        private const val EMOJI_KIND = "emoji"
+        private const val SETTLE_KIND = "settle"
+        private const val SNAPSHOT_KIND = "snapshot"
+        /** The special keys [typePlain] types while the editor is not read (#782). */
+        private val PLAIN_KEYS = setOf(SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER)
         /** Two spaces closer than this type a period. */
         const val DOUBLE_SPACE_MS = 600L
         /** How much text before the cursor is read for one word (Backspace-slide, the emoji chip). */
@@ -4500,6 +4638,9 @@ class LlmKeyboardService : InputMethodService() {
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */
         const val HIDDEN_KEY = "*"
+
+        /** The kind of key [ev] is for the `read_cut` event (#782): its class (letter, space, delete, ...), never its text. */
+        fun readKind(ev: DynamicKeyboardView.KeyEvent): String = DumpScrubber.keyClass(ev.special?.name ?: ev.text.orEmpty())
 
         /**
          * Whether the debug log writes [ev]'s key as [HIDDEN_KEY] (#45): every key that types a letter
