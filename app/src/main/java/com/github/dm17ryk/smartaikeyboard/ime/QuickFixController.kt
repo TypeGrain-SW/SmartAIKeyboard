@@ -99,6 +99,14 @@ class QuickFixController(
         }
     }
 
+    /**
+     * An Undo or Redo tap did nothing: the app did not answer the keyboard in time (#808). The notice
+     * says so, unless a tool runs: its notice, with Stop, stays.
+     */
+    fun editorSlow() {
+        if (running == null) show(null, Outcome.EDITOR_SLOW)
+    }
+
     /** The keyboard hid: a running fix stops, the notice goes, and a hot phone unloads the model (#148). */
     fun keyboardHidden() {
         fieldChanged()

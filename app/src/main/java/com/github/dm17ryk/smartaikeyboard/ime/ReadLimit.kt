@@ -8,7 +8,8 @@ import android.os.SystemClock
  * a key can make about a dozen. An app that is busy then holds the keyboard's main thread for 20 s or
  * more, past the 5 s after which Android reports the keyboard as not responding.
  *
- * - One key, a pick from the strip, a selection report ([during], a "scope") may wait [limitMs] in all.
+ * - One key, a pick from the strip, a selection report, an Undo or Redo tap (#808) ([during], a "scope")
+ *   may wait [limitMs] in all.
  *   Once its reads took that long, every later read of it gives null without asking the editor ("a
  *   cut"): the worst scope waits [limitMs] and one read more. Null, as an editor that gives nothing:
  *   never empty text, which would read as the start of the field.
@@ -52,6 +53,13 @@ class ReadLimit(
 
     /** The cuts so far (for the tests). */
     var cuts = 0
+        private set
+
+    /**
+     * The slow spells so far: a cut with none for [RECOVER_MS] before it starts one. What the keyboard
+     * tells the user about a slow app it tells once a spell (#808).
+     */
+    var slowSpells = 0
         private set
 
     /**
@@ -128,7 +136,10 @@ class ReadLimit(
         // read, nor a quick key: with every second read slow, a key or a report of one read is quick
         // half the time, and the pauses would never grow.
         val now = clock()
-        if (now - lastCutAt >= RECOVER_MS) nextPause = FIRST_PAUSE_MS
+        if (now - lastCutAt >= RECOVER_MS) {
+            nextPause = FIRST_PAUSE_MS
+            slowSpells++
+        }
         lastCutAt = now
         cuts++
         cutPause = nextPause

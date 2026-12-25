@@ -228,6 +228,10 @@ class LlmKeyboardService : InputMethodService() {
     private var historyBoundary = false
     /** Undo, Redo or Undo of a correction is sending its edits: they are not new steps. */
     private var applyingHistory = false
+    /** The read of the field after this Undo or Redo's edits was cut (#808): it is still due ([readOwed]). */
+    private var readBackOwed = false
+    /** The slow spell ([ReadLimit.slowSpells]) a tap that did nothing last said so in ([slowTap]); -1 for none. */
+    private var slowTapSpell = -1
     /** The field as the keyboard's own edits since the last read leave it (#367); see [ExpectedField]. */
     private val expected = ExpectedField(SystemClock::uptimeMillis)
     /**
@@ -1633,24 +1637,41 @@ class LlmKeyboardService : InputMethodService() {
     private fun fieldState(ic: InputConnection, before: CharSequence?, after: CharSequence?): FieldState? {
         if (before == null || after == null) return null
         if (before.length >= EditHistory.MAX_CHARS || after.length >= EditHistory.MAX_CHARS) return null
+        val state = extractedState(ic) ?: return null
+        if (state.selStart != before.length || state.text.length - state.selEnd != after.length) return null
+        if (!state.text.startsWith(before.toString()) || !state.text.endsWith(after.toString())) return null
+        return state
+    }
+
+    /**
+     * The editor's whole text with its selection, in one read (getExtractedText); null when it gives none,
+     * or not from the start. Alone, it may be less than the whole field: [fieldState] checks it against the
+     * text around the cursor. A tap that knows what the field should hold compares it with that instead.
+     */
+    private fun extractedState(ic: InputConnection): FieldState? {
         val extracted = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = WHOLE_FIELD_CHARS }, 0) ?: return null
         val text = extracted.text?.toString() ?: return null
         val start = minOf(extracted.selectionStart, extracted.selectionEnd)
         val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
         if (extracted.startOffset != 0 || start < 0 || end > text.length) return null
-        if (start != before.length || text.length - end != after.length) return null
-        if (!text.startsWith(before.toString()) || !text.endsWith(after.toString())) return null
         return FieldState(text, start, end)
     }
 
     /**
      * The field holds [text] with [start] to [end] selected, as read now. Undo checks it before it
      * replaces the selection: an editor that did not move the selection would get the text elsewhere.
+     * [text] is the whole field as just read, so one read of the editor's text is enough to compare (#808):
+     * the text around the cursor could only say again what that read says.
      */
-    private fun selected(ic: InputConnection, text: String, start: Int, end: Int): Boolean {
-        val now = readField(ic) ?: return false
-        return now.text == text && now.selStart == start && now.selEnd == end
-    }
+    private fun selected(ic: InputConnection, text: String, start: Int, end: Int): Boolean =
+        extractedState(ic) == FieldState(text, start, end)
+
+    /**
+     * The field read back after an Undo or Redo was sent, meant to give [planned]: one read of the editor's
+     * text when that shows it (#808), else the field read whole ([readField]). Null when it cannot be read.
+     */
+    private fun readBack(ic: InputConnection, planned: FieldState): FieldState? =
+        extractedState(ic)?.takeIf { it == planned } ?: readField(ic)
 
     /** Reads the whole field for the history; see [fieldState]. */
     private fun readField(ic: InputConnection): FieldState? {
@@ -1810,32 +1831,60 @@ class LlmKeyboardService : InputMethodService() {
      * Runs an Undo or Redo tap: the field is read first, so the edits since the last read are a step
      * of their own, then [tap] sends the edits and says what it did, for the log. Null when the field
      * keeps no history or there is no editor.
+     *
+     * The whole tap waits for the editor [ReadLimit.LIMIT_MS] and one read at most (#808): its reads are
+     * one scope. Cut before the edits are sent, it sends nothing and leaves the history as it was; a tap
+     * that did nothing for that says so on the toolbar ([slowTap]).
      */
-    private inline fun historyTap(tap: (InputConnection) -> String): String? {
+    private fun historyTap(tap: (InputConnection) -> String): String? {
         if (!historyAllowed) return null
         val ic = connection ?: return null
-        applyingHistory = true
-        val what = try {
-            when {
-                // The field could not be read (#782): Undo would select text it cannot check. Nothing is done.
-                !takeFieldSnapshot() -> UNREAD
-                composingNotOurs -> "composing"
-                else -> tap(ic)
+        readBackOwed = false
+        val what = readLimit.during(HISTORY_KIND) {
+            applyingHistory = true
+            val what = try {
+                when {
+                    // The field could not be read (#782): Undo would select text it cannot check. Nothing is done.
+                    !takeFieldSnapshot() -> UNREAD
+                    composingNotOurs -> "composing"
+                    else -> tap(ic)
+                }
+            } finally {
+                applyingHistory = false
             }
-        } finally {
-            applyingHistory = false
+            if (what != UNREAD) historyTapDone(what)
+            what
         }
-        if (what == UNREAD) return what
+        if (what == UNREAD || what == UNCHECKED) slowTap()
+        return what
+    }
+
+    /**
+     * After an Undo or Redo tap that read the field: the field was read back after the edits, so [history]
+     * has it, and what the keyboard expects starts there. A read-back the read limit cut ([readBackOwed])
+     * leaves the field as the edits were to make it, and the next key or report reads it: should it not be
+     * that, the history starts afresh from what it is ([EditHistory.observe]).
+     */
+    private fun historyTapDone(what: String) {
         if (what in HISTORY_CHANGED) quickFix?.historyMoved()
-        // The field was read back after the edits: [history] has it, and what the keyboard expects starts there.
         editedSinceRead = false
-        readOwed = false
+        readOwed = readBackOwed
         expected.read(history.present)
         learnerFollows(history.present)
         lastSpaceAt = 0L
         updateAutoCaps()
         updateUndoButtons()
-        return what
+    }
+
+    /**
+     * A user's tap did nothing because the editor did not answer in time (#808): the toolbar says so, once
+     * in a slow spell ([ReadLimit.slowSpells]), so taps in a row do not repeat it.
+     */
+    private fun slowTap() {
+        val spell = readLimit.slowSpells
+        if (spell == slowTapSpell) return
+        slowTapSpell = spell
+        quickFixController().editorSlow()
     }
 
 
@@ -1859,28 +1908,30 @@ class LlmKeyboardService : InputMethodService() {
      * Takes back the autocorrection just made, as Delete right after it; Redo puts it back. The text the
      * correction put in is selected and seen selected before the typed text replaces it, and the result
      * is read back before Redo and the learning count on it. Null when there is no correction to take
-     * back here: the tap is then an ordinary undo. [UNREAD] when the field could not be read in time.
+     * back here: the tap is then an ordinary undo. [UNCHECKED] when the check was cut (#808).
      */
     private fun takeBackCorrection(ic: InputConnection, fromMenu: Boolean = false): String? {
         val (committed, original) = session.correctionToTakeBack ?: return null
         // Only where it was made: the field just as the correction left it ([bindCorrection]). A tap
         // whose report is still to come may have put the cursor after the same word elsewhere.
         val made = correctionField?.takeIf { session.correctionToken === boundCorrection } ?: return null
-        // Cut by the read limit (#782): nothing is done, and the correction stays for the next tap (#810).
-        val state = readField(ic) ?: return if (readLimit.refusing) UNREAD else null
+        // The field as [historyTap] just read it (#808): reading it again would only take the tap more time.
+        val state = history.present ?: return null
         val end = state.selEnd
         val start = end - committed.length
         if (state != made || state.selStart != end || start < 0 || !state.text.startsWith(committed, start)) return null
         ic.setSelection(start, end)
-        if (!selected(ic, state.text, start, end)) {
-            // The editor did not select it, or could not be read (#782): nothing is written, the cursor
-            // goes back where it was (else the next key types over the text), and the correction is no
-            // longer offered. The history starts afresh only from an editor that answered: one the read
-            // limit cut still holds the field as read, and loses only this tap.
+        // Written only with the tap's time left for the read-back: else the field could not be checked after.
+        if (!selected(ic, state.text, start, end) || readLimit.refusing) {
+            // The editor did not select it, or could not be read (#782): nothing is written, and the cursor
+            // goes back where it was (else the next key types over the text). From an editor that answered,
+            // the correction is no longer offered and the history starts afresh. One the read limit cut
+            // still holds the field as read: only this tap is lost, and the correction stays for the next
+            // one, which checks the field again (#810).
             ic.setSelection(end, end)
-            val cut = readLimit.refusing
+            if (readLimit.refusing) return UNCHECKED
             session.textReplaced()
-            if (!cut) history.clear()
+            history.clear()
             return "refused"
         }
         var taken = false
@@ -1896,11 +1947,20 @@ class LlmKeyboardService : InputMethodService() {
             history.clear()
             return "refused"
         }
-        val now = readField(ic)
-        if (!taken || now?.text != state.text.substring(0, start) + original + state.text.substring(end)) {
+        val cursor = start + original.length
+        val planned = FieldState(state.text.substring(0, start) + original + state.text.substring(end), cursor, cursor)
+        val now = if (taken) readBack(ic, planned) else null
+        if (taken && now == null && readLimit.refusing) {
+            // The read-back was cut (#808): the history takes the correction back as sent, and the field
+            // is read again before it goes on ([readBackOwed]).
+            readBackOwed = true
+            history.undoneOutside(planned, TextChange(start, end, original))
+            return "correction"
+        }
+        if (!taken || now?.text != planned.text) {
             // Not as planned: nothing is learned from it, and the history starts from what the field shows.
             session.textReplaced()
-            history.applied(now)
+            history.applied(if (taken) now else readField(ic))
             return "mismatch"
         }
         history.undoneOutside(now, TextChange(start, end, original))
@@ -1919,17 +1979,25 @@ class LlmKeyboardService : InputMethodService() {
         // Where the selection is now, to put it back if Undo gives up. Not the last reported one: with
         // reports late, that one is in older text, and the next key would go there (#782).
         val was = before?.takeIf { it.text == move.from }
+        // The tap's time is up already (the strip, updated for the word let go, read the editor too): nothing
+        // more is sent, so no report of it can come late and be taken for a tap (#808).
+        if (readLimit.refusing) {
+            if (was != null) history.notSent(move, was) else history.clear()
+            return UNCHECKED
+        }
         val finished = ic.finishComposingText()
         ic.setSelection(move.change.start, move.change.end)
         // Only once the editor shows the text to replace selected: else nothing is sent, and the
         // history, which no longer matches what can be done, starts afresh. The selection goes back
         // where it was, also when the check could not be read (#782): the next key would type over it.
-        if (!finished || !selected(ic, move.from, move.change.start, move.change.end)) {
+        // Nothing is sent either once the check used up the tap's time (#808): the read-back would be cut.
+        if (!finished || !selected(ic, move.from, move.change.start, move.change.end) || readLimit.refusing) {
             if (was != null) ic.setSelection(was.selStart, was.selEnd) else ic.setSelection(selStart, selEnd)
             // A check the read limit cut says nothing against the history: it stays, and only this tap
             // is not made.
-            if (finished && was != null && readLimit.refusing) history.notSent(move, was) else history.clear()
-            return "refused"
+            val cut = finished && readLimit.refusing
+            if (cut && was != null) history.notSent(move, was) else history.clear()
+            return if (cut) UNCHECKED else "refused"
         }
         ic.beginBatchEdit()
         val named = try {
@@ -1950,8 +2018,11 @@ class LlmKeyboardService : InputMethodService() {
             history.clear()
             return "refused"
         }
-        // Read back: an editor that did not follow starts the history afresh from what it shows.
-        history.applied(readField(ic))
+        // Read back: an editor that did not follow starts the history afresh from what it shows. A read-back
+        // the read limit cut (#808) leaves the move as sent, and the field is read again before the history
+        // goes on ([readBackOwed]), so an Undo that worked does not lose the steps before it.
+        val now = readBack(ic, move.target)
+        if (now == null && readLimit.refusing) readBackOwed = true else history.applied(now)
         return "history"
     }
 
@@ -3879,7 +3950,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun quickFix(tool: Tool) {
         val info = currentInputEditorInfo
         if (inputRoot == null || info == null || !FieldPrivacy.of(info).aiTools) return
-        val fix = quickFix ?: QuickFixController(this, QuickFixHost()).also { quickFix = it }
+        val fix = quickFixController()
         if (fix.running != tool && (openPanelView() != null || styleSearching || translateTyping)) {
             if (styleSearching || translateTyping) leavePanels()
             rerender()
@@ -3887,6 +3958,10 @@ class LlmKeyboardService : InputMethodService() {
         }
         fix.tap(tool, currentLangCode())
     }
+
+    /** The one-tap tools' controller, which also owns the toolbar's notice; made the first time it is needed. */
+    private fun quickFixController(): QuickFixController =
+        quickFix ?: QuickFixController(this, QuickFixHost()).also { quickFix = it }
 
     private inner class QuickFixHost : QuickFixController.Host {
         private val shared = StyleHost()
@@ -4637,6 +4712,11 @@ class LlmKeyboardService : InputMethodService() {
         private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
         /** What an Undo or Redo tap says when the field could not be read first (#782): nothing was done. */
         private const val UNREAD = "unread"
+        /**
+         * What an Undo or Redo tap says when the read that checks the text to replace was cut, or used up the
+         * tap's time (#808): nothing was written, and the history is as it was.
+         */
+        private const val UNCHECKED = "unchecked"
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,
@@ -4648,6 +4728,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val EMOJI_KIND = "emoji"
         private const val SETTLE_KIND = "settle"
         private const val SNAPSHOT_KIND = "snapshot"
+        /** An Undo or Redo tap, all its reads together (#808). */
+        private const val HISTORY_KIND = "history"
         /** The special keys [typePlain] types while the editor is not read (#782). */
         private val PLAIN_KEYS = setOf(SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER)
         /** Two spaces closer than this type a period. */

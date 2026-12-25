@@ -103,6 +103,7 @@
     <string name="quick_fix_stopped">נעצר</string>
     <string name="quick_fix_undone">בוטל</string>
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
+    <string name="editor_slow">האפליקציה מגיבה לאט, שום דבר לא השתנה</string>
 
     <!-- בדיקת איות ופיסוק (#126): השבב בסרגל, הרשימה והסיבות -->
     <string name="text_check_running">בבדיקה…</string>
