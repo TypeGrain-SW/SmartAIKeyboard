@@ -323,6 +323,7 @@ class LlmKeyboardService : InputMethodService() {
         editedSinceRead = true
         selectionFresh = false
         editedSinceReport = true
+        editsSent++
         pickedCursor = -1
         cursorWord = null // the text around the cursor changes: the word found there is out of date (#385)
     }
@@ -722,6 +723,7 @@ class LlmKeyboardService : InputMethodService() {
         if (timed) keyTiming.start()
         val outer = keyStartedAt
         if (outer < 0) keyStartedAt = start
+        val editsBefore = editsSent
         try {
             handleKeyEvent(ev)
         } finally {
@@ -729,7 +731,8 @@ class LlmKeyboardService : InputMethodService() {
             keyStartedAt = outer
         }
         val ms = SystemClock.uptimeMillis() - start
-        lastKeyEndedAt = start + ms
+        // Only a key that edited the field: a Shift or ?123 between a tap and the next letter leaves the pause as it was.
+        if (editsSent != editsBefore) lastKeyEndedAt = start + ms
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
         val fields = slowKeyFields(ev, intoPanel, ms, ev.upAt?.let { start - it }, keyTiming.takeIf { timed }, device)
@@ -739,8 +742,11 @@ class LlmKeyboardService : InputMethodService() {
     /** When the key being handled started ([timedKey], uptime); -1 outside a key. */
     private var keyStartedAt = -1L
 
-    /** When the last key handled ended ([timedKey], uptime); for [tapCouldHappen]. */
+    /** When the last key that edited the field ended ([timedKey], uptime); for [tapCouldHappen]. */
     private var lastKeyEndedAt = Long.MIN_VALUE / 2
+
+    /** The edits sent so far ([beforeEdit]): [timedKey] tells by it a key that edited from one that did not. */
+    private var editsSent = 0L
 
     /** The phone's state for a slow key (#292): throttled, battery saver, the keyboard in the background. */
     private fun deviceState(): SlowKeyReport.DeviceState {
@@ -2902,13 +2908,15 @@ class LlmKeyboardService : InputMethodService() {
         if (!keyComing || word.isEmpty()) return
         // Every report in: only a check after a pause, which leaves the word as before when it gets no answer.
         val afterPause = expected.openStates == 0
-        // Where the keyboard's edits left the word. After a pause, only where they left it composing, known
-        // to the letter: the end of that text, also when a read in the pause (the history's) found the
-        // cursor elsewhere already, a tap whose report is still to come. Not known, nothing is checked.
+        // Where the keyboard's edits left the word: the end of the text they left composing, known to the
+        // letter, also when a read in the pause (the history's) found the cursor elsewhere already, a tap
+        // whose report is still to come; that read moves the expected state to the tap. With reports
+        // outstanding and no such text, the expected cursor. After a pause, nothing is checked without it.
+        val composingEnd = expected.composing?.takeIf { (start, end) -> end - start == word.length }?.second
         val cursor = if (afterPause) {
-            expected.composing?.takeIf { (start, end) -> end - start == word.length }?.second ?: return
+            composingEnd ?: return
         } else {
-            expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
+            composingEnd ?: expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
         }
         if (afterPause && !tapCouldHappen()) return
         val reported = reportedCursor(ic)
