@@ -458,6 +458,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
+        .also { it.keepsShortForm = ::keepsShortForm }
+
+    /** A short form that stays as typed, in the language now typed, ends no sentence for auto caps (#801); false while its list is not loaded. */
+    private fun keepsShortForm(word: String, ownCapital: Boolean): Boolean =
+        currentCorrector()?.keepsAtPeriod(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
     /**
@@ -1169,7 +1174,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
-        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes)
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes, keepsShortForm = ::keepsShortForm)
             ?: ic.getCursorCapsMode(modes)
     }
 
