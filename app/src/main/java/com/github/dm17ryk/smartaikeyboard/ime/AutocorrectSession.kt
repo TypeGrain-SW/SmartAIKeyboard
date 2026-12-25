@@ -27,6 +27,12 @@ interface TextTarget {
     /** Whether text is selected now, read from the editor itself, not from its last selection report. */
     fun hasSelection(): Boolean = false
     /**
+     * Whether the editor shows text selected right now, read only where [composeBefore] would read the
+     * field anyway: called once a word was found to pick up, and the [composeBefore] that follows uses
+     * the same read. False when the editor does not say.
+     */
+    fun selectedNow(): Boolean = false
+    /**
      * Replace the [count] characters before the cursor with [text] shown as the word being typed:
      * a word already in the field becomes composing text again. Nothing is composing when called.
      */
@@ -602,15 +608,16 @@ class AutocorrectSession(
      * have no touches. Returns how many characters of the editor it took, 0 when there is none.
      * The caller turns them into composing text. Every word starts here, typed or picked up
      * (Backspace into a word), so this also sets [inIdentifier] and [inAddress] from the text before it.
+     * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
      */
-    private fun pickUpWord(): Int {
+    private fun pickUpWord(checkSelection: Boolean = false): Int {
         replacesUndone = false
         autoCapital = false
         ownCapital = false
         // Read once: whether a word is picked up, and whether the new one goes in before letters.
         val after = if (correctionEnabled) target.textAfter(1) else null
         beforeLetters = after?.firstOrNull()?.let(::isWordChar) == true
-        val existing = wordAtCursor(after)
+        val existing = wordAtCursor(after)?.takeUnless { checkSelection && target.selectedNow() }
         // Backspace took only letters off its end, so the first is still the one Shift typed.
         ownCapital = !existing.isNullOrEmpty() && ownCapitalWord?.startsWith(existing) == true
         // Not when nothing is picked up: the Backspace that takes the space after the word comes first.
@@ -890,11 +897,12 @@ class AutocorrectSession(
      * Backspace at the end of a word already in the field: the word, less its last letter, becomes
      * the word being typed again. False when there is no such word ([wordAtCursor]), and when text is
      * selected ([selected], see [onBackspace]): the selection is what goes, not the last letter of the
-     * word before it, which the editor gives as the text before the cursor (#837).
+     * word before it, which the editor gives as the text before the cursor (#837). A selection the caller
+     * does not know of yet (its report late, #838) shows in the read the pick-up makes anyway.
      */
     private fun backspaceIntoWord(selected: Boolean?): Boolean {
         if (selected ?: target.hasSelection()) return false
-        val picked = pickUpWord()
+        val picked = pickUpWord(checkSelection = selected == false)
         if (picked == 0) return false
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
