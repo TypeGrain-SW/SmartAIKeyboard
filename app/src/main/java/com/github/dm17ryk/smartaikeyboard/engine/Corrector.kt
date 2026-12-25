@@ -691,25 +691,29 @@ class Corrector(
         if (!capitalizeNames) return result
         val listed = properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
         // The names the user writes with a capital (#679) are offered second, in the middle of a sentence only.
-        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, ::isOrdinaryWord, ::isCapitalOnly) ?: listed
+        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
 
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).
      */
-    fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
+    fun isOrdinaryWord(word: String): Boolean = nameRules.isOrdinaryWord(word)
 
     /**
      * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand
      * ([ProperNouns.isCapitalOnly], #743): never a word learned by use, nor part of a merge then.
      */
-    fun isCapitalOnly(word: String): Boolean = properNouns.isCapitalOnly(word)
+    fun isCapitalOnly(word: String): Boolean = nameRules.isCapitalOnly(word)
+
+    /** The rule of both, shared with the Learned words page (#811). */
+    private val nameRules = NameRules(lexicon, properNouns)
 
     /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
      * every language that takes no part. Only the case of a word changes through it, and only while
-     * [usePersonal] and [capitalizeNames] are on.
+     * [usePersonal] and [capitalizeNames] are on. A name on the Removed list ([mayLearn], #811) is offered
+     * none, whatever rows an older build counted for it.
      */
     @Volatile var learnedCapitals: LearnedCapitals? = null
         set(value) { field = value; changes.incrementAndGet() }

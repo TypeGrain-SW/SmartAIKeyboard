@@ -1707,8 +1707,8 @@ class DynamicKeyboardView(
      * on: a Shift press (with each sentence, by itself) moves no small letter's place; a capital's tail takes its
      * room from the capitals' drop, all alike ([pageCapitalUp]). Labels where they were laid out only go up, and never
      * closer to a hint than [KeyFit] keeps them at either size ([KeyFit.liftRoom], [shiftShare] with Shift), the hints
-     * raised first ([raiseLargeHints]): the letters keep their size. Labels fitted on a skin's face (#768,
-     * [KeyLegend.centredOn]) go instead where their size was measured, the page's letters as far over the face's middle
+     * raised first ([raiseLargeHints]): the letters keep their size. Labels fitted on a skin's face (#768) or a rimmed
+     * key's round face (#779) ([KeyLegend.centredOn]) go instead where their size was measured, the page's letters as far over the face's middle
      * as under it, or [KeyLegend.placedDy] lower: up, or down when that place is lower than where they were laid out.
      * Measured once every key is laid out; till then it stays.
      */
@@ -1941,8 +1941,18 @@ class DynamicKeyboardView(
         // off the top of a gloss and off a glint (#768): there it would read under 4.5:1, so it goes lower first.
         // An interlocking hexagon's face is not measured as drawn (#778): its large letters are fitted as a normal key's.
         val measured = style.outline != KeyOutline.HONEYCOMB
-        val skinFace = if (face == null && fit.labelDrop > 0f && measured) cap.restingSkinFace(w, h, offLights = true) else null
-        val gapPx = density * faceGap + if (skinFace != null) LARGE_GLOW_ON_FACE * fit.main.shadowRadius else 0f
+        // A rimmed key's round face takes a large key's label as a skin's face does (#779): the page's letters centred
+        // on it, with room under their tails. Fitted where it was laid out, low under the room kept for a hint these keys
+        // do not have, the face's narrowing foot held a Russian page's letters hardly larger than a normal key's. The rim
+        // gap stays as it is, a label outlined for the rim reaching its inner edge. A ring glyph is laid out by the face.
+        val ring = (fit.main as? StyledLegendView)?.let { it.letterStyle == LetterStyle.RINGS && !it.plainText } == true
+        val centredRound = face != null && fit.labelDrop > 0f && !ring
+        val skinFace = when {
+            centredRound -> face
+            face == null && fit.labelDrop > 0f && measured -> cap.restingSkinFace(w, h, offLights = true)
+            else -> null
+        }
+        val gapPx = density * faceGap + if (skinFace != null && !centredRound) LARGE_GLOW_ON_FACE * fit.main.shadowRadius else 0f
         val letters = skinFace?.let { largeLetters() }
         // A large key's hint stays well under its letter (#768): it gives way first. A large letter may stand beside its
         // hint, both measured at full size and drawn far smaller, so a pixel more keeps their rounding off the gap.
@@ -1960,7 +1970,7 @@ class DynamicKeyboardView(
         val iconGap = if (fit.corner is ImageView) fit.main.shadowRadius else 0f
         val legendGap = density * LEGEND_GAP_DP + iconGap + if (large) LARGE_ROUNDING_PX else 0f
         fit.measure(
-            w, h, faceDy, gap = legendGap, face = face, faceGap = gapPx, skinFace = skinFace,
+            w, h, faceDy, gap = legendGap, face = face.takeUnless { centredRound }, faceGap = gapPx, skinFace = skinFace,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
             pageMiddle = letters?.centerY(), footRoom = largeTailMargin * fit.fullPx,
             // A large letter keeps clear of a gem's plate under its hint too (#768), not only of the hint.
