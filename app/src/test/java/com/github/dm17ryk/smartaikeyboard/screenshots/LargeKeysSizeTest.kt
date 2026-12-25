@@ -12,6 +12,8 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
+import com.github.dm17ryk.smartaikeyboard.ui.OutlinedLegendView
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
@@ -36,7 +38,7 @@ import java.util.Locale
  * For every skin and the look with none, flat and mechanical, with glowing letters, with hints and without, in English,
  * Russian and Hebrew: the Large keys' letters are at least [MIN_GROWTH] times as tall as the normal keys' (the
  * middle letter of each page), their hints at most [MAX_HINT] of their letters' height, and every letter stays on its
- * skin's face with its tail margin (DynamicKeyboardView's LARGE_TAIL_MARGIN, [TAIL_MARGIN_MECHANICAL] on a mechanical
+ * skin's face, or its rimmed key's round face (#779), with its tail margin (DynamicKeyboardView's LARGE_TAIL_MARGIN, [TAIL_MARGIN_MECHANICAL] on a mechanical
  * face) above the face's lower edge, at any size, with hints and with Shift. A skin whose face leaves less room
  * ([SMALLER]) keeps at least its own measured growth, and every page at least [FLOOR] of the normal keys' size, by
  * the letters' drawn size, but the few in [UNDER_FLOOR]: where a face holds the letters under a normal key's size,
@@ -198,9 +200,13 @@ class LargeKeysSizeTest(
                 hints += inkOf(it)
                 hintSizes += it.textSize * it.scaleY
             }
-            // A ring glyph is laid out by its face (#483); a rimmed key's round face is fitted as such.
+            // A ring glyph is laid out by its face (#483).
             if ((main as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) continue
-            val face = cap.restingSkinFace(cell.width, cell.height) ?: continue
+            // A rimmed key's round face (#779) as a skin's: a label outlined for the rim may reach its inner edge,
+            // [RoundFace.RIM_REACH_DP] past the face.
+            val round = cap.restingRoundFace(cell.width, cell.height)
+            val face = round ?: cap.restingSkinFace(cell.width, cell.height) ?: continue
+            val reach = if (round != null && (main as? OutlinedLegendView)?.outlined == true) RoundFace.RIM_REACH_DP * keys.resources.displayMetrics.density else 0f
             val rect = RectF().also { cap.restingFace(it, keepToCurve = false) }
             // The ink with the room kept under its tail, less a pixel or so of the views' rounding.
             val inner = RectF(ink).apply {
@@ -208,7 +214,7 @@ class LargeKeysSizeTest(
                 bottom += tailMargin * size
             }
             val corners = listOf(inner.left to inner.top, inner.right to inner.top, inner.left to inner.bottom, inner.right to inner.bottom)
-            if (corners.any { (x, y) -> !face.holds(x - rect.centerX(), y - rect.centerY(), 0f) }) offFace += "$shown $ink on $rect"
+            if (corners.any { (x, y) -> !face.holds(x - rect.centerX(), y - rect.centerY(), -reach) }) offFace += "$shown $ink on $rect"
         }
         return Page(letters, hints, hintSizes, sizes, offFace, keys.resources.displayMetrics.density, narrowed)
     }
@@ -319,8 +325,10 @@ class LargeKeysSizeTest(
 
         /**
          * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
-         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons are left for #778, and the round
-         * faces of the typewriter, steam, sweet mix and ring glyph skins for #779. A growth under 1 is a page at the normal
+         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons are left for #778, and the ring
+         * glyph skin's round faces are laid out by their rings. The typewriter, steam and sweet mix skins' round faces
+         * inside their rims hold the letters centred (#779), at least 1.2 times a normal key's: the circle's narrowing
+         * top and foot hold the tall letters (Й, Щ, ק). A growth under 1 is a page at the normal
          * keys' size whose letters' ink is a little shorter (Shift's capitals, a narrower Щ): their drawn size is never
          * under the normal keys' ([FLOOR]). On a few gloss, pearl and glowing faces it is the hints' readable least
          * ([MIN_HINT], [MIN_HINT_DP]) that takes the letters under [MIN_GROWTH]: the letters give way to them. On a few
@@ -336,10 +344,10 @@ class LargeKeysSizeTest(
             "aqua_gel" to 1.23f,
             "teal_jelly" to 1.31f,
             "sweet_candy" to 1.19f,
-            "sweet_mix" to 1.02f,
-            "tw_mint_chrome" to 1.07f,
-            "tw_vintage" to 1.09f,
-            "tw_black_chrome" to 1.07f,
+            "sweet_mix" to 1.21f,
+            "tw_mint_chrome" to 1.18f,
+            "tw_vintage" to 1.21f,
+            "tw_black_chrome" to 1.18f,
             "bubble_pastel" to 1.34f,
             "bubble_soap" to 0.91f,
             "bubble_sculpted" to 1.29f,
@@ -352,9 +360,9 @@ class LargeKeysSizeTest(
             "newyear_red_gold" to 0.95f,
             "newyear_silver_blue" to 0.90f,
             "newyear_night" to 0.95f,
-            "steam_walnut" to 0.98f,
-            "steam_black_gold" to 1.01f,
-            "steam_rose_copper" to 1.01f,
+            "steam_walnut" to 1.21f,
+            "steam_black_gold" to 1.22f,
+            "steam_rose_copper" to 1.23f,
             "eyeshadow_palette" to 1.26f,
             "pearl_caramel" to 1.21f,
             "perfume_glass" to 1.26f,
