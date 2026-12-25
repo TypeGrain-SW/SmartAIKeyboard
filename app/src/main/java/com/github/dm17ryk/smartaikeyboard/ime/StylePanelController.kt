@@ -62,6 +62,8 @@ class StylePanelController(
         val remembers: Boolean
         /** Opens the report of a bad AI result (#676). */
         fun report(result: AiResult)
+        /** Runs [block], one tap on the field's text, within a tap's read limit ([ReadLimit.TAP_LIMIT_MS], #808): its reads wait for the app no longer than that in all. */
+        fun <T> limited(block: () -> T): T = block()
     }
 
     private class Applied(val edit: Edit, val original: String, val scopeBefore: Scope)
@@ -106,9 +108,9 @@ class StylePanelController(
     val view = StylePanelView(context).also { v ->
         v.onAbc = { host.close() }
         v.onAction = { if (running) stop("Stopped") else run() }
-        v.onInsert = { put("insert") { s, text -> RewriteEdit.insert(s, text) } }
-        v.onAdd = { put("add") { s, text -> RewriteEdit.add(s, text) } }
-        v.onUndo = { undo() }
+        v.onInsert = { host.limited { put("insert") { s, text -> RewriteEdit.insert(s, text) } } }
+        v.onAdd = { host.limited { put("add") { s, text -> RewriteEdit.add(s, text) } } }
+        v.onUndo = { host.limited { undo() } }
         v.onOwnField = { startOwnTyping() }
         v.onRecent = { i -> recent.getOrNull(i)?.let { runRecent(it) } }
         v.onForgetRecent = { i -> recent.getOrNull(i)?.let { forgetRecent(it) } }
@@ -186,8 +188,10 @@ class StylePanelController(
         showChoices()
         answer = ""
         applied = null
-        host.finishWord()
-        readScope()
+        host.limited {
+            host.finishWord()
+            readScope()
+        }
         model = runner.model
         view.showStatus(
             if (runner.modelReady) "Runs on this phone with ${model.displayName}. Nothing leaves it."
@@ -415,7 +419,7 @@ class StylePanelController(
 
     private fun run() {
         // No usable text when the panel opened (empty, or too long): the user may have selected a part since.
-        if (scope == null) readScope()
+        if (scope == null) host.limited { readScope() }
         val chosen = style
         // Only this run came from a recent chip, also when it stops before it starts.
         val tappedRecent = fromRecent
