@@ -129,13 +129,15 @@ object RewriteEdit {
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
      * [window] characters on each side; null when the editor does not give the text before it, or when
      * the read limit cut a read (a slow editor, #782). One read where the editor gives the text around
-     * the selection at once (Android 12 and up, #808), else three.
+     * the selection at once (Android 12 and up, #808), else three. The Field's selection is where its text
+     * sits: from the one read with an offset it is the editor's own, newer than a late report ([around], #834).
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
-        if (start < 0) return null
+        // No selection known (-1): only an answer with its offset tells where the text sits.
         around(ic, window, start, abs(selEnd - selStart))?.let { return it }
+        if (start < 0) return null
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
@@ -144,11 +146,17 @@ object RewriteEdit {
 
     /**
      * [read] in one read of the text around the selection (getSurroundingText). Null, for the three reads
-     * instead, before Android 12, when the editor gives none, and when its answer does not agree with the
-     * selection [start] and [length] the editor reported: a selection outside its text or of another length,
-     * an offset in the field other than the one the selection gives, or less text before the selection than
-     * asked for where that is not the start of the field (an editor that cuts its answer short). Styles are
-     * dropped; text beyond [window] on either side is left out, as the three reads leave it.
+     * instead, before Android 12, when the editor gives none, when its selection lies outside its text, and
+     * when it gives less text before the selection than asked for where that is not the start of the field
+     * (an editor that cuts its answer short). Styles are dropped; text beyond [window] on either side is
+     * left out, as the three reads leave it.
+     *
+     * An answer with its offset in the field says where the editor has the selection now, so it is taken
+     * over the selection [start] and [length] the editor last reported (#834): a tool tapped while reports
+     * of typing, a tap elsewhere or a deletion are still on their way rewrites the text where it is, not
+     * where the old report puts it. An answer without its offset (-1, as the editor may give) must agree
+     * with the reported selection, as before: of its length, and at its place where the start of the field
+     * shows.
      */
     private fun around(ic: InputConnection, window: Int, start: Int, length: Int): Field? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
@@ -156,13 +164,18 @@ object RewriteEdit {
         val text = read.text?.toString() ?: return null
         val from = minOf(read.selectionStart, read.selectionEnd)
         val to = maxOf(read.selectionStart, read.selectionEnd)
-        if (from < 0 || to > text.length || to - from != length) return null
-        // The offset is -1 where the editor does not know it.
-        if (read.offset >= 0 && read.offset + from != start) return null
-        if (from < window && from != start) return null
+        if (from < 0 || to > text.length) return null
         val before = text.substring(maxOf(0, from - window), from)
         val after = text.substring(to, minOf(text.length, to + window))
-        return Field(before, text.substring(from, to), after, start, start + length)
+        val selected = text.substring(from, to)
+        if (read.offset >= 0) {
+            // Cut short: less text before the selection than asked for, yet not from the start of the field.
+            if (from < window && read.offset != 0) return null
+            return Field(before, selected, after, read.offset + from, read.offset + to)
+        }
+        if (start < 0 || to - from != length) return null
+        if (from < window && from != start) return null
+        return Field(before, selected, after, start, start + length)
     }
 
     /**

@@ -19,7 +19,11 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
+import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
@@ -420,6 +424,14 @@ class ReadLimitServiceTest {
             assertEquals(name, want, RewriteEdit.read(own, 4, 7))
             println("$name: ${if (aside == 0) "taken in one read" else "read in three"}")
         }
+        // With its offset, the answer tells where the editor has the selection now, newer than the report (#834);
+        // with no selection known (-1) only such an answer is taken.
+        val newer = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 8, 13, 0)
+        }
+        assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, 4, 7))
+        assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, -1, -1))
+        assertEquals(null, RewriteEdit.read(threeReads, -1, -1))
         // More than asked for: left out as the three reads leave it.
         val whole = object : InputConnectionWrapper(connection(), false) {
             override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 4, 7, 0)
@@ -1009,6 +1021,124 @@ class ReadLimitServiceTest {
         assertEquals(emptyList<String>(), failed)
     }
 
+    // ------------------------------------------------------------------ a tool tapped while reports are late (#834)
+
+    @Test
+    fun `a tool tapped while the app's reports are late rewrites the text where it is`() {
+        assertEquals(emptyList<String>(), wrongTools(late = true))
+    }
+
+    @Test
+    fun `a tool tapped with the reports in rewrites the text as before`() {
+        assertEquals(emptyList<String>(), wrongTools(late = false))
+    }
+
+    @Test
+    fun `a tool tapped while reports are late reads the field's text in one read`() {
+        // Its own read: the word it ends and the strip may read more while reports are late, as they do for a key.
+        for ((name, _) in toolTaps()) {
+            fresh()
+            reporting = false
+            type("one two three")
+            val asked = editor.answered
+            val textAsked = editor.textReads
+            toolTaps().getValue(name)()
+            val reads = editor.textReads - textAsked
+            println("$name, reports late: $reads reads of the text, ${editor.answered - asked} in all")
+            assertTrue("$name: the text not read", toolReadText(name))
+            assertEquals(name, 1, reads)
+            call("leavePanels", false)
+        }
+    }
+
+    @Test
+    fun `a tool tapped with the reports in rewrites the text as before in an editor that gives no offset`() {
+        assertEquals(emptyList<String>(), wrongTools(late = false, noOffset = true))
+    }
+
+    /**
+     * Each tool in each of [lateScenes], with the reports held back ([late]) or in, in an editor that gives
+     * the text around the selection with its offset or without ([noOffset]): what it left that is not what was meant.
+     */
+    private fun wrongTools(late: Boolean, noOffset: Boolean = false): List<String> {
+        val wrong = ArrayList<String>()
+        for ((scene, expected) in lateScenes()) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late, noOffset, scene = scene.second)
+            val case = "${scene.first}, $name, reports ${if (late) "late" else "in"}${if (noOffset) ", no offset" else ""}"
+            println("$case: \"$text\"")
+            if (text != expected) wrong += "$case: \"$text\", expected \"$expected\""
+        }
+        return wrong
+    }
+
+    /**
+     * The scenes a tool is tapped in, by name, each with the field after the tool rewrote its text in
+     * capitals: "one two three" typed, then nothing more, a tap elsewhere, a deletion, or a selection.
+     */
+    private fun lateScenes(): List<Pair<Pair<String, () -> Unit>, String>> = listOf(
+        ("right after typing" to {}) to "ONE TWO THREE",
+        ("after a tap elsewhere" to { field.setSelection(3); note() }) to "ONE TWO THREE",
+        ("after a deletion" to { repeat(2) { pressTimed(DEL) } }) to "ONE TWO THR",
+        ("with \"two\" selected" to { field.setSelection(4, 7); note() }) to "one TWO three",
+    )
+
+    /**
+     * "one two three" typed and [scene] done, their reports held back when [late]; then the tool [name]
+     * tapped, its answer the text it read in capitals, and Insert or Use for a panel. The field once every
+     * report is in.
+     */
+    private fun toolOn(name: String, late: Boolean, noOffset: Boolean, scene: () -> Unit): String {
+        fresh()
+        editor.noOffset = noOffset
+        reporting = !late
+        type("one two three")
+        scene()
+        if (!late) reportAll()
+        if (name == FIX_ERRORS) {
+            val hostClass = Class.forName(LlmKeyboardService::class.java.name + "\$QuickFixHost")
+            val host = hostClass.getDeclaredConstructor(LlmKeyboardService::class.java)
+                .apply { isAccessible = true }.newInstance(service) as QuickFixController.Host
+            setServiceField("quickFix", QuickFixController(service, host, UpperEngine()))
+        }
+        toolTaps().getValue(name)()
+        if (name != FIX_ERRORS) {
+            val panel = field(if (name == STYLE) "stylePanel" else "translatePanel")!!
+            val read = if (name == STYLE) (privateOf(panel, "scope") as RewriteEdit.Scope?)?.text
+            else (privateOf(panel, "source") as? TranslateLogic.Source.FromField)?.scope?.text
+            setPrivate(panel, "answer", read.orEmpty().uppercase())
+            setPrivate(panel, "running", false)
+            tapPanel(panel, if (name == STYLE) "getOnInsert" else "getOnUse")
+        }
+        note()
+        reporting = true
+        settle()
+        call("leavePanels", false)
+        settle()
+        return field.text.toString()
+    }
+
+    /** A model that answers at once with the text it is given in capitals. */
+    private class UpperEngine : StyleEngine {
+        override val model = ModelEntry.DEFAULT
+        override val modelReady = true
+        override fun isCurrent(run: Int) = true
+        override fun start(style: Style, into: String?, text: String, listener: LlmClient.Listener, tool: String?): Int {
+            listener.onPiece(text.uppercase())
+            listener.onDone(null, false, false)
+            return 1
+        }
+        override fun startOwn(instruction: String, into: String?, text: String, listener: LlmClient.Listener): Int =
+            start(Style.DEFAULT, into, text, listener, null)
+        override fun stop() = Unit
+        override fun status(callback: (LlmClient.Status) -> Unit) = Unit
+        override fun keyboardHidden() = Unit
+        override fun destroy() = Unit
+    }
+
+    private fun setServiceField(name: String, value: Any?) {
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
     /** The Undo menu's rows, as a hold on Undo opens it. */
     @Suppress("UNCHECKED_CAST")
     private fun undoMenu(): List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row> {
@@ -1116,6 +1246,7 @@ class ReadLimitServiceTest {
         editor.slowEvery = 0
         editor.nullExtracted = 0
         editor.noSurrounding = false
+        editor.noOffset = false
         editor.nothing = false
         reporting = true
         reportAll()
@@ -1214,13 +1345,18 @@ class ReadLimitServiceTest {
         var nullExtracted = 0
         /** The editor does not give the text around the cursor in one read (before Android 12, some apps): null at once, no slow read. */
         var noSurrounding = false
+        /** The editor gives the text around the cursor without its offset in the field (-1), as it may. */
+        var noOffset = false
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
         private var extractedRead = false
 
+        /** The reads made for a tool's text ([RewriteEdit.read]), of [answered]. */
+        var textReads = 0
         private fun <T> read(extracted: Boolean = false, answer: () -> T): T? {
             answered++
+            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) textReads++
             if (slowAfterExtracted) {
                 if (extractedRead) {
                     slowAfterExtracted = false
@@ -1255,7 +1391,8 @@ class ReadLimitServiceTest {
                 answered++
                 return null
             }
-            return read { super.getSurroundingText(beforeLength, afterLength, flags) }
+            val around = read { super.getSurroundingText(beforeLength, afterLength, flags) } ?: return null
+            return if (noOffset) SurroundingText(around.text, around.selectionStart, around.selectionEnd, -1) else around
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
