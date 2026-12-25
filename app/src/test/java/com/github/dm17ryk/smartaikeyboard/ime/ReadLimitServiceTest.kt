@@ -1,10 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.text.Selection
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -377,6 +381,54 @@ class ReadLimitServiceTest {
         editor.nothingAfter = false
         assertEquals("one two", own?.before)
         assertEquals("", own?.after)
+    }
+
+    @Test
+    fun `the tools read the field right from an editor that answers the text around the selection its own way`() {
+        val text = "one two three four "
+        type(text)
+        settle()
+        field.setSelection(4, 7)
+        note()
+        settle()
+        // What the three reads give; an answer in one read that does not agree with the selection is not taken.
+        val threeReads = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? = null
+        }
+        val want = RewriteEdit.read(threeReads, 4, 7)
+        assertEquals(RewriteEdit.Field("one ", "two", " three four ", 4, 7), want)
+        val styled = SpannableString(text).apply {
+            setSpan(StyleSpan(Typeface.BOLD), 4, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            BaseInputConnection.setComposingSpans(this)
+        }
+        val answers = mapOf(
+            "cut short before the selection" to SurroundingText(text.substring(2), 2, 5, -1),
+            "its selection one further on" to SurroundingText(text, 5, 8, -1),
+            "a selection of another length" to SurroundingText(text, 4, 6, -1),
+            "a wrong offset in the field" to SurroundingText(text, 4, 7, 3),
+            "a selection outside its text" to SurroundingText("one", 4, 7, -1),
+            "styled text" to SurroundingText(styled, 4, 7, 0),
+            "the selection backwards" to SurroundingText(text, 7, 4, 0),
+        )
+        for ((name, answer) in answers) {
+            var aside = 0
+            val own = object : InputConnectionWrapper(connection(), false) {
+                override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = answer
+                override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(n, flags).also { aside++ }
+            }
+            assertEquals(name, want, RewriteEdit.read(own, 4, 7))
+            println("$name: ${if (aside == 0) "taken in one read" else "read in three"}")
+        }
+        // More than asked for: left out as the three reads leave it.
+        val whole = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 4, 7, 0)
+        }
+        assertEquals(RewriteEdit.Field("ne ", "two", " th", 4, 7), RewriteEdit.read(whole, 4, 7, window = 3))
+        assertEquals(RewriteEdit.read(threeReads, 4, 7, window = 3), RewriteEdit.read(whole, 4, 7, window = 3))
+        // An editor that answers right is read once.
+        val asked = editor.answered
+        assertEquals(want, RewriteEdit.read(connection(), 4, 7))
+        assertEquals("reads of an editor that answers right", 1, editor.answered - asked)
     }
 
     @Test
