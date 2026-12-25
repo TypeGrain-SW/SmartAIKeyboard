@@ -20,6 +20,10 @@ class Misspellings(
     endings: List<Ending> = emptyList(),
     /** Words that end like that but are no slip ("вороват"): [endingFixOf] leaves them alone. */
     private val endingWords: Set<String> = emptySet(),
+    /** The endings of one verb's forms after its stem ("ть", "ет", "ют", "л"), for the verb forms of [Corrector] (#805). */
+    val verbEndings: List<String> = emptyList(),
+    /** The ending of the verb form a word before asks for ("надо": "ть", "он": "ет"), for the verb forms of [Corrector] (#805). */
+    val formAfter: Map<String, String> = emptyMap(),
 ) {
 
     /**
@@ -61,20 +65,26 @@ class Misspellings(
      * This table with the endings and words read from [reader] (the language's .endings file); itself when
      * null. A line is "wrong<TAB>right" (put in), "wrong<TAB>right<TAB>forms" (no made-up forms only, see
      * [Ending.putIn]), or one word that stays. A line with another third field is skipped.
+     * For the verb forms of [Corrector] (#805): "verb<TAB>endings" lists the endings of one verb's forms (space-separated),
+     * "after<TAB>ending<TAB>words" the words before that ask for the form in that ending.
      */
     fun withEndings(reader: BufferedReader?): Misspellings {
         if (reader == null) return this
         val read = ArrayList<Ending>()
         val alone = HashSet<String>()
+        val verb = ArrayList<String>()
+        val after = HashMap<String, String>()
         for (raw in reader.lineSequence()) {
             val parts = raw.substringBefore('#').trim().split('\t').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-            when (parts.size) {
-                1 -> alone += parts[0]
-                2 -> read += Ending(parts[0], parts[1])
-                3 -> if (parts[2] == FORMS_ONLY) read += Ending(parts[0], parts[1], putIn = false)
+            when {
+                parts.size == 2 && parts[0] == VERB -> verb += parts[1].split(' ').filter { it.isNotEmpty() }
+                parts.size == 3 && parts[0] == AFTER -> parts[2].split(' ').filter { it.isNotEmpty() }.forEach { after[it] = parts[1] }
+                parts.size == 1 -> alone += parts[0]
+                parts.size == 2 -> read += Ending(parts[0], parts[1])
+                parts.size == 3 && parts[2] == FORMS_ONLY -> read += Ending(parts[0], parts[1], putIn = false)
             }
         }
-        return Misspellings(fixes, endings + read, endingWords + alone)
+        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after)
     }
 
     companion object {
@@ -82,6 +92,12 @@ class Misspellings(
 
         /** The third field of an .endings line whose ending is not put in ([Ending.putIn]). */
         private const val FORMS_ONLY = "forms"
+
+        /** The first field of an .endings line with the endings of a verb's forms ([verbEndings]). */
+        private const val VERB = "verb"
+
+        /** The first field of an .endings line with the words before that ask for a form ([formAfter]). */
+        private const val AFTER = "after"
 
         fun load(reader: BufferedReader): Misspellings = Misspellings(
             reader.lineSequence()

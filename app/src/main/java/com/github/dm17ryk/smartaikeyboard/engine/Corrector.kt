@@ -690,8 +690,8 @@ class Corrector(
     private fun named(result: Result, cue: String?, previous: String?): Result {
         if (!capitalizeNames) return result
         val listed = properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
-        // The names the user writes with a capital (#679) lead the list's, in the middle of a sentence only.
-        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, config.maxResults, previous, ::isOrdinaryWord) ?: listed
+        // The names the user writes with a capital (#679) are offered second, in the middle of a sentence only.
+        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, ::isOrdinaryWord, ::isCapitalOnly) ?: listed
     }
 
     /**
@@ -795,6 +795,24 @@ class Corrector(
      */
     fun hyphenWord(parts: List<String>): String? =
         hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless(blocked::hits)
+
+    /**
+     * The dictionary's word for [parts] typed with a hyphen between each two and a space beside it ("кто",
+     * "то" of "кто -то"; "e", "mail" of "e - mail"), after the word [context], each letter in the case typed.
+     * The hyphen is the user's, so any hyphenated word the dictionary has will do ("e-mail", though "email"
+     * is about as common, and "תל-אביב", in any language), unless it has it as a typo of the joined
+     * spelling ([Hyphens.isDominated]: "так-же"). Never a word said twice ("hello - hello", "привет -
+     * привет"): the dictionary has such doubles from subtitles, and a dash between the same word twice is
+     * as often a repetition, so it stays as typed. Null otherwise, and never a Never suggest word (#45, #796).
+     */
+    fun typedHyphenWord(parts: List<String>): String? {
+        if (parts.size < 2 || parts.any { it.isEmpty() }) return null
+        val lower = parts.map { it.lowercase() }
+        if (lower.distinct().size == 1) return null
+        val word = lower.joinToString("-")
+        if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
+        return matchCase(parts.joinToString(""), word).takeUnless(blocked::hits)
+    }
 
     /** Told about every word removed with [removeUserWord], to drop it from the saved dictionary. */
     @Volatile var onWordForgotten: (String) -> Unit = {}
@@ -1255,7 +1273,13 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
-                val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                // A verb's forms are one reading, and the word before picks the form (#805).
+                val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
+                    pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
+                        farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
+                        noRival = slipSplitTexts, completionPrefixes = prefixes)
+                } ?: usualVerdict
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -3247,6 +3271,42 @@ class Corrector(
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
 
     /**
+     * A verb typed with its ending cut to its last letter (#805): "Он подкибыват" is подкидывает,
+     * "Надо подкибыват" подкидывать. The forms of one verb ([Misspellings.verbEndings] after one stem:
+     * подкидывает, подкидывал, подкидывать) read the keys alike, so they took the margin from each other
+     * and the typed word stayed, though every reading near the top was that verb. Decided in two steps:
+     * - the verb: all its forms count as one reading, at the best form's score, and that reading must
+     *   lead every other reading and the typed word as any word does ([judge], the usual rules);
+     * - the form: the word before ([Misspellings.formAfter]) decides, the infinitive after a modal
+     *   verb, -ет after "он", and only a form that ends in the typed word's last letter.
+     * Only where the usual [verdict] keeps the typed word by the margin: a word it puts in stays its
+     * pick ("они сделалт" stays сделали, not сделают). Null where the rule has nothing to say: a
+     * language without these lines, a likely name, a top reading that is no such verb, no word before
+     * that decides. [pool]: the readings, best first.
+     */
+    private fun verbForm(
+        typed: String, verdict: Pick, pool: List<Suggestion>, previous: String?, nameLike: Boolean,
+        judge: (List<Suggestion>) -> Pick,
+    ): Pick? {
+        val endings = misspellings.verbEndings
+        if (endings.isEmpty() || nameLike || verdict.text != null || verdict.kept != Kept.MARGIN) return null
+        val last = typed.last()
+        val asked = previous?.let { misspellings.formAfter[it] }?.takeIf { it.last() == last } ?: return null
+        val top = pool.firstOrNull() ?: return null
+        val stem = endings.sortedByDescending { it.length }
+            .firstOrNull { top.text.endsWith(it) && top.text.length > it.length + MIN_VERB_STEM }
+            ?.let { top.text.dropLast(it.length) } ?: return null
+        // A verb, not a noun that happens to end so: its infinitive (the first ending) is a word.
+        if (!lexicon.contains(stem + endings.first())) return null
+        val family = pool.filter { s -> s.text.startsWith(stem) && s.text.length > stem.length && s.text.substring(stem.length) in endings }
+        val target = family.firstOrNull { it.text == stem + asked } ?: return null
+        // Another form of the verb nearly as good is a slip of that form, not of the asked one ("он думат": думал).
+        if (family.any { it !== target && it.score > target.score - VERB_FORM_LEAD }) return null
+        val asOne = (pool.filter { s -> family.none { it === s } } + target.copy(score = top.score)).sortedByDescending { it.score }
+        return judge(asOne).takeIf { it.text == target.text }
+    }
+
+    /**
      * Whether a dictionary word among [ranked] reads the typed keys at most [Config.formNearWordBand]
      * dearer than the generated form [form] (#762): such a form is not put in.
      */
@@ -3680,6 +3740,16 @@ class Corrector(
         private const val MAX_PREFIXED = 8
         /** Longest ending swapped for the typed one ("ами" for "а"). */
         private const val MAX_ENDING = 3
+        /** A verb's stem ([verbForm], #805) is longer than this: "да" of "дать" is too short to tell. */
+        private const val MIN_VERB_STEM = 2
+        /**
+         * Least lead of the asked verb form over the verb's other forms ([verbForm], #812 review). Without
+         * it "он" was only 3:1 right to wrong over the words after "он" at their real counts (118:43 and
+         * 102:38 on two seeds, 170:56 with the learned touch table), most wrong ones pasts in -ал: "он
+         * думат" (думал) gave думает. With 0.25 it is 132:15 (61:3 round the key centres, 71:12 with the
+         * table). 0.5 is no better and loses "Он подкибыват" with the table, whose lead is 0.47.
+         */
+        private const val VERB_FORM_LEAD = 0.25
         /**
          * Least [Inflections.reliability] of an ending swap that makes a missing form. Real endings
          * are far above it (Russian "мы" -> "ма" 0.83, English "rs" -> "r" 0.97, Hebrew "רים" -> "ר"
