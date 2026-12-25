@@ -227,7 +227,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
      * case, #785): such a word gets no form, whatever its row says.
      */
     fun apply(
-        result: Corrector.Result, maxResults: Int, previous: String?, ordinary: (String) -> Boolean,
+        result: Corrector.Result, previous: String?, ordinary: (String) -> Boolean,
         capitalOnly: (String) -> Boolean = { false },
     ): Corrector.Result {
         if (rows.isEmpty() || previous == null || previous == BigramModel.START || result.autoCorrection != null) return result
@@ -237,7 +237,8 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         val row = rows[typed] ?: return result
         val form = row.form
         if (form == typed || !form.equals(typed, ignoreCase = true) || capitalOnly(typed) || !row.offered(ordinary(typed))) return result
-        val shown = second(result.suggestions, form).take(maxResults)
+        // The list grows by one, none is cut: the strip shows three and the checks read the list as without the offer.
+        val shown = second(result.suggestions, form)
         return if (shown == result.suggestions) result else result.copy(suggestions = shown)
     }
 

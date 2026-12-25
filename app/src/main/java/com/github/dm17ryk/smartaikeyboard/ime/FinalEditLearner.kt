@@ -637,9 +637,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.
         if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
-        // The capital the keyboard put in (a name of the list, a learned one) changes no letter: the word was kept as typed.
-        val capitalsOnly = w.corrected && w.typed != w.committed && w.typed.equals(w.committed, ignoreCase = true)
-        if ((w.corrected && !capitalsOnly) || w.picked || typed != word || c == null) return
+        if (w.corrected || w.picked || typed != word || c == null) return
         if (c.isKnown(counted)) {
             // The letters landed where the user meant them: learn their touch points. Letters picked with the
             // lens (#401) were not hit by a finger: they teach nothing about where it lands.

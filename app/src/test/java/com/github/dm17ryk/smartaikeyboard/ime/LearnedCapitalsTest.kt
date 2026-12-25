@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -401,9 +402,18 @@ class LearnedCapitalsTest {
 
     @Test
     fun `an offered name is second on the strip, and nothing is written`() {
-        val out = learned().apply(result("zorbex", null, "zorbez", "zorbey"), 3, "met", notOrdinary)
+        val out = learned().apply(result("zorbex", null, "zorbez", "zorbey"), "met", notOrdinary)
         assertNull(out.autoCorrection)
         assertEquals(listOf("zorbez", "Zorbex", "zorbey"), out.suggestions.map { it.text })
+    }
+
+    @Test
+    fun `the offer cuts nothing from the list, so the checks read it as without the offer`() {
+        val r = result("zorbex", null, "zorbez", "zorbey", "zorbel")
+        val out = learned().apply(r, "met", notOrdinary)
+        assertEquals(r.suggestions.size + 1, out.suggestions.size)
+        assertEquals(r.suggestions.map { it.text }, out.suggestions.map { it.text }.filter { it != "Zorbex" })
+        assertEquals("the strip's three slots still get a word each", listOf("zorbez", "Zorbex", "zorbey"), out.suggestions.take(3).map { it.text })
         assertFalse(out.capitalized)
     }
 
@@ -411,7 +421,7 @@ class LearnedCapitalsTest {
     fun `a word the corrector changes, a slip or a correction, is offered no capital`() {
         val c = learned()
         val r = result("zorbexx", "zorbex", "zorbex")
-        assertEquals(r, c.apply(r, 3, "met", notOrdinary))
+        assertEquals(r, c.apply(r, "met", notOrdinary))
     }
 
     @Test
@@ -419,7 +429,7 @@ class LearnedCapitalsTest {
         val c = learned()
         for (previous in listOf(BigramModel.START, null)) {
             val r = result("zorbex")
-            assertEquals(r, c.apply(r, 3, previous, notOrdinary))
+            assertEquals(r, c.apply(r, previous, notOrdinary))
         }
     }
 
@@ -428,7 +438,7 @@ class LearnedCapitalsTest {
         val c = learned()
         for (typed in listOf("ZORBEX", "ZorBex", "Zorbex")) {
             val r = result(typed)
-            assertEquals(r, c.apply(r, 3, "met", notOrdinary))
+            assertEquals(r, c.apply(r, "met", notOrdinary))
         }
     }
 
@@ -437,25 +447,25 @@ class LearnedCapitalsTest {
         val undone = learned(3).also { it.noteUndone("zorbex") }
         for (c in listOf(learned(1), undone)) {
             val r = result("zorbex", null, "zorbez", "zorbey")
-            assertEquals(r, c.apply(r, 3, "met", notOrdinary))
+            assertEquals(r, c.apply(r, "met", notOrdinary))
         }
     }
 
     @Test
     fun `it changes the strip only, never the letters`() {
-        val out = learned().apply(result("zorbex", null, "zorbez"), 3, "met", notOrdinary)
+        val out = learned().apply(result("zorbex", null, "zorbez"), "met", notOrdinary)
         assertEquals(setOf("zorbex", "zorbez"), out.suggestions.map { it.text.lowercase() }.toSet())
     }
 
     @Test
     fun `the user's form is offered beside the list's, McDonald and Mcdonald`() {
         val c = learned(form = "Mcdonald")
-        val out = c.apply(result("mcdonald", null, "McDonald"), 3, "met", notOrdinary)
+        val out = c.apply(result("mcdonald", null, "McDonald"), "met", notOrdinary)
         assertNull(out.autoCorrection)
         assertEquals(listOf("McDonald", "Mcdonald"), out.suggestions.map { it.text })
         // What the user typed with capitals of their own is left alone.
         val typedSo = result("McDonald")
-        assertEquals(typedSo, c.apply(typedSo, 3, "met", notOrdinary))
+        assertEquals(typedSo, c.apply(typedSo, "met", notOrdinary))
     }
 
     @Test
@@ -564,20 +574,25 @@ class LearnedCapitalsTest {
         listOf("чтобы", "если", "когда").forEach { ru.send("ждали $it Ыы пришли") }
         assertEquals(fresh.written("ыы", "чтобы"), ru.written("ыы", "чтобы"))
         assertNotEquals("Вы", ru.written("ыы", "чтобы"))
+        // The offer moves a word of the strip, it does not push one out.
+        val offer = ru.strip("ыы", "чтобы")
+        assertEquals(fresh.strip("ыы", "чтобы"), offer.filter { it != "Ыы" })
     }
 
-    // A change of capitals only is a word kept (#807 review): the name still becomes the user's word.
+    // A capital the keyboard put in is a correction for the learner, as on master: it teaches no touch points.
 
     @Test
-    fun `a capital the keyboard put in is a word kept, so a name becomes the user's word, and its slips are mended`() {
-        repeat(3) {
+    fun `a word the keyboard capitalised teaches no touch points, one kept as typed does`() {
+        val touches = List(5) { com.github.dm17ryk.smartaikeyboard.engine.Touch(0.3f, 0.1f) }
+        fun send(committed: String, corrected: Boolean) {
             learner.onCommitted(CommittedWord("we", "we", false, null))
-            learner.onCommitted(CommittedWord("met", "met", false, null))
-            learner.onCommitted(CommittedWord("zorbex", "Zorbex", corrected = true, touches = null))
-            learner.finish("we met Zorbex")
+            learner.onCommitted(CommittedWord("table", committed, corrected = corrected, touches = touches))
+            learner.finish("we $committed")
         }
-        assertTrue("learned at the third use, as a word typed in lower case is", corrector.isKnown("zorbex"))
-        assertEquals("zorbex", corrector.correct("zorbec", previous = "met").autoCorrection?.lowercase())
+        repeat(30) { send("Table", corrected = true) }
+        assertNull(corrector.personal!!.touchOffset('t'))
+        repeat(30) { send("table", corrected = false) }
+        assertNotNull(corrector.personal!!.touchOffset('t'))
     }
 
     @Test

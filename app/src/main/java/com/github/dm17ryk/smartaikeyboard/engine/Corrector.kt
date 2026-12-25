@@ -691,7 +691,7 @@ class Corrector(
         if (!capitalizeNames) return result
         val listed = properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
         // The names the user writes with a capital (#679) are offered second, in the middle of a sentence only.
-        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, config.maxResults, previous, ::isOrdinaryWord, ::isCapitalOnly) ?: listed
+        return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, ::isOrdinaryWord, ::isCapitalOnly) ?: listed
     }
 
     /**
