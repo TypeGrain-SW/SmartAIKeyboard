@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Hyphens put back while typing, and Delete right after taking them out again (#177). */
@@ -130,6 +132,85 @@ class HyphenSessionTest {
         session.reset()
         type("какой-то -то - ктото ")
         assertEquals("какой-то -то - кто-то ", editor.toString())
+    }
+
+    /** [s] typed into a new field whose corrector is [corrector]: the field. */
+    private fun typeNew(corrector: () -> Corrector?, s: String, ready: AutocorrectSession.() -> Unit = {}): FakeEditor {
+        val field = FakeEditor()
+        val other = AutocorrectSession(field, corrector)
+        for (ch in s) if (ch == ' ') other.onSpace() else other.onLetter(ch.toString())
+        other.ready()
+        return field
+    }
+
+    @Test
+    fun `a hyphenated word typed with a space beside its hyphen is joined, and Delete puts back what was typed (#796)`() {
+        type("кто -то ")
+        assertEquals("кто-то ", editor.toString())
+        // Word number 2: "кто" was the first; its entry is replaced.
+        assertEquals(CommittedWord("кто -то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2), committed.last())
+        backspace()
+        assertEquals("кто -то", editor.toString())
+        for ((typed, joined) in listOf(
+            "как - то " to "как-то ", "по- моему " to "по-моему ", "что -то " to "что-то ", "из - за " to "из-за ",
+            "во- первых " to "во-первых ", "кто -нибудь " to "кто-нибудь ", "Кто -то " to "Кто-то ",
+        )) {
+            assertEquals(typed, joined, typeNew({ ru }, typed).toString())
+        }
+        // The hyphen beside a space joins every word of it: both entries are replaced.
+        committed.clear()
+        editor.text.setLength(0)
+        session.reset()
+        type("как - то ")
+        val joined = committed.last()
+        assertEquals(CommittedWord("как - то", "как-то", corrected = true, touches = null, replaces = 2, id = joined.id), joined)
+        backspace()
+        assertEquals("как - то", editor.toString())
+    }
+
+    @Test
+    fun `in English and Hebrew too, and only into a hyphenated word the dictionary has (#796)`() {
+        val en = TestData.corrector("en")
+        for ((typed, shown) in listOf(
+            "e - mail " to "e-mail ", "x- ray " to "x-ray ", "well -known " to "well-known ", "so- called " to "so-called ",
+            // No such word: the words and the hyphen stay as typed.
+            "hello - hello " to "hello - hello ", "hello -hello " to "hello -hello ", "hello- hello " to "hello- hello ",
+            // A hyphen before the first word or after the last is no hyphen between parts.
+            "- hello " to "- hello ", "-well known " to "-well known ", "well known- " to "well known- ",
+            // A word left open at a hyphen is never read again with the word before it either (#495).
+            "th violin- " to "th violin- ",
+        )) {
+            assertEquals(typed, shown, typeNew({ en }, typed).toString())
+        }
+        for ((typed, shown) in listOf("привет - привет " to "привет - привет ", "- привет " to "- привет ", "кто- -то " to "кто- -то ")) {
+            assertEquals(typed, shown, typeNew({ ru }, typed).toString())
+        }
+        val he = TestData.corrector("he")
+        for ((typed, shown) in listOf("תל -אביב " to "תל-אביב ", "בית - ספר " to "בית-ספר ", "שלום - שלום " to "שלום - שלום ")) {
+            assertEquals(typed, shown, typeNew({ he }, typed).toString())
+        }
+    }
+
+    @Test
+    fun `the strip never offers to correct a word with a hyphen at its edge (#796)`() {
+        type("привет-")
+        val result = ru.correct("привет-")
+        assertEquals("the corrector alone would drop the hyphen", "привет", result.autoCorrection)
+        assertNull("what Space puts in: the word as typed", session.correctionOnSpace(result))
+        assertEquals("a word without one still is", "привет", session.correctionOnSpace(ru.correct("превет")))
+    }
+
+    @Test
+    fun `a word finished while the dictionary loads is checked once it is there, with a hyphen word after it (#796)`() {
+        val en = TestData.corrector("en")
+        for ((c, typed, shown) in listOf(
+            Triple(ru, "превет - ", "привет - "), Triple(ru, "превет -то ", "привет -то "), Triple(ru, "превет- ", "превет- "),
+            Triple(en, "wrold teh- ", "world teh- "), Triple(en, "wrold - ", "world - "),
+        )) {
+            var loaded: Corrector? = null
+            val field = typeNew({ loaded }, typed) { loaded = c; onCorrectorReady() }
+            assertEquals(typed, shown, field.toString())
+        }
     }
 
     @Test
