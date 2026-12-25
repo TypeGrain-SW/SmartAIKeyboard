@@ -165,6 +165,7 @@ internal fun WordSource.label(ctx: Context): String = ctx.getString(when (this) 
     WordSource.HAND -> R.string.learned_source_hand
     WordSource.AI -> R.string.learned_source_ai
     WordSource.UNKNOWN -> R.string.learned_source_unknown
+    WordSource.NAME -> R.string.learned_source_name
 })
 
 internal fun RemovedReason.label(ctx: Context): String = ctx.getString(when (this) {
