@@ -74,10 +74,13 @@ object QuickFix {
         }
     }
 
-    /** How a tap ended (or that it runs), for the notice and the `quick_fix` event. */
+    /**
+     * How a tap ended (or that it runs), for the notice and the `quick_fix` event. [EDITOR_SLOW] is no
+     * tool's: an Undo or Redo tap did nothing, the app being too slow to answer (#808).
+     */
     enum class Outcome {
         RUNNING, FIXED, NO_CHANGE, EMPTY, TOO_LONG, NO_MODEL, UNREADABLE, CHANGED_MEANWHILE, NO_ANSWER,
-        CUT_OFF, STOPPED, HOT, ERROR, UNDONE, CANNOT_UNDO;
+        CUT_OFF, STOPPED, HOT, ERROR, UNDONE, CANNOT_UNDO, EDITOR_SLOW;
 
         /** The name in the debug log. */
         val logName: String get() = name.lowercase()
@@ -127,6 +130,7 @@ object QuickFix {
                 Outcome.STOPPED -> R.string.quick_fix_stopped
                 Outcome.UNDONE -> R.string.quick_fix_undone
                 Outcome.CANNOT_UNDO -> R.string.quick_fix_cannot_undo
+                Outcome.EDITOR_SLOW -> R.string.editor_slow
                 else -> 0 // HOT, ERROR: the model process's message
             }
             Notice(text, text, Action.DISMISS, NOTE_MS)
