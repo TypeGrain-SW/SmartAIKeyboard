@@ -9,10 +9,10 @@ import org.junit.Test
 
 /**
  * The learned capitals of simulated users (#679), English and Russian, none of whom typed anything before:
- * - 200 made-up names, each in three messages with a capital, after a different word each time: all put in;
- * - 40 ordinary words written in lower case and with a capital by accident twice (and once after a comma): none put in,
+ * - 200 made-up names, each in three messages with a capital, after a different word each time: all offered;
+ * - 40 ordinary words written in lower case and with a capital by accident twice (and once after a comma): none offered,
  *   whatever the order of the two;
- * - ordinary words that are a friend's name ("Rose", "Вера"), written with a capital five times: no row, none put in
+ * - ordinary words that are a friend's name ("Rose", "Вера"), written with a capital five times: no row, none offered
  *   (an ordinary word never gets a capital of its own, #807).
  * The same with a capital after a comma ("Hi, Anna") counted, which is off: the printed line says what switching it on would cost.
  */
@@ -68,7 +68,7 @@ class LearnedCapitalsEvalTest {
             learner.finish(text)
         }
 
-        fun putIn(word: String): Boolean = capitals.entryFor(word, corrector.isOrdinaryWord(word))?.putIn == true
+        fun offered(word: String): Boolean = capitals.offeredFor(word, corrector.isOrdinaryWord(word)) != null
     }
 
     private data class Outcome(val names: Int, val ordinary: Int, val ordinaryRows: Int, val friends: Int, val friendCount: Int)
@@ -94,13 +94,13 @@ class LearnedCapitalsEvalTest {
         }
         for (f in friends) repeat(5) { u.send(l.lowerSentence(f.replaceFirstChar(Char::uppercase))) }
         return Outcome(
-            names.count(u::putIn), common.count(u::putIn), common.count { u.capitals.row(it) != null } + friends.count { u.capitals.row(it) != null },
-            friends.count(u::putIn), friends.size,
+            names.count(u::offered), common.count(u::offered), common.count { u.capitals.row(it) != null } + friends.count { u.capitals.row(it) != null },
+            friends.count(u::offered), friends.size,
         )
     }
 
     @Test
-    fun `names are put in after three messages, ordinary words never, in English and Russian`() {
+    fun `names are offered after three messages, ordinary words never, in English and Russian`() {
         for (l in listOf(english, russian)) {
             val off = simulate(l, afterComma = false)
             val on = simulate(l, afterComma = true)

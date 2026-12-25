@@ -68,12 +68,9 @@ internal object CapitalUses {
     /**
      * The keyboard put a capital on [w] that the user did not type: a letter of what was committed is a capital
      * where the typed one is not ("iphone" to "iPhone", "Mcdonald" to "McDonald" too, not only a first letter).
-     * A word picked from the strip is the user's choice, unless it was the one Space would have committed.
+     * Picking the form from the strip is not the user's own capital either: only a capital typed by hand counts.
      */
-    fun keyboardCapital(w: CommittedWord): Boolean {
-        if (w.picked && !w.autoPick) return false
-        return capitalAdded(w)
-    }
+    fun keyboardCapital(w: CommittedWord): Boolean = capitalAdded(w)
 
     /** What was committed has a capital where what was typed has none. */
     fun capitalAdded(w: CommittedWord): Boolean {

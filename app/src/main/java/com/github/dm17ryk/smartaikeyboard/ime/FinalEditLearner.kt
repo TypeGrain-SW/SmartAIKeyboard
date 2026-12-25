@@ -605,7 +605,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // An ordinary word never gets a capital of its own, so its uses are not counted at all.
             if (dictionary.isOrdinaryWord(use.key)) continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
-            val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous) else capitals.noteLower(use.key)
+            val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous, entry.model.wordCount(use.key).toInt()) else capitals.noteLower(use.key)
             if (!changed) continue
             anyChanged = true
             touched += dictionary

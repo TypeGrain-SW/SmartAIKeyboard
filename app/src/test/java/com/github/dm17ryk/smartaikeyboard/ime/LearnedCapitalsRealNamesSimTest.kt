@@ -19,7 +19,9 @@ import kotlin.math.hypot
  * Every answer with the rule is compared with the answer of the same keyboard without it (the same personal
  * data, only [com.github.dm17ryk.smartaikeyboard.engine.Corrector.learnedCapitals] switched off).
  *
- * A. NAMES: a name meant, typed in lower case (exact, or with a slip): the capital given (put in) / offered.
+ * The keyboard only OFFERS a learned capital, so every count of what it writes is 0: no capital is given where the
+ * same keyboard without the rule gives none (the assert at the end).
+ * A. NAMES: a name meant, typed in lower case (exact, or with a slip): the capital given (put in).
  * B. SENTENCES: ordinary held-out sentences typed with scatter. H1: a slip that the keyboard put right before
  *    and is a name now. H2: a word typed right that gets a capital nobody wanted. H3: a slip put right as before
  *    but now with a capital.
@@ -165,7 +167,7 @@ class LearnedCapitalsRealNamesSimTest {
         val formOf = nameKeys.associateWith { u.capitals.row(it)?.form ?: cap(it) }
         println("DEBUG ${l.lang} seed $seed rows ${u.capitals.size}: " + nameKeys.joinToString { k ->
             val row = u.capitals.row(k)
-            "$k ordinary=${u.corrector.isOrdinaryWord(k)} " + (row?.let { "${it.capitalUses}/${it.lowerUses} put=${it.putIn(u.corrector.isOrdinaryWord(k))}" } ?: "no row")
+            "$k ordinary=${u.corrector.isOrdinaryWord(k)} " + (row?.let { "${it.capitalUses}/${it.lowerUses} offered=${it.offered(u.corrector.isOrdinaryWord(k))}" } ?: "no row")
         })
         for (k in nameKeys.take(4)) println("DEBUG $k after ${l.metWord}: ${u.both(k, l.metWord, null)} after ${l.contexts[0]}: ${u.both(k, l.contexts[0], null)}")
 
@@ -256,10 +258,10 @@ class LearnedCapitalsRealNamesSimTest {
             counts.h1Examples.distinct().take(15).forEach { println("    H1 $it") }
             counts.h2Examples.distinct().take(15).forEach { println("    H2 $it") }
             counts.h3Examples.distinct().take(15).forEach { println("    H3 $it") }
-            // The bar (#679): no class of harm. A real name that is a word of the dictionary never gets a capital of
-            // its own (the second review of #807), so the gains counted here are only those of names the dictionary
-            // lacks; the made-up names that must gain are LearnedCapitalsSimTest's.
+            // The bar (#679): nothing the keyboard writes changes, wanted or not (the third review of #807).
             assertEquals("${l.lang} names list $withNames: capitals nobody wanted", 0, counts.h1 + counts.h2 + counts.h3)
+            assertEquals("${l.lang} names list $withNames: capitals given", 0,
+                counts.easyGained + counts.slipGained + counts.sentWantExactGained + counts.sentWantSlipGained)
             val h1 = enumeration.map { it[0] }.average()
             val gain = enumeration.map { it[1] }.average()
             println("  C enumerated slips: ${enumeration.sumOf { it[2] }.toInt()} (word, edit) pairs of frequent words typed as a name; " +
