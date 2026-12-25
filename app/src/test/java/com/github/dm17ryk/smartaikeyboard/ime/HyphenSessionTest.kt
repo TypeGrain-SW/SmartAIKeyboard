@@ -148,7 +148,7 @@ class HyphenSessionTest {
         type("кто -то ")
         assertEquals("кто-то ", editor.toString())
         // Word number 2: "кто" was the first; its entry is replaced.
-        assertEquals(CommittedWord("кто -то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2), committed.last())
+        assertEquals(CommittedWord("кто -то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2, startOfSentence = true), committed.last())
         backspace()
         assertEquals("кто -то", editor.toString())
         for ((typed, joined) in listOf(
@@ -163,7 +163,7 @@ class HyphenSessionTest {
         session.reset()
         type("как - то ")
         val joined = committed.last()
-        assertEquals(CommittedWord("как - то", "как-то", corrected = true, touches = null, replaces = 2, id = joined.id), joined)
+        assertEquals(CommittedWord("как - то", "как-то", corrected = true, touches = null, replaces = 2, id = joined.id, startOfSentence = true), joined)
         backspace()
         assertEquals("как - то", editor.toString())
     }
