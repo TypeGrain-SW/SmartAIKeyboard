@@ -1,0 +1,61 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * One spelling slip in a long Russian word goes in also when the word is past the common words
+ * (#803): "арестократия" (е for и, ten letters and more, [LanguageRules.rareSpellingSlipLength]) became
+ * nothing, as its word is not among the [Corrector.COMMON_WORDS]. A slip in the last letters stays as
+ * before: there the typed word is often another form the dictionary lacks ("родившейся", not
+ * "родившийся"). English keeps the rule off.
+ */
+class LongWordSpellingSlipTest {
+    private val ru = TestData.corrector("ru", withAbbreviations = true, withNames = true)
+    private val before = TestData.corrector("ru", Corrector.Config(spellingSlipRareLength = Int.MAX_VALUE), withAbbreviations = true, withNames = true)
+    private val contexts = listOf(null, BigramModel.START, "эта")
+
+    @Test
+    fun `a vowel slip in a long rarer word is put right`() {
+        for (previous in contexts) {
+            assertEquals("$previous", "аристократия", ru.correct("арестократия", previous).autoCorrection)
+            assertNull("$previous, before", before.correct("арестократия", previous).autoCorrection)
+        }
+        assertEquals("пластиковый", ru.correct("плостиковый", "расплавить").autoCorrection)
+    }
+
+    @Test
+    fun `a slip in the last letters of a long word stays as typed`() {
+        for (previous in contexts + "марины") {
+            assertEquals("$previous", before.correct("родившейся", previous).autoCorrection, ru.correct("родившейся", previous).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a word the user kept stays`() {
+        val c = TestData.corrector("ru", withAbbreviations = true, withNames = true)
+        assertEquals("дезориентирован", c.correct("дизориентирован", "был").autoCorrection)
+        c.addUserWord("дизориентирован")
+        assertNull(c.correct("дизориентирован", "был").autoCorrection)
+    }
+
+    @Test
+    fun `a capital in mid-sentence stays`() {
+        assertNull(ru.correct("Арестократия", "эта").autoCorrection)
+        assertNull(ru.correct("Дизориентирован", "был").autoCorrection)
+    }
+
+    @Test
+    fun `a shorter word, and any English word, is judged as before`() {
+        // Eight and nine letters: under the length the rarer word needs.
+        for (typed in listOf("пеончики", "кастрюлик", "акворелей")) {
+            for (previous in contexts) assertEquals("$typed $previous", before.correct(typed, previous), ru.correct(typed, previous))
+        }
+        val en = TestData.corrector("en")
+        val enBefore = TestData.corrector("en", Corrector.Config(spellingSlipRareLength = Int.MAX_VALUE))
+        for (typed in listOf("sergeivich", "enticipating")) for (previous in listOf(null, BigramModel.START)) {
+            assertEquals("$typed $previous", enBefore.correct(typed, previous), en.correct(typed, previous))
+        }
+    }
+}
