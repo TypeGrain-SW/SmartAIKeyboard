@@ -766,6 +766,20 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `Delete with text selected and no word open, its report late, deletes the selection only`() {
+        // The pick-up's read of the field shows the selection the last report does not (#838).
+        assertEquals(emptyList<String>(), wrongDeletes(late = true, cases = mapOf(
+            "one t[w]o three four" to "one to three four",
+            "one t[wo] three four" to "one t three four",
+            "one two three fo[ur]" to "one two three fo",
+            "on[e t]wo three four" to "onwo three four",
+            "one [two] three four" to "one  three four",
+            "one[ two] three four" to "one three four",
+            "[on]e two three four" to "e two three four",
+        )))
+    }
+
+    @Test
     fun `Delete with text selected and no word open deletes the selection only, in Russian and Hebrew`() {
         reopen("ru")
         val wrong = wrongDeletes(late = false, cases = mapOf(
@@ -1106,7 +1120,7 @@ class LateReportServiceTest {
         val ic = host.inputConnection!!
         val read = RewriteEdit.read(ic, host.selStart, host.selEnd) ?: error("no field read")
         val scope = (RewriteEdit.pick(read) as RewriteEdit.Pick.Ok).scope
-        RewriteEdit.write(ic, RewriteEdit.Edit(scope.start, scope.end, scope.text.uppercase()))
+        check(RewriteEdit.write(ic, read, RewriteEdit.Edit(scope.start, scope.end, scope.text.uppercase()))) { "not written" }
         idle()
         note()
         reportAll()

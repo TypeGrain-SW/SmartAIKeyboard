@@ -538,6 +538,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val models = parts.map { at -> wordAt[at]?.let(typedAt::get) }
             val model = models.firstOrNull() ?: continue
             if (models.any { it !== model } || !learned.add("${model.lang}\t$phrase")) continue
+            // A phrase with a word the user deleted is gone as the word is (#831, see [keep]).
+            val dictionary = corrector()?.takeIf { it.personal === model }
+            if (tokens(phrase).any { isRemoved(dictionary, it) }) continue
             model.learnPhrase(phrase)
             changed += model
         }
@@ -612,13 +615,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // An ordinary word never gets a capital of its own, so its uses are not counted at all.
             if (dictionary.isOrdinaryWord(use.key)) continue
             // A name the user deleted on the Learned words page is on the Removed list: it is counted again only once they add or restore it (#811).
-            if (!dictionary.mayLearn(use.key)) {
-                capitals.noteBlocked(use.key)
-                continue
-            }
+            if (!dictionary.mayLearn(use.key)) continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
-            // The uses made while the word was blocked are in the model's count: they are no lower-case uses (#811).
-            val lowerBefore = if (use.capital) (entry.model.wordCount(use.key).toInt() - capitals.takeBlocked(use.key)).coerceAtLeast(0) else 0
+            // The model counted no use of the word while it was removed ([keep]): its count is the uses before (#811, #831).
+            val lowerBefore = if (use.capital) entry.model.wordCount(use.key).toInt() else 0
             val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous, lowerBefore) else capitals.noteLower(use.key)
             if (!changed) continue
             anyChanged = true
@@ -638,6 +638,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (c != null) c.noteUsed(word) else usedElsewhere(entry.model.lang, word)
     }
 
+    /**
+     * Whether [word] is on the Removed list of [dictionary] and no ordinary word: nothing of it is counted (#831). An
+     * ordinary word of the dictionary gets there too, put by the keyboard itself (an undone correction put right by
+     * hand, [RemovedReason.FIXED]); its count stops the autocorrection of a rare word, so it is counted as always.
+     * Null [dictionary]: nothing can be told of the word.
+     */
+    private fun isRemoved(dictionary: Corrector?, word: String): Boolean =
+        dictionary != null && !dictionary.mayLearn(word) && !dictionary.isOrdinaryWord(word)
+
     /** A word the user kept: [word] in lower case, [written] as it is in the text. */
     private fun keep(entry: Entry, word: String, written: String, previous: String?, model: PersonalModel) {
         val w = entry.word
@@ -649,10 +658,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (w.dropped) return noteUsed(entry, counted)
         // Kept for its period alone (#795): a short form, no use of the word.
         if (w.shortForm) return noteUsed(entry, counted)
-        model.learnWord(previous, counted)
+        // A word the user deleted (the Removed list, [Corrector.mayLearn]) is gone everywhere until they restore or
+        // add it: no use of it is counted, in the model or in the words, nor a pair with it (#831). Nothing is left
+        // to take off at Restore, Add or a rename, whatever happened in between (a restart too).
+        if (!isRemoved(c, counted)) {
+            model.learnWord(previous?.takeIf { !isRemoved(c, it) }, counted)
+            // A word learned as it was committed (an undo, the pick that added it) started at one use.
+            if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
+        }
         val typed = w.typed.lowercase()
-        // A word learned as it was committed (an undo, the pick that added it) started at one use.
-        if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
         if (w.corrected || w.picked || typed != word || c == null) return
         if (c.isKnown(counted)) {
             // The letters landed where the user meant them: learn their touch points. Letters picked with the
@@ -692,8 +706,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val about = listOf("capital" to (finalCapital || hasCapital(w.typed) || hasCapital(w.committed)), "n" to w.id.takeIf { it > 0 })
         if (!isClose(typed, final) && !isClose(token, final)) return false // rewritten, not fixed
         val c = dictionaryOf(entry)
-        if (learnPair) {
-            model.learnWord(previous, final)
+        if (learnPair && !isRemoved(c, final)) { // a removed word is not counted (#831, see [keep])
+            model.learnWord(previous?.takeIf { !isRemoved(c, it) }, final)
             noteUsed(entry, final)
         }
         val confirmed = LearnRule.confirmed(final, usesBefore)
