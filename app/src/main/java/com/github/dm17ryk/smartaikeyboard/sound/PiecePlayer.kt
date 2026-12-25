@@ -9,6 +9,10 @@ import kotlin.math.roundToInt
 object PiecePlayer {
     private var track: AudioTrack? = null
 
+    /** What is played, until it is stopped, as on leaving the page; for tests, where the player itself refuses. */
+    internal var last: FloatArray? = null
+        private set
+
     /** Plays [samples] at [rate], stopping the sound played before. Call on the main thread. */
     fun play(samples: FloatArray, rate: Int) {
         stop()
@@ -47,6 +51,7 @@ object PiecePlayer {
         } catch (e: IllegalStateException) {
             stop()
         }
+        last = samples
     }
 
     /** Stops and frees the sound playing, if any. */
@@ -60,5 +65,6 @@ object PiecePlayer {
             it.release()
         }
         track = null
+        last = null
     }
 }

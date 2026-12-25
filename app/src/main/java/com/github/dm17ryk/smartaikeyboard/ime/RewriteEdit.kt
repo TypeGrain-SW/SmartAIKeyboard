@@ -125,17 +125,26 @@ object RewriteEdit {
 
     /**
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
-     * [window] characters on each side; null when the editor does not give its text.
+     * [window] characters on each side; null when the editor does not give the text before it, or when
+     * the read limit cut one of the three reads (a slow editor, #782).
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
         if (start < 0) return null
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
-        val selected = ic.getSelectedText(0)?.toString().orEmpty()
-        val after = ic.getTextAfterCursor(window, 0)?.toString().orEmpty()
+        val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
+        val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
         return Field(before, selected, after, start, start + selected.length)
     }
+
+    /**
+     * [text] as just read from [ic]. Null from the editor is empty, as editors answer with nothing
+     * selected or nothing after the cursor; null from the read limit ([EditTrackingConnection.readsCut])
+     * is unread, and stays null (#782).
+     */
+    fun orUncut(ic: InputConnection, text: CharSequence?): String? =
+        text?.toString() ?: "".takeUnless { (ic as? EditTrackingConnection)?.readsCut == true }
 
     /** Puts [edit] into the field as one batch, so the editor's own undo takes it back in one step. */
     fun write(ic: InputConnection, edit: Edit) {

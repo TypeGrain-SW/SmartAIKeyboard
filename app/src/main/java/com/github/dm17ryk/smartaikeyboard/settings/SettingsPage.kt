@@ -79,7 +79,12 @@ enum class SettingsPage(
      * Which part of a file or a recording the user's own key sounds are cut from (#702), opened from My sounds
      * with a sound at hand; never from a link ([linkable]). Without the live keyboard: the waveform has its room.
      */
-    SOUND_PART("✂️", R.string.part_title, R.string.part_desc, false, parent = MY_SOUNDS);
+    SOUND_PART("✂️", R.string.part_title, R.string.part_desc, false, parent = MY_SOUNDS),
+    /**
+     * The sounds cut from it (#702), to be corrected by hand and saved; as [SOUND_PART], never from a link and without
+     * the live keyboard. Back goes to the part of a file, or to My sounds, where the sounds wait.
+     */
+    SOUND_CUT("🎚️", R.string.my_sounds_new, R.string.cut_desc, false, parent = MY_SOUNDS);
 
     /**
      * Whether this build has the page: Debug and its token guide are only in builds with Debug mode,
@@ -91,7 +96,7 @@ enum class SettingsPage(
      * Whether a link (the intent's page name) may open this page. The typing logs' step (#455) opens
      * only by itself, during first run, and a sound's part (#702) only with a sound; restoring the screen one was on still brings it back.
      */
-    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART
+    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART && this != SOUND_CUT
 
     companion object {
         fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
@@ -201,4 +206,5 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.FEEDBACK -> feedbackPage(host)
     SettingsPage.MY_SOUNDS -> mySoundsPage(host)
     SettingsPage.SOUND_PART -> soundPartPage(host)
+    SettingsPage.SOUND_CUT -> soundCutPage(host)
 }

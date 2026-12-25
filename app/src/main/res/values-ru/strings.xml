@@ -729,16 +729,9 @@
     <string name="my_sounds_file_failed">Этот файл не удалось прочитать. Попробуйте файл m4a, mp3, ogg или wav либо видео mp4 или webm.</string>
     <string name="my_sounds_no_track">В этом файле нет звука. Выберите другой.</string>
     <string name="my_sounds_new">Новые звуки</string>
-    <plurals name="my_sounds_found">
-        <item quantity="one">Найден %d звук. Выберите, на каких клавишах он звучит.</item>
-        <item quantity="few">Найдено %d звука. Выберите клавиши для каждого.</item>
-        <item quantity="many">Найдено %d звуков. Выберите клавиши для каждого.</item>
-        <item quantity="other">Найдено %d звука. Выберите клавиши для каждого.</item>
-    </plurals>
     <string name="my_sounds_none_found">В записи не найдено звуков. Нажмите «Записать», издайте звуки и нажмите «Стоп».</string>
     <string name="my_sounds_no_pause">Пауз не найдено, поэтому звуки не удалось разделить. Запишите снова с короткой тишиной между звуками или нарежьте запись поровну.</string>
     <string name="my_sounds_even_cut">Нарезать поровну</string>
-    <string name="my_sounds_waveform">Запись с отмеченными звуками</string>
     <string name="my_sounds_piece">Звук %1$d · %2$s с</string>
     <string name="my_sounds_play">Слушать</string>
     <string name="my_sounds_remove">Убрать</string>
@@ -799,4 +792,73 @@
     <string name="part_later">%1$s: на десятую секунды позже</string>
     <string name="part_wave_desc">Звук. Часть от %1$s до %2$s. Вырезано мест: %3$d</string>
     <string name="part_put_back">Вернуть от %1$s до %2$s</string>
+    <!-- The sounds cut from a recording or a file, corrected by hand (#702) -->
+    <string name="part_by_hand">Нарезать вручную</string>
+    <string name="cut_desc">Слушайте, двигайте, режьте и склеивайте звуки, выбирайте их клавиши</string>
+    <string name="cut_none_yet">Поставьте края вокруг звука и нажмите «Добавить звук». Каждый звук станет полоской.</string>
+    <string name="cut_new">Новый звук · %1$s с</string>
+    <string name="cut_full">Здесь нет места для ещё одного звука</string>
+    <string name="cut_most">Больше %1$d звуков нельзя, ещё один не добавить</string>
+    <string name="cut_hear">Послушать звук таким, каким он сохранится</string>
+    <string name="cut_split">Разрезать здесь</string>
+    <string name="cut_join">Склеить со следующим</string>
+    <string name="cut_delete">Убрать звук</string>
+    <string name="cut_add">Добавить звук</string>
+    <string name="cut_quiet_spot">тихое место</string>
+    <string name="cut_previous">Предыдущий звук</string>
+    <string name="cut_next">Следующий звук</string>
+    <string name="cut_earlier">%1$s: на сотую секунды раньше</string>
+    <string name="cut_later">%1$s: на сотую секунды позже</string>
+    <string name="cut_no_letters">На буквах пока нет звука: положите туда хотя бы один.</string>
+    <string name="cut_as_letters">%1$s: играет звук буквы</string>
+    <string name="cut_length_note">Для звуков, найденных автоматически. Звук, который вы двигали, резали, склеивали или добавили, останется таким, как вы сделали.</string>
+    <string name="cut_drop">Не сохранять</string>
+    <string name="cut_replace">Вы меняли звуки вручную. Новая нарезка их заменит.</string>
+    <string name="cut_replace_yes">Нарезать снова</string>
+    <string name="cut_marker">Метка</string>
+    <string name="cut_drop_ask">Вы меняли звуки вручную. Они пропадут.</string>
+    <string name="cut_turns">Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</string>
+    <string name="cut_on_key">%1$s: звук %2$s</string>
+    <string name="cut_on_keys">%1$s: звуки %2$s, по очереди</string>
+    <!-- Quick sounds parted, stray clicks left out (#696) -->
+    <string name="cut_finer_one">Разбить звук</string>
+    <string name="cut_finer_all">Разбить все</string>
+    <string name="cut_finer_hint">Делит звук там, где внутри становится тихо.</string>
+    <string name="cut_finer_none">Ничего не разрезано: внутри нет явных провалов громкости.</string>
+    <string name="cut_finer_full">Больше %1$d звуков нельзя, поэтому разрезано не всё.</string>
+    <string name="cut_limit">Больше %1$d звуков нельзя: остальное из записи не взято.</string>
+    <string name="cut_left_out">Не взят звук на %1$s: похоже на случайный щелчок</string>
+    <string name="cut_take_back">Вернуть</string>
+    <string name="cut_waiting">Есть звуки, которые ещё не сохранены.</string>
+    <string name="cut_continue">Продолжить</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">%d короткий щелчок теперь попадает в звук.</item>
+        <item quantity="few">%d коротких щелчка теперь попадают в звуки.</item>
+        <item quantity="many">%d коротких щелчков теперь попадают в звуки.</item>
+        <item quantity="other">%d короткого щелчка теперь попадает в звуки.</item>
+    </plurals>
+    <plurals name="cut_left_count">
+        <item quantity="one">Не взят %d короткий щелчок.</item>
+        <item quantity="few">Не взяты %d коротких щелчка.</item>
+        <item quantity="many">Не взято %d коротких щелчков.</item>
+        <item quantity="other">Не взято %d короткого щелчка.</item>
+    </plurals>
+    <plurals name="cut_found">
+        <item quantity="one">%d звук. Коснитесь, чтобы услышать и поправить.</item>
+        <item quantity="few">%d звука. Коснитесь любого, чтобы услышать и поправить.</item>
+        <item quantity="many">%d звуков. Коснитесь любого, чтобы услышать и поправить.</item>
+        <item quantity="other">%d звука. Коснитесь любого, чтобы услышать и поправить.</item>
+    </plurals>
+    <plurals name="cut_letters">
+        <item quantity="one">На буквах %1$d звук: %2$s.</item>
+        <item quantity="few">На буквах %1$d звука: %2$s.</item>
+        <item quantity="many">На буквах %1$d звуков: %2$s.</item>
+        <item quantity="other">На буквах %1$d звука: %2$s.</item>
+    </plurals>
+    <plurals name="cut_wave_desc">
+        <item quantity="one">Запись, на ней %d звук</item>
+        <item quantity="few">Запись, на ней %d звука</item>
+        <item quantity="many">Запись, на ней %d звуков</item>
+        <item quantity="other">Запись, на ней %d звука</item>
+    </plurals>
 </resources>

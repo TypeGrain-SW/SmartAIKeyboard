@@ -730,16 +730,9 @@
     <string name="my_sounds_file_failed">לא ניתן היה לקרוא את הקובץ הזה. נסו קובץ m4a,‏ mp3,‏ ogg או wav, או סרטון mp4 או webm.</string>
     <string name="my_sounds_no_track">אין צליל בקובץ הזה. בחרו קובץ אחר.</string>
     <string name="my_sounds_new">צלילים חדשים</string>
-    <plurals name="my_sounds_found">
-        <item quantity="one">נמצא צליל אחד. בחרו באילו מקשים הוא יישמע.</item>
-        <item quantity="two">נמצאו שני צלילים. בחרו את המקשים של כל אחד.</item>
-        <item quantity="many">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
-        <item quantity="other">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
-    </plurals>
     <string name="my_sounds_none_found">לא נמצאו צלילים בהקלטה. הקישו על הקלטה, השמיעו את הצלילים ואז הקישו על עצירה.</string>
     <string name="my_sounds_no_pause">לא נמצאה הפסקה, ולכן לא ניתן היה להפריד בין הצלילים. הקליטו שוב עם שקט קצר בין הצלילים, או חתכו את ההקלטה לחלקים שווים.</string>
     <string name="my_sounds_even_cut">חיתוך לחלקים שווים</string>
-    <string name="my_sounds_waveform">ההקלטה, עם הצלילים החתוכים מסומנים</string>
     <string name="my_sounds_piece">צליל %1$d · %2$s שנ׳</string>
     <string name="my_sounds_play">השמעה</string>
     <string name="my_sounds_remove">הסרה</string>
@@ -800,4 +793,73 @@
     <string name="part_later">%1$s: עשירית שנייה מאוחר יותר</string>
     <string name="part_wave_desc">הצליל. הקטע הוא מ־%1$s עד %2$s. מקומות שנגזרו: %3$d</string>
     <string name="part_put_back">החזרת %1$s עד %2$s</string>
+    <!-- The sounds cut from a recording or a file, corrected by hand (#702) -->
+    <string name="part_by_hand">חיתוך ידני</string>
+    <string name="cut_desc">האזינו לצלילים, הזיזו, פצלו ואחדו אותם ובחרו את המקשים שלהם</string>
+    <string name="cut_none_yet">הציבו את הקצוות סביב צליל והקישו על ״הוספת צליל״. כל צליל יהפוך לפס.</string>
+    <string name="cut_new">צליל חדש · %1$s שנ׳</string>
+    <string name="cut_full">אין כאן מקום לצליל נוסף</string>
+    <string name="cut_most">אפשר לכל היותר %1$d צלילים, אין מקום לעוד אחד</string>
+    <string name="cut_hear">להאזין לצליל כפי שיישמר</string>
+    <string name="cut_split">פיצול כאן</string>
+    <string name="cut_join">איחוד עם הבא</string>
+    <string name="cut_delete">הסרת הצליל</string>
+    <string name="cut_add">הוספת צליל</string>
+    <string name="cut_quiet_spot">מקום שקט</string>
+    <string name="cut_previous">הצליל הקודם</string>
+    <string name="cut_next">הצליל הבא</string>
+    <string name="cut_earlier">%1$s: מאית שנייה מוקדם יותר</string>
+    <string name="cut_later">%1$s: מאית שנייה מאוחר יותר</string>
+    <string name="cut_no_letters">עדיין אין צליל לאותיות: שימו שם לפחות אחד.</string>
+    <string name="cut_as_letters">%1$s: משמיע צליל של אות</string>
+    <string name="cut_length_note">לצלילים שנמצאו אוטומטית. צליל שהזזתם, פיצלתם, איחדתם או הוספתם נשאר כמו שעשיתם אותו.</string>
+    <string name="cut_drop">לא לשמור</string>
+    <string name="cut_replace">שיניתם את הצלילים ידנית. חיתוך חדש יחליף אותם.</string>
+    <string name="cut_replace_yes">לחתוך שוב</string>
+    <string name="cut_marker">סמן</string>
+    <string name="cut_drop_ask">שיניתם את הצלילים ידנית. הם לא יישמרו.</string>
+    <string name="cut_turns">הם מתחלפים: כל אות חדשה משמיעה את הצליל הבא, ואז שוב את הראשון.</string>
+    <string name="cut_on_key">%1$s: צליל %2$s</string>
+    <string name="cut_on_keys">%1$s: צלילים %2$s, לסירוגין</string>
+    <!-- Quick sounds parted, stray clicks left out (#696) -->
+    <string name="cut_finer_one">פיצול הצליל</string>
+    <string name="cut_finer_all">פיצול הכול</string>
+    <string name="cut_finer_hint">מפצל צליל במקום שבו נעשה שקט בתוכו.</string>
+    <string name="cut_finer_none">שום דבר לא פוצל: אין בפנים ירידות ברורות בעוצמה.</string>
+    <string name="cut_finer_full">אפשר לכל היותר %1$d צלילים, ולכן לא הכול פוצל.</string>
+    <string name="cut_limit">אפשר לכל היותר %1$d צלילים: שאר ההקלטה הושמט.</string>
+    <string name="cut_left_out">הושמט ב-%1$s, אולי נקישה מקרית</string>
+    <string name="cut_take_back">להחזיר</string>
+    <string name="cut_waiting">יש צלילים שעדיין לא נשמרו.</string>
+    <string name="cut_continue">המשך</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">נקישה קצרה אחת נכללת עכשיו בצליל.</item>
+        <item quantity="two">שתי נקישות קצרות נכללות עכשיו בצלילים.</item>
+        <item quantity="many">%d נקישות קצרות נכללות עכשיו בצלילים.</item>
+        <item quantity="other">%d נקישות קצרות נכללות עכשיו בצלילים.</item>
+    </plurals>
+    <plurals name="cut_left_count">
+        <item quantity="one">נקישה קצרה אחת הושמטה.</item>
+        <item quantity="two">שתי נקישות קצרות הושמטו.</item>
+        <item quantity="many">%d נקישות קצרות הושמטו.</item>
+        <item quantity="other">%d נקישות קצרות הושמטו.</item>
+    </plurals>
+    <plurals name="cut_found">
+        <item quantity="one">צליל אחד. הקישו עליו כדי לשמוע ולתקן.</item>
+        <item quantity="two">שני צלילים. הקישו על אחד מהם כדי לשמוע ולתקן.</item>
+        <item quantity="many">%d צלילים. הקישו על אחד מהם כדי לשמוע ולתקן.</item>
+        <item quantity="other">%d צלילים. הקישו על אחד מהם כדי לשמוע ולתקן.</item>
+    </plurals>
+    <plurals name="cut_letters">
+        <item quantity="one">לאותיות יש צליל אחד: %2$s.</item>
+        <item quantity="two">לאותיות יש שני צלילים: %2$s.</item>
+        <item quantity="many">לאותיות יש %1$d צלילים: %2$s.</item>
+        <item quantity="other">לאותיות יש %1$d צלילים: %2$s.</item>
+    </plurals>
+    <plurals name="cut_wave_desc">
+        <item quantity="one">ההקלטה עם צליל אחד</item>
+        <item quantity="two">ההקלטה עם שני צלילים</item>
+        <item quantity="many">ההקלטה עם %d צלילים</item>
+        <item quantity="other">ההקלטה עם %d צלילים</item>
+    </plurals>
 </resources>

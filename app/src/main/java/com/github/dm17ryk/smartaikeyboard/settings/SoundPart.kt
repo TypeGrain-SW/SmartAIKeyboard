@@ -32,8 +32,8 @@ internal class SoundPart(val source: SoundSource, val rate: Int, length: Int, va
     /** Where playing starts. */
     var marker = 0
     /** What the waveform shows. */
-    var window = Cut(0, minOf(edit.total, rate * FIRST_WINDOW_S))
-        private set
+    val track = TrackWindow(edit.total, rate * CLOSEST_S, rate * FIRST_WINDOW_S)
+    val window: Cut get() = track.shown
     /** Told of what the reading finds; the page on screen. */
     var onChange: (() -> Unit)? = null
 
@@ -77,35 +77,11 @@ internal class SoundPart(val source: SoundSource, val rate: Int, length: Int, va
         if (total != edit.total) {
             val whole = window == Cut(0, minOf(edit.total, rate * FIRST_WINDOW_S))
             history.onAll { it.resized(total) }
-            window = if (whole) Cut(0, minOf(total, rate * FIRST_WINDOW_S)) else window
+            track.resize(total)
+            if (whole) track.show(0, rate * FIRST_WINDOW_S)
             marker = marker.coerceIn(0, total)
-            show(window.start, window.length)
         }
         onChange?.invoke()
-    }
-
-    /** Shows [length] samples from [start], as far as the sound goes. */
-    fun show(start: Int, length: Int) {
-        val total = edit.total
-        val n = length.coerceIn(minOf(total, rate * CLOSEST_S), total)
-        val s = start.coerceIn(0, total - n)
-        window = Cut(s, s + n)
-    }
-
-    /** Zooms by [by] (over 1 is closer), the sample [around] staying where it is. */
-    fun zoom(by: Float, around: Int) {
-        val n = (window.length / by).toInt().coerceIn(minOf(edit.total, rate * CLOSEST_S), edit.total)
-        val share = (around - window.start).toFloat() / window.length
-        show((around - share * n).toInt(), n)
-    }
-
-    /** Shows all of [cut], with a little around it. */
-    fun showAll(cut: Cut) = show(cut.start - cut.length / 12, cut.length + cut.length / 6)
-
-    /** Moves the window, no further than needed, so that [at] is in it. */
-    fun bringIntoView(at: Int) {
-        val edge = window.length / 12
-        if (at < window.start + edge) show(at - edge, window.length) else if (at > window.end - edge) show(at + edge - window.length, window.length)
     }
 
     fun close() {

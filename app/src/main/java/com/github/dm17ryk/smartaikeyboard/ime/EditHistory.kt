@@ -111,8 +111,8 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
  * it began is dropped. At most [maxSteps] are kept.
  */
 class EditHistory(private val maxSteps: Int = MAX_STEPS) {
-    /** An undo or redo: the [change] that makes [target] of the field's text [from]. */
-    class Move(val from: String, val change: TextChange, val target: FieldState)
+    /** An undo (or a redo, [undo] false): the [change] that makes [target] of the field's text [from]. */
+    class Move(val from: String, val change: TextChange, val target: FieldState, val undo: Boolean)
 
     /** What the step being made covers in the present text, so the next change can join it. */
     private data class Open(val start: Int, val end: Int, val deleting: Boolean)
@@ -287,7 +287,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         val now = present ?: return null
         val below = past.removeLastOrNull() ?: return null
         future.addLast(Entry(now, below.up))
-        return moveTo(now, below.state, below.up.inverse(below.state.text))
+        return moveTo(now, below.state, below.up.inverse(below.state.text), undo = true)
     }
 
     /** Puts back the step last undone; null with nothing to redo, or as for [undo] when its change does not fit. */
@@ -295,7 +295,20 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         val now = present ?: return null
         val above = future.removeLastOrNull() ?: return null
         past.addLast(Entry(now, above.up))
-        return moveTo(now, above.state, above.up)
+        return moveTo(now, above.state, above.up, undo = false)
+    }
+
+    /**
+     * [move], just given by [undo] or [redo], was not sent: the field is still [was], and the history goes
+     * back to where it was before it, so a tap the editor could not be read for costs only that tap (#782).
+     * A [was] that is not what the move started from starts the history afresh from it.
+     */
+    fun notSent(move: Move, was: FieldState) {
+        if (was.text != move.from || present != move.target) return startFrom(was)
+        val (from, to) = if (move.undo) future to past else past to future
+        val entry = from.removeLastOrNull() ?: return startFrom(was)
+        to.addLast(Entry(move.target, entry.up))
+        present = was
     }
 
     /**
@@ -335,7 +348,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
      * matches the field: it starts afresh from it and nothing is moved (null). A change worked out from the
      * two texts instead could take away a copy of the same word next to it (#381).
      */
-    private fun moveTo(now: FieldState, target: FieldState, change: TextChange): Move? {
+    private fun moveTo(now: FieldState, target: FieldState, change: TextChange, undo: Boolean): Move? {
         if (change.appliedTo(now.text) != target.text) {
             startFrom(now)
             return null
@@ -343,7 +356,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         present = target
         open = null
         splitNext = false
-        return Move(now.text, change, target)
+        return Move(now.text, change, target, undo)
     }
 
     private fun startFrom(state: FieldState) {
