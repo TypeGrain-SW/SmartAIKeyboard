@@ -48,6 +48,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import java.util.concurrent.Executor
 import com.github.dm17ryk.smartaikeyboard.settings.HomeCardPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.NameWork
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.News
 import com.github.dm17ryk.smartaikeyboard.settings.Tip
@@ -86,7 +87,12 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.LexiconCopies
+import com.github.dm17ryk.smartaikeyboard.ime.installStamp
+import java.io.File
 import java.util.Locale
 
 /**
@@ -517,7 +523,11 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         case.screen.mySounds?.prepare(app)
-        if (case.screen.learnedNames) LearnedNamesShot.prepare(app, case.screen.russian)
+        val nameExecutor = NameWork.executor
+        if (case.screen.learnedNames) {
+            LearnedNamesShot.prepare(app, case.screen.russian)
+            NameWork.executor = Executor { it.run() } // the page's own thread, here the caller's: the image waits for no thread
+        }
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -544,6 +554,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             InstallSource.forTests = null
             MySoundsShot.clear(app)
             if (case.screen.learnedNames) PersonalData.resetForTest()
+            NameWork.executor = nameExecutor
             Usage.usesForTests = null
         }
         idle()
@@ -606,7 +617,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 val box = android.graphics.Rect()
                 target.getDrawingRect(box)
                 page.offsetDescendantRectToMyCoords(target, box)
-                val card = (target.parent as? android.view.View)?.height ?: 0
+                // The Names heading is the first child of its section, not a card's name: its own top.
+                val card = if (case.screen.learnedNames) box.height() else (target.parent as? android.view.View)?.height ?: 0
                 // A tenth of the screen above the card.
                 scroll.scrollTo(0, (box.bottom - card - scroll.height / 10).coerceAtLeast(0))
             }
@@ -788,7 +800,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             val learnedNames = listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.RTL_DARK).map { SettingsCase(SettingsScreen.LEARNED_NAMES, Device.PHONE, it) } +
-                Look.LIGHT_DARK.map { SettingsCase(SettingsScreen.LEARNED_NAMES_RU, Device.PHONE, it) }
+                (Look.LIGHT_DARK + Look.LARGEST_FONT).map { SettingsCase(SettingsScreen.LEARNED_NAMES_RU, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
             // Keys & look's Skins (#494) and its Accents under a skin (#623): the phone, light, dark and Hebrew.
@@ -865,8 +877,8 @@ object LearnedNamesShot {
         val lang = if (russian) "ru" else "en"
         val words = if (russian) listOf("квокка", "зорбли") else listOf("quokka", "zorbly")
         // Noted one after the other, the latest first on the page: the one an undo stopped is the last.
-        val names = if (russian) listOf("марлов" to "Марлов", "квимби" to "Квимби", "зорбекс" to "Зорбекс")
-        else listOf("marlowe" to "Marlowe", "quimby" to "Quimby", "zorbex" to "Zorbex")
+        val names = if (russian) listOf("марлов" to "Марлов", "вексор" to "Вексор", "зорбекс" to "Зорбекс")
+        else listOf("marlowe" to "Marlowe", "vexlor" to "Vexlor", "zorbex" to "Zorbex")
         val saved = CountDownLatch(2)
         PersonalData.of(app).editWords(lang, { w -> words.forEach { w.add(it, WordSource.HAND, NOW) }; true }) { saved.countDown() }
         PersonalData.of(app).editCapitals(lang, { c ->
@@ -879,5 +891,9 @@ object LearnedNamesShot {
         }) { saved.countDown() }
         check(saved.await(30, TimeUnit.SECONDS)) { "the owner did not save the words and names" }
         PersonalData.of(app).await()
+        // What the keyboard does when the language loads: a checked copy of its word list, which the page reads to say the keyboard offers the names.
+        val copies = LexiconCopies(File(app.noBackupFilesDir, "lexicons"), installStamp(app))
+        val misspellings = Languages.misspellings(BuiltInLanguages.source(app.assets, lang))
+        Languages.lexicon(BuiltInLanguages.source(app.assets, lang, copies), misspellings) { reason, e -> throw AssertionError(reason, e) }!!
     }
 }

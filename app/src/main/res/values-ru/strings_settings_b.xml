@@ -91,9 +91,10 @@
     <string name="learned_removed_section">Удалённые</string>
     <string name="learned_removed_note">Слова, которые вы удалили или изменили, и слова, убранные при очистке. Сами по себе они больше не запоминаются.</string>
     <string name="learned_names_section">Имена</string>
-    <string name="learned_names_note">Имена, которые клавиатура предлагает с заглавной буквы, когда вы набираете их строчными. Удалите имя, чтобы предложение прекратилось.</string>
-    <string name="learned_name_offered">Предлагается с заглавной</string>
-    <string name="learned_name_stopped">Не предлагается после отмены; вернётся после нескольких новых употреблений</string>
+    <string name="learned_names_note">Имена, которые клавиатура предлагает с большой буквы, когда вы пишете их с маленькой. Удалите имя, и клавиатура перестанет его предлагать.</string>
+    <string name="learned_name_offered">Предлагается с большой буквы</string>
+    <string name="learned_name_written">Написано с большой буквы</string>
+    <string name="learned_name_stopped">Не предлагается: вы отменили заглавную. Вернётся, если написать имя с большой буквы ещё несколько раз.</string>
     <string name="learned_no_match">Ни одно изученное слово не содержит «%1$s».</string>
     <string name="learned_none_in">Изученных слов на языке %1$s пока нет.</string>
     <string name="learned_showing">Показано %1$d из %2$d. Остальные найдите поиском.</string>
@@ -134,6 +135,7 @@
     <string name="learned_source_hand">Добавлено вами</string>
     <string name="learned_source_ai">Добавлено проверкой ИИ</string>
     <string name="learned_source_unknown">Выучено раньше</string>
+    <string name="learned_source_name">Имя</string>
     <!-- Почему слово убрано (#759) -->
     <string name="learned_removed_deleted">Удалено вами</string>
     <string name="learned_removed_edited">Изменено вами</string>

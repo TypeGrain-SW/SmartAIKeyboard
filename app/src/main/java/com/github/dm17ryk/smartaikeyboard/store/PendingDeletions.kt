@@ -50,6 +50,12 @@ internal class PendingDeletions(private val file: File) {
          * makes it again at the next start, before anything is loaded. No language: [ALL_LANG].
          */
         ALL("all", false, version = 2),
+
+        /**
+         * [PersonalStore.deleteName] (#811): a name the user deleted, which was no learned word. A build that
+         * does not know the line drops it, as any line it cannot read.
+         */
+        NAME("name", true, version = 2),
     }
 
     /** [id]: the same in every list that holds this deletion ([newId]); "" in a line written without one. */

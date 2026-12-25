@@ -11,7 +11,6 @@ import androidx.core.os.UserManagerCompat
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
-import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -320,23 +319,42 @@ class PersonalData @VisibleForTesting internal constructor(
     }
 
     /**
-     * The names the keyboard offers for each of [langs], and those an undo stops (#811), by language: the
-     * rows of [LearnedCapitals.listed]. [rulesOf] gives the dictionary's say on names of a language (null: it
-     * has none to read, no word is ordinary then, so the user can always see and delete a name); asked only for
-     * a language that has capital rows, here on the owner's thread. [done] hears them, or the error.
+     * The capitals of each of [langs] that has any row (#811): the owner's own objects, read without a lock
+     * ([LearnedCapitals.listed]), so the page lists the names on its own thread, with the dictionary's say on
+     * them, which the owner's thread never reads (a copy of a word list can hold it for long). [done] hears
+     * them, or the error.
      */
-    fun capitalNames(
-        langs: List<String>, rulesOf: (String) -> NameRules?,
-        done: (Result<Map<String, List<LearnedCapitals.Listed>>>) -> Unit,
-    ) = task(done) {
+    fun capitalRows(langs: List<String>, done: (Result<Map<String, LearnedCapitals>>) -> Unit) = task(done) {
         langs.filter { LearnedCapitals.takesPart(it) }.mapNotNull { lang ->
-            val capitals = load(lang).capitals
-            if (capitals.size == 0) return@mapNotNull null
-            val rules = rulesOf(lang)
-            val names = capitals.listed(ordinary = { rules?.isOrdinaryWord(it) ?: false }, capitalOnly = { rules?.isCapitalOnly(it) ?: false })
-            if (names.isEmpty()) null else lang to names
+            load(lang).capitals.takeIf { it.size > 0 }?.let { lang to it }
         }.toMap()
     }
+
+    /**
+     * The user deleted the name [word] of [lang] on a page (#811), as [deleteWord] does a word, "deleted means
+     * deleted everywhere": its capital row goes, the word goes on the Removed list (nothing counts its capital
+     * again until it is added or restored there), its counts in the model go as a word's, and the line is
+     * pending first. A name the dictionary has as an ordinary word is not for this: only its row goes
+     * ([editCapitals]). One neither made nor kept ([PersonalStore.Deleted.FAILED]), or that threw, puts
+     * everything back.
+     */
+    fun deleteName(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
+        with(lang, { data ->
+            val marked = data.words.removeName(word, now)
+            val counts = data.model.forgetWord(word)
+            val capitals = data.capitals.forgetWord(ForgottenWord(word))
+            var deleted = PersonalStore.Deleted.FAILED
+            try {
+                deleted = store.deleteName(lang, word, data.words, data.model)
+            } finally {
+                if (deleted == PersonalStore.Deleted.FAILED) {
+                    if (marked) data.words.restore(word)
+                    data.model.putBack(counts)
+                    capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
+                }
+            }
+            deleted
+        }, done)
 
     /** The languages the store has data of: none while it cannot be used this run; [Unreadable] when it failed to say. */
     private fun storedLanguages(): Set<String> = store.languages() ?: if (store.broken) emptySet() else throw Unreadable()

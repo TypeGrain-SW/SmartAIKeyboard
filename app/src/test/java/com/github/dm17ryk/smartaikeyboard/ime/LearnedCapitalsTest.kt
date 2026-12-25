@@ -2,7 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
@@ -88,6 +90,26 @@ class LearnedCapitalsTest {
             assertEquals("message $message", message >= 2, out.suggestions.any { it.text == "Zorbex" })
         }
         assertTrue("it was learned as a word meanwhile", corrector.isKnown("zorbex"))
+    }
+
+    @Test
+    fun `a name the user deleted is not counted again while it is on the Removed list, until it is restored (#811)`() {
+        val learned = LearnedWords()
+        corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        sendName()
+        sendName()
+        assertEquals("Zorbex", offered("zorbex"))
+        // Delete on the Learned words page: the row goes, the word is on the Removed list.
+        assertTrue(learned.removeName("zorbex", now = 1L))
+        capitals.forgetWord(ForgottenWord("zorbex"))
+        assertNull(offered("zorbex"))
+        repeat(3) { sendName() }
+        assertNull("three new uses with the capital count nothing", row("zorbex"))
+        assertNull(offered("zorbex"))
+        // Restore from Removed: the name may be learned again.
+        assertTrue(learned.restore("zorbex"))
+        repeat(2) { sendName() }
+        assertEquals("its capital uses are counted again", 2, row("zorbex")!!.capitalUses)
     }
 
     @Test

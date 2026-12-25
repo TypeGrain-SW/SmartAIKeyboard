@@ -252,6 +252,11 @@ class PersonalStore(
                 loaded.model.forgetWord(d.word)
                 loaded.capitals.forgetWord(ForgottenWord(d.word))
             }
+            PendingDeletions.Action.NAME -> {
+                loaded.words.removeName(d.word, clock())
+                loaded.model.forgetWord(d.word)
+                loaded.capitals.forgetWord(ForgottenWord(d.word))
+            }
             PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
             PendingDeletions.Action.CLEAR_REMOVED -> loaded.words.clearRemoved()
             PendingDeletions.Action.LANGUAGE -> return Loaded(LearnedWords(), PersonalModel(d.lang))
@@ -647,6 +652,16 @@ class PersonalStore(
     fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Deleted =
         deleting(deletion(PendingDeletions.Action.WORD, lang, word), words, model)
 
+    /**
+     * The user deleted the name [word] in [lang] (#811), which is no learned word: the caller already put it on
+     * the Removed list ([LearnedWords.removeName]) and took its counts out of [model]. As [deleteWord]: the
+     * line is pending first, then the rows that hold the word are deleted and the Removed list is stored as
+     * [words] has it.
+     */
+    @Synchronized
+    fun deleteName(lang: String, word: String, words: LearnedWords, model: PersonalModel): Deleted =
+        deleting(deletion(PendingDeletions.Action.NAME, lang, word), words, model)
+
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
     fun dropRemoved(lang: String, word: String): Deleted =
@@ -763,9 +778,11 @@ class PersonalStore(
             try {
                 db.inTransaction {
                     when (d.action) {
-                        PendingDeletions.Action.WORD -> {
+                        PendingDeletions.Action.WORD, PendingDeletions.Action.NAME -> {
                             val now = clock()
-                            val w = words ?: StoreRows.readWords(db, d.lang).also { it.forget(d.word, now) }
+                            val w = words ?: StoreRows.readWords(db, d.lang).also {
+                                if (d.action == PendingDeletions.Action.NAME) it.removeName(d.word, now) else it.forget(d.word, now)
+                            }
                             val m = model ?: StoreRows.readModel(db, d.lang).also { it.forgetWord(d.word) }
                             StoreRows.deleteWord(db, d.lang, d.word, w, m, now)
                         }

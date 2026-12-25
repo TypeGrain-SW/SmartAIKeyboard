@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
@@ -44,14 +45,22 @@ import org.robolectric.shadows.ShadowToast
 class LearnedWordsPageTest {
     private val app: Context = ApplicationProvider.getApplicationContext()
 
+    private val realExecutor = NameWork.executor
+    private val realOpen = NameWork.open
+
     @Before
     fun setUp() {
         PersonalData.resetForTest()
         FirstRunHelp.step(app).markShown()
+        NameWork.executor = Executor { it.run() } // the page's own thread, here the caller's: the checks do not race it
     }
 
     @After
-    fun letGo() = PersonalData.resetForTest()
+    fun letGo() {
+        NameWork.executor = realExecutor
+        NameWork.open = realOpen
+        PersonalData.resetForTest()
+    }
 
     @Test
     fun `a language of 20,000 words opens at once, and the main thread never waits for the owner`() {
@@ -260,6 +269,7 @@ class LearnedWordsPageTest {
     @Test
     fun `a name the keyboard offers is listed with Delete, though no learned word holds it`() {
         keepName("en", "zorbex", "Zorbex")
+        makeCopy("en") // with the dictionary read, the page can say that the keyboard offers it
         withPage { activity ->
             val shown = texts(activity)
             assertTrue(shown.toString(), hasNamesSection(activity))
@@ -365,9 +375,165 @@ class LearnedWordsPageTest {
         PersonalData.of(app).forgetAll { gone.countDown() }
         assertTrue(gone.await(GATE_S, TimeUnit.SECONDS))
         PersonalData.of(app).await()
-        val names = CompletableFuture<Map<String, List<LearnedCapitals.Listed>>>()
-        PersonalData.of(app).capitalNames(listOf("ru"), { null }) { names.complete(it.getOrThrow()) }
-        assertTrue(names.get(GATE_S, TimeUnit.SECONDS).isEmpty())
+        val rows = CompletableFuture<Map<String, LearnedCapitals>>()
+        PersonalData.of(app).capitalRows(listOf("ru")) { rows.complete(it.getOrThrow()) }
+        assertTrue(rows.get(GATE_S, TimeUnit.SECONDS).isEmpty())
+    }
+
+    @Test
+    fun `a deleted word leaves no name of it on the page, nor a stale form (#811)`() {
+        writeWords("en", listOf("zorbex", "qwimp"))
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            assertEquals("the name shows with the word, once", listOf("Zorbex", "qwimp"), wordRows(activity).sorted())
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(listOf("qwimp"), wordRows(activity))
+            assertFalse("the word is gone, its name with it", hasNamesSection(activity))
+            assertNull(PersonalData.of(app).getBlocking("en").capitals.row("zorbex"))
+        }
+    }
+
+    @Test
+    fun `a word deleted and restored shows as it was written, with no stale name (#811)`() {
+        writeWords("en", listOf("zorbex", "qwimp"))
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            // The word comes back with its Restore; its capitals are gone, so it shows as it was written.
+            val restore = descendants(activity.window.decorView)
+                .first { it.contentDescription?.toString() == activity.getString(R.string.learned_restore_desc, "zorbex") }
+            restore.performClick()
+            settle()
+            assertEquals(listOf("qwimp", "zorbex"), wordRows(activity).sorted())
+            assertFalse(hasNamesSection(activity))
+        }
+    }
+
+    @Test
+    fun `a deleted name goes on the Removed list as a word does, and Restore only lifts the block (#811)`() {
+        keepName("en", "zorbex", "Zorbex")
+        keepName("en", "zorbal", "Zorbal")
+        withPage { activity ->
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(listOf("Zorbal"), wordRows(activity))
+            assertEquals(activity.getString(R.string.learned_deleted), ShadowToast.getTextOfLatestToast())
+            val data = PersonalData.of(app).getBlocking("en")
+            assertTrue("the owner has it on the Removed list", data.words.isRemoved("zorbex"))
+            assertNull("no learned word", data.words.get("zorbex"))
+            assertTrue("shown on the Removed list", texts(activity).contains("zorbex"))
+            assertTrue("the keyboard is told", TypingPrefs(app).dictionaryChangedAt > 0L)
+
+            val restore = descendants(activity.window.decorView)
+                .first { it.contentDescription?.toString() == activity.getString(R.string.learned_restore_desc, "zorbex") }
+            restore.performClick()
+            settle()
+            assertFalse(data.words.isRemoved("zorbex"))
+            assertNull("Restore brought back no word", data.words.get("zorbex"))
+            assertEquals(listOf("Zorbal"), wordRows(activity))
+        }
+        // From what the store kept: the name is still on the Removed list, and its row is gone.
+        PersonalData.of(app).await()
+        PersonalData.resetForTest()
+        val again = PersonalData.of(app).getBlocking("en")
+        assertNull(again.capitals.row("zorbex"))
+        assertNotNull(again.capitals.row("zorbal"))
+    }
+
+    @Test
+    fun `a name deleted while the store could not make it yet is gone for the page, and made at the next start (#811)`() {
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            PersonalStore.of(app).failingDeletions = 1
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(activity.getString(R.string.learned_deleted_pending), ShadowToast.getTextOfLatestToast())
+            assertEquals(emptyList<String>(), wordRows(activity))
+        }
+        PersonalData.resetForTest() // the app is gone before the store made it
+        val again = PersonalData.of(app).getBlocking("en")
+        assertNull(again.capitals.row("zorbex"))
+        assertTrue(again.words.isRemoved("zorbex"))
+    }
+
+    @Test
+    fun `a name the dictionary has as an ordinary word loses only its row when deleted, and no block is set (#811)`() {
+        keepName("en", "will", "Will")
+        withPage { activity ->
+            assertEquals("no copy of the word list yet: the lenient rule lists it", listOf("Will"), wordRows(activity))
+            makeCopy("en") // the keyboard loaded the language meanwhile
+            pickAction(activity, "Will", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals(emptyList<String>(), wordRows(activity))
+            val data = PersonalData.of(app).getBlocking("en")
+            assertNull(data.capitals.row("will"))
+            assertFalse("an ordinary word is no more blocked than before", data.words.isRemoved("will"))
+        }
+    }
+
+    @Test
+    fun `without a dictionary a name says how it is written, not that the keyboard offers it`() {
+        keepName("en", "zorbex", "Zorbex")
+        keepName("en", "zorbal", "Zorbal", uses = 3, undone = true)
+        withPage { activity ->
+            val shown = texts(activity)
+            assertTrue(shown.contains(activity.getString(R.string.learned_name_written)))
+            assertFalse(shown.contains(activity.getString(R.string.learned_name_offered)))
+            assertTrue("an undone one is still said to be stopped", shown.contains(activity.getString(R.string.learned_name_stopped)))
+        }
+        makeCopy("en")
+        withPage { activity ->
+            val shown = texts(activity)
+            assertTrue(shown.contains(activity.getString(R.string.learned_name_offered)))
+            assertFalse(shown.contains(activity.getString(R.string.learned_name_written)))
+        }
+    }
+
+    @Test
+    fun `a search that finds only names does not say there are no learned words`() {
+        keepName("en", "zorbex", "Zorbex")
+        withPage { activity ->
+            search(activity, "zorb")
+            assertEquals(listOf("Zorbex"), wordRows(activity))
+            val shown = texts(activity)
+            assertFalse(shown.toString(), shown.contains(activity.getString(R.string.learned_none_in, "English")))
+            assertFalse(shown.contains(activity.getString(R.string.learned_no_match, "zorb")))
+        }
+    }
+
+    @Test
+    fun `the search finds yo with ye, in the words and in the names alike`() {
+        writeWords("ru", listOf("ёлка", "кот"))
+        keepName("ru", "ёжик", "Ёжик")
+        withPage { activity ->
+            descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text.startsWith("Russian") }.performClick()
+            idle()
+            search(activity, "елка")
+            assertEquals(listOf("ёлка"), wordRows(activity))
+            search(activity, "ежик")
+            assertEquals(listOf("Ёжик"), wordRows(activity))
+        }
+    }
+
+    @Test
+    fun `the dictionary's say on names is read on the page's own thread, never on the owner's nor the main one (#811)`() {
+        keepName("en", "zorbex", "Zorbex")
+        val owner = CompletableFuture<Thread>()
+        PersonalData.of(app).with("en", { Thread.currentThread() }) { owner.complete(it.getOrThrow()) }
+        val readOn = CompletableFuture<Thread>()
+        NameWork.executor = realExecutor
+        NameWork.open = { _, _ ->
+            readOn.complete(Thread.currentThread())
+            null
+        }
+        withPage { _ ->
+            val reader = readOn.get(GATE_S, TimeUnit.SECONDS)
+            assertTrue("read at all", reader.name == "learned-names")
+            assertTrue("not on the owner's thread", reader !== owner.get(GATE_S, TimeUnit.SECONDS))
+            assertTrue("not on the main thread", reader !== Thread.currentThread())
+        }
     }
 
     // ------------------------------------------------------------------ helpers

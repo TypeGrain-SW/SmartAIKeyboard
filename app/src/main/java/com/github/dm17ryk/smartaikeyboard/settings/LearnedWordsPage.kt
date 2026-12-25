@@ -33,6 +33,9 @@ import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 // "Learned words" (#90): the words the keyboard learned, per language, with where each came from and
 // how often it was used. Delete, edit, keep or add a word; restore a removed one. The words come from
@@ -77,7 +80,13 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private val namesList = ctx.column()
 
     /** The dictionary's say on names of the languages read so far; one that could not be read is asked for again at the next load. */
-    private val rules = java.util.concurrent.ConcurrentHashMap<String, NameRules>()
+    private val rules = ConcurrentHashMap<String, NameRules>()
+
+    /** The languages whose names were listed without a dictionary (none could be read): their rows say only that the name is written so. */
+    private var lenient: Set<String> = emptySet()
+
+    /** Counts the loads of the names: an answer that is not of the last one is dropped. */
+    private var namesLoad = 0
 
     private val search = EditText(ctx).typedText().apply {
         hint = ctx.getString(R.string.learned_search_hint)
@@ -139,27 +148,56 @@ private class LearnedWordsScreen(private val ctx: Context) {
                 render()
             }
         }
-        // The form the user writes a name with is only shown: deleting the word deletes it too (#679).
+        loadForms()
+        loadNames()
+    }
+
+    /** The form the user writes a name with is only shown: deleting the word deletes it too (#679). */
+    private fun loadForms() {
         data.capitalForms(known) { result ->
             onPage(ctx) {
                 result.onSuccess { forms = it }
                 render()
             }
         }
+    }
+
+    /** What a change of the words can change on the page besides the words: the forms and the names (a deleted word's name is gone with it). */
+    private fun reloadCapitals() {
+        loadForms()
         loadNames()
     }
 
     /**
-     * The names of #811, asked of the owner on its thread, which also reads the dictionary's say on each
-     * language that has any ([NameDictionaries]: the keyboard's own copy of its word list, nothing built); a
-     * language it cannot read has the lenient rule: no word is ordinary, so every name can be seen and deleted.
+     * The names of #811. The owner gives its capitals on its thread ([PersonalData.capitalRows]); the page's own
+     * background thread ([NameWork]) reads the dictionary's say on each language that has any
+     * ([NameDictionaries]: the keyboard's own copy of its word list, nothing built) and lists them: the owner's
+     * thread never waits for a copy of a word list. A language it cannot read has the lenient rule: no word is
+     * ordinary, so every name can be seen and deleted.
      */
     private fun loadNames() {
         val app = ctx.applicationContext ?: ctx
-        data.capitalNames(known, { lang -> rules[lang] ?: NameDictionaries.open(app, lang)?.also { rules[lang] = it } }) { result ->
-            onPage(ctx) {
-                result.onSuccess { names = it }
-                render()
+        val load = ++namesLoad
+        data.capitalRows(known) { result ->
+            val rows = result.getOrNull() ?: return@capitalRows
+            NameWork.executor.execute {
+                val listed = HashMap<String, List<LearnedCapitals.Listed>>()
+                val unknown = HashSet<String>()
+                for ((language, capitals) in rows) {
+                    val languageRules = rules[language] ?: NameWork.open(app, language)?.also { rules[language] = it }
+                    if (languageRules == null) unknown += language
+                    val names = capitals.listed(
+                        ordinary = { languageRules?.isOrdinaryWord(it) ?: false },
+                        capitalOnly = { languageRules?.isCapitalOnly(it) ?: false },
+                    )
+                    if (names.isNotEmpty()) listed[language] = names
+                }
+                onPage(ctx) {
+                    if (load != namesLoad) return@onPage
+                    names = listed
+                    lenient = unknown
+                    render()
+                }
             }
         }
     }
@@ -186,7 +224,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
         val shown = words.list(query, sort)
         val offered = listedNames(words)
         when {
-            shown.isEmpty() && query.isNotBlank() && offered.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_no_match, query.trim())))
+            // A search that finds only names has something to show: no word is missing then.
+            shown.isEmpty() && query.isNotBlank() -> if (offered.isEmpty()) list.addView(ctx.note(ctx.getString(R.string.learned_no_match, query.trim())))
             shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(lang))))
         }
         val written = forms[lang].orEmpty()
@@ -196,7 +235,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (offered.isNotEmpty()) {
             namesList.addView(ctx.section(R.string.learned_names_section))
             namesList.addView(ctx.note(R.string.learned_names_note))
-            offered.take(MAX_ROWS).forEach { n -> namesList.addView(ctx.nameRow(n) { nameActions(n) }) }
+            val withDictionary = lang !in lenient
+            offered.take(MAX_ROWS).forEach { n -> namesList.addView(ctx.nameRow(n, withDictionary) { nameActions(n) }) }
             if (offered.size > MAX_ROWS) namesList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, offered.size)))
         }
 
@@ -211,8 +251,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
      * the learned words (its form in place of the word), not twice.
      */
     private fun listedNames(words: LearnedWords): List<LearnedCapitals.Listed> {
-        val q = LearnedWords.normalize(query)
-        return names[lang].orEmpty().filter { (q.isEmpty() || q in it.word) && words.get(it.word) == null }
+        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, query) && words.get(it.word) == null }
     }
 
     /** The one action on a name: delete it, so that the keyboard stops offering it and its counts start again. */
@@ -225,12 +264,50 @@ private class LearnedWordsScreen(private val ctx: Context) {
     }
 
     /**
-     * Deletes the capital row of [word] through the owner ([PersonalData.editCapitals]): the keyboard is told,
-     * and a change not saved or not kept is said in a toast ([editLearnedCapitals]). The name leaves the list
-     * once the owner has answered.
+     * Deletes the name [word] as a word is deleted ([PersonalData.deleteName]): the row, the counts, and the word
+     * on the Removed list, so that the keyboard does not count its capital again. A name the dictionary has as
+     * an ordinary word (the lenient list can show one) loses only its row ([editLearnedCapitals]): it was never
+     * counted. Whether it is one is asked on the page's own thread ([NameWork]). The name leaves the list once the
+     * owner has answered.
      */
     private fun deleteName(word: String) {
-        editLearnedCapitals(ctx, lang, { it.forgetWord(ForgottenWord(word)).isNotEmpty() }) { loadNames() }
+        val language = lang
+        val app = ctx.applicationContext ?: ctx
+        NameWork.executor.execute {
+            val languageRules = rules[language] ?: NameWork.open(app, language)?.also { rules[language] = it }
+            val ordinary = languageRules?.isOrdinaryWord(word) == true
+            onMain {
+                if (ordinary) {
+                    editLearnedCapitals(ctx, language, { it.forgetWord(ForgottenWord(word)).isNotEmpty() }) { if (!ctx.isGone()) reloadCapitals() }
+                } else {
+                    data.deleteName(language, word, now()) { result -> afterDeletion(result.getOrDefault(PersonalStore.Deleted.FAILED), word, language) }
+                }
+            }
+        }
+    }
+
+    /** The toast of a deletion, and the redraw: the keyboard is told unless it failed; made through the app, also once the page is gone (#751). */
+    private fun afterDeletion(deleted: PersonalStore.Deleted, word: String, language: String) {
+        val app = ctx.applicationContext ?: ctx
+        onMain {
+            if (deleted != PersonalStore.Deleted.FAILED) {
+                TypingPrefs(app).markDictionaryChanged()
+                // The name of the word (and the form shown beside it) is gone with it, before the owner is asked again.
+                val gone = ForgottenWord(word)
+                names = names.mapValues { (l, list) -> if (l == language) list.filterNot { gone.isWord(it.word) } else list }
+                forms = forms.mapValues { (l, byWord) -> if (l == language) byWord.filterKeys { !gone.isWord(it) } else byWord }
+            }
+            val message = when (deleted) {
+                PersonalStore.Deleted.MADE -> R.string.learned_deleted
+                PersonalStore.Deleted.PENDING -> R.string.learned_deleted_pending
+                PersonalStore.Deleted.FAILED -> R.string.learned_delete_failed
+            }
+            Toast.makeText(app, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            if (!ctx.isGone()) {
+                render()
+                reloadCapitals()
+            }
+        }
     }
 
     /**
@@ -241,6 +318,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
         editLearnedWords(ctx, lang, edit) { edited ->
             render()
+            // A word restored or renamed can show or hide a name, and change a form shown beside a word.
+            if (!ctx.isGone()) reloadCapitals()
             done(edited)
         }
     }
@@ -253,20 +332,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
      * by then (its activity was recreated, #751).
      */
     private fun delete(word: String) {
-        val app = ctx.applicationContext ?: ctx
-        data.deleteWord(lang, word, now()) { result ->
-            val deleted = result.getOrDefault(PersonalStore.Deleted.FAILED)
-            onMain {
-                if (deleted != PersonalStore.Deleted.FAILED) TypingPrefs(app).markDictionaryChanged()
-                val message = when (deleted) {
-                    PersonalStore.Deleted.MADE -> R.string.learned_deleted
-                    PersonalStore.Deleted.PENDING -> R.string.learned_deleted_pending
-                    PersonalStore.Deleted.FAILED -> R.string.learned_delete_failed
-                }
-                Toast.makeText(app, message, if (deleted == PersonalStore.Deleted.MADE) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-                if (!ctx.isGone()) render()
-            }
-        }
+        val language = lang
+        data.deleteWord(language, word, now()) { result -> afterDeletion(result.getOrDefault(PersonalStore.Deleted.FAILED), word, language) }
     }
 
     /** The actions on one word: keep (or stop keeping), edit, delete, never suggest (or suggest again, #45). */
@@ -400,9 +467,19 @@ private fun Context.wordRow(e: LearnedWord, title: String, neverSuggested: Boole
     setOnClickListener { onTap() }
 }
 
-/** A name the keyboard offers with its capital (or would, once an undo is past, #811): the form, and which of the two it is. */
-private fun Context.nameRow(n: LearnedCapitals.Listed, onTap: () -> Unit): View {
-    val state = getString(if (n.stoppedByUndo) R.string.learned_name_stopped else R.string.learned_name_offered)
+/**
+ * A name the keyboard offers with its capital (or would, once an undo is past, #811): the form, and which of the
+ * two it is. [withDictionary]: the dictionary was read; without it the page cannot tell whether the keyboard
+ * offers the name, so it says only how the name is written.
+ */
+private fun Context.nameRow(n: LearnedCapitals.Listed, withDictionary: Boolean, onTap: () -> Unit): View {
+    val state = getString(
+        when {
+            n.stoppedByUndo -> R.string.learned_name_stopped
+            withDictionary -> R.string.learned_name_offered
+            else -> R.string.learned_name_written
+        },
+    )
     return twoLineRow(n.form, state).apply {
         val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
         setBackgroundResource(ripple.resourceId)
@@ -440,6 +517,16 @@ private fun Context.twoLineRow(title: String, detail: String) = LinearLayout(thi
             alpha = 0.7f
         })
     }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+}
+
+/**
+ * Where the Learned words page reads the dictionary's say on names (#811): [executor] is its own background
+ * thread, never the main thread nor the personal data's own (a copy of a word list can hold that one for long);
+ * [open] reads the say of one language, null when it cannot be read (tests put their own).
+ */
+internal object NameWork {
+    @JvmStatic var executor: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "learned-names").apply { isDaemon = true } }
+    @JvmStatic var open: (Context, String) -> NameRules? = NameDictionaries::open
 }
 
 private fun Context.shortDate(millis: Long): String =

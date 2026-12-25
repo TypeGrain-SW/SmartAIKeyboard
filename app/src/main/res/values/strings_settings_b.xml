@@ -91,9 +91,10 @@
     <string name="learned_removed_section">Removed</string>
     <string name="learned_removed_note">Words you deleted or changed, and words a clean-up took out. They are not learned again on their own.</string>
     <string name="learned_names_section">Names</string>
-    <string name="learned_names_note">Names the keyboard offers with a capital letter when you type them in lower case. Delete a name to stop the offer.</string>
+    <string name="learned_names_note">Names the keyboard offers with a capital letter when you write them in lower case. Delete a name and the keyboard stops offering it.</string>
     <string name="learned_name_offered">Offered with a capital</string>
-    <string name="learned_name_stopped">Not offered since you undid it; comes back after a few more uses</string>
+    <string name="learned_name_written">Written with a capital</string>
+    <string name="learned_name_stopped">Not offered: you undid the capital. Comes back if you write the name with a capital a few more times.</string>
     <string name="learned_no_match">No learned word has \"%1$s\" in it.</string>
     <string name="learned_none_in">No learned words in %1$s yet.</string>
     <string name="learned_showing">Showing %1$d of %2$d. Search to find the others.</string>
@@ -132,6 +133,7 @@
     <string name="learned_source_hand">Added by you</string>
     <string name="learned_source_ai">Added by the AI review</string>
     <string name="learned_source_unknown">Learned earlier</string>
+    <string name="learned_source_name">A name</string>
     <!-- Why a word was removed (#759) -->
     <string name="learned_removed_deleted">Deleted by you</string>
     <string name="learned_removed_edited">Changed by you</string>
