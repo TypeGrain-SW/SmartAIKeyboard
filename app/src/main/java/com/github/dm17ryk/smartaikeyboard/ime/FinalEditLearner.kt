@@ -602,8 +602,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // After a language switch its dictionary is not loaded: nothing can be told of the word, so nothing is counted.
             val dictionary = dictionaryOf(entry) ?: continue
             if (dictionary.isCapitalOnly(use.key)) continue
+            // An ordinary word never gets a capital of its own, so its uses are not counted at all.
+            if (dictionary.isOrdinaryWord(use.key)) continue
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
-            val changed = if (use.capital) { capitals.noteCapital(use.key, use.form); true } else capitals.noteLower(use.key)
+            val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous) else capitals.noteLower(use.key)
             if (!changed) continue
             anyChanged = true
             touched += dictionary
@@ -635,7 +637,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.
         if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
-        if (w.corrected || w.picked || typed != word || c == null) return
+        // The capital the keyboard put in (a name of the list, a learned one) changes no letter: the word was kept as typed.
+        val capitalsOnly = w.corrected && w.typed != w.committed && w.typed.equals(w.committed, ignoreCase = true)
+        if ((w.corrected && !capitalsOnly) || w.picked || typed != word || c == null) return
         if (c.isKnown(counted)) {
             // The letters landed where the user meant them: learn their touch points. Letters picked with the
             // lens (#401) were not hit by a finger: they teach nothing about where it lands.

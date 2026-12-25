@@ -7,8 +7,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
  * sentence, and which they kept in lower case (#679). Pure: [FinalEditLearner] feeds it the final text
  * and what it knows of who wrote each word, and counts what it returns ([LearnedCapitals][com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals]).
  *
- * A CAPITAL use is a word with a name's shape ("Anna", "iPhone"; ALL CAPS, a single letter and a word
- * touching a digit have none), written by the user ([Source.USER]: a capital the keyboard put in is no
+ * A CAPITAL use is a word with a name's shape ("Anna", "iPhone", "McKay"; ALL CAPS, a single letter, a word
+ * touching a digit and one with two capitals in a row, "АЛло" or "hELLO", have none), written by the user ([Source.USER]: a capital the keyboard put in is no
  * evidence), right after a word and separated from it by spaces only. After a period, "!", "?", a
  * newline, a colon, a dash, a quote, a bracket, at the field's start, nothing counts; after a comma
  * nothing counts either unless [scan] is asked to ([afterComma]: the evals measure what that would cost).
@@ -33,13 +33,36 @@ internal object CapitalUses {
     /** A word of the final text: as [written], where it is in the text, and the word before it as the corrector is asked ([previous]). */
     class Word(val written: String, val range: IntRange, val previous: String?)
 
-    /** One use: of the word at [index] of the words (its first part, for a compound), [key] in lower case, as [form] was written. */
-    data class Use(val index: Int, val key: String, val form: String, val capital: Boolean)
+    /**
+     * One use: of the word at [index] of the words (its first part, for a compound), [key] in lower case, as
+     * [form] was written, right after [previous] (as the corrector is asked; null: not known).
+     */
+    data class Use(val index: Int, val key: String, val form: String, val capital: Boolean, val previous: String? = null)
 
     /** The word has a name's shape: a capital first letter, or capitals inside it, and some lower case. */
     fun nameShaped(word: String): Boolean {
         val letters = word.count(Char::isLetter)
         return letters >= 2 && word != word.lowercase() && word != word.uppercase()
+    }
+
+    /**
+     * [form] has a name's capitals and letters: one capital at the front, or one inside after a small letter
+     * ("Anna", "iPhone", "McKay"), in each part of a compound at most two, never two in a row ("АЛло", "hELLO": a
+     * stressed or a slipped word, not a name); and a vowel, which a name has and a chat abbreviation ("Спс",
+     * "Tbh", "Thx") has not.
+     */
+    fun capitalsOfName(form: String): Boolean = form.any { it.lowercaseChar() in VOWELS } && PARTS.split(form).all { part ->
+        var run = 0
+        var capitals = 0
+        for (ch in part) {
+            if (ch.isUpperCase()) {
+                if (++run > 1) return@all false
+                capitals++
+            } else {
+                run = 0
+            }
+        }
+        capitals <= MAX_CAPITALS
     }
 
     /**
@@ -81,7 +104,7 @@ internal object CapitalUses {
             var last = first
             while (last + 1 < words.size && words[last + 1].range.last <= m.range.last) last++
             for (j in first..last) covered[j] = true
-            if (PARTS.split(m.value).all { it.firstOrNull()?.isUpperCase() == true }) compound[first] = m.value to last
+            if (PARTS.split(m.value).all { it.firstOrNull()?.isUpperCase() == true } && capitalsOfName(m.value)) compound[first] = m.value to last
         }
         val shaped = words.map { nameShaped(it.written) && !touchesDigit(text, it.range) }
         val inRun = headlines(text, words, shaped)
@@ -91,7 +114,7 @@ internal object CapitalUses {
             if (whole != null) {
                 val (form, last) = whole
                 if ((i..last).all { source(it) == Source.USER && !touchesDigit(text, words[it].range) }) {
-                    uses += Use(i, form.lowercase(), form, capital = true)
+                    uses += Use(i, form.lowercase(), form, capital = true, previous = w.previous)
                 }
                 continue
             }
@@ -99,9 +122,9 @@ internal object CapitalUses {
             val src = source(i)
             if (src != Source.USER) continue
             if (shaped[i]) {
-                if (!inRun[i]) uses += Use(i, w.written.lowercase(), w.written, capital = true)
+                if (!inRun[i] && capitalsOfName(w.written)) uses += Use(i, w.written.lowercase(), w.written, capital = true, previous = w.previous)
             } else if (w.written == w.written.lowercase() && w.written.count(Char::isLetter) >= 2) {
-                uses += Use(i, w.written, w.written, capital = false)
+                uses += Use(i, w.written, w.written, capital = false, previous = w.previous)
             }
         }
         return uses
@@ -138,6 +161,11 @@ internal object CapitalUses {
 
     /** Capitalised words in a row from here on count nothing. */
     const val MAX_RUN = 4
+
+    /** Capitals in one part of a name ("McKay" has two). */
+    private const val MAX_CAPITALS = 2
+
+    private const val VOWELS = "aeiouyаеёиоуыэюяіїє"
 
     private val PARTS = Regex("[-'’]")
     private val COMPOUND = Regex("\\p{L}[\\p{L}\\p{M}]*(?:[-'’]\\p{L}[\\p{L}\\p{M}]*)+")

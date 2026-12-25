@@ -17,12 +17,14 @@ import java.util.Random
  * - GAIN: a name the user wants with a capital that now gets it (put in); OFFER: it is only on the strip;
  * - HARM: a word the user does not want with a capital that now gets one.
  * Ordinary words that are a friend's name ("rose", "вера") are used as the name for a share f of their
- * uses; the capital is wanted exactly at those uses. Hebrew takes no part: nothing is learned, nothing changes.
+ * uses; the capital is wanted exactly at those uses, and never given: an ordinary word keeps no row at all, however
+ * it is written. A name comes after a different word in each message, as a real one does. Hebrew takes no part:
+ * nothing is learned, nothing changes.
  */
 class LearnedCapitalsSimTest {
     private class Language(
         val lang: String, val syllables: List<String>, val ends: List<String>, val common: List<String>, val friends: List<String>,
-        val mid: (String) -> String, val start: (String) -> String, val comma: (String) -> String, val caps: (String) -> String,
+        val verbs: List<String>, val mid: (String, String) -> String, val start: (String) -> String, val comma: (String) -> String, val caps: (String) -> String,
         val plain: (String) -> String,
     )
 
@@ -35,7 +37,8 @@ class LearnedCapitalsSimTest {
             "meadow", "harbor", "lantern", "blanket", "compass", "puzzle", "saddle", "tunnel", "feather", "kettle",
         ),
         listOf("rose", "will", "grace", "hope", "joy", "faith"),
-        { "today we met $it at home" }, { "$it came by today" }, { "hi, $it came by" }, { "WE SAW THE ${it.uppercase()} THERE" },
+        listOf("met", "saw", "called", "visited", "asked", "thanked", "forgot", "joined"),
+        { it, verb -> "today we $verb $it at home" }, { "$it came by today" }, { "hi, $it came by" }, { "WE SAW THE ${it.uppercase()} THERE" },
         { "we saw the $it there" },
     )
 
@@ -48,7 +51,8 @@ class LearnedCapitalsSimTest {
             "луг", "гавань", "фонарь", "одеяло", "компас", "пазл", "седло", "туннель", "перо", "чайник",
         ),
         listOf("вера", "надежда", "любовь", "роза", "лилия", "ромашка"),
-        { "сегодня мы встретили $it дома" }, { "$it пришёл сегодня" }, { "привет, $it пришёл" }, { "МЫ ВИДЕЛИ ТУТ ${it.uppercase()} ВЧЕРА" },
+        listOf("встретили", "видели", "позвали", "ждали", "спросили", "забыли", "любили", "знали"),
+        { it, verb -> "сегодня мы $verb $it дома" }, { "$it пришёл сегодня" }, { "привет, $it пришёл" }, { "МЫ ВИДЕЛИ ТУТ ${it.uppercase()} ВЧЕРА" },
         { "мы видели тут $it вчера" },
     )
 
@@ -111,7 +115,7 @@ class LearnedCapitalsSimTest {
             val x = r.nextInt(100)
             val form = if (x < 94 || r.nextBoolean()) cap(n) else n // the user sometimes types it in lower case
             messages += when {
-                x < 78 -> l.mid(form)
+                x < 78 -> l.mid(form, l.verbs[r.nextInt(l.verbs.size)])
                 x < 93 -> l.start(cap(n))
                 else -> l.comma(form)
             }
@@ -133,7 +137,7 @@ class LearnedCapitalsSimTest {
             for (w in list) {
                 g.words++
                 val row = u.capitals.row(w)
-                if (row != null) { g.rows++; if (row.putIn(true)) g.putIn++ }
+                if (row != null) { g.rows++; if (row.putIn(u.corrector.isOrdinaryWord(w))) g.putIn++ }
                 repeat(3) { val (put, offer) = u.answer(w, "the"); names.add(false, put, offer) }
             }
         }
@@ -164,12 +168,13 @@ class LearnedCapitalsSimTest {
             val right = names.gained + friends.values.sumOf { it.gained }
             println("  total: right $right, wrong $wrong")
             assertTrue("${l.lang}: ten right for one wrong ($right:$wrong)", right >= 10 * wrong)
-            // The groups that must come to nothing: a capital that is only the sentence's, or Caps Lock, is no use
-            // (S and K have no row at all); one slip of Shift in the middle is a row, never put in.
+            // The groups that must come to nothing: an ordinary word has no row, whether its capital is only the
+            // sentence's, Caps Lock, or a slip of Shift in the middle, and none is put in.
             for ((label, g) in groups) {
                 assertTrue("${l.lang} $label: ${g.words} words, none put in (${g.putIn})", g.words > 0 && g.putIn == 0)
-                if (!label.startsWith("A")) assertEquals("${l.lang} $label: no row", 0, g.rows)
+                assertEquals("${l.lang} $label: no row", 0, g.rows)
             }
+            assertTrue("${l.lang}: the made-up names are learned (gained ${names.gained} of ${names.wanted})", names.gained * 2 >= names.wanted)
             assertEquals("${l.lang}: no ordinary word given a capital", 0, names.harmed)
         }
         // Hebrew takes no part: the learner is given no capitals, nothing is counted.

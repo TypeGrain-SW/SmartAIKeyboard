@@ -13,12 +13,13 @@ import java.util.concurrent.ConcurrentHashMap
  * ends (never on the typing thread); only what it counts is kept here, never a sentence.
  *
  * Whether a word is an ordinary word is the dictionary's to say ([apply]'s `ordinary`), not the user's
- * own counts. A word that is no ordinary word ("Zorbex") is put in by itself from its second capital
- * use (two messages), with more capital uses than lower-case ones. An ordinary word ("will", "rose",
- * "Вера") counts both its capital and lower-case uses from its first capital use on, and is put in only
- * from [ORDINARY_CAPITAL_USES] capital uses that are at least [ORDINARY_SHARE_PERCENT] percent of all its uses
- * since: "will" never gets there for somebody who writes English, "Вера" does for somebody with a friend of that
- * name. Neither is put in after the user undid a capital of ours, before [USES_AFTER_UNDO] new capital uses.
+ * own counts. An ordinary word ("will", "rose", "Вера", "Спасибо") never gets a capital of its own, however
+ * often the user writes it so: a new thought with Shift and no period, or a friend of that name, would
+ * otherwise put capitals where nobody wants them. A word that is no ordinary word ("Zorbex", "Линар": one the
+ * dictionary does not have, or knows as a name) is put in by itself from its [MIN_CAPITAL_USES]th capital use,
+ * with more capital uses than lower-case ones; capital uses with the same word before the last one count
+ * once ([noteCapital]), so one phrase ("большое Спс") never makes a name. Not put in after the user undid a
+ * capital of ours, before [USES_AFTER_UNDO] new capital uses.
  *
  * Written by the learner on the main thread, read by the suggestion worker: rows are replaced whole.
  * Every change, and [takeChanges], run under one lock: a word noted while the changes are taken is
@@ -42,14 +43,11 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     ) {
         val form: String get() = forms.maxByOrNull { it.value }!!.key
 
-        /** Whether the corrector writes the word this way by itself; [ordinary]: the dictionary has it as an ordinary word. */
+        /** Whether the corrector writes the word this way by itself; [ordinary]: the dictionary has it as an ordinary word, which never is. */
         fun putIn(ordinary: Boolean): Boolean {
+            if (ordinary) return false
             if (undoneAt != 0L && capitalsSinceUndo < USES_AFTER_UNDO) return false
-            return if (ordinary) {
-                capitalUses >= ORDINARY_CAPITAL_USES && capitalUses * 100 >= ORDINARY_SHARE_PERCENT * (capitalUses + lowerUses)
-            } else {
-                capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses
-            }
+            return capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses
         }
     }
 
@@ -145,8 +143,17 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     /** The form of [word] (any case) and how it is used; null when the user never wrote it with a capital. */
     fun entryFor(word: String, ordinary: Boolean): Entry? = rows[word.lowercase()]?.let { Entry(it.form, it.putIn(ordinary)) }
 
-    /** The user wrote [word] (lower case) as [form], with a capital of their own. */
-    @Synchronized fun noteCapital(word: String, form: String) {
+    /** For each word, the word before its last counted capital use in this run (not kept: after a restart the next use counts). */
+    private val lastBefore = ConcurrentHashMap<String, String>()
+
+    /**
+     * The user wrote [word] (lower case) as [form], with a capital of their own, right after [previous] (null:
+     * unknown). A use with the same word before as the last counted one counts nothing, so that one phrase
+     * written again and again ("большое Спс", "ok Thx") is not a name; true when something was counted.
+     */
+    @Synchronized fun noteCapital(word: String, form: String, previous: String? = null): Boolean {
+        if (previous != null && rows.containsKey(word) && lastBefore[word] == previous) return false
+        if (previous != null) lastBefore[word] = previous
         val now = clock()
         rows.compute(word) { _, old ->
             if (old == null) {
@@ -162,6 +169,7 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         }
         changedWords += word
         trim()
+        return true
     }
 
     /**
@@ -231,8 +239,8 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         val auto = result.autoCorrection
         val target = auto ?: typed
         // The row first: most words have none, and whether the dictionary has a word as an ordinary one is dearer to ask.
-        fun entry(word: String): Entry? = rows[word.lowercase()]?.takeUnless { capitalOnly(word) }
-            ?.let { Entry(it.form, it.putIn(ordinary(word.lowercase()))) }
+        fun entry(word: String): Entry? = rows[word.lowercase()]?.takeUnless { capitalOnly(word) || ordinary(word.lowercase()) }
+            ?.let { Entry(it.form, it.putIn(false)) }
         /** [word] in the user's form, when that is put in and differs from [word] only in its capitals. */
         fun writtenAs(word: String): String? = entry(word)?.takeIf { it.putIn && it.form != word && it.form.equals(word, ignoreCase = true) }?.form
         val sure = writtenAs(target)
@@ -262,11 +270,8 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     companion object {
-        /** Capital uses, from as many messages, before a word that is no ordinary word is put in by itself. */
-        const val MIN_CAPITAL_USES = 2
-        /** Capital uses, and the share of all uses since the first one, before an ordinary word is put in. */
-        const val ORDINARY_CAPITAL_USES = 5
-        const val ORDINARY_SHARE_PERCENT = 90
+        /** Capital uses, after as many different words, before a word that is no ordinary word is put in by itself. */
+        const val MIN_CAPITAL_USES = 3
         /** New capital uses after an undo before the word is put in again. */
         const val USES_AFTER_UNDO = 3
         /** Rows kept per language, the least recently used out first. */

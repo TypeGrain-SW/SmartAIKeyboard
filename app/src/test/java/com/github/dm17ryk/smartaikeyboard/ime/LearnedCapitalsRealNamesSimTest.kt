@@ -256,9 +256,10 @@ class LearnedCapitalsRealNamesSimTest {
             counts.h1Examples.distinct().take(15).forEach { println("    H1 $it") }
             counts.h2Examples.distinct().take(15).forEach { println("    H2 $it") }
             counts.h3Examples.distinct().take(15).forEach { println("    H3 $it") }
-            // The bar (#679): no class of harm, and the names a keyboard does not know do gain.
+            // The bar (#679): no class of harm. A real name that is a word of the dictionary never gets a capital of
+            // its own (the second review of #807), so the gains counted here are only those of names the dictionary
+            // lacks; the made-up names that must gain are LearnedCapitalsSimTest's.
             assertEquals("${l.lang} names list $withNames: capitals nobody wanted", 0, counts.h1 + counts.h2 + counts.h3)
-            if (l.lang == "ru" && !withNames) assertTrue("ru names are given a capital", counts.easyGained > 0 && counts.slipGained > 0)
             val h1 = enumeration.map { it[0] }.average()
             val gain = enumeration.map { it[1] }.average()
             println("  C enumerated slips: ${enumeration.sumOf { it[2] }.toInt()} (word, edit) pairs of frequent words typed as a name; " +
