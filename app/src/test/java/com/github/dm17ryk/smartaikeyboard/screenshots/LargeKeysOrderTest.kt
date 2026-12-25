@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -58,9 +59,13 @@ class LargeKeysOrderTest {
             Step(large = false, letters = true),
             Step(large = false, letters = false),
         )
-        val fresh = steps.map { step -> onView { activity, keys, view -> build(activity, keys, view, step) } }
-        val reused = onView { activity, keys, view -> steps.map { build(activity, keys, view, it) } }
-        steps.forEachIndexed { i, step -> assertEquals("step $i: $step", fresh[i], reused[i]) }
+        // Pearl rose's letters are held to a normal key's size; laser's take rows of their own sizes (#825).
+        for (skin in listOf("pearl_rose", "laser")) {
+            val fresh = steps.map { step -> onView { activity, keys, view -> build(activity, keys, view, skin, step) } }
+            val reused = onView { activity, keys, view -> steps.map { build(activity, keys, view, skin, it) } }
+            steps.forEachIndexed { i, step -> assertEquals("$skin step $i: $step", fresh[i], reused[i]) }
+            if (skin == "laser") assertTrue("laser: rows of their own", fresh.first().contains(ROWS))
+        }
     }
 
     /** A page of the reused view: Large keys on or off, the Russian letters or the symbols. */
@@ -80,10 +85,13 @@ class LargeKeysOrderTest {
         return result as T
     }
 
-    /** Builds [step]'s page on [view] (Pearl rose in his look, hints on: its letters held to a normal key's size). */
-    private fun build(activity: Activity, keys: LinearLayout, view: DynamicKeyboardView, step: Step): List<String> {
+    /**
+     * Builds [step]'s page on [view] ([skin] in his look, hints on), and says whether its letter rows took sizes of
+     * their own, and how far its one size reached a normal letter's.
+     */
+    private fun build(activity: Activity, keys: LinearLayout, view: DynamicKeyboardView, skin: String, step: Step): List<String> {
         val base = KeyboardStyle(entrance = false, showHints = true, lighting = LightingStyle(reflections = false))
-        val look = Skins.byId("pearl_rose")!!.let { base.withSkin(it) }
+        val look = Skins.byId(skin)!!.let { base.withSkin(it) }
             .copy(mechanical = true, glowLegends = true, letterStyle = LetterStyle.BLOCK, font = LegendFont.MONO)
         view.apply {
             style = (if (step.large) look.withLargeKeys() else look).shown(systemNight = true)
@@ -93,7 +101,7 @@ class LargeKeysOrderTest {
             pauseLights()
         }
         idle()
-        return labels(keys, dropBottomRow = false)
+        return labels(keys, dropBottomRow = false) + listOfNotNull(ROWS.takeIf { view.rowsOfOwnSize }, "of normal ${view.largeSizeOfNormal}")
     }
 
     /** Each letter key's letter and hint as shown: text, size, width, and where it sits, px. */
@@ -141,9 +149,16 @@ class LargeKeysOrderTest {
     }
 
     private companion object {
-        /** Round faces at and above a normal key's size, a square one, and a honeycomb, each a few times. */
+        /** A page's mark that its letter rows took sizes of their own (#825). */
+        const val ROWS = "rows of their own"
+
+        /**
+         * Round faces at and above a normal key's size, letter rows of their own (laser ru, #825), a rimmed key's
+         * round face (steam_walnut, #779), a square one, and a honeycomb.
+         */
         val CASES = listOf(
             Case("pearl_rose", his = true, language = "ru", hints = true),
+            Case("steam_walnut", his = false, language = "ru", hints = true),
             Case("laser", his = true, language = "he", hints = false),
             Case("space_mission", his = true, language = "ru", hints = true),
             Case("newyear_red_gold", his = false, language = "ru", hints = true),
