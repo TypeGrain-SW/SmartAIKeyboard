@@ -242,7 +242,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
         val removed = words.removedList(query)
         if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
-        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word) }) }) }
+        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { restore(r.word) }) }
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
@@ -317,6 +317,14 @@ private class LearnedWordsScreen(private val ctx: Context) {
      * what it came to, null when it failed, after the redraw. A change not saved, or one that failed, is
      * said in a toast, also once the activity is gone; nothing of the page is touched then ([editLearnedWords]).
      */
+    /** Restores [word] from the Removed list ([PersonalData.restoreWord]); the page and its names follow. */
+    private fun restore(word: String) {
+        restoreLearnedWord(ctx, lang, word) {
+            render()
+            if (!ctx.isGone()) reloadCapitals()
+        }
+    }
+
     private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
         editLearnedWords(ctx, lang, edit) { edited ->
             render()

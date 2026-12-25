@@ -644,6 +644,12 @@ class Corrector(
     /** False for a word the user removed: [addUserWord] does not learn it back. */
     @Volatile var mayLearn: (String) -> Boolean = { true }
 
+    /**
+     * Told of a use of a word [mayLearn] refuses (#831): a deleted name's mark keeps the count, to take those
+     * uses off the personal model's count when the name is restored.
+     */
+    @Volatile var onBlockedUse: (String) -> Unit = {}
+
     /** False for a word the user marked to keep: [removeUserWord] leaves it. */
     @Volatile var mayForget: (String) -> Boolean = { true }
 
