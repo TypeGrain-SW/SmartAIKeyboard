@@ -15,9 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
-import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
-import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -439,8 +437,7 @@ class CorrectorRepository(
         val language = BuiltInLanguages.source(context.assets, lang, lexiconCopies)
         // The language left is the spare only when the heap has room for both; otherwise switchTo already
         // let it go, so it can be collected before this one is built (#625).
-        val misspellings = (language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY)
-            .let { table -> language.open(LanguageEntry.MISSPELLED_ENDINGS)?.use(table::withEndings) ?: table }
+        val misspellings = Languages.misspellings(language)
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
@@ -471,7 +468,7 @@ class CorrectorRepository(
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
-        val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
+        val properNouns = Languages.properNouns(language)
         val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
         val built = Languages.buildCorrector(
             language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
@@ -703,7 +700,7 @@ class CorrectorRepository(
  * Tells one install of the app from the next: its last update time. The copied word lists are
  * checked again after each update (#644, [LexiconCopies]); "0" when the package manager cannot say.
  */
-private fun installStamp(context: Context): String = try {
+internal fun installStamp(context: Context): String = try {
     context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
 } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
     "0"

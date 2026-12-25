@@ -90,6 +90,11 @@
     <string name="learned_add_button">הוספת מילה</string>
     <string name="learned_removed_section">הוסרו</string>
     <string name="learned_removed_note">מילים שמחקתם או שניתם, ומילים שהוסרו בניקוי. הן לא יילמדו שוב מעצמן.</string>
+    <string name="learned_names_section">שמות</string>
+    <string name="learned_names_note">שמות שהמקלדת מציעה עם אות גדולה כשאתם כותבים אותם באותיות קטנות. מחקו שם, והמקלדת תפסיק להציע אותו.</string>
+    <string name="learned_name_offered">מוצע עם אות גדולה</string>
+    <string name="learned_name_written">נכתב עם אות גדולה</string>
+    <string name="learned_name_stopped">לא מוצע: ביטלתם את האות הגדולה. יחזור אם תכתבו את השם עם אות גדולה עוד כמה פעמים.</string>
     <string name="learned_no_match">אף מילה שנלמדה לא מכילה „%1$s”.</string>
     <string name="learned_none_in">אין עדיין מילים שנלמדו ב-%1$s.</string>
     <string name="learned_showing">מוצגות %1$d מתוך %2$d. חפשו כדי למצוא את האחרות.</string>
@@ -130,6 +135,7 @@
     <string name="learned_source_hand">נוספה על ידיכם</string>
     <string name="learned_source_ai">נוספה בבדיקת ה-AI</string>
     <string name="learned_source_unknown">נלמדה קודם</string>
+    <string name="learned_source_name">שם</string>
     <!-- למה מילה הוסרה (#759) -->
     <string name="learned_removed_deleted">נמחקה על ידיכם</string>
     <string name="learned_removed_edited">שונתה על ידיכם</string>

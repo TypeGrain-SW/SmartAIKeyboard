@@ -202,6 +202,134 @@ class PersonalCapitalsTest {
     }
 
     @Test
+    fun `a deleted name goes on the Removed list as no word, its row is gone from the store and memory (#811)`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        fill(ru.capitals)
+        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { data.editCapitals("ru", { true }, it) }.getOrThrow())
+        var done: PersonalStore.Deleted? = null
+        data.deleteName("ru", "Зорбекс", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.MADE, done)
+        assertNull(ru.capitals.row("зорбекс"))
+        assertNotNull(ru.capitals.row("марк"))
+        assertTrue(ru.words.isRemoved("зорбекс"))
+        assertNull("no learned word", ru.words.get("зорбекс"))
+        assertEquals(setOf("марк"), stored("ru").snapshot().keys)
+        val read = newStore().load("ru")!!
+        assertTrue("the Removed list holds it in the store", read.words.isRemoved("зорбекс"))
+        assertNull(read.words.get("зорбекс"))
+        // Restoring only lifts the block.
+        assertTrue(read.words.restore("зорбекс"))
+        assertNull(read.words.get("зорбекс"))
+    }
+
+    @Test
+    fun `the process dying right after Delete of a name changes nothing, the line is pending first and made at the next start (#811)`() {
+        val first = newStore()
+        first.save("ru", LearnedWords(), PersonalModel("ru"), capitals())
+        first.failingDeletions = 5 // the store does not get to make it: the line waits in the pending list
+        val words = LearnedWords().also { it.removeName("зорбекс", 9L) }
+        assertEquals(PersonalStore.Deleted.PENDING, first.deleteName("ru", "зорбекс", words, PersonalModel("ru")))
+        // Version 3: the builds since #736 read version 2, drop an action they do not know, and would lose the deletion.
+        assertTrue(pendingFile.readText().startsWith("3\tname\tru\tзорбекс\t"))
+        first.close() // the process is gone
+        val loaded = newStore().load("ru")!!
+        assertNull(loaded.capitals.row("зорбекс"))
+        assertNotNull(loaded.capitals.row("марк"))
+        assertTrue("the word is on the Removed list at once", loaded.words.isRemoved("зорбекс"))
+        assertNull(loaded.words.get("зорбекс"))
+        val later = newStore().load("ru")!!
+        assertTrue("and in the store", later.words.isRemoved("зорбекс"))
+        assertEquals(setOf("марк"), stored("ru").snapshot().keys)
+    }
+
+    @Test
+    fun `a deleted name takes the learned word of the other spelling, yo as ye, and blocks both (#811)`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        ru.words.add("королев", WordSource.TYPED, 5L)
+        ru.capitals.noteCapital("королёв", "Королёв")
+        ru.capitals.noteCapital("королёв", "Королёв", "и")
+        assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { data.editCapitals("ru", { true }, it) }.getOrThrow())
+        var done: PersonalStore.Deleted? = null
+        data.deleteName("ru", "королёв", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.MADE, done)
+        assertNull("the learned word is gone from memory too", ru.words.get("королев"))
+        assertTrue(ru.words.isRemoved("королев"))
+        assertTrue(ru.words.isRemoved("королёв"))
+        val read = newStore().load("ru")!!
+        assertNull("and from the store, which is where the next start reads it", read.words.get("королев"))
+        assertTrue(read.words.isRemoved("королев"))
+        assertTrue(read.words.isRemoved("королёв"))
+    }
+
+    @Test
+    fun `a word learned while the page was open is deleted by Delete of its name, and a failure puts it back (#811)`() {
+        val data = data()
+        val ru = data.getNow("ru")
+        ru.words.add("зорблат", WordSource.TYPED, 5L)
+        ru.capitals.noteCapital("зорблат", "Зорблат")
+        var done: PersonalStore.Deleted? = null
+        data.deleteName("ru", "зорблат", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.MADE, done)
+        assertNull(ru.words.get("зорблат"))
+        assertTrue(ru.words.isRemoved("зорблат"))
+        assertNull(newStore().load("ru")!!.words.get("зорблат"))
+
+        val store = PersonalStore(File(tmp.root, "databases/second.db"), File(tmp.root, "aside2"), { now }, { lang, what -> text(lang, what) }).also { stores += it }
+        val second = data(store)
+        val loaded = second.getNow("en")
+        loaded.words.add("zorblat", WordSource.TYPED, 5L)
+        loaded.capitals.noteCapital("zorblat", "Zorblat")
+        store.failingDeletions = 1
+        second.deleteName("en", "zorblat", 9L) { done = it.getOrNull() }
+        second.await()
+        assertEquals(PersonalStore.Deleted.FAILED, done)
+        assertNotNull("the learned word is back", loaded.words.get("zorblat"))
+        assertFalse(loaded.words.isRemoved("zorblat"))
+        assertNotNull(loaded.capitals.row("zorblat"))
+    }
+
+    @Test
+    fun `without a dictionary only the rows and the mark go, the counts stay, also when the line is made at the next start (#811)`() {
+        val first = newStore()
+        val model = PersonalModel("ru").also { m -> repeat(12) { m.learnWord(null, "марк") } }
+        val counted = model.wordCount("марк")
+        assertTrue(counted > 0.0)
+        first.save("ru", LearnedWords(), model, capitals())
+        first.failingDeletions = 5 // the line waits in the pending list
+        val words = LearnedWords().also { it.forgetName("марк", listOf("марк"), 9L) }
+        assertEquals(PersonalStore.Deleted.PENDING, first.deleteName("ru", "марк", words, model, withCounts = false))
+        first.close()
+        val loaded = newStore().load("ru")!!
+        assertNull(loaded.capitals.row("марк"))
+        assertTrue(loaded.words.isRemoved("марк"))
+        assertEquals("the counts stayed", counted, loaded.model.wordCount("марк"), 0.0)
+        val later = newStore().load("ru")!!
+        assertTrue(later.words.isRemoved("марк"))
+        assertEquals(counted, later.model.wordCount("марк"), 0.0)
+        assertNotNull(later.capitals.row("зорбекс"))
+    }
+
+    @Test
+    fun `a name deletion that failed puts everything back`() {
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { now }, { lang, what -> text(lang, what) }).also { stores += it }
+        val data = data(store)
+        val ru = data.getNow("ru")
+        fill(ru.capitals)
+        store.failingDeletions = 1
+        var done: PersonalStore.Deleted? = null
+        data.deleteName("ru", "зорбекс", 9L) { done = it.getOrNull() }
+        data.await()
+        assertEquals(PersonalStore.Deleted.FAILED, done)
+        assertNotNull(ru.capitals.row("зорбекс"))
+        assertFalse(ru.words.isRemoved("зорбекс"))
+    }
+
+    @Test
     fun `forget all and a language's deletion leave no capitals`() {
         val data = data()
         fill(data.getNow("ru").capitals)

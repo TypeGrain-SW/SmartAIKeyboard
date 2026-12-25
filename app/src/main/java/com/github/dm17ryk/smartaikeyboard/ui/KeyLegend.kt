@@ -94,7 +94,8 @@ internal class KeyLegend(
      * [KeyFit.shiftedBoxShare]. A capital takes more of a round face than its small letter, so the small
      * letters keep their size at rest and the page's labels get smaller only while Shift is on.
      * A face a skin draws in its own outline ([skinFace]: a circle, a bubble, a blob) does the same for a
-     * large key's label (#598), whose letters would otherwise reach past the face onto its edge.
+     * large key's label (#598), whose letters would otherwise reach past the face onto its edge. A rimmed key's
+     * round face is passed as [skinFace] for a large key's label (#779), so that it is fitted in [places] too.
      *
      * On such a face the label is fitted with [pageMiddle] (the middle of its page's letters, px below the label's
      * centre at full size) on the face's centre (#768), or some px lower under a corner hint ([places]), each keeping
