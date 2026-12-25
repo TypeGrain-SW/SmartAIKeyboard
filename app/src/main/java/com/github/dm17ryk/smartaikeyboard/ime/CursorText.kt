@@ -54,6 +54,13 @@ class CursorText(
     /** How many characters of composing text the editor has, as the keyboard's own edits tell: 0 for none, null when not known. */
     val composingLength: Int? get() = composing
 
+    /**
+     * Asks the language's list whether a word and its period are a short form after which a lower-case word
+     * follows (marked " ~" in the list, #801, see [capsModeBefore]); null where nothing is asked, as in a test.
+     * Without a list loaded yet the service answers false: every period ends a sentence, as it always did.
+     */
+    var lowerAfterShortForm: ((String, Boolean) -> Boolean)? = null
+
     /** True while a key or a selection report is handled: reads are shared. */
     val active: Boolean get() = depth > 0
 
@@ -143,12 +150,12 @@ class CursorText(
         if (!active) {
             if (reqModes and (CAP_WORDS or CAP_SENTENCES) == 0) return readCaps()
             val text = readBefore(BEFORE_WINDOW) ?: return readCaps()
-            return capsModeBefore(text, text.length < BEFORE_WINDOW, reqModes) ?: readCaps()
+            return capsModeBefore(text, text.length < BEFORE_WINDOW, reqModes, lowerAfterShortForm) ?: readCaps()
         }
         readAround(around)
         val side = before ?: readSide(BEFORE_WINDOW, BEFORE_WINDOW, readBefore).also { before = it }
         val text = side.text ?: return readCaps()
-        return capsModeBefore(text, side.whole, reqModes) ?: readCaps()
+        return capsModeBefore(text, side.whole, reqModes, lowerAfterShortForm) ?: readCaps()
     }
 
     /**
@@ -337,7 +344,17 @@ class CursorText(
  * alone end no sentence. Null when the answer depends on text before [text]: [whole] false, and the
  * rule looks back to its first character.
  */
-internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): Int? {
+internal fun capsModeBefore(
+    text: CharSequence,
+    whole: Boolean,
+    reqModes: Int,
+    /**
+     * Whether the word (as written, whether its first letter is a capital) followed by a period is a short
+     * form a lower-case word follows ([Corrector.lowerFollowsShortForm]), so no sentence starts after it; null
+     * where nothing is asked: such a period ends the sentence, as it always did.
+     */
+    lowerAfterShortForm: ((String, Boolean) -> Boolean)? = null,
+): Int? {
     var mode = 0
     if (reqModes and CAP_CHARACTERS != 0) mode = mode or CAP_CHARACTERS
     if (reqModes and (CAP_WORDS or CAP_SENTENCES) == 0) return mode
@@ -386,6 +403,13 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
             k--
         }
         if (k < 0 && !whole) return null
+        // A short form a lower-case word follows ("тыс. ", "approx. ", #801) starts no sentence either; the list is asked
+        // only here, after a period and a space, and only for a word short enough to be one.
+        if (lowerAfterShortForm != null) {
+            val word = text.subSequence(k + 1, j - 1)
+            if (word.isNotEmpty() && word.length <= MAX_SHORT_FORM &&
+                lowerAfterShortForm(word.toString(), word[0].isUpperCase())) return mode
+        }
     }
     return mode or CAP_SENTENCES
 }
@@ -457,6 +481,9 @@ private fun isOpening(c: Char): Boolean =
 
 private fun isClosing(c: Char): Boolean =
     c == '"' || c == '\'' || Character.getType(c) == Character.END_PUNCTUATION.toInt()
+
+/** The longest word asked of the short forms' list at a period ("approx", "напр"); a longer one is no short form. */
+private const val MAX_SHORT_FORM = 12
 
 /** TextUtils.CAP_MODE_*: the same values as these InputType flags. */
 private const val CAP_CHARACTERS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
