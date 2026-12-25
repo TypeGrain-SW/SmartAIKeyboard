@@ -8,14 +8,16 @@ import android.os.SystemClock
  * a key can make about a dozen. An app that is busy then holds the keyboard's main thread for 20 s or
  * more, past the 5 s after which Android reports the keyboard as not responding.
  *
- * - One key, a pick from the strip, a selection report, an Undo or Redo tap, a choice in the Undo menu,
- *   a tap of a tool on the field's text (#808) ([during], a "scope") may wait [limitMs] in all.
+ * - One key, a pick from the strip, a selection report ([during], a "scope") may wait [limitMs] in all.
  *   Once its reads took that long, every later read of it gives null without asking the editor ("a
  *   cut"): the worst scope waits [limitMs] and one read more. Null, as an editor that gives nothing:
  *   never empty text, which would read as the start of the field.
- * - After a cut the editor is not asked at all for a while ([pausedUntil]): 1 s, ended sooner by the
- *   next selection report ([reportArrived]); after a cut again 2 s, then 4 s, which only time ends;
- *   [RECOVER_MS] with no cut sets it back to 1 s. Keys in that time type plain ([plain]).
+ * - A tap the user waits for (#808: Undo, Redo, the Undo menu, a tool on the field's text;
+ *   [duringTap]) may wait [TAP_LIMIT_MS] in all, and its cut starts no pause.
+ * - After a cut of a key's scope the editor is not asked at all for a while ([pausedUntil]): 1 s, ended
+ *   sooner by the next selection report ([reportArrived]); after a cut again 2 s, then 4 s, which only
+ *   time ends; [RECOVER_MS] with no cut sets it back to 1 s. Keys in that time type plain ([plain]); a
+ *   tap in that time reads nothing either.
  * - A read outside a scope (a read due after the keys, a tool) is a scope of its own, and refused too
  *   while a pause lasts.
  *
@@ -25,6 +27,7 @@ import android.os.SystemClock
 class ReadLimit(
     private val limitMs: Long = LIMIT_MS,
     private val clock: () -> Long = { SystemClock.uptimeMillis() },
+    private val tapLimitMs: Long = TAP_LIMIT_MS,
 ) {
     /** One cut, for the debug log's `read_cut`: counts and times only. */
     data class Cut(val kind: String, val ms: Long, val reads: Int, val refused: Int, val pauseMs: Long)
@@ -41,6 +44,9 @@ class ReadLimit(
     /** This scope was cut, starting a pause of [cutPause] ms. */
     private var cutHere = false
     private var cutPause = 0L
+    /** What this scope may wait in all, and whether its cut starts a pause: a key's, or a tap's ([duringTap]). */
+    private var scopeLimit = limitMs
+    private var scopePauses = true
 
     /** The editor is not asked before this time (uptime ms); 0 for no pause. */
     private var pausedUntil = 0L
@@ -48,8 +54,10 @@ class ReadLimit(
     private var nextPause = FIRST_PAUSE_MS
     /** The pause on now came from a cut after another one: only its time ends it, not a report. */
     private var pauseLong = false
-    /** When the last cut was (uptime ms). */
+    /** When the last cut that paused was (uptime ms). */
     private var lastCutAt = Long.MIN_VALUE / 2
+    /** When the last cut of any scope was (uptime ms), for [slowSpells]. */
+    private var lastSlowAt = Long.MIN_VALUE / 2
 
     /** The cuts so far (for the tests). */
     var cuts = 0
@@ -71,11 +79,21 @@ class ReadLimit(
 
     /** Reads now give null without asking the editor: this scope was cut or is [plain], or a pause is on. */
     val refusing: Boolean
-        get() = (depth > 0 && (plain || spent >= limitMs)) || clock() < pausedUntil
+        get() = (depth > 0 && (plain || spent >= scopeLimit)) || clock() < pausedUntil
 
     /** Runs [block] as one scope named [kind] (the log's key kind); a scope inside another is part of it. */
-    fun <T> during(kind: String, block: () -> T): T {
-        if (depth == 0) begin(kind)
+    fun <T> during(kind: String, block: () -> T): T = scope(kind, limitMs, pauses = true, block)
+
+    /**
+     * Runs [block] as one tap the user waits for (#808): Undo, Redo, the Undo menu, a tool on the field's
+     * text. It may wait [tapLimitMs] in all, and its cut starts no pause and lengthens none: the pause is
+     * for the keys, and a key after a slow tap finds out by itself whether the app is slow. A scope
+     * inside another is part of it.
+     */
+    fun <T> duringTap(kind: String, block: () -> T): T = scope(kind, tapLimitMs, pauses = false, block)
+
+    private fun <T> scope(kind: String, limit: Long, pauses: Boolean, block: () -> T): T {
+        if (depth == 0) begin(kind, limit, pauses)
         depth++
         try {
             return block()
@@ -85,8 +103,10 @@ class ReadLimit(
         }
     }
 
-    private fun begin(kind: String) {
+    private fun begin(kind: String, limit: Long, pauses: Boolean) {
         this.kind = kind
+        scopeLimit = limit
+        scopePauses = pauses
         spent = 0L
         reads = 0
         refused = 0
@@ -125,10 +145,24 @@ class ReadLimit(
         }
         reads++
         spent += ms
-        if (spent >= limitMs && !cutHere) {
-            cut()
+        if (spent >= scopeLimit && !cutHere) {
+            if (scopePauses) cut() else tapCut()
             cutHere = true
         }
+    }
+
+    /** A tap's cut: counted, and part of a slow spell, but no pause. */
+    private fun tapCut() {
+        spell()
+        cuts++
+        cutPause = 0L
+    }
+
+    /** A cut with none for [RECOVER_MS] before it, of any scope, starts a slow spell. */
+    private fun spell() {
+        val now = clock()
+        if (now - lastSlowAt >= RECOVER_MS) slowSpells++
+        lastSlowAt = now
     }
 
     private fun cut() {
@@ -136,10 +170,8 @@ class ReadLimit(
         // read, nor a quick key: with every second read slow, a key or a report of one read is quick
         // half the time, and the pauses would never grow.
         val now = clock()
-        if (now - lastCutAt >= RECOVER_MS) {
-            nextPause = FIRST_PAUSE_MS
-            slowSpells++
-        }
+        spell()
+        if (now - lastCutAt >= RECOVER_MS) nextPause = FIRST_PAUSE_MS
         lastCutAt = now
         cuts++
         cutPause = nextPause
@@ -169,6 +201,15 @@ class ReadLimit(
          * key at the median, 162 ms at the 99th percentile, 180 ms at most; a slower phone still has room.
          */
         const val LIMIT_MS = 400L
+        /**
+         * What a tap the user waits for may wait for the editor in all ([duringTap], #808). Undo makes 5
+         * to 6 of its 8 reads before its edit: with [LIMIT_MS], steady reads of 70 to 130 ms, at which
+         * typing and corrections still work, left every Undo doing nothing (an Undo of a correction from
+         * 100 ms), and with uneven reads at a median of 40 ms 21 of 80 taps did nothing (2 before #808).
+         * With 1500 ms every tap works at steady reads up to 200 ms, none of 480 uneven taps did nothing,
+         * and the worst tap waits 1.5 s and one read; 1000 ms already fails at 200 ms reads.
+         */
+        const val TAP_LIMIT_MS = 1500L
         const val FIRST_PAUSE_MS = 1000L
         const val MAX_PAUSE_MS = 4000L
         /** Time with no cut that makes the next cut a first one again, its pause [FIRST_PAUSE_MS]. */

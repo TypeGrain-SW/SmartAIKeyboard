@@ -45,7 +45,7 @@ class QuickFixController(
         fun runningChanged(tool: Tool?)
         /** False in incognito and in a private field: a report of the fix (#676) then never offers its text. */
         val remembers: Boolean
-        /** Runs [block], one tap on the field's text, within the read limit (#808): its reads wait for the app no longer than that in all. */
+        /** Runs [block], one tap on the field's text, within a tap's read limit ([ReadLimit.TAP_LIMIT_MS], #808): its reads wait for the app no longer than that in all. */
         fun <T> limited(block: () -> T): T = block()
     }
 
@@ -105,10 +105,11 @@ class QuickFixController(
 
     /**
      * An Undo or Redo tap did nothing: the app did not answer the keyboard in time (#808). The notice
-     * says so, unless a tool runs: its notice, with Stop, stays.
+     * says so, unless a tool runs (its notice, with Stop, stays) or a fix's "Fixed · Undo" shows: that
+     * Undo is still to be had.
      */
     fun editorSlow() {
-        if (running == null) show(null, Outcome.EDITOR_SLOW)
+        if (running == null && noticeAction != Action.UNDO) show(null, Outcome.EDITOR_SLOW)
     }
 
     /** The keyboard hid: a running fix stops, the notice goes, and a hot phone unloads the model (#148). */

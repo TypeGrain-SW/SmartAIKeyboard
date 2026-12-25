@@ -62,7 +62,7 @@ class StylePanelController(
         val remembers: Boolean
         /** Opens the report of a bad AI result (#676). */
         fun report(result: AiResult)
-        /** Runs [block], one tap on the field's text, within the read limit (#808): its reads wait for the app no longer than that in all. */
+        /** Runs [block], one tap on the field's text, within a tap's read limit ([ReadLimit.TAP_LIMIT_MS], #808): its reads wait for the app no longer than that in all. */
         fun <T> limited(block: () -> T): T = block()
     }
 
