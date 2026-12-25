@@ -224,6 +224,8 @@ class SoundCutPageTest {
         assertArrayEquals("to the sample", draft.pieces[1].samples, PiecePlayer.last, 0f)
         idle()
         assertEquals("still picked", 1, cuts.picked)
+        PiecePlayer.stop()
+        assertNull("not kept", PiecePlayer.last)
         assertEquals("the marker stays", marker, cuts.marker)
         // No sound picked: nothing to hear.
         tapAt(activity, draft.cuts[5].end + rate / 2)
@@ -553,6 +555,173 @@ class SoundCutPageTest {
             icon(activity, activity.getString(R.string.cut_next))
             assertTrue(says(activity, "На буквах 21 звук: 1, 2"))
             assertTrue("they take turns", says(activity, "по очереди"))
+        }
+    }
+
+    /** Six sounds; the second is two, 30 ms apart; with a stray click before them all when [click]. */
+    private fun quick(click: Boolean = false): FloatArray {
+        val x = OwnSoundSignals.noise(4.5, rms = 0.0005f)
+        for (t in listOf(800, 1300, 1480, 2000, 2500, 3000, 3500)) OwnSoundSignals.burst(x, t, 150, 0.4f, 500.0)
+        if (click) OwnSoundSignals.burst(x, 300, 9, 0.02f, 900.0)
+        return x
+    }
+
+    @Test
+    fun `cut finer parts all the sounds or the one picked, as one step, and says when nothing came of it`() = open(x = quick()) { activity ->
+        assertEquals(6, draft.pieces.size)
+        val before = draft.cuts
+        tap(activity, R.string.cut_finer_one)
+        assertEquals("the first one is whole", before, draft.cuts)
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+        assertFalse("no step", cuts.canUndo)
+        tapAt(activity, mid(1))
+        assertFalse("said until something else is done", says(activity, activity.getString(R.string.cut_finer_none)))
+        tap(activity, R.string.cut_finer_one)
+        assertEquals(7, draft.pieces.size)
+        assertEquals("its first part is picked", 1, cuts.picked)
+        icon(activity, activity.getString(R.string.part_undo))
+        assertEquals("one step", before, draft.cuts)
+        assertFalse(cuts.canUndo)
+        tap(activity, R.string.cut_finer_all)
+        assertEquals(7, draft.pieces.size)
+        tap(activity, R.string.cut_finer_all)
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+    }
+
+    @Test
+    fun `cut all finer with a free place picked keeps it picked`() = open(x = quick()) { activity ->
+        tapAt(activity, draft.cuts[5].end + rate / 2)
+        cuts.during(start = cuts.range!!.start + rate / 50)
+        val at = checkNotNull(cuts.range)
+        tap(activity, R.string.cut_finer_all)
+        assertEquals(7, draft.pieces.size)
+        assertEquals(-1, cuts.picked)
+        assertEquals("the same stretch, as long as it was dragged", at, cuts.range)
+        repeat(2) { tap(activity, R.string.cut_finer_all) }
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+        assertEquals("nothing split, nothing moved", at, cuts.range)
+        assertTrue(shown(activity, R.string.cut_add)!!.isEnabled)
+        assertFalse(says(activity, activity.getString(R.string.cut_full)))
+    }
+
+    @Test
+    fun `a click left out is said, seen, heard and taken back, by touch and by its own line`() = open(x = quick(click = true)) { activity ->
+        assertEquals(6, draft.pieces.size)
+        assertTrue(says(activity, activity.resources.getQuantityString(R.plurals.cut_left_count, 1, 1)))
+        val click = draft.leftOut.single()
+        val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(click.extent!!.start, rate))
+        assertTrue(says(activity, at))
+        // Touched a little beside its narrow band, it is heard: the marker goes there, no sound is picked instead.
+        tapAt(activity, click.extent!!.start - rate / 25)
+        assertEquals(click.extent!!.start, cuts.marker)
+        assertEquals("nothing changed", 0, cuts.picked)
+        icon(activity, activity.getString(R.string.part_play) + ". " + at)
+        assertFalse(cuts.canUndo)
+        tap(activity, R.string.cut_take_back)
+        assertEquals(7, draft.pieces.size)
+        assertEquals("it is picked now", 0, cuts.picked)
+        assertEquals(click.extent, draft.cuts[0])
+        assertFalse(says(activity, at))
+        icon(activity, activity.getString(R.string.part_undo))
+        assertEquals(6, draft.pieces.size)
+        assertTrue("left out again", says(activity, at))
+    }
+
+    @Test
+    fun `an edge dragged over a click says so once it is there, and there and back is no step`() = open(x = quick(click = true)) { activity ->
+        val click = draft.leftOut.single()
+        val start = draft.cuts[0].start
+        cuts.during(start = click.extent!!.start)
+        cuts.during(start = start)
+        cuts.done()
+        assertFalse("there and back", cuts.canUndo)
+        assertEquals(1, draft.leftOut.size)
+
+        val left = activity.resources.getQuantityString(R.plurals.cut_left_count, 1, 1)
+        val covered = activity.resources.getQuantityString(R.plurals.cut_covered_count, 1, 1)
+        val v = wave(activity)
+        val low = v.height - 10f
+        cuts.track.show(0, 2 * rate)
+        touch(v, MotionEvent.ACTION_DOWN, xOf(v, start) - 14f, low)
+        for (k in 1..6) touch(v, MotionEvent.ACTION_MOVE, xOf(v, start - rate / 10 * k) - 14f, low)
+        assertTrue("over it", draft.leftOut.isEmpty())
+        assertTrue("the page stays still under the finger", says(activity, left))
+        touch(v, MotionEvent.ACTION_UP, xOf(v, start - rate / 10 * 6) - 14f, low)
+        assertTrue(says(activity, covered))
+        assertFalse(says(activity, left))
+        icon(activity, activity.getString(R.string.part_undo))
+        assertTrue(says(activity, left))
+        assertFalse(says(activity, covered))
+    }
+
+    @Test
+    fun `a second finger on Take it back while an edge covers another click brings back its own`() =
+        open(x = quick(click = true).also { OwnSoundSignals.burst(it, 4100, 9, 0.02f, 900.0) }) { activity ->
+            val (first, second) = draft.leftOut
+            val button = views(activity).filterIsInstance<TextView>().last { it.text.toString() == activity.getString(R.string.cut_take_back) }
+            val v = wave(activity)
+            val start = draft.cuts[0].start
+            cuts.track.show(0, 2 * rate)
+            touch(v, MotionEvent.ACTION_DOWN, xOf(v, start) - 14f, v.height - 10f)
+            for (k in 1..6) touch(v, MotionEvent.ACTION_MOVE, xOf(v, start - rate / 10 * k) - 14f, v.height - 10f)
+            assertEquals("the first is under the sound", listOf(second.extent), draft.leftOut.map { it.extent })
+            button.performClick()
+            idle()
+            assertEquals(second.extent, draft.cuts.last())
+            assertTrue(first.extent!!.start < draft.cuts[1].start)
+            assertTrue(draft.leftOut.isEmpty())
+        }
+
+    @Test
+    fun `each Take it back says which sound it is of`() = open(x = quick(click = true)) { activity ->
+        val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
+        assertEquals(activity.getString(R.string.cut_take_back) + ". " + at, shown(activity, R.string.cut_take_back)!!.contentDescription)
+    }
+
+    @Test
+    fun `with large letters Take it back stands under its line`() {
+        for ((scale, under) in listOf(1f to false, 2f to true)) {
+            MySounds.reset()
+            RuntimeEnvironment.setFontScale(scale)
+            open(x = quick(click = true)) { activity ->
+                val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(draft.leftOut.single().extent!!.start, rate))
+                fun top(v: View) = IntArray(2).also(v::getLocationInWindow)[1]
+                val line = views(activity).filterIsInstance<TextView>().first { it.text.toString() == at }
+                assertEquals("at $scale", under, top(shown(activity, R.string.cut_take_back)!!) >= top(line) + line.height)
+            }
+        }
+    }
+
+    @Test
+    fun `the two buttons that split say what they do`() = open(x = quick()) { activity ->
+        val hint = activity.getString(R.string.cut_finer_hint)
+        assertTrue(says(activity, hint))
+        for (name in listOf(R.string.cut_finer_one, R.string.cut_finer_all)) {
+            assertEquals(activity.getString(name) + ". " + hint, shown(activity, name)!!.contentDescription)
+        }
+    }
+
+    @Test
+    fun `with a whole minute shown, a tap a second from a click is not on it`() {
+        val x = OwnSoundSignals.noise(60.0, rms = 0.0005f)
+        for (i in 0 until 6) OwnSoundSignals.burst(x, 1000 + 700 * i, 150, 0.4f, 500.0)
+        OwnSoundSignals.burst(x, 10_000, 9, 0.02f, 900.0)
+        open(x = x) { activity ->
+            assertEquals(1, draft.leftOut.size)
+            cuts.track.show(0, x.size)
+            tapAt(activity, 11 * rate)
+            assertEquals("a free place, to add a sound at", -1, cuts.picked)
+            assertEquals(11.0, cuts.marker / rate.toDouble(), 0.2)
+        }
+    }
+
+    @Test
+    fun `more sounds than a pack takes are told`() {
+        val x = OwnSoundSignals.noise(16.0, rms = 0.001f)
+        for (i in 0 until 30) OwnSoundSignals.burst(x, 300 + 500 * i, 150, 0.5f, 400.0)
+        open(x = x) { activity ->
+            assertEquals(24, draft.pieces.size)
+            assertTrue(says(activity, activity.getString(R.string.cut_limit, 24)))
         }
     }
 

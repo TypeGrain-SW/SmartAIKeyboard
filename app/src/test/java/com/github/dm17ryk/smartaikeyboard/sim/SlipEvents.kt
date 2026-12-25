@@ -100,6 +100,8 @@ internal object SlipEvents {
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost", "word_moved",
             "text_check_apply", "nlm_pick", "nlm_recheck",
+            // The editor stopped answering in time (#782): the next keys type plain, the word is not checked.
+            "read_cut",
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_capital", "learn_pick_skipped", "suggest", "cursor_word", "nlm_predict",

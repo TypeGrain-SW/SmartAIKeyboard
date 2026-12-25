@@ -72,6 +72,12 @@ class AutocorrectSession(
     /** False when the user turned autocorrect off: words are never replaced, suggestions still show. */
     var autoCorrectEnabled: Boolean = true
 
+    /**
+     * The editor stopped answering in time (#782, ReadLimit): the reads of this key give null, which
+     * says nothing about the text. The word is put in as typed, and nothing is changed by what was not read.
+     */
+    var readsCut: () -> Boolean = { false }
+
     /** Where a space is added by itself (#40): after a comma, a period, a picked suggestion. */
     var autoSpace: AutoSpace = AutoSpace()
 
@@ -356,6 +362,11 @@ class AutocorrectSession(
      */
     private var inAddress = false
     /**
+     * The word being typed was begun while the editor's reads were cut (#782): what stands before it
+     * ([inAddress], [attached], [inIdentifier]) was not read, so it goes in as typed.
+     */
+    private var begunUnread = false
+    /**
      * The word being typed continues letters already in the editor ("an" + "ything"): only part of
      * the word is known, so it is neither corrected nor merged.
      */
@@ -527,6 +538,7 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
+        if (fresh) begunUnread = readsCut()
         if (fresh && picked == 0) {
             this.autoCapital = autoCapital && sentenceStartsAtCursor()
             ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
@@ -729,9 +741,12 @@ class AutocorrectSession(
         return if (mark.isLetterOrDigit() || isMark(mark) || mark in GLUE_AFTER) spaces else 0
     }
 
-    /** Nothing but whitespace (or nothing) after the cursor, or the editor cannot tell. */
+    /**
+     * Nothing but whitespace (or nothing) after the cursor, or the editor cannot tell. Not when it did
+     * not answer in time ([readsCut]): the text after the cursor may be a word.
+     */
     private fun cursorAtTextEnd(): Boolean {
-        val after = target.textAfter(1) ?: return true
+        val after = target.textAfter(1) ?: return !readsCut()
         return after.isEmpty() || after[0].isWhitespace()
     }
 
@@ -1054,6 +1069,7 @@ class AutocorrectSession(
         recheckOffer = null
         inIdentifier = false
         inAddress = false
+        begunUnread = false
         onWordChanged("")
     }
 
@@ -1083,6 +1099,8 @@ class AutocorrectSession(
         // address ("name|@"): typed exactly as pressed (#411).
         val inLink = inAddress || next.startsWith(AT)
         inAddress = false
+        val unread = begunUnread
+        begunUnread = false
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
             if (pending != null && finishContraction(pending, "", trailing)) return
@@ -1096,15 +1114,19 @@ class AutocorrectSession(
         // Acronyms and transliterations ("צה״ל", "צ׳רלי") and letters chosen with a stress mark or
         // dagesh ("за́мок", "בּ") are not in the dictionary: keep them as typed. So is an emoji code
         // (":rose", #42) left without picking an emoji, and an emoticon ending in letters ("xD", #288).
+        // A key the editor did not answer in time (#782): what it did not read may be anything, so the
+        // word goes in as typed.
+        // A word begun while they were ([begunUnread]) did not read what stands before it either.
+        val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        val correctable = correctionEnabled && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
+        val correctable = correctionEnabled && !cut && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
         // Still journaled as typed, like any word kept, but never checked or changed (#411).
         val address = correctable && inLink
         val around = if (correctable) wordBefore() else WordBefore.NONE
         val context = around.word
         // "shооt" typed across a language switch is checked, and committed, as "shoot" (#245).
         val typed = if (correctable) unmixed(asTyped) else asTyped
-        val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
+        val fixedFragment = if (correctionEnabled && !cut && attached) unmixFragment(asTyped) else null
         val touched = touches.toList()
         val capital = autoCapital
         val own = ownCapital
@@ -1145,7 +1167,7 @@ class AutocorrectSession(
             "nameCue" to (auto != null && named && result?.nameCue == true),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
-            "why" to (result?.kept?.tag ?: if (result == null) whyUnchecked(asTyped, emoticon, address) else null),
+            "why" to (result?.kept?.tag ?: if (result == null) whyUnchecked(asTyped, emoticon, address, cut) else null),
             "checked" to (result != null),
             "known" to result?.typedIsKnown,
             "typedScore" to result?.typedScore,
@@ -1551,8 +1573,9 @@ class AutocorrectSession(
     }
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
-    private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean): String = when {
+    private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
         !correctionEnabled -> "off"
+        cut -> "cut"
         attached -> "fragment"
         typed.any(::isMark) -> "marks"
         emoticon -> "emoticon"

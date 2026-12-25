@@ -984,8 +984,25 @@
     <string name="cut_turns">They take turns: each letter you type plays the next one, then the first again.</string>
     <string name="cut_on_key">%1$s: sound %2$s</string>
     <string name="cut_on_keys">%1$s: sounds %2$s, in turn</string>
+    <!-- Quick sounds parted, stray clicks left out (#696) -->
+    <string name="cut_finer_one">Split it up</string>
+    <string name="cut_finer_all">Split all up</string>
+    <string name="cut_finer_hint">Splits a sound where it gets quiet inside.</string>
+    <string name="cut_finer_none">Nothing was split: there are no clear dips inside.</string>
+    <string name="cut_finer_full">%1$d sounds is the most, so not all could be split.</string>
+    <string name="cut_limit">%1$d sounds is the most: the rest of the recording was left out.</string>
+    <string name="cut_left_out">Left out at %1$s, it may be a stray click</string>
+    <string name="cut_take_back">Take it back</string>
     <string name="cut_waiting">You have sounds that are not saved yet.</string>
     <string name="cut_continue">Go on</string>
+    <plurals name="cut_covered_count">
+        <item quantity="one">%d short click now falls within a sound.</item>
+        <item quantity="other">%d short clicks now fall within sounds.</item>
+    </plurals>
+    <plurals name="cut_left_count">
+        <item quantity="one">%d short click was left out.</item>
+        <item quantity="other">%d short clicks were left out.</item>
+    </plurals>
     <plurals name="cut_found">
         <item quantity="one">%d sound. Tap it to hear and correct it.</item>
         <item quantity="other">%d sounds. Tap one to hear and correct it.</item>

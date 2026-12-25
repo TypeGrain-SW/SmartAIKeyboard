@@ -155,6 +155,9 @@ object DumpScrubber {
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
+        // The editor did not answer one key's reads in time (#782): what waited (a key's class, "pick",
+        // "report", ...), how long its reads took, how many reached the editor and were refused, the pause.
+        "read_cut" to mapOf("kind" to ID, "ms" to N, "reads" to N, "refused" to N, "pause" to N),
         // An entrance ended by its safety net (#286), and why it may not have ended by itself (#331).
         "entrance_stall" to mapOf(
             "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
