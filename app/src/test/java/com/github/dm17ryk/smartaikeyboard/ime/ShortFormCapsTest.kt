@@ -92,6 +92,9 @@ class ShortFormCapsTest {
         val lower = { w: String, own: Boolean -> ru.lowerFollowsShortForm(w, own) }
         assertFalse(TranslateLogic.startsSentence("их было 5 тыс. ", lower))
         assertTrue(TranslateLogic.startsSentence("яблоки и др. ", lower))
+        // A new line starts a sentence after any form, as in the field.
+        assertTrue(TranslateLogic.startsSentence("их было 5 тыс.\n", lower))
+        assertEquals(0x2000, caps(ru, "их было 5 тыс.\n"))
         assertTrue(TranslateLogic.startsSentence("5 тыс. "))
         assertTrue(TranslateLogic.startsSentence("Привет. ", lower))
     }

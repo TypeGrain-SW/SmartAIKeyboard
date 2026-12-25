@@ -339,8 +339,10 @@ object TranslateLogic {
         if (!text.last().isWhitespace()) return false
         val ended = text.trimEnd()
         if (ended.last() !in ".!?") return false
-        // A short form a lower-case word follows ("тыс. ", "approx. ", #801) starts no sentence, as in the field.
-        if (ended.last() == '.' && lowerAfterShortForm != null) {
+        // A short form a lower-case word follows ("тыс. ", "approx. ", #801) starts no sentence, as in the field,
+        // unless a new line follows it: a line starts a sentence whatever stands before it ([capsModeBefore]).
+        val newLine = '\n' in text.substring(ended.length)
+        if (ended.last() == '.' && lowerAfterShortForm != null && !newLine) {
             val word = ended.dropLast(1).takeLastWhile { it.isLetter() }
             if (word.isNotEmpty() && word.length <= 12 && lowerAfterShortForm(word, word[0].isUpperCase())) return false
         }

@@ -1173,8 +1173,14 @@ class LlmKeyboardService : InputMethodService() {
         val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
         // The editor did not answer in time (#782): its 0 says nothing, so Shift stays as it is.
         if (readLimit.refusing) return
-        dyn.setAutoShift(caps != 0)
+        // Two quick spaces ended the sentence by the user's own gesture, after a short form too ("5 тыс. ", #801).
+        val ended = doubleSpaceEnded && modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 &&
+            ic.getTextBeforeCursor(2, 0)?.toString() == ". "
+        dyn.setAutoShift(caps != 0 || ended)
     }
+
+    /** The last key was two quick spaces made into a period and a space ([doubleSpacePeriod]); the next key clears it. */
+    private var doubleSpaceEnded = false
 
     /**
      * The caps mode with the space a period still waits for counted as typed (#40, see
@@ -1206,6 +1212,7 @@ class LlmKeyboardService : InputMethodService() {
         ic.deleteSurroundingText(1, 0)
         ic.commitText(". ", 1)
         ic.endBatchEdit()
+        doubleSpaceEnded = true
         return true
     }
 
@@ -2577,6 +2584,7 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
+        doubleSpaceEnded = false
         // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
         if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
         keyTiming.measure(KeyTiming.Phase.LOG) {
