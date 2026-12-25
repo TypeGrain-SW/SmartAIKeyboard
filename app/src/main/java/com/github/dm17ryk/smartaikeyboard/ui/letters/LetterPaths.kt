@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.letters
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.LruCache
@@ -11,22 +12,43 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
  * both in pixels around the middle of the letter's baseline. Never changed once made, so views share it.
  */
 class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
+    /** The bounds of [fill] and of [lines]' centre lines, for [boundsAt]. */
+    private val fillBounds = RectF().also { fill.computeBounds(it, true) }
+    private val lineBounds: RectF? = lines?.let { p -> RectF().also { p.computeBounds(it, true) } }
+
     /**
      * Where the letter's ink is, in the same pixels: what the key's legend fitting measures (#487), as
      * the font's own bounds are for a label drawn as text. The lines' width is in it; the glow is not,
      * as it is not for text.
      */
-    val bounds: RectF = RectF().also { b ->
-        fill.computeBounds(b, true)
-        if (lines != null) {
-            val l = RectF().also { lines.computeBounds(it, true) }
-            l.inset(-lineWidth / 2, -lineWidth / 2)
-            if (fill.isEmpty) b.set(l) else b.union(l)
-        }
+    val bounds: RectF = boundsAt(1f)
+
+    /**
+     * Where the letter's ink would be drawn [scaleX] times as wide about its middle ([of] with that scale, #768),
+     * worked out from these paths: its points go [scaleX] times as far from the middle and its strokes keep their
+     * width. A large page measures its letters at some widths each, and only draws one of them.
+     */
+    fun boundsAt(scaleX: Float): RectF {
+        val b = RectF(fillBounds.left * scaleX, fillBounds.top, fillBounds.right * scaleX, fillBounds.bottom)
+        val line = lineBounds ?: return b
+        val half = lineWidth / 2
+        val l = RectF(line.left * scaleX - half, line.top - half, line.right * scaleX + half, line.bottom + half)
+        if (fill.isEmpty) b.set(l) else b.union(l)
+        return b
+    }
+
+    /** The letter [scaleX] times as wide about its middle (#768), its strokes as wide as they were. */
+    private fun squeezed(scaleX: Float): LetterPaths {
+        val m = Matrix().apply { setScale(scaleX, 1f) }
+        return LetterPaths(Path(fill).apply { transform(m) }, lines?.let { Path(it).apply { transform(m) } }, lineWidth)
     }
 
     companion object {
-        /** Letters in a style at a size, built once each: a keyboard page shows each a few times. */
+        /**
+         * Letters in a style at a size, built once each: a keyboard page shows each a few times. A large keys page
+         * (#768) draws a wide letter narrower too, one more each; it measures the other widths from the full one
+         * ([boundsAt]), so they take no room here.
+         */
         private val cache = object : LruCache<String, LetterPaths>(CACHE_SIZE) {}
         /** The letters a style draws, per style: a letter's shape does not change with the size. */
         private val shapes = object : LruCache<String, GlyphShape>(CACHE_SIZE) {}
@@ -35,9 +57,16 @@ class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
         /**
          * [letter] in [style] for a font of [textPx] pixels, or null when [style] is the font itself or
          * the letter has no centre line (it is then drawn in the font). Main thread.
+         * [scaleX] draws it narrower, as a font's text scale does (#768): a large key's wide letter fits its face so.
+         * Its strokes keep their width.
          */
-        fun of(context: Context, letter: String, style: LetterStyle, textPx: Float): LetterPaths? {
+        fun of(context: Context, letter: String, style: LetterStyle, textPx: Float, scaleX: Float = 1f): LetterPaths? {
             if (style == LetterStyle.NORMAL || letter.isEmpty()) return null
+            if (scaleX != 1f) {
+                val key = "${style.name}|$letter|$textPx|$scaleX"
+                cache.get(key)?.let { return it }
+                return of(context, letter, style, textPx)?.squeezed(scaleX)?.also { cache.put(key, it) }
+            }
             val key = "${style.name}|$letter|$textPx"
             cache.get(key)?.let { return it }
             val shapeKey = "${style.name}|$letter"

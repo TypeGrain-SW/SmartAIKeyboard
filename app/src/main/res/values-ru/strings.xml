@@ -9,7 +9,6 @@
     <string name="help_us_row_desc">Отчёты о сбоях и обратная связь: зачем они и как их отправить</string>
     <string name="help_us_intro">Typegrain становится лучше с вашей помощью. Оба способа ниже — по желанию, и ничего не включится, пока вы сами этого не решите.</string>
     <string name="help_us_skip">Пропустить</string>
-    <string name="help_us_done">Готово</string>
     <string name="help_us_crash_section">Отчёты о сбоях</string>
     <string name="help_us_step_stops">Клавиатура падает</string>
     <string name="help_us_step_stops_desc">Шаг 1: телефон с открытой клавиатурой и знаком тревоги: клавиатура остановилась.</string>
@@ -335,7 +334,6 @@
     <string name="logs_words_keep">Оставить включённым</string>
     <string name="logs_words_turn_off">Выключить</string>
     <string name="logs_turn_on">Включить</string>
-    <string name="logs_cancel">Отмена</string>
     <string name="logs_install_id">Логи идут под случайным идентификатором установки %1$s.</string>
     <string name="logs_access">Логи автоматически проверяет скрипт Typegrain для отладки движка. Разработчик их не читает. Только когда скрипт находит ошибку набора или исправления, ИИ-агент смотрит записи лога рядом с этой ошибкой, чтобы найти её причину. Логи никогда не передаются другим, не продаются и не используются для рекламы, и удаляются через 30 дней.</string>
     <!-- Шаг логов набора при первом запуске, сразу после шага помощи (#455) -->
