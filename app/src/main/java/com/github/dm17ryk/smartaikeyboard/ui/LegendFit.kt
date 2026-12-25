@@ -1,17 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Region
-import android.os.Build
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.view.Gravity
-import android.view.View
-import android.widget.FrameLayout
-import android.widget.TextView
-import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
+import android.graphics.RegionIterator
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.log2
 
 /**
  * Key legends and the system font size (#266). The keys are sized in dp from the screen and the Key
@@ -53,10 +47,21 @@ object LegendFit {
      * [shifted], the labels are the capitals Shift shows ([KeyFit.shiftedBoxShare]).
      */
     fun pageShare(keys: List<KeyFit>, floor: Float, shifted: Boolean = false): Float {
-        val grown = (keys.minOfOrNull { it.labelShare() } ?: 1f).coerceIn(floor.coerceAtMost(1f), 1f)
-        val room = keys.minOfOrNull { it.labelShare(it.minHintShare) } ?: 1f
+        var share = 1f
+        for (key in keys) share = minOf(share, keyShare(key, floor, shifted))
+        return share
+    }
+
+    /**
+     * The share of their size [key] alone lets the page's labels be drawn at ([pageShare] is the least of its keys'):
+     * as much as its label grows beside its hint, at least [floor], no more than its hint shrunk to its least leaves,
+     * and no more than its key holds. Allocates nothing: the large keys' fit asks it many times (#768).
+     */
+    fun keyShare(key: KeyFit, floor: Float, shifted: Boolean = false): Float {
+        val grown = key.labelShare().coerceIn(floor.coerceAtMost(1f), 1f)
+        val room = key.labelRoom()
         // Whatever the floor, no label grows out of its key (#386): a big keyboard's large letters stop there.
-        val box = keys.minOfOrNull { if (shifted) it.shiftedBoxShare else it.boxShare } ?: 1f
+        val box = if (shifted) key.shiftedBoxShare else key.boxShare
         return minOf(grown, room, box)
     }
 }
@@ -92,6 +97,31 @@ data class KeyFit(
      * than the small letter it shows at rest.
      */
     val shiftedBoxShare: Float = boxShare,
+    /**
+     * The largest share of its size the hint keeps per share of its label's (#768): a large key's hint never grows
+     * past a set part of its letter, so it gives way first, below [minHintShare] too. No limit by default.
+     */
+    val maxHintPerLabel: Float = Float.MAX_VALUE,
+    /** The largest share of its size the hint keeps, whatever room it has (#768): a normal key's hint's size. */
+    val hintCeiling: Float = 1f,
+    /**
+     * The room, px, a glowing label keeps from its hint besides [gap] (#768): a large letter's halo lit a hint beside it
+     * or over it. Beside the hint, the label is fitted that far off ([labelShare]); under it, it is lifted no nearer
+     * ([liftRoom]) but fitted at [gap]: fitted that far off there too, a large page lost its size.
+     */
+    val glowGap: Float = 0f,
+    /** Whether a hint over the label shrinks to keep [glowGap] from its letters too ([hintShare]), not only [gap]. */
+    val hintOverGlow: Boolean = false,
+    /**
+     * The least share of its size the hint keeps per share of its label's (#768): a large key's hint stays readable
+     * beside a large letter. With [hintFloor] it is the hint's least size ([leastHint]); the label gives way to it
+     * ([labelRoom]), down to [letterFloor]. None by default.
+     */
+    val minHintPerLabel: Float = 0f,
+    /** The least share of its size the hint keeps whatever the label's size, so it can be read (#768). None by default. */
+    val hintFloor: Float = 0f,
+    /** The least share of its size the label gives way to its hint's least size down to ([labelRoom], #768). */
+    val letterFloor: Float = 0f,
 ) {
     /** The right and top edges of a label's letters, from its centre, at full size. */
     data class Letters(val right: Float, val top: Float)
@@ -123,34 +153,45 @@ data class KeyFit(
          * px) fit inside [face] at, [gap] px clear of its edge, the label's centre [dx], [dy] px from the face's
          * (#598): on a round typewriter key a letter that fits the key's box may still run over the rim, as a
          * capital's foot, a Ц's tail or a Q's do. [Float.MAX_VALUE] with nothing to fit, or with the label's
-         * centre off the face.
+         * centre off the face. No more than [upTo]: a caller that takes the least of this and another share passes it.
          */
-        fun faceShare(face: FaceArea, inks: List<Ink>, dx: Float, dy: Float, gap: Float): Float {
+        fun faceShare(face: FaceArea, inks: List<Ink>, dx: Float, dy: Float, gap: Float, upTo: Float = Float.MAX_VALUE): Float {
             if (!face.holds(dx, dy, gap)) return Float.MAX_VALUE
-            return inks.minOfOrNull { ink ->
-                listOf(ink.left to ink.top, ink.right to ink.top, ink.left to ink.bottom, ink.right to ink.bottom)
-                    .minOf { (x, y) -> reach(face, gap) { s -> dx + s * x to dy + s * y } }
-            } ?: Float.MAX_VALUE
+            // Allocates nothing, and searches only for a corner that is off the face at the least share found so far, or
+            // at [upTo] when a share above that does not count: a large page measures some thousands of places (#768).
+            var share = upTo
+            for (ink in inks) {
+                share = reach(face, gap, dx, dy, ink.left, ink.top, share)
+                share = reach(face, gap, dx, dy, ink.right, ink.top, share)
+                share = reach(face, gap, dx, dy, ink.left, ink.bottom, share)
+                share = reach(face, gap, dx, dy, ink.right, ink.bottom, share)
+            }
+            return share
         }
 
-        /** The largest share up to [MAX_FACE_SHARE] at which the point [at] gives stays on [face], [gap] in. */
-        private inline fun reach(face: FaceArea, gap: Float, at: (Float) -> Pair<Float, Float>): Float {
-            val (fx, fy) = at(MAX_FACE_SHARE)
-            if (face.holds(fx, fy, gap)) return MAX_FACE_SHARE
-            // The face is convex and holds the label's centre: the point leaves it once, somewhere on the way.
+        /**
+         * The least of [best] and the largest share up to [MAX_FACE_SHARE] at which the corner [x], [y] (at full size,
+         * from the label's centre [dx], [dy]) stays on [face], [gap] in.
+         */
+        private fun reach(face: FaceArea, gap: Float, dx: Float, dy: Float, x: Float, y: Float, best: Float): Float {
+            // The face is convex and holds the label's centre: the point leaves it once, somewhere on the way. Still on
+            // it at [best], it leaves past [best].
+            val top = minOf(best, MAX_FACE_SHARE)
+            if (face.holds(dx + top * x, dy + top * y, gap)) return top
             var inside = 0f
-            var outside = MAX_FACE_SHARE
-            repeat(FACE_STEPS) {
+            var outside = top
+            repeat(face.searchSteps(top * maxOf(abs(x), abs(y)))) {
                 val mid = (inside + outside) / 2f
-                val (x, y) = at(mid)
-                if (face.holds(x, y, gap)) inside = mid else outside = mid
+                if (face.holds(dx + mid * x, dy + mid * y, gap)) inside = mid else outside = mid
             }
             return inside
         }
 
         /** How far past its full size a label is ever fitted to a face: far more than any key gives it. */
         private const val MAX_FACE_SHARE = 4f
-        private const val FACE_STEPS = 24
+
+        /** How many halvings [labelRoom] takes to find the label's room beside its hint's least size. */
+        private const val ROOM_STEPS = 14
     }
 
     /**
@@ -159,7 +200,7 @@ data class KeyFit(
      */
     fun labelShare(hintShare: Float = 1f): Float {
         val x = anchorX ?: return 1f
-        val left = x - hintLeft * hintShare - gap
+        val left = x - hintLeft * hintShare - gap - glowGap
         val bottom = anchorY + hintBottom * hintShare + gap
         return letters.minOfOrNull { (right, top) ->
             if (centerX + right <= left || centerY + top >= bottom) return@minOfOrNull 1f
@@ -170,16 +211,16 @@ data class KeyFit(
     }
 
     /**
-     * How far up, in px, the label drawn at [labelShare] of its size can move and stay [gap] clear of the hint at
-     * the size it keeps beside it ([hintShare]): the room between the hint's foot and the tops of the letters
-     * under it (#669). 0 when a letter already reaches the hint's foot; [Float.MAX_VALUE] with no hint, or with no
-     * letter under it.
+     * How far up, in px, the label drawn at [labelShare] of its size can move and stay [gap] and its glow ([glowGap])
+     * clear of the hint at the size it keeps beside it ([hintShare]): the room between the hint's foot and the tops of
+     * the letters under it (#669). 0 when a letter already reaches the hint's foot; [Float.MAX_VALUE] with no hint, or
+     * with no letter under it.
      */
     fun liftRoom(labelShare: Float): Float {
         val x = anchorX ?: return Float.MAX_VALUE
         val share = hintShare(labelShare)
-        val left = x - hintLeft * share - gap
-        val bottom = anchorY + hintBottom * share + gap
+        val left = x - hintLeft * share - gap - glowGap
+        val bottom = anchorY + hintBottom * share + gap + glowGap
         return letters.minOfOrNull { (right, top) ->
             if (centerX + right * labelShare <= left) Float.MAX_VALUE else centerY + top * labelShare - bottom
         }?.coerceAtLeast(0f) ?: Float.MAX_VALUE
@@ -187,15 +228,51 @@ data class KeyFit(
 
     /**
      * The share (between [LegendFit.MIN_HINT_SHARE] and 1) of its size the hint can keep, clear of the
-     * label drawn at [labelShare] of its size, beside it or over it.
+     * label drawn at [labelShare] of its size, beside it or over it; never more than [maxHintPerLabel] and
+     * [hintCeiling] allow.
      */
     fun hintShare(labelShare: Float): Float {
         val x = anchorX ?: return 1f
-        return letters.minOfOrNull { (right, top) ->
-            val beside = if (hintLeft > 0f) (x - gap - centerX - right * labelShare) / hintLeft else 1f
-            val over = if (hintBottom > 0f) (centerY + top * labelShare - gap - anchorY) / hintBottom else 1f
-            maxOf(beside, over)
-        }?.coerceIn(minHintShare, 1f) ?: 1f
+        var room = Float.MAX_VALUE
+        for ((right, top) in letters) {
+            val beside = if (hintLeft > 0f) (x - gap - glowGap - centerX - right * labelShare) / hintLeft else 1f
+            val overGap = gap + if (hintOverGlow) glowGap else 0f
+            val over = if (hintBottom > 0f) (centerY + top * labelShare - overGap - anchorY) / hintBottom else 1f
+            room = minOf(room, maxOf(beside, over))
+        }
+        val clear = if (letters.isEmpty()) 1f else room.coerceIn(minHintShare, 1f)
+        val held = minOf(clear, hintCeiling)
+        val capped = if (maxHintPerLabel == Float.MAX_VALUE) held else minOf(held, maxHintPerLabel * labelShare)
+        // Never under its least size (#768) where it has the room: the label gave way for it ([labelRoom]).
+        val least = leastHint(labelShare)
+        return if (least <= capped) capped else maxOf(capped, minOf(least, room, 1f))
+    }
+
+    /** The least share of its size the hint is drawn at beside the label at [labelShare] of its size (#768); 0: none. */
+    fun leastHint(labelShare: Float): Float = maxOf(hintFloor, minHintPerLabel * labelShare).coerceAtMost(1f)
+
+    /**
+     * The largest share (at most 1) of its size the label can be drawn at and stay clear of its hint at its least:
+     * [minHintShare], or its readable least ([leastHint]) where that is larger (#768). For that the label gives way,
+     * but not under [letterFloor]: there the hint takes what room is left ([hintShare]), down to [minHintShare].
+     */
+    fun labelRoom(): Float {
+        val plain = labelShare(minHintShare)
+        if (anchorX == null || (hintFloor <= minHintShare && minHintPerLabel <= 0f)) return plain
+        fun fits(share: Float) = labelShare(maxOf(minHintShare, leastHint(share))) >= share
+        if (fits(plain)) return plain
+        // The label never goes under its floor: at or under it, that is its room.
+        if (letterFloor >= plain) return plain
+        if (letterFloor > 0f && !fits(letterFloor)) return letterFloor
+        // The hint's least grows with the label, so a smaller label clears it sooner: the largest share whose label
+        // clears it, found by halving between the floor and the plain room.
+        var fits = letterFloor.coerceAtLeast(0f)
+        var not = plain
+        repeat(ROOM_STEPS) {
+            val mid = (fits + not) / 2f
+            if (fits(mid)) fits = mid else not = mid
+        }
+        return fits
     }
 }
 
@@ -203,25 +280,79 @@ data class KeyFit(
 interface FaceArea {
     /** Whether the point [x], [y] px from the face's centre lies on it, at least [gap] px in from its edge. */
     fun holds(x: Float, y: Float, gap: Float): Boolean
+
+    /**
+     * How many halvings [KeyFit.faceShare] takes to find where a point leaves the face, as it moves at most [span] px
+     * along x or y: [FACE_STEPS] for a face drawn by its formula.
+     */
+    fun searchSteps(span: Float): Int = FACE_STEPS
 }
+
+/** How many halvings find where a point leaves a face ([FaceArea.searchSteps]), at most. */
+internal const val FACE_STEPS = 24
 
 /**
  * The face a skin draws in its own outline (#598): a circle, a bubble, a blob. [region] is the face as drawn, in
  * the key's px, its centre at [centerX], [centerY]. A point is on it when it and the points [gap] px round it are.
  */
-class OutlineFace(private val region: Region, private val centerX: Float, private val centerY: Float) : FaceArea {
+class OutlineFace(region: Region, private val centerX: Float, private val centerY: Float) : FaceArea {
+    // The region's pixels, copied once: a large page asks some hundred thousand points (#768), and each Region.contains
+    // is a call into native code.
+    private val left: Int
+    private val top: Int
+    private val width: Int
+    private val height: Int
+    private val inside: BooleanArray
+
+    init {
+        val bounds = region.bounds
+        left = bounds.left
+        top = bounds.top
+        width = bounds.width().coerceAtLeast(0)
+        height = bounds.height().coerceAtLeast(0)
+        inside = BooleanArray(width * height)
+        val rect = Rect()
+        val rects = RegionIterator(region)
+        while (rects.next(rect)) {
+            for (y in rect.top until rect.bottom) {
+                val row = (y - top) * width - left
+                inside.fill(true, row + rect.left, row + rect.right)
+            }
+        }
+    }
+
+    /** Whether the pixel [x], [y] is in the region, as [Region.contains] tells. */
+    private fun contains(x: Int, y: Int): Boolean {
+        val cx = x - left
+        val cy = y - top
+        return cx in 0 until width && cy in 0 until height && inside[cy * width + cx]
+    }
+
     override fun holds(x: Float, y: Float, gap: Float): Boolean {
         val px = centerX + x
         val py = centerY + y
-        if (!region.contains(px.toInt(), py.toInt())) return false
+        if (!contains(px.toInt(), py.toInt())) return false
         if (gap <= 0f) return true
-        return AROUND.all { (ux, uy) -> region.contains((px + ux * gap).toInt(), (py + uy * gap).toInt()) }
+        for (i in AROUND_X.indices) {
+            if (!contains((px + AROUND_X[i] * gap).toInt(), (py + AROUND_Y[i] * gap).toInt())) return false
+        }
+        return true
     }
 
+    /**
+     * Its pixels tell a point on it from one off it (#768): a search closer than [PIXEL_PARTS]th of a pixel finds
+     * nothing more, and a large page searches its faces some thousands of times as it opens.
+     */
+    override fun searchSteps(span: Float): Int =
+        if (span <= 0f) 1 else ceil(log2(span * PIXEL_PARTS)).toInt().coerceIn(1, FACE_STEPS)
+
     private companion object {
+        /** How finely, in parts of a pixel, [searchSteps] finds where a point leaves the face. */
+        private const val PIXEL_PARTS = 32f
         private const val D = 0.70710677f
-        /** Eight ways round a point, a unit away. */
-        val AROUND = listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f, D to D, D to -D, -D to D, -D to -D)
+        /** Eight ways round a point, a unit away, as x and y. */
+        val AROUND_X = floatArrayOf(1f, -1f, 0f, 0f, D, D, -D, -D)
+        val AROUND_Y = floatArrayOf(0f, 0f, 1f, -1f, D, -D, D, -D)
     }
 }
 
@@ -256,203 +387,5 @@ data class RoundFace(val halfW: Float, val halfH: Float, val radius: Float, val 
          * corners of its letters' box onto the rim's inner edge, the letters' body on the face (#598).
          */
         const val RIM_REACH_DP = 1f
-    }
-}
-
-/**
- * A key's legends as built, for [LegendFit] (#266): the [main] label, [fullPx] before it is fitted, the
- * hint or icon in its [corner] ([hintFullPx] before it is fitted, for a hint), and the [forms] the label
- * and [hintForms] the hint may be shown in (as written, capital with Shift). [fit] is where they are,
- * once the key is laid out.
- */
-internal class KeyLegend(
-    val main: TextView,
-    val corner: View?,
-    val forms: List<String>,
-    val hintForms: List<String>,
-    val fullPx: Float,
-    val hintFullPx: Float,
-    /** The share of the key's width the label keeps clear at each side (#387); 0 = up to its edges. */
-    val sideMargin: Float = 0f,
-    /** The least share of its size the hint shrinks to ([KeyFit.minHintShare]). */
-    val minHintShare: Float = LegendFit.MIN_HINT_SHARE,
-    /** How far below the face's centre the label is drawn (#387), leaving the hint more room above it. */
-    val labelDrop: Float = 0f,
-) {
-    var fit: KeyFit? = null
-
-    /**
-     * Draws the label at [labelShare] of its size and the hint at what is left for it. An icon in the corner
-     * gets smaller into its corner as a hint does (#598): a label drawn under it, as a comma under the
-     * microphone when SHOW_VOICE_MARK is on, rises towards it as the label gets smaller.
-     */
-    fun apply(labelShare: Float) {
-        main.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fullPx * labelShare)
-        val corner = corner ?: return
-        val share = fit?.hintShare(labelShare) ?: 1f
-        if (corner is TextView) {
-            corner.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, hintFullPx * share)
-            return
-        }
-        val lp = corner.layoutParams as? FrameLayout.LayoutParams ?: return
-        val middle = lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
-        corner.pivotX = if (middle) lp.width / 2f else lp.width.toFloat()
-        corner.pivotY = 0f
-        corner.scaleX = share
-        corner.scaleY = share
-    }
-
-    /**
-     * Measures [fit] for a key [w] x [h] px whose face's centre is [faceDy] px below the key's centre,
-     * the label centred on the face, leaving [gap] px between label and hint. A form [isCapital] is
-     * drawn lower by twice the height capitals have over small letters (the label is centred, so it
-     * moves by half of its top padding; a label drawn lower ([labelDrop]) is moved down by as much). The corner is where its layout params put it: its own layout
-     * may not have caught up with them yet.
-     *
-     * A rimmed key's round [face] (#598) keeps the label's letters [faceGap] px inside it too: the form the
-     * key shows at rest ([restForm]) in [KeyFit.boxShare], the one Shift shows ([shiftForm]) in
-     * [KeyFit.shiftedBoxShare]. A capital takes more of a round face than its small letter, so the small
-     * letters keep their size at rest and the page's labels get smaller only while Shift is on.
-     * A face a skin draws in its own outline ([skinFace]: a circle, a bubble, a blob) does the same for a
-     * large key's label (#598), whose letters would otherwise reach past the face onto its edge.
-     */
-    fun measure(
-        w: Int,
-        h: Int,
-        faceDy: Float,
-        gap: Float,
-        face: RoundFace? = null,
-        faceGap: Float = 0f,
-        skinFace: FaceArea? = null,
-        restForm: String = forms.first(),
-        shiftForm: String = restForm,
-        isCapital: (String) -> Boolean,
-    ) {
-        val r = Rect()
-        val paint = Paint(main.paint).apply { textSize = fullPx }
-        val metrics = paint.fontMetrics
-        val drop = capitalDrop(paint, r)
-        val lineHeight = metrics.descent - metrics.ascent
-        // Gravity CENTER, no font padding: the line (ascent to descent) is centred, so its baseline is here.
-        val centredBaseline = -lineHeight / 2 - metrics.ascent
-        // A letter drawn in a letter style (#487) keeps the style's proportions whatever the font is: it is
-        // measured by its own paths, centred across its view on the text's baseline, not by the font.
-        val styled = main as? StyledLegendView
-        val inks = forms.map { form -> styled?.pathsAt(form, fullPx)?.bounds }
-        val letters = forms.mapIndexed { i, form ->
-            val padding = if (isCapital(form)) 2f * drop else 0f
-            // The line is centred under the top padding.
-            val baseline = padding / 2 + centredBaseline
-            val ink = inks[i] ?: run {
-                paint.getTextBounds(form, 0, form.length, r)
-                return@mapIndexed KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
-            }
-            KeyFit.Letters(right = ink.right, top = baseline + ink.top)
-        }
-        // Each form's line, as the label's view lays it out: its width and its height. A capital's padding
-        // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
-        val lines = forms.mapIndexed { i, form ->
-            // Lowered labels have less room below the centre. Include the capital's shift in their ink bounds.
-            val lower = if (labelDrop > 0f && isCapital(form)) drop.toFloat() else 0f
-            val ink = inks[i] ?: run {
-                val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
-                return@mapIndexed paint.measureText(form) to height
-            }
-            val baseline = centredBaseline + lower
-            val inkHeight = 2f * maxOf(-(baseline + ink.top), baseline + ink.bottom)
-            val height = if (labelDrop > 0f) inkHeight else maxOf(lineHeight, inkHeight)
-            2f * maxOf(ink.right, -ink.left) to height
-        }
-        // On a round face (#598): a form's letters, from the label's centre, as drawn (a capital lower).
-        fun onFace(form: String): Float {
-            val f: FaceArea = face ?: skinFace ?: return Float.MAX_VALUE
-            // A ring glyph (#483) is laid out by the face, whatever the label's size: only its letter follows that size.
-            if (face != null) styled?.ringLetterShare(face, form, fullPx, faceGap)?.let { return it }
-            val baseline = (if (isCapital(form)) drop.toFloat() else 0f) + centredBaseline
-            val ink = styled?.pathsAt(form, fullPx)?.bounds?.let { KeyFit.Ink(it.left, baseline + it.top, it.right, baseline + it.bottom) }
-                ?: run {
-                    paint.getTextBounds(form, 0, form.length, r)
-                    val half = paint.measureText(form) / 2
-                    KeyFit.Ink(r.left - half, baseline + r.top, r.right - half, baseline + r.bottom)
-                }
-            return KeyFit.faceShare(f, listOf(ink), dx = 0f, dy = labelDrop, gap = faceGap)
-        }
-        // A pixel of slack, as the views round their sizes: a label that fits as laid out keeps its size.
-        // A label drawn lower keeps as much room under it as above it, inside the key.
-        val inBox = minOf(
-            KeyFit.boxShare(w * (1f - 2f * sideMargin) + BOX_SLACK_PX, h - 2f * labelDrop + BOX_SLACK_PX, lines),
-            if (labelDrop > 0f) lineBoxShare(paint, h) else Float.MAX_VALUE,
-        )
-        val centered = KeyFit(
-            centerX = w / 2f, centerY = h / 2f + faceDy + labelDrop, letters = letters, anchorX = null, gap = gap,
-            minHintShare = minHintShare,
-            boxShare = minOf(inBox, onFace(restForm)),
-            shiftedBoxShare = minOf(inBox, onFace(shiftForm)),
-        )
-        val corner = corner ?: run { fit = centered; return }
-        val lp = corner.layoutParams as FrameLayout.LayoutParams
-        val middle = lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
-        val anchorX = if (middle) w / 2f else (w - lp.rightMargin).toFloat()
-        fit = if (corner is TextView) {
-            // The hint's letters at full size, in each of its forms: it is as wide as its text, drawn from its left edge.
-            val hint = Paint(corner.paint).apply { textSize = hintFullPx }
-            val ascent = hint.fontMetrics.ascent
-            val boxes = hintForms.ifEmpty { listOf(corner.text.toString()) }.map { text ->
-                hint.getTextBounds(text, 0, text.length, r)
-                val width = hint.measureText(text)
-                ((if (middle) width / 2 else width) - r.left) to (-ascent + r.bottom)
-            }
-            centered.copy(
-                anchorX = anchorX, hintLeft = boxes.maxOf { it.first },
-                anchorY = lp.topMargin.toFloat(), hintBottom = boxes.maxOf { it.second },
-            )
-        } else {
-            // An icon of a fixed size: the whole of it.
-            val width = corner.layoutParams.width.toFloat()
-            centered.copy(
-                anchorX = anchorX, hintLeft = if (middle) width / 2 else width,
-                anchorY = lp.topMargin.toFloat(), hintBottom = corner.layoutParams.height.toFloat(),
-            )
-        }
-    }
-
-    /**
-     * The largest share of their size the forms' lines fit the label's view [h] px high at, laid out as
-     * the view lays them out: a fallback font's taller line counts (#387, Hebrew). A line taller than its
-     * view is no longer centred in it, so a label held only to its letters' height would be drawn higher.
-     * Such a label's capital is moved down, not padded, so it has the view's whole height too.
-     */
-    private fun lineBoxShare(paint: Paint, h: Int): Float {
-        val text = TextPaint(paint)
-        return forms.minOfOrNull { form ->
-            val width = kotlin.math.ceil(text.measureText(form)).toInt().coerceAtLeast(1)
-            val builder = StaticLayout.Builder.obtain(form, 0, form.length, text, width).setIncludePad(main.includeFontPadding)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(main.isFallbackLineSpacing)
-            val needed = builder.build().height.toFloat()
-            if (needed > 0f) (h + BOX_SLACK_PX) / needed else Float.MAX_VALUE
-        } ?: Float.MAX_VALUE
-    }
-
-    /**
-     * Twice the farthest [form]'s letters, drawn [lower] px below their line's place, reach above or below
-     * the centre of its line in [paint]: the height it needs, centred, to stay inside a key.
-     */
-    private fun glyphHeight(paint: Paint, form: String, metrics: Paint.FontMetrics, r: Rect, lower: Float): Float {
-        paint.getTextBounds(form, 0, form.length, r)
-        val baseline = lower - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
-        return 2f * maxOf(-(baseline + r.top), baseline + r.bottom)
-    }
-
-    companion object {
-        /** The rounding a label's view may take beyond its key's edges when laid out (#386). */
-        private const val BOX_SLACK_PX = 1f
-
-        /** How much taller a capital is than a small letter in [paint]: how much lower it is drawn. */
-        fun capitalDrop(paint: Paint, scratch: Rect = Rect()): Int {
-            paint.getTextBounds("H", 0, 1, scratch)
-            val cap = scratch.height()
-            paint.getTextBounds("x", 0, 1, scratch)
-            return (cap - scratch.height()).coerceAtLeast(0)
-        }
     }
 }

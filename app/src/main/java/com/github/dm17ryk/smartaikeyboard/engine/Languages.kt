@@ -90,6 +90,15 @@ object Languages {
     fun bigrams(source: LanguageSource, lexicon: Lexicon): BigramModel? =
         BigramModel.compiled(lexicon) ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
 
+    /** The misspellings of [source] with their endings; [Misspellings.EMPTY] when it has none. */
+    fun misspellings(source: LanguageSource): Misspellings =
+        (source.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY)
+            .let { table -> source.open(LanguageEntry.MISSPELLED_ENDINGS)?.use(table::withEndings) ?: table }
+
+    /** The proper nouns of [source]; [ProperNouns.EMPTY] when it has none. */
+    fun properNouns(source: LanguageSource): ProperNouns =
+        source.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
+
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
         rules: LanguageRules,

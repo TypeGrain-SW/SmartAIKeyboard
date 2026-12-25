@@ -1,10 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.text.Selection
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -26,6 +30,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -246,7 +251,7 @@ class ReadLimitServiceTest {
     /** The field before the last Undo of [undoThenX]. */
     private var shown = ""
 
-    /** [before] typed, Undo with one read of 450 ms after the first [quickReads] (-1: none slow), then "x". */
+    /** [before] typed, Undo with one read of [TAP_CUT_MS] after the first [quickReads] (-1: none slow), then "x". */
     private fun undoThenX(before: String, quickReads: Int): String {
         fresh()
         type(before)
@@ -255,7 +260,7 @@ class ReadLimitServiceTest {
         if (quickReads >= 0) {
             editor.quickReads = quickReads
             editor.slowReads = 1
-            editor.slowMs = 450
+            editor.slowMs = TAP_CUT_MS
         }
         call("undoTap")
         note()
@@ -283,16 +288,31 @@ class ReadLimitServiceTest {
             },
         )
         for ((name, scene) in scenes) {
-            val want = lateThenX(scene, quickReads = -1)
+            // What a quick editor makes of each field the tap starts from. That can change on the way: an
+            // Undo of a correction kept in two messages teaches the word, which is then not corrected.
+            val wants = HashMap<String, String>()
+            lateThenX(scene, quickReads = -1)
+            wants[start] = lateResult
             for (quick in 0..10) {
                 val got = lateThenX(scene, quick)
-                assertTrue("$name, read ${quick + 1} slow: \"$got\", quick \"$want\", not done \"$shown\"", got == want || got == shown)
+                val notDone = shown
+                val from = start
+                val want = wants.getOrPut(from) {
+                    lateThenX(scene, quickReads = -1)
+                    assertEquals("$name: the field the quick tap starts from", from, start)
+                    lateResult
+                }
+                assertTrue("$name, read ${quick + 1} slow: \"$got\", quick \"$want\", not done \"$notDone\"", got == want || got == notDone)
             }
         }
     }
 
+    /** The field [lateThenX] tapped in, and what it gave. */
+    private var start = ""
+    private var lateResult = ""
+
     /**
-     * [scene] (which holds the reports back and names the tap), the tap with one read of 450 ms after the
+     * [scene] (which holds the reports back and names the tap), the tap with one read of [TAP_CUT_MS] after the
      * first [quickReads] (-1: none slow), then "x" with the reports still held. [shown] is the field
      * before the tap with "x" at its cursor. A tap that changed nothing must not clear the history.
      */
@@ -300,13 +320,14 @@ class ReadLimitServiceTest {
         fresh()
         val tap = scene()
         val text = field.text.toString()
+        start = text
         val at = Selection.getSelectionEnd(field.text)
         shown = text.substring(0, at) + "x" + text.substring(at)
         val had = history().canUndo || history().canRedo
         if (quickReads >= 0) {
             editor.quickReads = quickReads
             editor.slowReads = 1
-            editor.slowMs = 450
+            editor.slowMs = TAP_CUT_MS
         }
         call(tap)
         note()
@@ -317,7 +338,8 @@ class ReadLimitServiceTest {
         pressTimed(keysOf("x").single())
         reporting = true
         settle()
-        return field.text.toString()
+        lateResult = field.text.toString()
+        return lateResult
     }
 
     @Test
@@ -328,7 +350,7 @@ class ReadLimitServiceTest {
         settle()
         type(" ")
         assertEquals("one two the ", field.text.toString())
-        editor.slowMs = 450
+        editor.slowMs = TAP_CUT_MS
         editor.slowAfterExtracted = true
         call("undoTap")
         note()
@@ -360,6 +382,54 @@ class ReadLimitServiceTest {
         editor.nothingAfter = false
         assertEquals("one two", own?.before)
         assertEquals("", own?.after)
+    }
+
+    @Test
+    fun `the tools read the field right from an editor that answers the text around the selection its own way`() {
+        val text = "one two three four "
+        type(text)
+        settle()
+        field.setSelection(4, 7)
+        note()
+        settle()
+        // What the three reads give; an answer in one read that does not agree with the selection is not taken.
+        val threeReads = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? = null
+        }
+        val want = RewriteEdit.read(threeReads, 4, 7)
+        assertEquals(RewriteEdit.Field("one ", "two", " three four ", 4, 7), want)
+        val styled = SpannableString(text).apply {
+            setSpan(StyleSpan(Typeface.BOLD), 4, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            BaseInputConnection.setComposingSpans(this)
+        }
+        val answers = mapOf(
+            "cut short before the selection" to SurroundingText(text.substring(2), 2, 5, -1),
+            "its selection one further on" to SurroundingText(text, 5, 8, -1),
+            "a selection of another length" to SurroundingText(text, 4, 6, -1),
+            "a wrong offset in the field" to SurroundingText(text, 4, 7, 3),
+            "a selection outside its text" to SurroundingText("one", 4, 7, -1),
+            "styled text" to SurroundingText(styled, 4, 7, 0),
+            "the selection backwards" to SurroundingText(text, 7, 4, 0),
+        )
+        for ((name, answer) in answers) {
+            var aside = 0
+            val own = object : InputConnectionWrapper(connection(), false) {
+                override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = answer
+                override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(n, flags).also { aside++ }
+            }
+            assertEquals(name, want, RewriteEdit.read(own, 4, 7))
+            println("$name: ${if (aside == 0) "taken in one read" else "read in three"}")
+        }
+        // More than asked for: left out as the three reads leave it.
+        val whole = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 4, 7, 0)
+        }
+        assertEquals(RewriteEdit.Field("ne ", "two", " th", 4, 7), RewriteEdit.read(whole, 4, 7, window = 3))
+        assertEquals(RewriteEdit.read(threeReads, 4, 7, window = 3), RewriteEdit.read(whole, 4, 7, window = 3))
+        // An editor that answers right is read once.
+        val asked = editor.answered
+        assertEquals(want, RewriteEdit.read(connection(), 4, 7))
+        assertEquals("reads of an editor that answers right", 1, editor.answered - asked)
     }
 
     @Test
@@ -405,14 +475,20 @@ class ReadLimitServiceTest {
         field.setSelection(4, 7)
         note()
         settle()
-        for (slow in 0..2) {
-            editor.quickReads = slow
-            editor.slowReads = 1
-            editor.slowMs = SLOW_MS
-            val read = RewriteEdit.read(connection(), 4, 7)
-            editor.slowMs = 0
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
-            assertTrue("read ${slow + 1} slow: $read", read == null || read.selected == "two" && read.before == "one " && read.after.startsWith(" three"))
+        // In one read (Android 12 and up), and in three where the editor does not give the text around the cursor.
+        for (noSurrounding in listOf(false, true)) {
+            for (slow in 0..2) {
+                editor.noSurrounding = noSurrounding
+                editor.quickReads = slow
+                editor.slowReads = 1
+                editor.slowMs = SLOW_MS
+                val read = RewriteEdit.read(connection(), 4, 7)
+                editor.slowMs = 0
+                editor.noSurrounding = false
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+                val case = "read ${slow + 1} slow${if (noSurrounding) ", three reads" else ""}: $read"
+                assertTrue(case, read == null || read.selected == "two" && read.before == "one " && read.after.startsWith(" three"))
+            }
         }
     }
 
@@ -461,6 +537,542 @@ class ReadLimitServiceTest {
         assertTrue("$slow slow keys of ${times.size}: $times", slow <= 4)
     }
 
+    // ------------------------------------------------------------------ Undo and Redo (#808)
+
+    @Test
+    fun `Undo and Redo with reads of 300 to 1100 ms wait no longer than the tap limit and one read, and do the step or nothing`() {
+        for (tap in listOf("undoTap", "redoTap")) {
+            historyScene(tap)
+            call(tap)
+            note()
+            settle()
+            val want = field.text.toString()
+            for (slow in listOf(300L, 450L, 750L, 1100L)) {
+                historyScene(tap)
+                val text = field.text.toString()
+                val sel = selection()
+                val steps = history().undoSteps to history().redoSteps
+                editor.slowMs = slow
+                val took = timed { call(tap) }
+                note()
+                editor.slowMs = 0
+                reportAll()
+                val got = field.text.toString()
+                println("$tap, reads of $slow ms: $took ms, \"$got\"")
+                assertTrue("$tap, reads of $slow ms: $took ms", took <= ReadLimit.TAP_LIMIT_MS + slow)
+                // Two reads that use up the tap's time cut it long before its edits: it does nothing.
+                if (got == want && slow * 2 < ReadLimit.TAP_LIMIT_MS) continue
+                assertEquals("$tap, reads of $slow ms", text, got)
+                assertEquals("$tap, reads of $slow ms", sel, selection())
+                assertEquals("$tap, reads of $slow ms", steps, history().undoSteps to history().redoSteps)
+                // The app quick again: the tap does what it does in a quick editor.
+                call(tap)
+                note()
+                settle()
+                assertEquals("$tap after reads of $slow ms", want, field.text.toString())
+            }
+        }
+    }
+
+    @Test
+    fun `with steady reads of 80, 130 and 200 ms an Undo, a Redo and an Undo of a correction work on the first tap`() {
+        // Found in the review of #827: with a key's limit for the tap, reads of 70 to 130 ms, at which typing
+        // and corrections still work, left every Undo doing nothing.
+        for (tap in listOf("undoTap", "redoTap")) {
+            historyScene(tap)
+            call(tap)
+            note()
+            settle()
+            val want = field.text.toString()
+            for (slow in listOf(80L, 130L, 200L)) {
+                historyScene(tap)
+                editor.slowMs = slow
+                val took = timed { call(tap) }
+                note()
+                editor.slowMs = 0
+                settle()
+                println("$tap, reads of $slow ms: $took ms")
+                assertEquals("$tap, reads of $slow ms ($took ms)", want, field.text.toString())
+            }
+        }
+        // An Undo of a correction teaches the word typed, which is then not corrected again: each run has a
+        // typo of its own, the first with a quick editor.
+        val typos = listOf("teh", "wrold", "becuase", "recieve")
+        for ((i, slow) in listOf(0L, 80L, 130L, 200L).withIndex()) {
+            val typo = typos[i]
+            fresh()
+            type("one two $typo")
+            settle()
+            type(" ")
+            settle()
+            assertTrue("\"$typo\" corrected: \"${field.text}\"", session().correctionToTakeBack != null)
+            editor.slowMs = slow
+            val took = timed { call("undoTap") }
+            note()
+            editor.slowMs = 0
+            settle()
+            println("Undo of a correction, reads of $slow ms: $took ms")
+            assertEquals("Undo of a correction, reads of $slow ms ($took ms)", "one two $typo", field.text.toString())
+        }
+    }
+
+    @Test
+    fun `an Undo the read limit cut starts no pause, so the next key reads the editor`() {
+        type("one two three ")
+        settle()
+        reporting = false // no report to end a pause
+        // A key cut, for comparison: the next key, in its pause, reads nothing.
+        editor.slowMs = SLOW_MS
+        pressTimed(keysOf("x").single())
+        editor.slowMs = 0
+        var asked = editor.answered
+        pressTimed(keysOf("y").single())
+        assertEquals("reads of a key in a key's pause", asked, editor.answered)
+        // An Undo cut: no pause.
+        fresh()
+        type("one two three ")
+        settle()
+        reporting = false
+        val cuts = limit().cuts
+        editor.slowMs = TAP_CUT_MS
+        call("undoTap")
+        note()
+        editor.slowMs = 0
+        assertEquals("the Undo was cut", cuts + 1, limit().cuts)
+        assertEquals("one two three ", field.text.toString())
+        assertFalse("reads refused after the Undo", limit().refusing)
+        asked = editor.answered
+        pressTimed(keysOf("x").single())
+        assertTrue("the key after the Undo read nothing", editor.answered > asked)
+        reporting = true
+        settle()
+        assertEquals("one two three x", field.text.toString())
+    }
+
+    @Test
+    fun `with a quick editor an Undo, a Redo and an Undo of a correction read the editor eight times at most`() {
+        val scenes = mapOf(
+            "undoTap" to { historyScene("undoTap") },
+            "redoTap" to { historyScene("redoTap") },
+            "undoTap of a correction" to { fresh(); type("one two teh"); settle(); type(" "); settle() },
+        )
+        for ((name, scene) in scenes) {
+            scene()
+            val text = field.text.toString()
+            val asked = editor.answered
+            call(name.substringBefore(' '))
+            val reads = editor.answered - asked
+            note()
+            settle()
+            println("$name: $reads reads")
+            assertTrue("$name: \"${field.text}\"", field.text.toString() != text)
+            // Twelve before #808: the field was read whole three times, three reads each.
+            assertTrue("$name: $reads reads", reads <= 8)
+        }
+    }
+
+    @Test
+    fun `an Undo with one slow read anywhere keeps the history, so Redo puts the step back`() {
+        var owed = 0
+        for (nullBack in listOf(0, 3)) {
+            for (quick in 0..10) {
+                fresh()
+                type("one two three ")
+                settle()
+                val text = field.text.toString()
+                // [nullBack]: the read-back's one read of the editor's text gives nothing, so the field is read whole.
+                editor.nullExtracted = nullBack
+                editor.quickReads = quick
+                editor.slowReads = 1
+                editor.slowMs = TAP_CUT_MS
+                call("undoTap")
+                if (field("readOwed") == true) owed++
+                note()
+                reportAll()
+                val undone = field.text.toString()
+                editor.slowMs = 0
+                editor.nullExtracted = 0
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+                val case = "read ${quick + 1} slow, the read-back's text read ${if (nullBack > 0) "empty" else "given"}"
+                if (undone == text) {
+                    assertTrue("$case: the history lost by an Undo that did nothing", history().canUndo)
+                    continue
+                }
+                call("redoTap")
+                note()
+                settle()
+                assertEquals(case, text, field.text.toString())
+            }
+        }
+        assertTrue("no read-back was cut", owed > 0)
+    }
+
+    @Test
+    fun `an Undo whose read-back was cut does not claim a step the app took away`() {
+        var owed = 0
+        for (quick in 0..10) {
+            fresh()
+            type("one two three ")
+            settle()
+            // The read-back's one read of the editor's text (the third getExtractedText) gives nothing, and
+            // one read after it is slow: the field is not read back whole.
+            editor.nullExtracted = 3
+            editor.quickReads = quick
+            editor.slowReads = 1
+            editor.slowMs = TAP_CUT_MS
+            call("undoTap")
+            editor.slowMs = 0
+            editor.nullExtracted = 0
+            if (field("readOwed") != true) continue
+            owed++
+            val undone = field.text.toString()
+            // The app puts text of its own in before the keyboard reads the field again.
+            field.text.append("!")
+            note()
+            reportAll()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+            call("redoTap")
+            note()
+            settle()
+            assertEquals("read ${quick + 1} slow", "$undone!", field.text.toString())
+        }
+        assertTrue("no read-back was cut", owed > 0)
+    }
+
+    @Test
+    fun `a letter typed right after an Undo given up is undone`() {
+        for (quick in 0..8) {
+            fresh()
+            type("one two")
+            settle()
+            reporting = false // the app is busy: its reports come after the next letter
+            editor.quickReads = quick
+            editor.slowReads = 1
+            editor.slowMs = TAP_CUT_MS
+            call("undoTap")
+            note()
+            editor.slowMs = 0
+            if (field.text.toString() != "one two") continue // the Undo worked: another story
+            // The Undo selected the text to take back before it gave up: the reports of that are still to come.
+            val tapReported = due.isNotEmpty()
+            pressTimed(keysOf("x").single())
+            reporting = true
+            settle()
+            assertEquals("one twox", field.text.toString())
+            // The letter came before them, so one of them may as well be the user's tap: the history starts
+            // afresh from the field, and Undo shows there is nothing to take back.
+            if (tapReported && !history().canUndo) continue
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+            call("undoTap")
+            note()
+            settle()
+            assertTrue("read ${quick + 1} slow: \"${field.text}\"", field.text.toString() in setOf("one two", "one "))
+        }
+    }
+
+    @Test
+    fun `an Undo that did nothing for a slow app says so, once a slow spell`() {
+        val slow = service.getString(com.github.dm17ryk.smartaikeyboard.R.string.editor_slow)
+        type("one two three ")
+        settle()
+        editor.slowMs = TAP_CUT_MS
+        call("undoTap")
+        note()
+        assertEquals(slow, noticeText())
+        // It goes after a while; the app still slow, the next tap says nothing again.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(QuickFix.NOTE_MS))
+        assertEquals("", noticeText())
+        call("redoTap")
+        call("undoTap")
+        assertEquals("", noticeText())
+        // The app well again for a while, then slow: a new spell, said again.
+        editor.slowMs = 0
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.RECOVER_MS))
+        editor.slowMs = TAP_CUT_MS
+        call("undoTap")
+        assertEquals(slow, noticeText())
+    }
+
+    @Test
+    fun `an Undo that did nothing for a slow app leaves a fix's Undo chip as it is`() {
+        type("one two three ")
+        settle()
+        val fix = LlmKeyboardService::class.java.getDeclaredMethod("quickFixController").apply { isAccessible = true }.invoke(service)
+        QuickFixController::class.java.declaredMethods.first { it.name == "show" && it.parameterCount == 3 }
+            .apply { isAccessible = true }.invoke(fix, null, QuickFix.Outcome.FIXED, null)
+        val chip = noticeText()
+        assertEquals(service.getString(com.github.dm17ryk.smartaikeyboard.R.string.quick_fix_done), chip)
+        editor.slowMs = TAP_CUT_MS
+        call("undoTap")
+        note()
+        assertEquals("one two three ", field.text.toString())
+        assertEquals(chip, noticeText())
+    }
+
+    // ------------------------------------------------------------------ the tools (#808)
+
+    @Test
+    fun `the tools with reads of 300 to 1100 ms wait no longer than the tap limit and one read, and change nothing`() {
+        val tooSlow = ArrayList<String>()
+        val unread = ArrayList<String>()
+        // In one read (Android 12 and up), and in three where the editor does not give the text around the cursor.
+        for (threeReads in listOf(false, true)) {
+            for ((name, tap) in toolTaps()) {
+                for (slow in listOf(300L, 450L, 750L, 1100L)) {
+                    toolScene()
+                    editor.noSurrounding = threeReads
+                    val text = field.text.toString()
+                    val sel = selection()
+                    editor.slowMs = slow
+                    val took = timed { tap() }
+                    editor.slowMs = 0
+                    note()
+                    val case = "$name, reads of $slow ms${if (threeReads) ", three reads" else ""}"
+                    println("$case: $took ms, the text ${if (toolReadText(name)) "read" else "not read"}")
+                    if (took > ReadLimit.TAP_LIMIT_MS + slow) tooSlow += "$case: $took ms"
+                    // Read in one, the text is had whatever the editor's pace.
+                    if (!threeReads && !toolReadText(name)) unread += case
+                    assertEquals(case, text, field.text.toString())
+                    assertEquals(case, sel, selection())
+                    call("leavePanels", false)
+                }
+            }
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+        assertEquals("taps that did not get the text", emptyList<String>(), unread)
+    }
+
+    @Test
+    fun `with a quick editor the tools read the field's text once`() {
+        for ((name, tap) in toolTaps()) {
+            toolScene()
+            val asked = editor.answered
+            tap()
+            val reads = editor.answered - asked
+            println("$name: $reads reads")
+            assertTrue("$name: the text not read", toolReadText(name))
+            // Five for Fix errors before #808 (the field read in three, the strip refreshed in two), three for the panels.
+            assertTrue("$name: $reads reads", reads <= if (name == FIX_ERRORS) 3 else 1)
+            call("leavePanels", false)
+        }
+    }
+
+    @Test
+    fun `Insert, its Undo and Use with reads of 300 and 450 ms wait no longer than the tap limit and one read`() {
+        val tooSlow = ArrayList<String>()
+        val answer = "One two three."
+        for (name in listOf(STYLE, TRANSLATE)) {
+            for (slow in listOf(300L, 450L)) {
+                toolScene()
+                toolTaps().getValue(name)()
+                val panel = field(if (name == STYLE) "stylePanel" else "translatePanel")!!
+                setPrivate(panel, "answer", answer)
+                setPrivate(panel, "running", false)
+                val tap = if (name == STYLE) "Insert" else "Use"
+                editor.slowMs = slow
+                val took = timed { tapPanel(panel, if (name == STYLE) "getOnInsert" else "getOnUse") }
+                editor.slowMs = 0
+                note()
+                reportAll()
+                val case = "$name, $tap, reads of $slow ms"
+                println("$case: $took ms")
+                if (took > ReadLimit.TAP_LIMIT_MS + slow) tooSlow += "$case: $took ms"
+                assertEquals(case, answer, field.text.toString())
+                if (name == STYLE) {
+                    // The panel's Undo puts the text back.
+                    editor.slowMs = slow
+                    val undoTook = timed { tapPanel(panel, "getOnUndo") }
+                    editor.slowMs = 0
+                    note()
+                    reportAll()
+                    println("$name, Undo, reads of $slow ms: $undoTook ms")
+                    if (undoTook > ReadLimit.TAP_LIMIT_MS + slow) tooSlow += "$name, Undo, reads of $slow ms: $undoTook ms"
+                    assertEquals("$name, Undo, reads of $slow ms", "one two three", field.text.toString())
+                }
+                call("leavePanels", false)
+            }
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+    }
+
+    @Test
+    fun `the Undo menu and its choice with reads of 300 to 1100 ms wait no longer than the tap limit and one read`() {
+        val selectAll = service.getString(com.github.dm17ryk.smartaikeyboard.R.string.undo_menu_select_all)
+        val tooSlow = ArrayList<String>()
+        for (slow in listOf(300L, 450L, 750L, 1100L)) {
+            fresh()
+            type("one two three ")
+            settle()
+            editor.slowMs = slow
+            val openTook = timed { undoMenu() }
+            editor.slowMs = 0
+            println("Undo menu, reads of $slow ms: $openTook ms")
+            if (openTook > ReadLimit.TAP_LIMIT_MS + slow) tooSlow += "the menu, reads of $slow ms: $openTook ms"
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+            // Opened with a quick editor, chosen with a slow one: made, or dropped when not checked in time.
+            val rows = undoMenu()
+            val sel = selection()
+            editor.slowMs = slow
+            val pickTook = timed { rows.first { it.label == selectAll }.pick() }
+            editor.slowMs = 0
+            note()
+            reportAll()
+            println("Select all, reads of $slow ms: $pickTook ms")
+            if (pickTook > ReadLimit.TAP_LIMIT_MS + slow) tooSlow += "Select all, reads of $slow ms: $pickTook ms"
+            assertTrue("Select all, reads of $slow ms: ${selection()}", selection() == sel || selection() == 0 to field.text.length)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+        // A quick editor: the choice checks the field in one read and is made.
+        fresh()
+        type("one two three ")
+        settle()
+        val rows = undoMenu()
+        val asked = editor.answered
+        rows.first { it.label == selectAll }.pick()
+        note()
+        println("Select all: ${editor.answered - asked} reads")
+        assertEquals(0 to field.text.length, selection())
+        reportAll()
+        // The text changed since the menu opened: the choice is dropped.
+        field.setSelection(field.text.length)
+        note()
+        settle()
+        val stale = undoMenu()
+        field.text.append("!")
+        note()
+        reportAll()
+        val before = selection()
+        stale.first { it.label == selectAll }.pick()
+        note()
+        assertEquals("one two three !", field.text.toString())
+        assertEquals(before, selection())
+    }
+
+    @Test
+    fun `with steady reads of 80, 130 and 200 ms every tool, Insert, its Undo, Use and the Undo menu work on the first tap`() {
+        // As for Undo (the review of #827): a user who tapped a tool waits a second gladly, a dead tool is worse.
+        val selectAll = service.getString(com.github.dm17ryk.smartaikeyboard.R.string.undo_menu_select_all)
+        val answer = "One two three."
+        val failed = ArrayList<String>()
+        for (slow in listOf(80L, 130L, 200L)) {
+            // Each tool gets the text, in one read and in three.
+            for (threeReads in listOf(false, true)) {
+                for ((name, tap) in toolTaps()) {
+                    toolScene()
+                    editor.noSurrounding = threeReads
+                    editor.slowMs = slow
+                    val took = timed { tap() }
+                    editor.slowMs = 0
+                    note()
+                    val case = "$name, reads of $slow ms${if (threeReads) ", three reads" else ""}"
+                    println("$case: $took ms")
+                    if (!toolReadText(name)) failed += "$case: the text not read ($took ms)"
+                    call("leavePanels", false)
+                }
+            }
+            // Insert and its Undo, Use.
+            for (name in listOf(STYLE, TRANSLATE)) {
+                toolScene()
+                toolTaps().getValue(name)()
+                val panel = field(if (name == STYLE) "stylePanel" else "translatePanel")!!
+                setPrivate(panel, "answer", answer)
+                setPrivate(panel, "running", false)
+                editor.slowMs = slow
+                tapPanel(panel, if (name == STYLE) "getOnInsert" else "getOnUse")
+                editor.slowMs = 0
+                note()
+                reportAll()
+                if (field.text.toString() != answer) failed += "$name, reads of $slow ms: \"${field.text}\""
+                if (name == STYLE) {
+                    editor.slowMs = slow
+                    tapPanel(panel, "getOnUndo")
+                    editor.slowMs = 0
+                    note()
+                    reportAll()
+                    if (field.text.toString() != "one two three") failed += "$name, Undo, reads of $slow ms: \"${field.text}\""
+                }
+                call("leavePanels", false)
+            }
+            // The Undo menu opened and Select all chosen.
+            fresh()
+            type("one two three ")
+            settle()
+            editor.slowMs = slow
+            val rows = undoMenu()
+            rows.first { it.label == selectAll }.pick()
+            editor.slowMs = 0
+            note()
+            reportAll()
+            if (selection() != 0 to field.text.length) failed += "Select all, reads of $slow ms: ${selection()}"
+        }
+        assertEquals(emptyList<String>(), failed)
+    }
+
+    /** The Undo menu's rows, as a hold on Undo opens it. */
+    @Suppress("UNCHECKED_CAST")
+    private fun undoMenu(): List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row> {
+        val method = LlmKeyboardService::class.java.declaredMethods.first { it.name == "editingActions" && it.parameterCount == 0 }
+        method.isAccessible = true
+        return method.invoke(service) as List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row>
+    }
+
+    /** Taps the button of [panel]'s view whose handler [getter] gives (onInsert, onUse, onUndo). */
+    @Suppress("UNCHECKED_CAST")
+    private fun tapPanel(panel: Any, getter: String) {
+        val view = privateOf(panel, "view")!!
+        (view.javaClass.getMethod(getter).invoke(view) as () -> Unit)()
+        idle()
+    }
+
+    private fun setPrivate(owner: Any, name: String, value: Any?) {
+        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(owner, value)
+    }
+
+    /** "one two three" typed, the word still open, every report in. */
+    private fun toolScene() {
+        fresh()
+        type("one two three")
+        settle()
+    }
+
+    /** What opens each tool on the text: the Fix errors tap, the Translate & style panel, the Translate panel. */
+    private fun toolTaps(): Map<String, () -> Unit> = mapOf(
+        FIX_ERRORS to { call("quickFix", Tool.FIX_ERRORS) },
+        STYLE to { call("openStyle") },
+        TRANSLATE to { call("openTranslate") },
+    )
+
+    /** Whether the tool [name] just opened got the field's text: no "cannot be read" notice, or a panel's text to work on. */
+    private fun toolReadText(name: String): Boolean = when (name) {
+        FIX_ERRORS -> noticeText() != service.getString(com.github.dm17ryk.smartaikeyboard.R.string.quick_fix_unreadable)
+        STYLE -> privateOf(field("stylePanel"), "scope") != null
+        else -> privateOf(field("translatePanel"), "source") != null
+    }
+
+    private fun privateOf(owner: Any?, name: String): Any? =
+        owner!!.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
+
+    /** An empty field, "one two three " typed; for [tap] Redo, undone once. */
+    private fun historyScene(tap: String) {
+        fresh()
+        type("one two three ")
+        settle()
+        if (tap != "redoTap") return
+        call("undoTap")
+        note()
+        settle()
+    }
+
+    private fun selection() = Selection.getSelectionStart(field.text) to Selection.getSelectionEnd(field.text)
+
+    /** The toolbar's notice as shown, "" for none. */
+    private fun noticeText(): String {
+        val toolbar = field("toolbar") ?: error("no toolbar")
+        val notice = toolbar.javaClass.getDeclaredField("notice").apply { isAccessible = true }.get(toolbar) as android.widget.TextView
+        return notice.text.toString()
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The keyboard's own connection to the field, its reads limited. */
@@ -502,6 +1114,8 @@ class ReadLimitServiceTest {
         editor.slowReads = Int.MAX_VALUE
         editor.quickReads = 0
         editor.slowEvery = 0
+        editor.nullExtracted = 0
+        editor.noSurrounding = false
         editor.nothing = false
         reporting = true
         reportAll()
@@ -593,6 +1207,13 @@ class ReadLimitServiceTest {
         var slowEvery = 0
         /** Only the read right after the next getExtractedText is slow, once: the first read a tap makes after its own read of the field. */
         var slowAfterExtracted = false
+        /**
+         * When over 0, the getExtractedText that many from now gives null at once, as an editor that has
+         * not caught up with the edits yet; it is no slow read.
+         */
+        var nullExtracted = 0
+        /** The editor does not give the text around the cursor in one read (before Android 12, some apps): null at once, no slow read. */
+        var noSurrounding = false
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
@@ -622,9 +1243,20 @@ class ReadLimitServiceTest {
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }?.takeUnless { nothingAfter }
         override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
-        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = read(extracted = true) { super.getExtractedText(request, flags) }
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
-            read { super.getSurroundingText(beforeLength, afterLength, flags) }
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
+            if (nullExtracted > 0 && --nullExtracted == 0) {
+                answered++
+                return null
+            }
+            return read(extracted = true) { super.getExtractedText(request, flags) }
+        }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+            if (noSurrounding) {
+                answered++
+                return null
+            }
+            return read { super.getSurroundingText(beforeLength, afterLength, flags) }
+        }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             if (event.action != KeyEvent.ACTION_DOWN) return true
@@ -643,8 +1275,13 @@ class ReadLimitServiceTest {
     private companion object {
         /** How long each read of the slow editor takes: what Android waits at most. */
         const val SLOW_MS = 2000L
+        /** One read that alone uses up a tap's time ([ReadLimit.TAP_LIMIT_MS]): the tap is cut right there. */
+        const val TAP_CUT_MS = ReadLimit.TAP_LIMIT_MS
         /** The pause between two keys of a quick typist. */
         const val KEY_GAP_MS = 80L
+        const val FIX_ERRORS = "Fix errors"
+        const val STYLE = "Translate & style"
+        const val TRANSLATE = "Translate"
         val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
         val DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
         val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)

@@ -127,6 +127,8 @@
     <string name="quick_fix_stopped">Stopped</string>
     <string name="quick_fix_undone">Undone</string>
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
+    <!-- The toolbar's Undo or Redo did nothing: the app did not answer the keyboard in time (#808). -->
+    <string name="editor_slow">The app is answering slowly: nothing changed</string>
 
     <!-- The spelling and punctuation check (#126): its chip on the bar, its list and its reasons;
          values-ru and values-iw have them too. A row of the list reads "before → after · reason". -->
@@ -226,7 +228,6 @@
     <string name="help_us_row_desc">Crash reports and feedback: what they do and how to send them</string>
     <string name="help_us_intro">Typegrain gets better with your help. Both ways below are optional, and nothing is turned on until you say so.</string>
     <string name="help_us_skip">Skip</string>
-    <string name="help_us_done">Done</string>
     <string name="help_us_crash_section">Crash reports</string>
     <string name="help_us_step_stops">The keyboard stops</string>
     <string name="help_us_step_stops_desc">Step 1: a phone with the keyboard open, and an alert sign: the keyboard stopped.</string>
@@ -439,7 +440,6 @@
     <string name="logs_words_keep">Keep it on</string>
     <string name="logs_words_turn_off">Turn it off</string>
     <string name="logs_turn_on">Turn on</string>
-    <string name="logs_cancel">Cancel</string>
     <string name="logs_install_id">Logs go under the random install id %1$s.</string>
     <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
     <!-- The typing logs' first-run step, right after the help step (#455); its Turn on asks logs_stats_consent_text, then logs_words_consent_text; first_logs_on and first_logs_later show as it closes -->

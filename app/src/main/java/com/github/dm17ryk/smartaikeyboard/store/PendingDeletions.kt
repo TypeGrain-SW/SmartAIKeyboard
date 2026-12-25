@@ -50,6 +50,16 @@ internal class PendingDeletions(private val file: File) {
          * makes it again at the next start, before anything is loaded. No language: [ALL_LANG].
          */
         ALL("all", false, version = 2),
+
+        /**
+         * [PersonalStore.deleteName] (#811): a name the user deleted, which was no learned word. A build that
+         * does not know the line keeps it as it is ([foreign]) for the build that does: version 3, which the
+         * builds since #736 do not read.
+         */
+        NAME("name", true, version = 3),
+
+        /** [PersonalStore.deleteName] without its counts (#811): only the capital rows and the Removed mark, the counts, pairs and phrases stay. */
+        NAME_ROW("name-row", true, version = 3),
     }
 
     /** [id]: the same in every list that holds this deletion ([newId]); "" in a line written without one. */
@@ -224,7 +234,7 @@ internal class PendingDeletions(private val file: File) {
         private const val TAG = "PendingDeletions"
 
         /** The newest version of a line this build reads ([Action.version]): a newer one is not read. */
-        const val VERSION = "2"
+        const val VERSION = "3"
 
         /** The language field of an [Action.ALL] line. */
         const val ALL_LANG = "*"

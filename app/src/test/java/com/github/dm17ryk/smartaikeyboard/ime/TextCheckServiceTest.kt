@@ -8,6 +8,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -264,9 +265,11 @@ class TextCheckServiceTest {
         override fun setSelection(start: Int, end: Int): Boolean = false
     }
 
-    /** An editor that gives at most [before] characters before the cursor, whatever is asked. */
+    /** An editor that gives at most [before] characters before the cursor, whatever is asked: alone, or with the text around the cursor (#808). */
     private class CappedEditor(target: InputConnection, private val before: Int) : InputConnectionWrapper(target, false) {
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, before), flags)
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
+            super.getSurroundingText(minOf(beforeLength, before), afterLength, flags)
     }
 
     /** An editor that ignores finishComposingText and setComposingRegion yet says yes to both (an app's editor). */

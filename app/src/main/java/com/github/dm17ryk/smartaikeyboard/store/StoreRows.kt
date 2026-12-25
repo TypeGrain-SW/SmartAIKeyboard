@@ -579,6 +579,22 @@ internal object StoreRows {
         deleteWhere(db, "learned_capital", lang, listOf("word", "form")) { (w, form) -> gone.isWord(w) || gone.isWord(form) }
     }
 
+    /** The words the stored capital rows of [lang] keep under, that [word] stands for ("ё" as "е", #811). */
+    fun capitalSpellings(db: SQLiteDatabase, lang: String, word: String): List<String> {
+        val gone = ForgottenWord(word)
+        return readCapitals(db, lang).snapshot().keys.filter(gone::isWord)
+    }
+
+    /**
+     * Deletes the capital rows of [word] (any spelling [ForgottenWord] reads as it) of [lang] and stores the
+     * Removed list as [words] has it, the name now in it; the counts, pairs and phrases stay (#811).
+     */
+    fun deleteCapitals(db: SQLiteDatabase, lang: String, word: String, words: LearnedWords, now: Long) {
+        val gone = ForgottenWord(word)
+        writeRemoved(db, lang, words, now)
+        deleteWhere(db, "learned_capital", lang, listOf("word", "form")) { (w, form) -> gone.isWord(w) || gone.isWord(form) }
+    }
+
     /** Takes [word] off the Removed list of [lang] (its own row only), and the word out of every note there. */
     fun dropRemoved(db: SQLiteDatabase, lang: String, word: String) {
         db.delete("removed_word", "lang = ? AND word = ?", arrayOf(lang, LearnedWords.normalize(word)))

@@ -44,11 +44,13 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         val form: String get() = forms.maxByOrNull { it.value }!!.key
 
         /** Whether the word is offered in this form on the strip; [ordinary]: the dictionary has it as an ordinary word, which never is. */
-        fun offered(ordinary: Boolean): Boolean {
-            if (ordinary) return false
-            if (undoneAt != 0L && capitalsSinceUndo < USES_AFTER_UNDO) return false
-            return capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses
-        }
+        fun offered(ordinary: Boolean): Boolean = !ordinary && !undoPending && usedEnough
+
+        /** Whether only an undo keeps the word from being offered now: it comes back after [USES_AFTER_UNDO] new capital uses (#811). */
+        fun stoppedByUndo(ordinary: Boolean): Boolean = !ordinary && undoPending && usedEnough
+
+        private val undoPending: Boolean get() = undoneAt != 0L && capitalsSinceUndo < USES_AFTER_UNDO
+        private val usedEnough: Boolean get() = capitalUses >= MIN_CAPITAL_USES && capitalUses > lowerUses
     }
 
     /** One stored form of a word: a row of the table, or a `k` line (fields as in [save]). */
@@ -136,6 +138,20 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
             }
         }
     }
+
+    /**
+     * Uses of a word the keyboard did not count because the user deleted it (#811), in this run: the personal
+     * model counted them all the same, and they must not weigh as lower-case uses once the word is restored.
+     */
+    private val blocked = ConcurrentHashMap<String, Int>()
+
+    /** The user wrote [word] (lower case) while it was blocked: not counted, but not to be held against it later. */
+    fun noteBlocked(word: String) {
+        blocked.merge(word, 1, Int::plus)
+    }
+
+    /** How many uses of [word] were [noteBlocked] since the last call; starts again. */
+    fun takeBlocked(word: String): Int = blocked.remove(word) ?: 0
 
     /** The form [word] (any case) is offered in; null when it is not offered. */
     fun offeredFor(word: String, ordinary: Boolean): String? = rows[word.lowercase()]?.takeIf { it.offered(ordinary) }?.form
@@ -235,12 +251,35 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         if (typed != typed.lowercase()) return result
         // The row first: most words have none, and whether the dictionary has a word as an ordinary one is dearer to ask.
         val row = rows[typed] ?: return result
-        val form = row.form
-        if (form == typed || !form.equals(typed, ignoreCase = true) || capitalOnly(typed) || !row.offered(ordinary(typed))) return result
+        val form = formFor(typed, row, capitalOnly) ?: return result
+        if (!row.offered(ordinary(typed))) return result
         // The list grows by one, none is cut: the strip shows three and the checks read the list as without the offer.
         val shown = second(result.suggestions, form)
         return if (shown == result.suggestions) result else result.copy(suggestions = shown)
     }
+
+    /** The form of [row] the keyboard may put in place of [word] (lower case): one that differs from it by case only, and not a name the list keeps as a slip. */
+    private fun formFor(word: String, row: Row, capitalOnly: (String) -> Boolean): String? =
+        row.form.takeIf { it != word && it.equals(word, ignoreCase = true) && !capitalOnly(word) }
+
+    /** A name the Learned words page lists (#811): [form] is what the keyboard offers for [word], or would offer once the undo is past. */
+    class Listed(val word: String, val form: String, val stoppedByUndo: Boolean)
+
+    /**
+     * The names the keyboard offers now and those an undo stops, the most recently used first: the rows [apply]
+     * would offer from, by the same rule ([formFor], [Row.offered]); [ordinary] and [capitalOnly] are the dictionary's.
+     */
+    fun listed(ordinary: (String) -> Boolean, capitalOnly: (String) -> Boolean = { false }): List<Listed> =
+        rows.entries.sortedWith(compareByDescending<Map.Entry<String, Row>> { it.value.lastUsed }.thenBy { it.key })
+            .mapNotNull { (word, row) ->
+                val form = formFor(word, row, capitalOnly) ?: return@mapNotNull null
+                val isOrdinary = ordinary(word)
+                when {
+                    row.offered(isOrdinary) -> Listed(word, form, stoppedByUndo = false)
+                    row.stoppedByUndo(isOrdinary) -> Listed(word, form, stoppedByUndo = true)
+                    else -> null
+                }
+            }
 
     /** [suggestions] with [form] second, the last place the strip always shows, unless it is among the first two. */
     private fun second(suggestions: List<Corrector.Suggestion>, form: String): List<Corrector.Suggestion> {

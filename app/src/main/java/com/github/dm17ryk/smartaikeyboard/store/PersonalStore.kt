@@ -252,6 +252,17 @@ class PersonalStore(
                 loaded.model.forgetWord(d.word)
                 loaded.capitals.forgetWord(ForgottenWord(d.word))
             }
+            PendingDeletions.Action.NAME, PendingDeletions.Action.NAME_ROW -> {
+                val gone = ForgottenWord(d.word)
+                val spellings = loaded.capitals.forgetWord(gone).keys
+                if (d.action == PendingDeletions.Action.NAME) {
+                    loaded.words.forgetName(d.word, spellings, clock())
+                    loaded.model.forgetWord(d.word)
+                } else {
+                    // Without the counts: no learned word is forgotten either, the row and the mark are all.
+                    (listOf(d.word) + spellings).forEach { loaded.words.removeName(it, clock()) }
+                }
+            }
             PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
             PendingDeletions.Action.CLEAR_REMOVED -> loaded.words.clearRemoved()
             PendingDeletions.Action.LANGUAGE -> return Loaded(LearnedWords(), PersonalModel(d.lang))
@@ -647,6 +658,17 @@ class PersonalStore(
     fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Deleted =
         deleting(deletion(PendingDeletions.Action.WORD, lang, word), words, model)
 
+    /**
+     * The user deleted the name [word] in [lang] (#811), which is no learned word: the caller already put it on
+     * the Removed list ([LearnedWords.forgetName]), and took its counts out of [model] when [withCounts]. As
+     * [deleteWord]: the line is pending first, then the rows that hold the word are deleted and the Removed
+     * list is stored as [words] has it. Without [withCounts] only the capital rows go: the counts, pairs and
+     * phrases of the word stay.
+     */
+    @Synchronized
+    fun deleteName(lang: String, word: String, words: LearnedWords, model: PersonalModel, withCounts: Boolean = true): Deleted =
+        deleting(deletion(if (withCounts) PendingDeletions.Action.NAME else PendingDeletions.Action.NAME_ROW, lang, word), words, model)
+
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
     fun dropRemoved(lang: String, word: String): Deleted =
@@ -763,11 +785,20 @@ class PersonalStore(
             try {
                 db.inTransaction {
                     when (d.action) {
-                        PendingDeletions.Action.WORD -> {
+                        PendingDeletions.Action.WORD, PendingDeletions.Action.NAME -> {
                             val now = clock()
-                            val w = words ?: StoreRows.readWords(db, d.lang).also { it.forget(d.word, now) }
+                            val w = words ?: StoreRows.readWords(db, d.lang).also {
+                                if (d.action == PendingDeletions.Action.NAME) it.forgetName(d.word, StoreRows.capitalSpellings(db, d.lang, d.word), now) else it.forget(d.word, now)
+                            }
                             val m = model ?: StoreRows.readModel(db, d.lang).also { it.forgetWord(d.word) }
                             StoreRows.deleteWord(db, d.lang, d.word, w, m, now)
+                        }
+                        PendingDeletions.Action.NAME_ROW -> {
+                            val now = clock()
+                            val w = words ?: StoreRows.readWords(db, d.lang).also { loaded ->
+                                (listOf(d.word) + StoreRows.capitalSpellings(db, d.lang, d.word)).forEach { loaded.removeName(it, now) }
+                            }
+                            StoreRows.deleteCapitals(db, d.lang, d.word, w, now)
                         }
                         PendingDeletions.Action.REMOVED -> StoreRows.dropRemoved(db, d.lang, d.word)
                         PendingDeletions.Action.CLEAR_REMOVED -> db.delete("removed_word", "lang = ?", arrayOf(d.lang))

@@ -610,8 +610,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             if (dictionary.isCapitalOnly(use.key)) continue
             // An ordinary word never gets a capital of its own, so its uses are not counted at all.
             if (dictionary.isOrdinaryWord(use.key)) continue
+            // A name the user deleted on the Learned words page is on the Removed list: it is counted again only once they add or restore it (#811).
+            if (!dictionary.mayLearn(use.key)) {
+                capitals.noteBlocked(use.key)
+                continue
+            }
             if (!seen.add(Triple(entry.model.lang, use.key, use.capital))) continue
-            val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous, entry.model.wordCount(use.key).toInt()) else capitals.noteLower(use.key)
+            // The uses made while the word was blocked are in the model's count: they are no lower-case uses (#811).
+            val lowerBefore = if (use.capital) (entry.model.wordCount(use.key).toInt() - capitals.takeBlocked(use.key)).coerceAtLeast(0) else 0
+            val changed = if (use.capital) capitals.noteCapital(use.key, use.form, use.previous, lowerBefore) else capitals.noteLower(use.key)
             if (!changed) continue
             anyChanged = true
             touched += dictionary
