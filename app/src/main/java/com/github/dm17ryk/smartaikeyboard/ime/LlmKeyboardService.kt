@@ -458,11 +458,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
-        .also { it.keepsShortForm = ::keepsShortForm }
+        .also { it.lowerAfterShortForm = ::lowerAfterShortForm }
 
-    /** A short form that stays as typed, in the language now typed, ends no sentence for auto caps (#801); false while its list is not loaded. */
-    private fun keepsShortForm(word: String, ownCapital: Boolean): Boolean =
-        currentCorrector()?.keepsAtPeriod(word, ownCapital) == true
+    /** A short form a lower-case word follows (" ~" in the language's list) starts no sentence for auto caps (#801); false while the list is not loaded. */
+    private fun lowerAfterShortForm(word: String, ownCapital: Boolean): Boolean =
+        currentCorrector()?.lowerFollowsShortForm(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
     /**
@@ -1146,7 +1146,7 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection
         if (translateTyping) {
             // Typing for Translate: Shift follows the panel's own text, not the field's.
-            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence() == true)
+            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence(::lowerAfterShortForm) == true)
             return
         }
         if (styleSearching) {
@@ -1174,7 +1174,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
-        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes, keepsShortForm = ::keepsShortForm)
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes, lowerAfterShortForm = ::lowerAfterShortForm)
             ?: ic.getCursorCapsMode(modes)
     }
 

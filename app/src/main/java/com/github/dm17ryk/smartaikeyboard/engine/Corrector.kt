@@ -974,6 +974,14 @@ class Corrector(
     fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean =
         abbreviations.shortForm(typed, ownCapital)?.ambiguous == false
 
+    /**
+     * Whether [typed], followed by a period, is a short form that stays as typed and that a lower-case word
+     * follows far more often than a capital one ("тыс.", "approx.", #801): Shift stays off after it. [ownCapital]
+     * as in [keepsAtPeriod]. Any other form leaves Shift as after any period ([Abbreviations]).
+     */
+    fun lowerFollowsShortForm(typed: String, ownCapital: Boolean): Boolean =
+        abbreviations.shortForm(typed, ownCapital)?.let { !it.ambiguous && it.lowerAfter } == true
+
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
 

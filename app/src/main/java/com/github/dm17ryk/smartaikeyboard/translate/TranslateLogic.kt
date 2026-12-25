@@ -334,10 +334,17 @@ object TranslateLogic {
     }
 
     /** Whether the next letter starts a sentence: at the start, or after . ! ? and a space or new line. */
-    fun startsSentence(text: String): Boolean {
+    fun startsSentence(text: String, lowerAfterShortForm: ((String, Boolean) -> Boolean)? = null): Boolean {
         if (text.isBlank()) return true
         if (!text.last().isWhitespace()) return false
-        return text.trimEnd().last() in ".!?"
+        val ended = text.trimEnd()
+        if (ended.last() !in ".!?") return false
+        // A short form a lower-case word follows ("тыс. ", "approx. ", #801) starts no sentence, as in the field.
+        if (ended.last() == '.' && lowerAfterShortForm != null) {
+            val word = ended.dropLast(1).takeLastWhile { it.isLetter() }
+            if (word.isNotEmpty() && word.length <= 12 && lowerAfterShortForm(word, word[0].isUpperCase())) return false
+        }
+        return true
     }
 
     // ------------------------------------------------------------------ Use
