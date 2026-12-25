@@ -39,6 +39,8 @@ data class CursorWord(
     val textBefore: String = "",
     /** [textBefore] is all of it, from the start of the field. */
     val fieldStart: Boolean = false,
+    /** A period follows the word ("кв. 7"): a short form is not offered, its period is there (#795). */
+    val periodAfter: Boolean = false,
 ) {
     /** How many of its characters are after the cursor. */
     val after: Int get() = word.length - before
@@ -61,7 +63,9 @@ data class CursorWord(
         val correction = result.autoCorrection?.takeIf { autoCorrect }?.let(::whole)?.takeIf { it != word }
         // The word in one alphabet, when it was typed in two: what Space would put in.
         val kept = whole(result.typed)
-        val others = result.suggestions.map { whole(it.text) }.filter { it != word && it != correction && it != kept }.distinct()
+        // A short form ("кв.") where the word already has its period would write a second one (#795).
+        val others = result.suggestions.map { whole(it.text) }
+            .filter { it != word && it != correction && it != kept && !(periodAfter && it.endsWith('.')) }.distinct()
         return when {
             correction != null -> Offer(word, correction, others.firstOrNull(), corrected = true, extra = others.drop(1))
             kept != word -> Offer(others.getOrNull(0), kept, others.getOrNull(1), corrected = false, extra = others.drop(2))
@@ -155,7 +159,8 @@ data class CursorWord(
             if (ending.drop(1).length > CONTRACTION_END_MAX || ending.drop(1).any { it in APOSTROPHES }) return null
             val textBefore = text.substring(0, start)
             val context = AutocorrectSession.previousWordOf(textBefore, atFieldStart = beforeWhole)
-            return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole)
+            return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole,
+                periodAfter = text.getOrNull(end) == '.')
         }
 
         /** Editing uses the same boundaries, including marks, without the corrector's exclusions. */

@@ -91,45 +91,30 @@ AIDS ?
 # Each was measured against the slips of a frequent word at a sentence end (10:1 at touches 0.24-0.36).
 # " ?": only offered, its slips are too many; the correction at the period goes on.
 # " ^": only with the user's own capital ("Mr.").
-# Left out: "nos.", "sr.", "tue.", "tues.", "yd.", "mins."; and words of their own ("fig.", "min.", "St.").
+# Left out: "nos.", "sr.", "tue.", "tues.", "yd.", "mins.", "mar.", "ext.", "sep.", "fri.", "ft."; words
+# of their own ("fig.", "min.", "St."); and forms that stay anyway, where the list only stops fixes ("Mr.").
 approx.
 dept.
 etc.
 govt.
 incl.
 misc.
-ext.
 vol.
 vs.
 univ.
 assoc.
-bros.
-corp.
 inc.
 ltd.
 feb.
-mar.
-jun.
 jul.
 aug.
-sep.
-sept.
 oct.
-thu.
-fri.
-ft.
+thu. ?
 lb.
-lbs.
-eg.
-Mr. ^
 Mrs. ^
-Ms. ^
-Dr. ^
-Prof. ^
-Ave. ^
+Ave. ? ^
 Blvd. ^
 Capt. ^
-Lt. ^
 Sgt. ^
 Rev. ^
 Hon. ^
@@ -146,3 +131,5 @@ hr. ?
 hrs. ?
 cf. ?
 ie. ?
+avg.
+Mt. ^

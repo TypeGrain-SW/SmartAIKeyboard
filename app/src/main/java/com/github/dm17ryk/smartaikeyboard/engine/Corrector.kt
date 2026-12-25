@@ -949,7 +949,7 @@ class Corrector(
 
     /**
      * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
-     * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Мих.")
+     * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Вл.")
      * only with the user's own capital. One only offered (" ?") does not stay ([Abbreviations]).
      */
     fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean =
@@ -2790,7 +2790,9 @@ class Corrector(
             return model!!.logProb(ctx, id)
         }
         val single = result.suggestions.filter {
-            (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && it.text.lowercase() != typed
+            // An offered short form ("наб.", #795) is no reading of the word: it never goes in without its period.
+            (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && '.' !in it.text &&
+                it.text.lowercase() != typed
         }
         val readings = ArrayList<RecheckReading>()
         readings += RecheckReading(typed, typed, lp(typed) ?: result.typedScore)

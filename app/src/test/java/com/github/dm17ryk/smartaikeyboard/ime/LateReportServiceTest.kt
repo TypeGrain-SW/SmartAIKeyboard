@@ -501,6 +501,20 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `a short form picked for a word that has its period writes no second one (#795)`() {
+        // #809 review: a tap into "Jr." and a pick of the offered "Jr." gave "Jr..".
+        prefill("John Jr. came")
+        tap("John Jr".length, dropComposing = false)
+        reportAll()
+        setField("suggestionsWord", "")
+        call("onSuggestionPicked", SuggestionStripView.Item("Jr.", atCursor = true))
+        idle()
+        note()
+        reportAll()
+        assertEquals("John Jr. came", text())
+    }
+
+    @Test
     fun `a letter after taps around a comma goes where the cursor went, without the comma's space`() {
         prefill("\nthe rest of it ")
         typeLate("hello ,", lag = 0)

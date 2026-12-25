@@ -373,6 +373,11 @@ class AutocorrectSession(
     private var spaceDue = false
     private var dueMark = ""
     /**
+     * A short form with its period ("кв.", #795) was just picked: a period typed right after it is that
+     * period, already written, and goes nowhere ("кв. ." never).
+     */
+    private var periodPicked = false
+    /**
      * Spaces the colon or semicolon just typed ([gluedMark]) took from before it ("итак :" -> "итак:").
      * A letter right after a colon gives them back: "итак :rose" is an emoji code (#42), not
      * "итак:rose". So does whatever makes the mark the start of an emoticon (#288): "ok :)", "ok ;-)".
@@ -467,6 +472,7 @@ class AutocorrectSession(
         correctedAtMark = null
         keptAtMark = null
         spaceDue = false
+        periodPicked = false
         colonTook = 0
         undo = null
         head = null
@@ -506,6 +512,7 @@ class AutocorrectSession(
     fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
         // A letter after the stray letter's mark starts another word: the word put back stays (#774).
         if (restored?.entriesAfter != null) keepRestored()
+        periodPicked = false
         // A period that gets its space (#40) ends a sentence: the letter is not glued to it, so the word
         // before it is no address to put back as typed.
         if (word.isEmpty()) keptAtMark = null
@@ -655,6 +662,7 @@ class AutocorrectSession(
     fun onSpace(touch: Touch? = null) {
         keepRestored()
         spaceDue = false
+        periodPicked = false
         colonTook = 0
         val stray = strayLetter(" ")
         finishWord(" ", spaceTouch = touch)
@@ -677,6 +685,10 @@ class AutocorrectSession(
     /** Punctuation, digits, symbols: finish the word, then insert [text]. */
     fun onSeparator(text: String) {
         keepRestored()
+        // The period of a short form just picked ("кв.", #795) is written already: a period typed now is it.
+        val pickedPeriod = periodPicked && word.isEmpty() && text == "."
+        periodPicked = false
+        if (pickedPeriod) return
         // "YouTube." + "7": a digit or identifier character after the corrected word's period makes it
         // a file or an address ("youtube.7z", "paris.2024"), as a letter there does (#370); "htpp:" +
         // "/" a link (#411).
@@ -738,6 +750,7 @@ class AutocorrectSession(
     fun onEnter(sendEnter: () -> Unit) {
         keepRestored()
         spaceDue = false
+        periodPicked = false
         colonTook = 0
         // The correction comes back; Enter ends every undo, so none is kept for it.
         strayLetter(ENTER)
@@ -751,6 +764,7 @@ class AutocorrectSession(
     fun onBackspace(deleteOne: () -> Unit) {
         correctedAtMark = null
         spaceDue = false
+        periodPicked = false
         colonTook = 0
         recheckOffer = null
         if (word.isNotEmpty()) {
@@ -874,6 +888,7 @@ class AutocorrectSession(
         word.setLength(0)
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
+        periodPicked = suggestion.endsWith('.')
         previousWords = emptyList()
         ownCapitalWord = null
         undo = null
@@ -1126,7 +1141,7 @@ class AutocorrectSession(
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
-            startOfSentence = context == BigramModel.START)
+            startOfSentence = context == BigramModel.START, shortForm = shortForm && auto == null)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null

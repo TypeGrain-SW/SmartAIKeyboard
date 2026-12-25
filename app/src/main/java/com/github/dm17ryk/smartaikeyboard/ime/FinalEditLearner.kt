@@ -57,6 +57,12 @@ data class CommittedWord(
      * already learned still count. A word a reported move ended teaches as any other.
      */
     val dropped: Boolean = false,
+    /**
+     * The word stayed only because a period followed it, as a short form ("עמ.", "обл.", #795): no use of
+     * the word without its period, so it teaches no word ("של עמ " is still "של עם" after three "עמ.").
+     * Its uses of words already learned still count.
+     */
+    val shortForm: Boolean = false,
 )
 
 /**
@@ -618,6 +624,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val counted = c?.stretchedBase(written) ?: word
         // A word dropped unchecked (#763) is no use of its own: counted, a typo would be learned at its third.
         if (w.dropped) return noteUsed(entry, counted)
+        // Kept for its period alone (#795): a short form, no use of the word.
+        if (w.shortForm) return noteUsed(entry, counted)
         model.learnWord(previous, counted)
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.

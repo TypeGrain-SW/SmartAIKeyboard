@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ import org.junit.Test
  * Common short forms typed with their period stay as typed (#795): "др." is not "до.", "обл." not
  * "обо.", "עמ." not "עם.". Each listed form was measured against the slips of a frequent word at a
  * sentence end; one whose slips are too many is only offered on the strip ("кв. ?"), one a name only
- * with the user's own capital ("Мих. ^"), and some are left out ("окт.": "лет." with a slip is meant
+ * with the user's own capital ("Вл. ^"), and some are left out ("окт.": "лет." with a slip is meant
  * three times as often). Without the period nothing changes.
  */
 class ShortFormsTest {
@@ -184,8 +185,10 @@ class ShortFormsTest {
         for ((lang, lists) in LISTS) {
             val c = correctors.getValue(lang)
             val old = befores.getValue(lang)
-            for (form in lists.stays + lists.names) {
-                for (text in listOf("$form ", "${lists.word} $form ", "$form, ")) {
+            // An offered form is no reading of the word either, when the next word reads it again (#809:
+            // "наб мной " became "наб. мной ").
+            for (form in lists.stays + lists.names + lists.offered) {
+                for (text in listOf("$form ", "${lists.word} $form ", "$form, ", "$form ${lists.next} ", "${lists.word} $form ${lists.next} ")) {
                     val now = type(c, text)
                     val was = type(old, text)
                     if (now != was) failed += "$text -> $now, before $was"
@@ -193,6 +196,41 @@ class ShortFormsTest {
             }
         }
         assertEquals(failed.joinToString("\n"), 0, failed.size)
+    }
+
+    @Test
+    fun `the word after an offered form does not bring the form in`() {
+        // #809 review: the re-check of the word before took the offered form for its best reading.
+        assertEquals("над мной ", type(ru, "наб мной "))
+        for ((c, old, text) in listOf(Triple(en, enBefore, "and est house "), Triple(he, heBefore, "דיר גדולה "))) {
+            val now = type(c, text)
+            assertEquals(text, type(old, text), now)
+            assertFalse(now, '.' in now)
+        }
+    }
+
+    // ------------------------------------------------------------ learning
+
+    @Test
+    fun `a form kept for its period teaches no word`() {
+        // #809 review: three "של עמ." taught "עמ", so "של עמ " stayed and was no longer "של עם".
+        val c = corrector("he").also { it.personal = PersonalModel("he") }
+        val learner = FinalEditLearner { c }
+        fun message(text: String): String {
+            val editor = Editor()
+            val session = AutocorrectSession(editor) { c }
+            session.onCommitted = { learner.onCommitted(it) }
+            for (ch in text) when {
+                ch == ' ' -> session.onSpace()
+                ch.isLetter() -> session.onLetter(ch.toString())
+                else -> session.onSeparator(ch.toString())
+            }
+            learner.finish(editor.toString())
+            return editor.toString()
+        }
+        repeat(3) { assertEquals("של עמ. ", message("של עמ. ")) }
+        assertFalse(c.isKnown("עמ"))
+        assertEquals("של עם ", message("של עמ "))
     }
 
     // ------------------------------------------------------------ the strip
@@ -217,7 +255,43 @@ class ShortFormsTest {
         for (ch in "кв") session.onLetter(ch.toString())
         session.pick(ru.correct("кв").suggestions[1].text)
         assertEquals("кв. ", editor.toString())
+        // The period typed right after the pick is the one the pick wrote (#809 review: "кв. .").
+        session.onSeparator(".")
+        assertEquals("кв. ", editor.toString())
+        for (ch in "дом") session.onLetter(ch.toString())
+        session.onSpace()
+        assertEquals("кв. дом ", editor.toString())
     }
+
+    @Test
+    fun `a second period typed later is typed`() {
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { ru }
+        for (ch in "кв") session.onLetter(ch.toString())
+        session.pick("кв.")
+        session.onSpace()
+        session.onSeparator(".")
+        assertTrue(editor.toString(), editor.toString().endsWith("."))
+    }
+
+    @Test
+    fun `a word the cursor is in that has its period already is offered no short form`() {
+        // #809 review: a tap into "кв. 7" offered "кв.", and its pick wrote "кв.. 7".
+        for ((c, before, after, script) in listOf(
+            Quad(ru, "ул. Мира, кв", ". 7", Character.UnicodeScript.CYRILLIC),
+            Quad(en, "John Jr", ". came", Character.UnicodeScript.LATIN),
+        )) {
+            val found = CursorWord.find(before, beforeWhole = true, after, afterWhole = true, script = script)!!
+            assertTrue(found.periodAfter)
+            val texts = found.offer(c.correct(found.checked, found.context), autoCorrect = true)?.let { it.texts + it.extra }.orEmpty()
+            assertFalse(texts.toString(), texts.any { it?.endsWith('.') == true })
+        }
+        // Without the period after it, the form is offered as on the strip.
+        val found = CursorWord.find("ул. Мира, кв", beforeWhole = true, " 7", afterWhole = true, script = Character.UnicodeScript.CYRILLIC)!!
+        assertTrue(found.offer(ru.correct(found.checked, found.context), autoCorrect = true)!!.let { it.texts + it.extra }.contains("кв."))
+    }
+
+    private data class Quad(val c: Corrector, val before: String, val after: String, val script: Character.UnicodeScript)
 
     // ------------------------------------------------------------ a stray letter after the period (#774)
 
@@ -242,34 +316,37 @@ class ShortFormsTest {
     private val correctors by lazy { mapOf("ru" to ru, "en" to en, "he" to he) }
     private val befores by lazy { mapOf("ru" to ruBefore, "en" to enBefore, "he" to heBefore) }
 
-    /** The short forms of a language by how they are listed, and a word to type them after. */
-    private class Lists(val word: String, val stays: List<String>, val names: List<String>, val offered: List<String>, val leftOut: List<String>)
+    /** The short forms of a language by how they are listed, a word to type them after and one to type after them. */
+    private class Lists(
+        val word: String, val next: String, val stays: List<String>, val names: List<String>, val offered: List<String>, val leftOut: List<String>,
+    )
 
     private companion object {
         val LISTS = mapOf(
             "ru" to Lists(
-                "и",
-                """ул см пр пер просп обл дер руб коп тыс млн млрд кг гр табл напр др проф акад инж зав зам отд ред изд
-                авт перев экз шт тел факс вн вх исх эл яз лит худ сб вс чт янв фев мар авг ноя рус англ фр итал исп греч
-                букв перен разг устар экон полит ист геогр физ спец общ муницип фед рег респ окр прибл зд соор эт каб""".split(Regex("\\s+")),
-                "Ал Вл Дж Св Мк Ст Юл Кс Ев Ив Ан Серг Мих Конст Влад Екат Гр".split(' '),
-                "пл наб бул кв корп пос сек гл ср доц уп муз ст пн вт пт апр дек лат юр хим рн миним ауд пом Дм".split(' '),
-                "стр нач сост моб доб окт биол гос".split(' '),
+                "и", "дом",
+                """ул пр обл тыс млн млрд кг гр напр др проф акад инж зам отд изд экз шт факс вн вх исх эл худ сб чт янв
+                авг рус фр греч разг экон геогр физ спец общ муницип респ зд эт сл""".split(Regex("\\s+")),
+                "Вл Дж Св Кс Ев Ив Ан Конст Екат".split(' '),
+                """пл наб бул кв корп пос сек гл ср доц уп муз ст пн вт пт апр дек лат юр хим рн миним ауд пом Дм Ст Мих
+                устар прибл авт соор фев просп каб зав полит перен табл""".split(Regex("\\s+")),
+                // Left out at the review of #809: forms that stay anyway, where the list only stops fixes ("см.").
+                """стр нач сост моб доб окт биол гос см мар ред итал букв тел ноя руб лит пер дер коп яз ист перев вс окр
+                англ фед исп рег Ал Юл Влад Мк Серг""".split(Regex("\\s+")),
             ),
             "he" to Lists(
-                "של",
-                "עמ שד פקס דר פרופ וכו וגו סמנ דוא קומ אינג בס ות".split(' '),
+                "של", "גדולה",
+                "עמ פרופ וכו וגו דוא וכד דצמ".split(' '),
                 emptyList(),
-                "רח טל בע עי כנ דיר שכ הנ לפ אפ".split(' '),
-                "חב מנ בנ סה".split(' '),
+                "רח טל בע עי כנ דיר שכ הנ לפ אפ דר קומ סמנ".split(' '),
+                "חב מנ בנ סה שד ות פקס בס אינג".split(' '),
             ),
             "en" to Lists(
-                "and",
-                """approx dept etc govt incl misc ext vol vs univ assoc bros corp inc ltd feb mar jun jul aug sep sept oct
-                thu fri ft lb lbs eg""".split(Regex("\\s+")),
-                "Mr Mrs Ms Dr Prof Ave Blvd Capt Lt Sgt Rev Hon".split(' '),
-                "est ref pp jr apr nov dec thur thurs hr hrs cf ie".split(' '),
-                "nos sr tue tues yd mins".split(' '),
+                "and", "house",
+                "approx dept etc govt incl misc vol vs univ assoc inc ltd feb jul aug oct lb avg".split(' '),
+                "Mrs Blvd Capt Sgt Rev Hon Mt".split(' '),
+                "est ref pp jr apr nov dec thur thurs hr hrs cf ie thu Ave".split(' '),
+                "nos sr tue tues yd mins mar ext sep fri ft sept lbs bros jun corp eg Mr Ms Prof Dr Lt".split(' '),
             ),
         )
 

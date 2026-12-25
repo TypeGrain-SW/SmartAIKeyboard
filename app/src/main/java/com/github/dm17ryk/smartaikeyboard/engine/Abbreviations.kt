@@ -11,15 +11,15 @@ import java.io.BufferedReader
  * suggestion, never put in by itself.
  *
  * A form that ends in a period is a short form ("др.", "напр.", "approx."; #795): it is never put in
- * for a word typed without one. When the user types its period, the word stays as typed ([atPeriod]),
+ * for a word typed without one. When the user types its period, the word stays as typed ([shortForm]),
  * where the corrector would otherwise put in a word one slip away ("др." was "до."). Marked " ?", it is
  * only offered on the strip, and the correction at its period goes on as before: a slip of a frequent
- * word types it too often ("кв.", "ст."). Marked " ^", it stays only with the user's own capital ("Мих.",
- * "Mr."); typed in lower case it is judged as before. Both marks, " ? ^", offer a form only for a word
+ * word types it too often ("кв.", "ст."). Marked " ^", it stays only with the user's own capital ("Вл.",
+ * "Mrs."); typed in lower case it is judged as before. Both marks, " ? ^", offer a form only for a word
  * the user wrote with its capital ("Дм." for "Дм", never for the decimetre "дм").
  * A downloaded abbreviations pack (LanguageManifest abbrev.tsv) with short forms needs a minimum app
  * version: a build before #795 reads "др." as an abbreviation that is always put in, so every "др"
- * typed became "др.", and "Мих. ^" made every "мих" "Мих.".
+ * typed became "др.", and "Вл. ^" made every "вл" "Вл.".
  */
 class Abbreviations(entries: List<Entry>) {
 
