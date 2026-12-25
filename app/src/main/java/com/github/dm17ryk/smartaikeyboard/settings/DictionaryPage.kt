@@ -150,6 +150,10 @@ internal fun forgetEverythingLearned(ctx: Context, done: (Boolean) -> Unit = {})
 internal fun editLearnedWords(ctx: Context, lang: String, change: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit) =
     PersonalData.of(ctx).editWords(lang, change) { settled(ctx, it, done) }
 
+/** The same for a restore from the Removed list ([PersonalData.restoreWord], #831). */
+internal fun restoreLearnedWord(ctx: Context, lang: String, word: String, done: (PersonalData.Edited?) -> Unit) =
+    PersonalData.of(ctx).restoreWord(lang, word) { settled(ctx, it, done) }
+
 /** The same for the names the user writes with a capital of [lang] ([PersonalData.editCapitals], #811). */
 internal fun editLearnedCapitals(ctx: Context, lang: String, change: (LearnedCapitals) -> Boolean, done: (PersonalData.Edited?) -> Unit) =
     PersonalData.of(ctx).editCapitals(lang, change) { settled(ctx, it, done) }

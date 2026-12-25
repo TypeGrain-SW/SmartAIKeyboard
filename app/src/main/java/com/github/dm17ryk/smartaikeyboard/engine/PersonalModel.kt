@@ -483,6 +483,20 @@ class PersonalModel(val lang: String) {
     }
 
     /**
+     * Takes [uses] off the count of [word] (#831): the uses made while a deleted name was blocked, which
+     * must not weigh once it is restored. The pairs and phrases stay. The count never goes below 0, and the
+     * entry goes with it.
+     */
+    fun unlearnWord(word: String, uses: Int) {
+        if (uses <= 0) return
+        changing {
+            val left = (words[word] ?: return@changing) - uses
+            if (left > 0.0) words[word] = left else words.remove(word)
+            changed(WORD, word)
+        }
+    }
+
+    /**
      * Puts back what [forgetWord] gave ([taken]): a deletion that was neither made nor kept (#736). Each
      * count is added to what the model learned since, a fix with its letter confusions; every entry is
      * noted changed, so the next save writes it back. The caps apply at the next learning (#733).

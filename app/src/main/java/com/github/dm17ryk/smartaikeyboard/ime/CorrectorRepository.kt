@@ -497,6 +497,7 @@ class CorrectorRepository(
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }
         built.mayLearn = { word -> !learned.isRemoved(word) }
+        built.onBlockedUse = { word -> if (learned.noteBlockedUse(word)) saveLearned(lang, learned) }
         built.mayForget = { word -> learned.get(word)?.kept != true }
         built.personal = personal
         applySettings(built)

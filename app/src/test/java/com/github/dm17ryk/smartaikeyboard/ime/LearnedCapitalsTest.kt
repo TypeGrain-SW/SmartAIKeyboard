@@ -98,6 +98,7 @@ class LearnedCapitalsTest {
     fun `a name the user deleted is not counted again while it is on the Removed list, until it is restored (#811)`() {
         val learned = LearnedWords()
         corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        corrector.onBlockedUse = { word -> learned.noteBlockedUse(word) }
         sendName()
         sendName()
         assertEquals("Zorbex", offered("zorbex"))
@@ -110,7 +111,12 @@ class LearnedCapitalsTest {
         assertNull("three new uses with the capital count nothing", row("zorbex"))
         assertNull(offered("zorbex"))
         // Restore from Removed: the name may be learned again, and the uses made meanwhile weigh nothing against it.
+        // As PersonalData.restoreWord does: the uses the mark kept are taken off the model's count.
+        val blocked = learned.blockedUses("zorbex")
+        assertEquals("the mark kept the three uses", 3, blocked)
         assertTrue(learned.restore("zorbex"))
+        corrector.personal!!.unlearnWord("zorbex", blocked)
+        assertEquals(0.0, corrector.personal!!.wordCount("zorbex"), 0.0)
         repeat(2) { sendName() }
         assertEquals("its capital uses are counted again", 2, row("zorbex")!!.capitalUses)
         assertEquals("Zorbex", offered("zorbex"))
