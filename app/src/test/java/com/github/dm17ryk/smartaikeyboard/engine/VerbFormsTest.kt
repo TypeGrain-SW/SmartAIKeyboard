@@ -89,6 +89,23 @@ class VerbFormsTest {
     }
 
     @Test
+    fun `another form nearly as good is left to the usual rules`() {
+        // "он думат" is думал as often as думает, "он сделст" сделал or сделает (#812 review).
+        val typedWords = listOf("думат", "сделст")
+        for (typed in typedWords) assertEquals("он $typed", ruWithoutVerbs.correct(typed, "он"), ru.correct(typed, "он"))
+        ru.personal = learnedTouches()
+        ruWithoutVerbs.personal = learnedTouches()
+        try {
+            for (typed in typedWords) {
+                assertEquals("он $typed, learned touches", ruWithoutVerbs.correct(typed, "он"), ru.correct(typed, "он"))
+            }
+        } finally {
+            ru.personal = null
+            ruWithoutVerbs.personal = null
+        }
+    }
+
+    @Test
     fun `a word right as typed stays after a pronoun`() {
         for (before in listOf("он", "она", "они", "кто", "которые")) {
             for (word in listOf("автомат", "салют", "брат", "халат", "результат", "кандидат", "читает", "читают")) {

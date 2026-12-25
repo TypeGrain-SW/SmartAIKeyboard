@@ -3311,6 +3311,8 @@ class Corrector(
         if (!lexicon.contains(stem + endings.first())) return null
         val family = pool.filter { s -> s.text.startsWith(stem) && s.text.length > stem.length && s.text.substring(stem.length) in endings }
         val target = family.firstOrNull { it.text == stem + asked } ?: return null
+        // Another form of the verb nearly as good is a slip of that form, not of the asked one ("он думат": думал).
+        if (family.any { it !== target && it.score > target.score - VERB_FORM_LEAD }) return null
         val asOne = (pool.filter { s -> family.none { it === s } } + target.copy(score = top.score)).sortedByDescending { it.score }
         return judge(asOne).takeIf { it.text == target.text }
     }
@@ -3751,6 +3753,14 @@ class Corrector(
         private const val MAX_ENDING = 3
         /** A verb's stem ([verbForm], #805) is longer than this: "да" of "дать" is too short to tell. */
         private const val MIN_VERB_STEM = 2
+        /**
+         * Least lead of the asked verb form over the verb's other forms ([verbForm], #812 review). Without
+         * it "он" was only 3:1 right to wrong over the words after "он" at their real counts (118:43 and
+         * 102:38 on two seeds, 170:56 with the learned touch table), most wrong ones pasts in -ал: "он
+         * думат" (думал) gave думает. With 0.25 it is 132:15 (61:3 round the key centres, 71:12 with the
+         * table). 0.5 is no better and loses "Он подкибыват" with the table, whose lead is 0.47.
+         */
+        private const val VERB_FORM_LEAD = 0.25
         /**
          * Least [Inflections.reliability] of an ending swap that makes a missing form. Real endings
          * are far above it (Russian "мы" -> "ма" 0.83, English "rs" -> "r" 0.97, Hebrew "רים" -> "ר"
