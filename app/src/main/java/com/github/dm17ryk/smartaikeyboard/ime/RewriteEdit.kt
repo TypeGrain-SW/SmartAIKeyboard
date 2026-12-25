@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.os.Build
 import android.text.InputType
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
@@ -126,16 +127,29 @@ object RewriteEdit {
     /**
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
      * [window] characters on each side; null when the editor does not give the text before it, or when
-     * the read limit cut one of the three reads (a slow editor, #782).
+     * the read limit cut a read (a slow editor, #782). One read where the editor gives the text around
+     * the selection at once (Android 12 and up, #808), else three.
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
         if (start < 0) return null
+        around(ic, window, start)?.let { return it }
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
         return Field(before, selected, after, start, start + selected.length)
+    }
+
+    /** [read] in one read of the text around the selection; null before Android 12, or when the editor gives none or a selection outside its text. */
+    private fun around(ic: InputConnection, window: Int, start: Int): Field? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val read = ic.getSurroundingText(window, window, 0) ?: return null
+        val text = read.text?.toString() ?: return null
+        val from = minOf(read.selectionStart, read.selectionEnd)
+        val to = maxOf(read.selectionStart, read.selectionEnd)
+        if (from < 0 || to > text.length) return null
+        return Field(text.substring(0, from), text.substring(from, to), text.substring(to), start, start + to - from)
     }
 
     /**

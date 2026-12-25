@@ -8,8 +8,8 @@ import android.os.SystemClock
  * a key can make about a dozen. An app that is busy then holds the keyboard's main thread for 20 s or
  * more, past the 5 s after which Android reports the keyboard as not responding.
  *
- * - One key, a pick from the strip, a selection report, an Undo or Redo tap (#808) ([during], a "scope")
- *   may wait [limitMs] in all.
+ * - One key, a pick from the strip, a selection report, an Undo or Redo tap, a choice in the Undo menu,
+ *   a tap of a tool on the field's text (#808) ([during], a "scope") may wait [limitMs] in all.
  *   Once its reads took that long, every later read of it gives null without asking the editor ("a
  *   cut"): the worst scope waits [limitMs] and one read more. Null, as an editor that gives nothing:
  *   never empty text, which would read as the start of the field.

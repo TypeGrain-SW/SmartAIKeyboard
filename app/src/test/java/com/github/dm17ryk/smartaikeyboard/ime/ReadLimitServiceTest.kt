@@ -422,14 +422,20 @@ class ReadLimitServiceTest {
         field.setSelection(4, 7)
         note()
         settle()
-        for (slow in 0..2) {
-            editor.quickReads = slow
-            editor.slowReads = 1
-            editor.slowMs = SLOW_MS
-            val read = RewriteEdit.read(connection(), 4, 7)
-            editor.slowMs = 0
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
-            assertTrue("read ${slow + 1} slow: $read", read == null || read.selected == "two" && read.before == "one " && read.after.startsWith(" three"))
+        // In one read (Android 12 and up), and in three where the editor does not give the text around the cursor.
+        for (noSurrounding in listOf(false, true)) {
+            for (slow in 0..2) {
+                editor.noSurrounding = noSurrounding
+                editor.quickReads = slow
+                editor.slowReads = 1
+                editor.slowMs = SLOW_MS
+                val read = RewriteEdit.read(connection(), 4, 7)
+                editor.slowMs = 0
+                editor.noSurrounding = false
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+                val case = "read ${slow + 1} slow${if (noSurrounding) ", three reads" else ""}: $read"
+                assertTrue(case, read == null || read.selected == "two" && read.before == "one " && read.after.startsWith(" three"))
+            }
         }
     }
 
@@ -652,6 +658,191 @@ class ReadLimitServiceTest {
         assertEquals(slow, noticeText())
     }
 
+    // ------------------------------------------------------------------ the tools (#808)
+
+    @Test
+    fun `the tools with reads of 300 and 450 ms wait no longer than the limit and one read, and change nothing`() {
+        val tooSlow = ArrayList<String>()
+        val unread = ArrayList<String>()
+        // In one read (Android 12 and up), and in three where the editor does not give the text around the cursor.
+        for (threeReads in listOf(false, true)) {
+            for ((name, tap) in toolTaps()) {
+                for (slow in listOf(300L, 450L)) {
+                    toolScene()
+                    editor.noSurrounding = threeReads
+                    val text = field.text.toString()
+                    val sel = selection()
+                    editor.slowMs = slow
+                    val took = timed { tap() }
+                    editor.slowMs = 0
+                    note()
+                    val case = "$name, reads of $slow ms${if (threeReads) ", three reads" else ""}"
+                    println("$case: $took ms, the text ${if (toolReadText(name)) "read" else "not read"}")
+                    if (took > ReadLimit.LIMIT_MS + slow) tooSlow += "$case: $took ms"
+                    // Read in one, the text is had whatever the editor's pace.
+                    if (!threeReads && !toolReadText(name)) unread += case
+                    assertEquals(case, text, field.text.toString())
+                    assertEquals(case, sel, selection())
+                    call("leavePanels", false)
+                }
+            }
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+        assertEquals("taps that did not get the text", emptyList<String>(), unread)
+    }
+
+    @Test
+    fun `with a quick editor the tools read the field's text once`() {
+        for ((name, tap) in toolTaps()) {
+            toolScene()
+            val asked = editor.answered
+            tap()
+            val reads = editor.answered - asked
+            println("$name: $reads reads")
+            assertTrue("$name: the text not read", toolReadText(name))
+            // Five for Fix errors before #808 (the field read in three, the strip refreshed in two), three for the panels.
+            assertTrue("$name: $reads reads", reads <= if (name == FIX_ERRORS) 3 else 1)
+            call("leavePanels", false)
+        }
+    }
+
+    @Test
+    fun `Insert, its Undo and Use with reads of 300 and 450 ms wait no longer than the limit and one read`() {
+        val tooSlow = ArrayList<String>()
+        val answer = "One two three."
+        for (name in listOf(STYLE, TRANSLATE)) {
+            for (slow in listOf(300L, 450L)) {
+                toolScene()
+                toolTaps().getValue(name)()
+                val panel = field(if (name == STYLE) "stylePanel" else "translatePanel")!!
+                setPrivate(panel, "answer", answer)
+                setPrivate(panel, "running", false)
+                val tap = if (name == STYLE) "Insert" else "Use"
+                editor.slowMs = slow
+                val took = timed { tapPanel(panel, if (name == STYLE) "getOnInsert" else "getOnUse") }
+                editor.slowMs = 0
+                note()
+                reportAll()
+                val case = "$name, $tap, reads of $slow ms"
+                println("$case: $took ms")
+                if (took > ReadLimit.LIMIT_MS + slow) tooSlow += "$case: $took ms"
+                assertEquals(case, answer, field.text.toString())
+                if (name == STYLE) {
+                    // The pause after the cut over, the panel's Undo puts the text back.
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+                    editor.slowMs = slow
+                    val undoTook = timed { tapPanel(panel, "getOnUndo") }
+                    editor.slowMs = 0
+                    note()
+                    reportAll()
+                    println("$name, Undo, reads of $slow ms: $undoTook ms")
+                    if (undoTook > ReadLimit.LIMIT_MS + slow) tooSlow += "$name, Undo, reads of $slow ms: $undoTook ms"
+                    assertEquals("$name, Undo, reads of $slow ms", "one two three", field.text.toString())
+                }
+                call("leavePanels", false)
+            }
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+    }
+
+    @Test
+    fun `the Undo menu and its choice with reads of 300 and 450 ms wait no longer than the limit and one read`() {
+        val selectAll = service.getString(com.github.dm17ryk.smartaikeyboard.R.string.undo_menu_select_all)
+        val tooSlow = ArrayList<String>()
+        for (slow in listOf(300L, 450L)) {
+            fresh()
+            type("one two three ")
+            settle()
+            editor.slowMs = slow
+            val openTook = timed { undoMenu() }
+            editor.slowMs = 0
+            println("Undo menu, reads of $slow ms: $openTook ms")
+            if (openTook > ReadLimit.LIMIT_MS + slow) tooSlow += "the menu, reads of $slow ms: $openTook ms"
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+            // Opened with a quick editor, chosen with a slow one: not checked in time, the choice is dropped.
+            val rows = undoMenu()
+            val sel = selection()
+            editor.slowMs = slow
+            val pickTook = timed { rows.first { it.label == selectAll }.pick() }
+            editor.slowMs = 0
+            note()
+            reportAll()
+            println("Select all, reads of $slow ms: $pickTook ms")
+            if (pickTook > ReadLimit.LIMIT_MS + slow) tooSlow += "Select all, reads of $slow ms: $pickTook ms"
+            assertTrue("Select all, reads of $slow ms: ${selection()}", selection() == sel || selection() == 0 to field.text.length)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ReadLimit.MAX_PAUSE_MS))
+        }
+        assertEquals("taps that waited longer than the limit and one read", emptyList<String>(), tooSlow)
+        // A quick editor: the choice checks the field in one read and is made.
+        fresh()
+        type("one two three ")
+        settle()
+        val rows = undoMenu()
+        val asked = editor.answered
+        rows.first { it.label == selectAll }.pick()
+        note()
+        println("Select all: ${editor.answered - asked} reads")
+        assertEquals(0 to field.text.length, selection())
+        reportAll()
+        // The text changed since the menu opened: the choice is dropped.
+        field.setSelection(field.text.length)
+        note()
+        settle()
+        val stale = undoMenu()
+        field.text.append("!")
+        note()
+        reportAll()
+        val before = selection()
+        stale.first { it.label == selectAll }.pick()
+        note()
+        assertEquals("one two three !", field.text.toString())
+        assertEquals(before, selection())
+    }
+
+    /** The Undo menu's rows, as a hold on Undo opens it. */
+    @Suppress("UNCHECKED_CAST")
+    private fun undoMenu(): List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row> {
+        val method = LlmKeyboardService::class.java.declaredMethods.first { it.name == "editingActions" && it.parameterCount == 0 }
+        method.isAccessible = true
+        return method.invoke(service) as List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row>
+    }
+
+    /** Taps the button of [panel]'s view whose handler [getter] gives (onInsert, onUse, onUndo). */
+    @Suppress("UNCHECKED_CAST")
+    private fun tapPanel(panel: Any, getter: String) {
+        val view = privateOf(panel, "view")!!
+        (view.javaClass.getMethod(getter).invoke(view) as () -> Unit)()
+        idle()
+    }
+
+    private fun setPrivate(owner: Any, name: String, value: Any?) {
+        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(owner, value)
+    }
+
+    /** "one two three" typed, the word still open, every report in. */
+    private fun toolScene() {
+        fresh()
+        type("one two three")
+        settle()
+    }
+
+    /** What opens each tool on the text: the Fix errors tap, the Translate & style panel, the Translate panel. */
+    private fun toolTaps(): Map<String, () -> Unit> = mapOf(
+        FIX_ERRORS to { call("quickFix", Tool.FIX_ERRORS) },
+        STYLE to { call("openStyle") },
+        TRANSLATE to { call("openTranslate") },
+    )
+
+    /** Whether the tool [name] just opened got the field's text: no "cannot be read" notice, or a panel's text to work on. */
+    private fun toolReadText(name: String): Boolean = when (name) {
+        FIX_ERRORS -> noticeText() != service.getString(com.github.dm17ryk.smartaikeyboard.R.string.quick_fix_unreadable)
+        STYLE -> privateOf(field("stylePanel"), "scope") != null
+        else -> privateOf(field("translatePanel"), "source") != null
+    }
+
+    private fun privateOf(owner: Any?, name: String): Any? =
+        owner!!.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
+
     /** An empty field, "one two three " typed; for [tap] Redo, undone once. */
     private fun historyScene(tap: String) {
         fresh()
@@ -714,6 +905,7 @@ class ReadLimitServiceTest {
         editor.quickReads = 0
         editor.slowEvery = 0
         editor.nullExtracted = 0
+        editor.noSurrounding = false
         editor.nothing = false
         reporting = true
         reportAll()
@@ -810,6 +1002,8 @@ class ReadLimitServiceTest {
          * not caught up with the edits yet; it is no slow read.
          */
         var nullExtracted = 0
+        /** The editor does not give the text around the cursor in one read (before Android 12, some apps): null at once, no slow read. */
+        var noSurrounding = false
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
@@ -846,8 +1040,13 @@ class ReadLimitServiceTest {
             }
             return read(extracted = true) { super.getExtractedText(request, flags) }
         }
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
-            read { super.getSurroundingText(beforeLength, afterLength, flags) }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+            if (noSurrounding) {
+                answered++
+                return null
+            }
+            return read { super.getSurroundingText(beforeLength, afterLength, flags) }
+        }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             if (event.action != KeyEvent.ACTION_DOWN) return true
@@ -868,6 +1067,9 @@ class ReadLimitServiceTest {
         const val SLOW_MS = 2000L
         /** The pause between two keys of a quick typist. */
         const val KEY_GAP_MS = 80L
+        const val FIX_ERRORS = "Fix errors"
+        const val STYLE = "Translate & style"
+        const val TRANSLATE = "Translate"
         val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
         val DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
         val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
