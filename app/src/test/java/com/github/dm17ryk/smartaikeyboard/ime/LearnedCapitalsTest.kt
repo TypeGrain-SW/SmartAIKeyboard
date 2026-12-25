@@ -209,6 +209,21 @@ class LearnedCapitalsTest {
     }
 
     @Test
+    fun `a short form kept at its period is no name, the same word without the mark is`() {
+        fun message(i: Int, shortForm: Boolean) {
+            learner.onCommitted(CommittedWord("then", "then", false, null))
+            learner.onCommitted(CommittedWord(before[i], before[i], false, null))
+            learner.onCommitted(CommittedWord("Zorb", "Zorb", corrected = false, touches = null, shortForm = shortForm))
+            learner.onCommitted(CommittedWord("today", "today", false, null))
+            learner.finish("then ${before[i]} Zorb. today")
+        }
+        repeat(3) { message(it, shortForm = true) }
+        assertNull(row("zorb"))
+        message(3, shortForm = false)
+        assertEquals(1, row("zorb")!!.capitalUses)
+    }
+
+    @Test
     fun `a capital inside the word that the keyboard put in is no use either`() {
         repeat(3) {
             learner.onCommitted(CommittedWord("we", "we", false, null))

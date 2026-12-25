@@ -604,8 +604,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val touched = LinkedHashSet<Corrector>()
         var anyChanged = false
         for (use in CapitalUses.scan(finalText, words, { fi -> CapitalUses.sourceOf(entryAt(fi)?.word) }, countAfterComma)) {
-            // A word dropped unchecked (#763) may be a typo: no name is learned from it.
-            val entry = entryAt(use.index)?.takeIf { !it.word.dropped } ?: continue
+            // A word dropped unchecked (#763) may be a typo: no name is learned from it. Nor from a short
+            // form kept at its period ("Обл.", "Акад.", #795): its capital is the short form's, not a name's.
+            val entry = entryAt(use.index)?.takeIf { !it.word.dropped && !it.word.shortForm } ?: continue
             val capitals = capitals(entry.model.lang) ?: continue
             // A name the list keeps only where the user types its capital ("Юля", a slip of "для" in lower case, #785): no row.
             // After a language switch its dictionary is not loaded: nothing can be told of the word, so nothing is counted.
