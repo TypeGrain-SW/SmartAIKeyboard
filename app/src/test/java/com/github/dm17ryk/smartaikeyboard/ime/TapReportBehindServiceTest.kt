@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputFilter
 import android.text.InputType
 import android.text.Selection
@@ -32,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
 /**
@@ -78,6 +80,10 @@ class TapReportBehindServiceTest {
         val correctors = field("correctors") as CorrectorRepository
         idleUntil("the English dictionary") { correctors.get("en") != null }
         idle()
+        // The clock moves only when a test lets time pass. Unpaused, Robolectric moves it a frame (15 ms) each
+        // time a view asks for one, even within a key or a pause: a key meant 399 ms after the last came 414 ms
+        // after it, over the tap gap. Paused, a frame runs when a pause reaches its time. Reset after each test.
+        ShadowChoreographer.setPaused(true)
     }
 
     @After
@@ -152,7 +158,7 @@ class TapReportBehindServiceTest {
         typeLate("one twox", lag = 0)
         tap("one twox".length)
         reportAll()
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         key('q')
         settle()
         assertEquals("one twoxq", text())
@@ -270,7 +276,7 @@ class TapReportBehindServiceTest {
     @Test
     fun `a key just under the tap gap reads and marks nothing more`() {
         typeLate("one twox", lag = 0)
-        pause(TAP_GAP_MS - 1)
+        pauseToGap(TAP_GAP_MS - 1)
         val before = editor.calls()
         key('q')
         assertEquals("a calm typist's key, ${TAP_GAP_MS - 1} ms after the last", before, editor.calls())
@@ -281,7 +287,7 @@ class TapReportBehindServiceTest {
     @Test
     fun `a key after a pause reads the cursor once and marks the word, the quick keys after it nothing`() {
         typeLate("one twox", lag = 0)
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         val before = editor.calls()
         key('q')
         assertEquals(before.copy(extracted = before.extracted + 1, regions = before.regions + 1), editor.calls())
@@ -299,7 +305,7 @@ class TapReportBehindServiceTest {
         editor.reportsRegion = true
         typeLate("a fs", lag = 0)
         val moved = movedCount()
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         key('r') // the editor reports the region it marked, then the letter
         assertEquals("the region's own report", 2, due.size)
         reportAll()
@@ -313,7 +319,7 @@ class TapReportBehindServiceTest {
     fun `an editor that refuses to mark the word still gets each letter once`() {
         editor.region = Region.REFUSES
         typeLate("a fs", lag = 0)
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         typeLate("r ", lag = 0)
         settle()
         assertEquals("a far ", text())
@@ -323,7 +329,7 @@ class TapReportBehindServiceTest {
     fun `an editor that says yes and marks nothing still gets each letter once`() {
         editor.region = Region.IGNORES
         typeLate("a fs", lag = 0)
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         typeLate("r ", lag = 0)
         settle()
         assertEquals("a far ", text())
@@ -333,7 +339,7 @@ class TapReportBehindServiceTest {
     fun `text the app put before the word meanwhile is never typed over, its report still to come`() {
         typeLate("one twox", lag = 0)
         appInsert(0, "A ")
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         key('q')
         assertTrue("the app's text and the word whole: ${text()}", text().startsWith("A one twox"))
         settle()
@@ -353,7 +359,7 @@ class TapReportBehindServiceTest {
     fun `a field that changes what is typed never gets the word laid over other text`() {
         field.filters = arrayOf(InputFilter.AllCaps())
         typeLate("one twox", lag = 0)
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         key('q')
         settle()
         assertEquals("ONE TWOXQ", text())
@@ -369,7 +375,7 @@ class TapReportBehindServiceTest {
         key('x')
         tap(at)
         report(due.removeFirst())
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         assertEquals("the tap's report is still to come", 1, due.size)
     }
 
@@ -381,7 +387,7 @@ class TapReportBehindServiceTest {
         typeLate("one two", lag = 0)
         key('x')
         tap(at)
-        pause(TAP_PAUSE_MS)
+        pauseToGap(TAP_PAUSE_MS)
         assertEquals("the reports of \"x\" and the tap are still to come", 2, due.size)
     }
 
@@ -425,6 +431,24 @@ class TapReportBehindServiceTest {
 
     /** Time passes with no key; what the keyboard does after a while runs. */
     private fun pause(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    /**
+     * Time passes until exactly [ms] after the moment the keyboard measures its tap gap from (the last
+     * key's end, the last selection it sent, its last check): a key typed next starts [ms] after it,
+     * measured on the clock the keyboard reads, not from when the test's last step returned.
+     */
+    private fun pauseToGap(ms: Long) {
+        val since = SystemClock.uptimeMillis() - tapGapFrom()
+        assertTrue("$since ms already passed since the keyboard's last key or edit, more than the gap of $ms", since <= ms)
+        pause(ms - since)
+        assertEquals(ms, SystemClock.uptimeMillis() - tapGapFrom())
+    }
+
+    /** What the keyboard's tap gap is measured from (LlmKeyboardService.tapCouldHappen). */
+    private fun tapGapFrom(): Long {
+        val expected = field("expected") as ExpectedField
+        return maxOf(field("lastKeyEndedAt") as Long, expected.lastSentAt, field("tapCheckedAt") as Long)
+    }
 
     private fun text() = field.text.toString()
 
