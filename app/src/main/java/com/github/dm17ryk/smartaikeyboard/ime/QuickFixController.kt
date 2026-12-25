@@ -45,6 +45,8 @@ class QuickFixController(
         fun runningChanged(tool: Tool?)
         /** False in incognito and in a private field: a report of the fix (#676) then never offers its text. */
         val remembers: Boolean
+        /** Runs [block], one tap on the field's text, within a tap's read limit ([ReadLimit.TAP_LIMIT_MS], #808): its reads wait for the app no longer than that in all. */
+        fun <T> limited(block: () -> T): T = block()
     }
 
     private class Applied(val edit: Edit, val original: String)
@@ -78,8 +80,10 @@ class QuickFixController(
         if (running != null) stopQuietly(notify = false)
         applied = null
         lastFix = null
-        host.finishWord()
-        when (val plan = QuickFix.plan(tool, readField(), language, runner.modelReady)) {
+        // The text first: ending the word refreshes the strip, whose reads would leave the tap's own one
+        // no time in a slow app (#808). The word being typed is in the field already.
+        val field = host.limited { readField().also { host.finishWord() } }
+        when (val plan = QuickFix.plan(tool, field, language, runner.modelReady)) {
             is QuickFix.Plan.Stop -> end(tool, language, plan.outcome)
             is QuickFix.Plan.Run -> start(plan.request)
         }
@@ -89,7 +93,7 @@ class QuickFixController(
     fun tapNotice() {
         when (noticeAction) {
             Action.STOP -> stop()
-            Action.UNDO -> undo()
+            Action.UNDO -> host.limited { undo() }
             Action.OPEN_MODEL -> {
                 clearNotice()
                 host.openAiSettings()
@@ -175,7 +179,7 @@ class QuickFixController(
             QuickFix.Result.CutOff -> Outcome.CUT_OFF
             QuickFix.Result.NoAnswer -> Outcome.NO_ANSWER
             QuickFix.Result.NoChange -> Outcome.NO_CHANGE
-            is QuickFix.Result.Changed -> {
+            is QuickFix.Result.Changed -> host.limited {
                 // The field may have changed while the model ran (typing, a paste): write only over the
                 // text the answer was made from.
                 val field = readField(RewriteEdit.windowFor(req.scope.text.length))

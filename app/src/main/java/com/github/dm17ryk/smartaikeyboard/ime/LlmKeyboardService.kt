@@ -1756,8 +1756,14 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event("undo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
 
-    /** Read only on demand. Password fields never supply a word or selection to the popup. */
-    private fun editingActions(): List<HoldPopup.Row> {
+    /**
+     * Read only on demand. Password fields never supply a word or selection to the popup. The menu's
+     * reads wait for the app no longer than an Undo tap's (#808): a field not read in time offers no
+     * Undo of a fix.
+     */
+    private fun editingActions(): List<HoldPopup.Row> = readLimit.duringTap(HISTORY_KIND) { editingActionsNow() }
+
+    private fun editingActionsNow(): List<HoldPopup.Row> {
         val ic = connection ?: return emptyList()
         val field = if (historyAllowed) readField(ic) else null
         val correction = session.correctionToTakeBack?.takeIf {
@@ -1784,13 +1790,23 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
-    private fun chooseEdit(menu: UndoMenu, item: UndoItem) {
+    /** A choice in the Undo menu; all its reads wait for the app no longer than an Undo tap's (#808). */
+    private fun chooseEdit(menu: UndoMenu, item: UndoItem) = readLimit.duringTap(HISTORY_KIND) { chooseEditNow(menu, item) }
+
+    private fun chooseEditNow(menu: UndoMenu, item: UndoItem) {
         DebugLog.event("undo_menu", "item" to item.name.lowercase())
-        // Check for a changed field on the raw connection first: the `connection` getter marks the history
-        // for an edit, which must not happen when the choice is dropped.
-        val field = menu.field
-        if (field != null && field != readField(currentInputConnection ?: return)) return
         val ic = connection ?: return
+        // A field changed since the menu opened drops the choice. Reads mark nothing: only an edit sent
+        // through the connection is one for the history. The menu read the field whole, so the editor's
+        // text with its selection, in one read, tells it (#808); not read in time, the choice is dropped too.
+        val field = menu.field
+        if (field != null) {
+            val now = extractedState(ic)
+            if (now != field) {
+                if (now == null && readLimit.refusing) slowTap()
+                return
+            }
+        }
         when (item) {
             UndoItem.REDO -> redoEdit()
             // A stale correction must never fall through to undoing an unrelated edit.
@@ -3994,6 +4010,7 @@ class LlmKeyboardService : InputMethodService() {
         // Ends the word; the session's reset refreshes the bar (onWordChanged → showSuggestions), so the
         // old word's suggestions go.
         override fun finishWord() = shared.finishWord()
+        override fun <T> limited(block: () -> T): T = shared.limited(block)
         override fun openAiSettings() = shared.openAiSettings()
         override fun showNotice(text: String?, description: String?) {
             toolbar?.showNotice(text, description)
@@ -4453,6 +4470,8 @@ class LlmKeyboardService : InputMethodService() {
             session.reset()
             lastSpaceAt = 0L
         }
+        // A tap the user waits for: a tap's limit, and a cut starts no pause for the keys (#808).
+        override fun <T> limited(block: () -> T): T = readLimit.duringTap(TOOL_KIND, block)
         override fun openAiSettings() {
             requestHideSelf(0)
             startActivity(
@@ -4564,6 +4583,7 @@ class LlmKeyboardService : InputMethodService() {
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
         override fun finishWord() = shared.finishWord()
+        override fun <T> limited(block: () -> T): T = shared.limited(block)
         override fun openAiSettings() = shared.openAiSettings()
         override fun feedback(v: View) = tapFeedback(v)
         override fun close() = closeTranslate()
@@ -4751,6 +4771,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val SNAPSHOT_KIND = "snapshot"
         /** An Undo or Redo tap, all its reads together (#808). */
         private const val HISTORY_KIND = "history"
+        /** A tap of a tool on the field's text (Fix errors, Translate & style, Translate), all its reads together (#808). */
+        private const val TOOL_KIND = "tool"
         /** The special keys [typePlain] types while the editor is not read (#782). */
         private val PLAIN_KEYS = setOf(SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER)
         /** Two spaces closer than this type a period. */

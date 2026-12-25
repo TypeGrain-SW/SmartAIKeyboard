@@ -1,8 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.os.Build
 import android.text.InputType
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
+import kotlin.math.abs
 
 /**
  * What the Translate & style panel and the one-tap fixes (#289) rewrite, and how the answer goes back
@@ -126,16 +128,41 @@ object RewriteEdit {
     /**
      * The field around the selection [selStart]..[selEnd] (absolute, as the editor last reported it),
      * [window] characters on each side; null when the editor does not give the text before it, or when
-     * the read limit cut one of the three reads (a slow editor, #782).
+     * the read limit cut a read (a slow editor, #782). One read where the editor gives the text around
+     * the selection at once (Android 12 and up, #808), else three.
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
         if (start < 0) return null
+        around(ic, window, start, abs(selEnd - selStart))?.let { return it }
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
         return Field(before, selected, after, start, start + selected.length)
+    }
+
+    /**
+     * [read] in one read of the text around the selection (getSurroundingText). Null, for the three reads
+     * instead, before Android 12, when the editor gives none, and when its answer does not agree with the
+     * selection [start] and [length] the editor reported: a selection outside its text or of another length,
+     * an offset in the field other than the one the selection gives, or less text before the selection than
+     * asked for where that is not the start of the field (an editor that cuts its answer short). Styles are
+     * dropped; text beyond [window] on either side is left out, as the three reads leave it.
+     */
+    private fun around(ic: InputConnection, window: Int, start: Int, length: Int): Field? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val read = ic.getSurroundingText(window, window, 0) ?: return null
+        val text = read.text?.toString() ?: return null
+        val from = minOf(read.selectionStart, read.selectionEnd)
+        val to = maxOf(read.selectionStart, read.selectionEnd)
+        if (from < 0 || to > text.length || to - from != length) return null
+        // The offset is -1 where the editor does not know it.
+        if (read.offset >= 0 && read.offset + from != start) return null
+        if (from < window && from != start) return null
+        val before = text.substring(maxOf(0, from - window), from)
+        val after = text.substring(to, minOf(text.length, to + window))
+        return Field(before, text.substring(from, to), after, start, start + length)
     }
 
     /**

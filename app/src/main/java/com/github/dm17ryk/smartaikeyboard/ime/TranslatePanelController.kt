@@ -70,6 +70,8 @@ class TranslatePanelController(
         val remembers: Boolean
         /** Opens the report of a bad AI result (#676). */
         fun report(result: AiResult)
+        /** Runs [block], one tap on the field's text, within a tap's read limit ([ReadLimit.TAP_LIMIT_MS], #808): its reads wait for the app no longer than that in all. */
+        fun <T> limited(block: () -> T): T = block()
     }
 
     /** What the row under the answer does: download packs, or open the AI settings. */
@@ -139,7 +141,7 @@ class TranslatePanelController(
         v.onEngine = { toggleEngine() }
         v.onType = { startTyping() }
         v.onCopy = { copy() }
-        v.onUse = { use() }
+        v.onUse = { host.limited { use() } }
         v.onStop = { stop("Stopped") }
         v.onDownload = { if (rowAction == RowAction.PACKS) download() else host.openAiSettings() }
         v.onWifiOnly = { toggleWifiOnly() }
@@ -175,8 +177,10 @@ class TranslatePanelController(
         answer = ""
         insertedAnswer = null
         view.hideMenu()
-        host.finishWord()
-        readSource()
+        host.limited {
+            host.finishWord()
+            readSource()
+        }
         translate()
     }
 
@@ -230,17 +234,9 @@ class TranslatePanelController(
         }
     }
 
-    /** The field around the cursor, [window] characters on each side. */
-    private fun readField(window: Int = RewriteEdit.WINDOW): RewriteEdit.Field? {
-        val ic = host.inputConnection ?: return null
-        val start = minOf(host.selStart, host.selEnd)
-        if (start < 0) return null
-        // A read the limit cut (a slow editor, #782) leaves the field unknown; see [RewriteEdit.read].
-        val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
-        val selected = RewriteEdit.orUncut(ic, ic.getSelectedText(0)) ?: return null
-        val after = RewriteEdit.orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
-        return RewriteEdit.Field(before, selected, after, start, start + selected.length)
-    }
+    /** The field around the cursor, [window] characters on each side ([RewriteEdit.read]). */
+    private fun readField(window: Int = RewriteEdit.WINDOW): RewriteEdit.Field? =
+        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window)
 
     // ------------------------------------------------------------------ translating
 
