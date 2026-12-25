@@ -6,6 +6,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -24,7 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * A Large keys page's letters (#768) are as large, and sit where they sit, whatever page was built before it: the size
  * of the user's letters must not hang on the page shown before. The pages are built in one order and in the other,
- * and every letter and hint must come out the same, px for px.
+ * and every letter and hint must come out the same, px for px. And one keyboard view shows each page, the symbols and
+ * the letters with Large keys off too, as a new view shows it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -38,6 +40,60 @@ class LargeKeysOrderTest {
         val forward = CASES.associateWith { shown(it) }
         val backward = CASES.reversed().associateWith { shown(it) }
         for (case in CASES) assertEquals("$case", forward.getValue(case), backward.getValue(case))
+    }
+
+    /**
+     * One keyboard view shows each page as a new view shows it: a Large keys page whose faces held its letters to a
+     * normal key's size left that size on the view, and the symbols page built after it, or the letters with Large keys
+     * off, had every label capped to it (#768).
+     */
+    @Test
+    fun oneViewShowsEachPageAsANewViewDoes() {
+        applyScreen(Device.PHONE, Look.DARK)
+        RuntimeEnvironment.setQualifiers("+ru")
+        val steps = listOf(
+            Step(large = true, letters = true),
+            Step(large = true, letters = false),
+            Step(large = true, letters = true),
+            Step(large = false, letters = true),
+            Step(large = false, letters = false),
+        )
+        val fresh = steps.map { step -> onView { activity, keys, view -> build(activity, keys, view, step) } }
+        val reused = onView { activity, keys, view -> steps.map { build(activity, keys, view, it) } }
+        steps.forEachIndexed { i, step -> assertEquals("step $i: $step", fresh[i], reused[i]) }
+    }
+
+    /** A page of the reused view: Large keys on or off, the Russian letters or the symbols. */
+    private data class Step(val large: Boolean, val letters: Boolean)
+
+    /** [block] run on a new keyboard view in a new activity, with the container its pages are built in. */
+    private fun <T> onView(block: (Activity, LinearLayout, DynamicKeyboardView) -> T): T {
+        var result: T? = null
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+            result = block(activity, keys, DynamicKeyboardView(activity) { })
+        }
+        idle()
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+
+    /** Builds [step]'s page on [view] (Pearl rose in his look, hints on: its letters held to a normal key's size). */
+    private fun build(activity: Activity, keys: LinearLayout, view: DynamicKeyboardView, step: Step): List<String> {
+        val base = KeyboardStyle(entrance = false, showHints = true, lighting = LightingStyle(reflections = false))
+        val look = Skins.byId("pearl_rose")!!.let { base.withSkin(it) }
+            .copy(mechanical = true, glowLegends = true, letterStyle = LetterStyle.BLOCK, font = LegendFont.MONO)
+        view.apply {
+            style = (if (step.large) look.withLargeKeys() else look).shown(systemNight = true)
+            langLabel = "x"
+            val spec = KeyboardLoader.load(activity, if (step.letters) LegendPage.RU.xml else R.xml.symbols)
+            buildInto(keys, if (step.letters) letterPage(spec) else spec)
+            pauseLights()
+        }
+        idle()
+        return labels(keys, dropBottomRow = false)
     }
 
     /** Each letter key's letter and hint as shown: text, size, width, and where it sits, px. */
@@ -68,15 +124,20 @@ class LargeKeysOrderTest {
                 pauseLights()
             }
             idle()
-            val rows = (0 until keys.childCount).map { keys.getChildAt(it) }.dropLast(1)
-            result = rows.flatMap { descendants(it).filterIsInstance<FrameLayout>().toList() }.flatMap { cell ->
-                (0 until cell.childCount).map { cell.getChildAt(it) }.filterIsInstance<TextView>().map {
-                    "${it.text} ${it.textSize} ${it.textScaleX} ${it.translationY}"
-                }
-            }
+            result = labels(keys, dropBottomRow = true)
         }
         idle()
         return result
+    }
+
+    /** The labels and hints of [keys]' rows (the bottom row's too, unless [dropBottomRow]) as shown. */
+    private fun labels(keys: LinearLayout, dropBottomRow: Boolean): List<String> {
+        val rows = (0 until keys.childCount).map { keys.getChildAt(it) }.let { if (dropBottomRow) it.dropLast(1) else it }
+        return rows.flatMap { descendants(it).filterIsInstance<FrameLayout>().toList() }.flatMap { cell ->
+            (0 until cell.childCount).map { cell.getChildAt(it) }.filterIsInstance<TextView>().map {
+                "${it.text} ${it.textSize} ${it.textScaleX} ${it.translationY}"
+            }
+        }
     }
 
     private companion object {

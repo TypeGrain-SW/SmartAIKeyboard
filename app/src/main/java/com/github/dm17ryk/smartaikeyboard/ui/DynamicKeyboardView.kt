@@ -889,6 +889,8 @@ class DynamicKeyboardView(
         largeLettersAt = null
         largeInkAt = null
         largeFitted = false
+        // A Large keys page held to a normal key's size holds only itself (#768): never the page built after it.
+        largeFloorShare = null
         capitalUp = 0
         hintRaise.clear()
         placeHint.clear()
@@ -2082,7 +2084,7 @@ class DynamicKeyboardView(
         val floor = LegendFit.labelFloor(systemFontScale)
         var share = 1f
         for (legend in legends) legend.fit?.let { share = minOf(share, LegendFit.keyShare(it, floor, shifted)) }
-        return largeFloorShare?.let { minOf(share, it) } ?: share
+        return largeFloorShare?.takeIf { largeCaps.isNotEmpty() }?.let { minOf(share, it) } ?: share
     }
 
     /**
