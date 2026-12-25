@@ -1838,15 +1838,16 @@ class LlmKeyboardService : InputMethodService() {
      * of their own, then [tap] sends the edits and says what it did, for the log. Null when the field
      * keeps no history or there is no editor.
      *
-     * The whole tap waits for the editor [ReadLimit.LIMIT_MS] and one read at most (#808): its reads are
-     * one scope. Cut before the edits are sent, it sends nothing and leaves the history as it was; a tap
-     * that did nothing for that says so on the toolbar ([slowTap]).
+     * The whole tap waits for the editor [ReadLimit.TAP_LIMIT_MS] and one read at most (#808): its reads
+     * are one tap's scope ([ReadLimit.duringTap]), whose cut starts no pause for the keys. Cut before the
+     * edits are sent, it sends nothing and leaves the history as it was; a tap that did nothing for that
+     * says so on the toolbar ([slowTap]).
      */
     private fun historyTap(tap: (InputConnection) -> String): String? {
         if (!historyAllowed) return null
         val ic = connection ?: return null
         readBackOwed = false
-        val what = readLimit.during(HISTORY_KIND) {
+        val what = readLimit.duringTap(HISTORY_KIND) {
             applyingHistory = true
             val what = try {
                 when {
@@ -1892,7 +1893,6 @@ class LlmKeyboardService : InputMethodService() {
         slowTapSpell = spell
         quickFixController().editorSlow()
     }
-
 
     /**
      * After Undo or Redo the learner's view of the field ([fieldText]) follows what it now holds, so
