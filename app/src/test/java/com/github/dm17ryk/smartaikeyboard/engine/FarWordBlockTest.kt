@@ -9,8 +9,8 @@ import org.junit.Test
 /**
  * A best word that costs too much to replace the typed word must not hide the near word right
  * behind it (#724, #803): the near word leads the strip, one tap away, and the typed word stays.
- * Put in on its own, it was right about six times for each wrong one (measured on #803), short of
- * ten to one. The lists are the ones the typing log of 2026-12-22 showed (three words each, the
+ * Put in on its own, it was right only 3.6 to 9.7 times for each wrong one (measured on #803), short
+ * of ten to one. The lists are the ones the typing log of 2026-12-22 showed (three words each, the
  * scores and costs of `pickFrom`); a fourth word, a second near reading, is reconstructed.
  */
 class FarWordBlockTest {
@@ -144,6 +144,14 @@ class FarWordBlockTest {
         assertNull(ru.offerForTest("печкт", list, MAX_COST_5, -26.9))
     }
 
+    @Test
+    fun `a near word that is a higher word misspelt is not offered`() {
+        // A key slip and a spelling slip: "посмотрим" is too far by the keys. The near word "посмотрем" is
+        // "посмотрим" misspelt (a form the corrector makes up, #829), so it does not move it down (#803).
+        val r = ru.correct("посмотрнм", "ка")
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(r.toString(), "посмотрим", r.suggestions.first().text)
+    }
     private companion object {
         /** The search limit for a typed word of 6 and of 5 letters (min(2.0 + 0.35 * n, 4.6)). */
         const val MAX_COST_6 = 4.1

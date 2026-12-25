@@ -194,7 +194,8 @@ class Corrector(
          * in natural words typed with touches (#803), and no gate on its lead or on how much cheaper
          * it is than the top word reached ten to one with half of the right ones left. As the strip's
          * first word it was right where the old first word was not nine times for each time it moved
-         * the right word down.
+         * the right word down. A near word that is a higher word with one spelling slip ("посмотрем" behind
+         * "посмотрим") is not offered: that word was meant.
          */
         val nearBehindCost: Double = 1.2,
         /**
@@ -2360,6 +2361,13 @@ class Corrector(
         return p.text to p.kept?.tag
     }
 
+    /** Whether [word] is [meant] with one letter written for another as a spelling slip of the language ([spellingSlips]). */
+    private fun isSpellingSlipOf(word: String, meant: String): Boolean {
+        if (word.length != meant.length) return false
+        val at = word.indices.filter { word[it] != meant[it] }
+        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]]) != null
+    }
+
     /** For tests: the near word [pickAutoCorrection] offers first on the strip for a ranked list (#803). */
     internal fun offerForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): String? =
         pickAutoCorrection(typed, ranked, maxCost, typedScore).offer
@@ -2412,7 +2420,9 @@ class Corrector(
             val chosen = again.text?.let { text -> affordable.firstOrNull { it.text == text } }
             return when {
                 again.text == null -> again
-                chosen != null && nearBehind(chosen) -> Pick(null, Kept.COST, offer = chosen.text)
+                // Not a misspelling of a word that scores higher ("отвёртко" for "отвёртка"): that one was meant.
+                chosen != null && nearBehind(chosen) && pool.none { it.score > chosen.score && isSpellingSlipOf(chosen.text, it.text) } ->
+                    Pick(null, Kept.COST, offer = chosen.text)
                 else -> Pick(null, Kept.COST)
             }
         }
