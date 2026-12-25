@@ -619,13 +619,22 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         record(state)
     }
 
+    /**
+     * When the last selection of the keyboard's edits was sent ([clock]; the time [Sent.at] takes, no
+     * read more), whether reported since or not (#820).
+     */
+    var lastSentAt = Long.MIN_VALUE / 2
+        private set
+
     private fun record(state: Sent) {
         val last = sentSelections.lastOrNull()
         if (last != null && last == state) {
             last.at = clock()
+            lastSentAt = last.at
             return
         }
         state.at = clock()
+        lastSentAt = state.at
         sentSelections.addLast(state)
         if (sentSelections.size > MAX_SENT_SELECTIONS) sentSelections.removeFirst()
     }
