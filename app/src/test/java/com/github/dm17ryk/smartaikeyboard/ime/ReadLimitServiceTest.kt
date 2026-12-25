@@ -119,6 +119,7 @@ class ReadLimitServiceTest {
         // A pick from the strip, shown while the editor was quick.
         type("helo")
         settle()
+        suggestionsFor("helo")
         editor.slowMs = SLOW_MS
         val pick = timed { call("onSuggestionPicked", SuggestionStripView.Item("hello")) }
         reportAll()
@@ -363,6 +364,7 @@ class ReadLimitServiceTest {
         settle()
         reporting = false
         pressTimed(keysOf("o").single())
+        suggestionsFor("helo")
         BaseInputConnection.removeComposingSpans(field.text)
         editor.slowReads = 1
         editor.slowMs = SLOW_MS
@@ -528,6 +530,13 @@ class ReadLimitServiceTest {
     private fun session() = field("session") as AutocorrectSession
 
     private fun limit() = field("readLimit") as ReadLimit
+
+    /**
+     * Waits for the strip's suggestions for [word]. They are worked out on a thread of their own, in real
+     * time, whatever the test's clock says: a pick made before they came is dropped, as one for an older
+     * word (#814).
+     */
+    private fun suggestionsFor(word: String) = idleUntil("the suggestions for \"$word\"") { field("suggestionsWord") == word }
 
     private fun history() = field("history") as EditHistory
 
