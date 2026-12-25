@@ -9,10 +9,11 @@ import org.junit.Test
 
 /**
  * The learned capitals of simulated users (#679), English and Russian, none of whom typed anything before:
- * - 200 made-up names, each in two messages with a capital: all put in;
- * - 40 ordinary words written in lower case and with a capital by accident twice (and once after a comma): none put in,
+ * - 200 made-up names, each in three messages with a capital, after a different word each time: all offered;
+ * - 40 ordinary words written in lower case and with a capital by accident twice (and once after a comma): none offered,
  *   whatever the order of the two;
- * - ordinary words that are a friend's name ("Rose", "Вера"), written with a capital five times: put in.
+ * - ordinary words that are a friend's name ("Rose", "Вера"), written with a capital five times: no row, none offered
+ *   (an ordinary word never gets a capital of its own, #807).
  * The same with a capital after a comma ("Hi, Anna") counted, which is off: the printed line says what switching it on would cost.
  */
 class LearnedCapitalsEvalTest {
@@ -24,6 +25,8 @@ class LearnedCapitalsEvalTest {
         val sentence: (String) -> String,
         val greeting: (String) -> String,
         val lowerSentence: (String) -> String,
+        val met: String,
+        val verbs: List<String>,
     )
 
     private val english = Language(
@@ -36,6 +39,7 @@ class LearnedCapitalsEvalTest {
         ),
         listOf("rose", "will", "grace", "hope", "joy", "faith"),
         { "today we met $it at home" }, { "hi, $it came by" }, { "we saw the $it there" },
+        "met", listOf("met", "saw", "called"),
     )
 
     private val russian = Language(
@@ -48,6 +52,7 @@ class LearnedCapitalsEvalTest {
         ),
         listOf("вера", "надежда", "любовь", "роза", "лилия", "ромашка"),
         { "сегодня мы встретили $it дома" }, { "привет, $it пришёл" }, { "мы видели тут $it вчера" },
+        "встретили", listOf("встретили", "видели", "позвали"),
     )
 
     private class User(lang: String, afterComma: Boolean) {
@@ -63,7 +68,7 @@ class LearnedCapitalsEvalTest {
             learner.finish(text)
         }
 
-        fun putIn(word: String): Boolean = capitals.entryFor(word, corrector.isOrdinaryWord(word))?.putIn == true
+        fun offered(word: String): Boolean = capitals.offeredFor(word, corrector.isOrdinaryWord(word)) != null
     }
 
     private data class Outcome(val names: Int, val ordinary: Int, val ordinaryRows: Int, val friends: Int, val friendCount: Int)
@@ -77,8 +82,7 @@ class LearnedCapitalsEvalTest {
         assertTrue("and some of the friends' names: ${friends.size}", friends.size >= 3)
         for (n in names) {
             val name = n.replaceFirstChar(Char::uppercase)
-            u.send(l.sentence(name))
-            u.send(l.sentence(name).replace("today", "later").replace("сегодня", "потом"))
+            for (verb in l.verbs) u.send(l.sentence(name).replace(l.met, verb))
         }
         // Ordinary words: the first half typed in lower case first, the second half with the accidents first.
         for ((i, w) in common.withIndex()) {
@@ -90,13 +94,13 @@ class LearnedCapitalsEvalTest {
         }
         for (f in friends) repeat(5) { u.send(l.lowerSentence(f.replaceFirstChar(Char::uppercase))) }
         return Outcome(
-            names.count(u::putIn), common.count(u::putIn), common.count { u.capitals.row(it) != null },
-            friends.count(u::putIn), friends.size,
+            names.count(u::offered), common.count(u::offered), common.count { u.capitals.row(it) != null } + friends.count { u.capitals.row(it) != null },
+            friends.count(u::offered), friends.size,
         )
     }
 
     @Test
-    fun `names are put in after two messages, ordinary words only as a friend's name, in English and Russian`() {
+    fun `names are offered after three messages, ordinary words never, in English and Russian`() {
         for (l in listOf(english, russian)) {
             val off = simulate(l, afterComma = false)
             val on = simulate(l, afterComma = true)
@@ -107,9 +111,10 @@ class LearnedCapitalsEvalTest {
             assertEquals(l.lang, 200, on.names)
             assertEquals("${l.lang}: an ordinary word with two accidents is no name", 0, off.ordinary)
             assertEquals(l.lang, 0, on.ordinary)
-            assertEquals("${l.lang}: a friend's name written five times is put in", off.friendCount, off.friends)
-            assertEquals(l.lang, on.friendCount, on.friends)
-            assertTrue(off.ordinaryRows <= on.ordinaryRows)
+            assertEquals("${l.lang}: a friend's name written five times is no name", 0, off.friends)
+            assertEquals(l.lang, 0, on.friends)
+            assertEquals("${l.lang}: an ordinary word keeps no row", 0, off.ordinaryRows)
+            assertEquals(l.lang, 0, on.ordinaryRows)
         }
     }
 }

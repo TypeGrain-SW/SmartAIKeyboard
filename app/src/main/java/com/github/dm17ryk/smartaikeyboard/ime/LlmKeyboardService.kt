@@ -545,6 +545,8 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.addressProbe = { Looper.myLooper() === Looper.getMainLooper() && addressNow() }
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
+        learner.capitals = { lang -> correctors.capitalsOf(lang) }
+        learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         session.onCommitted = { learner.onCommitted(it) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
@@ -3532,11 +3534,13 @@ class LlmKeyboardService : InputMethodService() {
         ))
         lastSpaceAt = 0L
         session.onCursorMoved() // nothing typed before the cursor is undone or merged after this
-        val cursorAfter = if (knowSelection(ic)) selStart - found.before + item.text.length else -1
+        // A short form picked where the word has its period already: no second one ("кв. 7", #795).
+        val written = if (now.periodAfter && item.text.endsWith('.')) item.text.dropLast(1) else item.text
+        val cursorAfter = if (knowSelection(ic)) selStart - found.before + written.length else -1
         ic.beginBatchEdit()
         try {
             ic.deleteSurroundingText(found.before, found.after)
-            ic.commitText(item.text, 1)
+            ic.commitText(written, 1)
         } finally {
             ic.endBatchEdit()
         }
@@ -3547,7 +3551,9 @@ class LlmKeyboardService : InputMethodService() {
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
         learner.onReplaced(
-            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart,
+            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START),
+            now.textBefore, now.fieldStart,
             fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
         )
         showSuggestions(session.currentWord)
