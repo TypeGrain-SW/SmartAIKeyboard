@@ -914,6 +914,7 @@ class DynamicKeyboardView(
         rowShares.clear()
         rowLift.clear()
         rowCapitalUp.clear()
+        largeSizeOfNormal = 0f
         largePlace = 0
         floorHints = null
         hintRaise.clear()
@@ -2142,7 +2143,8 @@ class DynamicKeyboardView(
         val rows = labels.groupBy { largeRow[it.main] }.values
         if (rows.size < 2 || labels.any { it.main !in onSkinFace }) return
         largeSizeOfNormal = minOf(largeRestShare, largeShiftShare) * labels.maxOf { it.fullPx } / normalLetterPx()
-        if (largeSizeOfNormal >= LargeRows.NEEDED_BELOW) return
+        // Written so that a size not known (no normal letter to weigh it by) keeps one size too.
+        if (!(largeSizeOfNormal < LargeRows.NEEDED_BELOW)) return
         val floor = LegendFit.labelFloor(systemFontScale)
         val hints = floorHints
         val shares = LargeRows(

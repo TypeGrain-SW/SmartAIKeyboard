@@ -47,6 +47,7 @@ class LargeKeysRowsTest {
             val rows = build(style(true), page, shift, ownRows = true)
             val one = build(style(true), page, shift, ownRows = false)
             assertFalse("$name${if (shift) " with Shift" else ""}: rows of their own", rows.ownRows)
+            assertTrue("$name: one size ${fmt(rows.ofNormal)} of a normal letter", rows.ofNormal >= NEEDED_BELOW)
             assertEquals("$name${if (shift) " with Shift" else ""}: sizes", one.sizes, rows.sizes)
             assertEquals("$name${if (shift) " with Shift" else ""}: places", one.places, rows.places)
         }
@@ -78,6 +79,8 @@ class LargeKeysRowsTest {
             val style = look(skin, mechanical)
             val one = build(style(true), pageId, shift, ownRows = false)
             val page = build(style(true), pageId, shift, ownRows = true)
+            // Rows with Shift off and on alike: Shift never changes how the page is laid out.
+            assertTrue("$name: rows of their own", page.ownRows)
             val least = one.sizes.flatten().min()
             assertTrue("$name: a letter smaller than the page's one size", page.sizes.flatten().all { it >= least * (1f - SLACK) })
             val rows = page.sizes.map { row -> row.max() }
@@ -92,12 +95,15 @@ class LargeKeysRowsTest {
         }
     }
 
-    /** Each letter row's letters' drawn sizes, px; where each was put on its key, px; and whether the rows take their own. */
-    private class Page(val sizes: List<List<Float>>, val places: List<Float>, val ownRows: Boolean)
+    /**
+     * Each letter row's letters' drawn sizes, px; where each was put on its key, px; whether the rows take their own; and
+     * the page's one size as a share of a normal key's letter, as the rows weighed it.
+     */
+    private class Page(val sizes: List<List<Float>>, val places: List<Float>, val ownRows: Boolean, val ofNormal: Float)
 
     private fun build(style: KeyboardStyle, page: LegendPage, shift: Boolean, ownRows: Boolean): Page {
         applyScreen(Device.PHONE, Look.DARK)
-        page.language?.let { RuntimeEnvironment.setQualifiers("+${if (it == "he") "iw" else it}") }
+        RuntimeEnvironment.setQualifiers("+${when (val language = page.language) { null -> "en"; "he" -> "iw"; else -> language }}")
         var result: Page? = null
         Robolectric.buildActivity(Activity::class.java).use { controller ->
             val activity = controller.setup().get()
@@ -112,13 +118,13 @@ class LargeKeysRowsTest {
                 pauseLights()
             }
             idle()
-            result = measure(keys, board.rowsOfOwnSize)
+            result = measure(keys, board.rowsOfOwnSize, board.largeSizeOfNormal)
         }
         idle()
         return result!!
     }
 
-    private fun measure(keys: ViewGroup, ownRows: Boolean): Page {
+    private fun measure(keys: ViewGroup, ownRows: Boolean, ofNormal: Float): Page {
         val sizes = mutableListOf<List<Float>>()
         val places = mutableListOf<Float>()
         for (row in (0 until keys.childCount).map { keys.getChildAt(it) }.dropLast(1)) {
@@ -133,7 +139,7 @@ class LargeKeysRowsTest {
             }
             if (inRow.isNotEmpty()) sizes += inRow
         }
-        return Page(sizes, places, ownRows)
+        return Page(sizes, places, ownRows, ofNormal)
     }
 
     /** A look by its skin, flat or [mechanical], with glowing letters and hints, large or not; or the real user's own. */
@@ -167,7 +173,8 @@ class LargeKeysRowsTest {
             "laser mechanical ru with Shift" to (0.75f to 0.87f),
         )
 
-        /** LargeRows' ROW_CAP, HOLDER_SHARE and MAX_HOLDERS. */
+        /** LargeRows' NEEDED_BELOW, ROW_CAP, HOLDER_SHARE and MAX_HOLDERS. */
+        private const val NEEDED_BELOW = 0.95f
         private const val ROW_CAP = 1.15f
         private const val HOLDER_SHARE = 0.88f
         private const val MAX_HOLDERS = 3

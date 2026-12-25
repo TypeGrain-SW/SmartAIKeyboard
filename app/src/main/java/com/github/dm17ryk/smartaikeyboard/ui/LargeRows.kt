@@ -71,7 +71,8 @@ internal class LargeRows(
      */
     private fun measure(row: List<KeyLegend>, holding: Boolean): Pair<Share, Set<KeyLegend>> {
         val plain = share(row, emptySet())
-        if (!holding) return plain to emptySet()
+        // A row fitted to nothing has no letters to rank against it.
+        if (!holding || plain.least <= 0f) return plain to emptySet()
         // The letters, the one that holds the row most first: with Shift off or on, against the row's share then.
         val ranked = row.filter { isLetter(it) }
             .sortedBy { minOf(own(it, false) / plain.rest, if (cased) own(it, true) / plain.shift else Float.MAX_VALUE) }
