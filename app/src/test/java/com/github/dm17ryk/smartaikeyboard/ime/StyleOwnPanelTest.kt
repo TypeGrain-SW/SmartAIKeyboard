@@ -388,14 +388,23 @@ class StyleOwnPanelTest {
         override fun destroy() = Unit
     }
 
-    /** A field holding [TEXT], with the cursor at its end; [written] is what was committed into it. */
+    /**
+     * A field holding [TEXT], with the cursor at its end but while a selection set is there (a write selects
+     * its place first, #842); [written] is what was committed into it, the text itself stays.
+     */
     private class Field(context: Context) : BaseInputConnection(View(context), false) {
         val written = mutableListOf<String>()
-        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = TEXT.takeLast(n)
-        override fun getSelectedText(flags: Int): CharSequence? = null
-        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence = ""
+        private var selection = TEXT.length..TEXT.length
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = TEXT.substring(0, selection.first).takeLast(n)
+        override fun getSelectedText(flags: Int): CharSequence? = TEXT.substring(selection.first, selection.last).ifEmpty { null }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence = TEXT.substring(selection.last).take(n)
+        override fun setSelection(start: Int, end: Int): Boolean {
+            selection = minOf(start, end)..maxOf(start, end)
+            return true
+        }
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
             written += text.toString()
+            selection = TEXT.length..TEXT.length
             return true
         }
     }

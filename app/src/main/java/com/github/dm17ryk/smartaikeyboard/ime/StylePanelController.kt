@@ -42,6 +42,8 @@ class StylePanelController(
         /** The selection as the editor last reported it (absolute; -1 when unknown). */
         val selStart: Int
         val selEnd: Int
+        /** The selection as the editor last reported it, with no edit sent since; null when not so ([RewriteEdit.write]). */
+        val reportedSelection: IntRange? get() = null
         /** Whether the field takes line breaks ([RewriteEdit.isMultiLine]); a poem goes on one line otherwise. */
         val multiLine: Boolean
         /** Ends the word being typed, so the field holds plain text. */
@@ -271,7 +273,7 @@ class StylePanelController(
 
     /** The field around the cursor, [window] characters on each side (more when checking a long answer). */
     private fun readField(window: Int = RewriteEdit.WINDOW): RewriteEdit.Field? =
-        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window)
+        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window, host.reportedSelection != null)
 
     /** Another answer language: a slang that does not write it gives way to the default style (#207). */
     private fun chooseTarget(chosen: StylePanelLogic.Target) {
@@ -550,7 +552,14 @@ class StylePanelController(
             view.showStatus("Already inserted")
             return
         }
-        if (!write(edit)) return
+        val ic = host.inputConnection ?: return
+        if (!write(ic, field, edit)) {
+            // The editor does not show the text there (#842): nothing is written, and the answer stays
+            // on the panel for another Insert or Add.
+            view.showStatus("The text has changed, so nothing was put in.")
+            refresh()
+            return
+        }
         logAction(action)
         answerUsed = true
         applied = Applied(edit, RewriteEdit.replaced(s, edit), s)
@@ -568,9 +577,10 @@ class StylePanelController(
         val last = applied ?: return
         applied = null
         val field = readField(RewriteEdit.windowFor(last.edit.replacement.length))
-        if (field == null || !RewriteEdit.canUndo(field, last.edit)) {
+        val ic = host.inputConnection
+        if (field == null || ic == null || !RewriteEdit.canUndo(field, last.edit) || !write(ic, field, RewriteEdit.undo(last.edit, last.original))) {
             view.showStatus("The text has changed since, so there is nothing to undo.")
-        } else if (write(RewriteEdit.undo(last.edit, last.original))) {
+        } else {
             logAction("undo")
             scope = last.scopeBefore
             view.showStatus("Undone")
@@ -578,11 +588,15 @@ class StylePanelController(
         refresh()
     }
 
-    private fun write(edit: Edit): Boolean {
-        val ic = host.inputConnection ?: return false
+    /**
+     * Ends the word being typed and writes [edit] where [field] has its text, if the editor shows that
+     * text there ([RewriteEdit.write], #842); false when not written. The reported selection is taken
+     * before the word ends: that edit leaves it unreported, though the cursor stays.
+     */
+    private fun write(ic: InputConnection, field: RewriteEdit.Field, edit: Edit): Boolean {
+        val reported = host.reportedSelection
         host.finishWord()
-        RewriteEdit.write(ic, edit)
-        return true
+        return RewriteEdit.write(ic, field, edit, reported)
     }
 
     private fun refresh() {
