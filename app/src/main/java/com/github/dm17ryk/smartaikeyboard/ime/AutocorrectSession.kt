@@ -385,9 +385,13 @@ class AutocorrectSession(
     private var dueMark = ""
     /**
      * A short form with its period ("кв.", #795) was just picked: a period typed right after it is that
-     * period, already written, and goes nowhere ("кв. ." never).
+     * period, already written, and goes nowhere ("кв. ." never). Only while the text before the cursor
+     * still ends in the pick ([pickedText]): a period typed elsewhere after a tap, a cursor key, an emoji
+     * or in an emptied field is a period.
      */
     private var periodPicked = false
+    /** What the last pick wrote: the suggestion and the space after it. */
+    private var pickedText = ""
     /**
      * Spaces the colon or semicolon just typed ([gluedMark]) took from before it ("итак :" -> "итак:").
      * A letter right after a colon gives them back: "итак :rose" is an emoji code (#42), not
@@ -698,7 +702,7 @@ class AutocorrectSession(
     fun onSeparator(text: String) {
         keepRestored()
         // The period of a short form just picked ("кв.", #795) is written already: a period typed now is it.
-        val pickedPeriod = periodPicked && word.isEmpty() && text == "."
+        val pickedPeriod = periodPicked && word.isEmpty() && text == "." && target.textBefore(pickedText.length)?.toString() == pickedText
         periodPicked = false
         if (pickedPeriod) return
         // "YouTube." + "7": a digit or identifier character after the corrected word's period makes it
@@ -904,6 +908,7 @@ class AutocorrectSession(
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
         periodPicked = suggestion.endsWith('.')
+        pickedText = suggestion + autoSpace.pickTrailing
         previousWords = emptyList()
         ownCapitalWord = null
         undo = null

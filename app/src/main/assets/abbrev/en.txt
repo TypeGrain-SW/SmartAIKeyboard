@@ -90,7 +90,7 @@ AIDS ?
 # Short forms with a period (#795): typed with its period, the word stays ("approx.", "vs.").
 # Each was measured against the slips of a frequent word at a sentence end (10:1 at touches 0.24-0.36).
 # " ?": only offered, its slips are too many; the correction at the period goes on.
-# " ^": only with the user's own capital ("Mr.").
+# " ^": only with the user's own capital ("Mrs.").
 # Left out: "nos.", "sr.", "tue.", "tues.", "yd.", "mins.", "mar.", "ext.", "sep.", "fri.", "ft."; words
 # of their own ("fig.", "min.", "St."); and forms that stay anyway, where the list only stops fixes ("Mr.").
 approx.

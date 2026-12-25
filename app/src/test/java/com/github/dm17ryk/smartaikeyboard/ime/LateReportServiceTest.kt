@@ -514,6 +514,70 @@ class LateReportServiceTest {
         assertEquals("John Jr. came", text())
     }
 
+    /** "we met john jr" typed and "jr." picked on the strip: "we met John jr. " (the name is capitalised). */
+    private fun pickShortForm() {
+        typeLate("we met john jr", lag = 0)
+        pause()
+        setField("suggestionsWord", "jr")
+        call("onSuggestionPicked", SuggestionStripView.Item("jr."))
+        idle()
+        note()
+        settle()
+        assertEquals("we met John jr. ", text())
+    }
+
+    @Test
+    fun `a period typed elsewhere after a short form was picked is typed (#795)`() {
+        // #809 review: the period right after the pick is the pick's own, but one typed after a tap,
+        // a cursor key, an emoji or in an emptied field was lost too.
+        pickShortForm()
+        tap("we met".length, dropComposing = false)
+        settle()
+        key('.')
+        settle()
+        assertTrue(text(), text().startsWith("we met."))
+
+        send()
+        pickShortForm()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_LEFT))
+        idle()
+        // The editor moves the cursor for the key event; the harness has no window to send it through.
+        if (Selection.getSelectionStart(field.text) == text().length) tap(text().length - 1, dropComposing = false)
+        settle()
+        key('.')
+        settle()
+        assertEquals(text(), 2, text().count { it == '.' })
+
+        send()
+        pickShortForm()
+        send()
+        key('.')
+        settle()
+        assertEquals(".", text().trim())
+
+        send()
+        pickShortForm()
+        call("openEmoji")
+        idle()
+        call("commitEmoji", "😀")
+        idle()
+        note()
+        settle()
+        call("closeEmoji")
+        idle()
+        key('.')
+        settle()
+        assertTrue(text(), text().trimEnd().endsWith("😀."))
+    }
+
+    @Test
+    fun `the period right after a picked short form is still its own (#795)`() {
+        pickShortForm()
+        key('.')
+        settle()
+        assertEquals("we met John jr. ", text())
+    }
+
     @Test
     fun `a letter after taps around a comma goes where the cursor went, without the comma's space`() {
         prefill("\nthe rest of it ")

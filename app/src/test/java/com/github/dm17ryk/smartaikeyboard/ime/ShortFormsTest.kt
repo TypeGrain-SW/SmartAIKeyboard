@@ -264,6 +264,13 @@ class ShortFormsTest {
     }
 
     @Test
+    fun `the offered short form keeps every candidate the next word re-checks`() {
+        // #809 review: the offer pushed the last candidate off, and "לפ שנים" no longer became "לפני שנים".
+        assertEquals("לפני שנים ", type(heBefore, "לפ שנים "))
+        assertEquals("לפני שנים ", type(he, "לפ שנים "))
+    }
+
+    @Test
     fun `a second period typed later is typed`() {
         val editor = Editor()
         val session = AutocorrectSession(editor) { ru }

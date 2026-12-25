@@ -733,7 +733,8 @@ class Corrector(
         val form = matchCase(typed, entry.form)
         if (blocked.hits(form) || result.suggestions.any { it.text == form }) return result
         val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
-        val suggestions = (result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)).take(config.maxResults)
+        // Nothing is cut off the end: the re-check reads the last candidate too ("לפ שנים", #809 review).
+        val suggestions = result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)
         return result.copy(suggestions = suggestions)
     }
 
