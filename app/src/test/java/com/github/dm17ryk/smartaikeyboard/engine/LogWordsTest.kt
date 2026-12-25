@@ -50,6 +50,13 @@ class LogWordsTest {
     }
 
     @Test
+    fun `the forms of проэкт become the forms of проект`() {
+        for (ending in listOf("а", "у", "ом", "е", "ы", "ов", "ам", "ами", "ах")) for (previous in contexts) {
+            assertEquals("$previous проэкт$ending", "проект$ending", ru.correct("проэкт$ending", previous).autoCorrection)
+        }
+    }
+
+    @Test
     fun `a real missed space before a one-letter word is still read`() {
         for (previous in contexts + "и") assertEquals("$previous домаи", "дома и", ru.correct("домаи", previous).autoCorrection)
     }
