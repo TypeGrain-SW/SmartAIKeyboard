@@ -152,6 +152,17 @@ class FarWordBlockTest {
         assertNull(r.toString(), r.autoCorrection)
         assertEquals(r.toString(), "посмотрим", r.suggestions.first().text)
     }
+
+    @Test
+    fun `a near word far less likely than the first word is not offered`() {
+        // "слёзы" (л for з, far keys) leads "следы" (one near slip) by 6 points after "текут": the strip keeps
+        // it first ([Corrector.Config.nearOfferMaxLead]). With no limit "следы" was offered before it.
+        val r = ru.correct("слёлы", "текут")
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(r.toString(), "слёзы", r.suggestions.first().text)
+        val open = TestData.corrector("ru", Corrector.Config(maxResults = 8, nearOfferMaxLead = Double.POSITIVE_INFINITY))
+        assertEquals("следы", open.correct("слёлы", "текут").suggestions.first().text)
+    }
     private companion object {
         /** The search limit for a typed word of 6 and of 5 letters (min(2.0 + 0.35 * n, 4.6)). */
         const val MAX_COST_6 = 4.1
