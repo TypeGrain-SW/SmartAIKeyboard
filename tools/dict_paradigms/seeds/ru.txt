@@ -1335,3 +1335,15 @@
 уравновешивать	54
 усохнуть	71
 ухлёстывать	93
+
+# #802: words of the 2026-12-24 log the list lacked forms of. "будильники" was split into "будильник и",
+# "халопы" (холопы) and "Тролинг" (троллинг) stayed, "отрывкам" was typed and has no count of its own.
+будильник	1000	all
+холоп	200	all
+отрывок	800	all
+троллинг	200	all
+# #802 comments: real words of 2026-12-24 that stayed as typed: "нажарил", "чипсиков", "пранк", "отрисовывает".
+нажарить	200	all
+чипсик	100	all
+пранк	200	all
+отрисовывать	200	all
