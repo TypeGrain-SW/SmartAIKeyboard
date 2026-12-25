@@ -139,6 +139,20 @@ class LearnedCapitals(private val clock: () -> Long = System::currentTimeMillis)
         }
     }
 
+    /**
+     * Uses of a word the keyboard did not count because the user deleted it (#811), in this run: the personal
+     * model counted them all the same, and they must not weigh as lower-case uses once the word is restored.
+     */
+    private val blocked = ConcurrentHashMap<String, Int>()
+
+    /** The user wrote [word] (lower case) while it was blocked: not counted, but not to be held against it later. */
+    fun noteBlocked(word: String) {
+        blocked.merge(word, 1, Int::plus)
+    }
+
+    /** How many uses of [word] were [noteBlocked] since the last call; starts again. */
+    fun takeBlocked(word: String): Int = blocked.remove(word) ?: 0
+
     /** The form [word] (any case) is offered in; null when it is not offered. */
     fun offeredFor(word: String, ordinary: Boolean): String? = rows[word.lowercase()]?.takeIf { it.offered(ordinary) }?.form
 

@@ -88,11 +88,9 @@ import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
+import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
-import com.github.dm17ryk.smartaikeyboard.ime.LexiconCopies
-import com.github.dm17ryk.smartaikeyboard.ime.installStamp
-import java.io.File
 import java.util.Locale
 
 /**
@@ -524,6 +522,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         case.screen.mySounds?.prepare(app)
         val nameExecutor = NameWork.executor
+        val nameOpen = NameWork.open
         if (case.screen.learnedNames) {
             LearnedNamesShot.prepare(app, case.screen.russian)
             NameWork.executor = Executor { it.run() } // the page's own thread, here the caller's: the image waits for no thread
@@ -555,6 +554,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             MySoundsShot.clear(app)
             if (case.screen.learnedNames) PersonalData.resetForTest()
             NameWork.executor = nameExecutor
+            NameWork.open = nameOpen
             Usage.usesForTests = null
         }
         idle()
@@ -891,9 +891,12 @@ object LearnedNamesShot {
         }) { saved.countDown() }
         check(saved.await(30, TimeUnit.SECONDS)) { "the owner did not save the words and names" }
         PersonalData.of(app).await()
-        // What the keyboard does when the language loads: a checked copy of its word list, which the page reads to say the keyboard offers the names.
-        val copies = LexiconCopies(File(app.noBackupFilesDir, "lexicons"), installStamp(app))
-        val misspellings = Languages.misspellings(BuiltInLanguages.source(app.assets, lang))
-        Languages.lexicon(BuiltInLanguages.source(app.assets, lang, copies), misspellings) { reason, e -> throw AssertionError(reason, e) }!!
+        // The dictionary's say on names, which the page reads to say the keyboard offers them. A screenshot run
+        // builds no compiled word lists (build.gradle.kts, lexiconsWanted), so it reads the text of the bundled
+        // one, as the app does without the file; nothing is weaker: the names must still be listed as offered.
+        val source = BuiltInLanguages.source(app.assets, lang)
+        val lexicon = Languages.lexicon(source, Languages.misspellings(source)) { reason, e -> throw AssertionError(reason, e) }!!
+        val rules = NameRules(lexicon, Languages.properNouns(source))
+        NameWork.open = { _, asked -> rules.takeIf { asked == lang } }
     }
 }

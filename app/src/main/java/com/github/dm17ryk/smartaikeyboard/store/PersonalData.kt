@@ -334,21 +334,26 @@ class PersonalData @VisibleForTesting internal constructor(
      * The user deleted the name [word] of [lang] on a page (#811), as [deleteWord] does a word, "deleted means
      * deleted everywhere": its capital row goes, the word goes on the Removed list (nothing counts its capital
      * again until it is added or restored there), its counts in the model go as a word's, and the line is
-     * pending first. A name the dictionary has as an ordinary word is not for this: only its row goes
-     * ([editCapitals]). One neither made nor kept ([PersonalStore.Deleted.FAILED]), or that threw, puts
-     * everything back.
+     * pending first. Every spelling the rows are kept under ("ё" as "е") goes on the Removed list, and the
+     * word itself, learned meanwhile or not, is forgotten as [deleteWord] does it. [withCounts] false (no
+     * dictionary was there to ask whether the word is an ordinary one): only the rows and the Removed mark go,
+     * the counts, pairs and phrases stay, unless a learned word is forgotten. A name the dictionary has as an
+     * ordinary word is not for this: only its row goes ([editCapitals]). One neither made nor kept
+     * ([PersonalStore.Deleted.FAILED]), or that threw, puts everything back.
      */
-    fun deleteName(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
+    fun deleteName(lang: String, word: String, now: Long, withCounts: Boolean = true, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
-            val marked = data.words.removeName(word, now)
-            val counts = data.model.forgetWord(word)
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
+            val learned = data.words.forget(word, now)
+            // A word learned meanwhile is deleted as any word: its counts go whatever the dictionary said.
+            val counts = if (withCounts || learned.isNotEmpty()) data.model.forgetWord(word) else emptyList()
+            val marked = data.words.forgetName(word, capitals.keys, now) // the learned forms are gone already
             var deleted = PersonalStore.Deleted.FAILED
             try {
-                deleted = store.deleteName(lang, word, data.words, data.model)
+                deleted = store.deleteName(lang, word, data.words, data.model, withCounts || learned.isNotEmpty())
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
-                    if (marked) data.words.restore(word)
+                    (learned + marked).forEach { data.words.restore(it) }
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }

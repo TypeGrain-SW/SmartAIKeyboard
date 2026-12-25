@@ -6,6 +6,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,14 +104,34 @@ class LearnedCapitalsTest {
         // Delete on the Learned words page: the row goes, the word is on the Removed list.
         assertTrue(learned.removeName("zorbex", now = 1L))
         capitals.forgetWord(ForgottenWord("zorbex"))
+        corrector.personal!!.forgetWord("zorbex") // the counts go as a word's
         assertNull(offered("zorbex"))
         repeat(3) { sendName() }
         assertNull("three new uses with the capital count nothing", row("zorbex"))
         assertNull(offered("zorbex"))
-        // Restore from Removed: the name may be learned again.
+        // Restore from Removed: the name may be learned again, and the uses made meanwhile weigh nothing against it.
         assertTrue(learned.restore("zorbex"))
         repeat(2) { sendName() }
         assertEquals("its capital uses are counted again", 2, row("zorbex")!!.capitalUses)
+        assertEquals("Zorbex", offered("zorbex"))
+    }
+
+    @Test
+    fun `a name on the Removed list is offered nothing, whatever source the entry has, and the rows an older build counted do not show (#811)`() {
+        corrector.learnedCapitals = capitals
+        repeat(3) { sendName() }
+        fun strip() = corrector.correct("zorbex", previous = "met").suggestions.any { it.text == "Zorbex" }
+        assertTrue("offered before", strip())
+        val learned = LearnedWords()
+        corrector.mayLearn = { word -> !learned.isRemoved(word) }
+        // An older build reads the mark of a deleted name as a word of unknown source and may count on.
+        learned.add("zorbex", WordSource.UNKNOWN, 1L)
+        learned.remove("zorbex", RemovedReason.DELETED, 2L)
+        assertFalse("on Removed: not offered, though the row is there", strip())
+        learned.restore("zorbex")
+        learned.remove("zorbex", RemovedReason.DELETED, 3L)
+        learned.dropRemoved("zorbex")
+        assertTrue("off the list: offered again", strip())
     }
 
     @Test

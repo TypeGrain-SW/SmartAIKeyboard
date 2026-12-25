@@ -160,6 +160,18 @@ class LearnedWords {
     }
 
     /**
+     * The user deleted the name [word] on the Learned words page (#811), whose capital rows are kept under
+     * [spellings] (as [ForgottenWord] reads them: "ё" as "е"): the learned forms of the word are [forget]ten,
+     * and [word] and every spelling go on the Removed list, none of which was a learned word, as [removeName]
+     * does. Returns what [restore] puts back, to undo it: the learned forms and the spellings marked.
+     */
+    @Synchronized fun forgetName(word: String, spellings: Collection<String>, now: Long): List<String> {
+        val forms = forget(word, now)
+        val marked = (listOf(word) + spellings).map(::normalize).distinct().filter { removeName(it, now) }
+        return forms + marked
+    }
+
+    /**
      * The user deleted the name [word] on the Learned words page (#811), which is no learned word: it goes on
      * the Removed list as a word does ([RemovedReason.DELETED]), so that the keyboard does not count its
      * capital again ([Corrector.mayLearn]) until the user adds or restores it. False, and nothing changed,

@@ -821,7 +821,7 @@ class PersonalStoreSaveTest {
                 "гусь\n" + // not a line at all
                 "1\tword\tru\tдва слова\n" + // not one word
                 "1\tremoved\tru\tдом\n" + // good, after the bad ones
-                "3\tword\tru\tпёс\textra\n" + // a newer version's line
+                "4\tword\tru\tпёс\textra\n" + // a newer version's line
                 "1\tword\tru\tкотен", // cut off: it would read as a shorter word
         )
         ShadowLog.clear()

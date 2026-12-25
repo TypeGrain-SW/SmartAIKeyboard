@@ -474,6 +474,26 @@ class LearnedWordsPageTest {
     }
 
     @Test
+    fun `Delete of a name keeps its counts while no dictionary can say what it is, and drops them with one (#811)`() {
+        keepName("en", "zorbex", "Zorbex")
+        keepName("en", "zorbal", "Zorbal")
+        val model = PersonalData.of(app).getBlocking("en").model
+        repeat(5) { model.learnWord(null, "zorbex"); model.learnWord(null, "zorbal") }
+        withPage { activity ->
+            pickAction(activity, "Zorbex", activity.getString(R.string.learned_delete))
+            settle()
+            assertTrue("no dictionary: the counts stay", model.wordCount("zorbex") > 0.0)
+            assertTrue(PersonalData.of(app).getBlocking("en").words.isRemoved("zorbex"))
+        }
+        makeCopy("en")
+        withPage { activity ->
+            pickAction(activity, "Zorbal", activity.getString(R.string.learned_delete))
+            settle()
+            assertEquals("a dictionary: the counts go as a word's", 0.0, model.wordCount("zorbal"), 0.0)
+        }
+    }
+
+    @Test
     fun `without a dictionary a name says how it is written, not that the keyboard offers it`() {
         keepName("en", "zorbex", "Zorbex")
         keepName("en", "zorbal", "Zorbal", uses = 3, undone = true)

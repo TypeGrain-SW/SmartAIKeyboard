@@ -251,7 +251,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
      * the learned words (its form in place of the word), not twice.
      */
     private fun listedNames(words: LearnedWords): List<LearnedCapitals.Listed> {
-        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, query) && words.get(it.word) == null }
+        // A name on the Removed list is offered none, whatever rows an older build counted: it is listed there, not here.
+        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, query) && words.get(it.word) == null && !words.isRemoved(it.word) }
     }
 
     /** The one action on a name: delete it, so that the keyboard stops offering it and its counts start again. */
@@ -280,7 +281,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
                 if (ordinary) {
                     editLearnedCapitals(ctx, language, { it.forgetWord(ForgottenWord(word)).isNotEmpty() }) { if (!ctx.isGone()) reloadCapitals() }
                 } else {
-                    data.deleteName(language, word, now()) { result -> afterDeletion(result.getOrDefault(PersonalStore.Deleted.FAILED), word, language) }
+                    // No dictionary to ask whether it is an ordinary word: its counts, pairs and phrases stay.
+                    data.deleteName(language, word, now(), withCounts = languageRules != null) { result -> afterDeletion(result.getOrDefault(PersonalStore.Deleted.FAILED), word, language) }
                 }
             }
         }
