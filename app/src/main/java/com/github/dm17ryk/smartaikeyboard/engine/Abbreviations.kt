@@ -17,6 +17,11 @@ import java.io.BufferedReader
  * word types it too often ("кв.", "ст."). Marked " ^", it stays only with the user's own capital ("Вл.",
  * "Mrs."); typed in lower case it is judged as before. Both marks, " ? ^", offer a form only for a word
  * the user wrote with its capital ("Дм." for "Дм", never for the decimetre "дм").
+ * A short form marked " ~" ([Entry.lowerAfter], #801) is one a lower-case word follows far more often than a
+ * capital one ("тыс.", "напр.", "approx."): Shift stays off after its period. After every other form it goes on
+ * as after any period, though the form stays as typed ("др.": a capital follows 1224 times, lower case 414, and
+ * a line end 1,576; "Mrs." 2605:7, "etc." 725:338, counted in ru and en Wikipedia, Tatoeba and books). The
+ * mark is read together with the others (" ^ ~"); a build that does not know it skips it.
  * A downloaded abbreviations pack (LanguageManifest abbrev.tsv) with short forms needs a minimum app
  * version: a build before #795 reads "др." as an abbreviation that is always put in, so every "др"
  * typed became "др.", and "Вл. ^" made every "вл" "Вл.".
@@ -24,7 +29,7 @@ import java.io.BufferedReader
 class Abbreviations(entries: List<Entry>) {
 
     /** [capitalOnly]: a short form marked " ^", which stays only with the user's own capital (see the class). */
-    data class Entry(val form: String, val ambiguous: Boolean, val capitalOnly: Boolean = false) {
+    data class Entry(val form: String, val ambiguous: Boolean, val capitalOnly: Boolean = false, val lowerAfter: Boolean = false) {
         /** How it is typed without its capitals and marks: "usa" for "USA", "צהל" for "צה״ל". */
         val typed: String get() = keyOf(form)
 
@@ -79,6 +84,7 @@ class Abbreviations(entries: List<Entry>) {
         private const val MARKS = ".'\"׳״"
         private const val AMBIGUOUS = "?"
         private const val CAPITAL_ONLY = "^"
+        private const val LOWER_AFTER = "~"
 
         internal fun keyOf(word: String): String = unmarked(word).lowercase()
 
@@ -91,7 +97,7 @@ class Abbreviations(entries: List<Entry>) {
                 .map { line ->
                     val parts = line.split(Regex("\\s+"))
                     val marks = parts.drop(1)
-                    Entry(parts[0], ambiguous = AMBIGUOUS in marks, capitalOnly = CAPITAL_ONLY in marks)
+                    Entry(parts[0], ambiguous = AMBIGUOUS in marks, capitalOnly = CAPITAL_ONLY in marks, lowerAfter = LOWER_AFTER in marks)
                 }
                 .toList(),
         )

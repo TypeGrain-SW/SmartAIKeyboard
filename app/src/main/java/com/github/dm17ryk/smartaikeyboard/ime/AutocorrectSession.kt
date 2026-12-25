@@ -782,7 +782,12 @@ class AutocorrectSession(
         sendEnter()
     }
 
-    fun onBackspace(deleteOne: () -> Unit) {
+    /**
+     * Backspace: a letter of the word being typed, the last correction ([takeBack]), the word before the
+     * cursor picked up again ([backspaceIntoWord]), or else [deleteOne]. [selected]: text is selected, as
+     * the caller knows without a read; null when only the editor can tell ([TextTarget.hasSelection]).
+     */
+    fun onBackspace(selected: Boolean? = false, deleteOne: () -> Unit) {
         correctedAtMark = null
         spaceDue = false
         periodPicked = false
@@ -802,7 +807,7 @@ class AutocorrectSession(
         keptAtMark = null
         wordBeforeDash = null // the dash or the word before it is being deleted
         if (takeBack()) return
-        if (backspaceIntoWord()) return
+        if (backspaceIntoWord(selected)) return
         restored = null // deleting restored text edits it
         deleteOne()
     }
@@ -883,9 +888,12 @@ class AutocorrectSession(
 
     /**
      * Backspace at the end of a word already in the field: the word, less its last letter, becomes
-     * the word being typed again. False when there is no such word ([wordAtCursor]).
+     * the word being typed again. False when there is no such word ([wordAtCursor]), and when text is
+     * selected ([selected], see [onBackspace]): the selection is what goes, not the last letter of the
+     * word before it, which the editor gives as the text before the cursor (#837).
      */
-    private fun backspaceIntoWord(): Boolean {
+    private fun backspaceIntoWord(selected: Boolean?): Boolean {
+        if (selected ?: target.hasSelection()) return false
         val picked = pickUpWord()
         if (picked == 0) return false
         word.setLength(word.length - 1)
