@@ -714,17 +714,27 @@ class LlmKeyboardService : InputMethodService() {
         // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
         val intoPanel = translateTyping || styleSearching
         if (timed) keyTiming.start()
+        val outer = keyStartedAt
+        if (outer < 0) keyStartedAt = start
         try {
             handleKeyEvent(ev)
         } finally {
             keyTiming.stop()
+            keyStartedAt = outer
         }
         val ms = SystemClock.uptimeMillis() - start
+        lastKeyEndedAt = start + ms
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
         val fields = slowKeyFields(ev, intoPanel, ms, ev.upAt?.let { start - it }, keyTiming.takeIf { timed }, device)
         DebugLog.event("slow_key", *fields.toTypedArray())
     }
+
+    /** When the key being handled started ([timedKey], uptime); -1 outside a key. */
+    private var keyStartedAt = -1L
+
+    /** When the last key handled ended ([timedKey], uptime); for [tapCouldHappen]. */
+    private var lastKeyEndedAt = Long.MIN_VALUE / 2
 
     /** The phone's state for a slow key (#292): throttled, battery saver, the keyboard in the background. */
     private fun deviceState(): SlowKeyReport.DeviceState {
@@ -2805,40 +2815,61 @@ class LlmKeyboardService : InputMethodService() {
      * text. Only a cursor surely elsewhere counts as a move: a field not known, or an editor that does not
      * say where its cursor is, leaves the word as before.
      *
-     * With every report of the keyboard's edits in, a tap's may still be on its way all the same (#820):
-     * nothing tells the keyboard of it, so the word is marked composing again where the edits left it,
-     * without a read ([markComposingAgain]).
+     * With every report of the keyboard's edits in, a tap's may still be on its way all the same (#820),
+     * and nothing tells the keyboard of it: an editor that ends its composing text on a tap (web views,
+     * likely) took the key's edit of the whole word for an insert at the cursor ("one twoxtwoxq"). The
+     * same check is made then, but only when a tap can have come between this key and the last one
+     * ([tapCouldHappen]) and only where the keyboard's edits left the word composing: one look after a
+     * pause (the cursor, and the text before it where the cursor is the word's end), none in a run of
+     * quick keys. The region is marked only where the look finds the word: an app that changed the text
+     * meanwhile (offsets moved, a field that formats what is typed) never has it laid over other text.
      */
     private fun tapInFlight(ic: InputConnection, keyComing: Boolean) {
         val word = session.currentWord
         if (!keyComing || word.isEmpty()) return
-        val cursor = expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
-        if (expected.openStates == 0) return markComposingAgain(ic, word, cursor)
-        val reported = reportedCursor(ic) ?: return dropUnchecked()
+        // Every report in: only a check after a pause, which leaves the word as before when it gets no answer.        val afterPause = expected.openStates == 0
+        // Where the keyboard's edits left the word. After a pause, only where they left it composing, known
+        // to the letter: the end of that text, also when a read in the pause (the history's) found the
+        // cursor elsewhere already, a tap whose report is still to come. Not known, nothing is checked.
+        val cursor = if (afterPause) {
+            expected.composing?.takeIf { (start, end) -> end - start == word.length }?.second ?: return
+        } else {
+            expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }?.selEnd ?: return
+        }
+        if (afterPause && !tapCouldHappen()) return
+        val reported = reportedCursor(ic)
+        if (reported == null) {
+            if (!afterPause) dropUnchecked()
+            return
+        }
         if (reported != cursor) return cursorMovedUnreported(ic, keyComing = true, sure = true)
         if (ic.getTextBeforeCursor(word.length, 0)?.toString() == word && ic.setComposingRegion(cursor - word.length, cursor)) {
             cursorText.composingBefore(word.length)
             return
         }
         // The text before the cursor went unread (#782): the word may no longer be composing, and the
-        // next letter would put the whole word in again. It is left as it is.
-        dropUnchecked()
+        // next letter would put the whole word in again. It is left as it is. After a pause, with no
+        // report outstanding, the key goes on as it would without the check: a slow editor's one read
+        // let through is the check's, and the key's own edit (a pick) is still made.
+        if (!afterPause) dropUnchecked()
     }
 
     /**
-     * Before a key types on [word], every report of the keyboard's edits in (#820): the word is marked
-     * composing again where they left it, right before [cursor]. An editor that ends its composing text
-     * on a tap (web views, likely) may have done so with the tap's report still to come; the key's edit
-     * would then put the whole word in again at the cursor ("one twoxtwoxq"). Not read, so not checked
-     * either: a write, and no read is added to a key. A tap elsewhere still on its way then leaves the
-     * letter in the word, as in an editor that keeps its composing text; where the key reads the text
-     * before the cursor anyway, it finds the cursor gone from the word and starts afresh there
-     * ([dropLostWord]), the word left as it is. Only where the keyboard's edits left [word] composing.
+     * At least [TAP_GAP_MS] passed since the last key or edit of the keyboard (#820): time for a finger
+     * to leave the keys, tap the text and come back. Measured from the time the key already took
+     * ([keyStartedAt]) and the times of the keys and edits before it, no clock read more; outside a key
+     * (a pick on the strip, the corrector come late), the clock is read once. Checked once for a pause:
+     * a second look in the same key or pick (a pick that then edits through [sessionEdit]) reads nothing.
      */
-    private fun markComposingAgain(ic: InputConnection, word: String, cursor: Int) {
-        if (expected.composing != (cursor - word.length to cursor)) return
-        (ic as? EditTrackingConnection)?.composingAgain(cursor - word.length, cursor)
+    private fun tapCouldHappen(): Boolean {
+        val now = if (keyStartedAt >= 0) keyStartedAt else SystemClock.uptimeMillis()
+        if (now - maxOf(lastKeyEndedAt, expected.lastSentAt, tapCheckedAt) < TAP_GAP_MS) return false
+        tapCheckedAt = now
+        return true
     }
+
+    /** When [tapCouldHappen] last let a check through (uptime). */
+    private var tapCheckedAt = Long.MIN_VALUE / 2
 
     private fun rerender() {
         keyTiming.measure(KeyTiming.Phase.DRAW) {
@@ -4568,6 +4599,11 @@ class LlmKeyboardService : InputMethodService() {
          * anyway (#763, [settleWord]): past the pause between two quick keys, short of a look elsewhere.
          */
         private const val SETTLE_MS = 400L
+        /**
+         * The least time between two keys with a tap on the text between them (#820): the finger leaves
+         * the keys, taps and comes back, well over 200 ms. Quicker keys are typed on without a look.
+         */
+        private const val TAP_GAP_MS = 250L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */
         private const val KEYS_CHECK_MS = 2500L
         /** The open clipboard panel checks for expired cards no more often than this. */
