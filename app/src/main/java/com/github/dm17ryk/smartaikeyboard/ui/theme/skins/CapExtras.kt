@@ -124,6 +124,9 @@ internal class CapExtras(look: CapLook, private val density: Float, legendInk: R
     fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
         gems?.hintAt(left, top, right, bottom) == true
 
+    /** How far a gem's plate reaches past its corner hint's line, px (#611); 0 with no plate. */
+    val hintPlatePad: Float get() = gems?.platePad ?: 0f
+
     /**
      * On the face, under the decorations: the dial or quilting of #612, the brushed metal and compass rose of
      * #607, the sand of #609, the crystal's facets, and the hatching of a pressed key.

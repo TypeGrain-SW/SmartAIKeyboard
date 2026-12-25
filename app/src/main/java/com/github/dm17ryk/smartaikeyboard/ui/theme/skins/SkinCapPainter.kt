@@ -8,12 +8,15 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.pow
@@ -130,7 +133,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     private val inners: List<CapEffect.InnerLine> = look.caps.filterIsInstance<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
-    private val glint =look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+    private val glintCap = look.cap<CapEffect.Glint>()
+    private val glint = glintCap?.let { GlintPainter(it, density) }
     /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
@@ -212,6 +216,53 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     /** Where the key's corner hint lies, from the resting face's top left (#611); whether that changes what is drawn. */
     fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
         extras?.hintAt(left, top, right, bottom) == true
+
+    /** How far a gem's plate reaches past its corner hint's line, px (#611); 0 with no plate. */
+    val hintPlatePad: Float get() = extras?.hintPlatePad ?: 0f
+
+    /**
+     * Takes from [face], the face a large key's label is fitted to, its box [box] (#768), where this skin's light
+     * lies too bright under a light legend: the top of the gloss, whiter than [GLOSS_CLEAR], and the glint's arc with
+     * the face's edge past it. Its large letters then go lower first, and get smaller only after. A dark legend
+     * reads better on the light: nothing is taken. Both cuts are straight, so the face stays convex.
+     */
+    fun keepLabelOffLights(face: Region, box: RectF, lightLegend: Boolean) {
+        if (!lightLegend || box.isEmpty) return
+        gloss?.takeIf { it.alpha > GLOSS_CLEAR }?.let { g ->
+            val bottom = box.top + box.height() * g.share * (1f - GLOSS_CLEAR / g.alpha)
+            face.op(Rect(floor(box.left).toInt() - 1, floor(box.top).toInt() - 1, ceil(box.right).toInt() + 1, ceil(bottom).toInt()), Region.Op.DIFFERENCE)
+        }
+        glintCap?.takeIf { it.arc ushr 24 != 0 }?.let { g -> face.op(arcCut(g, box), Region.Op.DIFFERENCE) }
+    }
+
+    /** The face past the chord of the glint's arc [g] on a face of [box], the arc on it: what [keepLabelOffLights] takes. */
+    private fun arcCut(g: CapEffect.Glint, box: RectF): Region {
+        val half = g.arcDp * density / 2f
+        val a = box.width() * (0.5f - g.arcInset) - half
+        val b = box.height() * (0.5f - g.arcInset) - half
+        val cx = box.centerX()
+        val cy = box.centerY()
+        fun at(deg: Float) = Math.toRadians(deg.toDouble()).let { t -> cx + a * kotlin.math.cos(t).toFloat() to cy + b * kotlin.math.sin(t).toFloat() }
+        val (x1, y1) = at(g.arcFrom)
+        val (x2, y2) = at(g.arcTo)
+        val len = hypot(x2 - x1, y2 - y1).coerceAtLeast(1f)
+        val dx = (x2 - x1) / len
+        val dy = (y2 - y1) / len
+        // The chord's normal away from the face's middle.
+        var nx = -dy
+        var ny = dx
+        if (nx * ((x1 + x2) / 2f - cx) + ny * ((y1 + y2) / 2f - cy) < 0f) { nx = -nx; ny = -ny }
+        val far = 2f * maxOf(box.width(), box.height())
+        val cut = Path().apply {
+            moveTo(x1 - dx * far, y1 - dy * far)
+            lineTo(x2 + dx * far, y2 + dy * far)
+            lineTo(x2 + dx * far + nx * far, y2 + dy * far + ny * far)
+            lineTo(x1 - dx * far + nx * far, y1 - dy * far + ny * far)
+            close()
+        }
+        val clip = Rect(floor(box.left - far).toInt(), floor(box.top - far).toInt(), ceil(box.right + far).toInt(), ceil(box.bottom + far).toInt())
+        return Region().apply { setPath(cut, Region(clip)) }
+    }
 
     /** How much of the face and side is drawn (a clear cap shows the deck through it). */
     val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
@@ -442,6 +493,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
         }
 
     /**
+     * Whether the key is on a page of the Large keys layout (#387), large or not: a shade under the legend
+     * ([CapEffect.Spot.legendReach]) is centred on the label as reported, not only moved when it does not reach it (#768).
+     */
+    var shadeOnLegend = false
+
+    /**
      * Whether something on the face follows the key's label as drawn, so the key reports it ([legendInk], #598):
      * the shade under the legend ([CapEffect.Spot.legendReach]), the rim's color under a letter's tail
      * ([CapEffect.Rim.underTail]), a dial's hour mark under it, or a gem's table round it (#663).
@@ -490,7 +547,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             if (reach > 0f && !ink.isEmpty) {
                 val needW = (ink.width() / 2f + density) * reach
                 val needH = (ink.height() / 2f + density) * reach
-                if (abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
+                // On a Large keys page the label lies on the shade's middle, wherever it is (#768): the page's
+                // letters sit on the face's middle or lower, and a small mark (a full stop) off the middle lay on
+                // the shade's soft edge.
+                if (shadeOnLegend || abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
                     cx = ink.centerX()
                     cy = ink.centerY()
                     half = maxOf(half, needW)
@@ -576,6 +636,11 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
         const val NEAR_SHARE = 0.35f
         const val GLOSS = 0x5CFFFFFF
         const val GLOSS_SHARE = 0.5f
+        /**
+         * The whitest a [CapEffect.Gloss] may lie under a large key's light letters (#768), 0..1: past it, the gloss
+         * fades a white or pale legend under 4.5:1 on the lighter jelly, candy and glass faces.
+         */
+        const val GLOSS_CLEAR = 0.1f
         const val UNDER_SHARE = 0.6f
         const val FILM_FADE_STEPS = 10
         /** A soap film's hues: every hue round the edge, pale (as the mockups' bubbles). */
