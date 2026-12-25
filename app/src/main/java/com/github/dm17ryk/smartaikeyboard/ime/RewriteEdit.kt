@@ -207,7 +207,8 @@ object RewriteEdit {
     /**
      * Puts [edit] into the field, only where the editor shows the text it is for (#842): [edit]'s range is
      * selected, then read back in one read ([shows]): a range must show [field]'s text there selected, one
-     * place [field]'s text just before it. Only then the replacement goes in, as one
+     * place [field]'s text just before it (a range too, with a second read, where its text is in [field]
+     * more than once, or where the editor gives no selected text). Only then the replacement goes in, as one
      * batch, so the editor's own undo takes it back in one step; [cursor], when given, is where the cursor
      * goes after it. The positions of [field] are what a read said: an editor whose offset is not where
      * its text is in the field, or a selection report still on its way, would have the edit land on other
@@ -250,17 +251,32 @@ object RewriteEdit {
     }
 
     /**
-     * Whether the editor now shows [field]'s text at [start]..[end], in one read: a range of text selected,
+     * Whether the editor now shows [field]'s text at [start]..[end], as a rule in one read: a range of text selected,
      * its text ([showsSelected]); one place, the text before it ([showsBefore]). Null when the read was cut
      * by the read limit, or the editor gives no text before the cursor. Not getSurroundingText: an editor
      * whose answer to that is wrong would be read back the same wrong way.
+     *
+     * A range's own text does not tell where it is when [field]'s text has it more than once: the text
+     * before it is read too, then only. An editor that gives no selected text at all (null, not a cut read)
+     * is read for the text before the range instead.
      */
     private fun shows(ic: InputConnection, field: Field, start: Int, end: Int): Boolean? {
         val text = field.text
         val from = start - field.offset
         val to = end - field.offset
         if (from < 0 || to > text.length || from > to) return false
-        return if (from < to) showsSelected(ic, text, from, to) else showsBefore(ic, text, from, field.offset)
+        if (from == to) return showsBefore(ic, text, from, field.offset)
+        val raw = ic.getSelectedText(0)
+        if (raw == null) {
+            if (orUncut(ic, null) == null) return null
+            // No text before the range to compare, away from the field's start: nothing tells the place. An
+            // editor that ignored the selection (outside its text) leaves the cursor where it was, with any text before it.
+            if (from == 0 && field.offset != 0) return false
+            return showsBefore(ic, text, from, field.offset)
+        }
+        val range = text.substring(from, to)
+        if (raw.toString() != range) return false
+        return if (text.indexOf(range) != text.lastIndexOf(range)) showsBefore(ic, text, from, field.offset) else true
     }
 
     /** Whether the editor's selection is [text]'s [from]..[to] where [text] starts at [offset]: its selected text, then the text before it (two reads). */

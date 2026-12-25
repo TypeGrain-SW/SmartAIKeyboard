@@ -1178,6 +1178,102 @@ class ReadLimitServiceTest {
         }
     }
 
+    // ------------------------------------------------------------------ the two reports of a write (#842)
+
+    @Test
+    fun `a tool's write, reported as its range and then its cursor, picks up no word at the cursor`() {
+        // The answer ends in a word with the cursor right after it: the cursor's report is the write's, not a
+        // tap there, and the strip keeps the bar's buttons, no words for "THREE". Fix errors only: while a
+        // panel covers the keys no word at the cursor is looked for.
+        val text = toolOn(FIX_ERRORS, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true })
+        assertEquals("ONE TWO THREE", text)
+        assertEquals(null, cursorWordAfterTool)
+    }
+
+    @Test
+    fun `Shift + Delete between the reports of a tool's write deletes nothing before the cursor`() {
+        // The range reported is not where the selection stays: the key is no Delete of a selection.
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true }, inGap = { pressTimed(FORWARD_DEL) })
+            assertEquals(name, "ONE TWO THREE", text)
+        }
+    }
+
+    @Test
+    fun `a tap after a tool's write is the user's, with the write's cursor reported or never`() {
+        // Fix errors only, as above: the word at the tap is looked for where no panel covers the keys.
+        for (cursorReported in listOf(true, false)) {
+            // The tap at the end of "ONE": its report comes after the write's cursor, or the editor never reports that.
+            toolOn(FIX_ERRORS, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true }, inGap = {
+                if (!cursorReported) due.clear()
+                field.setSelection(3)
+                note()
+            })
+            assertEquals("the write's cursor ${if (cursorReported) "reported" else "never reported"}", "ONE", (cursorWordAfterTool as CursorWord?)?.word)
+        }
+    }
+
+    @Test
+    fun `a write of a selected text the field has twice goes nowhere else where an editor's offset is not where its text is`() {
+        // The editor's offset is four short: the second "two" selected reads as the first, which has the same text.
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = true, noOffset = false, knobs = { partFrom = 4 }, scene = {
+                field.setText("abc two two")
+                field.setSelection(8, 11)
+                note()
+            })
+            assertTrue("$name: \"$text\"", text in setOf("abc two two", "abc two TWO"))
+        }
+    }
+
+    @Test
+    fun `a tool writes its answer in an editor that never gives its selected text`() {
+        // With nothing selected the place shows in the text before it; the scene with "two" selected
+        // has its own limits (the selected text is never read) and is left out.
+        val runs = toolRuns(late = false, knobs = { noSelectedText = true }).filter { !it.case.startsWith("with \"two\" selected") }
+        assertEquals(emptyList<String>(), runs.wrong())
+    }
+
+    @Test
+    fun `Use of a typed text's translation writes nothing where neither a read nor a fresh report tells the cursor`() {
+        for (reportIn in listOf(true, false)) {
+            fresh()
+            type("one two three")
+            settle()
+            if (!reportIn) {
+                reporting = false
+                type(" four") // its reports still to come: no report is fresh
+            }
+            val before = field.text.toString()
+            call("openTranslate")
+            note()
+            if (reporting) reportAll()
+            val panel = field("translatePanel")!!
+            setPrivate(panel, "source", TranslateLogic.Source.Typed("hello"))
+            setPrivate(panel, "answer", "HELLO")
+            setPrivate(panel, "running", false)
+            editor.nothing = true // the field cannot be read
+            // Use tapped, its status read at once: the language found for the field's text, still on its way, shows its own.
+            val view = privateOf(panel, "view")!!
+            @Suppress("UNCHECKED_CAST")
+            (view.javaClass.getMethod("getOnUse").invoke(view) as () -> Unit)()
+            editor.nothing = false
+            val status = (privateOf(view, "status") as android.widget.TextView).text.toString()
+            note()
+            reporting = true
+            settle()
+            call("leavePanels", false)
+            settle()
+            if (reportIn) {
+                assertEquals("Put in at the cursor", status)
+                assertEquals("${before}HELLO", field.text.toString())
+            } else {
+                assertEquals("The text in the field has changed, so nothing was put in. Copy the translation instead.", status)
+                assertEquals(before, field.text.toString())
+            }
+        }
+    }
+
     private fun List<ToolRun>.wrong() = filter { it.text != it.expected }.map { it.toString() }
 
     /**
@@ -1229,6 +1325,8 @@ class ReadLimitServiceTest {
     private var noticeAfterTool = ""
     /** Whether the keyboard took the selection as reported with no edit since right before the tool was tapped or opened ([LlmKeyboardService.reportedSelection]). */
     private var freshAtTool = false
+    /** The word the keyboard found at the cursor once the reports of the tool's write were in, before the panel was left ([toolOn]). */
+    private var cursorWordAfterTool: Any? = null
 
     /**
      * The scenes a tool is tapped in, by name, each with the field after the tool rewrote its text in
@@ -1245,11 +1343,12 @@ class ReadLimitServiceTest {
      * "one two three" typed and [scene] done, their reports held back when [late] (only the scene's when
      * [sceneLate]); then the tool [name] tapped, its answer the text it read in capitals, and Insert or Use
      * for a panel. [knobs] set the editor up after [fresh], [atTap] right before the tap that writes (given
-     * [name]). The field once every report is in.
+     * [name]); [inGap], when given, runs once only the first report due after the write is handed over (with
+     * [SlowConnection.reportsEachSelection], that of the write's range). The field once every report is in.
      */
     private fun toolOn(
         name: String, late: Boolean, noOffset: Boolean, scene: () -> Unit, sceneLate: Boolean = false,
-        knobs: SlowConnection.() -> Unit = {}, atTap: SlowConnection.(String) -> Unit = {},
+        knobs: SlowConnection.() -> Unit = {}, atTap: SlowConnection.(String) -> Unit = {}, inGap: (() -> Unit)? = null,
     ): String {
         fresh()
         editor.noOffset = noOffset
@@ -1288,8 +1387,13 @@ class ReadLimitServiceTest {
         answerAfterTool = if (name == FIX_ERRORS) null
         else privateOf(field(if (name == STYLE) "stylePanel" else "translatePanel"), "answer") as String?
         note()
+        if (inGap != null) {
+            reportFirst()
+            inGap()
+        }
         reporting = true
         settle()
+        cursorWordAfterTool = field("cursorWord")
         call("leavePanels", false)
         settle()
         return field.text.toString()
@@ -1484,14 +1588,17 @@ class ReadLimitServiceTest {
     private var last = Report(0, 0, -1, -1)
 
     private fun reportAll() {
-        while (due.isNotEmpty()) {
-            val r = due.removeFirst()
-            service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
-            reportedStart = r.start
-            reportedEnd = r.end
-            idle()
-            note()
-        }
+        while (due.isNotEmpty()) reportFirst()
+    }
+
+    /** The oldest report due, handed over; what the keyboard does about it is due in turn. */
+    private fun reportFirst() {
+        val r = due.removeFirstOrNull() ?: return
+        service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
+        reportedStart = r.start
+        reportedEnd = r.end
+        idle()
+        note()
     }
 
     /** A change of the selection or the composing text since the last one noted is due to be reported. */
@@ -1568,6 +1675,14 @@ class ReadLimitServiceTest {
         var selectionAtStart = false
         /** When over 0, the getSurroundingText that many from now alone uses up a tap's time: the reads after it in the tap are cut. */
         var slowSurroundingAt = 0
+        /**
+         * The editor reports each selection set outside a batch on its own, as editors do: a tool's write
+         * then brings two reports, its range and then its cursor (#842). Otherwise only what [note] sees.
+         */
+        var reportsEachSelection = false
+        /** The editor never gives its selected text: null, as for nothing selected (#842). */
+        var noSelectedText = false
+        private var batches = 0
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
@@ -1598,7 +1713,15 @@ class ReadLimitServiceTest {
 
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = read { super.getTextBeforeCursor(n, flags) }
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }?.takeUnless { nothingAfter }
-        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter }
+        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter || noSelectedText }
+        override fun beginBatchEdit(): Boolean = super.beginBatchEdit().also { batches++ }
+        override fun endBatchEdit(): Boolean = super.endBatchEdit().also {
+            batches = maxOf(0, batches - 1)
+            if (reportsEachSelection && batches == 0) note()
+        }
+        override fun setSelection(start: Int, end: Int): Boolean = super.setSelection(start, end).also {
+            if (reportsEachSelection && batches == 0) note()
+        }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
             if (nullExtracted > 0 && --nullExtracted == 0) {
@@ -1653,6 +1776,7 @@ class ReadLimitServiceTest {
         const val TRANSLATE = "Translate"
         val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
         val DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
+        val FORWARD_DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_FORWARD)
         val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
     }
 }

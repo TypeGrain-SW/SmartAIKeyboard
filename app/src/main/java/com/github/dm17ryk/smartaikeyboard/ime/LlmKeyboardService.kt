@@ -2182,6 +2182,13 @@ class LlmKeyboardService : InputMethodService() {
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
+        // More reports of the keyboard's own to come (a write's selected range, then its cursor, #834): the
+        // next report is most likely theirs, not the user's, and the selection reported is not where it stays.
+        // A tap meanwhile still shows: it matches none of them (moved by others).
+        if (expected.openStates > 0) {
+            selectionFresh = false
+            return
+        }
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
         pickedCursor = -1
