@@ -12,6 +12,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
@@ -803,6 +804,53 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `Delete after Copy on the edit panel or in the Undo menu deletes the selection only`() {
+        assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { call("editAction", EditAction.COPY) })
+        assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { undoMenuPick(R.string.undo_menu_copy) })
+    }
+
+    @Test
+    fun `Delete after the emoji or Translate panel was opened and left deletes the selection only`() {
+        assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { call("openEmoji"); idle(); call("closeEmoji") })
+        assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { call("openTranslate"); idle(); call("leavePanels", false) })
+    }
+
+    @Test
+    fun `Delete after Case in the Undo menu deletes the selection only`() {
+        val text = selectActThenDelete("one t[wo] three four") { undoMenuPick(R.string.undo_menu_case) }
+        assertEquals("one t three four", text)
+    }
+
+    @Test
+    fun `Delete after the app ended the word's composing text as text was selected deletes the selection only`() {
+        fresh()
+        typeLate("one two three four", lag = 0)
+        BaseInputConnection.removeComposingSpans(field.text)
+        Selection.setSelection(field.text, "one t".length, "one two".length)
+        note()
+        reportAll()
+        press(DELETE)
+        settle()
+        assertEquals("one t three four", text())
+    }
+
+    @Test
+    fun `a selection gone from where the keyboard's edits left it does not keep Delete from picking up the word`() {
+        // Copied, then a tap at the end of "two": the tap's report moves the field the keyboard knows.
+        selectActThenDelete("one t[wo] three four", keys = emptyList()) { call("editAction", EditAction.COPY) }
+        Selection.setSelection(field.text, "one two".length)
+        note()
+        reportAll()
+        events.clear()
+        press(DELETE)
+        settle()
+        assertEquals("one tw three four", text())
+        assertEquals(listOf("pick_up two"), events)
+        // A held Delete: the second step goes out before the first one's report, and takes the letter before.
+        assertEquals("one  three four", selectActThenDelete("one t[wo] three four", keys = listOf(DELETE, DELETE)) {})
+    }
+
+    @Test
     fun `the letters left before a deleted selection are not taken for a word typed`() {
         for (marked in listOf("one two three fo[ur]", "one t[wo] three four")) {
             val text = deleteMarked(marked, late = false, then = listOf(SPACE))
@@ -867,6 +915,41 @@ class LateReportServiceTest {
             println("held Delete, reports ${if (late) "late" else "in time"}: $reads reads, \"${text()}\"")
             assertTrue("$reads reads", reads <= if (late) HELD_READS_LATE else HELD_READS)
         }
+    }
+
+    /**
+     * [marked] in the field as for [deleteMarked], the text between the brackets selected with its report
+     * in, then [act] at once (no pause), its reports in, and [keys]. The field once every report is in.
+     */
+    private fun selectActThenDelete(marked: String, keys: List<DynamicKeyboardView.KeyEvent> = listOf(DELETE), act: () -> Unit): String {
+        val start = marked.indexOf('[')
+        val end = marked.indexOf(']') - 1
+        val text = marked.replace("[", "").replace("]", "")
+        fresh()
+        field.setText(text)
+        Selection.setSelection(field.text, text.length)
+        note()
+        settle()
+        Selection.setSelection(field.text, start, end)
+        note()
+        reportAll()
+        events.clear()
+        act()
+        idle()
+        note()
+        reportAll()
+        for (key in keys) press(key)
+        if (keys.isNotEmpty()) settle()
+        return text()
+    }
+
+    /** The row of the Undo menu named [label], chosen, as a hold on Undo opens the menu. */
+    private fun undoMenuPick(label: Int) {
+        val method = LlmKeyboardService::class.java.declaredMethods.first { it.name == "editingActions" && it.parameterCount == 0 }
+        method.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val rows = method.invoke(service) as List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row>
+        rows.first { it.label == service.getString(label) }.pick()
     }
 
     /** The toolbar's Undo, every report in: the field after it. */

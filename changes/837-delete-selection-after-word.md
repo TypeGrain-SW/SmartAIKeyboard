@@ -7,6 +7,7 @@ When no word was being typed and you selected text that started right after a wo
 Test:
 - Type "one two three four ", select "wo" in "two", and press Delete: "one t three four" is left.
 - Select " two" right after "one" and press Delete: "one three four" is left. Do the same with Shift + Delete.
+- Select "wo" again, then tap Copy (on the edit panel or in the Undo menu), Case in the Undo menu, or open the emoji panel and go back, and press Delete: only the selection goes.
 - Select the end of the last word and press Delete, then Space: the letters left stay as they are.
 - Press Undo after such a Delete: the selected text comes back.
 - Hold Delete at the end of a word with nothing selected: it deletes letter by letter as before, as fast as before.

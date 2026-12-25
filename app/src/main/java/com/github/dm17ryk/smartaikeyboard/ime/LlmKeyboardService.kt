@@ -1270,15 +1270,17 @@ class LlmKeyboardService : InputMethodService() {
      *
      * With no word open, text selected right after a word's letters is deleted, not the last of them
      * (#837). Whether text is selected is known without a read: from [selected], the caller's own check,
-     * or the last report; else none is, as a held Delete's steps go out before their reports come.
-     * Only once a word was lost is the editor asked, as the cursor may be anywhere then.
+     * or the last report; else from the field as the keyboard's own edits since leave it ([expected]): an
+     * edit that kept the selection (a panel opened, Copy, the app ending the composing text) brings no
+     * report, and a held Delete's steps, which go out before their reports come, leave none. Only once a
+     * word was lost is the editor asked, as the cursor may be anywhere then.
      */
     private fun deleteBack(ic: InputConnection, selected: Boolean? = null) = sessionEdit(ic) {
         val lost = dropLostWord(ic)
         val selection = selected ?: when {
             lost -> null
             selectionFresh -> selStart != selEnd
-            else -> false
+            else -> expected.state?.let { it.selStart != it.selEnd } == true
         }
         session.onBackspace(selection) { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     }
