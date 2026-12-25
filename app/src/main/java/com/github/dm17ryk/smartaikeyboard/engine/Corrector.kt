@@ -183,23 +183,25 @@ class Corrector(
          */
         val autoMaxCost: Double = 3.0,
         /**
-         * The most slips ([slipsOf]) a word may need to count as a near reading when the best word
-         * is too far to be applied ([autoMaxCost], #724). 1.2 covers one slip to a key at the side
-         * (about 1.0 without touch data, 0.1 to 0.5 with a touch at the key's edge), a doubled letter
-         * typed once, and a lost last letter that costs 1.0 or a little more; a key on the diagonal
-         * (about 1.5) is left out, as is a word of two slips. "Коччит" -> "косит" costs 1.9 and stays
-         * outside. Chosen on the tuning evals, which have no touches (a side key costs about 1.0
-         * there): the evals changed in one to nine cases in each language, with no wrong word more,
-         * and the limit 0.5 never fired in them. The cases that matter on the phone are the touched
-         * ones, covered by FarWordBlockTest.
+         * The most slips ([slipsOf]) a word may need to count as a near reading behind a best word too
+         * far to go in ([autoMaxCost], #724). Such a near word leads the strip, one tap away; it is not
+         * put in (#803). 1.2 covers one slip to a key at the side (about 1.0 without touch data, 0.1 to
+         * 0.5 with a touch at the key's edge), a doubled letter typed once, and a lost last letter that
+         * costs 1.0 or a little more; a key on the diagonal (about 1.5) is left out, as is a word of two
+         * slips. "Коччит" -> "косит" costs 1.9 and stays outside.
+         *
+         * Put in, the near word was right only 3.6 (Hebrew) to 9.7 (English) times for each wrong one
+         * in natural words typed with touches (#803), and no gate on its lead or on how much cheaper
+         * it is than the top word reached ten to one with half of the right ones left. As the strip's
+         * first word it was right where the old first word was not nine times for each time it moved
+         * the right word down.
          */
         val nearBehindCost: Double = 1.2,
         /**
-         * Score lead over the typed word that such a near word needs ([nearBehindCost]) to be judged
-         * in place of the far word that is too costly to replace the typed word: "печкой" for
-         * "печеой" leads by 9.9, "печки" for "печкт" by 7.7.
+         * Score lead over the typed word that such a near word needs ([nearBehindCost]). None: it
+         * still has to win the usual judgement among the words near enough to go in (#803).
          */
-        val nearBehindLead: Double = 5.0,
+        val nearBehindLead: Double = 0.0,
         /**
          * Typed letters up to which [autoMaxCost] holds as it is. Each further letter raises it by
          * [autoMaxCostPerLetter], but only for a correction that leads every other reading by
@@ -635,7 +637,7 @@ class Corrector(
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */
-    private data class Pick(val text: String?, val kept: Kept? = null, val behindCostly: Boolean = false)
+    private data class Pick(val text: String?, val kept: Kept? = null, val offer: String? = null)
 
     // Written on the main thread, read by the suggestion worker.
     private val userWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -1246,6 +1248,8 @@ class Corrector(
         var nearer: Suggestion? = null
         // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
         var heldForm: Suggestion? = null
+        // A near word behind a top word too costly to go in, not put in: it leads the strip (#803).
+        var nearOffer: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1289,10 +1293,10 @@ class Corrector(
                 // every reading at the slip's cost (#497). Never for a likely name, after another
                 // script, or where the user has fixed this word by hand. A gentle setting raises the
                 // bar; a bold one never lowers it.
-                // A word the keys take only past a costly top word (#724) yields to a spelling slip first.
-                val bySpelling = if ((byKeys.text != null && !byKeys.behindCostly) || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
+                val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
                 val verdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -1376,6 +1380,7 @@ class Corrector(
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
             heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
+            nearOffer != null && auto == null -> listOf(nearOffer) + inStrip.filter { it.text != nearOffer.text }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
             nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
@@ -2326,6 +2331,10 @@ class Corrector(
         return p.text to p.kept?.tag
     }
 
+    /** For tests: the near word [pickAutoCorrection] offers first on the strip for a ranked list (#803). */
+    internal fun offerForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): String? =
+        pickAutoCorrection(typed, ranked, maxCost, typedScore).offer
+
     /**
      * [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final.
      * [farRivals]: completions outside [pool] that a word several slips away must still lead (#648).
@@ -2359,21 +2368,22 @@ class Corrector(
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) {
             // A top word too costly to go in must not hide a near one behind it (#724): when a word
-            // one near slip away leads the typed word clearly, the pool is judged again without the
-            // words that cost too much, by the usual rules (lead, margin: two near words stay a
-            // close call). Otherwise the costly word stays the top and the typed word is kept.
+            // one near slip away scores over the typed word, the pool is judged again without the
+            // words that cost too much, by the usual rules (lead, margin: two near words stay a close
+            // call). The near word that wins is only offered first on the strip (#803); the typed word
+            // stays. Otherwise the costly word stays the top and the typed word is kept.
             fun nearBehind(s: Suggestion) = s.kind != Kind.SPLIT && slipsOf(s) <= config.nearBehindCost &&
                 s.score - typedScore >= config.nearBehindLead
             val affordable = if (retried || pool.none { it !== top && nearBehind(it) }) emptyList()
             else pool.filter { it.cost <= maxCost && it.cost <= config.autoMaxCost }
             if (affordable.isEmpty()) return Pick(null, Kept.COST)
             val again = pickFrom(typed, affordable, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, retried = true)
-            // Only the near word itself goes in: a word of middling cost that the retry also leaves
+            // Only the near word itself is offered: a word of middling cost that the retry also leaves
             // in the pool is a rival of it, not a reading the costly top word made room for.
             val chosen = again.text?.let { text -> affordable.firstOrNull { it.text == text } }
             return when {
                 again.text == null -> again
-                chosen != null && nearBehind(chosen) -> again.copy(behindCostly = true)
+                chosen != null && nearBehind(chosen) -> Pick(null, Kept.COST, offer = chosen.text)
                 else -> Pick(null, Kept.COST)
             }
         }
