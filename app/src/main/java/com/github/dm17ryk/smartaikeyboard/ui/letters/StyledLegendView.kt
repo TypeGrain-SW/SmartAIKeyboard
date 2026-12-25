@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Build
 import android.view.View
 import android.widget.TextView
@@ -79,6 +80,13 @@ class StyledLegendView(context: Context, internal val letterStyle: LetterStyle) 
      */
     fun pathsAt(label: String, textPx: Float, scaleX: Float = 1f): LetterPaths? =
         if (plainText) null else LetterPaths.of(context, label, letterStyle, textPx, if (letterStyle == LetterStyle.RINGS) 1f else scaleX)
+
+    /**
+     * Where [label]'s ink would be at [textPx], [scaleX] times as wide ([pathsAt]'s bounds), worked out from its paths
+     * at its full width (#768): a large page measures its letters at several widths, and only one is ever drawn.
+     */
+    fun inkAt(label: String, textPx: Float, scaleX: Float = 1f): RectF? =
+        pathsAt(label, textPx)?.let { if (letterStyle == LetterStyle.RINGS || scaleX == 1f) it.bounds else it.boundsAt(scaleX) }
 
     /**
      * A rimmed key's round face (#598), its centre [RoundFace.centerDx], [RoundFace.centerDy] px from this
