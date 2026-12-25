@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="skin">space_mission</string>
+    <string name="theme">skin_space_mission</string>
+    <string name="theme_mode">DARK</string>
+    <string name="skin_effects">true</string>
+    <string name="shape">ROUND</string>
+    <string name="key_outline">ROUNDED</string>
+    <string name="corner_pct">-1</string>
+    <string name="mechanical">true</string>
+    <string name="depth_pct">60</string>
+    <string name="legend_font">MONO</string>
+    <string name="legend_weight">BOLD</string>
+    <string name="letter_style">BLOCK</string>
+    <string name="glow_legends">true</string>
+    <string name="gap_dp">2</string>
+    <string name="height_pct">130</string>
+    <string name="legend_pct">115</string>
+    <string name="responsive_keys">true</string>
+    <string name="show_hints">true</string>
+    <string name="number_row">true</string>
+    <string name="large_number_row">false</string>
+    <string name="large_keys_layout">true</string>
+    <string name="large_keys_before_height">100</string>
+    <string name="large_keys_before_legend">100</string>
+    <string name="large_keys_before_responsive">true</string>
+</map>
