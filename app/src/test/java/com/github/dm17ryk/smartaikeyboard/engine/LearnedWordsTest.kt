@@ -80,6 +80,50 @@ class LearnedWordsTest {
     }
 
     @Test
+    fun `a deleted name is on the removed list as no word, and restoring it only lifts the block (#811)`() {
+        val s = store("qwimp" to WordSource.TYPED)
+        assertTrue(s.removeName("Zorbex", now = 7_000L))
+        assertTrue(s.isRemoved("zorbex"))
+        assertFalse("it is no learned word", "zorbex" in s)
+        assertEquals(RemovedReason.DELETED, s.removedList("zorb").single().reason)
+        assertFalse("nothing to do twice", s.removeName("zorbex", now = 8_000L))
+        assertFalse("a learned word is forgotten, not named away", s.removeName("qwimp", now = 8_000L))
+        assertTrue(s.get("qwimp") != null && !s.isRemoved("qwimp"))
+        // The keyboard's own learning does not bring it back, the user's hand does.
+        assertFalse(s.add("zorbex", WordSource.TYPED, now = 9_000L))
+        assertTrue(s.restore("zorbex"))
+        assertFalse(s.isRemoved("zorbex"))
+        assertNull("restoring brings back no word", s.get("zorbex"))
+        s.removeName("zorbex", now = 10_000L)
+        assertTrue(s.add("zorbex", WordSource.HAND, now = 11_000L))
+        assertFalse(s.isRemoved("zorbex"))
+    }
+
+    @Test
+    fun `a deleted name is still a name after it was saved and read again`() {
+        val s = LearnedWords()
+        s.removeName("zorbex", now = 7_000L)
+        val again = LearnedWords.parse(s.toText())
+        assertTrue(again.isRemoved("zorbex"))
+        assertEquals(WordSource.NAME, again.removedEntries().single().entry.source)
+        assertTrue(again.restore("zorbex"))
+        assertNull(again.get("zorbex"))
+    }
+
+    @Test
+    fun `the search of the words, the removed words and the names is one rule, any case and yo as ye`() {
+        assertTrue(LearnedWords.matches("ёлка", "елка"))
+        assertTrue(LearnedWords.matches("елка", "ЁЛК"))
+        assertTrue(LearnedWords.matches("zorbex", " ZORB "))
+        assertTrue(LearnedWords.matches("zorbex", ""))
+        assertFalse(LearnedWords.matches("zorbex", "qwimp"))
+        val s = store("ёлка" to WordSource.TYPED, "кот" to WordSource.TYPED)
+        assertEquals(listOf("ёлка"), words(s.list("елка")))
+        s.remove("ёлка", RemovedReason.DELETED, 5_000L)
+        assertEquals(listOf("ёлка"), s.removedList("елка").map { it.word })
+    }
+
+    @Test
     fun `a removed word can be dropped for good`() {
         val s = store("keeb" to WordSource.TYPED)
         s.remove("keeb", RemovedReason.DELETED, now = 2_000L)

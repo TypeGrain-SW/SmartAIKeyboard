@@ -96,6 +96,16 @@ internal class LexiconCopies(
     }
 
     /**
+     * The copy of [lang] as it stands, for a reader that makes none (the Learned words page, #811): only one
+     * the keyboard has read whole and found right in this install ([CHECKED]), so that mapping it is safe
+     * without that pass; null when there is none.
+     */
+    fun checkedCopy(lang: String): File? = synchronized(LOCK) {
+        val name = "$lang.${LexiconFile.EXTENSION}"
+        File(dir, name).takeIf { it.isFile && read(File(dir, name + CHECKED)) == stamp && read(File(dir, name + FAILED)) != stamp }
+    }
+
+    /**
      * The checked copy of [lang] was mapped but could not be used. When it no longer passes its
      * stream check, the storage spoiled it since: the copy and its mark go, and the next load copies
      * it again. When it still passes and the open found a [formatError], the file itself is wrong for

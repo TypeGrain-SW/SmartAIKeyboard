@@ -128,7 +128,7 @@ internal class TextCopy(private val dir: File, private val clock: () -> Long) {
 
     /** The model of [text] with the word of [d] forgotten; null when [d] is no word's or changes nothing. */
     private fun scrubModel(text: String, d: PendingDeletions.Deletion): String? {
-        if (d.action != PendingDeletions.Action.WORD) return null
+        if (d.action != PendingDeletions.Action.WORD && d.action != PendingDeletions.Action.NAME) return null
         val model = PersonalModel.load(d.lang, BufferedReader(StringReader(text)))
         val before = StringBuilder().also(model::save).toString()
         model.forgetWord(d.word)

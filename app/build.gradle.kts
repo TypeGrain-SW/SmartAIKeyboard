@@ -192,6 +192,9 @@ android {
     lint {
         // Lint fails on errors (CI runs it, #94); app/lint.xml holds the few scoped exceptions, each with its reason.
         lintConfig = file("lint.xml")
+        // The app only: with the tests, lint resolves their whole class path and downloads Robolectric's
+        // large native jar on every run in CI (#826).
+        ignoreTestSources = true
     }
     sourceSets["main"].jniLibs.srcDir(llmNativeDir.get().dir("jniLibs").asFile)
 }

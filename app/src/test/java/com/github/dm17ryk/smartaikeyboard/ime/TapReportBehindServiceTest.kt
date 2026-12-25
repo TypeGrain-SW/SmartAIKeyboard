@@ -158,6 +158,104 @@ class TapReportBehindServiceTest {
         assertEquals("one twoxq", text())
     }
 
+    // ------------------------------------------------------------------ the keyboard's own reports late too
+
+    // A read in the pause (the history's) finds the cursor at the tap: the expected state moves there, so
+    // the cursor read before the key matched it. Where the keyboard's edits left the word composing counts.
+
+    @Test
+    fun `Delete after a tap in the middle of the open word, every report late, takes the letter before the cursor`() {
+        tapBehindLate("one tw".length)
+        key(null)
+        settle()
+        assertEquals("one tox", text())
+    }
+
+    @Test
+    fun `Delete after a tap at the start of the open word, every report late, takes the space before it`() {
+        tapBehindLate("one ".length)
+        key(null)
+        settle()
+        assertEquals("onetwox", text())
+    }
+
+    @Test
+    fun `Delete after a tap in the word before, every report late, takes the letter there`() {
+        tapBehindLate("on".length)
+        key(null)
+        settle()
+        assertEquals("oe twox", text())
+    }
+
+    @Test
+    fun `Enter after a tap in the middle of the open word, every report late, breaks the line there`() {
+        tapBehindLate("one tw".length)
+        key('\n')
+        settle()
+        assertWordOnce()
+    }
+
+    @Test
+    fun `Enter after a tap at the start of the open word, every report late, breaks the line there`() {
+        tapBehindLate("one ".length)
+        key('\n')
+        settle()
+        assertWordOnce()
+    }
+
+    @Test
+    fun `Enter after a tap in the word before, every report late, breaks the line there`() {
+        tapBehindLate("on".length)
+        key('\n')
+        settle()
+        assertWordOnce()
+    }
+
+    @Test
+    fun `a pick after a tap in the middle of the open word, every report late, never types the word twice`() {
+        tapBehindLate("one tw".length)
+        pick("twos")
+        assertWordOnce()
+    }
+
+    @Test
+    fun `a pick after a tap at the start of the open word, every report late, never types the word twice`() {
+        tapBehindLate("one ".length)
+        pick("twos")
+        assertWordOnce()
+    }
+
+    @Test
+    fun `a pick after a tap in the word before, every report late, never types the word twice`() {
+        tapBehindLate("on".length)
+        pick("twos")
+        assertWordOnce()
+    }
+
+    // ------------------------------------------------------------------ keys that edit nothing
+
+    @Test
+    fun `Shift between the tap and the letter leaves the pause as it was`() {
+        tapBehind("one twox".length)
+        special(SpecialKey.SHIFT)
+        pause(TAP_GAP_MS / 4)
+        key('q') // the key's text as sent, Shift or not
+        settle()
+        assertEquals("one twoxq", text())
+    }
+
+    @Test
+    fun `the digits key between the tap and the next key leaves the pause as it was`() {
+        tapBehind("one twox".length)
+        special(SpecialKey.MODE_NUM)
+        pause(TAP_GAP_MS / 4)
+        key('7')
+        settle()
+        // The digit may end the word, corrected ("one two7"); the word is there once all the same.
+        assertWordOnce()
+        assertTrue("the digit after the word: ${text()}", text().endsWith("7"))
+    }
+
     // ------------------------------------------------------------------ what it costs
 
     @Test
@@ -275,6 +373,41 @@ class TapReportBehindServiceTest {
         assertEquals("the tap's report is still to come", 1, due.size)
     }
 
+    /**
+     * As [tapBehind], but the report of "x" is held back too: every report is still to come when the
+     * finger comes back to the keys.
+     */
+    private fun tapBehindLate(at: Int) {
+        typeLate("one two", lag = 0)
+        key('x')
+        tap(at)
+        pause(TAP_PAUSE_MS)
+        assertEquals("the reports of \"x\" and the tap are still to come", 2, due.size)
+    }
+
+    /** The word typed ("twox", or a pick for it) is in the field once, not again at the tap. */
+    private fun assertWordOnce() {
+        val t = text()
+        assertEquals("the word twice: ${t.replace("\n", "\\n")}", 1, Regex("tw").findAll(t).count())
+        assertTrue("the text before the word kept: ${t.replace("\n", "\\n")}", t.replace("\n", "").startsWith("on"))
+    }
+
+    /** The strip's [word] picked for the word "twox". */
+    private fun pick(word: String) {
+        setField("suggestionsWord", "twox")
+        call("onSuggestionPicked", SuggestionStripView.Item(word))
+        idle()
+        note()
+        settle()
+    }
+
+    /** A key that types nothing (Shift, a layout switch). Its reports, if any, join [due]. */
+    private fun special(k: SpecialKey) {
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = k))
+        idle()
+        note()
+    }
+
     /** The app writes [text] at [at] on its own; the editor's composing text moves with its text. Its report joins [due]. */
     private fun appInsert(at: Int, text: String) {
         field.text.insert(at, text)
@@ -303,11 +436,12 @@ class TapReportBehindServiceTest {
         }
     }
 
-    /** One key: a character, Space, or with null Backspace. Its reports join [due]. */
+    /** One key: a character, Space, Enter ('\n'), or with null Backspace. Its reports join [due]. */
     private fun key(c: Char?) {
         val event = when (c) {
             null -> DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
             ' ' -> DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
+            '\n' -> DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
             else -> DynamicKeyboardView.KeyEvent(text = c.toString())
         }
         call("timedKey", event)
@@ -384,11 +518,16 @@ class TapReportBehindServiceTest {
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
-            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+            val enter = event.keyCode == KeyEvent.KEYCODE_ENTER
+            if (event.action != KeyEvent.ACTION_DOWN || (event.keyCode != KeyEvent.KEYCODE_DEL && !enter)) return super.sendKeyEvent(event)
             val text = field.text
             val a = Selection.getSelectionStart(text)
             val b = Selection.getSelectionEnd(text)
-            if (a != b) text.delete(minOf(a, b), maxOf(a, b)) else if (a > 0) text.delete(a - 1, a)
+            when {
+                enter -> text.replace(minOf(a, b), maxOf(a, b), "\n")
+                a != b -> text.delete(minOf(a, b), maxOf(a, b))
+                a > 0 -> text.delete(a - 1, a)
+            }
             return true
         }
     }

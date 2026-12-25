@@ -268,8 +268,8 @@ class UndoLateReportServiceTest {
     /**
      * The field's connection: an edit outside a batch, or the end of the outermost batch, is reported, as
      * TextView does. Delete key events are done as the editor does them: the harness has no window to send
-     * them through. After [slowCheckNext], the first read after a selection is set takes [SLOW_MS], once;
-     * with [slowAll], every read does.
+     * them through. After [slowCheckNext], the first read after a selection is set takes a tap's whole limit
+     * ([ReadLimit.TAP_LIMIT_MS]), once; with [slowAll], every read takes [SLOW_MS].
      */
     private inner class Editor(target: InputConnection) : InputConnectionWrapper(target, true) {
         var slowAll = false
@@ -277,7 +277,7 @@ class UndoLateReportServiceTest {
         private var depth = 0
         private var selectionSet = false
 
-        /** The first read after the next selection set takes [SLOW_MS]: the check Undo makes of the text it selected. */
+        /** The first read after the next selection set takes a tap's whole limit: the check Undo makes of the text it selected. */
         fun slowCheckNext() {
             slowCheck = true
             selectionSet = false
@@ -290,8 +290,11 @@ class UndoLateReportServiceTest {
         }
 
         private fun <T> read(answer: () -> T): T {
-            if (slowAll || slowCheck && selectionSet) {
+            if (slowCheck && selectionSet) {
                 slowCheck = false
+                // The tap's own limit: Undo may wait longer than a key (#808).
+                ShadowSystemClock.advanceBy(Duration.ofMillis(ReadLimit.TAP_LIMIT_MS))
+            } else if (slowAll) {
                 ShadowSystemClock.advanceBy(Duration.ofMillis(SLOW_MS))
             }
             return answer()

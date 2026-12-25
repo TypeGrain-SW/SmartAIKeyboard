@@ -43,7 +43,7 @@ class WordSourceLabelsTest {
 
     @Test
     fun `the saved codes are the ones the files keep`() {
-        assertEquals(listOf("typed", "edited", "undo", "picked", "hand", "ai", "unknown"), WordSource.entries.map { it.code })
+        assertEquals(listOf("typed", "edited", "undo", "picked", "hand", "ai", "unknown", "name"), WordSource.entries.map { it.code })
         assertEquals(listOf("deleted", "edited", "fixed", "cleanup", "review"), RemovedReason.entries.map { it.code })
         WordSource.entries.forEach { assertEquals(it, WordSource.byCode(it.code)) }
         RemovedReason.entries.forEach { assertEquals(it, RemovedReason.byCode(it.code)) }

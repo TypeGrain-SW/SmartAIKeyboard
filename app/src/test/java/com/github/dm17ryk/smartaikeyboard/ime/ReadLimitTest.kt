@@ -124,6 +124,39 @@ class ReadLimitTest {
     }
 
     @Test
+    fun `a tap may wait the tap limit, and its cut starts no pause and lengthens none`() {
+        limit.duringTap("history") {
+            assertEquals("x", read(ReadLimit.LIMIT_MS)) // a key's limit: a tap goes on
+            assertFalse(limit.refusing)
+            assertEquals("x", read(ReadLimit.TAP_LIMIT_MS - ReadLimit.LIMIT_MS))
+            assertTrue(limit.refusing)
+            assertNull(read(1))
+        }
+        assertEquals(listOf(ReadLimit.Cut("history", ReadLimit.TAP_LIMIT_MS, 2, 1, 0)), cuts)
+        assertEquals(1, limit.slowSpells)
+        // The next key reads as ever, and its own cut is a first one: a second's pause.
+        assertFalse(limit.refusing)
+        limit.during("letter") { assertFalse(limit.plain); read(500) }
+        assertEquals(ReadLimit.FIRST_PAUSE_MS, cuts.last().pauseMs)
+        assertEquals("the same slow spell", 1, limit.slowSpells)
+        // Another tap cut within that pause adds none to it either.
+        now += ReadLimit.FIRST_PAUSE_MS
+        limit.duringTap("history") { read(ReadLimit.TAP_LIMIT_MS) }
+        now += 10
+        limit.during("letter") { assertFalse(limit.plain); read(500) }
+        assertEquals(2000L, cuts.last().pauseMs)
+    }
+
+    @Test
+    fun `a tap within a key's pause reads nothing`() {
+        limit.during("letter") { read(500) }
+        limit.duringTap("history") {
+            assertTrue(limit.plain)
+            assertNull(read(1))
+        }
+    }
+
+    @Test
     fun `an editor that answers null at once is never cut`() {
         limit.during("letter") { repeat(20) { assertNull(limit.read(null) { now += 1; null }) } }
         assertEquals(0, limit.cuts)

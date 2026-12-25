@@ -55,6 +55,8 @@ enum class Look(val id: String, val dark: Boolean = false, val rtl: Boolean = fa
     DARK("dark", dark = true),
     /** Hebrew, right to left. */
     RTL("rtl_he", rtl = true),
+    /** Hebrew, right to left, dark. */
+    RTL_DARK("rtl_he_dark", dark = true, rtl = true),
     /** The largest common accessibility font size. */
     LARGE_FONT("font130", fontScale = 1.3f),
     /** The largest font size Android offers (200% since Android 14): the keys' labels stop growing (#266). */

@@ -365,9 +365,6 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** Any page has at least this many keys with a legend. */
         private const val MIN_LEGENDS = 20
 
-        /** The issue that fixes the neon skins' Large keys pages with hints in [KNOWN_LOW]. */
-        private const val HINT_GLOW_ISSUE = "#728"
-
         /** A known page's labels under 4.5:1, the lowest contrast any of them may come to ([floor]), and the [issue] that fixes them. */
         private class Known(val floor: Double, vararg labels: String, val issue: String) {
             val labels: Set<String> = labels.toSet()
@@ -375,18 +372,13 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
         /**
          * Pages known to have legends under 4.5:1, each with its low labels, the lowest contrast they may come to (a
-         * little under the lowest measured) and the issue that fixes them. Laser and Alien membrane with hints on
-         * ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. The gem skins of #611 are off the list: their
-         * wide letters, long labels and tails (Clear diamond's Hebrew ones, #739) reached past the stone's table onto
-         * its lit facets, and the table now grows round the label (#663). A label not listed under 4.5:1, or a listed
-         * one under the floor, fails the test; so does a listed page that passes, so the list never keeps a page that
-         * is fixed.
+         * little under the lowest measured) and the issue that fixes them. None now: Laser and Alien membrane with
+         * hints on (#728) read since the large letters keep clear of their hints' light (#768), and the gem skins of
+         * #611 since the stone's table grows round the label (#663). A label not listed under 4.5:1, or a listed one
+         * under the floor, fails the test; so does a listed page that passes, so the list never keeps a page that is
+         * fixed.
          */
-        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
-            ("laser" to LegendPage.LARGE_HINTS) to Known(1.21, "d", issue = HINT_GLOW_ISSUE),
-            ("laser" to LegendPage.HE_LARGE_HINTS) to Known(1.21, "ר", "־", issue = HINT_GLOW_ISSUE),
-            ("alien_membrane" to LegendPage.HE_LARGE_HINTS) to Known(2.03, "׳", issue = HINT_GLOW_ISSUE),
-        )
+        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = emptyMap()
 
         private val SWIPE_ARROWS = setOf("‹", "›")
         private const val BLACK = 0xFF000000.toInt()
