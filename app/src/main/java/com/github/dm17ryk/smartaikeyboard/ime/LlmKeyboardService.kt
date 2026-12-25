@@ -553,6 +553,8 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.addressProbe = { Looper.myLooper() === Looper.getMainLooper() && addressNow() }
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
+        learner.capitals = { lang -> correctors.capitalsOf(lang) }
+        learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         session.onCommitted = { learner.onCommitted(it); noteRecentWord(it) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
@@ -3874,7 +3876,9 @@ class LlmKeyboardService : InputMethodService() {
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
         learner.onReplaced(
-            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart,
+            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START),
+            now.textBefore, now.fieldStart,
             fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
         )
         showSuggestions(session.currentWord)
