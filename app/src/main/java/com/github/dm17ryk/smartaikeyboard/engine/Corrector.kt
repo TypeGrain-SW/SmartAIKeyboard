@@ -796,6 +796,24 @@ class Corrector(
     fun hyphenWord(parts: List<String>): String? =
         hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless(blocked::hits)
 
+    /**
+     * The dictionary's word for [parts] typed with a hyphen between each two and a space beside it ("кто",
+     * "то" of "кто -то"; "e", "mail" of "e - mail"), after the word [context], each letter in the case typed.
+     * The hyphen is the user's, so any hyphenated word the dictionary has will do ("e-mail", though "email"
+     * is about as common, and "תל-אביב", in any language), unless it has it as a typo of the joined
+     * spelling ([Hyphens.isDominated]: "так-же"). Never a word said twice ("hello - hello", "привет -
+     * привет"): the dictionary has such doubles from subtitles, and a dash between the same word twice is
+     * as often a repetition, so it stays as typed. Null otherwise, and never a Never suggest word (#45, #796).
+     */
+    fun typedHyphenWord(parts: List<String>): String? {
+        if (parts.size < 2 || parts.any { it.isEmpty() }) return null
+        val lower = parts.map { it.lowercase() }
+        if (lower.distinct().size == 1) return null
+        val word = lower.joinToString("-")
+        if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
+        return matchCase(parts.joinToString(""), word).takeUnless(blocked::hits)
+    }
+
     /** Told about every word removed with [removeUserWord], to drop it from the saved dictionary. */
     @Volatile var onWordForgotten: (String) -> Unit = {}
 
