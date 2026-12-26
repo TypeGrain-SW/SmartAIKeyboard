@@ -503,6 +503,45 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a report of a state from before the read that a newer one looks like is the older one, late (#858)`() {
+        field.fieldStarted()
+        read("привет ")
+        field.composed("м", 1)
+        read("привет м") // right before Delete; the report of "м" is still to come
+        field.composed("", 1) // Delete takes the letter
+        field.composed("г", 1) // and a letter typed at once leaves the same selection and composing text as "м"
+        field.selectionReported(8, 8, 7, 8, wordOpen = true)
+        assertEquals("the report of \"м\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(8, 8, 7, 8, wordOpen = true)
+        assertEquals("the report of \"г\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("привет г", 8, 8), field.state)
+    }
+
+    @Test
+    fun `reports of a letter Undo took, split in two and late, are told from the letter typed again (#858)`() {
+        field.fieldStarted()
+        read("a far ")
+        field.composed("x", 1)
+        read("a far x") // Undo reads first; the report of "x" is still to come, its selection and its composing text apart
+        field.finishedComposing()
+        field.selectionSet(6, 7)
+        field.committed("", 1)
+        read("a far ")
+        field.selectionReported(7, 7)
+        assertEquals("past the end of the text: late, no tap", ExpectedField.Report.LATE, field.lastReport)
+        field.composed("t", 1)
+        field.selectionReported(7, 7, 6, 7, wordOpen = true)
+        assertEquals("the second half of the report of \"x\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the report of the Undo", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 6, 7, wordOpen = true)
+        assertEquals("the report of \"t\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("a far t", 7, 7), field.state)
+    }
+
+    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")

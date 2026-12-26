@@ -1081,7 +1081,66 @@ class LateReportServiceTest {
         assertEquals("nothing after it changes it", undone, text())
     }
 
+    @Test
+    fun `the word typed right after Undo of a letter or a pick, or after Delete, is corrected with reports late (#858)`() {
+        val scenes = mapOf<String, (Int) -> Unit>(
+            "Undo of a letter" to { lag ->
+                typeLate("a fsr x", lag)
+                call("undoTap")
+                idle()
+                note()
+                reportBehind(lag)
+                typeLate("teh ", lag)
+            },
+            "Undo of a pick" to { lag ->
+                typeLate("a fa", lag)
+                settle() // the strip is read before the pick
+                setField("suggestionsWord", "fa")
+                call("onSuggestionPicked", SuggestionStripView.Item("far"))
+                idle()
+                note()
+                reportBehind(lag)
+                call("undoTap")
+                idle()
+                note()
+                reportBehind(lag)
+                typeLate(" teh ", lag)
+            },
+            "a stray letter deleted" to { lag ->
+                typeLate("a far x", lag)
+                key(null)
+                reportBehind(lag)
+                typeLate("teh ", lag)
+            },
+        )
+        val wrong = ArrayList<String>()
+        for ((name, scene) in scenes) {
+            var onTime: String? = null
+            for (split in listOf(false, true)) for (lag in 0..5) {
+                fresh()
+                // Nothing a run learned (a word kept as typed) changes the next.
+                (field("learner") as FinalEditLearner).newField()
+                en().personal = com.github.dm17ryk.smartaikeyboard.engine.PersonalModel("en")
+                splitReports = split
+                scene(lag)
+                settle()
+                splitReports = false
+                val got = text()
+                val reference = onTime ?: got.also { onTime = it }
+                println("$name, ${if (split) "split" else "whole"}, $lag keys late: \"$got\"")
+                if (!got.endsWith("the ")) wrong += "$name, ${if (split) "split" else "whole"}, $lag keys late: \"$got\", the last word not corrected"
+                if (got != reference) wrong += "$name, ${if (split) "split" else "whole"}, $lag keys late: \"$got\", in time \"$reference\""
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** Hands over the reports due but those of the newest [lag] keys. */
+    private fun reportBehind(lag: Int) {
+        while (due.size > lag * (if (splitReports) 2 else 1)) report(due.removeFirst())
+    }
 
     private fun text() = field.text.toString()
 

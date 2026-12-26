@@ -109,6 +109,23 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     }
 
     /**
+     * Which state of [readPast] a report of [selection] with [composing] is, in the order the editor
+     * reports them (#858): the first state with that selection, its selection alone reported first when it
+     * has composing text, which a second call tells ([selectionAlone]); else of the states in a row with it,
+     * the one exactly as reported; else, their reports merged away, a later state exactly as reported. -1
+     * for none. The Delete or Undo since may have left a state that looks the same: it is reported after.
+     */
+    private fun indexOfLate(selection: Pair<Int, Int>, composing: Pair<Int, Int>?): Int {
+        val first = readPast.indexOfFirst { it.selection == selection }
+        if (first < 0) return -1
+        if (composing == null && readPast[first].composing != null) return first
+        var last = first
+        while (last + 1 < readPast.size && readPast[last + 1].selection == selection) last++
+        for (k in first..last) if (readPast[k].composing == composing) return k
+        return readPast.indexOf(Sent(selection, composing))
+    }
+
+    /**
      * False when the selection was moved by the user or the app while edits of the keyboard were on
      * their way to the editor: they may have gone where the cursor went instead of where [change] has
      * them, and the text may not tell (a "1" typed before or after a "1"). False too when the edits
@@ -266,23 +283,31 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         }
         expire()
         val now = text
-        val i = indexOfReport(sentSelections, reported, composingReported)
         // The selection the keyboard's edits leave, but the composing text of an older state from before
         // the read (a word corrected to one letter less, the space after it making up for it): late (#763).
         val past = readPast.indexOf(Sent(reported, composingReported))
+        // A state from before the read, though one since looks the same (a letter typed again where Delete or
+        // Undo took one, #858): reports come in order, so it is the older one.
+        val inOrder = indexOfLate(reported, composingReported)
+        val i = if (inOrder >= 0) -1 else indexOfReport(sentSelections, reported, composingReported)
         // The state the keyboard's edits leave now, but also an older one of theirs from before the read with
         // newer ones after it, all still to be reported (a space typed again after Delete took one, #783):
         // reports come in order, so it is the older one.
-        val olderTwin = Sent(reported, composingReported) == currentState() && past in 0 until readPast.lastIndex
-        val olderState = i < 0 && now != null && (Sent(reported, composingReported) != currentState() && past >= 0 || olderTwin)
+        val olderTwin = Sent(reported, composingReported) == currentState() && past >= 0 &&
+            (past < readPast.lastIndex || sentSelections.isNotEmpty())
+        val olderState = i < 0 && now != null && (Sent(reported, composingReported) != currentState() && inOrder >= 0 || olderTwin)
         val ours = i >= 0 || !olderState && now != null && reported.first == selStart && reported.second == selEnd
         // A late report of a selection from before the read: what the field held then is not bounded here.
-        val late = if (ours) -1 else indexOfReport(readPast, reported, composingReported)
+        val late = if (ours) -1 else if (inOrder >= 0) inOrder else indexOfReport(readPast, reported, composingReported)
         // Newer selections of the keyboard's still to be reported: the one from before the read may be late (#763).
         val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty())
-        // Composing text the keyboard's edits had then and have no more: no tap makes it, so the report is late.
-        val surelyLate = lateOwn && composingReported != null && composingReported != currentComposing() &&
-            readPast[late] == Sent(reported, composingReported)
+        val farthest = maxOf(reported.second, composingReported?.second ?: 0)
+        // Composing text the keyboard's edits had then and have no more, or a selection past the end of the text
+        // they leave now (Undo took a letter, #858): no tap makes it, so the report is late.
+        val surelyLate = lateOwn && (
+            composingReported != null && composingReported != currentComposing() && readPast[late] == Sent(reported, composingReported) ||
+                now != null && farthest > now.length
+            )
         // One of the keyboard's older selections, newer ones of its still to come: late, or a tap that landed there.
         val older = i >= 0 && i < sentSelections.lastIndex || lateOwn
         lastReport = when {
@@ -295,7 +320,6 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         // The keyboard's edits all arrived: the report is of the field as they leave it. Not a late one,
         // whose composing text is of an older edit (#763).
         val allArrived = if (i >= 0) i == sentSelections.lastIndex else ours || !lateOwn && sentSelections.isEmpty()
-        val farthest = maxOf(reported.second, composingReported?.second ?: 0)
         if (late < 0 && reach >= 0 && farthest > reach) changedElsewhere = true
         if (late < 0 && !ours && now == null && sentSelections.isEmpty() && lengthLimit >= 0 && farthest > lengthLimit) changedElsewhere = true
         if (allArrived) composingSeen(composingReported)
