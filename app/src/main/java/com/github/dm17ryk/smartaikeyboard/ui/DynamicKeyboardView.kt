@@ -2000,8 +2000,6 @@ class DynamicKeyboardView(
         // Its glow keeps mostly to the face too (#768): only a part of it counts, as a halo may run a little over the edge.
         // It is fitted with the page's letters centred on the face, and lifted there ([pageLift]). A light legend keeps
         // off the top of a gloss and off a glint (#768): there it would read under 4.5:1, so it goes lower first.
-        // An interlocking hexagon's face is not measured as drawn (#778): its large letters are fitted as a normal key's.
-        val measured = style.outline != KeyOutline.HONEYCOMB
         // A rimmed key's round face takes a large key's label as a skin's face does (#779): the page's letters centred
         // on it, with room under their tails. Fitted where it was laid out, low under the room kept for a hint these keys
         // do not have, the face's narrowing foot held a Russian page's letters hardly larger than a normal key's. The rim
@@ -2010,10 +2008,10 @@ class DynamicKeyboardView(
         val centredRound = face != null && fit.labelDrop > 0f && !ring
         // A normal key's letter under a hint on its face's rim (#853) keeps on a skin's face too, lowered with its page's.
         val rim = onRim(fit)
-        val rimFace = if (rim && face == null && measured) cap.restingSkinFace(w, h) else null
+        val rimFace = if (rim && face == null) cap.restingSkinFace(w, h) else null
         val skinFace = when {
             centredRound -> face
-            face == null && fit.labelDrop > 0f && measured -> cap.restingSkinFace(w, h, offLights = true)
+            face == null && fit.labelDrop > 0f -> cap.restingSkinFace(w, h, offLights = true)
             else -> rimFace
         }
         val largeOnFace = skinFace != null && !centredRound && rimFace == null
@@ -2277,9 +2275,6 @@ class DynamicKeyboardView(
      * before (#768), or where most hints keep it anyway while a few give way for larger letters, the hints give way
      * further, down to half a normal key's ([LegendFit.MIN_HINT_SHARE]). A wide letter
      * is drawn narrower first, as on any large page ([squeezeLarge]).
-     *
-     * A face drawn interlocking ([KeyOutline.HONEYCOMB]) is not measured as drawn, so it holds no letters (#778): its
-     * page is held to a normal key's size, as a normal key's letters are fitted.
      */
     private fun keepLargeFloor() {
         largeFloorShare = null
@@ -2288,7 +2283,7 @@ class DynamicKeyboardView(
         val full = large.maxOfOrNull { it.fullPx } ?: return
         val floor = (normalLetterPx() / full).coerceAtMost(1f)
         fun share() = minOf(labelShare(shifted = false), if (cased) labelShare(shifted = true) else 1f)
-        if (share() >= floor && style.outline != KeyOutline.HONEYCOMB) return
+        if (share() >= floor) return
         largeFloorShare = floor
         val hint = large.firstOrNull { it.hintFullPx > 0f }?.let { normalHintPx() / it.hintFullPx } ?: 1f
         val least = LARGE_FLOOR_LEAST * floor

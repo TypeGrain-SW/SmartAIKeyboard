@@ -114,10 +114,8 @@ class LargeKeysSizeTest(
                     check(dp >= MIN_HINT_DP - HINT_SLACK_DP) { "$case: the hints are only ${fmt(dp, 1)} dp tall" }
                 }
             }
-            // On its face with its tail margin, at every size, with hints and Shift (#768), but a face not measured as drawn.
-            if (skinId !in UNMEASURED_FACE) {
-                check(large.offFace.isEmpty()) { "$case: letters off their faces or short of their tail margin: ${large.offFace}" }
-            }
+            // On its face with its tail margin, at every size, with hints and Shift (#768): a honeycomb's hexagon as drawn (#778).
+            check(large.offFace.isEmpty()) { "$case: letters off their faces or short of their tail margin: ${large.offFace}" }
             // A wide letter is drawn narrower (#768), never past the least width; a normal key's never.
             check(normal.narrowed.isEmpty()) { "$case: normal letters drawn narrower: ${normal.narrowed}" }
             val tooNarrow = large.narrowed.filter { it.second < LEAST_SCALE_X - SCALE_SLACK }
@@ -314,18 +312,13 @@ class LargeKeysSizeTest(
          */
         private const val FLOOR_HINT = 0.8f
 
-        /**
-         * The skins whose faces are not measured as drawn, left for #778: honey_dark's interlocking hexagons. Their large
-         * letters are fitted as a normal key's, at a normal key's size, and may reach over the face as measured here.
-         */
-        private val UNMEASURED_FACE = setOf("honey_dark")
-
         /** A letter this much larger than the normal keys' size is still drawn at it, the views' rounding aside. */
         private const val NORMAL_SLACK = 1.01f
 
         /**
          * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
-         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons are left for #778, and the ring
+         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons with hints (their corner hint under
+         * the hexagon's slanted edge, the letters under it, the mechanical Russian pages at a normal key's size), and the ring
          * glyph skin's round faces are laid out by their rings. The typewriter, steam and sweet mix skins' round faces
          * inside their rims hold the letters centred (#779), at least 1.2 times a normal key's: the circle's narrowing
          * top and foot hold the tall letters (Й, Щ, ק). A growth under 1 is a page at the normal
@@ -354,8 +347,8 @@ class LargeKeysSizeTest(
             "laser" to 0.92f,
             "alien_glyphs" to 0.98f,
             "alien_membrane" to 0.98f,
-            "honey_light" to 0.96f,
-            "honey_dark" to 0.96f,
+            "honey_light" to 0.98f,
+            "honey_dark" to 0.98f,
             "blueprint" to 0.98f,
             "newyear_red_gold" to 0.95f,
             "newyear_silver_blue" to 0.90f,
