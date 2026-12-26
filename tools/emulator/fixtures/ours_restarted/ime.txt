@@ -1,0 +1,1 @@
+com.typegrain.keyboard/com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService

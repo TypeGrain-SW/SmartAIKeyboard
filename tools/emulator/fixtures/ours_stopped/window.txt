@@ -1,0 +1,27 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  Window #0 Window{49a96d2 u0 ScreenDecorOverlayBottom}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
+  Window #1 Window{1b8c0f u0 ScreenDecorOverlay}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
+  Window #2 Window{fcc8fa2 u0 EdgeBackGestureHandler0}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
+  Window #3 Window{f7304fc u0 Taskbar}:
+    mOwnerUid=10182 showForAllUsers=true package=com.google.android.apps.nexuslauncher appop=NONE
+  Window #4 Window{51a5f60 u0 NotificationShade}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
+  Window #5 Window{5af80ea u0 StatusBar}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
+  Window #6 Window{6cc6af5 u0 ShellDropTarget}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=SYSTEM_ALERT_WINDOW
+  Window #7 Window{d184117 u0 InputMethod}:
+    mOwnerUid=10147 showForAllUsers=false package=com.google.android.gms appop=NONE
+  Window #8 Window{6731b14 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}:
+    mOwnerUid=10182 showForAllUsers=false package=com.google.android.apps.nexuslauncher appop=NONE
+  Window #9 Window{638ff7b u0 com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.search.SearchActivity}:
+    mOwnerUid=10144 showForAllUsers=false package=com.google.android.settings.intelligence appop=NONE
+  Window #10 Window{3ff67a4 u0 com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.search.SearchActivity}:
+    mOwnerUid=10144 showForAllUsers=false package=com.google.android.settings.intelligence appop=NONE
+  Window #11 Window{a0ec56b u0 com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.search.SearchActivity}:
+    mOwnerUid=10144 showForAllUsers=false package=com.google.android.settings.intelligence appop=NONE
+  Window #12 Window{21e0ec0 u0 com.android.systemui.wallpapers.ImageWallpaper}:
+    mOwnerUid=10187 showForAllUsers=true package=com.android.systemui appop=NONE
