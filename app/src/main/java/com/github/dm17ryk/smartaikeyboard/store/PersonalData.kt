@@ -158,7 +158,7 @@ class PersonalData @VisibleForTesting internal constructor(
         data.capitals.dropIdle()
         if (data.capitals.hasChanges) saver.changed()
         // A word stored under both spellings of its geresh was read as one: the row not kept is deleted at the next save (#761).
-        if (data.words.hasChanges) saver.changed()
+        if (data.words.hasChanges || data.model.hasChanges) saver.changed()
         loaded[lang] = data
         if (!restQueued) {
             restQueued = true

@@ -801,10 +801,9 @@ class Corrector(
 
     /** [text] with the geresh mark the user's own word has, when the user taught it with the other one. */
     private fun ownMark(text: String, fixes: Set<String>): String {
-        if ('\'' !in text) return text
-        val other = Lexicon.otherMark(text) ?: return text
-        val theirs = other in fixes || (text !in userWords && text !in keptWords && (other in userWords || other in keptWords))
-        return if (theirs) other else text
+        if ('\'' !in text || text in userWords || text in keptWords) return text
+        // The spelling the user wrote it with, if not this one: a taught word, a kept word, or a fix target.
+        return Lexicon.variants(text).firstOrNull { it != text && (it in userWords || it in keptWords || it in fixes) } ?: text
     }
 
     private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
@@ -886,16 +885,17 @@ class Corrector(
     /**
      * The one rule for the user's own words (#761): they are stored as the user wrote them, with the
      * geresh sign or with the apostrophe, and every look-up asks for both spellings. Stores written
-     * before hold either.
+     * before hold either, or a mix of both in a word with more than one mark ([Lexicon.variants]).
      */
     private fun Set<String>.holds(word: String): Boolean =
-        word in this || (hasGeresh && Lexicon.otherMark(word)?.let { it in this } == true)
+        word in this || (hasGeresh && Lexicon.variants(word).any { it in this })
 
-    /** Removes [word] in both spellings; true when either was there. */
+    /** Removes [word] in every spelling; true when any was there. */
     private fun MutableSet<String>.dropBoth(word: String): Boolean {
-        val first = remove(word)
-        val second = hasGeresh && Lexicon.otherMark(word)?.let { remove(it) } == true
-        return first || second
+        if (!hasGeresh) return remove(word)
+        var any = false
+        for (v in Lexicon.variants(word)) if (remove(v)) any = true
+        return any
     }
 
     /** The known misspellings of each right form ([misspellings], #404), for [farSlipsLead]. */
