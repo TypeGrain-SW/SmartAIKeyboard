@@ -33,8 +33,14 @@ internal object CraftOutlines {
     private const val INNER_MAX = 0.45f
     private const val BOX_SAMPLES = 6
 
-    fun shape(outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, seed: Int): OutlineShape.Polygon = when (outline) {
-        KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB -> hex(l, t, r, b)
+    /** Whether a hexagon key [w] x [h] lies on its side, pointed at its ends ([OutlineGeometry.wide]). */
+    fun long(w: Float, h: Float): Boolean = w > h * HEX_LONG_ASPECT
+
+    /** [outline] in the box [l], [t], [r], [b]; a hexagon key long ([long]) where [wide]. */
+    fun shape(
+        outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, seed: Int, wide: Boolean = long(r - l, b - t),
+    ): OutlineShape.Polygon = when (outline) {
+        KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB -> hex(l, t, r, b, wide)
         KeyOutline.ROUGH -> rough(l, t, r, b, seed)
         KeyOutline.CHIPPED -> chipped(l, t, r, b, seed)
         KeyOutline.PLATE -> {
@@ -48,13 +54,13 @@ internal object CraftOutlines {
         else -> error("$outline is not a craft outline")
     }
 
-    fun innerBox(outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, out: FloatArray, seed: Int) {
+    fun innerBox(outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, out: FloatArray, seed: Int, wide: Boolean = long(r - l, b - t)) {
         fun set(x0: Float, y0: Float, x1: Float, y1: Float) { out[0] = x0; out[1] = y0; out[2] = x1; out[3] = y1 }
         val w = r - l
         val h = b - t
         when (outline) {
             KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB ->
-                if (w > h * HEX_LONG_ASPECT) longPoint(w, h).let { set(l + it, t, r - it, b) }
+                if (wide) longPoint(w, h).let { set(l + it, t, r - it, b) }
                 else hexPoint(w, h).let { set(l, t + it, r, b - it) }
             else -> {
                 // The least inset, in steps, whose box lies inside this key's own outline.
@@ -94,12 +100,12 @@ internal object CraftOutlines {
 
     private fun longPoint(w: Float, h: Float): Float = min(h * HEX_LONG_POINT, w / 4f)
 
-    private fun hex(l: Float, t: Float, r: Float, b: Float): OutlineShape.Polygon {
+    private fun hex(l: Float, t: Float, r: Float, b: Float, long: Boolean): OutlineShape.Polygon {
         val w = r - l
         val h = b - t
         val cx = (l + r) / 2f
         val cy = (t + b) / 2f
-        val pts = if (w > h * HEX_LONG_ASPECT) {
+        val pts = if (long) {
             val d = longPoint(w, h)
             floatArrayOf(l, cy, l + d, t, r - d, t, r, cy, r - d, b, l + d, b)
         } else {

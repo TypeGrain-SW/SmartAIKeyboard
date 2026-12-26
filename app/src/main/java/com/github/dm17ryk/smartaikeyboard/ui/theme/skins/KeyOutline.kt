@@ -136,21 +136,40 @@ object OutlineGeometry {
     private val SHARD = Irregular(points = 7, minReach = 0.72f, jitter = 0.35f, smooth = false)
 
     /**
-     * [outline] in the box [l], [t], [r], [b]. [cornerRatio] is the rounded rectangle's corner as a share
-     * of the shorter side; [seed] makes a [KeyOutline.seeded] outline this key's own.
+     * Whether [outline] takes its wide form in a box [w] x [h] (#876): a pill for a [KeyOutline.CIRCLE] or a
+     * [KeyOutline.OVAL_PILL], an oval for a [KeyOutline.ORB], a long hexagon for a [KeyOutline.HEX_KEY] or a
+     * [KeyOutline.HONEYCOMB]. A key chooses it once, from its own box, for all its parts ([shape]'s `wide`): its
+     * body, its walls and its face each chose by their own box, and a mechanical Enter's body a little over the
+     * hexagon's ratio and its face a little under it took two kinds of hexagon, the body's corners out past the face's.
+     * False for the outlines with one form.
      */
-    fun shape(outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, cornerRatio: Float, seed: Int): OutlineShape {
+    fun wide(outline: KeyOutline, w: Float, h: Float): Boolean = when (outline) {
+        KeyOutline.CIRCLE, KeyOutline.OVAL_PILL -> w > h * CIRCLE_MAX_ASPECT
+        KeyOutline.ORB -> w > h * ORB_MAX_ASPECT
+        KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB -> CraftOutlines.long(w, h)
+        else -> false
+    }
+
+    /**
+     * [outline] in the box [l], [t], [r], [b]. [cornerRatio] is the rounded rectangle's corner as a share
+     * of the shorter side; [seed] makes a [KeyOutline.seeded] outline this key's own. [wide] is its form
+     * ([OutlineGeometry.wide]): by default the one this box takes.
+     */
+    fun shape(
+        outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, cornerRatio: Float, seed: Int,
+        wide: Boolean = wide(outline, r - l, b - t),
+    ): OutlineShape {
         val w = r - l
         val h = b - t
         val cx = (l + r) / 2f
         val cy = (t + b) / 2f
         return when (outline) {
             KeyOutline.ROUNDED -> min(w, h).times(cornerRatio).let { OutlineShape.RoundBox(l, t, r, b, it, it) }
-            KeyOutline.CIRCLE -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else circle(cx, cy, min(w, h) / 2f)
+            KeyOutline.CIRCLE -> if (wide) pill(l, t, r, b) else circle(cx, cy, min(w, h) / 2f)
             KeyOutline.BAUBLE -> circle(cx, cy, min(w, h) / 2f)
             KeyOutline.PILL -> pill(l, t, r, b)
             KeyOutline.OVAL -> OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
-            KeyOutline.OVAL_PILL -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
+            KeyOutline.OVAL_PILL -> if (wide) pill(l, t, r, b) else OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
             KeyOutline.BUBBLE -> OutlineShape.RoundBox(l, t, r, b, w / 2f, min(h * BUBBLE_CORNER, w / 2f).coerceAtMost(h / 2f))
             KeyOutline.HEX_POINTY -> OutlineShape.Polygon(
                 floatArrayOf(cx, t, r, t + h / 4f, r, b - h / 4f, cx, b, l, b - h / 4f, l, t + h / 4f), smooth = false,
@@ -167,23 +186,26 @@ object OutlineGeometry {
             }
             KeyOutline.BLOB -> irregular(BLOB, l, t, r, b, seed * 31 + outline.salt)
             KeyOutline.SHARD -> irregular(SHARD, l, t, r, b, seed * 31 + outline.salt)
-            KeyOutline.ORB -> if (w > h * ORB_MAX_ASPECT) OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f) else {
+            KeyOutline.ORB -> if (wide) OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f) else {
                 val d = min(w, h) / 2f
                 OutlineShape.RoundBox(cx - d, cy - d, cx + d, cy + d, d, d)
             }
             KeyOutline.CUT -> OutlineCuts.cut(l, t, r, b, seed * 31 + outline.salt)
             KeyOutline.NOTCHES -> OutlineCuts.notches(l, t, r, b, seed * 31 + outline.salt)
             KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE ->
-                CraftOutlines.shape(outline, l, t, r, b, seed * 31 + outline.salt)
+                CraftOutlines.shape(outline, l, t, r, b, seed * 31 + outline.salt, wide)
         }
     }
 
     /**
      * A box inside [outline] laid out in [l], [t], [r], [b], written to [out] (left, top, right, bottom):
      * where a legend and a corner symbol stay on the key. For [KeyOutline.ROUNDED] it is the whole box
-     * (the keycap keeps its own rule for the corners).
+     * (the keycap keeps its own rule for the corners). [wide] is the outline's form, as for [shape].
      */
-    fun innerBox(outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, out: FloatArray, seed: Int = 0) {
+    fun innerBox(
+        outline: KeyOutline, l: Float, t: Float, r: Float, b: Float, out: FloatArray, seed: Int = 0,
+        wide: Boolean = wide(outline, r - l, b - t),
+    ) {
         val w = r - l
         val h = b - t
         val cx = (l + r) / 2f
@@ -193,7 +215,7 @@ object OutlineGeometry {
             KeyOutline.ROUNDED -> set(l, t, r, b)
             KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE, KeyOutline.OVAL_PILL, KeyOutline.ORB, KeyOutline.BAUBLE -> {
                 // The square inside a circle, the rectangle inside an ellipse (corners at 45 degrees).
-                val box = shape(outline, l, t, r, b, 0f, 0) as OutlineShape.RoundBox
+                val box = shape(outline, l, t, r, b, 0f, 0, wide) as OutlineShape.RoundBox
                 val kx = box.rx * (1f - SQRT_HALF)
                 val ky = box.ry * (1f - SQRT_HALF)
                 set(box.left + kx, box.top + ky, box.right - kx, box.bottom - ky)
@@ -210,7 +232,7 @@ object OutlineGeometry {
                 set(cx - w / 2f * k, cy - h / 2f * k, cx + w / 2f * k, cy + h / 2f * k)
             }
             KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE ->
-                CraftOutlines.innerBox(outline, l, t, r, b, out, seed * 31 + outline.salt)
+                CraftOutlines.innerBox(outline, l, t, r, b, out, seed * 31 + outline.salt, wide)
         }
     }
 
