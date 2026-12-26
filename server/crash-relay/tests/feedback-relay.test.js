@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createRelay, FEEDBACK_DAYS, FEEDBACK_RETRIES_PER_RUN, FEEDBACK_RETRY_FETCHES, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY,
+  createRelay, FEEDBACK_DAYS, FEEDBACK_LOOKUP_PAGES, FEEDBACK_LOOKUP_PER_PAGE, FEEDBACK_RETRIES_PER_RUN, FEEDBACK_RETRY_FETCHES,
+  MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY,
 } from '../src/relay.js';
 import { FEEDBACK_KINDS, FEEDBACK_LIMITS, feedbackBody, feedbackMarker, validateFeedback } from '../src/feedback.js';
 import { FEEDBACK_CLAIM_TIMEOUT_MS } from '../src/feedback-store.js';
@@ -426,6 +427,92 @@ test('a message tried before but never made is filed once the look-up finds noth
   assert.equal(github.issues.length, 1);
   assert.equal(rows()[0].issue_number, 300);
 });
+
+// Look-ups with many issues in the private repo (#734).
+
+/** A relay whose fake GitHub dates the issues it makes by the relay's clock, so creation times follow the test. */
+function setupDated(options = {}) {
+  let relay = null;
+  const github = fakeGithub({ ...options, clock: () => relay.clock.now });
+  relay = setup({ github });
+  return relay;
+}
+const lookupMax = FEEDBACK_LOOKUP_PAGES * FEEDBACK_LOOKUP_PER_PAGE;
+
+test('a message with too many older issues to look through waits, and the retry goes on with the later ones (#734)', async () => {
+  const { send, cron, rows, clock, github, logs } = setupDated({ failing: ['issue'] });
+  const stuck = feedbackMessage({ installId: 'install-stuck', title: 'Stuck' });
+  await send(stuck);
+  // More old issues than the look-up reads, all updated after the first message arrived but before the next ones.
+  for (let i = 0; i <= lookupMax; i++) github.seed({ createdAt: NOW - 30 * DAY_MS + i, updatedAt: NOW + 3600_000, labels: ['other'] });
+  clock.now = NOW + 2 * 3600_000;
+  await send(feedbackMessage({ installId: 'install-later', title: 'Later' }));
+  github.heal('issue');
+  clock.now = NOW + 3 * 3600_000;
+  await cron();
+  // The first message's look-up read its pages and gave up: it waits, filed nowhere, its claim free.
+  assert.equal(github.of('list').filter((c) => c.query.get('since') === new Date(NOW - 60_000).toISOString()).length, FEEDBACK_LOOKUP_PAGES);
+  const row = (id) => rows().find((r) => r.id === id);
+  assert.equal(row(stuck.messageId).issue_number, null);
+  assert.equal(row(stuck.messageId).issue_claim, null);
+  assert.match(logs.join('\n'), /not filed again blind/);
+  // The later message is filed all the same, once.
+  const filed = github.issues.filter((i) => i.labels.includes('feedback'));
+  assert.equal(filed.length, 1);
+  assert.match(filed[0].title, /Later$/);
+  assert.notEqual(rows().find((r) => r.install_id === 'install-later').issue_number, null);
+  // Nothing is filed blind for the first one at the next run either.
+  await cron();
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+});
+
+test('an issue whose answer was lost is found on the first page, however many issues were made after it (#734)', async () => {
+  const { send, cron, rows, clock, github } = setupDated({ lost: ['issue'] });
+  await send(feedbackMessage());
+  assert.equal(github.issues.length, 1);
+  for (let i = 0; i < lookupMax + 500; i++) github.seed({ createdAt: NOW + 3600_000 + i, labels: ['other'] });
+  github.heal('issue');
+  clock.now = NOW + 2 * 3600_000;
+  await cron();
+  assert.equal(github.of('list').length, 1);
+  assert.equal(github.of('issue').length, 1);
+  assert.equal(rows()[0].issue_number, 300);
+});
+
+test('a message never made is filed after one page, however many issues were made after its send (#734)', async () => {
+  const { send, cron, rows, clock, github } = setupDated({ failing: ['issue'] });
+  await send(feedbackMessage());
+  for (let i = 0; i < lookupMax + 500; i++) github.seed({ createdAt: NOW + 3600_000 + i, labels: ['other'] });
+  github.heal('issue');
+  clock.now = NOW + 2 * 3600_000;
+  await cron();
+  assert.equal(github.of('list').length, 1);
+  assert.equal(github.of('issue').length, 2);
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+  assert.notEqual(rows()[0].issue_number, null);
+});
+
+test('the look-up reaches the issue of the latest send, past issues made after the first one (#734)', async () => {
+  const { send, cron, rows, clock, github } = setupDated({ failing: ['issue'] });
+  await send(feedbackMessage());
+  // Another issue an hour after the first send, which made none.
+  github.seed({ createdAt: NOW + 3600_000, labels: ['other'] });
+  // A day later the cron sends it again: GitHub makes the issue, but its answer is lost.
+  github.heal('issue');
+  github.lose('issue');
+  clock.now = NOW + DAY_MS;
+  await cron();
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+  assert.equal(rows()[0].issue_number, null);
+  assert.equal(rows()[0].issue_tried, NOW + DAY_MS);
+  // The next day's look-up finds it, so no second issue is made.
+  github.heal('issue');
+  clock.now = NOW + 2 * DAY_MS;
+  await cron();
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+  assert.equal(rows()[0].issue_number, github.issues.find((i) => i.labels.includes('feedback')).number);
+});
+
 test('a marker quoted in another message (its contact) is not taken for the issue of this one', async () => {
   const github = fakeGithub({ failing: ['issue'] });
   const { send, cron, rows, clock } = setup({ github });
