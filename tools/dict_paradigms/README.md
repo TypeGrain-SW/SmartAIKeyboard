@@ -92,6 +92,9 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   Lebedev (BSD-style licence), pinned in `SECOND_DICTIONARIES` and downloaded into `.cache` on the
   first run. It only chooses among the morphology's forms; none of its words is copied. Each form gets
   `GENERATED_MIN_COUNT` and, like every generated form, scores as the rarest corpus word.
+  The forms the second dictionary lacks, words or misspellings, are not added: `--write` puts them at
+  the end of `assets/spelling/<lang>.txt`, after the `REAL_WORDS_MARKER` line, and the keyboard's
+  rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`).
 
 ## Languages
 
