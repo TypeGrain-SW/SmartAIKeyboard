@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +33,7 @@ import java.time.Duration
 
 /**
  * The correction that comes back after a stray letter behind its period (#774), typed through the
- * keyboard with the editor's selection reports on time and up to four keys late (#763). The text must
+ * keyboard with the editor's selection reports on time and up to four reports late (#763). The text must
  * be right at every delay: the correction back, or the word as typed, never anything mixed. The toolbar's
  * Undo and Redo with their reports late teach nothing they should not (#797).
  */
@@ -49,6 +50,9 @@ class AddressDroppedServiceTest {
 
     /** Reports the editor has yet to hand over, oldest first. */
     private val due = ArrayDeque<Report>()
+
+    /** One report for each key or tool, of the field as it leaves it, as an editor busy enough to merge them; false: each edit's own, as TextView. */
+    private var merged = false
     private var last = Report(0, 0, -1, -1)
 
     @Before
@@ -78,7 +82,7 @@ class AddressDroppedServiceTest {
         val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю", lag); key(null); settle() } }
         println("deleted: $got")
         assertEquals("on time the correction comes back", "зачем.", got[0])
-        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.", "щачем."))
+        for ((lag, text) in got) assertTrue("$lag reports late: $text", text in setOf("зачем.", "щачем."))
     }
 
     @Test
@@ -86,7 +90,7 @@ class AddressDroppedServiceTest {
         val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю ", lag); settle() } }
         println("single: $got")
         assertEquals("on time the correction comes back", "зачем.ю ", got[0])
-        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.ю ", "щачем.ю "))
+        for ((lag, text) in got) assertTrue("$lag reports late: $text", text in setOf("зачем.ю ", "щачем.ю "))
     }
 
     @Test
@@ -94,11 +98,11 @@ class AddressDroppedServiceTest {
         val got = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю где ", lag); settle() } }
         println("then a word: $got")
         assertEquals("зачем.ю где ", got[0])
-        for ((lag, text) in got) assertTrue("$lag keys late: $text", text in setOf("зачем.ю где ", "щачем.ю где "))
+        for ((lag, text) in got) assertTrue("$lag reports late: $text", text in setOf("зачем.ю где ", "щачем.ю где "))
         val deleted = (0..MAX_LAG).associateWith { lag -> afresh { typeLate("щачем.ю", lag); key(null); typeLate(" где ", lag); settle() } }
         println("deleted, then a word: $deleted")
         assertEquals("зачем. где ", deleted[0])
-        for ((lag, text) in deleted) assertTrue("$lag keys late: $text", text in setOf("зачем. где ", "щачем. где "))
+        for ((lag, text) in deleted) assertTrue("$lag reports late: $text", text in setOf("зачем. где ", "щачем. где "))
     }
 
     @Test
@@ -110,15 +114,15 @@ class AddressDroppedServiceTest {
                 typeLate("щачем.ю ", lag)
                 if (field.text.toString() == "зачем.ю ") {
                     toolbar("undoTap", lag)
-                    assertEquals("$lag keys late", "щачем.ю ", field.text.toString())
+                    assertEquals("$lag reports late", "щачем.ю ", field.text.toString())
                     typeLate("щачем ", lag)
                     settle()
-                    assertTrue("$lag keys late: the undo counts as a rejection", learner.rejectedHere("щачем", "зачем"))
+                    assertTrue("$lag reports late: the undo counts as a rejection", learner.rejectedHere("щачем", "зачем"))
                 }
             }
         }
         println("undone, then the word again: $got")
-        for ((lag, text) in got) assertEquals("$lag keys late", "щачем.ю щачем ", text)
+        for ((lag, text) in got) assertEquals("$lag reports late", "щачем.ю щачем ", text)
     }
 
     @Test
@@ -130,7 +134,7 @@ class AddressDroppedServiceTest {
 
     /**
      * [typed], which the keyboard writes as [written], the toolbar's Undo and Redo, then a word with a slip,
-     * every report [MAX_LAG] keys late at most (#797): the Undo's own selection, reported before it writes,
+     * every report up to [MAX_LAG] reports late (#797): the Undo's own selection, reported before it writes,
      * is no tap, so nothing is taught, the correction ([fix]) is no rejection, the next word is corrected,
      * and only whole words are journaled.
      */
@@ -146,18 +150,18 @@ class AddressDroppedServiceTest {
             taught.clear()
             afresh {
                 typeLate(typed, lag)
-                assertEquals("$lag keys late", written, field.text.toString())
+                assertEquals("$lag reports late", written, field.text.toString())
                 toolbar("undoTap", lag)
                 toolbar("redoTap", lag)
-                assertEquals("$lag keys late", written, field.text.toString())
+                assertEquals("$lag reports late", written, field.text.toString())
                 typeLate("$NEXT_SLIP ", lag)
                 settle()
-                if (field.text.toString() != "$written$NEXT_FIXED ") wrong += "$lag keys late: the next word not corrected"
-                if (learner.rejectedHere(fix.first, fix.second)) wrong += "$lag keys late: the correction taken for rejected"
+                if (field.text.toString() != "$written$NEXT_FIXED ") wrong += "$lag reports late: the next word not corrected"
+                if (learner.rejectedHere(fix.first, fix.second)) wrong += "$lag reports late: the correction taken for rejected"
                 val pieces = journaledTyped(learner).filter { it.length in 1 until NEXT_SLIP.length && NEXT_SLIP.startsWith(it) }
-                if (pieces.isNotEmpty()) wrong += "$lag keys late: ${pieces.size} pieces of the next word journaled"
+                if (pieces.isNotEmpty()) wrong += "$lag reports late: ${pieces.size} pieces of the next word journaled"
                 learner.finish(field.text.toString())
-                if (taught.isNotEmpty()) wrong += "$lag keys late: taught $taught"
+                if (taught.isNotEmpty()) wrong += "$lag reports late: taught $taught"
             }
         }
         assertEquals(emptyList<String>(), wrong)
@@ -178,12 +182,12 @@ class AddressDroppedServiceTest {
                 toolbar("undoTap", lag) // "приввет", Space and all: the next Space keeps it
                 typeLate(" $NEXT_SLIP ", lag)
                 settle()
-                if (field.text.toString() != "приввет $NEXT_FIXED ") wrong += "$lag keys late: the next word not corrected"
-                if (!learner.rejectedHere("приввет", "привет")) wrong += "$lag keys late: the undo not taken for a rejection"
+                if (field.text.toString() != "приввет $NEXT_FIXED ") wrong += "$lag reports late: the next word not corrected"
+                if (!learner.rejectedHere("приввет", "привет")) wrong += "$lag reports late: the undo not taken for a rejection"
                 val pieces = journaledTyped(learner).filter { it.length in 1 until NEXT_SLIP.length && NEXT_SLIP.startsWith(it) }
-                if (pieces.isNotEmpty()) wrong += "$lag keys late: ${pieces.size} pieces of the next word journaled"
+                if (pieces.isNotEmpty()) wrong += "$lag reports late: ${pieces.size} pieces of the next word journaled"
                 learner.finish(field.text.toString())
-                if (taught != listOf("learn_undo")) wrong += "$lag keys late: taught $taught"
+                if (taught != listOf("learn_undo")) wrong += "$lag reports late: taught $taught"
             }
         }
         assertEquals(emptyList<String>(), wrong)
@@ -191,7 +195,7 @@ class AddressDroppedServiceTest {
 
     @Test
     fun `a letter after Undo and Redo, taken back with Undo, leaves the text as Redo did at every delay`() {
-        // With the reports of Undo and Redo taken for taps, from two keys late, the letter's Undo left it ("привет бз").
+        // With the reports of Undo and Redo taken for taps, from two reports late, the letter's Undo left it ("привет бз").
         val wrong = ArrayList<String>()
         for (lag in 0..MAX_LAG) {
             unlearned()
@@ -205,10 +209,106 @@ class AddressDroppedServiceTest {
                 toolbar("undoTap", lag)
                 typeLate("з", lag)
                 settle()
-                if (field.text.toString() != "привет з") wrong += "$lag keys late: ${field.text.length} characters"
+                if (field.text.toString() != "привет з") wrong += "$lag reports late: ${field.text.length} characters"
             }
         }
         assertEquals(emptyList<String>(), wrong)
+    }
+
+    // ------------------------------------------------------------------ #858: the word right after Undo or Delete
+
+    @Test
+    fun `a word typed right after Undo of a letter is corrected and teaches nothing at every delay`() =
+        assertEquals(emptyList<String>(), asOnTime("Undo of a letter") { lag ->
+            typeLate("приввет ", lag)
+            typeLate("г", lag)
+            toolbar("undoTap", lag)
+            typeLate("$NEXT_SLIP ", lag)
+        })
+
+    @Test
+    fun `a word typed right after Undo of a pick and Space is corrected and teaches nothing at every delay`() =
+        assertEquals(emptyList<String>(), asOnTime("Undo of a pick") { lag ->
+            typeLate("прив", lag)
+            settle() // the strip is read before the pick
+            setField("suggestionsWord", "прив")
+            call("onSuggestionPicked", SuggestionStripView.Item("привет"))
+            idle()
+            note()
+            reportBehind(lag)
+            toolbar("undoTap", lag)
+            typeLate(" $NEXT_SLIP ", lag)
+        })
+
+    @Test
+    fun `letters typed right after Delete are corrected and teach nothing at every delay`() {
+        val wrong = asOnTime("a letter deleted in the word") { lag ->
+            typeLate("привет гдм", lag)
+            deleteLate(lag)
+            typeLate("к ", lag)
+        } + asOnTime("two letters deleted in the word") { lag ->
+            typeLate("привет гдмм", lag)
+            deleteLate(lag)
+            deleteLate(lag)
+            typeLate("к ", lag)
+        } + asOnTime("a stray letter deleted") { lag ->
+            typeLate("привет м", lag)
+            deleteLate(lag)
+            typeLate("$NEXT_SLIP ", lag)
+        } + asOnTime("a word's last letter deleted") { lag ->
+            typeLate("привет $NEXT_SLIP", lag)
+            deleteLate(lag)
+            typeLate("${NEXT_SLIP.last()} ", lag)
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /**
+     * [scene] in an empty field with its reports up to [LATE_858] reports behind, each edit's own and merged
+     * into one a key (#858): the text, what is taught and the words journaled are as with the reports in
+     * time, where the word typed last is corrected to [NEXT_FIXED]. Returns what differs.
+     */
+    private fun asOnTime(name: String, scene: (lag: Int) -> Unit): List<String> {
+        val learner = field("learner") as FinalEditLearner
+        val logged = learner.trace
+        val taught = ArrayList<String>()
+        learner.trace = { event, fields -> if (event in TAUGHT) taught += event; logged(event, fields) }
+        val wrong = ArrayList<String>()
+        var onTime: List<Any>? = null
+        try {
+            for (merge in listOf(false, true)) for (lag in 0..LATE_858) {
+                merged = merge
+                unlearned()
+                taught.clear()
+                val text = afresh {
+                    scene(lag)
+                    settle()
+                }
+                val pieces = journaledTyped(learner).filter { it.length in 1 until NEXT_SLIP.length && NEXT_SLIP.startsWith(it) }
+                learner.finish(text)
+                val got = listOf(text, taught.toList(), pieces)
+                val reference = onTime ?: got.also {
+                    onTime = it
+                    if (!text.endsWith("$NEXT_FIXED ")) wrong += "$name in time: the last word not corrected: \"$text\""
+                }
+                println("$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got")
+                if (got != reference) wrong += "$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got, in time $reference"
+            }
+        } finally {
+            learner.trace = logged
+            merged = false
+        }
+        return wrong
+    }
+
+    /** Backspace, its reports [lag] behind. */
+    private fun deleteLate(lag: Int) {
+        key(null)
+        reportBehind(lag)
+    }
+
+    private fun setField(name: String, value: Any?) {
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
     }
 
     /** The words the learner has journaled, as typed. */
@@ -234,7 +334,7 @@ class AddressDroppedServiceTest {
         call(button)
         idle()
         note()
-        while (due.size > lag) report(due.removeFirst())
+        reportBehind(lag)
     }
 
     /** Runs [typing] in an empty field, every report in before it; returns the field's text after it. */
@@ -253,12 +353,17 @@ class AddressDroppedServiceTest {
         reportAll()
     }
 
-    /** Types [typed]; each key's reports reach the keyboard once [lag] more keys have been handled. */
+    /** Types [typed]; a report reaches the keyboard once [lag] newer reports are due after it. */
     private fun typeLate(typed: String, lag: Int) {
         for (c in typed) {
             key(c)
-            while (due.size > lag) report(due.removeFirst())
+            reportBehind(lag)
         }
+    }
+
+    /** Hands over the reports due but the newest [lag]. */
+    private fun reportBehind(lag: Int) {
+        while (due.size > lag) report(due.removeFirst())
     }
 
     /** One key: a character, Space, or with null Backspace. Its reports join [due]. */
@@ -309,7 +414,7 @@ class AddressDroppedServiceTest {
 
         private fun <T> edit(block: () -> T): T {
             val done = block()
-            if (depth == 0) note()
+            if (depth == 0 && !merged) note()
             return done
         }
 
@@ -320,7 +425,7 @@ class AddressDroppedServiceTest {
 
         override fun endBatchEdit(): Boolean {
             val done = super.endBatchEdit()
-            if (--depth == 0) note()
+            if (--depth == 0 && !merged) note()
             return done
         }
 
@@ -357,8 +462,11 @@ class AddressDroppedServiceTest {
     }
 
     private companion object {
-        /** The most keys late a report comes here. */
+        /** The most reports a report comes behind here: one key or tool may make several. */
         const val MAX_LAG = 4
+
+        /** The most reports behind for the scenes of #858. */
+        const val LATE_858 = 5
 
         /** What the learner teaches from a fix, a revert or an undo kept. */
         val TAUGHT = setOf("learn_fix", "learn_revert", "learn_undo")
