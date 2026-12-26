@@ -305,10 +305,12 @@ class Corrector(
          */
         val formNearWordBand: Double = 1.25,
         /**
-         * Whether [missingForms] leaves out a form that is one of the [COMMON_WORDS] with one spelling
-         * slip of the language ([spellingSlips], #829): "несколька" is "несколько" written as heard, not
-         * a form the dictionary lacks. A real form's slip twins are mostly rare ("перемешана",
-         * "перемешано"), so it is still made. False: such forms are made (measurements).
+         * Whether a form of [missingForms] that is one of the [COMMON_WORDS] with one spelling slip of the
+         * language ([spellingSlips], #829) is kept from going in: "несколька" is "несколько" written as
+         * heard, not a form the dictionary lacks. It stays among the readings, and where it would go in,
+         * the reading next to it goes in if it is that word, otherwise what was typed stays; on the strip
+         * that word comes before it. A real form's slip twins are mostly rare ("перемешана",
+         * "перемешано"), so it still goes in. False: such forms go in as any other (measurements).
          */
         val formSpellingSlipCheck: Boolean = true,
         /**
@@ -644,7 +646,8 @@ class Corrector(
          * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
          * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
          * A form no dictionary has ([missingForms]) with a dictionary word nearly as close is only
-         * offered too (#762, [Config.formNearWordBand]).
+         * offered too (#762, [Config.formNearWordBand]), and so is one that is a common word with a
+         * spelling slip ("несколька", #829, [Config.formSpellingSlipCheck]).
          */
         OFFERED("offered"),
     }
@@ -1204,6 +1207,9 @@ class Corrector(
         var typedAsForm = Double.NEGATIVE_INFINITY
         // The corrections that are such forms, no dictionary word: not put in beside a near word (#762).
         val generatedForms = HashSet<String>()
+        // Those that are a common word with a spelling slip ("несколька"), with the words they are so (#829):
+        // never put in. Not one that is what was typed, but for ё.
+        val misspeltForms = HashMap<String, Set<String>>()
         // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
         val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
@@ -1215,6 +1221,7 @@ class Corrector(
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
                 else {
                     generatedForms += form.text
+                    if (!sameButYo(form.text, lower)) misspeltWordsOf(form.text).takeIf { it.isNotEmpty() }?.let { misspeltForms[form.text] = it }
                     offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
                 }
             }
@@ -1318,6 +1325,8 @@ class Corrector(
         var heldForm: Suggestion? = null
         // A near word behind a top word too costly to go in, not put in: it leads the strip (#803).
         var nearOffer: Suggestion? = null
+        // What goes in where the pick is a form that is a common word misspelt ([misspeltForms], #829).
+        var misspeltPick: Pick? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1379,7 +1388,16 @@ class Corrector(
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
-                if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
+                // A form that is a common word with a spelling slip is never put in (#829): the reading
+                // next to it goes in where it is that word, otherwise what was typed stays. It was judged
+                // with the form among the readings, so the form still keeps a farther word out; and it
+                // stays the pick until the word before has asked for its right form (#322).
+                val misspeltFix = verdict.text?.takeIf { it !in trusted }?.let(misspeltForms::get)
+                if (misspeltFix != null) {
+                    val next = pickable.firstOrNull { it.text != verdict.text }
+                    misspeltPick = if (next != null && next.text in misspeltFix) Pick(next.text) else Pick(null, Kept.OFFERED)
+                    verdict
+                } else if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
                     wordPrefixes.isEmpty() && hasNearWord(verdict.text, ranked)
                 ) {
                     heldForm = ranked.firstOrNull { it.text == verdict.text }
@@ -1441,7 +1459,14 @@ class Corrector(
         val pick = when {
             askedFor != null -> Pick(null, Kept.FORM)
             heldFix != null -> Pick(null, if (known) Kept.KNOWN else Kept.SHORT)
+            // A form that is a common word misspelt is not put in ([misspeltPick], #829).
+            misspeltPick != null && byName.text == judged.text -> misspeltPick
             else -> byName
+        }
+        // Where it stays out, its common word leads the strip, if a reading, as a held #762 form would.
+        if (pick === misspeltPick && pick.text == null) {
+            val words = judged.text?.let(misspeltForms::get).orEmpty()
+            heldForm = ranked.firstOrNull { it.text in words }
         }
         val auto = pick.text
         // The doubled-letter word comes before the readings that step aside for it (#490).
@@ -1466,13 +1491,17 @@ class Corrector(
             common == null || auto != null -> inStrip
             else -> listOf(common) + inStrip.filter { it.text != common.text }
         }
+        // A form that is a common word with a spelling slip does not lead the strip where that word is on it (#829).
+        val ordered = strip.firstOrNull()?.let { first -> misspeltForms[first.text] }
+            ?.let { words -> strip.firstOrNull { it.text in words } }
+            ?.let { word -> listOf(word) + strip.filter { it !== word } } ?: strip
         // The user's Never suggest words leave their places to the next words (#45): looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
         val list = blocked
         val unblocked = when {
-            list.isEmpty -> if (known) strip else withOneSlipWord(lower, strip)
-            known -> strip.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
-            else -> withOneSlipWord(lower, strip.filterNot { list.hits(it.text) })
+            list.isEmpty -> if (known) ordered else withOneSlipWord(lower, ordered)
+            known -> ordered.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
+            else -> withOneSlipWord(lower, ordered.filterNot { list.hits(it.text) })
         }
         val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { list.hits(it.form) }
@@ -3489,11 +3518,11 @@ class Corrector(
                     if (to == from) continue
                     val form = inflections.join(stem, to)
                     // A known misspelling ("прийди") is left out of the dictionary, not missing from it; and so is
-                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762), or one that
-                    // is a common word with a spelling slip ("несколька", #829), unless it is just what was typed (but
-                    // for ё): many real forms the dictionary lacks are one vowel from another form ("недоплачивало").
+                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762). A form that is
+                    // a common word with a spelling slip ("несколька") stays among the readings, so it keeps its
+                    // part in every close call; only it is not put in ([misspeltWordsOf], #829).
                     if (form == word || lexicon.contains(form) || form in userWords || misspellings.fixOf(form) != null ||
-                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form) || (!sameButYo(form, typed) && isMisspeltWord(form))) continue
+                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form)) continue
                     val cost = weightedCost(form, typing)
                     if (cost >= sourceCost) continue
                     val reliability = inflections.reliability(stem.last(), from, to)
@@ -3510,11 +3539,18 @@ class Corrector(
     private fun sameButYo(a: String, b: String): Boolean = a.replace('ё', 'е') == b.replace('ё', 'е')
 
     /**
-     * Whether [form] is one of the [COMMON_WORDS] with one letter written for another as a spelling slip of
-     * the language ([spellingSlips], [Config.formSpellingSlipCheck]): "несколька" for "несколько" (#829).
+     * The [COMMON_WORDS] that [form] is with one letter written for another as a spelling slip of the
+     * language ([spellingSlips], [Config.formSpellingSlipCheck]): "несколько" for "несколька" (#829).
+     * Empty for most forms, and always where the check is off.
      */
-    private fun isMisspeltWord(form: String): Boolean = config.formSpellingSlipCheck && form.indices.any { i ->
-        spellingSlips.meantFor(form[i]).any { (meant, _) -> isCommon(form.substring(0, i) + meant + form.substring(i + 1)) }
+    private fun misspeltWordsOf(form: String): Set<String> {
+        if (!config.formSpellingSlipCheck) return emptySet()
+        val out = HashSet<String>()
+        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i])) {
+            val word = form.substring(0, i) + meant + form.substring(i + 1)
+            if (isCommon(word)) out += word
+        }
+        return out
     }
 
     /**

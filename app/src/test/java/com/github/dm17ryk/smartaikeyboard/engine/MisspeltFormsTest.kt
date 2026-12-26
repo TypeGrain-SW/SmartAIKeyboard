@@ -6,10 +6,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * A form the corrector makes up for a known word (missingForms) is left out when it is a common word with one
+ * A form the corrector makes up for a known word (missingForms) is never put in when it is a common word with one
  * spelling slip (#829): "несколька" is "несколько" written as heard, not a form the dictionary lacks, and it took
- * the place of the right word. A real form the dictionary lacks whose slip twins are rare ("перемешана") is still
- * made, and a form typed just as it is stays as typed.
+ * the place of the right word. It stays among the readings, so it still keeps a farther word out: the next reading
+ * goes in where it is that common word, otherwise what was typed stays. A real form the dictionary lacks whose slip
+ * twins are rare ("перемешана") is still made, and a form typed just as it is stays as typed.
  */
 class MisspeltFormsTest {
     private val ru = TestData.corrector("ru", withAbbreviations = true, withNames = true)
@@ -27,6 +28,26 @@ class MisspeltFormsTest {
             assertEquals("$typed before", madeUp, before.correct(typed, previous).autoCorrection)
             assertEquals(typed, meant, ru.correct(typed, previous).autoCorrection)
         }
+    }
+
+    @Test
+    fun `where the next reading is another word the typed word stays and the common word leads the strip`() {
+        // "молодосте" went in; the next reading, "молодость", is not the word it misspells ("молодости").
+        assertEquals("молодосте", before.correct("мооодосте", "ошибки").autoCorrection)
+        val result = ru.correct("мооодосте", "ошибки")
+        assertNull(result.autoCorrection)
+        assertEquals("молодости", result.suggestions.first().text)
+    }
+
+    @Test
+    fun `the form still keeps a farther word out`() {
+        // Taken out of the readings, the form let "индустрией" and "репутацией" go in (review of #875).
+        for ((typed, previous) in listOf("инжустрие" to "после", "рнпутпцие" to "после")) {
+            val result = ru.correct(typed, previous)
+            assertNull(typed, result.autoCorrection)
+            assertEquals(typed, before.correct(typed, previous).autoCorrection, result.autoCorrection)
+        }
+        assertEquals("индустрии", ru.correct("инжустрие", "после").suggestions.first().text)
     }
 
     @Test
