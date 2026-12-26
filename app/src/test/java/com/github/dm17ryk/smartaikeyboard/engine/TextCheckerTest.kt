@@ -74,6 +74,18 @@ class TextCheckerTest {
     }
 
     @Test
+    fun `every short form the keyboard leaves Shift off after is known to the text check (#801)`() {
+        for (lang in listOf("ru", "en")) {
+            val forms = TestData.abbreviations(lang).shortForms.filter { it.lowerAfter }.map { it.form }
+            assertTrue("$lang has forms marked", forms.isNotEmpty())
+            for (form in forms) {
+                val text = if (lang == "ru") "Это $form так" else "It is $form so"
+                assertEquals(text, emptyList<String>(), rules(lang, text))
+            }
+        }
+    }
+
+    @Test
     fun `no capital when the field or the user does not want one`() {
         assertEquals("hello. how are you?", fixed("en", "hello. how are you?", CheckRules.Options(capitals = false)))
     }

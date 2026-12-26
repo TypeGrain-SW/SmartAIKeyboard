@@ -56,6 +56,8 @@ class TranslatePanelController(
         /** The selection as the editor last reported it (absolute; -1 when unknown). */
         val selStart: Int
         val selEnd: Int
+        /** The selection as the editor last reported it, with no edit sent since; null when not so ([RewriteEdit.write]). */
+        val reportedSelection: IntRange? get() = null
         /** Ends the word being typed, so the field holds plain text. */
         fun finishWord()
         /** Opens Settings → On-device AI (the AI model is not downloaded yet). */
@@ -236,7 +238,7 @@ class TranslatePanelController(
 
     /** The field around the cursor, [window] characters on each side ([RewriteEdit.read]). */
     private fun readField(window: Int = RewriteEdit.WINDOW): RewriteEdit.Field? =
-        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window)
+        RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, window, host.reportedSelection != null)
 
     // ------------------------------------------------------------------ translating
 
@@ -568,7 +570,8 @@ class TranslatePanelController(
     }
 
     /** Whether the next letter typed into the panel starts a sentence (for auto caps; never in the search). */
-    fun startsSentence() = !searching && TranslateLogic.startsSentence(typed)
+    fun startsSentence(lowerAfterShortForm: ((String, Boolean) -> Boolean)? = null) =
+        !searching && TranslateLogic.startsSentence(typed, lowerAfterShortForm)
 
     /** Translate (or Enter): back to the panel, translating the typed text. In the search: back to the list. */
     fun doneTyping() {
@@ -624,44 +627,62 @@ class TranslatePanelController(
         when (val result = TranslateLogic.use(target, field, answer)) {
             Use.Empty -> Unit
             Use.Unchanged -> view.showStatus("Already in the field")
-            Use.Gone -> view.showStatus("The text in the field has changed, so nothing was replaced. Copy the translation instead.")
+            Use.Gone -> view.showStatus(REPLACED_NOTHING)
             is Use.Replace -> {
                 val edit = result.edit
-                if (!replace(edit)) return
-                // The answer is now the field's text: a second Use finds it there and changes nothing, and
-                // after another pair or engine Use replaces it. What is translated stays the original text.
-                applied = TranslateLogic.applied(edit)
-                view.showStatus("Put in the field")
+                val ic = host.inputConnection ?: return
+                // A field read is what made the edit; the editor must show that text there (#842).
+                if (field == null || !write(ic, field, edit)) {
+                    view.showStatus(REPLACED_NOTHING)
+                } else {
+                    // The answer is now the field's text: a second Use finds it there and changes nothing, and
+                    // after another pair or engine Use replaces it. What is translated stays the original text.
+                    applied = TranslateLogic.applied(edit)
+                    view.showStatus("Put in the field")
+                }
             }
             is Use.Insert -> {
+                val ic = host.inputConnection ?: return
                 if (insertedAnswer == result.text) {
                     view.showStatus("Already in the field")
-                } else if (insertAtCursor(result.text)) {
+                } else if (insertAtCursor(ic, result.text, field)) {
                     insertedAnswer = result.text
                     view.showStatus("Put in at the cursor")
+                } else {
+                    view.showStatus("The text in the field has changed, so nothing was put in. Copy the translation instead.")
                 }
             }
         }
         refresh()
     }
 
-    private fun replace(edit: RewriteEdit.Edit): Boolean {
-        val ic = host.inputConnection ?: return false
+    /**
+     * Ends the word being typed and writes [edit] where [field] has its text, if the editor shows that
+     * text there ([RewriteEdit.write], #842); false when not written. The reported selection is taken
+     * before the word ends: that edit leaves it unreported, though the cursor stays.
+     */
+    private fun write(ic: InputConnection, field: RewriteEdit.Field, edit: RewriteEdit.Edit): Boolean {
+        val reported = host.reportedSelection
         host.finishWord()
-        ic.beginBatchEdit()
-        ic.setSelection(edit.start, edit.end)
-        ic.commitText(edit.replacement, 1)
-        ic.endBatchEdit()
-        return true
+        return RewriteEdit.write(ic, field, edit, reported)
     }
 
-    /** A typed text's answer goes in after the cursor (or the selection), deleting nothing. */
-    private fun insertAtCursor(text: String): Boolean {
-        val ic = host.inputConnection ?: return false
+    /**
+     * A typed text's answer goes in after the cursor (or the selection), deleting nothing. With nothing
+     * selected ([field], read just now) it goes in where the cursor is, wherever a report says it is.
+     * After a selection it goes in at the selection's end, if the editor shows the field's text there
+     * ([RewriteEdit.write], #842). With the field not read (a slow app), only a selection reported with
+     * no edit since tells where; else nothing is written and false comes back.
+     */
+    private fun insertAtCursor(ic: InputConnection, text: String, field: RewriteEdit.Field?): Boolean {
+        val reported = host.reportedSelection
+        if (field != null && field.selected.isNotEmpty()) {
+            return write(ic, field, RewriteEdit.Edit(field.selEnd, field.selEnd, text))
+        }
+        if (field == null && reported == null) return false
         host.finishWord()
-        val end = maxOf(host.selStart, host.selEnd)
         ic.beginBatchEdit()
-        if (end >= 0) ic.setSelection(end, end)
+        if (field == null && reported != null && reported.first != reported.last) ic.setSelection(reported.last, reported.last)
         ic.commitText(text, 1)
         ic.endBatchEdit()
         return true
@@ -734,5 +755,7 @@ class TranslatePanelController(
         const val KEY_WIFI_ONLY = TranslatePrefs.KEY_WIFI_ONLY
         /** A magnifying glass: Detect. */
         private const val DETECT_ICON = "🔍"
+        /** Use did not replace the text: the field no longer holds it where it was read. */
+        private const val REPLACED_NOTHING = "The text in the field has changed, so nothing was replaced. Copy the translation instead."
     }
 }

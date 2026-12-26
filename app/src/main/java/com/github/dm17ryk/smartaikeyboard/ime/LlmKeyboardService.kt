@@ -168,6 +168,16 @@ class LlmKeyboardService : InputMethodService() {
     private var selEnd = -1
     /** True while [selStart] and [selEnd] are where the editor is: no edit was sent since they were reported. */
     private var selectionFresh = false
+        set(value) {
+            field = value
+            selectionKept = false
+        }
+
+    /**
+     * [selectionFresh] but for finishComposingText sent since, which moves no cursor ([beforeFinishComposing]);
+     * for [reportedSelection] only.
+     */
+    private var selectionKept = false
 
     /**
      * A selection was reported since the field was last read for the history: a read after the report
@@ -186,6 +196,20 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [selEnd], as [sureSelStart]. */
     private val sureSelEnd: Int get() = if (knowSelection()) selEnd else -1
+
+    /**
+     * [selStart]..[selEnd] while they are where the editor is: reported (or read) with no edit sent since,
+     * and no late report after them; null otherwise. A tool's read of the field checks an editor's answer
+     * that says otherwise ([RewriteEdit.read]), and its write goes by it when the read back is cut
+     * ([RewriteEdit.write], #842). A tap elsewhere not yet reported leaves it old: it is no proof. Ending the
+     * word ([selectionKept]) leaves it. Reads nothing.
+     */
+    private val reportedSelection: IntRange?
+        get() = if ((selectionFresh || selectionKept) && !selectionUnsure && selStart >= 0 && selEnd >= 0) {
+            minOf(selStart, selEnd)..maxOf(selStart, selEnd)
+        } else {
+            null
+        }
 
     /**
      * After a late report ([selectionUnsure]): [selStart] and [selEnd] read from the editor, where it is
@@ -207,7 +231,9 @@ class LlmKeyboardService : InputMethodService() {
      * or a selection report is handled, its reads of the text around the cursor share one read (#345).
      */
     private val connection: InputConnection?
-        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit) }
+        get() = currentInputConnection?.let {
+            EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit, ::beforeFinishComposing)
+        }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
     private fun pasteText(): String? = pastedText(primaryClip())
@@ -298,6 +324,16 @@ class LlmKeyboardService : InputMethodService() {
      * All of what is selected) gets none (#381).
      */
     private var composingNotOurs = false
+
+    /**
+     * [beforeEdit] for finishComposingText: the composing text ends where it is and no cursor moves, so a
+     * selection reported with no other edit since is still where the editor is ([selectionKept], #842).
+     */
+    private fun beforeFinishComposing() {
+        val kept = selectionFresh || selectionKept
+        beforeEdit()
+        selectionKept = kept
+    }
 
     /**
      * Every edit sent through [connection] comes here first: the reported selection is out of date
@@ -463,6 +499,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
+        .also { it.lowerAfterShortForm = ::lowerAfterShortForm }
+
+    /** A short form a lower-case word follows (" ~" in the language's list) starts no sentence for auto caps (#801); false while the list is not loaded. */
+    private fun lowerAfterShortForm(word: String, ownCapital: Boolean): Boolean =
+        currentCorrector()?.lowerFollowsShortForm(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
     /**
@@ -1151,7 +1192,7 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection
         if (translateTyping) {
             // Typing for Translate: Shift follows the panel's own text, not the field's.
-            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence() == true)
+            dyn.setAutoShift(dyn.style.autoCaps && mode == Mode.ALPHA && translatePanel?.startsSentence(::lowerAfterShortForm) == true)
             return
         }
         if (styleSearching) {
@@ -1168,8 +1209,14 @@ class LlmKeyboardService : InputMethodService() {
         val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
         // The editor did not answer in time (#782): its 0 says nothing, so Shift stays as it is.
         if (readLimit.refusing) return
-        dyn.setAutoShift(caps != 0)
+        // Two quick spaces ended the sentence by the user's own gesture, after a short form too ("5 тыс. ", #801).
+        val ended = doubleSpaceEnded && modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 &&
+            ic.getTextBeforeCursor(2, 0)?.toString() == ". "
+        dyn.setAutoShift(caps != 0 || ended)
     }
+
+    /** The last key was two quick spaces made into a period and a space ([doubleSpacePeriod]); the next key clears it. */
+    private var doubleSpaceEnded = false
 
     /**
      * The caps mode with the space a period still waits for counted as typed (#40, see
@@ -1179,7 +1226,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
-        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes)
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes, lowerAfterShortForm = ::lowerAfterShortForm)
             ?: ic.getCursorCapsMode(modes)
     }
 
@@ -1201,6 +1248,7 @@ class LlmKeyboardService : InputMethodService() {
         ic.deleteSurroundingText(1, 0)
         ic.commitText(". ", 1)
         ic.endBatchEdit()
+        doubleSpaceEnded = true
         return true
     }
 
@@ -1240,7 +1288,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun deleteUnitForward(ic: InputConnection, sentence: Boolean) {
         val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic)
+        if (selected) return deleteBack(ic, selected = true)
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
@@ -1263,9 +1311,26 @@ class LlmKeyboardService : InputMethodService() {
         if (historyAllowed && !applyingHistory && expected.state == null && history.present != null) takeFieldSnapshot()
     }
 
-    /** Backspace: the letter before the cursor, the selection, or a step back in the word being typed. */
-    private fun deleteBack(ic: InputConnection) = sessionEdit(ic) {
-        session.onBackspace { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+    /**
+     * Backspace: the letter before the cursor, the selection, or a step back in the word being typed. The
+     * word must still be before the cursor, as for a letter ([dropLostWord]): a selection whose report is
+     * still on its way is deleted, not the word's last letter (#821).
+     *
+     * With no word open, text selected right after a word's letters is deleted, not the last of them
+     * (#837). Whether text is selected is known without a read: from [selected], the caller's own check,
+     * or the last report; else from the field as the keyboard's own edits since leave it ([expected]): an
+     * edit that kept the selection (a panel opened, Copy, the app ending the composing text) brings no
+     * report, and a held Delete's steps, which go out before their reports come, leave none. Only once a
+     * word was lost is the editor asked, as the cursor may be anywhere then.
+     */
+    private fun deleteBack(ic: InputConnection, selected: Boolean? = null) = sessionEdit(ic) {
+        val lost = dropLostWord(ic)
+        val selection = selected ?: when {
+            lost -> null
+            selectionFresh -> selStart != selEnd
+            else -> expected.state?.let { it.selStart != it.selEnd } == true
+        }
+        session.onBackspace(selection) { selectionFresh = false; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     }
 
     /**
@@ -1275,7 +1340,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun deleteForward(ic: InputConnection) {
         val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic)
+        if (selected) return deleteBack(ic, selected = true)
         ic.finishComposingText()
         session.reset()
         val after = ic.getTextAfterCursor(CHAR_LOOKAHEAD, 0)?.toString().orEmpty()
@@ -1315,11 +1380,18 @@ class LlmKeyboardService : InputMethodService() {
     private fun startSlide(ic: InputConnection): SlideStart? {
         // Read before any edit: an edit makes the reported position stale.
         val cursor = if (selectionFresh && selStart == selEnd && selStart >= 0) selStart else return null
+        val word = session.currentWord
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
         if (before.length > cursor) return null
+        // The word being typed is not before the cursor: the cursor moved or text was selected, and the
+        // report of it is still on its way (#821). The slide shows nothing, as with that report in.
+        if (!before.endsWith(word)) {
+            selectionFresh = false
+            return null
+        }
         return SlideStart(cursor, before, whole = before.length < SLIDE_LOOKBACK || before.length == cursor).also { slideStart = it }
     }
 
@@ -2083,6 +2155,9 @@ class LlmKeyboardService : InputMethodService() {
         val notOurs = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd, wordOpen && !emptied) {
             ownCursorConfirmed()
         }
+        // More reports of the keyboard's own to come (a write's selected range, then its cursor, #834), counted
+        // before the report is handled: an edit made while handling it (a tap ending the word) is not one of them.
+        val moreDue = expected.openStates > 0
         // One of the keyboard's selections, where the read just found the cursor though its edits left it
         // further on: a tap landed there (#791). Found elsewhere still, the report of the move is to come.
         val movedByRead = expected.lastReport == ExpectedField.Report.NEWEST && newSelStart == newSelEnd && readCursor == newSelEnd
@@ -2110,6 +2185,13 @@ class LlmKeyboardService : InputMethodService() {
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
+        // More reports of the keyboard's own to come ([moreDue]): the next report is most likely theirs, not the
+        // user's, and the selection reported is not where it stays. A tap meanwhile still shows: it matches
+        // none of them (moved by others).
+        if (moreDue) {
+            selectionFresh = false
+            return
+        }
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
         pickedCursor = -1
@@ -2588,6 +2670,7 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
+        doubleSpaceEnded = false
         // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
         if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
         keyTiming.measure(KeyTiming.Phase.LOG) {
@@ -2628,8 +2711,9 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.DELETE_SENTENCE_FORWARD -> deleteUnitForward(ic, sentence = true)
             SpecialKey.ENTER -> {
                 lastSpaceAt = 0L
-                // Enter may send the message and clear the field: read the final text first.
-                sessionEdit(ic) { session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
+                // Enter may send the message and clear the field: read the final text first. The word must
+                // still be before the cursor: else Enter goes in place of a selection still to be reported (#821).
+                sessionEdit(ic) { dropLostWord(ic); session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
                 stepEnds() // a line ends: its undo step closes here (#367)
             }
 
@@ -2712,6 +2796,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
 
         /** The setting is on, and the field is one typed with correction (not a password, address or number). */
         override fun checkAllowed(): Boolean {
@@ -2757,17 +2842,25 @@ class LlmKeyboardService : InputMethodService() {
      * Only where the key reads the text before the cursor anyway (with correction on, the session reads
      * it for every letter, Space and punctuation): the read is made before the edit instead of after
      * it, and serves the key's readers after it too ([CursorText.composingFound]), so no read is added (#345).
+     * True when the word was not there and was left: the cursor is not where the keyboard thought.
      */
-    private fun dropLostWord(ic: InputConnection) {
+    private fun dropLostWord(ic: InputConnection): Boolean {
         val word = session.currentWord
-        if (word.isEmpty() || !session.correctionEnabled) return
-        val before = ic.getTextBeforeCursor(word.length, 0) ?: return dropUnchecked()
+        if (word.isEmpty() || !session.correctionEnabled) return false
+        val before = ic.getTextBeforeCursor(word.length, 0)
+        if (before == null) {
+            dropUnchecked()
+            return false
+        }
         if (before.endsWith(word)) {
             cursorText.composingFound(word.length)
-            return
+            return false
         }
         DebugLog.event("word_lost", "len" to word.length)
         session.reset()
+        // The cursor is not where the last report put it: what goes by the selection reads it (#821).
+        selectionFresh = false
+        return true
     }
 
     /**
@@ -3992,6 +4085,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         /** The panel's rule (#282): a search or address field never gets a line break. */
         override val multiLine get() = shared.multiLine
         // Ends the word; the session's reset refreshes the bar (onWordChanged → showSuggestions), so the
@@ -4450,6 +4544,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         // Unknown field: keep the line breaks, as before #282.
         override val multiLine get() = currentInputEditorInfo?.let { RewriteEdit.isMultiLine(it.inputType, isFullscreenMode) } ?: true
         override fun finishWord() {
@@ -4569,6 +4664,7 @@ class LlmKeyboardService : InputMethodService() {
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
         override val selStart get() = sureSelStart
         override val selEnd get() = sureSelEnd
+        override val reportedSelection get() = this@LlmKeyboardService.reportedSelection
         override fun finishWord() = shared.finishWord()
         override fun <T> limited(block: () -> T): T = shared.limited(block)
         override fun openAiSettings() = shared.openAiSettings()
@@ -4633,6 +4729,21 @@ class LlmKeyboardService : InputMethodService() {
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
         override fun hasSelection(): Boolean = connection?.let(::selectionMaybe) ?: false
+
+        /** The read of [selectedNow] that found no selection, for the [composeBefore] right after it. */
+        private var readFirst: Int? = null
+        private var readTaken = false
+
+        override fun selectedNow(): Boolean {
+            val ic = connection ?: return false
+            val reported = reportedCursor(ic)
+            // A selection: no word is picked up, so no composeBefore follows to take the read.
+            if (reported == -1) return true
+            readFirst = reported
+            readTaken = true
+            return false
+        }
+
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known
@@ -4640,8 +4751,10 @@ class LlmKeyboardService : InputMethodService() {
          * and [onUpdateSelection] keeps the session.
          */
         override fun composeBefore(count: Int, text: CharSequence) {
+            val read = readTaken.also { readTaken = false }
             val ic = connection ?: return
-            val reported = reportedCursor(ic)
+            // Read once per pick-up: [selectedNow] may have read the field already (#838), with nothing edited since.
+            val reported = if (read) readFirst else reportedCursor(ic)
             // Not read in time (#782): a report may be on its way, so the last one is not trusted; the word
             // is taken from before the cursor, where this key read it.
             val cursor = if (reported == null && readLimit.refusing) null else regionCursor(selectionFresh, selStart, selEnd, count, reported)
