@@ -19,7 +19,11 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
+import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
@@ -195,6 +199,75 @@ class ReadLimitServiceTest {
         assertEquals(0, limit().cuts)
         assertEquals(quick, field.text.toString())
         assertEquals(quickWords, words.map { listOf(it["typed"], it["committed"], it["corrected"]) })
+    }
+
+    // ------------------------------------------------------------------ #838: a Delete whose read was cut
+
+    @Test
+    fun `a Delete whose read is cut, with text selected and its report late, deletes the selection only`() {
+        val wrong = ArrayList<String>()
+        for (quick in 0..6) {
+            fresh()
+            field.setText("one two three four")
+            Selection.setSelection(field.text, field.text.length)
+            note()
+            settle()
+            reporting = false
+            Selection.setSelection(field.text, "one two three fo".length, field.text.length)
+            note() // the user's selection; its report is late
+            editor.quickReads = quick
+            editor.slowMs = SLOW_MS
+            pressTimed(DEL)
+            editor.slowMs = 0
+            reporting = true
+            settle()
+            println("$quick reads in time: \"${field.text}\"")
+            if (field.text.toString() != "one two three fo") wrong += "$quick reads in time: \"${field.text}\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `a Delete at a word end takes one letter whatever the reads, and picks the word up with reads of up to 130 ms`() {
+        // A cut read is taken as text maybe selected (#838): the word is left closed then, its letter still deleted.
+        // Measured: of these 48 Deletes, 8 picked up nothing before #838 and 11 after (steady 200 and 250 ms after a pause, 400 ms every third read).
+        val wrong = ArrayList<String>()
+        var all = 0
+        var lostAll = 0
+        for (every in listOf(0, 2, 3)) for (slow in listOf(50L, 80L, 100L, 130L, 150L, 200L, 250L, 400L)) {
+            val got = ArrayList<String>()
+            for (typing in listOf(false, true)) {
+                fresh()
+                if (typing) {
+                    editor.slowMs = slow
+                    editor.slowEvery = every
+                    type("one two three ")
+                    pressTimed(DEL)
+                } else {
+                    field.setText("one two three")
+                    Selection.setSelection(field.text, field.text.length)
+                    note()
+                    settle()
+                    editor.slowMs = slow
+                    editor.slowEvery = every
+                }
+                val cutsBefore = limit().cuts
+                pressTimed(DEL)
+                val picked = session().currentWord
+                val text = field.text.toString()
+                editor.slowMs = 0
+                settle()
+                all++
+                if (picked.isEmpty()) lostAll++
+                val scene = "every ${if (every == 0) 1 else every} read of $slow ms, ${if (typing) "typing" else "after a pause"}"
+                got += "$scene: picked \"$picked\", text \"$text\", cut ${limit().cuts - cutsBefore}"
+                if (text != "one two thre") wrong += "$scene: \"$text\""
+                if (slow <= 130 && picked != "thre") wrong += "$scene: picked \"$picked\""
+            }
+            println(got.joinToString("; "))
+        }
+        println("no pick-up in $lostAll of $all")
+        assertEquals(emptyList<String>(), wrong)
     }
 
     // ------------------------------------------------------------------ a tap still to be reported
@@ -420,6 +493,19 @@ class ReadLimitServiceTest {
             assertEquals(name, want, RewriteEdit.read(own, 4, 7))
             println("$name: ${if (aside == 0) "taken in one read" else "read in three"}")
         }
+        // With its offset, the answer tells where the editor has the selection now, newer than the report (#834);
+        // with no selection known (-1) such an answer is taken, and so are three reads whose text before the
+        // cursor reaches the field's start: its length is where the selection is (#842). A report that can be
+        // right is kept (an editor may cap what it gives).
+        val newer = object : InputConnectionWrapper(connection(), false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 8, 13, 0)
+        }
+        assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, 4, 7))
+        assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, -1, -1))
+        assertEquals(want, RewriteEdit.read(threeReads, -1, -1))
+        assertEquals(want, RewriteEdit.read(threeReads, 2, 5))
+        assertEquals(RewriteEdit.Field("one ", "two", " three four ", 9, 12), RewriteEdit.read(threeReads, 9, 12))
+        assertEquals(null, RewriteEdit.read(threeReads, -1, -1, window = 3))
         // More than asked for: left out as the three reads leave it.
         val whole = object : InputConnectionWrapper(connection(), false) {
             override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 4, 7, 0)
@@ -1009,6 +1095,473 @@ class ReadLimitServiceTest {
         assertEquals(emptyList<String>(), failed)
     }
 
+    // ------------------------------------------------------------------ a tool tapped while reports are late (#834)
+
+    @Test
+    fun `a tool tapped while the app's reports are late rewrites the text where it is`() {
+        assertEquals(emptyList<String>(), wrongTools(late = true))
+    }
+
+    @Test
+    fun `a tool tapped with the reports in rewrites the text as before`() {
+        assertEquals(emptyList<String>(), wrongTools(late = false))
+    }
+
+    @Test
+    fun `a tool tapped while reports are late reads the field's text in one read`() {
+        // Its own read: the word it ends and the strip may read more while reports are late, as they do for a key.
+        for ((name, _) in toolTaps()) {
+            fresh()
+            reporting = false
+            type("one two three")
+            val asked = editor.answered
+            val textAsked = editor.textReads
+            toolTaps().getValue(name)()
+            val reads = editor.textReads - textAsked
+            println("$name, reports late: $reads reads of the text, ${editor.answered - asked} in all")
+            assertTrue("$name: the text not read", toolReadText(name))
+            assertEquals(name, 1, reads)
+            call("leavePanels", false)
+        }
+    }
+
+    @Test
+    fun `a tool tapped with the reports in rewrites the text as before in an editor that gives no offset`() {
+        assertEquals(emptyList<String>(), wrongTools(late = false, noOffset = true))
+    }
+
+    // ------------------------------------------------------------------ the write checks the place first (#842)
+
+    @Test
+    fun `a tool tapped after a tap elsewhere whose report is late, the typing's in, rewrites the text where it is`() {
+        val runs = toolRuns(late = false, sceneLate = true)
+        // The report of the typing is fresh as far as the keyboard knows, though the user has moved the cursor
+        // (a deletion is the keyboard's own edit: not fresh).
+        assertEquals(emptyList<String>(), runs.filter { !it.fresh && !it.case.startsWith("after a deletion") }.map { it.toString() })
+        assertEquals(emptyList<String>(), runs.wrong())
+    }
+
+    @Test
+    fun `a tool writes nothing where an editor's offset is not where its text is`() {
+        // With the reports in, the report shows the answer wrong, and the three reads go by it.
+        assertEquals(emptyList<String>(), toolRuns(late = false, knobs = { partFrom = 2 }).wrong())
+        // With them late nothing tells, and the write's own check finds other text there: nothing written.
+        val late = toolRuns(late = true, knobs = { partFrom = 2 })
+        assertEquals(emptyList<String>(), late.filter { it.text != it.before }.map { it.toString() })
+    }
+
+    @Test
+    fun `a write refused for an editor's wrong offset puts the cursor back where the report says`() {
+        val text = "one two three four five six"
+        fresh()
+        type(text)
+        settle()
+        assertEquals(text.length..text.length, reportedSelection())
+        // More than the 16 characters read back before the cursor: the answer passes as the selection's text.
+        editor.partFrom = 2
+        upperQuickFix()
+        fixErrors()
+        assertEquals(text, field.text.toString())
+        assertEquals(text.length to text.length, selection())
+        assertEquals(service.getString(com.github.dm17ryk.smartaikeyboard.R.string.quick_fix_changed), noticeText())
+    }
+
+    @Test
+    fun `a tool does not take an editor's selection that is always at the start over a fresh report`() {
+        assertEquals(emptyList<String>(), toolRuns(late = false, knobs = { selectionAtStart = true }).wrong())
+        // With the reports late nothing tells the answer's selection wrong: with a word selected the whole
+        // text is rewritten (#843); the rest is right, and nothing else is written.
+        val late = toolRuns(late = true, knobs = { selectionAtStart = true })
+        val known = late.filter { it.text != it.expected && it.text == it.before.uppercase() }
+        assertTrue(known.joinToString("\n"), known.all { it.case.startsWith("with \"two\" selected") })
+        assertEquals(emptyList<String>(), (late - known.toSet()).wrong())
+    }
+
+    @Test
+    fun `a tool in an editor that gives no offset rewrites the text where it is, its reports late`() {
+        lateWithoutOffset(toolRuns(late = true, noOffset = true), toolRuns(late = false, noOffset = true, sceneLate = true))
+    }
+
+    @Test
+    fun `a tool in an editor that gives no text around the cursor in one read rewrites the text where it is, its reports late`() {
+        // Before Android 12, or an editor that gives none: the three reads.
+        lateWithoutOffset(
+            toolRuns(late = true, knobs = { noSurrounding = true }),
+            toolRuns(late = false, sceneLate = true, knobs = { noSurrounding = true }),
+        )
+    }
+
+    /**
+     * Without an offset: with the typing's reports late the keyboard's report is older than the text before
+     * the cursor allows, and that text, reaching the field's start, tells the place: all right ([late]). A
+     * tap elsewhere or a deletion whose report is late, the typing's in ([sceneLate]), leaves a report that
+     * can be right though the cursor is further left: the tool writes nothing on other text, and there the
+     * write is refused (#843).
+     */
+    private fun lateWithoutOffset(late: List<ToolRun>, sceneLate: List<ToolRun>) {
+        assertEquals(emptyList<String>(), late.wrong())
+        assertEquals(emptyList<String>(), sceneLate.filter { it.text != it.expected && it.text != it.before }.map { it.toString() })
+        val refused = listOf("after a tap elsewhere", "after a deletion")
+        assertEquals(emptyList<String>(), sceneLate.filter { run -> refused.none { run.case.startsWith(it) } }.wrong())
+    }
+
+    @Test
+    fun `a tool's write whose read back is cut goes in where a fresh report says, else nothing and the cursor stays`() {
+        val fresh = toolRuns(late = false, atTap = cut)
+        assertEquals(emptyList<String>(), fresh.wrong())
+        val late = toolRuns(late = true, atTap = cut)
+        assertEquals(emptyList<String>(), late.filter { it.text != it.before || it.selAfter != it.selBefore }.map { it.toString() })
+    }
+
+    @Test
+    fun `a refused write says so, keeps a panel's answer, and the next key goes in at the cursor`() {
+        val scene = lateScenes()[1].first
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = true, noOffset = false, scene = scene.second, atTap = cut)
+            assertEquals(name, "one two three", text)
+            assertEquals(name, selBeforeTool, selection())
+            if (name == FIX_ERRORS) {
+                assertEquals(service.getString(com.github.dm17ryk.smartaikeyboard.R.string.quick_fix_changed), noticeAfterTool)
+            } else {
+                assertEquals(name, "ONE TWO THREE", answerAfterTool)
+            }
+            // The keyboard's own idea of the field followed the selection there and back.
+            type("x")
+            settle()
+            assertEquals(name, "onex two three", field.text.toString())
+        }
+    }
+
+    @Test
+    fun `the keyboard's Undo takes a tool's answer back in one step`() {
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            assertEquals(name, "ONE TWO THREE", toolOn(name, late = false, noOffset = false, scene = {}))
+            call("undoTap")
+            note()
+            settle()
+            assertEquals(name, "one two three", field.text.toString())
+            call("redoTap")
+            note()
+            settle()
+            assertEquals(name, "ONE TWO THREE", field.text.toString())
+        }
+    }
+
+    // ------------------------------------------------------------------ the two reports of a write (#842)
+
+    @Test
+    fun `a tool's write, reported as its range and then its cursor, picks up no word at the cursor`() {
+        // The answer ends in a word with the cursor right after it: the cursor's report is the write's, not a
+        // tap there, and the strip keeps the bar's buttons, no words for "THREE". Fix errors only: while a
+        // panel covers the keys no word at the cursor is looked for.
+        val text = toolOn(FIX_ERRORS, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true })
+        assertEquals("ONE TWO THREE", text)
+        assertEquals(null, cursorWordAfterTool)
+    }
+
+    @Test
+    fun `Shift + Delete between the reports of a tool's write deletes nothing before the cursor`() {
+        // The range reported is not where the selection stays: the key is no Delete of a selection.
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true }, inGap = { pressTimed(FORWARD_DEL) })
+            assertEquals(name, "ONE TWO THREE", text)
+        }
+    }
+
+    @Test
+    fun `a tap after a tool's write is the user's, with the write's cursor reported or never`() {
+        // Fix errors only, as above: the word at the tap is looked for where no panel covers the keys.
+        for (cursorReported in listOf(true, false)) {
+            // The tap at the end of "ONE": its report comes after the write's cursor, or the editor never reports that.
+            toolOn(FIX_ERRORS, late = false, noOffset = false, scene = {}, knobs = { reportsEachSelection = true }, inGap = {
+                if (!cursorReported) due.clear()
+                field.setSelection(3)
+                note()
+            })
+            assertEquals("the write's cursor ${if (cursorReported) "reported" else "never reported"}", "ONE", (cursorWordAfterTool as CursorWord?)?.word)
+        }
+    }
+
+    @Test
+    fun `a write of a selected text the field has twice goes nowhere else where an editor's offset is not where its text is`() {
+        // The editor's offset is four short: the second "two" selected reads as the first, which has the same text.
+        for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = true, noOffset = false, knobs = { partFrom = 4 }, scene = {
+                field.setText("abc two two")
+                field.setSelection(8, 11)
+                note()
+            })
+            assertTrue("$name: \"$text\"", text in setOf("abc two two", "abc two TWO"))
+        }
+    }
+
+    @Test
+    fun `a tool writes its answer in an editor that never gives its selected text`() {
+        // With nothing selected the place shows in the text before it; the scene with "two" selected
+        // has its own limits (the selected text is never read) and is left out.
+        val runs = toolRuns(late = false, knobs = { noSelectedText = true }).filter { !it.case.startsWith("with \"two\" selected") }
+        assertEquals(emptyList<String>(), runs.wrong())
+    }
+
+    @Test
+    fun `a write whose range the editor ignored goes nowhere where only the text before the cursor matches`() {
+        // A tap at the start whose report was late, then "q" typed there, in an editor with no offset: read
+        // by the old report, the field's text starts 17 too far on, the range lies past the editor's end, and
+        // the editor, ignoring that selection, gives no selected text. The text before its cursor ("q")
+        // matches all the same; the text after it does not (#842).
+        fresh()
+        field.setText("qone two three four")
+        field.setSelection(1)
+        val ic = field.onCreateInputConnection(EditorInfo())!!
+        val read = RewriteEdit.Field("q", "", "one two three four", 18, 18)
+        assertFalse(RewriteEdit.write(ic, read, RewriteEdit.Edit(18, 36, "NEW")))
+        assertEquals("qone two three four", field.text.toString())
+        // Where the place is right the same answer goes in.
+        val right = RewriteEdit.Field("q", "", "one two three four", 1, 1)
+        assertTrue(RewriteEdit.write(ic, right, RewriteEdit.Edit(1, 19, "NEW")))
+        assertEquals("qNEW", field.text.toString())
+    }
+
+    @Test
+    fun `a tool in an editor with no offset writes nothing into text put in at a late tap's place`() {
+        // The whole tools in the scene of the write above: a tap at the start, its report late, and a letter
+        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842). The
+        // typing's own reports come in time, so the keyboard has an old report of the cursor after it.
+        val wrong = ArrayList<String>()
+        for (typed in listOf(true, false)) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late = false, sceneLate = true, noOffset = true, scene = {
+                field.setSelection(0)
+                note()
+                if (typed) type("q")
+            }, atTap = {
+                if (!typed) {
+                    field.text.insert(0, "q")
+                    note()
+                }
+            })
+            if (text.lowercase() != "qone two three") wrong += "${if (typed) "typed" else "put in"}, $name: \"$text\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `Use of a typed text's translation writes nothing where neither a read nor a fresh report tells the cursor`() {
+        for (reportIn in listOf(true, false)) {
+            fresh()
+            type("one two three")
+            settle()
+            if (!reportIn) {
+                reporting = false
+                type(" four") // its reports still to come: no report is fresh
+            }
+            val before = field.text.toString()
+            call("openTranslate")
+            note()
+            if (reporting) reportAll()
+            val panel = field("translatePanel")!!
+            setPrivate(panel, "source", TranslateLogic.Source.Typed("hello"))
+            setPrivate(panel, "answer", "HELLO")
+            setPrivate(panel, "running", false)
+            editor.nothing = true // the field cannot be read
+            // Use tapped, its status read at once: the language found for the field's text, still on its way, shows its own.
+            val view = privateOf(panel, "view")!!
+            @Suppress("UNCHECKED_CAST")
+            (view.javaClass.getMethod("getOnUse").invoke(view) as () -> Unit)()
+            editor.nothing = false
+            val status = (privateOf(view, "status") as android.widget.TextView).text.toString()
+            note()
+            reporting = true
+            settle()
+            call("leavePanels", false)
+            settle()
+            if (reportIn) {
+                assertEquals("Put in at the cursor", status)
+                assertEquals("${before}HELLO", field.text.toString())
+            } else {
+                assertEquals("The text in the field has changed, so nothing was put in. Copy the translation instead.", status)
+                assertEquals(before, field.text.toString())
+            }
+        }
+    }
+
+    private fun List<ToolRun>.wrong() = filter { it.text != it.expected }.map { it.toString() }
+
+    /**
+     * The read of the field that the write goes by uses up the tap's time, so the write's read back is cut:
+     * Fix errors reads twice in one tap here (its model answers at once), Insert and Use once.
+     */
+    private val cut: SlowConnection.(String) -> Unit = { name -> slowSurroundingAt = if (name == FIX_ERRORS) 2 else 1 }
+
+    /**
+     * Each tool in each of [lateScenes], with the reports held back ([late]) or in, in an editor that gives
+     * the text around the selection with its offset or without ([noOffset]): what it left that is not what was meant.
+     */
+    private fun wrongTools(late: Boolean, noOffset: Boolean = false): List<String> =
+        toolRuns(late, noOffset).filter { it.text != it.expected }.map { "${it.case}: \"${it.text}\", expected \"${it.expected}\"" }
+
+    /** What a tool left: the field [text] and what was meant ([expected]); the field and its selection before the tap and right after it. */
+    private class ToolRun(
+        val case: String, val text: String, val expected: String,
+        val before: String, val selBefore: Pair<Int, Int>, val selAfter: Pair<Int, Int>, val fresh: Boolean,
+    ) {
+        override fun toString() = "$case: \"$text\" (before \"$before\"), selection $selBefore -> $selAfter${if (fresh) ", report fresh" else ""}"
+    }
+
+    /**
+     * [wrongTools]' runs: each tool in each of [lateScenes]; [sceneLate] holds back only the scene's
+     * reports, the typing's are in; [knobs] set the editor up before the typing, [atTap] right before the
+     * tap that writes (Fix errors, Insert, Use).
+     */
+    private fun toolRuns(
+        late: Boolean, noOffset: Boolean = false, sceneLate: Boolean = false,
+        knobs: SlowConnection.() -> Unit = {}, atTap: SlowConnection.(String) -> Unit = {},
+    ): List<ToolRun> {
+        val runs = ArrayList<ToolRun>()
+        for ((scene, expected) in lateScenes()) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
+            val text = toolOn(name, late, noOffset, scene.second, sceneLate, knobs, atTap)
+            val reports = if (sceneLate) "the scene's reports late" else "reports ${if (late) "late" else "in"}"
+            val case = "${scene.first}, $name, $reports${if (noOffset) ", no offset" else ""}"
+            runs += ToolRun(case, text, expected, beforeTool, selBeforeTool, selAfterTool, freshAtTool).also { println(it) }
+        }
+        return runs
+    }
+
+    /** The field and its selection right before the tool's tap that writes, and its selection right after that tap ([toolOn]). */
+    private var beforeTool = ""
+    private var selBeforeTool = 0 to 0
+    private var selAfterTool = 0 to 0
+    /** The panel's answer right after Insert or Use, null for Fix errors; the toolbar's notice right after the tap ([toolOn]). */
+    private var answerAfterTool: String? = null
+    private var noticeAfterTool = ""
+    /** Whether the keyboard took the selection as reported with no edit since right before the tool was tapped or opened ([LlmKeyboardService.reportedSelection]). */
+    private var freshAtTool = false
+    /** The word the keyboard found at the cursor once the reports of the tool's write were in, before the panel was left ([toolOn]). */
+    private var cursorWordAfterTool: Any? = null
+
+    /**
+     * The scenes a tool is tapped in, by name, each with the field after the tool rewrote its text in
+     * capitals: "one two three" typed, then nothing more, a tap elsewhere, a deletion, or a selection.
+     */
+    private fun lateScenes(): List<Pair<Pair<String, () -> Unit>, String>> = listOf(
+        ("right after typing" to {}) to "ONE TWO THREE",
+        ("after a tap elsewhere" to { field.setSelection(3); note() }) to "ONE TWO THREE",
+        ("after a deletion" to { repeat(2) { pressTimed(DEL) } }) to "ONE TWO THR",
+        ("with \"two\" selected" to { field.setSelection(4, 7); note() }) to "one TWO three",
+    )
+
+    /**
+     * "one two three" typed and [scene] done, their reports held back when [late] (only the scene's when
+     * [sceneLate]); then the tool [name] tapped, its answer the text it read in capitals, and Insert or Use
+     * for a panel. [knobs] set the editor up after [fresh], [atTap] right before the tap that writes (given
+     * [name]); [inGap], when given, runs once only the first report due after the write is handed over (with
+     * [SlowConnection.reportsEachSelection], that of the write's range). The field once every report is in.
+     */
+    private fun toolOn(
+        name: String, late: Boolean, noOffset: Boolean, scene: () -> Unit, sceneLate: Boolean = false,
+        knobs: SlowConnection.() -> Unit = {}, atTap: SlowConnection.(String) -> Unit = {}, inGap: (() -> Unit)? = null,
+    ): String {
+        fresh()
+        editor.noOffset = noOffset
+        editor.knobs()
+        reporting = !late
+        type("one two three")
+        if (sceneLate) {
+            settle()
+            reporting = false
+        }
+        scene()
+        if (!late && !sceneLate) reportAll()
+        if (name == FIX_ERRORS) upperQuickFix()
+        freshAtTool = reportedSelection() != null
+        val writeTap: () -> Unit
+        if (name == FIX_ERRORS) {
+            writeTap = { fixErrors() }
+        } else {
+            toolTaps().getValue(name)()
+            // The report of what opening the panel sent (the word ended) comes before Insert or Use is tapped.
+            note()
+            if (reporting) reportAll()
+            val panel = field(if (name == STYLE) "stylePanel" else "translatePanel")!!
+            val read = if (name == STYLE) (privateOf(panel, "scope") as RewriteEdit.Scope?)?.text
+            else (privateOf(panel, "source") as? TranslateLogic.Source.FromField)?.scope?.text
+            setPrivate(panel, "answer", read.orEmpty().uppercase())
+            setPrivate(panel, "running", false)
+            writeTap = { tapPanel(panel, if (name == STYLE) "getOnInsert" else "getOnUse") }
+        }
+        beforeTool = field.text.toString()
+        selBeforeTool = selection()
+        editor.atTap(name)
+        writeTap()
+        selAfterTool = selection()
+        noticeAfterTool = noticeText()
+        answerAfterTool = if (name == FIX_ERRORS) null
+        else privateOf(field(if (name == STYLE) "stylePanel" else "translatePanel"), "answer") as String?
+        note()
+        if (inGap != null) {
+            reportFirst()
+            inGap()
+        }
+        reporting = true
+        settle()
+        cursorWordAfterTool = field("cursorWord")
+        call("leavePanels", false)
+        settle()
+        return field.text.toString()
+    }
+
+    /**
+     * The Fix errors tap, with [UpperEngine] ([upperQuickFix]): the editor's report of the tap's own edits
+     * (the word ended) comes while the model runs, when [reporting]; then the answer.
+     */
+    private fun fixErrors() {
+        call("quickFix", Tool.FIX_ERRORS)
+        note()
+        if (reporting) reportAll()
+        idle()
+    }
+
+    /** Fix errors with [UpperEngine] as its model. */
+    private fun upperQuickFix() {
+        val hostClass = Class.forName(LlmKeyboardService::class.java.name + "\$QuickFixHost")
+        val host = hostClass.getDeclaredConstructor(LlmKeyboardService::class.java)
+            .apply { isAccessible = true }.newInstance(service) as QuickFixController.Host
+        setServiceField("quickFix", QuickFixController(service, host, UpperEngine()))
+    }
+
+    /** The selection as the keyboard takes it reported with no edit since, null when not so. */
+    private fun reportedSelection(): IntRange? {
+        val getter = LlmKeyboardService::class.java.declaredMethods.first { it.name == "getReportedSelection" }
+        getter.isAccessible = true
+        return getter.invoke(service) as IntRange?
+    }
+
+    /**
+     * A model that answers with the text it is given in capitals, as soon as the main thread is idle: after
+     * the tap, as a model's answer comes ([fixErrors]).
+     */
+    private class UpperEngine : StyleEngine {
+        override val model = ModelEntry.DEFAULT
+        override val modelReady = true
+        override fun isCurrent(run: Int) = true
+        override fun start(style: Style, into: String?, text: String, listener: LlmClient.Listener, tool: String?): Int {
+            android.os.Handler(Looper.getMainLooper()).post {
+                listener.onPiece(text.uppercase())
+                listener.onDone(null, false, false)
+            }
+            return 1
+        }
+        override fun startOwn(instruction: String, into: String?, text: String, listener: LlmClient.Listener): Int =
+            start(Style.DEFAULT, into, text, listener, null)
+        override fun stop() = Unit
+        override fun status(callback: (LlmClient.Status) -> Unit) = Unit
+        override fun keyboardHidden() = Unit
+        override fun destroy() = Unit
+    }
+
+    private fun setServiceField(name: String, value: Any?) {
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
     /** The Undo menu's rows, as a hold on Undo opens it. */
     @Suppress("UNCHECKED_CAST")
     private fun undoMenu(): List<com.github.dm17ryk.smartaikeyboard.ui.HoldPopup.Row> {
@@ -1116,6 +1669,10 @@ class ReadLimitServiceTest {
         editor.slowEvery = 0
         editor.nullExtracted = 0
         editor.noSurrounding = false
+        editor.noOffset = false
+        editor.partFrom = -1
+        editor.selectionAtStart = false
+        editor.slowSurroundingAt = 0
         editor.nothing = false
         reporting = true
         reportAll()
@@ -1141,14 +1698,17 @@ class ReadLimitServiceTest {
     private var last = Report(0, 0, -1, -1)
 
     private fun reportAll() {
-        while (due.isNotEmpty()) {
-            val r = due.removeFirst()
-            service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
-            reportedStart = r.start
-            reportedEnd = r.end
-            idle()
-            note()
-        }
+        while (due.isNotEmpty()) reportFirst()
+    }
+
+    /** The oldest report due, handed over; what the keyboard does about it is due in turn. */
+    private fun reportFirst() {
+        val r = due.removeFirstOrNull() ?: return
+        service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
+        reportedStart = r.start
+        reportedEnd = r.end
+        idle()
+        note()
     }
 
     /** A change of the selection or the composing text since the last one noted is due to be reported. */
@@ -1214,13 +1774,35 @@ class ReadLimitServiceTest {
         var nullExtracted = 0
         /** The editor does not give the text around the cursor in one read (before Android 12, some apps): null at once, no slow read. */
         var noSurrounding = false
+        /** The editor gives the text around the cursor without its offset in the field (-1), as it may. */
+        var noOffset = false
+        /**
+         * When 0 or more, the editor gives the text around the cursor as from a part of the document that
+         * starts at that place, with that part's offset 0 (#842): its offset is not where its text is.
+         */
+        var partFrom = -1
+        /** The editor gives the text around the cursor with its offset, but its selection always at 0,0 (#842). */
+        var selectionAtStart = false
+        /** When over 0, the getSurroundingText that many from now alone uses up a tap's time: the reads after it in the tap are cut. */
+        var slowSurroundingAt = 0
+        /**
+         * The editor reports each selection set outside a batch on its own, as editors do: a tool's write
+         * then brings two reports, its range and then its cursor (#842). Otherwise only what [note] sees.
+         */
+        var reportsEachSelection = false
+        /** The editor never gives its selected text: null, as for nothing selected (#842). */
+        var noSelectedText = false
+        private var batches = 0
         /** The reads that reached the editor. */
         var answered = 0
         private var count = 0
         private var extractedRead = false
 
+        /** The reads made for a tool's text ([RewriteEdit.read]), of [answered]. */
+        var textReads = 0
         private fun <T> read(extracted: Boolean = false, answer: () -> T): T? {
             answered++
+            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) textReads++
             if (slowAfterExtracted) {
                 if (extractedRead) {
                     slowAfterExtracted = false
@@ -1241,7 +1823,15 @@ class ReadLimitServiceTest {
 
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = read { super.getTextBeforeCursor(n, flags) }
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = read { super.getTextAfterCursor(n, flags) }?.takeUnless { nothingAfter }
-        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter }
+        override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }?.takeUnless { nothingAfter || noSelectedText }
+        override fun beginBatchEdit(): Boolean = super.beginBatchEdit().also { batches++ }
+        override fun endBatchEdit(): Boolean = super.endBatchEdit().also {
+            batches = maxOf(0, batches - 1)
+            if (reportsEachSelection && batches == 0) note()
+        }
+        override fun setSelection(start: Int, end: Int): Boolean = super.setSelection(start, end).also {
+            if (reportsEachSelection && batches == 0) note()
+        }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
             if (nullExtracted > 0 && --nullExtracted == 0) {
@@ -1255,7 +1845,19 @@ class ReadLimitServiceTest {
                 answered++
                 return null
             }
-            return read { super.getSurroundingText(beforeLength, afterLength, flags) }
+            val around = read {
+                if (slowSurroundingAt > 0 && --slowSurroundingAt == 0) ShadowSystemClock.advanceBy(Duration.ofMillis(TAP_CUT_MS))
+                super.getSurroundingText(beforeLength, afterLength, flags)
+            } ?: return null
+            val cut = partFrom - around.offset
+            return when {
+                noOffset -> SurroundingText(around.text, around.selectionStart, around.selectionEnd, -1)
+                selectionAtStart -> SurroundingText(around.text, 0, 0, around.offset)
+                partFrom >= 0 && cut in 0..minOf(around.selectionStart, around.selectionEnd) -> SurroundingText(
+                    around.text.subSequence(cut, around.text.length), around.selectionStart - cut, around.selectionEnd - cut, 0,
+                )
+                else -> around
+            }
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
@@ -1284,6 +1886,7 @@ class ReadLimitServiceTest {
         const val TRANSLATE = "Translate"
         val SPACE = DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
         val DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)
+        val FORWARD_DEL = DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_FORWARD)
         val ENTER = DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER)
     }
 }

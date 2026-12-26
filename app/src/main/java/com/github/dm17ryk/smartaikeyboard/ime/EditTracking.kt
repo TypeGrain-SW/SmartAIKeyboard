@@ -35,6 +35,8 @@ class EditTrackingConnection(
     /** The text a Paste puts in (the clipboard's, as the editor takes it); null when not known. */
     private val pasteText: () -> String? = { null },
     private val limit: ReadLimit = ReadLimit(),
+    /** In place of [onEdit] before finishComposingText, which moves no cursor (#842). */
+    private val onFinishComposing: () -> Unit = onEdit,
 ) : InputConnectionWrapper(target, false) {
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
         expected.committed(text, newCursorPosition)
@@ -46,7 +48,8 @@ class EditTrackingConnection(
     }) { super.setComposingText(text, newCursorPosition) }
     override fun setComposingRegion(start: Int, end: Int): Boolean =
         edit({ expected.regionSet(start, end); cursorText.regionSet() }) { super.setComposingRegion(start, end) }
-    override fun finishComposingText(): Boolean = edit({ expected.finishedComposing(); cursorText.finishedComposing() }) { super.finishComposingText() }
+    override fun finishComposingText(): Boolean =
+        edit({ expected.finishedComposing(); cursorText.finishedComposing() }, onFinishComposing) { super.finishComposingText() }
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = edit({
         expected.deleted(beforeLength, afterLength)
         cursorText.deleted(beforeLength, afterLength)
@@ -86,13 +89,23 @@ class EditTrackingConnection(
      */
     fun readAround() = cursorText.readAround(::around)
 
+    /**
+     * Whether text is selected now, as the editor says in this key's first read of the text around the
+     * cursor ([CursorText.selectionNow], #838): no read is added, as the key reads that text anyway, now
+     * up to [afterWindow] characters after the cursor. Null where it is not known so.
+     */
+    fun selectionNow(afterWindow: Int = CursorText.AFTER_WINDOW): Boolean? = cursorText.selectionNow(afterWindow) { around(afterWindow) }
+
     /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
     fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
 
-    /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
-    private fun around(): CursorText.Around? {
+    /**
+     * The selected text with the text on both sides of it, up to [afterWindow] characters after it, in one
+     * read (Android 12 and up); null before that or when the editor gives none.
+     */
+    private fun around(afterWindow: Int = CursorText.AFTER_WINDOW): CursorText.Around? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val read = read(null) { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
+        val read = read(null) { super.getSurroundingText(CursorText.BEFORE_WINDOW, afterWindow, 0) } ?: return null
         return CursorText.Around(read.text.toString(), read.selectionStart, read.selectionEnd)
     }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
@@ -116,11 +129,13 @@ class EditTrackingConnection(
     }
 
     /**
-     * Sends one edit, then [model] brings [cursorText] and [expected] up to date with it; after a refused
-     * edit nothing is known of the text.
+     * Sends one edit, [notify] told first, then [model] brings [cursorText] and [expected] up to date with
+     * it; after a refused edit nothing is known of the text.
      */
-    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
-        onEdit()
+    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = edit(model, onEdit, send)
+
+    private inline fun edit(model: () -> Unit, notify: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
+        notify()
         send().also { sent ->
             if (sent) {
                 model()

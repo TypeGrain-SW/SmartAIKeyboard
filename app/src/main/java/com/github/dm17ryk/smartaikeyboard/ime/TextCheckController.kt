@@ -41,6 +41,8 @@ internal class TextCheckController(
         /** The selection as the editor last reported it (absolute; -1 when unknown). */
         val selStart: Int
         val selEnd: Int
+        /** The selection as the editor last reported it, with no edit sent since; null when not so ([RewriteEdit.read]). */
+        val reportedSelection: IntRange? get() = null
         /** Whether the check runs in this field now: the setting is on and the field is one corrected as typed. */
         fun checkAllowed(): Boolean
         /** The keyboard's language ("en"). */
@@ -179,7 +181,7 @@ internal class TextCheckController(
             clear()
             return
         }
-        val field = RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, WINDOW) ?: return
+        val field = RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, WINDOW, host.reportedSelection != null) ?: return
         // With text selected the user is doing something else.
         if (field.selected.isNotEmpty()) return
         val text = field.before
@@ -236,7 +238,7 @@ internal class TextCheckController(
             return
         }
         val ic = host.inputConnection
-        val field = RewriteEdit.read(ic, host.selStart, host.selEnd, RewriteEdit.windowFor(WINDOW))
+        val field = RewriteEdit.read(ic, host.selStart, host.selEnd, RewriteEdit.windowFor(WINDOW), host.reportedSelection != null)
         val edit = field?.takeIf { TextCheckList.holds(it, found) }?.let { TextCheckList.edit(it, found) }
         if (ic == null || field == null || edit == null) {
             DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to "changed")
@@ -253,34 +255,11 @@ internal class TextCheckController(
     /**
      * Writes [edit] over its range and puts the cursor back; "applied", or "refused" when the editor does not
      * show the range selected (it refused setSelection): commitText would then land at the old cursor, so
-     * nothing is written (as the undo's stepTo does).
+     * nothing is written (as the undo's stepTo does). The check is [RewriteEdit.write]'s, shared with the tools.
      */
     private fun write(ic: InputConnection, field: RewriteEdit.Field, edit: RewriteEdit.Edit, found: List<TextChecker.Finding>): String {
-        ic.beginBatchEdit()
-        try {
-            ic.setSelection(edit.start, edit.end)
-            if (!rangeSelected(ic, field, edit)) {
-                ic.setSelection(field.selStart, field.selEnd)
-                return "refused"
-            }
-            ic.commitText(edit.replacement, 1)
-            ic.setSelection(TextCheckList.cursorAfter(found, field.selStart), TextCheckList.cursorAfter(found, field.selEnd))
-            return "applied"
-        } finally {
-            ic.endBatchEdit()
-        }
-    }
-
-    /** Whether the editor now has [edit]'s range selected: its text selected, and the text before it where [field] had it. */
-    private fun rangeSelected(ic: InputConnection, field: RewriteEdit.Field, edit: RewriteEdit.Edit): Boolean {
-        val text = field.text
-        val from = edit.start - field.offset
-        val to = edit.end - field.offset
-        if (from < 0 || to > text.length) return false
-        if (ic.getSelectedText(0)?.toString().orEmpty() != text.substring(from, to)) return false
-        val before = ic.getTextBeforeCursor(VERIFY_CHARS, 0)?.toString() ?: return false
-        val wanted = text.substring(maxOf(0, from - VERIFY_CHARS), from)
-        return if (field.offset == 0 && from < VERIFY_CHARS) before == wanted else before.endsWith(wanted)
+        val cursor = TextCheckList.cursorAfter(found, field.selStart)..TextCheckList.cursorAfter(found, field.selEnd)
+        return if (RewriteEdit.write(ic, field, edit, cursor = cursor)) "applied" else "refused"
     }
 
     /** Ignore: what is shown is not shown again while its sentence stays as it is. */
@@ -331,8 +310,6 @@ internal class TextCheckController(
         /** The most findings the list shows; Apply all applies them all. */
         const val MAX_ROWS = 5
         const val MAX_IGNORED = 500
-        /** How many characters before the range are read back to see the editor selected it. */
-        private const val VERIFY_CHARS = 16
         /** The `rule` of the log's apply event for Apply all. */
         private const val ALL = "all"
     }
