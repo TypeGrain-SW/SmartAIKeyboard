@@ -85,7 +85,7 @@ point ("גב'", "מס'") or a quote after a common word. The apostrophe of the s
 another letter ("חבר'ה", "אבא'לה", "מק'גיל") only with two letters before it and a count of at least 100. The other lines are unchanged. Only the counts of words are
 taken, as for the rest of the list: no subtitle text is in the list or the repository. The corpus is the
 OpenSubtitles collection of Lison and Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from
-Movie and TV Subtitles", LREC 2016; the subtitles belong to opensubtitles.org and OPUS asks for this citation.
+Movie and TV Subtitles", LREC 2016. The OPUS terms of the corpus could not be read when this was written.
 FrequencyWords is built from this very corpus, and the words with a geresh are shared on the same ground, under
 CC BY-SA 4.0, as the rest of he.txt. The words of Hebrew Wikipedia that the keyboard was measured on (CC BY-SA 4.0)
 are not part of the list or the repository.

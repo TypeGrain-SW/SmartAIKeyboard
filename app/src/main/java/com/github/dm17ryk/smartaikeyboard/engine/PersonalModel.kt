@@ -124,11 +124,22 @@ class PersonalModel(val lang: String) {
 
     // ---------------------------------------------------------------- reading
 
-    fun wordCount(word: String): Double = words[word] ?: 0.0
+    /**
+     * What a table holds for [key], read under both spellings of its mark (the geresh and the apostrophe,
+     * [Lexicon.otherMark]): the rows keep what the user wrote, and a word is one word either way (#761).
+     */
+    private fun count(table: Map<String, Double>, key: String): Double {
+        val own = table[key]
+        val other = Lexicon.otherMark(key)?.let { table[it] }
+        return if (other == null) own ?: 0.0 else (own ?: 0.0) + other
+    }
+
+    fun wordCount(word: String): Double = count(words, word)
 
     /** Score bonus of a word the user often types. */
     fun wordBonus(word: String): Double {
-        val c = words[word] ?: return 0.0
+        val c = wordCount(word)
+        if (c <= 0.0) return 0.0
         return min(MAX_WORD_BONUS, WORD_WEIGHT * ln(1 + c))
     }
 
@@ -137,20 +148,21 @@ class PersonalModel(val lang: String) {
      * [pairBonus], it keeps growing, so two pairs used often still compare by use (#523).
      */
     fun pairCount(previous: String?, word: String): Double =
-        if (previous == null) 0.0 else pairs[pairKey(previous, word)] ?: 0.0
+        if (previous == null) 0.0 else count(pairs, pairKey(previous, word))
 
     /** Score bonus of [word] right after [previous], for word pairs the user often types. */
     fun pairBonus(previous: String?, word: String): Double {
         if (previous == null) return 0.0
-        val c = pairs[pairKey(previous, word)] ?: return 0.0
+        val c = pairCount(previous, word)
+        if (c <= 0.0) return 0.0
         return min(MAX_PAIR_BONUS, PAIR_WEIGHT * ln(1 + c))
     }
 
     /** In how many fields the user kept [typed] over the keyboard's correction of it (#410). */
-    fun keptOverCorrectionCount(typed: String): Double = keptOverCorrection[typed] ?: 0.0
+    fun keptOverCorrectionCount(typed: String): Double = count(keptOverCorrection, typed)
 
     /** In how many messages the user typed [phrase] as a whole ([learnPhrase]). */
-    fun phraseCount(phrase: String): Double = phrases[phrase] ?: 0.0
+    fun phraseCount(phrase: String): Double = count(phrases, phrase)
 
     /**
      * The phrases the user typed in [PHRASE_LEARN_COUNT] messages or more, the most used first and at
@@ -171,10 +183,14 @@ class PersonalModel(val lang: String) {
         return list
     }
 
-    fun fixCount(typed: String, intended: String): Double = fixes[pairKey(typed, intended)] ?: 0.0
+    fun fixCount(typed: String, intended: String): Double = count(fixes, pairKey(typed, intended))
 
-    /** Words the user has turned [typed] into before. */
-    fun fixesOf(typed: String): Set<String> = fixTargets[typed].orEmpty()
+    /** Words the user has turned [typed] into before, under either spelling of its mark. */
+    fun fixesOf(typed: String): Set<String> {
+        val own = fixTargets[typed].orEmpty()
+        val other = Lexicon.otherMark(typed)?.let { fixTargets[it] }.orEmpty()
+        return if (other.isEmpty()) own else own + other
+    }
 
     /** Count alone cannot promote a short pair. Corrector also checks the source dictionary. */
     internal fun confirmedFix(typed: String, intended: String): Boolean =

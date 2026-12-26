@@ -150,6 +150,18 @@ class Lexicon internal constructor(
         internal fun folded(word: String): String = if (word.indexOf(GERESH) < 0) word else word.replace(GERESH, '\'')
 
         /**
+         * [word] with the other spelling of its mark: the geresh for the apostrophe and the apostrophe for the
+         * geresh; null when it has neither. What the user's own words, picks and counts are kept under is what
+         * the user wrote (either mark), and they are read under both spellings of a word, so one word is one
+         * word however it was written (#761).
+         */
+        internal fun otherMark(word: String): String? = when {
+            word.indexOf(GERESH) >= 0 -> word.replace(GERESH, '\'')
+            word.indexOf('\'') >= 0 -> word.replace('\'', GERESH)
+            else -> null
+        }
+
+        /**
          * The line that starts the generated part of a word list (#246): the forms that
          * tools/dict_paradigms adds below the corpus words, each with a count under the corpus cut.
          */
