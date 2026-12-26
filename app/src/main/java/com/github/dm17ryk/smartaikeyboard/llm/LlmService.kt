@@ -206,7 +206,7 @@ class LlmService : Service() {
         keeper.releaseIfIdle(clock(), thermal.status())?.let(::released)
         try {
             if (!native.ensureLoaded(this)) {
-                error(to, id, "This phone cannot run the on-device model (it needs Android 14 and a 64-bit ARM processor).")
+                error(to, id, LlmFailure.unsupported())
                 return
             }
             val path = data.getString(LlmProtocol.KEY_MODEL_PATH).orEmpty()
@@ -241,7 +241,7 @@ class LlmService : Service() {
             val hot = running.finish()
             when {
                 hot -> hot(to, id)
-                stats == null -> error(to, id, native.lastError())
+                stats == null -> error(to, id, LlmFailure.failed(native.lastError()))
                 else -> done(
                     to, id, stats, slowed = limits.slowed,
                     cutOff = NativeLlm.Stats.parse(stats)?.cutOff(limits.maxTokens, nCtx) == true,
@@ -376,7 +376,7 @@ class LlmService : Service() {
             is ModelKeeper.Result.Failed -> {
                 stopWatching()
                 send(to, LlmProtocol.ERROR, id, load(result.why).apply {
-                    putString(LlmProtocol.KEY_TEXT, "The model did not load. ${native.lastError()}".trim())
+                    putFailure(LlmFailure.notLoaded(native.lastError()))
                     putBoolean(LlmProtocol.KEY_MODEL_FAILED, true)
                 })
                 return false
@@ -435,8 +435,15 @@ class LlmService : Service() {
         send(to, LlmProtocol.ERROR, id, Bundle().apply { putBoolean(LlmProtocol.KEY_HOT, true) })
     }
 
-    private fun error(to: Messenger, id: Int, text: String) {
-        send(to, LlmProtocol.ERROR, id, Bundle().apply { putString(LlmProtocol.KEY_TEXT, text) })
+    private fun error(to: Messenger, id: Int, failure: LlmFailure) {
+        send(to, LlmProtocol.ERROR, id, Bundle().apply { putFailure(failure) })
+    }
+
+    /** [failure] in an ERROR: the keyboard's English sentence, and its reason and detail for Settings (#775). */
+    private fun Bundle.putFailure(failure: LlmFailure) {
+        putString(LlmProtocol.KEY_TEXT, failure.english)
+        putString(LlmProtocol.KEY_REASON, failure.kind.code)
+        putString(LlmProtocol.KEY_DETAIL, failure.detail)
     }
 
     private fun send(to: Messenger, what: Int, id: Int, data: Bundle): Boolean = try {

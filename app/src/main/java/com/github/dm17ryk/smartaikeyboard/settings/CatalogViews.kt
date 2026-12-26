@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
@@ -90,15 +89,15 @@ internal fun catalogDescription(ctx: Context, model: CatalogModel): String = bui
 
 /** "about 1.1 GB · Q4_K_M · 1.2M downloads · 340 likes". */
 internal fun catalogFacts(ctx: Context, model: CatalogModel, quant: String?): String = buildList {
-    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add(ctx.getString(R.string.catalog_about_size, ModelStore.size(it))) }
-    quant?.let { add(it) }
+    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add(ctx.getString(R.string.catalog_about_size, ctx.size(it))) }
+    quant?.let { add(quantLabel(ctx, it)) }
     add(ctx.getString(R.string.catalog_downloads, countLabel(model.downloads)))
     add(ctx.getString(R.string.catalog_likes, countLabel(model.likes)))
 }.joinToString(" · ")
 
 /** "LM Studio · vision · tools", with "Gated" for a model behind its maker's terms. */
 internal fun catalogMarks(ctx: Context, model: CatalogModel): String =
-    (listOf(model.source.label) + model.tags + listOfNotNull(ctx.getString(R.string.catalog_needs_token).takeIf { model.gated })).joinToString(" · ")
+    (listOf(model.source.label(ctx)) + model.tags.map { tagLabel(ctx, it) } + listOfNotNull(ctx.getString(R.string.catalog_needs_token).takeIf { model.gated })).joinToString(" · ")
 
 /**
  * A line of data (sizes, quantisations, file and repository names) in its own order also on a

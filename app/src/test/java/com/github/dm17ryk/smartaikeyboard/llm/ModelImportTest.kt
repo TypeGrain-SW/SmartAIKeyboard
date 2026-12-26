@@ -53,23 +53,23 @@ class ModelImportTest {
     @Test
     fun `a model without a usable template is refused and nothing is copied`() {
         val result = add(model(template = null))
-        assertEquals(ModelImport.Result.Failed(ModelImport.NO_TEMPLATE), result)
+        assertEquals(ModelImport.Result.Failed(ModelProblem.NoTemplate), result)
         assertEquals(listOf(ModelEntry.DEFAULT), registry.all())
         assertTrue(registry.userDir.listFiles().isNullOrEmpty())
     }
 
     @Test
     fun `a file that is not a model is refused`() {
-        assertEquals(ModelImport.Result.Failed(Gguf.NOT_GGUF), add("hello, not a model".toByteArray()))
+        assertEquals(ModelImport.Result.Failed(ModelProblem.NotGguf), add("hello, not a model".toByteArray()))
     }
 
     @Test
     fun `a file too big for the storage or the memory is refused before copying`() {
         val bytes = model(template = "[INST]")
         val full = add(bytes, ModelImport.Phone(freeBytes = 10, totalRamBytes = 8L shl 30))
-        assertTrue(full.toString(), (full as ModelImport.Result.Failed).reason.startsWith("Not enough space"))
+        assertTrue(full.toString(), (full as ModelImport.Result.Failed).problem is ModelProblem.NoSpace)
         val small = add(bytes, ModelImport.Phone(freeBytes = 100L shl 30, totalRamBytes = 100))
-        assertTrue(small.toString(), (small as ModelImport.Result.Failed).reason.startsWith("Too big"))
+        assertTrue(small.toString(), (small as ModelImport.Result.Failed).problem is ModelProblem.TooBig)
         assertTrue(registry.userDir.listFiles().isNullOrEmpty())
     }
 
@@ -78,7 +78,7 @@ class ModelImportTest {
         val bytes = model(template = "[INST]")
         val tight = ModelImport.Phone(freeBytes = ModelLimits.SPARE_BYTES + 100, totalRamBytes = 8L shl 30)
         val result = ModelImport.fromStream(registry, "x.gguf", -1, "file: x.gguf", tight, { ByteArrayInputStream(bytes) })
-        assertTrue(result.toString(), (result as ModelImport.Result.Failed).reason.startsWith("Not enough space"))
+        assertEquals(ModelImport.Result.Failed(ModelProblem.NoRoom), result)
         assertTrue(registry.userDir.listFiles().isNullOrEmpty())
         assertEquals(listOf(ModelEntry.DEFAULT), registry.all())
     }
@@ -87,7 +87,7 @@ class ModelImportTest {
     fun `the same file twice is listed once`() {
         val bytes = model(template = "[INST]")
         add(bytes)
-        assertEquals(ModelImport.Result.Failed(ModelImport.ALREADY), add(bytes))
+        assertEquals(ModelImport.Result.Failed(ModelProblem.Already), add(bytes))
         assertEquals(2, registry.all().size)
     }
 

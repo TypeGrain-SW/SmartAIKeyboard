@@ -41,8 +41,15 @@ import java.util.concurrent.Executors
 // how often it was used. Delete, edit, keep or add a word; restore a removed one. The words come from
 // their one owner ([PersonalData], #736), loaded and changed on its thread: the page never waits for it.
 
-/** The English name of a known language ([KnownLanguages]); the id of any other. */
-internal fun languageName(lang: String): String = KnownLanguages.byId(lang)?.englishName ?: lang
+/**
+ * A known language's name ([KnownLanguages]) in the language Settings shows (#775), as a choice starts
+ * with it or, with [inText], as a sentence holds it; the id of any other.
+ */
+internal fun languageName(ctx: Context, lang: String, inText: Boolean = false): String = when {
+    KnownLanguages.byId(lang) == null -> lang
+    inText -> ctx.languageInText(lang)
+    else -> ctx.languageLabel(lang)
+}
 
 fun learnedWordsPage(host: SettingsHost): PageContent {
     val page = LearnedWordsScreen(host.activity)
@@ -213,7 +220,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         }
         namesList.removeAllViews()
         val words = all.getValue(lang)
-        langRow.addView(ctx.choiceRow(langs.map { "${languageName(it)} (${all.getValue(it).size})" }, langs.indexOf(lang)) {
+        langRow.addView(ctx.choiceRow(langs.map { "${languageName(ctx, it)} (${all.getValue(it).size})" }, langs.indexOf(lang)) {
             if (langs[it] != lang) {
                 lang = langs[it]
                 render()
@@ -226,7 +233,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         when {
             // A search that finds only names has something to show: no word is missing then.
             shown.isEmpty() && query.isNotBlank() -> if (offered.isEmpty()) list.addView(ctx.note(ctx.getString(R.string.learned_no_match, query.trim())))
-            shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(lang))))
+            shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(ctx, lang, inText = true))))
         }
         val written = forms[lang].orEmpty()
         shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, e.word in never) { actions(e) }) }
@@ -390,7 +397,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
     }
 
     private fun addWord() = wordDialog(
-        ctx.getString(R.string.learned_add_title, languageName(lang)), "", ctx.getString(R.string.never_suggest_add_action),
+        ctx.getString(R.string.learned_add_title, languageName(ctx, lang, inText = true)), "", ctx.getString(R.string.never_suggest_add_action),
     ) { typed, report ->
         val w = LearnedWords.normalize(typed)
         if (!LearnedWords.isValid(w)) {

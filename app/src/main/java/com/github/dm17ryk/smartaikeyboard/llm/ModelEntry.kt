@@ -117,7 +117,7 @@ data class ModelEntry(
 
 /**
  * Whether a model of a given size may be added or run on this phone (#327): room on the storage for
- * the file with some to spare, and memory for the weights. Plain messages, for the Models page.
+ * the file with some to spare, and memory for the weights. A [ModelProblem], worded by the Models page.
  */
 object ModelLimits {
     /** Room left for the phone after the model, as for the default model's download ([ModelStore]). */
@@ -133,24 +133,14 @@ object ModelLimits {
     const val MAX_RAM_SHARE = 0.75
 
     /** Why a model of [sizeBytes] cannot be stored with [freeBytes] free, or null when it fits. */
-    fun spaceProblem(sizeBytes: Long, freeBytes: Long): String? =
-        if (freeBytes < sizeBytes + SPARE_BYTES) {
-            "Not enough space: the model needs ${ModelStore.gb(sizeBytes)}, and ${ModelStore.gb(SPARE_BYTES)} " +
-                "must stay free; the phone has ${ModelStore.gb(freeBytes)} free."
-        } else {
-            null
-        }
+    fun spaceProblem(sizeBytes: Long, freeBytes: Long): ModelProblem? =
+        if (freeBytes < sizeBytes + SPARE_BYTES) ModelProblem.NoSpace(sizeBytes, freeBytes) else null
 
     /** Why a model of [sizeBytes] is too big for [totalRamBytes] of memory, or null when it may run. */
-    fun memoryProblem(sizeBytes: Long, totalRamBytes: Long): String? =
-        if (totalRamBytes > 0 && sizeBytes > totalRamBytes * MAX_RAM_SHARE) {
-            "Too big for this phone's memory: the model is ${ModelStore.gb(sizeBytes)} and the phone has " +
-                "${ModelStore.gb(totalRamBytes)} of memory. Pick a smaller model or a smaller quantisation (Q4)."
-        } else {
-            null
-        }
+    fun memoryProblem(sizeBytes: Long, totalRamBytes: Long): ModelProblem? =
+        if (totalRamBytes > 0 && sizeBytes > totalRamBytes * MAX_RAM_SHARE) ModelProblem.TooBig(sizeBytes, totalRamBytes) else null
 
     /** The first of [spaceProblem] (unless [stored] already) and [memoryProblem], or null when both are fine. */
-    fun problem(sizeBytes: Long, freeBytes: Long, totalRamBytes: Long, stored: Boolean = false): String? =
+    fun problem(sizeBytes: Long, freeBytes: Long, totalRamBytes: Long, stored: Boolean = false): ModelProblem? =
         (if (stored) null else spaceProblem(sizeBytes, freeBytes)) ?: memoryProblem(sizeBytes, totalRamBytes)
 }

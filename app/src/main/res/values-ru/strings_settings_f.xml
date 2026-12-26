@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Размеры и ход загрузки на страницах моделей (#775) -->
+    <string name="size_gb">%1$.1f ГБ</string>
+    <string name="size_mb">%1$d МБ</string>
+    <string name="download_progress_of">%1$s из %2$s</string>
+    <string name="download_speed_mb">%1$.1f МБ/с</string>
+    <string name="download_speed_kb">%1$d КБ/с</string>
+
+    <!-- Почему модель нельзя добавить, скачать или запустить (#775) -->
+    <string name="problem_no_space">Не хватает места: модели нужно %1$s, и ещё %2$s должно остаться свободным; на телефоне свободно %3$s.</string>
+    <string name="problem_no_space_default">Не хватает места: модели нужно %1$s, а на телефоне свободно %2$s.</string>
+    <string name="problem_too_big">Слишком большая для памяти этого телефона: модель занимает %1$s, а памяти у телефона %2$s. Выберите модель поменьше или квантование поменьше (Q4).</string>
+    <string name="problem_not_chat">Нет шаблона чата: это не модель для инструкций или чата, поэтому клавиатура не может с ней говорить.</string>
+    <string name="problem_no_template">У этой модели нет шаблона чата, который клавиатура умеет писать, поэтому она отвечала бы бессмыслицей. Выберите её версию для инструкций или чата.</string>
+    <string name="problem_already">Эта модель уже есть в списке.</string>
+    <string name="problem_copy_failed">Не удалось скопировать файл. Хватает ли места на телефоне? Попробуйте ещё раз.</string>
+    <string name="problem_no_room">Не хватает места: копирование остановлено, чтобы на телефоне осталось свободным %1$s.</string>
+    <string name="problem_unreadable">Не удалось прочитать файл.</string>
+    <string name="problem_no_access">Клавиатуре не разрешено читать этот файл. Выберите его ещё раз.</string>
+    <string name="problem_not_gguf">Это не файл модели GGUF. Выберите файл .gguf.</string>
+    <string name="problem_damaged">Файл модели повреждён или неполон.</string>
+    <string name="problem_old_gguf">Это файл GGUF версии %1$d, а такую клавиатура прочитать не может.</string>
+    <string name="problem_no_architecture">Файл модели не говорит, что это за модель (нет архитектуры).</string>
+    <string name="problem_download_failed">Загрузка не удалась (код %1$d). Попробуйте ещё раз.</string>
+
+    <!-- Почему загрузка остановилась, на странице «Загрузки» (#775) -->
+    <string name="download_failure_no_space">На телефоне не хватает места. Освободите место и нажмите «Повторить».</string>
+    <string name="download_failure_network_lost">Соединение прервалось. Нажмите «Повторить», чтобы продолжить с того места, где оно остановилось.</string>
+    <string name="download_failure_file_changed">Файл на сервере изменился, поэтому скачанная часть удалена. Нажмите «Повторить», чтобы начать заново.</string>
+    <string name="download_failure_needs_token">Hugging Face требует учётную запись для этой модели. Примите её условия на её странице, добавьте токен ниже и нажмите «Повторить».</string>
+    <string name="download_failure_gone">Этого файла больше нет на сервере.</string>
+    <string name="download_failure_server">Сервер не отдал файл. Попробуйте позже.</string>
+    <string name="download_failure_damaged">Скачанный файл был повреждён и удалён. Нажмите «Повторить», чтобы скачать его снова.</string>
+    <string name="download_failure_refused">Этот файл — не модель, которую клавиатура может запустить.</string>
+
+    <!-- «Добавить свою» и копирование выбранного файла (#775) -->
+    <string name="link_problem_empty">Вставьте ссылку на файл .gguf.</string>
+    <string name="link_problem_not_https">Подходят только ссылки https.</string>
+    <string name="models_import_added">Добавлена %1$s. Нажмите «Использовать», чтобы запускать её в панели.</string>
+    <string name="models_import_cancelled">Отменено.</string>
+    <string name="models_fallback_notice">%1$s не смогла запуститься, поэтому клавиатура вернулась к %2$s.</string>
+
+    <!-- Почему модель не ответила, на странице «ИИ на устройстве» (#775) -->
+    <string name="ai_error_not_started">Не удалось запустить службу модели.</string>
+    <string name="ai_error_stopped">Модель остановилась. Попробуйте ещё раз.</string>
+    <string name="ai_error_process_stopped">Модель остановилась (возможно, телефону не хватило памяти). Попробуйте ещё раз.</string>
+    <string name="ai_error_not_loaded">Модель не загрузилась.</string>
+    <string name="ai_error_not_loaded_detail">Модель не загрузилась. %1$s</string>
+    <string name="ai_error_failed">Модель не сработала.</string>
+    <string name="ai_error_failed_detail">Модель не сработала: %1$s</string>
+    <string name="ai_error_hot">Телефон перегрелся. Попробуйте через минуту.</string>
+
+    <!-- Сортировка, фильтры, отметки и уровни каталога (#775) -->
+    <string name="sort_downloads">Загрузки</string>
+    <string name="sort_likes">Лайки</string>
+    <string name="sort_newest">Новые</string>
+    <string name="sort_size">Размер</string>
+    <string name="sort_name">Название</string>
+    <string name="filter_org">Автор</string>
+    <string name="filter_type">Тип</string>
+    <string name="filter_source">Источник</string>
+    <string name="filter_size">Размер</string>
+    <string name="filter_quant">Квантование</string>
+    <string name="kind_text">Текст</string>
+    <string name="kind_vision">Зрение</string>
+    <string name="kind_code">Код</string>
+    <string name="source_official">Официальные</string>
+    <string name="source_verified">Проверенные</string>
+    <string name="source_community">Сообщество</string>
+    <string name="tier_fast">Быстрая</string>
+    <string name="tier_balanced">Сбалансированная</string>
+    <string name="tier_best">Лучшая</string>
+    <string name="tag_vision">зрение</string>
+    <string name="tag_tools">инструменты</string>
+    <string name="tag_thinking">рассуждения</string>
+    <string name="quant_unknown">неизвестно</string>
+    <string name="chat_format_no_think">%1$s, без рассуждений</string>
+
+    <!-- Как остановилось приложение, на карточке сбоя (#775) -->
+    <string name="crash_kind_java">Сбой</string>
+    <string name="crash_kind_native">Сбой движка</string>
+    <string name="crash_kind_anr">Не отвечает</string>
+
+    <!-- Откуда установлено приложение, на странице «О приложении» (#775) -->
+    <string name="install_updater">обновление Typegrain</string>
+    <string name="install_apk">файл APK</string>
+    <string name="install_apk_from">файл APK, открытый из %1$s</string>
+
+    <!-- Стили «Попробовать» на странице «ИИ на устройстве» (#775); сленги сохраняют свои имена -->
+    <string name="style_fix">Исправить ошибки</string>
+    <string name="style_punctuation">Пунктуация</string>
+    <string name="style_plain">Простой язык</string>
+    <string name="style_formal">Официальный</string>
+    <string name="style_casual">Непринуждённый</string>
+    <string name="style_modern">Современный</string>
+    <string name="style_classic">Классический</string>
+    <string name="style_literary">Литературный</string>
+    <string name="style_slang">Сленг</string>
+    <string name="style_gen_z">Зумеры</string>
+    <string name="style_yoda">Йода</string>
+    <string name="style_pirate">Пират</string>
+    <string name="style_shakespeare">Шекспир</string>
+
+    <!-- Страницы вики в «Помощи и отзывах» (#775): вики на английском, и описание это говорит -->
+    <string name="wiki_home_title">Главная</string>
+    <string name="wiki_home_about">Что такое Typegrain и с чего начать (на английском)</string>
+    <string name="wiki_install_title">Установка и включение</string>
+    <string name="wiki_install_about">Как получить приложение и включить клавиатуру (на английском)</string>
+    <string name="wiki_typing_title">Набор и автоисправление</string>
+    <string name="wiki_typing_about">Исправления, подсказки и обучение (на английском)</string>
+    <string name="wiki_keys_title">Клавиши и долгое нажатие</string>
+    <string name="wiki_keys_about">Долгое нажатие, пробел, панель инструментов, символы (на английском)</string>
+    <string name="wiki_themes_title">Темы и вид</string>
+    <string name="wiki_themes_about">Темы, формы клавиш и подсветка (на английском)</string>
+    <string name="wiki_settings_title">Справочник настроек</string>
+    <string name="wiki_settings_about">Все настройки, одна за другой (на английском)</string>
+    <string name="wiki_privacy_title">Конфиденциальность</string>
+    <string name="wiki_privacy_about">Что остаётся на телефоне (на английском)</string>
+    <string name="wiki_faq_title">Частые вопросы</string>
+    <string name="wiki_faq_about">Ответы на частые вопросы (на английском)</string>
+    <string name="oss_fonts_notice">Шрифты подписей на клавишах. %1$s Системные шрифты входят в Android, остальные скачиваются из Google Fonts, когда их выбирают.</string>
+</resources>

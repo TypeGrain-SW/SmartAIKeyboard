@@ -67,7 +67,7 @@ class ModelCheckTest {
     fun `a page that polls checks a whole download once, and nothing else`() {
         // Models, Downloads and the AI page call this every poll with the default's state.
         val results = ArrayList<Boolean>()
-        listOf(ModelStore.State.Missing, ModelStore.State.Downloading(1, 2), ModelStore.State.Ready, ModelStore.State.Failed("x"))
+        listOf(ModelStore.State.Missing, ModelStore.State.Downloading(1, 2), ModelStore.State.Ready, ModelStore.State.Failed(ModelProblem.DownloadFailed(1)))
             .forEach { assertFalse(it.toString(), ModelCheck.whenChecking(it, LlmModel.GEMMA4_E4B, verify(true)) { results += it }) }
         assertTrue(pending.isEmpty())
         assertTrue(ModelCheck.whenChecking(ModelStore.State.Checking, LlmModel.GEMMA4_E4B, verify(true)) { results += it })

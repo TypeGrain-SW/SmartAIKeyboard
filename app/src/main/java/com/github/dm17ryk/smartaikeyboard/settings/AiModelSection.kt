@@ -20,7 +20,7 @@ internal fun modelInUseLines(ctx: Context, entry: ModelEntry, readiness: String,
     add(entry.displayName)
     add(
         listOf(
-            ModelStore.size(entry.sizeBytes), entry.quantisation, entry.format.label, entry.license,
+            ctx.size(entry.sizeBytes), quantLabel(ctx, entry.quantisation), entry.format.label(ctx), entry.license,
             ctx.getString(if (entry.builtIn) R.string.models_mark_default else R.string.models_mark_your_own),
         )
             .filter { it.isNotBlank() }
@@ -42,10 +42,10 @@ internal fun modelReadiness(ctx: Context, entry: ModelEntry, ready: Boolean, def
     else -> when (defaultState) {
         ModelStore.State.Missing -> ctx.getString(R.string.ai_not_downloaded)
         is ModelStore.State.Downloading ->
-            ctx.getString(R.string.ai_downloading, ModelStore.gb(defaultState.done), ModelStore.gb(defaultState.total))
+            ctx.getString(R.string.ai_downloading, ctx.gb(defaultState.done), ctx.gb(defaultState.total))
         ModelStore.State.Checking -> ctx.getString(R.string.ai_checking_download)
         ModelStore.State.Ready -> ctx.getString(R.string.ai_ready)
-        is ModelStore.State.Failed -> defaultState.reason
+        is ModelStore.State.Failed -> defaultState.problem.text(ctx)
     }
 }
 

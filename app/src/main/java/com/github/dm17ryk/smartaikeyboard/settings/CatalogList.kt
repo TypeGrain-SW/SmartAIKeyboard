@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.ModelCatalog
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.ModelFit
@@ -66,9 +65,9 @@ internal fun picksSection(
     addView(
         ctx.note(
             if (phone.totalRamBytes > 0) {
-                ctx.getString(R.string.catalog_picks_note_memory, ModelStore.gb(phone.totalRamBytes), ModelStore.gb(phone.freeBytes))
+                ctx.getString(R.string.catalog_picks_note_memory, ctx.gb(phone.totalRamBytes), ctx.gb(phone.freeBytes))
             } else {
-                ctx.getString(R.string.catalog_picks_note, ModelStore.gb(phone.freeBytes))
+                ctx.getString(R.string.catalog_picks_note, ctx.gb(phone.freeBytes))
             },
         ),
     )
@@ -78,10 +77,10 @@ internal fun picksSection(
     }
     picks.forEach { pick ->
         addView(ctx.card {
-            addView(ctx.cardMarks(pick.tier.label))
+            addView(ctx.cardMarks(pick.tier.label(ctx)))
             addView(ctx.cardTitle(pick.model.name))
             addView(ctx.dataLine(ctx.getString(
-                R.string.catalog_pick_facts, ModelStore.size(pick.sizeBytes), pick.quant, parametersLabel(pick.model.parameters),
+                R.string.catalog_pick_facts, ctx.size(pick.sizeBytes), quantLabel(ctx, pick.quant), parametersLabel(pick.model.parameters),
             )))
             if (installed(pick)) addView(ctx.cardMarks(ctx.getString(R.string.models_on_phone))) else addView(ctx.button(R.string.models_download) { download(pick) })
         }, navRowParams(ctx))
@@ -98,7 +97,7 @@ internal fun modelCards(
     }
     models.take(CatalogUi.shown).forEach { model ->
         val quant = ModelFit.quantFor(model, CatalogUi.filters.quant)
-        addView(catalogCard(ctx, model, quant, ModelFit.problem(model, quant, phone)) { onOpen(model) }, navRowParams(ctx))
+        addView(catalogCard(ctx, model, quant, ModelFit.problem(model, quant, phone)?.text(ctx)) { onOpen(model) }, navRowParams(ctx))
     }
     if (models.size > CatalogUi.shown) {
         addView(ctx.button(ctx.getString(R.string.catalog_show_more, models.size - CatalogUi.shown)) { onMore() }, LinearLayout.LayoutParams(

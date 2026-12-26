@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
@@ -99,8 +100,15 @@ class CatalogWordsTest {
         // The buttons read in English: Pause, Resume, Retry, Cancel.
         assertEquals(listOf("Pause", "Resume", "Retry", "Cancel"), DownloadAction.entries.map { ctx.getString(it.label) })
         assertEquals("Waiting for Wi-Fi. Allow mobile data below to download now.", downloadStateText(ctx, item.copy(state = State.WAITING_WIFI)))
-        assertEquals(Failure.NO_SPACE.message, downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.NO_SPACE)))
-        assertEquals("No template.", downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.REFUSED, message = "No template.")))
+        assertEquals(
+            "Not enough space on the phone. Free some room, then tap Retry.",
+            downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.NO_SPACE)),
+        )
+        // A refused file says why from its problem (#775); a sentence an older build saved shows as it is.
+        val refused = item.copy(state = State.FAILED, failure = Failure.REFUSED)
+        assertEquals(ModelProblem.NoTemplate.text(ctx), downloadStateText(ctx, refused.copy(problem = ModelProblem.NoTemplate)))
+        assertEquals("No template.", downloadStateText(ctx, refused.copy(message = "No template.")))
+        assertEquals("The file is not a model the keyboard can run.", downloadStateText(ctx, refused))
         assertEquals("Added as Qwen", downloadStateText(ctx, item.copy(state = State.DONE, message = "Qwen")))
     }
 }

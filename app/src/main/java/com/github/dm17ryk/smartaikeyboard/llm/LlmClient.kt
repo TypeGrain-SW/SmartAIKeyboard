@@ -48,6 +48,12 @@ class LlmClient(context: Context) {
          */
         fun onModelFailed(message: String) = onError(message)
 
+        /** [onError] with why as a value (#775), for a screen that words it itself; by default its English sentence. */
+        fun onError(failure: LlmFailure) = onError(failure.english)
+
+        /** [onModelFailed] with why as a value (#775); by default its English sentence. */
+        fun onModelFailed(failure: LlmFailure) = onModelFailed(failure.english)
+
         /**
          * The phone was too hot (#148): the run did not start, or the heat stopped it (what was written so
          * far stays). The service sends this as a flag, not as text, so the screen chooses the words; by
@@ -78,7 +84,7 @@ class LlmClient(context: Context) {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             service = null
-            failAll(PROCESS_STOPPED, modelFailed = true)
+            failAll(LlmFailure.processStopped(), modelFailed = true)
         }
     }
 
@@ -157,14 +163,14 @@ class LlmClient(context: Context) {
         }
         pending.add(msg)
         if (!bound) bound = app.bindService(Intent(app, LlmService::class.java), connection, Context.BIND_AUTO_CREATE)
-        if (!bound) main.post { failAll("The model service could not start.") }
+        if (!bound) main.post { failAll(LlmFailure.notStarted()) }
     }
 
     private fun sendNow(msg: Message) {
         try {
             service?.send(msg)
         } catch (e: RemoteException) {
-            failAll("The model stopped. Try again.")
+            failAll(LlmFailure.stopped())
         }
     }
 
@@ -198,11 +204,11 @@ class LlmClient(context: Context) {
             }
             LlmProtocol.ERROR -> {
                 listeners.remove(id)
-                val text = data.getString(LlmProtocol.KEY_TEXT).orEmpty().ifBlank { "The model failed." }
+                val failure = failureOf(data)
                 when {
                     data.getBoolean(LlmProtocol.KEY_HOT) -> listener.onHot()
-                    data.getBoolean(LlmProtocol.KEY_MODEL_FAILED) -> listener.onModelFailed(text)
-                    else -> listener.onError(text)
+                    data.getBoolean(LlmProtocol.KEY_MODEL_FAILED) -> listener.onModelFailed(failure)
+                    else -> listener.onError(failure)
                 }
             }
         }
@@ -221,17 +227,19 @@ class LlmClient(context: Context) {
         DebugLog.event("llm_load", *fields.toTypedArray())
     }
 
-    /** Ends every open request with [message]; [modelFailed] when the model process went down with them. */
-    private fun failAll(message: String, modelFailed: Boolean = false) {
+    /** Why an ERROR ended its request: its reason and the engine's words, and the keyboard's English sentence. */
+    private fun failureOf(data: Bundle): LlmFailure {
+        val text = data.getString(LlmProtocol.KEY_TEXT).orEmpty().ifBlank { LlmFailure.FAILED_TEXT }
+        return LlmFailure(LlmFailure.Kind.of(data.getString(LlmProtocol.KEY_REASON)), text, data.getString(LlmProtocol.KEY_DETAIL).orEmpty())
+    }
+
+    /** Ends every open request with [failure]; [modelFailed] when the model process went down with them. */
+    private fun failAll(failure: LlmFailure, modelFailed: Boolean = false) {
         val waiting = listeners.values.toList()
         listeners.clear()
-        waiting.forEach { if (modelFailed) it.onModelFailed(message) else it.onError(message) }
+        waiting.forEach { if (modelFailed) it.onModelFailed(failure) else it.onError(failure) }
         val statuses = statusCallbacks.values.toList()
         statusCallbacks.clear()
         statuses.forEach { it(Status(false, emptyList(), "")) }
-    }
-
-    companion object {
-        const val PROCESS_STOPPED = "The model stopped (the phone may have run out of memory). Try again."
     }
 }

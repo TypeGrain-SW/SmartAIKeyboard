@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.llm.catalog
 
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelLimits
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 
 /**
  * Whether a catalogue model would run on this phone (#327), before its files are known: its size is
@@ -21,9 +22,6 @@ object ModelFit {
     private const val UNKNOWN_BITS = 8.5
     private const val BITS_PER_BYTE = 8
 
-    const val NO_TEMPLATE = "No chat template: this is not an instruct or chat model, so the keyboard cannot talk to it."
-    const val UNKNOWN_SIZE = "Its size is not known: open it to see its files."
-
     /** The quantisation to show for [model]: [wanted] when it has it, else the first of [PREFERRED], else its first. */
     fun quantFor(model: CatalogModel, wanted: String? = null): String? =
         wanted?.takeIf { it in model.quants } ?: PREFERRED.firstOrNull { it in model.quants } ?: model.quants.firstOrNull()
@@ -35,8 +33,8 @@ object ModelFit {
     fun estimate(model: CatalogModel, quant: String?): Long = estimate(model.parameters, quant)
 
     /** Why [model] in [quant] would not run on [phone], or null when it would. Greyed on the page with this. */
-    fun problem(model: CatalogModel, quant: String?, phone: ModelImport.Phone): String? {
-        if (!model.hasChatTemplate) return NO_TEMPLATE
+    fun problem(model: CatalogModel, quant: String?, phone: ModelImport.Phone): ModelProblem? {
+        if (!model.hasChatTemplate) return ModelProblem.NotChat
         val size = estimate(model, quant)
         if (size <= 0) return null
         return ModelLimits.memoryProblem(size, phone.totalRamBytes) ?: ModelLimits.spaceProblem(size, phone.freeBytes)

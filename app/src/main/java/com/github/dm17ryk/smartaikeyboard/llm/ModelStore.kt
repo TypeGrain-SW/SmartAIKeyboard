@@ -17,7 +17,7 @@ class ModelStore(context: Context) {
         data class Downloading(val done: Long, val total: Long) : State
         data object Checking : State
         data object Ready : State
-        data class Failed(val reason: String) : State
+        data class Failed(val problem: ModelProblem) : State
     }
 
     private val app = context.applicationContext
@@ -42,7 +42,7 @@ class ModelStore(context: Context) {
         dir.mkdirs()
         val free = dir.usableSpace
         if (free < model.sizeBytes + SPARE_BYTES) {
-            return State.Failed("Not enough space: the model needs ${gb(model.sizeBytes)}, the phone has ${gb(free)} free.")
+            return State.Failed(ModelProblem.NoSpaceForDefault(model.sizeBytes, free))
         }
         delete(model)
         val request = DownloadManager.Request(Uri.parse(model.url))
@@ -89,7 +89,7 @@ class ModelStore(context: Context) {
                 DownloadManager.STATUS_FAILED -> {
                     val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     delete(model)
-                    State.Failed("The download failed (code $reason). Try again.")
+                    State.Failed(ModelProblem.DownloadFailed(reason))
                 }
                 else -> State.Downloading(done, model.sizeBytes)
             }
