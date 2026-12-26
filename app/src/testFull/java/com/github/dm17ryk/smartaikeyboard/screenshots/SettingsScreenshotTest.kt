@@ -172,8 +172,13 @@ enum class SettingsScreen(
     BACKUP("backup", SettingsPage.BACKUP),
     /** Themes, with the live keyboard under the page: its hints as the keyboard draws them, also in Hebrew. */
     THEMES("themes", SettingsPage.THEMES),
-    /** Themes in Russian (#775): the collections' titles and the themes' names, also at the largest font. */
-    THEMES_RU("themes_ru", SettingsPage.THEMES, russian = true),
+    /**
+     * Themes in Russian (#775), at Vintage, whose first name is the longest ("Мята и золото"): the
+     * collections' titles and the themes' names, also at the largest font.
+     */
+    THEMES_RU("themes_ru", SettingsPage.THEMES, russian = true, atRes = R.string.theme_collection_vintage),
+    /** The same place in the other languages (#775): Hebrew, also at the largest font. */
+    THEMES_NAMES("themes_names", SettingsPage.THEMES, atRes = R.string.theme_collection_vintage),
     /** Debug: what it records, where it goes, how to stop, and the way to the token guide (#307). */
     DEBUG("debug", SettingsPage.DEBUG),
     /** Debug's log buttons with the last send's result right under Send logs now (#368). */
@@ -770,7 +775,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.THEMES_AMOLED, Device.PHONE, it) } +
                 // The names in Russian and Hebrew (#775), also at the largest font: each fits its card.
                 listOf(Look.LIGHT, Look.LARGEST_FONT).map { SettingsCase(SettingsScreen.THEMES_RU, Device.PHONE, it) } +
-                SettingsCase(SettingsScreen.THEMES, Device.PHONE, Look.RTL_LARGEST_FONT)
+                listOf(Look.RTL, Look.RTL_LARGEST_FONT).map { SettingsCase(SettingsScreen.THEMES_NAMES, Device.PHONE, it) }
             // Debug and the token guide's top get the usual set below, and Hebrew; the guide's pictures
             // further down: the phone, light, dark and Hebrew (#307).
             val debugRtl = listOf(SettingsScreen.DEBUG, SettingsScreen.TOKEN_GUIDE).map { SettingsCase(it, Device.PHONE, Look.RTL) }
@@ -841,7 +846,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE, SettingsScreen.ABOUT_OBTAINIUM,
                 SettingsScreen.HOME, SettingsScreen.HELP_US, SettingsScreen.SPOTLIGHT,
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
-                SettingsScreen.THEMES, SettingsScreen.THEMES_RU, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
+                SettingsScreen.THEMES, SettingsScreen.THEMES_RU, SettingsScreen.THEMES_NAMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS, SettingsScreen.MOVE_CARD,
