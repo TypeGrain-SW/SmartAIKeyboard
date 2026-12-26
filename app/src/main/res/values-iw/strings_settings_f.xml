@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- גדלים ונתוני הורדה בדפי המודלים (#775) -->
+    <string name="size_gb">%1$.1f GB</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="download_progress_of">%1$s מתוך %2$s</string>
+    <string name="download_speed_mb">%1$.1f MB/s</string>
+    <string name="download_speed_kb">%1$d KB/s</string>
+
+    <!-- למה אי אפשר להוסיף, להוריד או להריץ מודל (#775) -->
+    <string name="problem_no_space">אין מספיק מקום: המודל צריך %1$s, ועוד %2$s חייבים להישאר פנויים; בטלפון פנויים %3$s.</string>
+    <string name="problem_no_space_default">אין מספיק מקום: המודל צריך %1$s, ובטלפון פנויים %2$s.</string>
+    <string name="problem_too_big">גדול מדי לזיכרון של הטלפון הזה: המודל בגודל %1$s ולטלפון יש %2$s זיכרון. בחרו מודל קטן יותר או קוונטיזציה קטנה יותר (Q4).</string>
+    <string name="problem_not_chat">אין תבנית צ׳אט: זה לא מודל הוראות או צ׳אט, ולכן המקלדת לא יכולה לדבר איתו.</string>
+    <string name="problem_no_template">למודל הזה אין תבנית צ׳אט שהמקלדת יודעת לכתוב, ולכן הוא היה עונה שטויות. בחרו גרסת הוראות או צ׳אט שלו.</string>
+    <string name="problem_already">המודל הזה כבר ברשימה.</string>
+    <string name="problem_copy_failed">לא ניתן היה להעתיק את הקובץ. יש מקום בטלפון? נסו שוב.</string>
+    <string name="problem_no_room">אין מספיק מקום: ההעתקה נעצרה כדי שיישארו בטלפון %1$s פנויים.</string>
+    <string name="problem_unreadable">לא ניתן היה לקרוא את הקובץ.</string>
+    <string name="problem_no_access">למקלדת אין הרשאה לקרוא את הקובץ הזה. בחרו אותו שוב.</string>
+    <string name="problem_not_gguf">זה לא קובץ מודל GGUF. בחרו קובץ ‎.gguf.</string>
+    <string name="problem_damaged">קובץ המודל פגום או חלקי.</string>
+    <string name="problem_old_gguf">קובץ ה-GGUF הזה הוא בגרסה %1$d, שהמקלדת לא יודעת לקרוא.</string>
+    <string name="problem_no_architecture">קובץ המודל לא אומר איזה מודל הוא (אין ארכיטקטורה).</string>
+    <string name="problem_download_failed">ההורדה נכשלה (קוד %1$d). נסו שוב.</string>
+
+    <!-- למה הורדה נעצרה, בדף ״הורדות״ (#775) -->
+    <string name="download_failure_no_space">אין מספיק מקום בטלפון. פנו מקום והקישו על ״ניסיון חוזר״.</string>
+    <string name="download_failure_network_lost">החיבור נותק. הקישו על ״ניסיון חוזר״ כדי להמשיך מהמקום שבו נעצרה.</string>
+    <string name="download_failure_file_changed">הקובץ השתנה בשרת, ולכן החלק שהורד נמחק. הקישו על ״ניסיון חוזר״ כדי להתחיל מחדש.</string>
+    <string name="download_failure_needs_token">בשביל המודל הזה Hugging Face דורש חשבון. אשרו את התנאים שלו בדף שלו, הוסיפו אסימון למטה והקישו על ״ניסיון חוזר״.</string>
+    <string name="download_failure_gone">הקובץ כבר לא נמצא בשרת.</string>
+    <string name="download_failure_server">השרת לא שלח את הקובץ. נסו שוב מאוחר יותר.</string>
+    <string name="download_failure_damaged">הקובץ שהורד היה פגום ונמחק. הקישו על ״ניסיון חוזר״ כדי להוריד אותו שוב.</string>
+    <string name="download_failure_refused">הקובץ הזה אינו מודל שהמקלדת יכולה להריץ.</string>
+
+    <!-- ״הוספת מודל משלכם״, והעתקה של קובץ שנבחר (#775) -->
+    <string name="link_problem_empty">הדביקו קישור לקובץ ‎.gguf.</string>
+    <string name="link_problem_not_https">אפשר להשתמש רק בקישורי https.</string>
+    <string name="models_import_added">המודל %1$s נוסף. הקישו על ״שימוש״ כדי להריץ אותו בלוח.</string>
+    <string name="models_import_cancelled">בוטל.</string>
+    <string name="models_fallback_notice">המודל %1$s לא הצליח לרוץ, ולכן המקלדת חזרה אל %2$s.</string>
+
+    <!-- למה המודל לא ענה, בדף ״בינה מלאכותית במכשיר״ (#775) -->
+    <string name="ai_error_not_started">לא ניתן היה להפעיל את שירות המודל.</string>
+    <string name="ai_error_stopped">המודל נעצר. נסו שוב.</string>
+    <string name="ai_error_process_stopped">המודל נעצר (ייתכן שלטלפון נגמר הזיכרון). נסו שוב.</string>
+    <string name="ai_error_not_loaded">המודל לא נטען.</string>
+    <string name="ai_error_not_loaded_detail">המודל לא נטען. %1$s</string>
+    <string name="ai_error_failed">המודל נכשל.</string>
+    <string name="ai_error_failed_detail">המודל נכשל: %1$s</string>
+    <string name="ai_error_hot">הטלפון חם. נסו שוב בעוד דקה.</string>
+
+    <!-- המיון, המסננים, הסימונים והרמות של הקטלוג (#775) -->
+    <string name="sort_downloads">הורדות</string>
+    <string name="sort_likes">לייקים</string>
+    <string name="sort_newest">החדשים ביותר</string>
+    <string name="sort_size">גודל</string>
+    <string name="sort_name">שם</string>
+    <string name="filter_org">יוצר</string>
+    <string name="filter_type">סוג</string>
+    <string name="filter_source">מקור</string>
+    <string name="filter_size">גודל</string>
+    <string name="filter_quant">קוונטיזציה</string>
+    <string name="kind_text">טקסט</string>
+    <string name="kind_vision">תמונות</string>
+    <string name="kind_code">קוד</string>
+    <string name="source_official">רשמיים</string>
+    <string name="source_verified">נבדקו</string>
+    <string name="source_community">קהילה</string>
+    <string name="tier_fast">מהיר</string>
+    <string name="tier_balanced">מאוזן</string>
+    <string name="tier_best">הטוב ביותר</string>
+    <string name="tag_vision">תמונות</string>
+    <string name="tag_tools">כלים</string>
+    <string name="tag_thinking">חשיבה</string>
+    <string name="quant_unknown">לא ידוע</string>
+    <string name="chat_format_no_think">%1$s, בלי חשיבה</string>
+
+    <!-- איך האפליקציה נעצרה, בכרטיס הקריסה (#775) -->
+    <string name="crash_kind_java">קריסה</string>
+    <string name="crash_kind_native">קריסת מנוע</string>
+    <string name="crash_kind_anr">לא מגיב</string>
+
+    <!-- מאיפה האפליקציה הותקנה, בדף ״אודות״ (#775) -->
+    <string name="install_updater">העדכון של Typegrain</string>
+    <string name="install_apk">קובץ APK</string>
+    <string name="install_apk_from">קובץ APK שנפתח מתוך %1$s</string>
+
+    <!-- הסגנונות של ״נסו את זה״ בדף ״בינה מלאכותית במכשיר״ (#775); הסלנגים שומרים על השמות שלהם -->
+    <string name="style_fix">תיקון שגיאות</string>
+    <string name="style_punctuation">פיסוק</string>
+    <string name="style_plain">שפה פשוטה</string>
+    <string name="style_formal">רשמי</string>
+    <string name="style_casual">יומיומי</string>
+    <string name="style_modern">מודרני</string>
+    <string name="style_classic">קלאסי</string>
+    <string name="style_literary">ספרותי</string>
+    <string name="style_slang">סלנג</string>
+    <string name="style_gen_z">דור Z</string>
+    <string name="style_yoda">יודה</string>
+    <string name="style_pirate">פיראט</string>
+    <string name="style_shakespeare">שייקספירי</string>
+
+    <!-- דפי הוויקי ב״עזרה ומשוב״ (#775): הוויקי באנגלית, והתיאור אומר זאת -->
+    <string name="wiki_home_title">דף הבית</string>
+    <string name="wiki_home_about">מה זה Typegrain ואיפה להתחיל (באנגלית)</string>
+    <string name="wiki_install_title">התקנה והפעלה</string>
+    <string name="wiki_install_about">איך להשיג את האפליקציה ולהפעיל את המקלדת (באנגלית)</string>
+    <string name="wiki_typing_title">הקלדה ותיקון אוטומטי</string>
+    <string name="wiki_typing_about">תיקונים, הצעות ולמידה (באנגלית)</string>
+    <string name="wiki_keys_title">מקשים ולחיצה ארוכה</string>
+    <string name="wiki_keys_about">לחיצה ארוכה, מקש הרווח, סרגל הכלים, סמלים (באנגלית)</string>
+    <string name="wiki_themes_title">ערכות נושא ומראה</string>
+    <string name="wiki_themes_about">ערכות נושא, צורות מקשים ותאורה (באנגלית)</string>
+    <string name="wiki_settings_title">מדריך ההגדרות</string>
+    <string name="wiki_settings_about">כל ההגדרות, אחת אחת (באנגלית)</string>
+    <string name="wiki_privacy_title">פרטיות</string>
+    <string name="wiki_privacy_about">מה נשאר בטלפון (באנגלית)</string>
+    <string name="wiki_faq_title">שאלות נפוצות</string>
+    <string name="wiki_faq_about">תשובות לשאלות נפוצות (באנגלית)</string>
+    <string name="oss_fonts_notice">גופנים לאותיות על המקשים. %1$s גופני המערכת מגיעים עם Android, והשאר יורדים מ-Google Fonts כשבוחרים בהם.</string>
+</resources>

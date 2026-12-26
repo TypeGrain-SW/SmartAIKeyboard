@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -77,7 +78,10 @@ class AiModelSectionTest {
             modelReadiness(ctx, default, ready = false, defaultState = ModelStore.State.Downloading(1_200_000_000, 4_836_002_944)),
         )
         assertEquals("Checking the download…", modelReadiness(ctx, default, ready = false, defaultState = ModelStore.State.Checking))
-        assertEquals("The download failed", modelReadiness(ctx, default, ready = false, defaultState = ModelStore.State.Failed("The download failed")))
+        assertEquals(
+            "The download failed (code 1008). Try again.",
+            modelReadiness(ctx, default, ready = false, defaultState = ModelStore.State.Failed(ModelProblem.DownloadFailed(1008))),
+        )
     }
 
     @Test

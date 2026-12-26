@@ -97,7 +97,7 @@ private fun learnedSummary(ctx: Context, done: (String) -> Unit) {
         val summary = result.fold({ all ->
             val counts = all.mapValues { it.value.size }.filterValues { it > 0 }
             if (counts.isEmpty()) ctx.getString(R.string.dict_learned_none)
-            else counts.entries.joinToString(" · ") { (lang, n) -> "${languageName(lang)} $n" }
+            else counts.entries.joinToString(" · ") { (lang, n) -> "${languageName(ctx, lang)} $n" }
         }, { ctx.getString(R.string.learned_load_failed) })
         onPage(ctx) { done(summary) }
     }

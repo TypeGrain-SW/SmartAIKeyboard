@@ -33,7 +33,7 @@ fun downloadsPage(host: SettingsHost): PageContent {
     fun downloadDefault() {
         host.askForNotifications()
         val state = store.download(LlmModel.GEMMA4_E4B)
-        if (state is ModelStore.State.Failed) Toast.makeText(ctx, state.reason, Toast.LENGTH_LONG).show()
+        if (state is ModelStore.State.Failed) Toast.makeText(ctx, state.problem.text(ctx), Toast.LENGTH_LONG).show()
     }
 
     fun renderPhone() {

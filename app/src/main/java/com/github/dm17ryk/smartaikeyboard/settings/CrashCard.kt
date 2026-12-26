@@ -98,9 +98,9 @@ private fun Activity.crashCardBody(crash: SavedCrash, count: Int, mark: RelayMar
     val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(info.time))
     addView(note(
         if (count > 1) {
-            getString(R.string.crash_card_summary_newest, info.kind.label, info.title, time, count)
+            getString(R.string.crash_card_summary_newest, info.kind.label(context), info.title, time, count)
         } else {
-            getString(R.string.crash_card_summary, info.kind.label, info.title, time)
+            getString(R.string.crash_card_summary, info.kind.label(context), info.title, time)
         }
     ))
     addView(note(R.string.crash_card_holds))

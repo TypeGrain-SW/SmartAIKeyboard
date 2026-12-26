@@ -39,7 +39,8 @@ fun helpPage(host: SettingsHost): PageContent {
         addView(ctx.section(R.string.help_help_section))
         addView(ctx.note(R.string.help_wiki_note))
         GithubLinks.WIKI_PAGES.forEach { page ->
-            addView(ctx.navRow("📖", page.title, page.about) { ctx.openInTab(GithubLinks.wikiPage(page.page)) }, navRowParams(ctx))
+            val (title, about) = page.texts(ctx)
+            addView(ctx.navRow("📖", title, about) { ctx.openInTab(GithubLinks.wikiPage(page.page)) }, navRowParams(ctx))
         }
         addView(ctx.navRow("📚", ctx.getString(R.string.help_all_pages), ctx.getString(R.string.help_all_pages_desc)) {
             ctx.openInTab(GithubLinks.ALL_WIKI_PAGES)

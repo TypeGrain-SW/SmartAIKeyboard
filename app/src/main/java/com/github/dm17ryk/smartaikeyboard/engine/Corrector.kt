@@ -1123,13 +1123,8 @@ class Corrector(
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (userWords.holds(w)) return true
-        // A word of the dictionary is spelled right whatever letter ends it: Hebrew's rule that a regular
-        // letter (כ מ נ פ צ) never ends a word is for the typos of the word with the final form ("כספ"),
-        // and the loan words that do end in פ (טיפ, קליפ) are listed (#868). So the rule only judges the
-        // words that are not listed.
-        // A prefix and a listed word end in the same letter, so they follow the same way.
-        if (lexicon.contains(w)) return true
-        return wordPrefixes.any { pre ->
+        if (!isPlausibleSpelling(w)) return false
+        return lexicon.contains(w) || wordPrefixes.any { pre ->
             w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
         }
     }

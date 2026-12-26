@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HfApi
@@ -38,7 +39,7 @@ import java.io.IOException
 
 /**
  * A catalogue file already on the phone (#327) is never downloaded again: it would download whole only
- * to be refused at its check (ModelImport.ALREADY, by its SHA-256). "For this phone" marks it instead.
+ * to be refused at its check (ModelProblem.Already, by its SHA-256). "For this phone" marks it instead.
  */
 @RunWith(RobolectricTestRunner::class)
 class CatalogInstalledTest {
@@ -87,7 +88,7 @@ class CatalogInstalledTest {
         val screen = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         downloadFile(screen, model, details, q4)
         assertTrue(queue.items().isEmpty())
-        assertEquals(ModelImport.ALREADY, ShadowToast.getTextOfLatestToast())
+        assertEquals(ModelProblem.Already.text(app), ShadowToast.getTextOfLatestToast())
     }
 
     @Test
@@ -96,7 +97,7 @@ class CatalogInstalledTest {
         val gone = Robolectric.buildActivity(SettingsActivity::class.java).setup().pause().stop().destroy().get()
         quantPicked(gone, model, "Q4_K_M", details)
         assertTrue(queue.items().isEmpty())
-        assertEquals(ModelImport.ALREADY, ShadowToast.getTextOfLatestToast())
+        assertEquals(ModelProblem.Already.text(app), ShadowToast.getTextOfLatestToast())
     }
 
     @Test

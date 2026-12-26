@@ -40,23 +40,43 @@ object InstallSource {
     fun byObtainium(installing: String?, initiating: String?): Boolean = installing in OBTAINIUM || initiating in OBTAINIUM
 
     /**
-     * A short label: "adb", "Play Store", "Typegrain updater" (the app installed the update itself:
-     * Debug mode's dev builds, or a release build's update from the Releases, #335), "Obtainium",
-     * "APK file", "APK file, opened from <app>", or the installer's package name.
+     * Where a build came from, as a value (#775): About words the app's own words in the phone's
+     * language, and shows a [Named] one (adb, Play Store, Obtainium, a package) as it is.
      */
-    fun label(installing: String?, initiating: String?, ownPackage: String): String {
+    sealed interface Origin {
+        /** The app installed the update itself: Debug mode's dev builds, or a release build's update from the Releases (#335). */
+        data object Updater : Origin
+        data object ApkFile : Origin
+        data class ApkFileFrom(val app: String) : Origin
+        data class Named(val name: String) : Origin
+    }
+
+    /** Where a build installed by [installing], started by [initiating], came from. */
+    fun origin(installing: String?, initiating: String?, ownPackage: String): Origin {
         val by = installing ?: initiating
         return when {
-            by == ownPackage || initiating == ownPackage -> "Typegrain updater"
-            byObtainium(installing, initiating) -> "Obtainium"
-            by == null || by in SHELL -> "adb"
-            by == PLAY_STORE -> "Play Store"
+            by == ownPackage || initiating == ownPackage -> Origin.Updater
+            byObtainium(installing, initiating) -> Origin.Named("Obtainium")
+            by == null || by in SHELL -> Origin.Named("adb")
+            by == PLAY_STORE -> Origin.Named("Play Store")
             by in PACKAGE_INSTALLERS ->
-                if (initiating == null || initiating == by || initiating in PACKAGE_INSTALLERS || initiating in SHELL) "APK file"
-                else "APK file, opened from $initiating"
-            else -> by
+                if (initiating == null || initiating == by || initiating in PACKAGE_INSTALLERS || initiating in SHELL) Origin.ApkFile
+                else Origin.ApkFileFrom(initiating)
+            else -> Origin.Named(by)
         }
     }
+
+    /**
+     * A short English label of [origin]: "adb", "Play Store", "Typegrain updater", "Obtainium", "APK file",
+     * "APK file, opened from <app>", or the installer's package name.
+     */
+    fun label(installing: String?, initiating: String?, ownPackage: String): String =
+        when (val o = origin(installing, initiating, ownPackage)) {
+            Origin.Updater -> "Typegrain updater"
+            Origin.ApkFile -> "APK file"
+            is Origin.ApkFileFrom -> "APK file, opened from ${o.app}"
+            is Origin.Named -> o.name
+        }
 
     /** In place of what Android recorded, for tests only (the screenshots show an install by Obtainium). */
     @VisibleForTesting
