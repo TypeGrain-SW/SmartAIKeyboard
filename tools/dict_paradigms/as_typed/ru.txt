@@ -1,0 +1,23 @@
+# Real words neither dictionary of the tool has as a word, one spelling slip from a dictionary word, that the
+# rarer words' slip rule must leave as typed (#848). make_paradigms.py writes them, after the words it finds,
+# into app/src/main/assets/spelling/ru.txt. Found by the second review of #848 (2026-12-26), on text from
+# outside our sources. Only forms of 10 letters or more: the rule leaves shorter words alone anyway.
+# "бритонский" (Brythonic), not "британский":
+бритонский
+бритонская
+бритонское
+бритонские
+бритонского
+бритонской
+бритонскому
+бритонским
+бритонских
+бритонскую
+бритонскими
+бритонском
+# "алексиевич" in lower case (a surname, "Алексиевич"), not "алексеевич":
+алексиевич
+алексиевича
+алексиевичу
+алексиевичем
+алексиевиче

@@ -33,6 +33,16 @@ data class LanguageRules(
     val finalForms: Map<Char, Char> = emptyMap(),
     /** Marks written inside a word, like a letter (Hebrew geresh and gershayim: "צ׳", "צה״ל"). */
     val wordMarks: String = "",
+    /**
+     * Typed letters from which a word past the common words may be the word of one spelling slip
+     * ([Corrector.Config.spellingSlipRareLength], #803): Russian "арестократия" is "аристократия".
+     * [Int.MAX_VALUE]: never. Russian has 10: on the eval sentences with a touch scatter (two seeds) it
+     * put right 579 spelling slips of long words with none wrong, changed no word typed right, and of
+     * the held-out words the dictionary lacks only "дизориентирован" (itself a misspelling). English
+     * stays without: at 10 it changed "sergeivich", one rare word past the spelling eval's guard, and
+     * at 11 Russian kept only 60% of its fixes.
+     */
+    val rareSpellingSlipLength: Int = Int.MAX_VALUE,
 ) {
     /** Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. */
     fun isPlausibleSpelling(word: String): Boolean = word.isEmpty() || word.last() !in nonFinalLetters
