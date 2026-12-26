@@ -6,4 +6,4 @@ Closes #
 
 ## Test plan
 - [ ] Unit tests (`./gradlew :app:testDebugUnitTest`)
-- [ ] Checked on the emulator or a phone
+- [ ] Checked on the emulator or a phone (on the emulator in a guarded run, the build's version named: `docs/emulator-tests.md`)

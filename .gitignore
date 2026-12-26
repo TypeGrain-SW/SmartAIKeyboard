@@ -20,6 +20,8 @@ local.properties
 *.log
 .kotlin/
 __pycache__/
+# The second dictionaries tools/dict_paradigms downloads (#848)
+/tools/dict_paradigms/.cache/
 
 # On-device model native build output (native/llm/build.sh)
 /native/llm/out

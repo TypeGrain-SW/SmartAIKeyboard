@@ -41,6 +41,10 @@ Russian word forms (added to app/src/main/assets/dict/ru.txt)
   tools/dict_paradigms).
   License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0); the list
   with them is shared under CC BY-SA 4.0, a later version of that license.
+  The same tool writes real words from it that the list lacks, one spelling
+  slip from a list word, at the end of app/src/main/assets/spelling/ru.txt
+  (#848), so that they are not changed for a slip; that file is shared under
+  CC BY-SA 4.0 as well (see its NOTICE.txt).
 
 Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/

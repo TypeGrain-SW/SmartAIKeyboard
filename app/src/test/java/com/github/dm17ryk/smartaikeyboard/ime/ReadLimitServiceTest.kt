@@ -201,6 +201,75 @@ class ReadLimitServiceTest {
         assertEquals(quickWords, words.map { listOf(it["typed"], it["committed"], it["corrected"]) })
     }
 
+    // ------------------------------------------------------------------ #838: a Delete whose read was cut
+
+    @Test
+    fun `a Delete whose read is cut, with text selected and its report late, deletes the selection only`() {
+        val wrong = ArrayList<String>()
+        for (quick in 0..6) {
+            fresh()
+            field.setText("one two three four")
+            Selection.setSelection(field.text, field.text.length)
+            note()
+            settle()
+            reporting = false
+            Selection.setSelection(field.text, "one two three fo".length, field.text.length)
+            note() // the user's selection; its report is late
+            editor.quickReads = quick
+            editor.slowMs = SLOW_MS
+            pressTimed(DEL)
+            editor.slowMs = 0
+            reporting = true
+            settle()
+            println("$quick reads in time: \"${field.text}\"")
+            if (field.text.toString() != "one two three fo") wrong += "$quick reads in time: \"${field.text}\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `a Delete at a word end takes one letter whatever the reads, and picks the word up with reads of up to 130 ms`() {
+        // A cut read is taken as text maybe selected (#838): the word is left closed then, its letter still deleted.
+        // Measured: of these 48 Deletes, 8 picked up nothing before #838 and 11 after (steady 200 and 250 ms after a pause, 400 ms every third read).
+        val wrong = ArrayList<String>()
+        var all = 0
+        var lostAll = 0
+        for (every in listOf(0, 2, 3)) for (slow in listOf(50L, 80L, 100L, 130L, 150L, 200L, 250L, 400L)) {
+            val got = ArrayList<String>()
+            for (typing in listOf(false, true)) {
+                fresh()
+                if (typing) {
+                    editor.slowMs = slow
+                    editor.slowEvery = every
+                    type("one two three ")
+                    pressTimed(DEL)
+                } else {
+                    field.setText("one two three")
+                    Selection.setSelection(field.text, field.text.length)
+                    note()
+                    settle()
+                    editor.slowMs = slow
+                    editor.slowEvery = every
+                }
+                val cutsBefore = limit().cuts
+                pressTimed(DEL)
+                val picked = session().currentWord
+                val text = field.text.toString()
+                editor.slowMs = 0
+                settle()
+                all++
+                if (picked.isEmpty()) lostAll++
+                val scene = "every ${if (every == 0) 1 else every} read of $slow ms, ${if (typing) "typing" else "after a pause"}"
+                got += "$scene: picked \"$picked\", text \"$text\", cut ${limit().cuts - cutsBefore}"
+                if (text != "one two thre") wrong += "$scene: \"$text\""
+                if (slow <= 130 && picked != "thre") wrong += "$scene: picked \"$picked\""
+            }
+            println(got.joinToString("; "))
+        }
+        println("no pick-up in $lostAll of $all")
+        assertEquals(emptyList<String>(), wrong)
+    }
+
     // ------------------------------------------------------------------ a tap still to be reported
 
     @Test
@@ -1256,10 +1325,11 @@ class ReadLimitServiceTest {
     @Test
     fun `a tool in an editor with no offset writes nothing into text put in at a late tap's place`() {
         // The whole tools in the scene of the write above: a tap at the start, its report late, and a letter
-        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842).
+        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842). The
+        // typing's own reports come in time, so the keyboard has an old report of the cursor after it.
         val wrong = ArrayList<String>()
         for (typed in listOf(true, false)) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
-            val text = toolOn(name, late = true, noOffset = true, scene = {
+            val text = toolOn(name, late = false, sceneLate = true, noOffset = true, scene = {
                 field.setSelection(0)
                 note()
                 if (typed) type("q")

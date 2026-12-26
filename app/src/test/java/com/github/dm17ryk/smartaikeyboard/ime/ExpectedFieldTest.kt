@@ -503,6 +503,77 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a report of a state from before the read that a newer one looks like is the older one, late (#858)`() {
+        field.fieldStarted()
+        read("привет ")
+        field.composed("м", 1)
+        read("привет м") // right before Delete; the report of "м" is still to come
+        field.composed("", 1) // Delete takes the letter
+        field.composed("г", 1) // and a letter typed at once leaves the same selection and composing text as "м"
+        field.selectionReported(8, 8, 7, 8, wordOpen = true)
+        assertEquals("the report of \"м\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(8, 8, 7, 8, wordOpen = true)
+        assertEquals("the report of \"г\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("привет г", 8, 8), field.state)
+    }
+
+    @Test
+    fun `reports of a letter Undo took, split in two and late, are told from the letter typed again (#858)`() {
+        field.fieldStarted()
+        read("a far ")
+        field.composed("x", 1)
+        read("a far x") // Undo reads first; the report of "x" is still to come, its selection and its composing text apart
+        field.finishedComposing()
+        field.selectionSet(6, 7)
+        field.committed("", 1)
+        read("a far ")
+        field.selectionReported(7, 7)
+        assertEquals("past the end of the text: late, no tap", ExpectedField.Report.LATE, field.lastReport)
+        field.composed("t", 1)
+        field.selectionReported(7, 7, 6, 7, wordOpen = true)
+        assertEquals("the second half of the report of \"x\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the report of the Undo", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 6, 7, wordOpen = true)
+        assertEquals("the report of \"t\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("a far t", 7, 7), field.state)
+    }
+
+    @Test
+    fun `the selection alone of the last state from before the read, nothing sent since, is the field as it is and no move (#858)`() {
+        field.fieldStarted()
+        read("привет ")
+        field.composed("дел", 1)
+        field.composed("дела", 1)
+        read("привет дела") // a pause: the reports of both, each in two calls, are still to come
+        field.selectionReported(10, 10, wordOpen = true)
+        field.selectionReported(10, 10, 7, 10, wordOpen = true)
+        assertEquals("the report of \"дел\"", ExpectedField.Report.LATE, field.lastReport)
+        assertFalse("the field as it is now: not moved", field.selectionReported(11, 11, wordOpen = true))
+        assertEquals("its selection alone", ExpectedField.Report.NEWEST, field.lastReport)
+        assertFalse(field.selectionReported(11, 11, 7, 11, wordOpen = true))
+        assertEquals("its composing text", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("привет дела", 11, 11), field.state)
+        assertEquals(7 to 11, field.composing)
+    }
+
+    @Test
+    fun `the selection alone of the only state from before the read, nothing sent since, is no move (#858)`() {
+        field.fieldStarted()
+        read("")
+        field.composed("м", 1)
+        read("м") // a pause before Delete: the report of "м", in two calls, is still to come
+        assertFalse("the field as it is now: not moved", field.selectionReported(1, 1, wordOpen = true))
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(1, 1, 0, 1, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("м", 1, 1), field.state)
+        assertEquals(0 to 1, field.composing)
+    }
+
+    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")
@@ -742,6 +813,46 @@ class ExpectedFieldTest {
         read("é")
         keyEventSent(field, KeyEvent.KEYCODE_DEL)
         assertNull(field.state)
+    }
+
+    @Test
+    fun `the user's selection a read found before its report is a late report after the Delete that took it (#838)`() {
+        field.fieldStarted()
+        read("one two three four")
+        field.selectionReported(18, 18)
+        // "ur" selected, the app busy: the next key's read finds it before its report.
+        read("one two three four", 16, 18)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        // Past the end of the text now, but the selection the read found: late, and nothing moves.
+        field.selectionReported(16, 18)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        field.selectionReported(16, 16)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        // Once reported, the same selection again is no late report any more.
+        field.selectionReported(16, 18)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a selection a read found is not waited for after another report or two seconds (#838)`() {
+        field.fieldStarted()
+        read("one two", 7)
+        field.selectionReported(7, 7)
+        read("one two", 4, 7)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        field.selectionReported(0, 0) // a tap elsewhere came first
+        field.selectionReported(4, 7)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+        field.fieldStarted()
+        read("one two", 7)
+        field.selectionReported(7, 7)
+        read("one two", 4, 7)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        now += 2_001
+        field.selectionReported(4, 7)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
     }
 
     @Test

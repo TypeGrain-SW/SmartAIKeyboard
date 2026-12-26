@@ -9,6 +9,7 @@
   "rtl": false,
   "rules": {
     "hyphenParticles": { "suffixes": ["то", "либо", "нибудь"], "prefixes": ["кое"] },
-    "equivalentLetters": { "ё": "е" }
+    "equivalentLetters": { "ё": "е" },
+    "rareSpellingSlipLength": 10
   }
 }
