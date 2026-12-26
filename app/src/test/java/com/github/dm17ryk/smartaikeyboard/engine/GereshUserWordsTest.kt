@@ -122,4 +122,94 @@ class GereshUserWordsTest {
         assertTrue(model.wordCount("ק'ורטה") >= 2.0)
         assertEquals(model.wordBonus("ק'ורטה"), model.wordBonus("ק׳ורטה"), 0.0)
     }
+
+    private val typedBoth = both("ג'ינז")
+    private val intendedBoth = both("ג'ינס")
+
+    @Test
+    fun `a learned fix is found in all four spellings of its two words`() {
+        for (t in typedBoth) for (i in intendedBoth) {
+            val model = PersonalModel("he").apply { learnFix(t, i) }
+            for (qt in typedBoth) for (qi in intendedBoth) {
+                assertEquals("learned $t -> $i, asked $qt -> $qi", 1.0, model.fixCount(qt, qi), 0.0)
+                assertEquals("bonus: learned $t -> $i, asked $qt -> $qi", model.fixBonus(t, i), model.fixBonus(qt, qi), 0.0)
+            }
+            for (qt in typedBoth) assertTrue("$t -> $i is offered for $qt", i in model.fixesOf(qt))
+        }
+    }
+
+    @Test
+    fun `a word pair is found in all four spellings, one word of it with a geresh or both`() {
+        val previous = both("ג'ירפ")
+        for (p in previous) for (w in intendedBoth) {
+            val model = PersonalModel("he").apply { learnWord(p, w) }
+            for (qp in previous) for (qw in intendedBoth) {
+                assertEquals("learned $p $w, asked $qp $qw", 1.0, model.pairCount(qp, qw), 0.0)
+                assertEquals(model.pairBonus(p, w), model.pairBonus(qp, qw), 0.0)
+            }
+        }
+        // One word of the pair with no geresh at all: the same, and nothing counted twice.
+        for (w in intendedBoth) {
+            val model = PersonalModel("he").apply { learnWord("אכלתי", w) }
+            for (qw in intendedBoth) assertEquals(1.0, model.pairCount("אכלתי", qw), 0.0)
+        }
+    }
+
+    @Test
+    fun `data stored in both spellings is added once, never twice`() {
+        val model = PersonalModel("he").apply {
+            learnFix("ג׳ינז", "ג׳ינס")
+            learnFix("ג'ינז", "ג'ינס")
+            learnFix("ג'ינז", "ג׳ינס")
+            learnWord("ג׳ירפ", "ג׳ינס")
+            learnWord("ג'ירפ", "ג'ינס")
+        }
+        for (qt in typedBoth) for (qi in intendedBoth) assertEquals("$qt -> $qi", 3.0, model.fixCount(qt, qi), 0.0)
+        for (qp in both("ג'ירפ")) for (qw in intendedBoth) assertEquals("$qp $qw", 2.0, model.pairCount(qp, qw), 0.0)
+    }
+
+    @Test
+    fun `a deleted word is gone from every table in either spelling`() {
+        for (stored in intendedBoth) for (asked in intendedBoth) {
+            val model = PersonalModel("he").apply {
+                learnFix("ג'ינז", stored)
+                learnFix(stored.replace("ינס", "ינז"), "ג'ינס")
+                learnWord("אכלתי", stored)
+                learnWord(stored, "אכלתי")
+                learnPhrase("אכלתי $stored")
+            }
+            model.forgetWord(asked)
+            for (qt in typedBoth) for (qi in intendedBoth) assertEquals(0.0, model.fixCount(qt, qi), 0.0)
+            for (qw in intendedBoth) {
+                assertEquals(0.0, model.wordCount(qw), 0.0)
+                assertEquals(0.0, model.pairCount("אכלתי", qw), 0.0)
+                assertEquals(0.0, model.pairCount(qw, "אכלתי"), 0.0)
+            }
+            assertTrue("fixes to the word are gone", model.fixesOf("ג'ינז").isEmpty())
+        }
+    }
+
+    @Test
+    fun `a rejected correction forgets the fix whatever the spelling of its words`() {
+        for (t in typedBoth) for (i in intendedBoth) for (rt in typedBoth) for (ri in intendedBoth) {
+            val model = PersonalModel("he").apply { learnFix(t, i) }
+            model.learnRejectedCorrection(rt, ri)
+            assertEquals("learned $t -> $i, rejected $rt -> $ri", 0.0, model.fixCount(t, i), 0.0)
+            assertTrue(model.fixesOf(t).isEmpty())
+        }
+    }
+
+    @Test
+    fun `a word kept over a correction is one count in both spellings`() {
+        val model = PersonalModel("he")
+        model.learnKeptOverCorrection("ג׳ינז")
+        model.learnKeptOverCorrection("ג'ינז")
+        assertEquals(2.0, model.keptOverCorrectionCount("ג'ינז"), 0.0)
+        assertEquals(2.0, model.keptOverCorrectionCount("ג׳ינז"), 0.0)
+        model.forgetKeptOverCorrection("ג'ינז")
+        assertEquals(0.0, model.keptOverCorrectionCount("ג׳ינז"), 0.0)
+        model.learnKeptOverCorrection("ג׳ינז")
+        model.learnFix("ג'ינז", "ג'ינס") // the user fixes it after all
+        assertEquals(0.0, model.keptOverCorrectionCount("ג׳ינז"), 0.0)
+    }
 }
