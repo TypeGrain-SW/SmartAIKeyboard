@@ -157,6 +157,8 @@ class PersonalData @VisibleForTesting internal constructor(
         // A name idle for 18 months with few uses goes (#679): the text of the data inventory says so. Saved with the rest.
         data.capitals.dropIdle()
         if (data.capitals.hasChanges) saver.changed()
+        // A word stored under both spellings of its geresh was read as one: the row not kept is deleted at the next save (#761).
+        if (data.words.hasChanges) saver.changed()
         loaded[lang] = data
         if (!restQueued) {
             restQueued = true

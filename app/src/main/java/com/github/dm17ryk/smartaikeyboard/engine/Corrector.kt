@@ -786,7 +786,25 @@ class Corrector(
                 autoCorrection = read.autoCorrection?.let(::written),
             )
         }
-        return answerFolded(typed, previous, touches, autoCapital, cue, ownCapital)
+        val read = answerFolded(typed, previous, touches, autoCapital, cue, ownCapital)
+        if (!hasGeresh) return read
+        val fixes = habits?.fixesOf(typed.lowercase()).orEmpty().filterTo(HashSet()) { '׳' in it }
+        if (userWords.isEmpty() && keptWords.isEmpty() && fixes.isEmpty()) return read
+        // A word the user taught with the sign (U+05F3), or fixed a word to with it, comes back with their own mark, not
+        // the list's apostrophe (#761). Searched and scored folded: the user's mark is put back only here, at the end.
+        if (read.autoCorrection?.let { ownMark(it, fixes) } == read.autoCorrection && read.suggestions.none { ownMark(it.text, fixes) != it.text }) return read
+        return read.copy(
+            suggestions = read.suggestions.map { s -> ownMark(s.text, fixes).let { if (it == s.text) s else s.copy(text = it) } },
+            autoCorrection = read.autoCorrection?.let { ownMark(it, fixes) },
+        )
+    }
+
+    /** [text] with the geresh mark the user's own word has, when the user taught it with the other one. */
+    private fun ownMark(text: String, fixes: Set<String>): String {
+        if ('\'' !in text) return text
+        val other = Lexicon.otherMark(text) ?: return text
+        val theirs = other in fixes || (text !in userWords && text !in keptWords && (other in userWords || other in keptWords))
+        return if (theirs) other else text
     }
 
     private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
@@ -1082,6 +1100,16 @@ class Corrector(
      */
     fun areNeighbourKeys(a: Char, b: Char): Boolean = keys.isNeighbourKey(a, b)
 
+    /**
+     * Whether the dictionary lists [word] itself, written with either geresh sign ("ריצ'רד", "ריצ׳רד"). A word
+     * typed with an apostrophe is judged in parts while it is typed, so a part such as "ריצ" may be put right
+     * before the rest is there: a whole word listed is left as typed (#761).
+     */
+    fun isListedWhole(word: String): Boolean {
+        val w = word.lowercase().let { if (hasGeresh) Lexicon.folded(it) else it }
+        return lexicon.contains(w) || userWords.holds(w)
+    }
+
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (userWords.holds(w)) return true
@@ -1159,7 +1187,9 @@ class Corrector(
         val prevLower = previous?.lowercase()
         // Keep weak evidence out of every auto-correction score, even for a candidate
         // the normal search found on its own. Add its bonus only after deciding on Space.
-        val learned = me?.fixesOf(lower).orEmpty()
+        // Targets learned with the sign (U+05F3) are searched as the dictionary's word with the apostrophe, so both
+        // spellings are one candidate with the one bonus; [answer] puts the user's mark back (#761).
+        val learned = me?.fixesOf(lower).orEmpty().let { all -> if (hasGeresh && all.any { '׳' in it }) all.mapTo(LinkedHashSet()) { Lexicon.folded(it) } else all }
         val trusted = if (learned.isEmpty()) emptySet() else learned.filterTo(HashSet()) { trustedFix(lower, it) }
         fun personalBonus(w: String): Double =
             if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) +

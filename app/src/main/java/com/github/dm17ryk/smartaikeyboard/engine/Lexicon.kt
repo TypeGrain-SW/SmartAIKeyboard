@@ -167,14 +167,27 @@ class Lexicon internal constructor(
          */
         const val GENERATED_MARKER = "#generated"
 
+        /**
+         * The line that starts the added part of a word list (#761, #868): words a corpus counted that the
+         * list lacked (Hebrew words with a geresh, loan words ending in a non-final letter). They are counted
+         * words, but come after the list's own: the shares of the other words, and so every threshold made from
+         * them (the "very rare" limit, the corpus cut), are as before the words were added.
+         */
+        const val ADDED_MARKER = "#added"
+
         /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
         fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
             val counts = LinkedHashMap<String, Long>()
             val leftOut = HashSet<String>()
-            // Words first met after the marker come after every counted word in [counts].
+            // Words first met after a marker come after every word in [counts] before it.
             var counted = -1
+            var addedEnd = -1
             reader.forEachLine { line ->
-                if (counted < 0 && line.startsWith(GENERATED_MARKER)) counted = counts.size
+                if (counted < 0 && line.startsWith(ADDED_MARKER)) counted = counts.size
+                if (addedEnd < 0 && line.startsWith(GENERATED_MARKER)) {
+                    addedEnd = counts.size
+                    if (counted < 0) counted = addedEnd
+                }
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
                 val word = line.substring(0, tab).trim().lowercase()
@@ -182,11 +195,20 @@ class Lexicon internal constructor(
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
             }
-            return build(counts, leftOut, if (counted < 0) counts.size else counted)
+            val end = if (addedEnd < 0) counts.size else addedEnd
+            return build(counts, leftOut, if (counted < 0) end else counted, end)
         }
 
-        /** [counted]: the first [counted] words of [counts] (in its order) a corpus counted, the rest are generated. */
-        fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet(), counted: Int = counts.size): Lexicon {
+        /**
+         * [counted]: the first [counted] words of [counts] (in its order) are the list's own; the words up to
+         * [addedEnd] are [ADDED_MARKER] ones (counted, but not part of the shares), the rest are generated.
+         */
+        fun build(
+            counts: Map<String, Long>,
+            leftOut: Set<String> = emptySet(),
+            counted: Int = counts.size,
+            addedEnd: Int = counted,
+        ): Lexicon {
             // Ids are frequency ranks: id 0 is the most frequent word.
             val byFreq = counts.entries.withIndex().sortedByDescending { it.value.value }
             val words = Array(byFreq.size) { byFreq[it].value.key }
@@ -196,13 +218,13 @@ class Lexicon internal constructor(
             val total = byFreq.sumOf { if (it.index < counted || counted == 0) it.value.value else 0L }.toDouble()
             val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value.value / total) }
             val generated = BitSet(byFreq.size)
-            byFreq.forEachIndexed { id, entry -> if (entry.index >= counted) generated.set(id) }
+            byFreq.forEachIndexed { id, entry -> if (entry.index >= addedEnd) generated.set(id) }
             // A generated form scores as the rarest counted word: its count, under the cut, only
             // ranks it among the others. The rarest word stays the corpus cut, the ceiling of every
             // word the dictionary lacks (Corrector, Inflections); with it lowered to the forms'
             // counts, rare words the generator left out were changed more (#246).
             var floor = Double.NEGATIVE_INFINITY // the last counted id is the rarest counted word
-            for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
+            for (id in byFreq.indices) if (!generated[id] && (byFreq[id].index < counted || counted == 0)) floor = logProbs[id]
             for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
             return Lexicon(TrieBuilder(words, logProbs, leftOut, generated).build())
         }

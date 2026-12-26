@@ -75,14 +75,21 @@ used. Run it again after tools/dict_paradigms, which rewrites everything after t
 "#generated" line.
 
 Hebrew words with a geresh (#761): the FrequencyWords tokenizer cut every word at the apostrophe ("צ'יפס"
-became "צ" and "יפס"), so he.txt lacked them. 5,932 are added among the counted words, each at its place by
-count, written with the ASCII apostrophe, as the subtitles and Hebrew Wikipedia write them (the keyboard
-reads a geresh typed as U+05F3 as the same mark). Their counts are counted by tools/make_he_geresh.py in the
+became "צ" and "יפס"), so he.txt lacked them. 5,139 are added in an "#added" block between the list's own
+counted words and the "#generated" block, by count, written with the ASCII apostrophe, as the subtitles and Hebrew
+Wikipedia write them (the keyboard reads a geresh typed as U+05F3 as the same mark). The block is counted words,
+but the shares of the list's own words are not counted from it (Lexicon), so no limit made from them moves; the
+own lines are unchanged. Their counts are counted by tools/make_he_geresh.py in the
 same OpenSubtitles 2018 Hebrew text (OPUS, https://opus.nlpl.eu/OpenSubtitles-v2018.php, mono/he.txt.gz), the
 corpus of the list, with its cut: count >= 20. A word with one to three marks inside ("ג'ינס", "ג'ורג'ינה"),
 or a mark at its end after a letter that takes a geresh (ג ד ז ץ ת ט ח: "קולג'", "סנדוויץ'"), not an abbreviation
-point ("גב'", "מס'") or a quote after a common word. The apostrophe of the spoken word and of a name after
-another letter ("חבר'ה", "אבא'לה", "מק'גיל") only with two letters before it and a count of at least 100. The other lines are unchanged. Only the counts of words are
+point ("גב'", "מס'", "ד'ר") or a quote after a common word (a count of at least 100 and the plain word at most five
+times as common). The mark in one place of a word only (the commonest place; "ח'ברה" is not "חבר'ה"), a final-form
+letter only at the end of the word ("גו'ן" is not "ג'ון"). The apostrophe of the spoken word after another letter
+("חבר'ה", "מק'קיי", "סבא'לה") only with two letters before it, a count of at least 100 and a plain word the list
+has (or a Mc, Mac name or the affectionate -לה). A hand list of six words the subtitles have too rarely at the cut
+("צ'ולנט", "סח'נין", "מע'אר", "בז'", "ברוגז'", "ג'מוס") is added at count 20, and two everyday words with a stuttered
+ת are left out. The other lines are unchanged. Only the counts of words are
 taken, as for the rest of the list: no subtitle text is in the list or the repository. The corpus is the
 OpenSubtitles collection of Lison and Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from
 Movie and TV Subtitles", LREC 2016. The OPUS terms of the corpus could not be read when this was written.

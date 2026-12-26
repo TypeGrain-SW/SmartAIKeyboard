@@ -35,6 +35,30 @@ class GereshWordsTest {
     }
 
     @Test
+    fun `nearly every word of the list is left as typed, with either mark`() {
+        // The 18 above are strict; of the rest a rare word may still go to a commoner one, as any rare word does.
+        val changed = ArrayList<String>()
+        var checked = 0
+        for (w in lexicon.words().filter { '\'' in it }) for (typed in listOf(w, w.replace('\'', '׳'))) {
+            checked++
+            val r = he.correct(typed, "אכלתי")
+            if (r.autoCorrection != null) changed += "$typed -> ${r.autoCorrection}"
+        }
+        assertTrue("many words checked: $checked", checked > 8000)
+        assertTrue("${changed.size} of $checked changed, e.g. ${changed.take(25)}", changed.size * 100 <= checked)
+    }
+
+    @Test
+    fun `the user's own mark is kept for a word typed without one`() {
+        val own = TestData.corrector("he")
+        own.addUserWord("צ׳ולנט")
+        val r = own.correct("צולנט", "אכלתי")
+        val texts = r.suggestions.map { it.text } + listOfNotNull(r.autoCorrection)
+        assertTrue("the user's word is offered with their mark: $texts", "צ׳ולנט" in texts)
+        assertTrue("never with the other mark: $texts", "צ'ולנט" !in texts)
+    }
+
+    @Test
     fun `the list has marks only inside a word or after a letter that takes a geresh at its end`() {
         val marked = lexicon.words().filter { '\'' in it || '׳' in it }
         assertTrue("some words with a geresh: ${marked.size}", marked.size > 4000)

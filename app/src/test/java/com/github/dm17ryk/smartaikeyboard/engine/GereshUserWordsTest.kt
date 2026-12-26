@@ -116,6 +116,19 @@ class GereshUserWordsTest {
     }
 
     @Test
+    fun `renaming only the mark writes the word the other way, and keeps its counts`() {
+        val store = LearnedWords()
+        assertTrue(store.add("ק'ורטה", WordSource.HAND, now = 1, count = 4))
+        assertTrue(store.rename("ק'ורטה", "ק׳ורטה", now = 2))
+        assertEquals(listOf("ק׳ורטה"), store.list().map { it.word })
+        assertEquals(4, store.get("ק'ורטה")!!.count)
+        assertEquals("the same word is not on the Removed list", 0, store.removedSize)
+        // The same spelling again is nothing to do.
+        assertFalse(store.rename("ק׳ורטה", "ק׳ורטה", now = 3))
+        assertTrue(store.takeChanges().words.containsAll(listOf("ק'ורטה", "ק׳ורטה")))
+    }
+
+    @Test
     fun `the personal model counts a word in both spellings`() {
         val model = PersonalModel("he").apply { learnWord(null, "ק׳ורטה"); learnWord(null, "ק'ורטה") }
         assertEquals(model.wordCount("ק'ורטה"), model.wordCount("ק׳ורטה"), 0.0)
@@ -135,6 +148,30 @@ class GereshUserWordsTest {
                 assertEquals("bonus: learned $t -> $i, asked $qt -> $qi", model.fixBonus(t, i), model.fixBonus(qt, qi), 0.0)
             }
             for (qt in typedBoth) assertTrue("$t -> $i is offered for $qt", i in model.fixesOf(qt))
+        }
+    }
+
+    @Test
+    fun `a learned fix is one candidate with the dictionary's word, in all four spellings, and never both marks on the strip`() {
+        val plainOnly = TestData.corrector("he").correct("ג'ינז", "אכלתי")
+        for (t in typedBoth) for (i in intendedBoth) {
+            val he = TestData.corrector("he")
+            val model = PersonalModel("he")
+            repeat(3) { model.learnFix(t, i) }
+            he.personal = model
+            for (q in typedBoth) {
+                val r = he.correct(q, "אכלתי")
+                val texts = r.suggestions.map { it.text } + listOfNotNull(r.autoCorrection)
+                val marks = texts.filter { it.replace(sign, '\'') == "ג'ינס" }.toSet()
+                assertTrue("learned $t -> $i, typed $q: both marks offered: $texts", marks.size <= 1)
+                assertTrue("learned $t -> $i, typed $q: offered: $texts", marks.isNotEmpty())
+                // The user's mark comes back at the end: the one typed now, or else the one they learned the fix with.
+                assertEquals("learned $t -> $i, typed $q", if (sign in q) "ג${sign}ינס" else i, marks.single())
+                // The fix counts for the dictionary's word: it ranks at least as high as without it.
+                val rank = r.suggestions.indexOfFirst { it.text == marks.single() }
+                val without = plainOnly.suggestions.indexOfFirst { it.text == "ג'ינס" }
+                assertTrue("learned $t -> $i, typed $q: rank $rank, without $without", without < 0 || rank in 0..without)
+            }
         }
     }
 

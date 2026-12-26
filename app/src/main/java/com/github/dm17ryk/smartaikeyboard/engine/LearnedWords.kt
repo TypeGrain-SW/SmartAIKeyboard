@@ -244,7 +244,16 @@ class LearnedWords {
         val from = wordKey(normalize(old))
         val to = wordKey(normalize(new))
         val e = words[from] ?: return false
-        if (!isValid(to) || to == from) return false
+        if (!isValid(to)) return false
+        if (to == from) {
+            // Only the mark of a Hebrew geresh changed ("צ'יפס" to "צ׳יפס"): the same word, written the other way (#761).
+            val written = normalize(new)
+            if (written == from || !isValid(written) || Lexicon.otherMark(from) != written) return false
+            words.remove(from)
+            noteWord(from, moved = false)
+            setWord(written, e.copy(word = written))
+            return true
+        }
         val merged = words[to]?.let { t ->
             t.copy(
                 count = t.count + e.count,
@@ -522,19 +531,29 @@ class LearnedWords {
         /** A learned word read back ([parse], [of]); its word is already normalized and valid. */
         private fun LearnedWords.putWord(e: LearnedWord) {
             if (!isValid(e.word) || e.word != normalize(e.word)) return
-            removed.remove(removedKey(e.word))
+            dropRemovedRows(e.word)
             // A store written before keeps a word in both spellings of its mark: one entry, the one used
-            // more often, under the spelling that came first (#761).
+            // more often, under the spelling that came first (#761). The row of the spelling not kept is noted
+            // gone, so the next save deletes it: left in the store, it would be read back as the word at the
+            // next start, even after the user removed the word.
             val key = wordKey(e.word)
+            if (key != e.word) noteWord(e.word, moved = false)
             val own = e.copy(word = key, count = max(1, e.count))
             val there = words[key]
             if (there == null || key == e.word || own.count > there.count) words[key] = own
         }
 
+        /** The Removed rows of [w] in either spelling go, and are noted gone for the next save. */
+        private fun LearnedWords.dropRemovedRows(w: String) {
+            for (s in listOfNotNull(w, Lexicon.otherMark(w))) if (removed.remove(s) != null) noteRemoved(s, moved = false)
+        }
+
         /** A removed word read back ([parse], [of]); the oldest removals go beyond [MAX_REMOVED]. */
         private fun LearnedWords.putRemoved(e: LearnedWord, at: Long, reason: RemovedReason, note: String?) {
-            if (!isValid(e.word) || e.word != normalize(e.word) || wordKey(e.word) in words) return
+            if (!isValid(e.word) || e.word != normalize(e.word)) return
+            if (wordKey(e.word) in words) return noteRemoved(e.word, moved = false) // a learned word: its removed row goes
             val key = removedKey(e.word)
+            if (key != e.word) noteRemoved(e.word, moved = false)
             removed[key] = RemovedWord(e.copy(word = key, count = max(1, e.count)), at, reason, note?.let(::normalize)?.takeIf(::isValid))
             while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
         }
