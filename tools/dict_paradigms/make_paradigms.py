@@ -47,7 +47,10 @@ How a form's count is worked out:
     or too few uses for the forms people type, each with a size added to its lexeme's. A third column
     "all" adds every form of the lexeme whatever its expected count (#595); a participle ("обновлённый")
     names its whole paradigm and is sized like a qualitative adjective.
+  - Real forms one spelling slip from a word of the list (SLIP_TWIN_*, #848): added when a second
+    dictionary (SECOND_DICTIONARIES) has them too, with GENERATED_MIN_COUNT.
 """
+import hashlib
 import argparse
 import os
 import re
@@ -101,6 +104,28 @@ SEED_ALL_FORMS = 'all'
 # the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
 YO_COMPLETION = True
 RARE_GROUP = re.compile('наи|Supr|Cmp2')
+# Real forms one spelling slip from a word of the dictionary (#848): a form of this many letters or more
+# that the morphology dictionary has and the list lacks, which becomes a word of the list with one letter
+# written for another as assets/spelling/<lang>.txt has it ("митрополия" and "метрополия", "развевающаяся"
+# and "развивающаяся"). Unknown, the keyboard put such a word right as a slip of the other; known, it
+# stays as typed. Each is added with GENERATED_MIN_COUNT, when SECOND_DICTIONARIES has it too: like
+# every generated form it scores as the rarest corpus word, never above a word the corpus counted.
+SLIP_TWIN_MIN_LENGTH = 10
+# Only a slip before the last this many letters: the keyboard leaves a slip there as typed anyway (the
+# typed word is often another form; Corrector.Config.spellingSlipRareEnding), and the forms one ending
+# letter apart ("аборигенам", "аборигеном") would add some four thousand words for nothing.
+SLIP_TWIN_ENDING = 4
+# A second dictionary such a form must be in as well, per language: a Hunspell dictionary (word list and
+# affix file), pinned by commit and SHA-256, read with spylls (requirements.txt) and kept in CACHE. The
+# morphology dictionary has some misspellings as words ("преумножить", "непреступный", "намериваться"),
+# and a misspelling added would stay as typed. Used only to choose forms: no word of it is copied.
+SECOND_DICTIONARIES = {
+    # LibreOffice's Russian dictionary by Alexander I. Lebedev (BSD-style licence), ru_RU/README_ru_RU.txt.
+    'ru': ('https://raw.githubusercontent.com/LibreOffice/dictionaries/30dd499a102c930b6386d9b0b44ed13e9d4cf8d2/ru_RU/ru_RU',
+           {'dic': 'f6047416a0204adbecf3a451b874ec8a97ee37e2cbc714466ef04d8dbcc0d6fc',
+            'aff': '38ce7d4af78e211e9bafe4bf7e3d6a2c420591136cb738ec6648f8fdf6524cd7'}),
+}
+CACHE = os.path.join(HERE, '.cache')
 
 
 class RussianMorphology:
@@ -255,6 +280,16 @@ class RussianMorphology:
                 return out
         return []
 
+    def all_forms(self):
+        """Every form of the morphology dictionary that may be added ([forms]' addable, of a lexeme not
+        in SKIP_LEXEME), each once."""
+        seen = set()
+        for word, tag, _, _, _ in self.morph.dictionary.iter_known_words(''):
+            if word in seen or not word.isalpha() or (self.SKIP_FORM | self.SKIP_LEXEME) & set(tag.grammemes):
+                continue
+            seen.add(word)
+            yield word
+
     def adjective_slot(self, tag):
         """The slot of the qualitative adjective form with the case, number and gender of [tag]."""
         return self.slot(self.morph.TagClass(
@@ -310,6 +345,57 @@ def read_pairs(path):
                 word, _, value = line.partition('\t')
                 out.append((word.strip(), value.strip()))
     return out
+
+
+def read_slips(path):
+    """{typed letter: [meant letters]} of the spelling slips of [path] ("typed<TAB>meant<TAB>cost"
+    lines, assets/spelling/<lang>.txt) that write one letter for another; a letter left out ("-") is
+    no such slip."""
+    out = defaultdict(list)
+    for typed, value in read_pairs(path):
+        meant = value.split('\t', 1)[0].strip()
+        if len(typed) == 1 and len(meant) == 1 and typed != '-' and typed != meant:
+            out[typed].append(meant)
+    return out
+
+
+def slip_twins(m, words, known, left_out, slips):
+    """The forms of the morphology dictionary ([m].all_forms) of SLIP_TWIN_MIN_LENGTH letters or more,
+    not [known] (folded) nor [left_out], that become one of [words] with one slip of [slips] before
+    their last SLIP_TWIN_ENDING letters. A form with "ё" counts in its "е" spelling too, the way it is
+    mostly typed."""
+    out = set()
+    for form in m.all_forms():
+        if len(form) < SLIP_TWIN_MIN_LENGTH or m.fold(form) in known or m.fold(form) in left_out:
+            continue
+        for spelling in {form, m.fold(form)}:
+            if any(spelling[:i] + meant + spelling[i + 1:] in words
+                   for i, ch in enumerate(spelling[:-SLIP_TWIN_ENDING]) for meant in slips.get(ch, ())):
+                out.add(spelling)
+    return sorted(out)
+
+
+def second_dictionary(lang):
+    """A test of whether the second dictionary of [lang] (SECOND_DICTIONARIES) has a word, or None for a
+    language without one. Its files are downloaded into CACHE once and checked against their hashes."""
+    if lang not in SECOND_DICTIONARIES:
+        return None
+    url, hashes = SECOND_DICTIONARIES[lang]
+    base = os.path.join(CACHE, f'{lang}.{hashes["dic"][:12]}')
+    for ext, sha in hashes.items():
+        path = f'{base}.{ext}'
+        if not os.path.isfile(path):
+            import urllib.request
+            os.makedirs(CACHE, exist_ok=True)
+            urllib.request.urlretrieve(f'{url}.{ext}', path + '.part')
+            os.replace(path + '.part', path)
+        with open(path, 'rb') as f:
+            got = hashlib.sha256(f.read()).hexdigest()
+        if got != sha:
+            sys.exit(f'{path}: SHA-256 {got}, not {sha}; delete it to download it again')
+    from spylls.hunspell import Dictionary
+    d = Dictionary.from_files(base)
+    return lambda word: bool(d.lookup(word))
 
 
 class Lexeme:
@@ -500,10 +586,17 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     for word, size in seed_words.items():
         if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
+    twins = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
+                       read_slips(os.path.join(REPO, 'app/src/main/assets/spelling', f'{lang}.txt')))
+    # Only those the second dictionary has too, in either spelling: it writes "е" for "ё".
+    second = second_dictionary(lang)
+    twins = [w for w in twins if second and (second(w) or second(m.fold(w)))]
+    for word in twins:
+        out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
-              f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds; '
-              f'{len(out)} forms to add', file=sys.stderr)
+              f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
+              f'{len(twins)} real forms one spelling slip from a word; {len(out)} forms to add', file=sys.stderr)
     return corpus, out
 
 

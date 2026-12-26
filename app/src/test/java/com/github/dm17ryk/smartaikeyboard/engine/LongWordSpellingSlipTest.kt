@@ -41,9 +41,24 @@ class LongWordSpellingSlipTest {
     }
 
     @Test
-    fun `a capital in mid-sentence stays`() {
+    fun `a word with a capital stays, at a sentence start too`() {
         assertNull(ru.correct("Арестократия", "эта").autoCorrection)
         assertNull(ru.correct("Дизориентирован", "был").autoCorrection)
+        // Names the dictionary lacks, one slip from a word (#848).
+        for (typed in listOf("Алексиевич", "Новосильцев", "Бонковская")) for (previous in listOf(null, BigramModel.START)) {
+            assertEquals("$typed $previous", before.correct(typed, previous).autoCorrection, ru.correct(typed, previous).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a real word one slip from another word stays as typed`() {
+        // Each is a word of its own, one spelling slip from a more common one (#848): the dictionary knows
+        // them (tools/dict_paradigms), so none is taken for a slip.
+        val real = listOf("митрополия", "митрополии", "развевающаяся", "приуменьшать", "приуменьшении",
+            "претворяющиеся", "сосредоточивается", "кротчайший", "аппозиционный")
+        for (typed in real) for (previous in contexts) {
+            assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
+        }
     }
 
     @Test

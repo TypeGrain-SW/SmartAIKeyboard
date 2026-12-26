@@ -24,8 +24,9 @@ python -m venv .venv
   count expected for each form.
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `misspell/<lang>.txt` and the
-pinned packages, so a run gives the same file every time. Run it again on its own output and it
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`,
+`misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
+its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
 again (all corpus lines have 20 or more; keep it so when the lists are rebuilt). The brand names
 that `tools/make_proper_nouns.py` adds at the end, after its own `#generated brand names` line (#678),
@@ -82,6 +83,15 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   count from 15 to 19. A participle ("обновлённый": its lemma is the verb, so no lemma can name it)
   is seeded by its masculine nominative and adds its whole paradigm, sized like a qualitative
   adjective (#595).
+- Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
+  list lacks and that becomes a word of the list with one letter written for another, as
+  `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
+  Unknown, the keyboard would put it right as a slip of the other word. It is added only when a second
+  dictionary has it too, because the morphology dictionary has some misspellings as words
+  ("преумножить", "непреступный"); for ru that is LibreOffice's Hunspell dictionary by Alexander I.
+  Lebedev (BSD-style licence), pinned in `SECOND_DICTIONARIES` and downloaded into `.cache` on the
+  first run. It only chooses among the morphology's forms; none of its words is copied. Each form gets
+  `GENERATED_MIN_COUNT` and, like every generated form, scores as the rarest corpus word.
 
 ## Languages
 
