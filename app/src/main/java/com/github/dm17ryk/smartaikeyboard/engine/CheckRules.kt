@@ -304,7 +304,8 @@ object CheckRules {
     const val EM_DASH = "—"
     private const val GERESH = '׳'
     private const val GERSHAYIM = '״'
-    private const val WORD_JOINERS = "'’-"
+    /** Between two word characters, a word goes on over these: the geresh too, "צ׳יפס" is one word as "צ'יפס" is (#761). */
+    private const val WORD_JOINERS = "'’-$GERESH"
     const val END_PUNCTUATION = ".!?…"
     /** Quotes and brackets that may open a sentence. */
     const val OPENING = "\"'«„“‘([¿¡—-"

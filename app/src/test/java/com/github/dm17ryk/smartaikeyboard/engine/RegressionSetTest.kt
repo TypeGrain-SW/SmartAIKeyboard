@@ -101,7 +101,7 @@ class RegressionSetTest {
         for (lang in languages) {
             val corrector = RegressionSet.corrector(lang)
             val lexicon = TestData.lexicon(lang)
-            val words = (0 until minOf(CLEAN_WORDS, lexicon.size)).map(lexicon::word)
+            val words = DictionaryEvalInputs.rankedWords(lexicon, lang).take(CLEAN_WORDS)
             for ((name, previous) in listOf("alone" to null, "at a start" to BigramModel.START)) {
                 // A name put in with a capital ("john" -> "John") is the same word: only another word is harm.
                 val changed = words.mapNotNull { w ->

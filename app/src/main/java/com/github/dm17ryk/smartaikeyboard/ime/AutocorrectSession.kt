@@ -1666,6 +1666,8 @@ class AutocorrectSession(
         if (rest.length > CONTRACTION_END_MAX) return false
         val typed = head.typed + head.apostrophe + rest
         if (target.textBefore(typed.length)?.toString() != typed) return false
+        // A word the dictionary has with its apostrophe ("ריצ'רד") is left as typed: its head alone ("ריצ") is no word (#761).
+        if (corrector()?.isListedWhole(typed) == true) return false
         val fixed = head.corrected + head.apostrophe + rest
         word.setLength(0)
         touches.clear()

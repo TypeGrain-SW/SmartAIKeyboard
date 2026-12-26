@@ -816,6 +816,24 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `a Hebrew word the list has with its apostrophe is left as typed, its head is not put right (761)`() {
+        val hebrew = TestData.corrector("he")
+        // "ריצ" alone is put right ("ריץ"); the whole word with its geresh is a word of the list.
+        for (word in listOf("ריצ'רד", "הצ'ק", "רייצ'ל", "צ'יפס", "ג'ינס", "ג'ירפה", "צ'כיה")) {
+            if (!hebrew.isListedWhole(word)) continue
+            val editor = FakeEditor()
+            val session = AutocorrectSession(editor) { hebrew }
+            for (ch in "$word ") when (ch) {
+                ' ' -> session.onSpace()
+                '\'' -> session.onSeparator("'")
+                else -> session.onLetter(ch.toString())
+            }
+            assertEquals(word, "$word ", editor.toString())
+        }
+        assertTrue("a word of the issue is in the list", hebrew.isListedWhole("צ'יפס"))
+    }
+
+    @Test
     fun `backspace right after a contraction correction restores what was typed`() {
         val (editor, session) = typeEnglish("o'm ")
         assertEquals("i'm ", editor.toString())

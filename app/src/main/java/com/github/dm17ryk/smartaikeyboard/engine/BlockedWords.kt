@@ -170,13 +170,14 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
         /**
          * The form a word is compared in: composed (NFC), without the punctuation and spaces around it,
          * lower case by the language-free rules (Locale.ROOT), "ё" as "е" (as the dictionary compares
-         * them), Greek's final sigma as sigma, the typographic apostrophe as the plain one.
+         * them), Greek's final sigma as sigma, the typographic apostrophe and the Hebrew geresh as the plain one.
          */
         fun key(word: String): String {
             val composed = if (Normalizer.isNormalized(word, Normalizer.Form.NFC)) word else Normalizer.normalize(word, Normalizer.Form.NFC)
             val bare = if (composed.isNotEmpty() && isWordChar(composed.first()) && isWordChar(composed.last())) composed
             else composed.replace(EDGES, "")
-            return bare.lowercase(Locale.ROOT).replace('ё', 'е').replace('ς', 'σ').replace('’', '\'')
+            // The Hebrew geresh (׳) is the apostrophe too: a word blocked either way is blocked both ways (#761).
+            return bare.lowercase(Locale.ROOT).replace('ё', 'е').replace('ς', 'σ').replace('’', '\'').replace('׳', '\'')
         }
 
         /** Whether [word] can be on the list: one word, at most [MAX_WORD_LENGTH] characters, with a letter or a digit. */

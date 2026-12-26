@@ -84,7 +84,7 @@ class Phrases(lines: List<String>) {
         }
 
         /** A word as compared: lowercase, "ё" as "е" (often typed without the dots), one kind of apostrophe. */
-        private fun fold(word: String) = word.lowercase().replace('ё', 'е').replace('’', '\'')
+        private fun fold(word: String) = word.lowercase().replace('ё', 'е').replace('’', '\'').replace('׳', '\'')
 
         /** A phrase's word as compared, without the punctuation that ends it. */
         private fun bare(word: String) = fold(word).trimEnd { it in TRAILING }

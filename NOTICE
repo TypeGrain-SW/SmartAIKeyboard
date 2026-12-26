@@ -29,7 +29,8 @@ Word frequency lists (app/src/main/assets/dict/{en,ru,he}.txt)
   FrequencyWords by Hermit Dave, https://github.com/hermitdave/FrequencyWords
   (built from the OpenSubtitles 2018 corpus, http://www.opensubtitles.org/)
   License: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0).
-  Changed here: filtered and cleaned; see app/src/main/assets/dict/NOTICE.txt.
+  Changed here: filtered and cleaned; Hebrew words with a geresh counted in the same
+  corpus (tools/make_he_geresh.py, #761); see app/src/main/assets/dict/NOTICE.txt.
   Common misspellings listed in app/src/main/assets/misspell are left out of
   the lists when they are loaded.
   The changed lists are shared under the same license.
