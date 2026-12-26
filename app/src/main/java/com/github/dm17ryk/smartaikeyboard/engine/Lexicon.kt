@@ -74,20 +74,20 @@ class Lexicon internal constructor(
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
     fun logProb(word: String): Double? {
-        val id = index.idOf(word)
+        val id = index.idOf(folded(word))
         return if (id == WordIndex.ABSENT) null else store.logProb(id)
     }
 
-    fun contains(word: String): Boolean = index.idOf(word) != WordIndex.ABSENT
+    fun contains(word: String): Boolean = index.idOf(folded(word)) != WordIndex.ABSENT
 
     /** Rank of a word by frequency, 0 = most frequent; null when unknown. */
     fun rank(word: String): Int? {
-        val id = index.idOf(word)
+        val id = index.idOf(folded(word))
         return if (id == WordIndex.ABSENT) null else id
     }
 
     /** [rank] without boxing it, for a loop of many lookups: [WordIndex.ABSENT] when unknown. */
-    internal fun idOf(word: String): Int = index.idOf(word)
+    internal fun idOf(word: String): Int = index.idOf(folded(word))
 
     /** Whether word [id] is a generated form ([GENERATED_MARKER]). */
     internal fun isGenerated(id: Int): Boolean = store.isGenerated(id)
@@ -130,7 +130,7 @@ class Lexicon internal constructor(
     /** Trie node reached by spelling [prefix] exactly, or null. */
     internal fun nodeFor(prefix: String): Int? {
         var node = ROOT
-        for (ch in prefix) {
+        for (ch in folded(prefix)) {
             var c = store.firstChild(node)
             while (c >= 0 && store.nodeChar(c) != ch) c = store.nextSibling(c)
             if (c < 0) return null
@@ -142,6 +142,12 @@ class Lexicon internal constructor(
     companion object {
         const val ROOT = 0
         const val TOP_PER_NODE = 3
+
+        /** The Hebrew geresh (U+05F3), which the lists write as the apostrophe ('), as the subtitles and Wikipedia do (#761). */
+        private const val GERESH = '׳'
+
+        /** [word] with a geresh read as the apostrophe the lists spell it with ("צ׳יפס" = "צ'יפס"); the same string when it has none. */
+        internal fun folded(word: String): String = if (word.indexOf(GERESH) < 0) word else word.replace(GERESH, '\'')
 
         /**
          * The line that starts the generated part of a word list (#246): the forms that

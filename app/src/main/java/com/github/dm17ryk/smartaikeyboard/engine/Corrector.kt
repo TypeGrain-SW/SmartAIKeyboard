@@ -58,6 +58,12 @@ class Corrector(
     private val equivalentLetters: Map<Char, Char> = emptyMap(),
     /** Final letter forms and their letters ([LanguageRules.finalForms], Hebrew ך for כ). */
     finalForms: Map<Char, Char> = emptyMap(),
+    /**
+     * Marks written inside a word like a letter ([LanguageRules.wordMarks], Hebrew geresh): where the
+     * language has the geresh, its words are written with an apostrophe ([Lexicon.folded]), and a word
+     * typed without it that is no word gets it ([withGeresh], #761).
+     */
+    wordMarks: String = "",
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -723,6 +729,21 @@ class Corrector(
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
+        // A word typed with the geresh (׳) is the list's word with its apostrophe, and what is offered or put in for
+        // it is written with the user's mark, never a mix of both in one text (#761).
+        if (hasGeresh && '׳' in typed && '\'' !in typed) {
+            val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital)
+            fun written(s: String) = s.replace('\'', '׳')
+            return read.copy(
+                typed = typed,
+                suggestions = read.suggestions.map { it.copy(text = written(it.text)) },
+                autoCorrection = read.autoCorrection?.let(::written),
+            )
+        }
+        return answerFolded(typed, previous, touches, autoCapital, cue, ownCapital)
+    }
+
+    private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         val computed = compute(typed, previous, touches, autoCapital, ownCapital)
         return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
     }
@@ -794,6 +815,9 @@ class Corrector(
 
     /** Pairs of letters that are practically the same key ([LanguageRules.sameKeyLetters]). */
     private val sameKey: Map<Char, Char> = equivalentLetters + finalForms
+
+    /** Whether this language writes a geresh inside words, as an apostrophe in its list ([wordMarks], #761). */
+    private val hasGeresh: Boolean = '׳' in wordMarks
 
     /** The known misspellings of each right form ([misspellings], #404), for [farSlipsLead]. */
     private val misspellingsOf: Map<String, List<String>> =
@@ -1255,7 +1279,7 @@ class Corrector(
         var nearer: Suggestion? = null
         // A generated form that was not put in ([hasNearWord]): it leads the strip, one tap away (#762).
         var heldForm: Suggestion? = null
-        val judged = when {
+        val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
             abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
@@ -1350,6 +1374,7 @@ class Corrector(
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
                 farKeyDiscount, veryRare, typedWordScore))
         }
+        val judged = gereshForSplit(judgedByKeys, lower)
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
             ?: judged
@@ -1456,6 +1481,37 @@ class Corrector(
             if (sure) (listOf(offered) + rest).take(config.maxResults)
             else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
         return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null })
+    }
+
+    /**
+     * [pick] unless it splits [lower] after its first letter ("גירפה" -> "ג ירפה") and the dictionary has the word
+     * with a geresh there ([withGeresh]): that word is the reading, the keys' split is no word. Every other pick,
+     * a typo put right included, stays: a word typed without its geresh is told from a typo by nothing but
+     * the dictionary, and "אוצו" is the typo of "אותו" as much as it is "אוצ'ו" without its mark (#761).
+     */
+    private fun gereshForSplit(pick: Pick, lower: String): Pick {
+        val text = pick.text ?: return pick
+        if (!hasGeresh || ' ' !in text || text.indexOf(' ') != 1 || text.replace(" ", "") != lower) return pick
+        return withGeresh(lower)?.let { Pick(it) } ?: pick
+    }
+
+    /**
+     * The commonest word of the dictionary that is [lower] with a geresh put in ("ג'ירפה" for "גירפה"), when
+     * [lower] is no word of the dictionary itself. A word that is a word is never changed: "גינס" is a name,
+     * "ציפס" a spelling (#761).
+     */
+    private fun withGeresh(lower: String): String? {
+        if (!hasGeresh || lexicon.contains(lower) || lower.length < MIN_GERESH_WORD) return null
+        var best: String? = null
+        var bestId = Int.MAX_VALUE
+        for (i in 1 until lower.length) {
+            val id = lexicon.idOf(lower.substring(0, i) + '\'' + lower.substring(i))
+            if (id != WordIndex.ABSENT && id < bestId) {
+                bestId = id
+                best = lexicon.word(id)
+            }
+        }
+        return best
     }
 
     /**
@@ -3740,6 +3796,9 @@ class Corrector(
          * slip away ([Corrector.unknownWordCap]): one or two letters are one slip from many words.
          */
         private const val MIN_ONE_SLIP = 3
+
+        /** A word this short with its geresh left out is a slip of its own, not a missing mark ([withGeresh]). */
+        private const val MIN_GERESH_WORD = 4
         /** Shortest very rare dictionary word the word before alone may replace ([veryRareSlip], #512). */
         private const val MIN_VERY_RARE_LETTERS = 3
         /** Shortest unknown word a spelling slip may put right on its own ([spellingSlipPick], #497). */
