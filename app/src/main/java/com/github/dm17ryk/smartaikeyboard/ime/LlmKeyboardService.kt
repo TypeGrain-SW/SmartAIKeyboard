@@ -3747,10 +3747,24 @@ class LlmKeyboardService : InputMethodService() {
         nlm.personal.update(corrector.personal.takeIf { corrector.usePersonal })
     }
 
-    /** The text before [word], the word being typed, read from the editor; null when it cannot be told. */
+    /** The text before [word], the word being typed ([neuralTextBefore]); null when it cannot be told. */
     private fun textBeforeWord(word: String): String? {
-        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS + word.length, 0)?.toString() ?: return null
+        val before = neuralTextBefore() ?: return null
         return if (before.endsWith(word)) before.dropLast(word.length) else null
+    }
+
+    /**
+     * Up to [NEURAL_CONTEXT_CHARS] characters before the cursor for the neural model (#489), with no read of
+     * its own: the field as the keyboard's edits leave it when that is known ([ExpectedField.state]), else the
+     * read the key or report shares ([CursorText]); null when neither tells.
+     */
+    private fun neuralTextBefore(): String? {
+        expected.state?.let { s ->
+            if (s.selStart == s.selEnd && s.selStart in 0..s.text.length) {
+                return s.text.substring(maxOf(0, s.selStart - NEURAL_CONTEXT_CHARS), s.selStart)
+            }
+        }
+        return connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS, 0)?.toString()
     }
 
     /**
@@ -3851,7 +3865,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun showPredictions(corrector: Corrector, generation: Int) {
         recheckEdit = null
-        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS, 0)?.toString() ?: return
+        val before = neuralTextBefore() ?: return
         val last = before.lastOrNull()
         if (last != null && !last.isWhitespace() && !session.spacePending) return
         val lang = currentLangCode()
@@ -5208,8 +5222,11 @@ class LlmKeyboardService : InputMethodService() {
 
     companion object {
         private const val TAG = "LlmKeyboardService"
-        /** How much text before the cursor the neural model reads (#489): it uses the last sentence of it. */
-        private const val NEURAL_CONTEXT_CHARS = 300
+        /**
+         * How much text before the cursor the neural model reads (#489): it uses the last sentence of it. No more than
+         * one read of a key or report takes ([CursorText.BEFORE_WINDOW]): the model shares that read and adds none.
+         */
+        private const val NEURAL_CONTEXT_CHARS = CursorText.BEFORE_WINDOW
         /** How many words put in lately are kept for the sentence re-check (#495). */
         private const val RECENT_WORDS = 40
         /** Next words on the strip when no word is being typed. */
