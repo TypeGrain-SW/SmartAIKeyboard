@@ -993,6 +993,38 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `a selection its report shows is deleted by Shift + Delete and by Delete after a correction where the editor's read shows none`() {
+        // The editor answers from an old copy with no selection (#843): a report in since the last edit is taken first.
+        editor.oldSelection = true
+        val forward = listOf(SpecialKey.DELETE_FORWARD, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD)
+            .map { DynamicKeyboardView.KeyEvent(special = it) }
+        val wrong = ArrayList<String>()
+        for (key in forward) for ((marked, expected) in mapOf(
+            "one t[wo] three four" to "one t three four",
+            "one[ two] three four" to "one three four",
+        )) {
+            val got = deleteMarked(marked, late = false, keys = listOf(key))
+            println("${key.special} $marked: \"$got\"")
+            if (got != expected) wrong += "${key.special} $marked: \"$got\", expected \"$expected\""
+        }
+        for (key in listOf(DELETE) + forward) {
+            fresh()
+            prefill("\nnext words")
+            typeLate("a fsr ", lag = 0)
+            reportAll()
+            assertEquals("a far \nnext words", text())
+            Selection.setSelection(field.text, "a far ".length, "a far \nnext".length)
+            note()
+            reportAll()
+            press(key)
+            settle()
+            println("after a correction, ${key.special}: \"${text()}\"")
+            if (text() != "a far  words") wrong += "after a correction, ${key.special}: \"${text()}\", expected \"a far  words\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
     fun `in a field that changes what is typed Enter ends a word as Space does`() {
         // The word typed is not found before the cursor as typed, so it is lost before Space or Enter (#821).
         val ended = listOf(SPACE to " ", ENTER to "\n").map { (key, mark) ->
@@ -1404,6 +1436,9 @@ class LateReportServiceTest {
     private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
         var reads = 0
 
+        /** getSurroundingText answers from an old copy: the text, with no selection, the cursor at the selection's end. */
+        var oldSelection = false
+
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             val del = event.keyCode == KeyEvent.KEYCODE_DEL
             if (event.action != KeyEvent.ACTION_DOWN || !del && event.keyCode != KeyEvent.KEYCODE_ENTER) return super.sendKeyEvent(event)
@@ -1424,8 +1459,11 @@ class LateReportServiceTest {
         override fun getCursorCapsMode(reqModes: Int): Int = super.getCursorCapsMode(reqModes).also { reads++ }
         override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int): android.view.inputmethod.ExtractedText? =
             super.getExtractedText(request, flags).also { reads++ }
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): android.view.inputmethod.SurroundingText? =
-            super.getSurroundingText(beforeLength, afterLength, flags).also { reads++ }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): android.view.inputmethod.SurroundingText? {
+            val read = super.getSurroundingText(beforeLength, afterLength, flags).also { reads++ }
+            if (!oldSelection || read == null) return read
+            return android.view.inputmethod.SurroundingText(read.text, read.selectionEnd, read.selectionEnd, read.offset)
+        }
     }
 
     private fun serviceField(name: String, value: Any) {

@@ -263,6 +263,14 @@ class AddressDroppedServiceTest {
         assertEquals(emptyList<String>(), wrong)
     }
 
+    @Test
+    fun `letters typed right after Delete of the space after a word are as with the reports in time at every delay`() =
+        assertEquals(emptyList<String>(), asOnTime("the space after a word deleted") { lag ->
+            typeLate("привет ", lag)
+            deleteLate(lag)
+            typeLate("$NEXT_SLIP ", lag)
+        })
+
     /**
      * [scene] in an empty field with its reports up to [LATE_858] reports behind, each edit's own and merged
      * into one a key (#858): the text, what is taught and the words journaled are as with the reports in

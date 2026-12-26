@@ -1350,11 +1350,15 @@ class LlmKeyboardService : InputMethodService() {
      * Whether text is selected, for Shift + Delete, which then deletes the selection. The editor says, in
      * the read of up to [after] characters after the cursor the key makes anyway (#838): a selection whose
      * report is still on its way counts, with no read added. Where the editor gives no such read (before
-     * Android 12), the last report says while no edit was sent since, else the editor is asked.
+     * Android 12), the last report says while no edit was sent since, else the editor is asked. A fresh report
+     * that shows text selected is taken first (#843): an editor whose answer is wrong (an old copy, a
+     * selection always at 0) would otherwise lose the selection the report shows.
      */
-    private fun selectedForward(ic: InputConnection, after: Int): Boolean =
-        (ic as? EditTrackingConnection)?.selectionNow(after)
-            ?: if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
+    private fun selectedForward(ic: InputConnection, after: Int): Boolean {
+        if (selectionFresh && selStart != selEnd) return true
+        return (ic as? EditTrackingConnection)?.selectionNow(after)
+            ?: if (selectionFresh) false else !ic.getSelectedText(0).isNullOrEmpty()
+    }
 
     /**
      * Where a slide from Delete started (#38, #406): the cursor and the text before it. Set while the
@@ -2378,12 +2382,12 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun ownCursorConfirmed(): Boolean {
         if (!session.hasPendingEdit && !lateCheckDue) return false
-        val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
+        val known = expected.cursor ?: return false
         val ic = connection ?: return false
         val cursor = reportedCursor(ic) ?: return false
         readCursor = cursor
-        if (cursor != known.selEnd) return false
-        lateConfirmedCursor = known.selEnd
+        if (cursor != known) return false
+        lateConfirmedCursor = known
         return true
     }
 
@@ -2981,8 +2985,8 @@ class LlmKeyboardService : InputMethodService() {
         if (!wordUnsettled) return tapInFlight(ic, mark)
         val word = session.currentWord
         if (word.isEmpty()) return wordSure()
-        val known = expected.state?.takeIf { it.selStart == it.selEnd && it.selEnd >= word.length }
-        val cursor = known?.selEnd
+        // Where the keyboard's edits left the cursor: also with the text not known, from where a pick-up read it (#858).
+        val cursor = expected.cursor?.takeIf { it >= word.length }
         val reported = if (cursor != null) reportedCursor(ic) else null
         val inPlace = cursor != null && reported == cursor &&
             ic.getTextBeforeCursor(word.length, 0)?.toString() == word
@@ -4768,6 +4772,8 @@ class LlmKeyboardService : InputMethodService() {
             // Not read in time (#782): a report may be on its way, so the last one is not trusted; the word
             // is taken from before the cursor, where this key read it.
             val cursor = if (reported == null && readLimit.refusing) null else regionCursor(selectionFresh, selStart, selEnd, count, reported)
+            // The field not known (a Delete key event took the space after the word, #858): the cursor is, from here on.
+            if (reported != null) expected.cursorRead(reported)
             ic.beginBatchEdit()
             try {
                 when {
