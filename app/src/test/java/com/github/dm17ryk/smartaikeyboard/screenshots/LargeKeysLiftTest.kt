@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,7 +87,8 @@ class LargeKeysLiftTest(
             if (!hints || skinId !in PAST_FACE_WITH_HINTS) {
                 assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
             }
-            if (hints) hintsRaised(letters, density)
+            // A honeycomb's hints sit at their hexagons' top points (#778), where the slanted edges hold them, not raised with the page.
+            if (hints) hintsRaised(letters, density, raised = Skins.byId(skinId)?.outline != KeyOutline.HONEYCOMB)
             if (!hints) {
                 letters.forEach { l ->
                     val room = l.face.bottom - l.ink.bottom
@@ -120,14 +122,17 @@ class LargeKeysLiftTest(
     /**
      * The hints went up together (#669) until the highest of their letters, in any form, is where the top of their
      * line was laid out ([CORNER_GAP_DP] under the face's top): so the highest shown is no higher than that, and not
-     * much lower. Each stays on its face. Checked as the page is shown, Shift on or off.
+     * much lower. Each stays on its face. Checked as the page is shown, Shift on or off. Hints not [raised] (a
+     * honeycomb's, at the top point) are only checked on their faces.
      */
-    private fun hintsRaised(letters: List<Letter>, density: Float) {
+    private fun hintsRaised(letters: List<Letter>, density: Float, raised: Boolean) {
         val withHints = letters.filter { it.hint != null }
         if (withHints.isEmpty()) return
-        val highest = withHints.minOf { it.hint!!.top - it.hintLineTop }
-        assertTrue("$this: the hints went higher than their lines' top ($highest px)", highest >= -SLACK_PX)
-        assertTrue("$this: the hints stayed low ($highest px under their lines' top)", highest <= HINT_SPREAD_DP * density)
+        if (raised) {
+            val highest = withHints.minOf { it.hint!!.top - it.hintLineTop }
+            assertTrue("$this: the hints went higher than their lines' top ($highest px)", highest >= -SLACK_PX)
+            assertTrue("$this: the hints stayed low ($highest px under their lines' top)", highest <= HINT_SPREAD_DP * density)
+        }
         withHints.forEach { l ->
             val hint = l.hint!!
             assertTrue("$this: the hint over '${l.text}' leaves its face ($hint on ${l.face})", hint.top > l.face.top && hint.right < l.face.right)

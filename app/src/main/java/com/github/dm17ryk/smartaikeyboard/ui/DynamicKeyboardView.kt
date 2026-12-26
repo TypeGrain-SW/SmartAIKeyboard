@@ -924,6 +924,7 @@ class DynamicKeyboardView(
         markLegends.clear()
         marksOnRim.clear()
         markDrops.clear()
+        largeHintsOnTop.clear()
         hintsOnRim = false
         heldByCorners = false
         rimDropShare = 0f
@@ -1668,17 +1669,26 @@ class DynamicKeyboardView(
         // narrow round face, it stood beside the stop on its line.
         val markOnOutline = legend in markLegends && (cap.restingRoundFace(w, h) != null || cap.restingSkinFace(w, h) != null)
         if (markOnOutline && !onTop) marksOnRim += legend else marksOnRim -= legend
-        if ((hintsOnRim || markOnOutline) && !onTop) {
+        // A large key's hint on a honeycomb's hexagon goes to its top point (#778): in the corner, under the slanted edge,
+        // it held the letters under it to a normal key's size. A lone hexagon (HEX_KEY) keeps it in the corner: there
+        // the top point only took room from its letters.
+        val hexTop = legend.main in largeCaps && style.outline == KeyOutline.HONEYCOMB && !onTop
+        if (hexTop) largeHintsOnTop += legend else largeHintsOnTop -= legend
+        if ((hintsOnRim || markOnOutline || hexTop) && !onTop) {
             // A page whose letters the corner holds under [NORMAL_LETTER_LEAST] (#853): the hint at the top of the face.
             lp.topMargin = rimTop(view, cap, w, h, legend)
             lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             lp.rightMargin = 0
+            // Over the middle of the face, where a honeycomb's stagger (#482) moved it and its letter with it.
+            lp.leftMargin = faceAcross(cap, w, h)
         } else if (onTop) {
             lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             lp.rightMargin = 0
+            lp.leftMargin = 0
         } else {
             lp.gravity = Gravity.TOP or Gravity.END
             lp.rightMargin = (w - faceRect.right).toInt() + dp(CORNER_GAP_DP + 1)
+            lp.leftMargin = 0
         }
         view.layoutParams = lp
     }
@@ -1727,7 +1737,8 @@ class DynamicKeyboardView(
      * shows too, so the hints stay where they are when Shift comes and goes.
      */
     private fun raiseLargeHints() {
-        val large = legends.filter { it.main in largeCaps && (it.corner as? TextView)?.text?.isNotBlank() == true }
+        // A hint at a hexagon's top point (#778) stays where its slanted edges hold it.
+        val large = legends.filter { it.main in largeCaps && it !in largeHintsOnTop && (it.corner as? TextView)?.text?.isNotBlank() == true }
         val r = Rect()
         val raise = large.minOfOrNull { legend ->
             val hint = legend.corner as TextView
@@ -1850,6 +1861,8 @@ class DynamicKeyboardView(
         // As wide as its text (wrapped), at the top right, or at the top in the middle on round keys.
         val width = ceil(p.measureText(text)) + hint.paddingLeft + hint.paddingRight
         val left = when (Gravity.getAbsoluteGravity(lp.gravity, cell.layoutDirection) and Gravity.HORIZONTAL_GRAVITY_MASK) {
+            // Over the middle of the face: a honeycomb's stagger moves it and the letter alike ([faceAcross]), and [largeInk]
+            // takes the letter in the middle of the cell.
             Gravity.CENTER_HORIZONTAL -> (cell.width - width) / 2f
             Gravity.LEFT -> lp.leftMargin.toFloat()
             else -> cell.width - lp.rightMargin - width
@@ -1888,7 +1901,7 @@ class DynamicKeyboardView(
      * lets the tail of every capital (Щ, Q) keep [largeTailMargin] of its size above its face's lower edge, at
      * the page's size with Shift ([shiftShare]). One amount for the page, so its capitals keep one baseline; never
      * more than a capital's drop, so a Shift press moves a letter between none and its capital's drop, all alike;
-     * and never so much that a capital under its corner hint comes closer to it than [LEGEND_GAP_DP], as a small
+     * and never so much that a capital under its corner hint comes closer to it than [hintGapDp], as a small
      * letter keeps ([KeyFit.roomUnderHint]: one beside its hint does not stop them). Measured once every key is laid out.
      * Only the labels in [only] count, when given: a letter row of its own size (#825) takes its own, each letter at its
      * own size ([rowShares]).
@@ -1897,7 +1910,6 @@ class DynamicKeyboardView(
         if (largeCaps.isEmpty()) return 0
         if (largeCaps.keys.any { unsized(it) }) return capitalUp
         val paint = Paint()
-        val gap = density * LEGEND_GAP_DP
         var need = 0
         var room = Int.MAX_VALUE
         for (tv in largeCaps.keys) {
@@ -1913,9 +1925,10 @@ class DynamicKeyboardView(
             val short = ink.bottom + largeTailMargin * paint.textSize - faceRect.bottom
             if (short > 0f) need = maxOf(need, ceil(short).toInt())
             // Up no further than leaves this capital, when under its hint, as clear of it as a small letter is
-            // ([LEGEND_GAP_DP], [KeyFit]). One beside its hint does not stop the page, however near: going up does
+            // ([hintGapDp], [KeyFit]). One beside its hint does not stop the page, however near: going up does
             // not bring it nearer.
             val hint = hintInk(legend) ?: continue
+            val gap = density * hintGapDp(legend)
             KeyFit.roomUnderHint(KeyFit.Ink(ink.left, ink.top, ink.right, ink.bottom), KeyFit.Ink(hint.left, hint.top, hint.right, hint.bottom), gap)
                 ?.let { room = minOf(room, floor(it).toInt()) }
         }
@@ -2033,7 +2046,7 @@ class DynamicKeyboardView(
         // An icon in the corner (the microphone over the comma, when SHOW_VOICE_MARK is on) keeps clear of the label's glow as well.
         val iconGap = if (fit.corner is ImageView) fit.main.shadowRadius else 0f
         // A hint over its letter on the rim (#853) keeps further off it: nearer, it read as the letter's accent (Ц with ^).
-        val legendGap = density * (if (rim) RIM_GAP_DP else LEGEND_GAP_DP) + iconGap + if (large) LARGE_ROUNDING_PX else 0f
+        val legendGap = density * (if (rim) RIM_GAP_DP else hintGapDp(fit)) + iconGap + if (large) LARGE_ROUNDING_PX else 0f
         val lowered = if (rim) rimDropOf(fit) * h else 0f
         fit.measure(
             w, h, faceDy, gap = legendGap, face = face.takeUnless { centredRound }, faceGap = gapPx, skinFace = skinFace,
@@ -2533,6 +2546,9 @@ class DynamicKeyboardView(
     private val marksOnRim = HashSet<KeyLegend>()
     private val markDrops = HashMap<KeyLegend, Float>()
 
+    /** The large keys whose hint is at the top point of their hexagon (#778), not in its corner. */
+    private val largeHintsOnTop = HashSet<KeyLegend>()
+
     /**
      * Measures each measured key's legends again, at the page's drop ([rimDropShare]); with [placeHints], its hint put
      * where the page's hints go now ([hintsOnRim]) first.
@@ -2591,7 +2607,8 @@ class DynamicKeyboardView(
         val atTop = (top + gap).roundToInt()
         val face: FaceArea = cap.restingRoundFace(w, h) ?: cap.restingSkinFace(w, h) ?: return atTop
         val half = hintWidth(view, legend) * legend.minHintShare / 2f
-        val dx = w / 2f - faceRect.centerX()
+        // The hint's middle, put over the face's ([faceAcross]).
+        val dx = w / 2f + (faceRect.centerX() - w / 2f).roundToInt() - faceRect.centerX()
         val cy = faceRect.centerY()
         fun holds(y: Float) = face.holds(dx - half, y - cy, gap) && face.holds(dx + half, y - cy, gap)
         if (holds(top + gap) || !holds(cy)) return atTop
@@ -2603,6 +2620,18 @@ class DynamicKeyboardView(
         }
         return kotlin.math.ceil(on).toInt()
     }
+
+    /**
+     * How far right, px, the middle of the key [w] x [h] px's face at rest is from the middle of its cell: 0 but where a
+     * honeycomb's stagger (#482) moves the face, and its letter with it ([HoneycombRows]).
+     */
+    private fun faceAcross(cap: KeycapDrawable, w: Int, h: Int): Int {
+        measuredAt(cap, w, h) { cap.restingFace(faceRect, keepToCurve = false) }
+        return (faceRect.centerX() - w / 2f).roundToInt()
+    }
+
+    /** The least room, dp, [legend]'s letters keep from its hint: more under a hint at a honeycomb's top point ([HEX_TOP_GAP_DP]). */
+    private fun hintGapDp(legend: KeyLegend): Float = if (legend in largeHintsOnTop) HEX_TOP_GAP_DP else LEGEND_GAP_DP
 
     /** The width, px, of [view] as [legend]'s hint at its full size: its widest form, or an icon's own width. */
     private fun hintWidth(view: View, legend: KeyLegend): Float {
@@ -2923,6 +2952,11 @@ class DynamicKeyboardView(
         const val HINT_PER_LETTER = 0.6f
         /** The largest the full stop's hint ("!") is, as a share of the stop's size (#845), on every page: as on a plain key. */
         const val MARK_HINT_PER_MARK = 0.7f
+        /**
+         * The least room, dp, between a large key's letter and its hint over it at a honeycomb's top point (#778): nearer,
+         * "1" over "й" read as one sign. Its letters' accents and tall strokes (й, ё, ф, б) count.
+         */
+        private const val HEX_TOP_GAP_DP = 2f
         /** How large a top row's digit is drawn, at most, per the page's largest letter, where its faces held it small (#853). */
         private const val DIGIT_PER_LETTER = 1.35f
         /** How small that cap takes a top row's digit, at least, dp (#853). */
