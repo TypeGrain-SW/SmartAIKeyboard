@@ -573,6 +573,123 @@ class ExpectedFieldTest {
         assertEquals(0 to 1, field.composing)
     }
 
+    /**
+     * "hello ", Delete takes the space, the word picked up and typed on ("hellox", "helloxy"), then a read (the
+     * history's snapshot) with every report still to come (#858, Codex on #869).
+     */
+    private fun deleteThenTypeThenRead(readBetween: Boolean) {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        if (readBetween) read("hello") else field.cursorRead(5)
+        field.batchStarted()
+        field.deleted(5, 0)
+        field.composed("hellox", 1)
+        field.batchEnded()
+        field.composed("helloxy", 1)
+        read("helloxy")
+    }
+
+    @Test
+    fun `the states of a Delete key event and of the letters typed after it stay in the order sent through a read (#858)`() {
+        deleteThenTypeThenRead(readBetween = false)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the selection of \"hellox\" alone, its composing text to come", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals("the report of \"hellox\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals("the report of \"helloxy\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("helloxy", 7, 7), field.state)
+        assertEquals(0 to 7, field.composing)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `the same with each report in one call (#858)`() {
+        deleteThenTypeThenRead(readBetween = false)
+        for ((report, what) in listOf(Triple(5, -1, -1) to "the Delete", Triple(6, 0, 6) to "\"hellox\"")) {
+            field.selectionReported(report.first, report.first, report.second, report.third, wordOpen = true)
+            assertEquals(what, ExpectedField.Report.LATE, field.lastReport)
+        }
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `the same with a read between the Delete and the letters (#858)`() {
+        deleteThenTypeThenRead(readBetween = true)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("helloxy", 7, 7), field.state)
+    }
+
+    @Test
+    fun `without a read the report of the Delete still settles only what was sent before it (#858)`() {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        field.cursorRead(5)
+        field.batchStarted()
+        field.deleted(5, 0)
+        field.composed("hellox", 1)
+        field.batchEnded()
+        field.composed("helloxy", 1)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals("the report of \"hellox\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `with the text not known a move leaves the cursor read not known, and a tap where it was is a move (#858)`() {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        field.cursorRead(5)
+        assertEquals(5, field.cursor)
+        field.selectionReported(5, 5)
+        assertEquals("the report of the Delete", ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(2, 2) // a tap
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+        assertNull("where the tap put the cursor is the editor's to tell", field.cursor)
+        field.committed("x", 1)
+        field.selectionReported(3, 3)
+        field.selectionReported(6, 6) // a tap right where "x" would be, typed at the cursor read before
+        assertEquals("a tap, not the report of \"x\"", ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a report of a Delete key event's state not in within OPEN_MS is not taken for it (#858)`() {
+        val open = 2_000L // ExpectedField.OPEN_MS
+        for (wait in listOf(open, open + 1)) {
+            now = 0L
+            field.fieldStarted()
+            read("hello ")
+            checkedDelete("hello ")
+            field.cursorRead(5)
+            field.batchStarted()
+            field.deleted(5, 0)
+            field.composed("hellox", 1)
+            field.batchEnded()
+            now += wait
+            field.selectionReported(5, 5, wordOpen = true)
+            val expected = if (wait <= open) ExpectedField.Report.LATE else ExpectedField.Report.OTHER
+            assertEquals("no report for $wait ms, then the Delete's place: a tap once the reports are overdue", expected, field.lastReport)
+        }
+    }
+
     @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
