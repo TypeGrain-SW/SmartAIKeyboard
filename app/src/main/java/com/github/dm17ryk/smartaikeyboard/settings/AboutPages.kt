@@ -234,9 +234,9 @@ private fun installedLine(ctx: Context, info: PackageInfo): String =
     if (info.lastUpdateTime <= info.firstInstallTime) ctx.getString(R.string.about_installed, dateTime(info.firstInstallTime))
     else ctx.getString(R.string.about_installed_updated, dateTime(info.firstInstallTime), dateTime(info.lastUpdateTime))
 
-/** adb, the Play Store, Obtainium, an APK file, Typegrain's own updater, ... (see [InstallSource.label]). */
+/** adb, the Play Store, Obtainium, an APK file, Typegrain's own updater, ... (see [InstallSource.origin]). */
 private fun installSource(ctx: Context): String =
-    InstallSource.read(ctx)?.let { InstallSource.label(it.installing, it.initiating, ctx.packageName) }
+    InstallSource.read(ctx)?.let { InstallSource.origin(it.installing, it.initiating, ctx.packageName).label(ctx) }
         ?: ctx.getString(R.string.about_install_unknown)
 
 private fun dateTime(millis: Long): String =

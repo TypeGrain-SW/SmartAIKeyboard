@@ -253,6 +253,17 @@ object TranslateLogic {
         return name.replaceFirstChar { it.titlecase(locale) }.ifEmpty { code }
     }
 
+    /**
+     * A language's name in [inLocale], as a sentence holds it ("албанский" in Russian, "Albanian" in
+     * English), for Settings (#775); an extra's menu name, or the English name when [inLocale] has none.
+     */
+    fun localName(code: String, inLocale: Locale): String {
+        FunTargets.name(code)?.let { return it }
+        val locale = Locale.forLanguageTag(code)
+        val name = if ('-' in code) locale.getDisplayName(inLocale) else locale.getDisplayLanguage(inLocale)
+        return if (name.isEmpty() || name.equals(code, ignoreCase = true)) englishName(code) else name
+    }
+
     /** The name the AI model gets for a target: a fan language's fuller name, Yiddish's script, or the English name. */
     fun promptName(code: String): String = FunTargets.fan(code)?.prompt ?: PROMPT_NAMES[code] ?: englishName(code)
 
