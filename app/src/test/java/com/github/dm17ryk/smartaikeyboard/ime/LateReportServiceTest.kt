@@ -277,6 +277,9 @@ class LateReportServiceTest {
 
     @Test
     fun `a whole word followed by a tap elsewhere is counted, as on master`() {
+        // Master counts the word of a sent field at the next key; with the strip offer's underline on "a" (#564)
+        // the app's emptying of the field ends that composing text and the word is counted at the send already.
+        // Either way once, as it stood in the field: three words typed, three counted.
         repeat(3) {
             typeLate("a flombiw", lag = 0)
             pause()
@@ -284,8 +287,12 @@ class LateReportServiceTest {
             settle()
             send()
         }
-        assertEquals("master: 0, 1, 2", 2, en().personal!!.wordCount("flombiw").toInt())
-        assertFalse(en().isKnown("flombiw"))
+        typeLate("x", lag = 0) // the next key
+        settle()
+        val personal = en().personal!!
+        assertEquals(3, personal.wordCount("flombiw").toInt())
+        assertEquals("the word after \"a\", as in the field", 3, personal.pairCount("a", "flombiw").toInt())
+        assertTrue(en().isKnown("flombiw"))
     }
 
     // ------------------------------------------------------------------ a real move still ends the word
