@@ -303,6 +303,13 @@ class Corrector(
          */
         val formNearWordBand: Double = 1.25,
         /**
+         * Whether [missingForms] leaves out a form that is one of the [COMMON_WORDS] with one spelling
+         * slip of the language ([spellingSlips], #829): "несколька" is "несколько" written as heard, not
+         * a form the dictionary lacks. A real form's slip twins are mostly rare ("перемешана",
+         * "перемешано"), so it is still made. False: such forms are made (measurements).
+         */
+        val formSpellingSlipCheck: Boolean = true,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -3459,9 +3466,11 @@ class Corrector(
                     if (to == from) continue
                     val form = inflections.join(stem, to)
                     // A known misspelling ("прийди") is left out of the dictionary, not missing from it; and so is
-                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762).
+                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762), or one that
+                    // is a common word with a spelling slip ("несколька", #829), unless it is just what was typed (but
+                    // for ё): many real forms the dictionary lacks are one vowel from another form ("недоплачивало").
                     if (form == word || lexicon.contains(form) || form in userWords || misspellings.fixOf(form) != null ||
-                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form)) continue
+                        lacksEndingLetter(form, typed) || !isPlausibleSpelling(form) || (!sameButYo(form, typed) && isMisspeltWord(form))) continue
                     val cost = weightedCost(form, typing)
                     if (cost >= sourceCost) continue
                     val reliability = inflections.reliability(stem.last(), from, to)
@@ -3472,6 +3481,16 @@ class Corrector(
             }
         }
         return out
+    }
+
+    /**
+     * Whether [form] is one of the [COMMON_WORDS] with one letter written for another as a spelling slip of
+     * the language ([spellingSlips], [Config.formSpellingSlipCheck]): "несколька" for "несколько" (#829).
+     */
+    private fun sameButYo(a: String, b: String): Boolean = a.replace('ё', 'е') == b.replace('ё', 'е')
+
+    private fun isMisspeltWord(form: String): Boolean = config.formSpellingSlipCheck && form.indices.any { i ->
+        spellingSlips.meantFor(form[i]).any { (meant, _) -> isCommon(form.substring(0, i) + meant + form.substring(i + 1)) }
     }
 
     /**
