@@ -24,7 +24,7 @@ python -m venv .venv
   count expected for each form.
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -95,6 +95,10 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   The forms the second dictionary lacks, words or misspellings, are not added: `--write` puts them at
   the end of `assets/spelling/<lang>.txt`, after the `REAL_WORDS_MARKER` line, and the keyboard's
   rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`).
+  After them it copies `as_typed/<lang>.txt`, comments included: real words kept by hand that
+  neither dictionary has, so the step cannot find them ("бритонский"). A real word one slip from a
+  word that writers almost always mean as that word ("в кротчайшие сроки") goes into
+  `exclude/<lang>.txt` with the reason instead, and the keyboard puts the common word in.
 
 ## Languages
 

@@ -140,6 +140,8 @@ REAL_WORDS_NOTE = [
     '# not added to the dictionary, and the rarer words\' slip rule leaves them as typed (#848). Shared under',
     '# CC BY-SA 4.0 (a later version of the license); see NOTICE.txt.',
 ]
+# Heads the words of tools/dict_paradigms/as_typed/<lang>.txt, written after the ones found.
+HAND_NOTE = '# Kept by hand in tools/dict_paradigms/as_typed (not OpenCorpora data), copied with its comments:'
 
 
 class RussianMorphology:
@@ -643,7 +645,7 @@ def main():
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
             # The brand names stay; one that is now a form of this script is listed once, as the form.
             f.writelines(f'{l}\n' for l in tail if l.startswith('#') or l.split('\t', 1)[0] not in written)
-        write_real_words(spelling_path(args.lang), real_words)
+        write_real_words(spelling_path(args.lang), real_words, as_typed_lines(args.lang, real_words))
     by_count = Counter(c for _, c in ordered)
     print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}; {len(real_words)} real words left as typed')
 
@@ -652,22 +654,36 @@ def spelling_path(lang):
     return os.path.join(REPO, 'app/src/main/assets/spelling', f'{lang}.txt')
 
 
-def write_real_words(path, words):
-    """Replaces the lines from REAL_WORDS_MARKER on in the spelling slips file [path] with [words] (#848);
-    the slips above it stay as they are. No words and no marker: the file is left alone."""
+def as_typed_lines(lang, found):
+    """The lines of as_typed/<lang>.txt, comments included: real words kept by hand that the slip step cannot
+    find, as none of its dictionaries has them (#848). A word the step found already is left out."""
+    path = os.path.join(HERE, 'as_typed', f'{lang}.txt')
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8') as f:
+        lines = [l.rstrip() for l in f if l.strip()]
+    return [l for l in lines if l.startswith('#') or l.lower() not in set(found)]
+
+
+def write_real_words(path, words, hand=()):
+    """Replaces the lines from REAL_WORDS_MARKER on in the spelling slips file [path] with [words] and then
+    the [hand] kept lines (#848); the slips above it stay as they are. No words and no marker: the file is
+    left alone."""
     if not os.path.isfile(path):
         return
     with open(path, encoding='utf-8') as f:
         lines = f.read().splitlines()
     head = lines[:lines.index(REAL_WORDS_MARKER)] if REAL_WORDS_MARKER in lines else lines
-    if not words and len(head) == len(lines):
+    if not words and not hand and len(head) == len(lines):
         return
     while head and not head[-1].strip():
         head.pop()
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.writelines(f'{l}\n' for l in head)
-        if words:
+        if words or hand:
             f.write('\n' + '\n'.join([REAL_WORDS_MARKER] + REAL_WORDS_NOTE + list(words)) + '\n')
+        if hand:
+            f.write('\n' + '\n'.join([HAND_NOTE] + list(hand)) + '\n')
 
 
 if __name__ == '__main__':

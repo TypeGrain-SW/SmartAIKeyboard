@@ -57,9 +57,19 @@ class LongWordSpellingSlipTest {
         // Each is a word of its own, one spelling slip from a more common one (#848): the dictionary knows
         // them (tools/dict_paradigms), so none is taken for a slip.
         val real = listOf("митрополия", "митрополии", "развевающаяся", "приуменьшать", "приуменьшении",
-            "претворяющиеся", "сосредоточивается", "кротчайший", "аппозиционный")
+            "претворяющиеся", "сосредоточивается")
         for (typed in real) for (previous in contexts) {
             assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a real word that writers mean as another is put right`() {
+        // Real words, but "в кротчайшие сроки" means "кратчайшие" in 15 of 16 uses, and every "аппозиционный"
+        // the second review of #848 met meant "оппозиционный": tools/dict_paradigms/exclude leaves them out.
+        assertEquals("кратчайшие", ru.correct("кротчайшие", "в").autoCorrection)
+        for (previous in contexts) {
+            assertEquals("$previous", "оппозиционный", ru.correct("аппозиционный", previous).autoCorrection)
         }
     }
 
@@ -81,6 +91,13 @@ class LongWordSpellingSlipTest {
         for (previous in contexts) assertNull("интраверт $previous", ru.correct("интраверт", previous).autoCorrection)
         assertEquals("перефразировать", unguarded.correct("перифразировать").autoCorrection)
         assertEquals("окочуриться", unguarded.correct("окачуриться").autoCorrection)
+        // Real words neither dictionary has, kept by hand (tools/dict_paradigms/as_typed, the second review of
+        // #848): "токсидермия" (a skin disease), "бритонский" (Brythonic), the surname "алексиевич" typed small.
+        for ((typed, slip) in listOf("токсидермия" to "таксидермия", "бритонский" to "британский", "алексиевич" to "алексеевич")) {
+            assertTrue(typed, typed in slips.realWords)
+            for (previous in contexts) assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
+            assertEquals(typed, slip, unguarded.correct(typed).autoCorrection?.lowercase())
+        }
         // Only that rule reads them: such a word is still no word of the dictionary.
         assertFalse(ru.isKnown("перифразировать"))
         assertTrue(withoutList.realWords.isEmpty())

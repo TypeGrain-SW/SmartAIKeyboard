@@ -970,6 +970,7 @@
 # Misspellings the morphology dictionary has as words (#848), left out of the real forms one spelling slip from
 # a word (SLIP_TWIN_MIN_LENGTH): "безалкагольный", "намериваться", "характиризовать" are the slip, not a word.
 # The second dictionary (SECOND_DICTIONARIES) has none of them either; they stay here for every other step.
+# Not "токсидермия": a medical word, not a slip of "таксидермия" (the second review of #848).
 адоптацией
 адоптировал
 адоптировала
@@ -1034,9 +1035,6 @@
 рецепиента
 рецепиентов
 рецептарами
-токсидермии
-токсидермию
-токсидермия
 характиризовал
 характиризовала
 характиризовали
@@ -1057,3 +1055,19 @@
 хвостались
 хвосталось
 хвостаться
+# Real words one slip from a word that writers mean as that word (#848, the second review, on 231 million words
+# of forum, news and book text): "в кротчайшие сроки" is meant as "кратчайшие" in 15 of 16 uses, and all 5 uses
+# of "аппозиционный" as "оппозиционный". Left out, the slip rule puts the common word in, as master did.
+аппозиционная
+аппозиционного
+аппозиционное
+аппозиционной
+аппозиционном
+аппозиционную
+аппозиционные
+аппозиционный
+аппозиционным
+аппозиционных
+кротчайшие
+кротчайший
+кротчайшим
