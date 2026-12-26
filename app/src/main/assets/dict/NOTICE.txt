@@ -99,7 +99,7 @@ are not part of the list or the repository.
 
 Hebrew loan words that end in the letter פ (#868): the FrequencyWords cleaning drops every word that ends in a
 non-final letter form, which removes the typos of a word with a final ף ("סופ" for "סוף") and with them the loan
-words written with the plain פ ("טיפ", "קליפ", "פופ", "סטארטאפ"). 193 are added to the "#added" block (see above:
+words written with the plain פ ("טיפ", "קליפ", "פופ", "סטארטאפ"). 180 are added to the "#added" block (see above:
 counted words that move no share of the own words), each at its place by count, counted by tools/make_he_pe.py in the same OpenSubtitles 2018 Hebrew text (OPUS, mono/he.txt.gz)
 as the words with a geresh above: count >= 100 (>= 30 from five letters), at least three letters, and the form with
 the final ף is not the common one (the typed form has a quarter of its count at least; a word of three letters

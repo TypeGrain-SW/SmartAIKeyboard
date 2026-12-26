@@ -20,8 +20,12 @@ A word ending in פ, with a geresh inside it or without one, is added when:
   * it is no typo of the word with the final ף: the typed form has at least a quarter of the count of the
     form with ף ("סופ" 1,469 against "סוף" 150,983 is a typo, "קליפ" 914 against "קליף" 2,521 are both
     words: a clip, and the name Cliff). The count of the ף form is the larger of the corpus and the list;
-  * it is no word with a prefix of one that is added or in the list already ("הטיפ", "בקליפ"): the keyboard
-    reads a prefix itself (Corrector.wordPrefixes).
+  * it is no word with a prefix of one that is added or in the list already ("הטיפ", "בקליפ"), in any of its
+    spellings ("ההייפ" for ה + "היפ", "הגירוסקופ" for ה + "ג'ירוסקופ"): the keyboard reads a prefix itself
+    (Corrector.wordPrefixes);
+  * it is no word written backwards ("הלועפ", "טושפ": the reversed form has a hundred times its count), no
+    piece of an abbreviation (most of its uses are in front of or behind a double quote and a letter: "שכפ" of
+    שכפ"ץ) and none of NOT_WORDS (judged by hand).
 
     python tools/make_he_pe.py he.txt.gz app/src/main/assets/dict/he.txt
 
@@ -40,6 +44,13 @@ MIN_LETTERS = 3
 MIN_COUNT_SHORT = 1000  # for a word of exactly MIN_LETTERS letters, and
 SHORT_OVER_FINAL = 3    # at least this many times the count of the form with ף
 QUARTER = 4  # the typed form must have 1/QUARTER of the count of the form with ף
+REVERSED_OVER = 100  # a word whose reversed form has this many times its count is that word written backwards
+SKELETON_LETTERS = 4  # "לוליפופ" (lollipop) is no "ל" + a spelling of "לפופ"
+QUOTES = '"״'
+# Words the rules cannot tell from words, judged by hand (each looked at with its uses in the corpus): a piece of a
+# longer word cut by a line break or glued to its neighbour ("ינתרופ", "לדיוידיריפ" for DVD-rip), a spelling slip of
+# a word that has the final ף ("לזפזפ" for "לזפזף"), an Imhotep with a stray alef ("אימוטאפ").
+NOT_WORDS = {'ינתרופ', 'לדיוידיריפ', 'לזפזפ', 'אימוטאפ'}
 FINAL_FORMS = 'ךםןףץ'
 MARKS = "'׳’"
 GENERATED_MARKER = '#generated'
@@ -60,15 +71,22 @@ def fold(token):
     return token
 
 
+def is_letter(ch):
+    return 'א' <= ch <= 'ת'
+
+
 def count_corpus(path):
-    """word -> count, for the tokens that end in פ or ף (marks folded to the apostrophe)."""
+    """(counts, pieces): word -> count for the tokens that end in פ or ף (marks folded to the apostrophe), and
+    word -> how often it is a piece of an abbreviation ("שכפ" in the abbreviation שכפ"ץ: a double quote and a
+    letter follow it or a letter and a double quote come before it)."""
     counts = {}
+    pieces = {}
     if path.endswith('.tsv'):  # the counts of an earlier pass, "word<TAB>count", to try the rules quickly
         with open(path, encoding='utf-8') as f:
             for line in f:
                 word, _, n = line.rstrip('\n').partition('\t')
                 counts[word] = int(n)
-        return counts
+        return counts, pieces
     opener = gzip.open if path.endswith('.gz') else open
     with opener(path, 'rt', encoding='utf-8', errors='replace') as f:
         for line in f:
@@ -76,9 +94,15 @@ def count_corpus(path):
                 continue
             for m in TOKEN.finditer(line):
                 word = fold(m.group())
-                if word[-1] in 'פף':
-                    counts[word] = counts.get(word, 0) + 1
-    return counts
+                if word[-1] not in 'פף':
+                    continue
+                counts[word] = counts.get(word, 0) + 1
+                s, e = m.start(), m.end()
+                after = e + 1 < len(line) and line[e] in QUOTES and is_letter(line[e + 1])
+                before = s >= 2 and line[s - 1] in QUOTES and is_letter(line[s - 2])
+                if after or before:
+                    pieces[word] = pieces.get(word, 0) + 1
+    return counts, pieces
 
 
 def split_lines(lines):
@@ -102,11 +126,46 @@ def listed(lines):
     return out
 
 
-def kept(counts, listed_words):
+def norm(word):
+    """[word] without its marks and with a doubled י or ו written once: the spellings of one word with and
+    without the extra matres lectionis ("הייפ" and "היפ") are one."""
+    return re.sub('([וי])\\1+', '\\1', word.replace("'", ''))
+
+
+def skeleton(word):
+    """[word] without its marks and its י, ו and א: what the spellings of one word share ("ג'ירוסקופ", "גירוסקופ")."""
+    return re.sub("[ויא']", '', word)
+
+
+def same_word(word, rest, known, candidates):
+    """Whether [rest], what is left of [word] after a prefix, is a word that is in: as it is, or another spelling
+    of one of the [candidates] (not [word] itself): the same without the marks and doubled י and ו, or (from
+    SKELETON_LETTERS consonants on, a short skeleton is too common) with the same consonants."""
+    if rest in known:
+        return True
+    # Another spelling only of a word that is at least as common: the less common spelling of a name is no prefix.
+    others = [c for c in candidates if c != word and candidates[c] >= candidates[word]]
+    if norm(rest) in {c.replace("'", '') for c in others}:
+        return True
+    skel = skeleton(rest)
+    return len(skel) >= SKELETON_LETTERS and any(skeleton(c) == skel for c in others)
+
+
+def kept(counts, listed_words, pieces=None):
+    pieces = pieces or {}
     letters = lambda w: len(w.replace("'", ""))
     candidates = {}
     for word, n in counts.items():
         if word[-1] != 'פ' or letters(word) < MIN_LETTERS or word[0] in FINAL_FORMS:
+            continue
+        if word in NOT_WORDS:
+            continue
+        # A word written backwards (a subtitle line that was reversed): the reversed form is a far commoner word
+        # ("הלועפ" for "פעולה", "טושפ" for "פשוט").
+        if listed_words.get(word[::-1], 0) >= REVERSED_OVER * n:
+            continue
+        # A piece of an abbreviation ("שכפ" of שכפ"ץ), most of its uses.
+        if pieces.get(word, 0) * 2 >= n:
             continue
         if n < (MIN_COUNT_LONG if letters(word) >= LONG_LETTERS else MIN_COUNT):
             continue
@@ -121,11 +180,12 @@ def kept(counts, listed_words):
         if letters(word) == MIN_LETTERS and "'" not in word and (n < MIN_COUNT_SHORT or n < SHORT_OVER_FINAL * n_final):
             continue
         candidates[word] = n
-    # No word with a prefix of another word that is in: the keyboard reads the prefix.
+    # No word with a prefix of another word that is in, in any of its spellings: the keyboard reads the prefix.
     known = set(listed_words) | set(candidates)
     out = {}
     for word, n in candidates.items():
-        if any(word.startswith(p) and letters(word[len(p):]) >= 2 and word[len(p):] in known for p in PREFIXES):
+        if any(word.startswith(p) and letters(word[len(p):]) >= 2 and same_word(word, word[len(p):], known, candidates)
+               for p in PREFIXES):
             continue
         out[word] = n
     return out
@@ -142,7 +202,7 @@ def merge(lines, words):
 
 
 def main(corpus, dictionary):
-    counts = count_corpus(corpus)
+    counts, pieces = count_corpus(corpus)
     with open(dictionary, encoding='utf-8') as f:
         lines = f.read().split('\n')
     tail = lines[-1] == ''
@@ -150,7 +210,7 @@ def main(corpus, dictionary):
         lines.pop()
     # The words of the list without an earlier run's: what a prefix may be cut to.
     base = [l for l in lines if not l.split('\t', 1)[0].endswith('פ')]
-    words = kept(counts, listed(base))
+    words = kept(counts, listed(base), pieces)
     merged = merge(lines, words)
     with open(dictionary, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(merged) + ('\n' if tail else ''))
