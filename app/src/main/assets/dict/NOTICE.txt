@@ -75,13 +75,14 @@ used. Run it again after tools/dict_paradigms, which rewrites everything after t
 "#generated" line.
 
 Hebrew words with a geresh (#761): the FrequencyWords tokenizer cut every word at the apostrophe ("צ'יפס"
-became "צ" and "יפס"), so he.txt lacked them. 6,456 are added among the counted words, each at its place by
+became "צ" and "יפס"), so he.txt lacked them. 5,981 are added among the counted words, each at its place by
 count, written with the ASCII apostrophe, as the subtitles and Hebrew Wikipedia write them (the keyboard
 reads a geresh typed as U+05F3 as the same mark). Their counts are counted by tools/make_he_geresh.py in the
 same OpenSubtitles 2018 Hebrew text (OPUS, https://opus.nlpl.eu/OpenSubtitles-v2018.php, mono/he.txt.gz), the
-corpus of the list, with its cut: count >= 20. A word with one to three marks inside ("ג'ינס", "חבר'ה"), or
-a mark at its end after a letter that takes a geresh (ג ד ז ץ ת ט ח: "קולג'", "סנדוויץ'"), not an abbreviation
-point ("גב'", "מס'") or a quote after a common word. The other lines are unchanged. Only the counts of words are
+corpus of the list, with its cut: count >= 20. A word with one to three marks inside ("ג'ינס", "ג'ורג'ינה"),
+or a mark at its end after a letter that takes a geresh (ג ד ז ץ ת ט ח: "קולג'", "סנדוויץ'"), not an abbreviation
+point ("גב'", "מס'") or a quote after a common word. The apostrophe of the spoken word and of a name after
+another letter ("חבר'ה", "אבא'לה", "מק'גיל") only with two letters before it and a count of at least 100. The other lines are unchanged. Only the counts of words are
 taken, as for the rest of the list: no subtitle text is in the list or the repository. The corpus is the
 OpenSubtitles collection of Lison and Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from
 Movie and TV Subtitles", LREC 2016; the subtitles belong to opensubtitles.org and OPUS asks for this citation.

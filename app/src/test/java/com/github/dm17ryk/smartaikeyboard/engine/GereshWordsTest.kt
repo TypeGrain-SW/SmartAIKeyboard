@@ -46,7 +46,7 @@ class GereshWordsTest {
         // a common word with a closing quote after it are not.
         for (w in listOf("חבר'ה", "החבר'ה", "קולג'", "סנדוויץ'", "מאץ'", "פיץ'", "סמית'", "בייג'ינג", "ג'ורג'", "ג'ינג'י", "צ'רצ'יל"))
             assertTrue("$w in the list", lexicon.contains(w))
-        for (w in listOf("גב'", "מס'", "דר'", "רח'", "דקות'", "מאוד'", "להיות'"))
+        for (w in listOf("גב'", "מס'", "דר'", "רח'", "דקות'", "מאוד'", "להיות'", "מ'קמרפי", "א'כבוד"))
             assertFalse("$w is not in the list", lexicon.contains(w))
     }
 

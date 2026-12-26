@@ -179,7 +179,9 @@ class GereshEvalTest {
                 for (w in gereshTargets) for ((name, form) in listOf(
                     "geresh-apostrophe" to w, "geresh-sign" to w.replace('\'', '׳'), "geresh-prefix-b" to "ב$w", "geresh-prefix-l" to "ל$w",
                 )) {
-                    val (typed, touches) = type(form)
+                    // The mark itself is no key of the letter rows: it is typed as it is (the sign comes from the long press).
+                    val (typedApostrophes, touches) = type(form.replace('׳', '\''))
+                    val typed = if ('׳' in form) typedApostrophes.replace('\'', '׳') else typedApostrophes
                     judge(out, tally, name, sd, learned, "אכלתי", typed, form, touches)
                 }
             }

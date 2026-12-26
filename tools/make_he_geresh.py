@@ -13,9 +13,11 @@ Hebrew keyboards of other apps type. The keyboard reads a geresh typed as U+05F3
 (engine/Lexicon: a word is looked up with its geresh folded).
 
 Rules, the list's own where there is one (marks counted together: '  ׳  ’):
-  * INSIDE: a Hebrew word with one to three marks inside, a letter on each side of each, after any letter: the
-    geresh of the foreign sounds (ג'ינס, צ'יפס, ז'קט, ת'אנק) and the apostrophe of the spoken word (חבר'ה,
-    אבא'לה, או'בריאן) are one thing in the text: a word of the subtitles written with an apostrophe;
+  * INSIDE: a Hebrew word with one to three marks inside, a letter on each side of each: the geresh of the
+    foreign sounds after ג ז צ ץ ת ד ט ח (ג'ינס, צ'יפס, ז'קט, ת'אנק), and the apostrophe of the spoken word
+    and of a name after another letter (חבר'ה, אבא'לה, או'בריאן, מק'גיל), the same mark in the text. The
+    second is also a stutter or a cut word ("מ'קמרפי", "ס'תכל"), so it is taken with two letters before the
+    first mark and a count of at least 100 (five times the cut);
   * AT THE END: a Hebrew word of at least three letters ending in one of the letters that take a geresh
     (ג ד ז ץ ת ט ח) and a mark (קולג', סנדוויץ', פיץ', סמית', ג'ורג'), not after a mark that opens a quote.
     A quote closing a common word ("בית'") looks the same, so the form is kept only when the list's own
@@ -36,6 +38,8 @@ import re
 import sys
 
 MIN_COUNT = 20
+MIN_COUNT_SPOKEN = 100  # five times the cut, for a mark after a letter that takes no geresh
+GERESH_LETTERS = 'גזצץתדטח'
 END_LETTERS = 'גדזץתטח'  # ץ, not the non-final צ: the list drops words ending in a non-final form
 MIN_END_LETTERS = 3
 MAX_PLAIN_PER_MARKED = 5
@@ -93,10 +97,20 @@ def plain_counts(lines):
     return plain
 
 
+def after_geresh_letters(word):
+    """True when every mark inside [word] follows a letter that takes a geresh."""
+    return all(part[-1] in GERESH_LETTERS for part in word.split("'")[:-1])
+
+
 def kept(counts, plain):
     out = {}
     for word, n in counts.items():
         if n < MIN_COUNT or word[-1] in NON_FINAL:
+            continue
+        # The apostrophe of the spoken word ("חבר'ה") and of a name ("מק'גיל", "או'בריאן"), after another letter,
+        # is also a stutter or a cut word ("מ'קמרפי", "ס'תכל"): taken with two letters before it, and often.
+        inner = word[:-1] if word.endswith("'") else word
+        if not after_geresh_letters(inner) and (n < MIN_COUNT_SPOKEN or len(inner.split("'")[0]) < 2):
             continue
         if word.endswith("'") and plain.get(word[:-1].replace("'", ""), 0) > MAX_PLAIN_PER_MARKED * n:
             continue
