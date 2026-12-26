@@ -690,6 +690,108 @@ class ExpectedFieldTest {
         }
     }
 
+    /**
+     * "привет. " (or [text] with the cursor at [cursor], right after it), two Delete key events take ". ", and a letter is
+     * typed on the word before the cursor, picked up at the cursor read: "приветг" composing, every report still to come.
+     */
+    private fun twoDeletesThenLetter(text: String = "привет. ", cursor: Int = text.length) {
+        field.fieldStarted()
+        read(text, cursor)
+        checkedDelete(text.substring(0, cursor))
+        checkedDelete(text.substring(0, cursor - 1))
+        field.cursorRead(cursor - 2)
+        field.batchStarted()
+        field.deleted(cursor - 2, 0)
+        field.composed("приветг", 1)
+        field.batchEnded()
+    }
+
+    @Test
+    fun `a Delete key event's report is told from the letter typed after it at the same place by its composing text (#877)`() {
+        // The first Delete left the cursor where the letter after the second one leaves it, nothing composing: its report
+        // is the Delete's, sent first, not the letter's selection alone. The second Delete's report comes after it.
+        twoDeletesThenLetter()
+        field.selectionReported(7, 7, wordOpen = true)
+        assertEquals("the first Delete's", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the second Delete's, no move", ExpectedField.Report.LATE, field.lastReport)
+        assertEquals("the cursor read stays", 7, field.cursor)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals("the letter's", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `the report of the letter after Delete key events settles them, so a tap where they left the cursor is a move (#877)`() {
+        // The editor merged the Deletes' reports into the letter's.
+        twoDeletesThenLetter()
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("a tap where the second Delete left the cursor", ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `the report of the field as the last Delete left it settles the Deletes before it, so a tap where they left the cursor is a move (#877)`() {
+        // "привет. |мир": the cursor read after the second Delete, its report in, the first one's merged into it.
+        field.fieldStarted()
+        read("привет. мир", 8)
+        checkedDelete("привет. ")
+        checkedDelete("привет.")
+        field.cursorRead(6)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("where the keyboard's edits leave it", ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(7, 7, wordOpen = true)
+        assertEquals("a tap where the first Delete left the cursor", ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a late Delete's report settles the edits sent before it, so a tap where one left the cursor is a move (#877)`() {
+        // "ab|zz", "cd " typed, two Delete key events: the report of "cd " merged into the first Delete's.
+        field.fieldStarted()
+        read("abzz", 2)
+        field.committed("cd ", 1)
+        checkedDelete("abcd ")
+        checkedDelete("abcd")
+        field.selectionReported(4, 4)
+        field.selectionReported(5, 5)
+        assertEquals("a tap where \"cd \" left the cursor", ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a state the keyboard's edits leave again after a Delete key event is reported again (#877)`() {
+        // "a", "b", Delete, "b" again at the cursor read: three reports, the second "b" the newest.
+        field.fieldStarted()
+        read("a")
+        field.committed("b", 1)
+        checkedDelete("ab")
+        field.cursorRead(1)
+        field.committed("b", 1)
+        field.selectionReported(2, 2, wordOpen = true)
+        assertEquals("the first \"b\"'s", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(1, 1, wordOpen = true)
+        assertEquals("the Delete's", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(2, 2, wordOpen = true)
+        assertEquals("the second \"b\"'s", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(2, field.cursor)
+    }
+
+    @Test
+    fun `a late report from before the read while a Delete key event's is still to come is the keyboard's own (#877)`() {
+        // "hello", Space, a read (the history's snapshot) before its report, Delete, the cursor read: then the Space's report.
+        field.fieldStarted()
+        read("hello")
+        field.committed(" ", 1)
+        read("hello ")
+        checkedDelete("hello ")
+        field.cursorRead(5)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the Space's", ExpectedField.Report.LATE, field.lastReport)
+        assertEquals("the cursor read stays", 5, field.cursor)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the Delete's", ExpectedField.Report.NEWEST, field.lastReport)
+    }
+
     @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
