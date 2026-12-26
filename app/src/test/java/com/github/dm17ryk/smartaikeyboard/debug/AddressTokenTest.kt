@@ -106,7 +106,7 @@ class AddressTokenTest {
     @Test
     fun `a local part in quotes or brackets after Chinese text is hidden with what is in them (#742)`() {
         // The break right before the at sign used to leave the local part empty: the whole address was readable.
-        assertEquals(listOf("张三\"@example.com"), addresses("联系\"张三\"@example.com"))
+        assertEquals("a quote is part of the local part it holds", listOf("\"张三\"@example.com"), addresses("联系\"张三\"@example.com"))
         assertEquals(listOf("张三」@example.com"), addresses("联系「张三」@example.com"))
         assertEquals(listOf("张三”@example.com"), addresses("联系“张三”@example.com"))
         assertEquals(listOf("张三)@example.com"), addresses("联系(张三)@example.com"))
@@ -132,7 +132,7 @@ class AddressTokenTest {
 
     @Test
     fun `a quote left open, a space in the quotes and two quoted addresses in one run are hidden (#742)`() {
-        assertEquals(listOf("a,b@example.com"), addresses("联系\"a,b@example.com"))
+        assertEquals(listOf("\"a,b@example.com"), addresses("联系\"a,b@example.com"))
         assertEquals(listOf("张三@example.com"), addresses("联系「张三@example.com"))
         // The space makes two tokens: the part after it, its opening quote not in it, is hidden whole.
         assertEquals(listOf("三\"@example.com"), addresses("联系\"张 三\"@example.com"))
@@ -140,7 +140,7 @@ class AddressTokenTest {
         assertEquals(listOf("b\"@example.com"), addresses("связь\"a b\"@example.com"))
         assertTrue(AddressToken.hasAddress("联系\"张 三\"@example.com"))
         assertEquals(
-            listOf("a,b\"@example.com", "c;d\"@test.org"),
+            listOf("\"a,b\"@example.com", "\"c;d\"@test.org"),
             addresses("联系\"a,b\"@example.com和\"c;d\"@test.org"),
         )
         assertTrue(AddressToken.hasAddress("联系\"a,b\"@example.com和\"c;d\"@test.org"))
@@ -158,8 +158,10 @@ class AddressTokenTest {
         assertEquals(listOf("アンナ・リー@example.com"), addresses("アンナ・リー@example.com"))
         assertEquals(listOf("anna@shop商店.example.com"), addresses("anna@shop商店.example.com"))
         assertEquals(listOf("anna@example．中国"), addresses("anna@example．中国"))
-        // An apostrophe next to Chinese text quotes it; the text after the address stays readable.
-        assertEquals(listOf("anna@zorbex.qrnt"), addresses("他说'anna@zorbex.qrnt'谢谢"))
+        // An apostrophe is a symbol of a local part (RFC 5322): the text glued to it is hidden with the address. A typographic
+        // one next to Chinese text quotes it; the text after the address stays readable.
+        assertEquals(listOf("他说'anna@zorbex.qrnt'"), addresses("他说'anna@zorbex.qrnt'谢谢"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("他说’anna@zorbex.qrnt’谢谢"))
         assertEquals(listOf("anna@zorbex.qrnt"), addresses("邮箱：anna@zorbex.qrnt请联系我"))
     }
 
@@ -243,5 +245,162 @@ class AddressTokenTest {
         assertFalse(AddressToken.endsWithAddress("anna@zorbex.qrnt "))
         assertFalse(AddressToken.endsWithAddress("write to @bob"))
         assertEquals(false, AddressToken.endsWithAddress(""))
+    }
+
+    // ------------------------------------------------------------------ the grammar of a local part (#742)
+
+    /** Text before an address: Chinese with a colon, a comma or nothing, Japanese, Thai, Cyrillic, Hebrew, none. */
+    private val leads = listOf("邮箱：", "邮箱，", "邮箱", "メールは", "メール：", "ติดต่อ", "связь", "קשר", "")
+
+    /** Text after it. */
+    private val tails = listOf("", "请联系我", "。谢谢", "，谢谢")
+
+    /** The symbols of an unquoted local part (RFC 5322 atext) and the dot. */
+    private val atext = "!#$%&'*+-/=?^_`{|}~."
+
+    private val domains = listOf(
+        "example.com", "mail-1.example.org", "123.45.example.net", "例子.中国", "mail.例子.中国", "例子.com", "[192.168.0.1]",
+        "[IPv6:2001:db8::1]",
+    )
+
+    /**
+     * Where [lead] + [address] + [tail] shows a character of [address]: forEachAddress must hide it whole and hasAddress find
+     * it. Null when it is hidden.
+     */
+    private fun shown(lead: String, address: String, tail: String): String? {
+        val text = lead + address + tail
+        val hidden = BooleanArray(text.length)
+        AddressToken.forEachAddress(text) { a, b -> for (k in a until b) hidden[k] = true }
+        val open = (lead.length until lead.length + address.length).filter { !hidden[it] }
+        return when {
+            open.isNotEmpty() -> "$text: ${open.joinToString("") { text[it].toString() }} shown"
+            !AddressToken.hasAddress(text) -> "$text: hasAddress false"
+            else -> null
+        }
+    }
+
+    @Test
+    fun `every symbol of a local part, alone or in pairs, keeps the whole address hidden after any text (#742)`() {
+        val locals = ArrayList<String>()
+        for (c in atext) locals += listOf("a${c}b", "${c}ab", "ab$c", "张${c}三")
+        for (c in atext) for (d in atext) locals += "a$c${d}b"
+        val wrong = ArrayList<String>()
+        for (lead in leads) for (tail in tails) for (local in locals) shown(lead, "$local@example.com", tail)?.let { wrong += it }
+        assertEquals(emptyList<String>(), wrong.take(20))
+    }
+
+    @Test
+    fun `every printable character in a quoted local part keeps the whole address hidden after any text (#742)`() {
+        val wrong = ArrayList<String>()
+        // A space makes two tokens: see the test of a space in the quotes.
+        for (c in '!'..'~') {
+            val inside = if (c == '"' || c == '\\') "\\$c" else "$c"
+            for (lead in leads) for (tail in tails) shown(lead, "\"a${inside}b\"@example.com", tail)?.let { wrong += it }
+        }
+        assertEquals(emptyList<String>(), wrong.take(20))
+    }
+
+    @Test
+    fun `a domain of letters, digits, hyphens, labels in Chinese or a literal is hidden whole after any text (#742)`() {
+        val wrong = ArrayList<String>()
+        for (lead in leads) for (tail in tails) for (domain in domains) for (local in listOf("anna", "张三", "a!b", "\"a,b\"")) {
+            shown(lead, "$local@$domain", tail)?.let { wrong += it }
+        }
+        assertEquals(emptyList<String>(), wrong.take(20))
+    }
+
+    /** The rule master had: a token is hidden whole when a letter, digit, mark or star stands before an at sign in it. */
+    private fun masterHid(token: String): Boolean {
+        var local = false
+        var letters = false
+        var i = 0
+        while (i < token.length) {
+            val cp = Character.codePointAt(token, i)
+            if (cp == '@'.code || cp == '＠'.code || cp == '﹫'.code) {
+                if (letters || local && !masterEmphasis(token, i)) return true
+            } else if (AddressToken.isLocalPartChar(cp)) {
+                local = true
+                if (cp != '*'.code) letters = true
+            }
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
+    private fun masterEmphasis(token: String, at: Int): Boolean {
+        var end = token.length
+        while (end > at + 1 && token[end - 1] == '*') end--
+        if (end == token.length || end == at + 1) return false
+        for (j in at + 1 until end) if (token[j] == '*' || token[j] == '.') return false
+        return true
+    }
+
+    @Test
+    fun `no character of an address master hid is shown now (#742)`() {
+        val random = java.util.Random(742)
+        val breaks = listOf("", "：", "，", "(", "「", "\"", ",", ":", ";", "!", "?", "'", "!!", "）")
+        // A local part as the grammar has it: letters of any script, digits and the symbols of atext unquoted; in quotes any
+        // printable character, a quote or backslash escaped.
+        val plain = "a张1ไ!?'._-+*#=/{}~"
+        val quoted = "$plain(),:;<>[]@\"\\"
+        val wrong = ArrayList<String>()
+        var checked = 0
+        repeat(40_000) {
+            val quote = random.nextInt(4) == 0
+            val chars = if (quote) quoted else plain
+            val body = buildString {
+                repeat(1 + random.nextInt(4)) {
+                    val c = chars[random.nextInt(chars.length)]
+                    if (c == '"' || c == '\\') append('\\')
+                    append(c)
+                }
+            }
+            val local = if (quote) "\"$body\"" else body
+            val lead = leads[random.nextInt(leads.size)] + breaks[random.nextInt(breaks.size)]
+            val address = "$local@${domains[random.nextInt(domains.size)]}"
+            val tail = tails[random.nextInt(tails.size)]
+            if (masterHid(lead + address + tail)) {
+                checked++
+                shown(lead, address, tail)?.let { wrong += it }
+            }
+        }
+        assertTrue("$checked", checked > 10_000)
+        assertEquals(emptyList<String>(), wrong.take(20))
+    }
+
+    @Test
+    fun `a mention after Chinese text stays readable, also after a symbol that ends a sentence (#742)`() {
+        for (mention in listOf(
+            "你好(@bob)谢谢", "你好\"@bob\"谢谢", "你好「@bob」谢谢", "你好,\"@bob\"谢谢", "你好!@bob", "你好?@bob谢谢", "你好'@bob'谢谢",
+            "谢谢!!@bob", "你好!@bob!", "@bob你好", "**@bob**",
+        )) {
+            assertEquals(mention, emptyList<String>(), addresses(mention))
+            assertFalse(mention, AddressToken.hasAddress(mention))
+        }
+        // The symbol right before the at sign is part of the local part after letters of a script with spaces, or with a domain.
+        assertEquals(listOf("anna!@bob"), addresses("邮箱：anna!@bob"))
+        assertEquals(listOf("你好!@example.com"), addresses("你好!@example.com"))
+        assertEquals(listOf("anna!work@example.com"), addresses("邮箱：anna!work@example.com"))
+        assertEquals(listOf("anna?work@example.com"), addresses("邮箱：anna?work@example.com请联系我"))
+        assertEquals("in doubt, more", listOf("你好!anna@example.com"), addresses("你好!anna@example.com"))
+        assertEquals(listOf(".@example.com"), addresses("邮箱：.@example.com"))
+        assertEquals(listOf("\"a@b\"@example.com"), addresses("邮箱：\"a@b\"@example.com请联系我"))
+    }
+
+    @Test
+    fun `symbols of a local part, quotes and literals cost no more than the length of the token (#742)`() {
+        val n = 40_000
+        val tokens = listOf(
+            "中" + "!@".repeat(n / 2), "中a" + "'@".repeat(n / 2), "中\"a" + "@".repeat(n), "中" + "\"a@".repeat(n / 3),
+            "中" + "\"a@b\"".repeat(n / 5) + "@", "中a@" + "[".repeat(n), "中" + "a@[".repeat(n / 3), "中" + ".@".repeat(n / 2),
+            "中" + "a!".repeat(n / 2) + "@", "中" + "(!@".repeat(n / 3),
+        )
+        val started = System.nanoTime()
+        for (token in tokens) {
+            AddressToken.hasAddress(token)
+            AddressToken.forEachAddress(token) { _, _ -> }
+        }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue("$ms ms", ms < 2_000)
     }
 }

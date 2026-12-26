@@ -13,7 +13,8 @@ package com.github.dm17ryk.smartaikeyboard.debug
  * underscores, tildes or backticks from both ends (`**@name**`, `_@name_`) is emphasis, not a local part.
  *
  * In a run of Chinese, Japanese, Thai, Lao, Khmer or Myanmar text, written without spaces, the address ends before the text that
- * follows it and starts after a break before it ([spans], #742): "邮箱：anna@site.com请" holds the address "anna@site.com". Where
+ * follows it and starts after a break before it ([spans], #742): "邮箱：anna@site.com请" holds the address "anna@site.com". A
+ * break is only what no unquoted local part is made of (RFC 5322): "邮箱：anna!work@site.com" holds "anna!work@site.com". Where
  * that is not sure, the log hides more: "邮箱anna@site.com请" holds "邮箱anna@site.com", "anna@例子.中国" is one whole.
  */
 object AddressToken {
@@ -113,15 +114,28 @@ object AddressToken {
 
     /**
      * Punctuation that joins the letters of one name when it stands between two of them, and is no break there (#742): a middle
-     * dot ("安娜·李", "アンナ・リー", [isMiddleDot]), and an apostrophe between letters of scripts with spaces ("o'neil").
+     * dot ("安娜·李", "アンナ・リー", [isMiddleDot]), and an apostrophe between letters of scripts with spaces ("o’neil"; the
+     * ASCII `'` is a symbol of a local part anyway, [isSoft]).
      */
     private fun isJoiner(cp: Int): Boolean = cp == '\''.code || cp == '’'.code || isMiddleDot(cp)
 
     /** The middle dots between the parts of a name in Chinese and Japanese. */
     private fun isMiddleDot(cp: Int): Boolean = cp == '·'.code || cp == '・'.code || cp == '‧'.code
 
-    /** A quote that opens and closes with the same mark: `"`, `'` and their fullwidth forms. */
-    private fun isStraightQuote(cp: Int): Boolean = cp == '"'.code || cp == '\''.code || cp == '＂'.code || cp == '＇'.code
+    /**
+     * A quote that opens and closes with the same mark: `"` and the fullwidth `＂` `＇`. Not `'`: an address may have it in its
+     * local part ("o'neil@", [isSoft]).
+     */
+    private fun isStraightQuote(cp: Int): Boolean = cp == '"'.code || cp == '＂'.code || cp == '＇'.code
+
+    /**
+     * `!`, `?` and `'`: symbols of a local part (RFC 5322) that also end a sentence or quote a word, and stand right before a
+     * mention ("你好!@name", "'@name'"). Between two characters of a local part they are part of it ("anna!work@", [isBreakAt]).
+     */
+    private fun isSoft(cp: Int): Boolean = cp == '!'.code || cp == '?'.code || cp == '\''.code
+
+    /** A character a local part may go on with after a [isSoft] symbol: a letter, digit or mark, a symbol of a local part, a dot. */
+    private fun isLocalNext(cp: Int): Boolean = isLocalPartChar(cp) || isLocalSymbol(cp) || isSoft(cp) || cp == '.'.code
 
     /** A bracket or quote that opens: "(", "[", "「", "“", "«" and the like. */
     private fun isOpening(cp: Int): Boolean = when (Character.getType(cp)) {
@@ -140,9 +154,51 @@ object AddressToken {
         isLabelDot(text[j]) && j + 1 < end && isLocalPartChar(Character.codePointAt(text, j + 1))
 
     /**
-     * Punctuation no address is made of, where text without spaces may end and an address begin (#742): a comma, a colon, a
-     * bracket, a quote, `!`, `?`, `<`, `>`, and the like of Chinese and Japanese ("：", "，", "（", "「"). Not a dot, an at sign, a
-     * star or a symbol of a local part.
+     * Whether the code point [cp] at [j] of [text], before [end], is a break where text without spaces may end and an address
+     * begin (#742): what no unquoted local part is made of ([isBreak]). A [isSoft] symbol is one only where a mention needs it:
+     * right before an at sign ("你好!@name"), or with no character of a local part after it ("你好!"); between two characters of
+     * a local part it is part of it ("邮箱：anna!work@site.com", "你好!anna@site.com" is hidden whole).
+     */
+    private fun isBreakAt(text: CharSequence, j: Int, end: Int, cp: Int): Boolean {
+        if (!isSoft(cp)) return isBreak(cp)
+        val k = j + Character.charCount(cp)
+        if (k >= end) return true
+        val next = Character.codePointAt(text, k)
+        return next < Character.MIN_SUPPLEMENTARY_CODE_POINT && isAt(next.toChar()) || !isLocalNext(next)
+    }
+
+    /** Where the first break ([isBreakAt]) from [from] on in [text] is; [end] for none. */
+    private fun breakFrom(text: CharSequence, from: Int, end: Int): Int {
+        var j = from
+        while (j < end) {
+            val cp = Character.codePointAt(text, j)
+            if (isBreakAt(text, j, end, cp)) return j
+            j += Character.charCount(cp)
+        }
+        return end
+    }
+
+    /**
+     * Where the first straight quote ([isStraightQuote]) no backslash escapes with an at sign right after it is, looked for from
+     * [from] on in [text]: a quoted local part closes there ("a@b"@); [end] for none.
+     */
+    private fun quoteAtFrom(text: CharSequence, from: Int, end: Int): Int {
+        var j = from
+        var escaped = false
+        while (j < end) {
+            val cp = Character.codePointAt(text, j)
+            val k = j + Character.charCount(cp)
+            if (isStraightQuote(cp) && !escaped && k < end && isAt(text[k])) return j
+            escaped = !escaped && cp == '\\'.code
+            j += Character.charCount(cp)
+        }
+        return end
+    }
+
+    /**
+     * Punctuation no unquoted local part is made of: `,` `:` `;` `<` `>` `(` `)` `[` `]` `"` `\`, and the punctuation of other
+     * scripts ("：", "，", "（", "「"). Not a dot, an at sign, a star or another symbol of a local part; `!`, `?` and `'` only
+     * where [isBreakAt] says so.
      */
     private fun isBreak(cp: Int): Boolean {
         if (cp == '<'.code || cp == '>'.code) return true
@@ -178,49 +234,71 @@ object AddressToken {
      * The whole token when it has no letter of a script written without spaces ([isSpaceless]). With one, the log hides more
      * rather than less, as an address may be in such letters too ("张三123@例子.中国"):
      * - the left side reaches to the start of the token, or of the address before it ("邮箱anna@site.com"), unless a break
-     *   ([isBreak]) stands before the `@`: then from the last such break on ("邮箱：anna@site.com", "你好(@name)", a mention). Quotes
-     *   and brackets are followed apart from the punctuation in them: one closed right before the `@` holds the local part
-     *   ("联系"张三"@site.com", "联系「张三」@site.com", "联系"a,b"@site.com", an escaped quote in it too), and so does one still open
-     *   at the `@` ("联系"a,b@site.com"): from its opening mark on. A closing mark right before the `@` whose opening is not in the
-     *   token (a space in the quotes) hides the token's text before it when a domain follows ("张 三"@site.com"); "你好"@name""
-     *   stays a mention. An apostrophe or a middle dot between two letters is no break ("o'neil", "安娜·李", [isJoiner]);
+     *   ([isBreakAt]) stands before the `@`: then from the last such break on ("邮箱：anna@site.com", "你好(@name)", a mention).
+     *   A break is only what no unquoted local part is made of: `!`, `?`, `'`, the dot and the other symbols of a local part are
+     *   part of it between its characters ("邮箱：anna!work@site.com"; "你好!anna@site.com" is hidden whole). Right before the
+     *   `@` such a symbol ("你好!@name") leaves a mention readable, unless letters of a script with spaces stand before it
+     *   ("邮箱：anna!@name") or a domain follows ("你好!@site.com"): then the address starts at the break before it. Dots or such
+     *   symbols alone after a break ("：.@site.com") are a local part when a domain follows. Quotes and brackets are followed
+     *   apart from the punctuation in them: one closed right before the `@` holds the local part ("联系"张三"@site.com",
+     *   "联系「张三」@site.com", "联系"a,b"@site.com", an escaped quote in it too), and so does one still open at the `@`
+     *   ("联系"a,b@site.com"); an `@` in quotes that close later is part of the local part ("联系"a@b"@site.com"). A quoted local
+     *   part starts at its quote, one in brackets after the bracket. A closing mark right before the `@` whose opening is not in
+     *   the token (a space in the quotes) hides the token's text before it when a domain follows ("张 三"@site.com"); "你好"@name""
+     *   stays a mention. A middle dot between two letters is no break ("安娜·李", [isJoiner]);
      * - the right side reaches to the end of the token when such a letter stands right after the `@` or after a `.` or `．`
      *   ("anna@例子.中国", "info@mail.张三.中国", "anna@site．中国", a label of the domain), or when a run of them is followed by a
      *   dot and a letter ("anna@shop商店.site.com"); else up to the first such letter ("anna@site.com请联系我", "anna@site.com。谢谢"),
-     *   or to a break before it.
+     *   or to a break before it. A domain literal in brackets is hidden to its closing bracket at least ("anna@[192.168.0.1]请").
      *
      * One sweep over the token: what each side needs is kept as the sweep goes, or looked up ahead once and kept while it holds
      * (#742: a token of many at signs costs no more than its length).
      */
     private inline fun spans(text: CharSequence, start: Int, end: Int, found: (Int, Int) -> Boolean) {
         var from = start
-        // What a local part is made of, seen since [from], and since the last break.
+        // What a local part is made of, seen since [from], and since the last break; dots and [isSoft] symbols since the last break.
         var fromLocal = false
         var fromLetters = false
         var cutLocal = false
         var cutLetters = false
+        var cutSoft = false
         // Right after the last break since [from], and where the last letter of a script without spaces since then starts; -1 for none.
         var cut = -1
         var spaceless = -1
         // The break [cut] is after.
         var mark = -1
-        // The quote or bracket open now, apart from the punctuation inside it ("a,b"): how deep, its opening mark, where the text in
-        // it starts, whether a letter of a local part is in it. And the one that closed last: where it closed, where its text
-        // started, whether that held such a letter (a quoted local part, "张三"@, "a,b"@).
+        // The break before it, and whether a letter of a local part stands between the two: for a [isSoft] symbol right before
+        // the at sign ("邮箱：anna!@site.com").
+        var prevCut = -1
+        var prevCutLetters = false
+        // The last letter, digit or symbol of a local part is of a script without spaces ("你好!@name").
+        var lastSpaceless = false
+        // The quote or bracket open now, apart from the punctuation inside it ("a,b"): how deep, its opening mark, where the
+        // local part in it starts (at a quote, after a bracket), whether a letter of a local part is in it. And the one that
+        // closed last: where it closed, where its local part started, whether that held such a letter ("张三"@, "a,b"@).
         var depth = 0
         var opening = -1
-        var quoteStart = -1
+        var quoteFrom = -1
         var quoteLetters = false
         var closedAt = -1
-        var closedStart = -1
+        var closedFrom = -1
         var closedLetters = false
-        // The code point before: a backslash escapes a quote ("a\"b"@).
-        var before = -1
+        // The code point before is a backslash that no backslash escapes: it escapes a quote ("a\"b"@, not "a\\"@).
+        var escaped = false
         // The code point before is a letter, digit or mark of a local part: a joiner after it may join a name ([isJoiner]).
         var afterLocalChar = false
         var afterSpaceless = false
-        // Looked up ahead: the first dot of a domain after an at sign ([isDomainDot]).
+        // The straight quotes no backslash escapes since [from]: the first, the last and the one before it; whether an at sign
+        // was taken for a character of a quoted local part that closes later.
+        var firstQuote = -1
+        var lastQuote = -1
+        var prevQuote = -1
+        var skipped = false
+        // Looked up ahead: the first dot of a domain after an at sign ([isDomainDot]), the first quote right before an at sign
+        // ([quoteAtFrom]), the bracket that closes a domain literal.
         var nextDomainDot = -1
+        var nextQuoteAt = -1
+        var nextLiteralEnd = -1
         // Where the run of letters of a script without spaces at [runFor] ends, looked up once for it.
         var runFor = -1
         var runEnd = -1
@@ -239,23 +317,46 @@ object AddressToken {
             if (cp < Character.MIN_SUPPLEMENTARY_CODE_POINT && isAt(cp.toChar())) {
                 // No address is made of a break: with a letter of a script without spaces before the `@`, it starts after the last one.
                 val afterCut = spaceless >= 0 && cut >= 0
-                // A quoted local part ("张三"@, 「张三」@, "a,b"@): the quote closed right before the at sign holds it, whatever
-                // punctuation is in it.
-                val closedHere = afterCut && cut == i && closedAt == i && closedLetters
+                // A quoted local part closed right before the at sign ("a,b"@, ""a"@): it opened at the quote before, which may
+                // stand anywhere after the first one since [from] (a quote of the text around it, "邮箱"\"a\"@"): from that one on.
+                val quotedHere = cut == i && isStraightQuote(mark) && lastQuote == i - Character.charCount(mark) && prevQuote >= 0
+                if (!quotedHere && firstQuote >= 0) {
+                    // A quote before and a quoted local part closing later ("a@b"@site.com): a character of the local part, as
+                    // the grammar has it.
+                    if (nextQuoteAt <= i) nextQuoteAt = quoteAtFrom(text, i + n, end)
+                    if (nextQuoteAt < end) {
+                        skipped = true
+                        quoteLetters = true
+                        afterLocalChar = false
+                        afterSpaceless = false
+                        escaped = false
+                        i += n
+                        continue
+                    }
+                }
+                // A local part in brackets (「张三」@): the bracket closed right before the at sign holds it, whatever punctuation
+                // is in it.
+                val closedHere = afterCut && !quotedHere && cut == i && closedAt == i && closedLetters
                 // An at sign in a quote or bracket still open ("a,b@", 「anna@): the local part may begin anywhere in it.
-                val inQuote = afterCut && !closedHere && depth > 0 && quoteLetters
+                val inQuote = afterCut && !quotedHere && !closedHere && depth > 0 && quoteLetters
+                val plain = afterCut && !quotedHere && !closedHere && !inQuote
+                // A symbol of a local part right before the at sign that also ends a sentence ("你好!@name", "anna!@site.com").
+                val softHere = plain && cut == i && isSoft(mark)
                 // A closing mark right before the at sign whose opening is not in the run (a space in the quotes, "张 三"@site.com),
                 // letters before it: hidden when what follows looks like a domain. "你好"@bob"谢谢" is a mention.
-                val unmatched = afterCut && !closedHere && !inQuote && cut == i && !cutLocal && fromLetters &&
+                val unmatched = plain && !softHere && cut == i && !cutLocal && fromLetters &&
                     (isClosing(mark) || isStraightQuote(mark))
-                val quoted = closedHere || inQuote || unmatched
-                val local = quoted || if (afterCut) cutLocal else fromLocal
+                // Dots or such symbols alone since the break (".@site.com"): a local part when a domain follows.
+                val symbols = plain && !softHere && !unmatched && !cutLocal && cutSoft
+                // Hidden only when a domain follows, or what is before the at sign makes it a local part.
+                val special = quotedHere || softHere || unmatched || symbols
+                val local = closedHere || inQuote || special || if (afterCut) cutLocal else fromLocal
                 if (local) {
                     if (nextSpaceless <= i) nextSpaceless = nextWhere(text, i + 1, end, ::isSpaceless)
-                    val b = if (nextSpaceless == i + 1 || nextSpaceless >= end) {
+                    var b = if (nextSpaceless == i + 1 || nextSpaceless >= end) {
                         end
                     } else {
-                        if (nextBreak <= i) nextBreak = nextWhere(text, i + 1, end, ::isBreak)
+                        if (nextBreak <= i) nextBreak = breakFrom(text, i + 1, end)
                         if (runFor != nextSpaceless) {
                             runFor = nextSpaceless
                             runEnd = nextWhere(text, nextSpaceless, end) { !isSpaceless(it) }
@@ -269,10 +370,17 @@ object AddressToken {
                             else -> nextSpaceless
                         }
                     }
-                    var address = closedHere || inQuote || if (afterCut) cutLetters else fromLetters
-                    if (unmatched) {
+                    // A domain literal ("anna@[192.168.0.1]"): to its closing bracket at least.
+                    val literal = i + 1 < end && text[i + 1] == '['
+                    if (literal) {
+                        if (nextLiteralEnd <= i) nextLiteralEnd = nextWhere(text, i + 1, end) { it == ']'.code }
+                        b = maxOf(b, if (nextLiteralEnd < end) nextLiteralEnd + 1 else end)
+                    }
+                    var address = closedHere || inQuote || !special && if (afterCut) cutLetters else fromLetters
+                    if (special) {
                         if (nextDomainDot <= i) nextDomainDot = nextDomainDot(text, i + 1, end)
-                        address = nextDomainDot < b
+                        address = literal || nextDomainDot < b || softHere && prevCutLetters && !lastSpaceless ||
+                            quotedHere && (skipped || lastQuote - prevQuote > 1)
                     } else if (!address) {
                         if (trimmedFor != b) {
                             trimmedFor = b
@@ -283,9 +391,11 @@ object AddressToken {
                     }
                     if (address) {
                         val a = when {
-                            closedHere -> closedStart
-                            inQuote -> quoteStart
+                            quotedHere -> if (afterCut) firstQuote else from
+                            closedHere -> closedFrom
+                            inQuote -> quoteFrom
                             unmatched -> from
+                            softHere -> if (prevCut >= 0) prevCut else from
                             afterCut -> cut
                             else -> from
                         }
@@ -295,17 +405,25 @@ object AddressToken {
                         fromLetters = false
                         cutLocal = false
                         cutLetters = false
+                        cutSoft = false
                         cut = -1
                         spaceless = -1
                         mark = -1
+                        prevCut = -1
+                        prevCutLetters = false
+                        lastSpaceless = false
+                        firstQuote = -1
+                        lastQuote = -1
+                        prevQuote = -1
+                        skipped = false
                         depth = 0
                         opening = -1
-                        quoteStart = -1
+                        quoteFrom = -1
                         quoteLetters = false
                         closedAt = -1
-                        closedStart = -1
+                        closedFrom = -1
                         closedLetters = false
-                        before = -1
+                        escaped = false
                         afterLocalChar = false
                         afterSpaceless = false
                         i = b
@@ -315,24 +433,27 @@ object AddressToken {
                 afterLocalChar = false
                 afterSpaceless = false
             } else {
-                // An apostrophe or a middle dot between two letters joins a name ("o'neil", "安娜·李"): no break.
-                // An apostrophe next to Chinese or Thai text quotes it ("他说'anna@site.com'").
+                // A middle dot between two letters joins a name ("安娜·李"), and so does an apostrophe between letters of scripts
+                // with spaces ("o’neil"). One next to Chinese or Thai text quotes it ("他说’anna@site.com’").
                 val joins = afterLocalChar && isJoiner(cp) && i + n < end && Character.codePointAt(text, i + n).let { next ->
                     isLocalPartChar(next) && (isMiddleDot(cp) || !afterSpaceless && !isSpaceless(next))
                 }
-                if (!joins && isBreak(cp)) {
+                if (!joins && isBreakAt(text, i, end, cp)) {
+                    prevCut = cut
+                    prevCutLetters = cutLetters
                     cut = i + n
                     mark = cp
                     cutLocal = false
                     cutLetters = false
+                    cutSoft = false
                     // The quote or bracket around: only its own closing mark ends it, not the punctuation in it ("a,b").
-                    val closes = depth > 0 && if (isStraightQuote(opening)) cp == opening && before != '\\'.code else isClosing(cp)
+                    val closes = depth > 0 && if (isStraightQuote(opening)) cp == opening && !escaped else isClosing(cp)
                     when {
                         closes -> {
                             depth = if (isStraightQuote(opening)) 0 else depth - 1
                             if (depth == 0) {
                                 closedAt = i + n
-                                closedStart = quoteStart
+                                closedFrom = quoteFrom
                                 closedLetters = quoteLetters
                                 opening = -1
                             }
@@ -340,7 +461,8 @@ object AddressToken {
                         depth == 0 && (isOpening(cp) || isStraightQuote(cp)) -> {
                             depth = 1
                             opening = cp
-                            quoteStart = i + n
+                            // A quote is part of the local part it holds; a bracket is not.
+                            quoteFrom = if (isStraightQuote(cp)) i else i + n
                             quoteLetters = false
                         }
                         depth > 0 && isOpening(cp) && !isStraightQuote(opening) -> depth++
@@ -353,13 +475,23 @@ object AddressToken {
                     fromLetters = true
                     cutLocal = true
                     cutLetters = true
+                    lastSpaceless = isSpaceless(cp)
                     if (depth > 0) quoteLetters = true
+                } else if (isSoft(cp) || cp == '.'.code) {
+                    cutSoft = true
                 }
+                if (isStraightQuote(cp) && !escaped) {
+                    if (firstQuote < 0) firstQuote = i
+                    prevQuote = lastQuote
+                    lastQuote = i
+                }
+                // In quotes every character is part of the local part ("!"@site.com), as the grammar has it.
+                if (depth > 0 && isStraightQuote(opening) && quoteFrom < i) quoteLetters = true
                 afterSpaceless = isSpaceless(cp)
                 if (afterSpaceless) spaceless = i
                 afterLocalChar = isLocalPartChar(cp)
             }
-            before = cp
+            escaped = !escaped && cp == '\\'.code
             i += n
         }
     }
