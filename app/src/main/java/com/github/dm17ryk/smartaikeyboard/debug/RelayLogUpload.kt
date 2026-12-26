@@ -302,6 +302,25 @@ object LogChoice {
     fun fullConsented(accepted: Int): Boolean = accepted >= FULL_CONSENT_VERSION
 
     /**
+     * The version of "Anonymous typing stats"' consent (#890). Version 1 names every kind of data the
+     * statistics level sends (DumpScrubber.FIELDS); an install that turned the switch on before it (0:
+     * no version stored) or under an older one is asked again ([statsConsentPending]). A new consent
+     * text that changes what is sent raises it.
+     */
+    const val STATS_CONSENT_VERSION = 1
+
+    /** Whether the stats consent version [accepted] (0: none) covers sending the statistics. */
+    fun statsConsented(accepted: Int): Boolean = accepted >= STATS_CONSENT_VERSION
+
+    /**
+     * Whether "Anonymous typing stats" is on (in a build with a relay) but its consent of this version
+     * was never accepted. Its page asks once; until the user agrees, neither the stats' logs nor the
+     * corrected words' are sent: they wait on the phone.
+     */
+    fun statsConsentPending(stats: Boolean, relay: Boolean, statsConsent: Int): Boolean =
+        relay && stats && !statsConsented(statsConsent)
+
+    /**
      * The version of "Also send corrected words"' consent (#437). Version 1 names every case words are
      * sent in; an install that turned the switch on before it (0: no version stored) or under an older
      * one is asked again ([wordsConsentPending]). A new consent text that changes what is sent raises it.
@@ -328,20 +347,24 @@ object LogChoice {
 
     /**
      * The levels whose waiting files may be sent now: those [kept], but Debug mode's full log only
-     * once [fullConsent], the relay consent accepted, is of this version ([fullConsented]), and the
-     * corrected words only once [wordsConsent] is ([wordsConsented]). Until then their files stay on
-     * the phone: the words' go once the user agrees again, or are deleted when the switch turns off.
+     * once [fullConsent], the relay consent accepted, is of this version ([fullConsented]), the stats
+     * and the corrected words only once [statsConsent] is ([statsConsented]), and the corrected words
+     * only once [wordsConsent] is too ([wordsConsented]). Until then their files stay on the phone:
+     * they go once the user agrees again, or are deleted when the switch turns off.
      */
-    fun sent(debugMode: Boolean, stats: Boolean, words: Boolean, relay: Boolean, fullConsent: Int, wordsConsent: Int): Set<LogLevel> =
+    fun sent(debugMode: Boolean, stats: Boolean, words: Boolean, relay: Boolean, fullConsent: Int, wordsConsent: Int, statsConsent: Int): Set<LogLevel> =
         kept(debugMode, stats, words, relay)
             .let { if (fullConsented(fullConsent)) it else it - LogLevel.FULL }
             .let { if (wordsConsented(wordsConsent)) it else it - LogLevel.WORDS }
+            .let { if (statsConsented(statsConsent)) it else it - LogLevel.ANON - LogLevel.WORDS }
 }
 
 /** Where "Anonymous typing stats" keeps its choices and its next upload time. */
 interface LogUploadStore {
     /** "Anonymous typing stats". */
     var autoSend: Boolean
+    /** The version of the stats' consent accepted ([LogChoice.STATS_CONSENT_VERSION]); 0 when none. */
+    var statsConsent: Int
     /** "Also send corrected words", on top of [autoSend]. */
     var words: Boolean
     /** The version of the words' consent accepted ([LogChoice.WORDS_CONSENT_VERSION]); 0 when none. */
@@ -358,16 +381,21 @@ interface LogUploadStore {
  */
 class RelayLogSwitch(private val store: LogUploadStore, private val installId: InstallId, private val refresh: () -> Unit) {
 
-    /** Turns it on at [now]; returns the install id the logs go under. */
+    /**
+     * Turns it on at [now], once its consent was agreed to (the first time, or asked again, #890),
+     * storing that consent's version; returns the install id the logs go under.
+     */
     fun turnOn(now: Long): String {
         val id = installId.getOrCreate()
         store.nextUploadAt = now + LogSchedule.DAY_MS
+        store.statsConsent = LogChoice.STATS_CONSENT_VERSION
         store.autoSend = true
         return id
     }
 
     fun turnOff() {
         store.autoSend = false
+        store.statsConsent = 0
         turnWordsOff()
     }
 

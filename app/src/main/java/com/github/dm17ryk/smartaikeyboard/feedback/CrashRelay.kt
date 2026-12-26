@@ -49,6 +49,15 @@ class RelayPrefs(context: Context) {
         set(v) = prefs.edit().putInt(KEY_LOGS_FULL_CONSENT, v).apply()
 
     /**
+     * The version of "Anonymous typing stats"' consent the user accepted (#890,
+     * LogChoice.STATS_CONSENT_VERSION); 0 when none: an install that turned the switch on before it
+     * starts so, sends nothing of the stats and is asked again.
+     */
+    var logsStatsConsent: Int
+        get() = prefs.getInt(KEY_LOGS_STATS_CONSENT, 0)
+        set(v) = prefs.edit().putInt(KEY_LOGS_STATS_CONSENT, v).apply()
+
+    /**
      * The version of "Also send corrected words"' consent the user accepted (#437,
      * LogChoice.WORDS_CONSENT_VERSION); 0 when none: an install that turned the switch on before it
      * starts so, records no words and is asked again.
@@ -87,6 +96,7 @@ class RelayPrefs(context: Context) {
         const val KEY_LOGS_WORDS = "logs_words"
         const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
         const val KEY_LOGS_WORDS_CONSENT = "logs_words_consent"
+        const val KEY_LOGS_STATS_CONSENT = "logs_stats_consent"
         const val KEY_AGE_ANSWER = "age_answer"
         const val KEY_AGE_ASKED = "age_asked"
         const val AGE_OLD_ENOUGH = "old_enough"
