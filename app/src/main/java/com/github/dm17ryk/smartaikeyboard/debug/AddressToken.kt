@@ -120,14 +120,24 @@ object AddressToken {
     /** The middle dots between the parts of a name in Chinese and Japanese. */
     private fun isMiddleDot(cp: Int): Boolean = cp == '·'.code || cp == '・'.code || cp == '‧'.code
 
-    /**
-     * Whether the break [mark] right before an at sign closes the quote or bracket [opening] began (#742): a local part in quotes
-     * ("张三"@, 「张三」@, a quoted local part is legal). Not an opening one: "(@name" is a mention.
-     */
-    private fun closes(mark: Int, opening: Int): Boolean = when (Character.getType(mark)) {
-        Character.END_PUNCTUATION.toInt(), Character.FINAL_QUOTE_PUNCTUATION.toInt() -> true
-        else -> (mark == '"'.code || mark == '\''.code || mark == '＂'.code || mark == '＇'.code) && opening == mark
+    /** A quote that opens and closes with the same mark: `"`, `'` and their fullwidth forms. */
+    private fun isStraightQuote(cp: Int): Boolean = cp == '"'.code || cp == '\''.code || cp == '＂'.code || cp == '＇'.code
+
+    /** A bracket or quote that opens: "(", "[", "「", "“", "«" and the like. */
+    private fun isOpening(cp: Int): Boolean = when (Character.getType(cp)) {
+        Character.START_PUNCTUATION.toInt(), Character.INITIAL_QUOTE_PUNCTUATION.toInt() -> true
+        else -> false
     }
+
+    /** A bracket or quote that closes: ")", "]", "」", "”", "»" and the like. */
+    private fun isClosing(cp: Int): Boolean = when (Character.getType(cp)) {
+        Character.END_PUNCTUATION.toInt(), Character.FINAL_QUOTE_PUNCTUATION.toInt() -> true
+        else -> false
+    }
+
+    /** A dot between labels with a letter or digit after it, at [j] of [text] before [end]: the right side looks like a domain. */
+    private fun isDomainDot(text: CharSequence, j: Int, end: Int): Boolean =
+        isLabelDot(text[j]) && j + 1 < end && isLocalPartChar(Character.codePointAt(text, j + 1))
 
     /**
      * Punctuation no address is made of, where text without spaces may end and an address begin (#742): a comma, a colon, a
@@ -143,6 +153,13 @@ object AddressToken {
             Character.FINAL_QUOTE_PUNCTUATION.toInt(), Character.OTHER_PUNCTUATION.toInt() -> true
             else -> false
         }
+    }
+
+    /** Where the first dot of a domain ([isDomainDot]) from [from] on in [text] is; [end] for none. */
+    private fun nextDomainDot(text: CharSequence, from: Int, end: Int): Int {
+        var j = from
+        while (j < end && !isDomainDot(text, j, end)) j++
+        return j
     }
 
     /** Where the first code point from [from] on in [text] that [test] holds for starts; [end] for none. */
@@ -161,9 +178,12 @@ object AddressToken {
      * The whole token when it has no letter of a script written without spaces ([isSpaceless]). With one, the log hides more
      * rather than less, as an address may be in such letters too ("张三123@例子.中国"):
      * - the left side reaches to the start of the token, or of the address before it ("邮箱anna@site.com"), unless a break
-     *   ([isBreak]) stands before the `@`: then from the last such break on ("邮箱：anna@site.com", "你好(@name)", a mention). A quote
-     *   or bracket closed right before the `@` holds the local part ("联系"张三"@site.com", "联系「张三」@site.com"): from the break
-     *   before it on. An apostrophe or a middle dot between two letters is no break ("o'neil", "安娜·李", [isJoiner]);
+     *   ([isBreak]) stands before the `@`: then from the last such break on ("邮箱：anna@site.com", "你好(@name)", a mention). Quotes
+     *   and brackets are followed apart from the punctuation in them: one closed right before the `@` holds the local part
+     *   ("联系"张三"@site.com", "联系「张三」@site.com", "联系"a,b"@site.com", an escaped quote in it too), and so does one still open
+     *   at the `@` ("联系"a,b@site.com"): from its opening mark on. A closing mark right before the `@` whose opening is not in the
+     *   token (a space in the quotes) hides the token's text before it when a domain follows ("张 三"@site.com"); "你好"@name""
+     *   stays a mention. An apostrophe or a middle dot between two letters is no break ("o'neil", "安娜·李", [isJoiner]);
      * - the right side reaches to the end of the token when such a letter stands right after the `@` or after a `.` or `．`
      *   ("anna@例子.中国", "info@mail.张三.中国", "anna@site．中国", a label of the domain), or when a run of them is followed by a
      *   dot and a letter ("anna@shop商店.site.com"); else up to the first such letter ("anna@site.com请联系我", "anna@site.com。谢谢"),
@@ -182,15 +202,25 @@ object AddressToken {
         // Right after the last break since [from], and where the last letter of a script without spaces since then starts; -1 for none.
         var cut = -1
         var spaceless = -1
-        // The break [cut] is after ([mark]), and the one before it: where the text after it starts, the break, whether a local part's
-        // letter came between the two (a quoted local part, "张三"@).
+        // The break [cut] is after.
         var mark = -1
-        var prevCut = -1
-        var prevMark = -1
-        var prevCutLetters = false
+        // The quote or bracket open now, apart from the punctuation inside it ("a,b"): how deep, its opening mark, where the text in
+        // it starts, whether a letter of a local part is in it. And the one that closed last: where it closed, where its text
+        // started, whether that held such a letter (a quoted local part, "张三"@, "a,b"@).
+        var depth = 0
+        var opening = -1
+        var quoteStart = -1
+        var quoteLetters = false
+        var closedAt = -1
+        var closedStart = -1
+        var closedLetters = false
+        // The code point before: a backslash escapes a quote ("a\"b"@).
+        var before = -1
         // The code point before is a letter, digit or mark of a local part: a joiner after it may join a name ([isJoiner]).
         var afterLocalChar = false
         var afterSpaceless = false
+        // Looked up ahead: the first dot of a domain after an at sign ([isDomainDot]).
+        var nextDomainDot = -1
         // Where the run of letters of a script without spaces at [runFor] ends, looked up once for it.
         var runFor = -1
         var runEnd = -1
@@ -209,8 +239,16 @@ object AddressToken {
             if (cp < Character.MIN_SUPPLEMENTARY_CODE_POINT && isAt(cp.toChar())) {
                 // No address is made of a break: with a letter of a script without spaces before the `@`, it starts after the last one.
                 val afterCut = spaceless >= 0 && cut >= 0
-                // A quoted local part ("张三"@, 「张三」@): the break right before the at sign closes the quote, the local part is in it.
-                val quoted = afterCut && !cutLocal && cut == i && prevCut >= 0 && prevCutLetters && closes(mark, prevMark)
+                // A quoted local part ("张三"@, 「张三」@, "a,b"@): the quote closed right before the at sign holds it, whatever
+                // punctuation is in it.
+                val closedHere = afterCut && cut == i && closedAt == i && closedLetters
+                // An at sign in a quote or bracket still open ("a,b@", 「anna@): the local part may begin anywhere in it.
+                val inQuote = afterCut && !closedHere && depth > 0 && quoteLetters
+                // A closing mark right before the at sign whose opening is not in the run (a space in the quotes, "张 三"@site.com),
+                // letters before it: hidden when what follows looks like a domain. "你好"@bob"谢谢" is a mention.
+                val unmatched = afterCut && !closedHere && !inQuote && cut == i && !cutLocal && fromLetters &&
+                    (isClosing(mark) || isStraightQuote(mark))
+                val quoted = closedHere || inQuote || unmatched
                 val local = quoted || if (afterCut) cutLocal else fromLocal
                 if (local) {
                     if (nextSpaceless <= i) nextSpaceless = nextWhere(text, i + 1, end, ::isSpaceless)
@@ -231,8 +269,11 @@ object AddressToken {
                             else -> nextSpaceless
                         }
                     }
-                    var address = quoted || if (afterCut) cutLetters else fromLetters
-                    if (!address) {
+                    var address = closedHere || inQuote || if (afterCut) cutLetters else fromLetters
+                    if (unmatched) {
+                        if (nextDomainDot <= i) nextDomainDot = nextDomainDot(text, i + 1, end)
+                        address = nextDomainDot < b
+                    } else if (!address) {
                         if (trimmedFor != b) {
                             trimmedFor = b
                             trimmed = trimWrappers(text, from, b)
@@ -241,7 +282,14 @@ object AddressToken {
                         address = !isEmphasis(i, b, trimmed, nextBad)
                     }
                     if (address) {
-                        if (!found(if (quoted) prevCut else if (afterCut) cut else from, b)) return
+                        val a = when {
+                            closedHere -> closedStart
+                            inQuote -> quoteStart
+                            unmatched -> from
+                            afterCut -> cut
+                            else -> from
+                        }
+                        if (!found(a, b)) return
                         from = b
                         fromLocal = false
                         fromLetters = false
@@ -250,9 +298,14 @@ object AddressToken {
                         cut = -1
                         spaceless = -1
                         mark = -1
-                        prevCut = -1
-                        prevMark = -1
-                        prevCutLetters = false
+                        depth = 0
+                        opening = -1
+                        quoteStart = -1
+                        quoteLetters = false
+                        closedAt = -1
+                        closedStart = -1
+                        closedLetters = false
+                        before = -1
                         afterLocalChar = false
                         afterSpaceless = false
                         i = b
@@ -268,13 +321,30 @@ object AddressToken {
                     isLocalPartChar(next) && (isMiddleDot(cp) || !afterSpaceless && !isSpaceless(next))
                 }
                 if (!joins && isBreak(cp)) {
-                    prevCut = cut
-                    prevMark = mark
-                    prevCutLetters = cutLetters
                     cut = i + n
                     mark = cp
                     cutLocal = false
                     cutLetters = false
+                    // The quote or bracket around: only its own closing mark ends it, not the punctuation in it ("a,b").
+                    val closes = depth > 0 && if (isStraightQuote(opening)) cp == opening && before != '\\'.code else isClosing(cp)
+                    when {
+                        closes -> {
+                            depth = if (isStraightQuote(opening)) 0 else depth - 1
+                            if (depth == 0) {
+                                closedAt = i + n
+                                closedStart = quoteStart
+                                closedLetters = quoteLetters
+                                opening = -1
+                            }
+                        }
+                        depth == 0 && (isOpening(cp) || isStraightQuote(cp)) -> {
+                            depth = 1
+                            opening = cp
+                            quoteStart = i + n
+                            quoteLetters = false
+                        }
+                        depth > 0 && isOpening(cp) && !isStraightQuote(opening) -> depth++
+                    }
                 } else if (cp < ASCII && isWrapper(cp.toChar())) {
                     fromLocal = true
                     cutLocal = true
@@ -283,11 +353,13 @@ object AddressToken {
                     fromLetters = true
                     cutLocal = true
                     cutLetters = true
+                    if (depth > 0) quoteLetters = true
                 }
                 afterSpaceless = isSpaceless(cp)
                 if (afterSpaceless) spaceless = i
                 afterLocalChar = isLocalPartChar(cp)
             }
+            before = cp
             i += n
         }
     }

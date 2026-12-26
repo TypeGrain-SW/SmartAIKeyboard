@@ -116,6 +116,42 @@ class AddressTokenTest {
     }
 
     @Test
+    fun `punctuation in a quoted local part keeps the whole address hidden after Chinese, Cyrillic or Hebrew text (#742)`() {
+        // A comma in the quotes once took the place of the opening quote: "联系"a,b"@example.com" was readable whole.
+        val wrong = ArrayList<String>()
+        val insides = listOf("a,b", "a;b", "a:b", "a.b", "a\\\"b", "a@b", "张,三", "a，b", "a(b)c")
+        for (lead in listOf("联系", "связь", "קשר", "")) for (inside in insides) for (quotes in listOf("\"\"", "「」", "“”", "()")) {
+            val text = "$lead${quotes[0]}$inside${quotes[1]}@example.com"
+            val hidden = "$inside${quotes[1]}@example.com"
+            val found = addresses(text)
+            if (found.none { hidden in it }) wrong += "$text: $found"
+            if (!AddressToken.hasAddress(text)) wrong += "$text: hasAddress false"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `a quote left open, a space in the quotes and two quoted addresses in one run are hidden (#742)`() {
+        assertEquals(listOf("a,b@example.com"), addresses("联系\"a,b@example.com"))
+        assertEquals(listOf("张三@example.com"), addresses("联系「张三@example.com"))
+        // The space makes two tokens: the part after it, its opening quote not in it, is hidden whole.
+        assertEquals(listOf("三\"@example.com"), addresses("联系\"张 三\"@example.com"))
+        assertEquals(listOf("b\"@example.com"), addresses("联系\"a b\"@example.com"))
+        assertEquals(listOf("b\"@example.com"), addresses("связь\"a b\"@example.com"))
+        assertTrue(AddressToken.hasAddress("联系\"张 三\"@example.com"))
+        assertEquals(
+            listOf("a,b\"@example.com", "c;d\"@test.org"),
+            addresses("联系\"a,b\"@example.com和\"c;d\"@test.org"),
+        )
+        assertTrue(AddressToken.hasAddress("联系\"a,b\"@example.com和\"c;d\"@test.org"))
+        // Mentions stay readable, also with punctuation around them.
+        for (mention in listOf("你好\"@bob\"谢谢", "你好「@bob」谢谢", "你好(@bob)谢谢", "你好,\"@bob\"谢谢")) {
+            assertEquals(mention, emptyList<String>(), addresses(mention))
+            assertFalse(mention, AddressToken.hasAddress(mention))
+        }
+    }
+
+    @Test
     fun `a name joined by an apostrophe or a middle dot, and a domain glued to such letters, are hidden whole (#742)`() {
         assertEquals(listOf("联系o'neil@example.com"), addresses("联系o'neil@example.com"))
         assertEquals(listOf("安娜·李@例子.中国"), addresses("安娜·李@例子.中国"))
