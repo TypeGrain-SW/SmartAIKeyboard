@@ -838,6 +838,46 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `Shift + Delete with text selected, its report late, deletes the selection only`() {
+        // The editor's read of the text after the cursor, which the key makes anyway, shows the selection (#838).
+        val wrong = ArrayList<String>()
+        for ((special, cases) in mapOf(
+            SpecialKey.DELETE_FORWARD to mapOf("one t[wo] three four" to "one t three four", "one[ two] three four" to "one three four"),
+            SpecialKey.DELETE_WORD_FORWARD to mapOf("one t[wo] three four" to "one t three four", "o[ne] two three four" to "o two three four"),
+            SpecialKey.DELETE_SENTENCE_FORWARD to mapOf("one t[wo] three four" to "one t three four"),
+        )) for ((marked, expected) in cases) {
+            val got = deleteMarked(marked, late = true, keys = listOf(DynamicKeyboardView.KeyEvent(special = special)))
+            println("$special $marked, late: \"$got\"")
+            if (got != expected) wrong += "$special $marked: \"$got\", expected \"$expected\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `Shift + Delete reads the field no more often than before`() {
+        // At the cursor, every report in: the read of the text after the cursor shows the selection too (#838).
+        val wrong = ArrayList<String>()
+        for ((special, most) in mapOf(
+            SpecialKey.DELETE_FORWARD to FORWARD_READS,
+            SpecialKey.DELETE_WORD_FORWARD to FORWARD_READS,
+            SpecialKey.DELETE_SENTENCE_FORWARD to FORWARD_READS,
+        )) {
+            fresh()
+            field.setText("one two three four")
+            Selection.setSelection(field.text, "one ".length)
+            note()
+            settle()
+            val asked = editor.reads
+            press(DynamicKeyboardView.KeyEvent(special = special))
+            val reads = editor.reads - asked
+            settle()
+            println("$special: $reads reads, \"${text()}\"")
+            if (reads > most) wrong += "$special: $reads reads, at most $most"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
     fun `Delete after Copy on the edit panel or in the Undo menu deletes the selection only`() {
         assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { call("editAction", EditAction.COPY) })
         assertEquals("one t three four", selectActThenDelete("one t[wo] three four") { undoMenuPick(R.string.undo_menu_copy) })
@@ -900,6 +940,53 @@ class LateReportServiceTest {
         assertEquals("no word open", "one two three four", undone())
         assertEquals("one t three four", selectThen(late = false, listOf(DELETE), "one t".length, "one two".length))
         assertEquals("a word open", "one two three four", undone())
+    }
+
+    @Test
+    fun `Undo after Delete took a selection whose report was late brings the selected text back`() {
+        // Each case with no word open and with the last word open (Delete then loses it, #821), its report in time and late.
+        val marks = listOf(
+            "one t[w]o three four", "one t[wo] three four", "one two three fo[ur]", "on[e t]wo three four",
+            "one [two] three four", "one[ two] three four", "[on]e two three four",
+        )
+        val wrong = ArrayList<String>()
+        for (late in listOf(false, true)) for (marked in marks) for (open in listOf(false, true)) {
+            val start = marked.indexOf('[')
+            val end = marked.indexOf(']') - 1
+            val text = marked.replace("[", "").replace("]", "")
+            val deleted = if (open) selectThen(late, listOf(DELETE), start, end, typed = text) else deleteMarked(marked, late)
+            val back = undone()
+            val name = "$marked ${if (open) "word open" else "no word"} ${if (late) "late" else "in time"}"
+            println("$name: Delete \"$deleted\", Undo \"$back\"")
+            if (back != text) wrong += "$name: Delete \"$deleted\", Undo \"$back\""
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `Delete right after a correction with text selected since deletes the selection, its report in time or late`() {
+        // The correction's undo is not taken for Delete when the text before the cursor read shows a selection (#838).
+        val wrong = ArrayList<String>()
+        for (late in listOf(false, true)) for ((range, expected) in mapOf(
+            ("a far ".length to "a far \nnext".length) to "a far  words",
+            ("a far ".length to "a far \nne".length) to "a far xt words",
+            ("a far ".length to "a far \nnext words".length) to "a far ",
+        )) {
+            fresh()
+            prefill("\nnext words")
+            typeLate("a fsr ", lag = 0)
+            reportAll()
+            assertEquals("a far \nnext words", text())
+            Selection.setSelection(field.text, range.first, range.second)
+            note()
+            if (!late) reportAll()
+            press(DELETE)
+            settle()
+            val name = "$range ${if (late) "late" else "in time"}"
+            println("$name: \"${text()}\"")
+            if (text() != expected) wrong += "$name: \"${text()}\", expected \"$expected\""
+        }
+        assertEquals(emptyList<String>(), wrong)
     }
 
     @Test
@@ -1031,18 +1118,19 @@ class LateReportServiceTest {
     }
 
     /**
-     * "one two three four" typed, its last word open, every report in; then [from] to [to] selected ("two"),
-     * its report held back ([late]) or handed over, and [keys]. The field once every report is in.
+     * [typed] typed, its last word open, every report in; then [from] to [to] selected ("two"), its report
+     * held back ([late]) or handed over, and [keys]. The field once every report is in.
      */
     private fun selectThen(
         late: Boolean,
         keys: List<DynamicKeyboardView.KeyEvent>,
         from: Int = "one ".length,
         to: Int = "one two".length,
+        typed: String = "one two three four",
     ): String {
         fresh()
-        typeLate("one two three four", lag = 0)
-        assertEquals("one two three four", text())
+        typeLate(typed, lag = 0)
+        assertEquals(typed, text())
         Selection.setSelection(field.text, from, to)
         note()
         if (!late) reportAll()
@@ -1305,5 +1393,7 @@ class LateReportServiceTest {
         /** The reads of [HELD_DELETES] with no word open before #837, their reports in time and late. */
         const val HELD_READS = 18
         const val HELD_READS_LATE = 12
+        /** The reads of a Shift + Delete at the cursor, every report in, before #838. */
+        const val FORWARD_READS = 2
     }
 }
