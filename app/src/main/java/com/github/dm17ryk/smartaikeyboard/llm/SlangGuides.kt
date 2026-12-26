@@ -135,16 +135,16 @@ object SlangGuides {
             "Answer: The mangarie here is cod, let's scarper."
 
     /**
-     * Russian of the early 19th century (#282): its words and turns, always as rhymed iambic tetrameter. The
+     * Pushkin's Russian (#282): the words and turns of his time, always as rhymed iambic tetrameter. The
      * example verses are our own.
      */
     const val PUSHKIN =
-        "How the Russian of the early 19th century sounds:\n" +
+        "How Pushkin's Russian sounds:\n" +
             "- Old words: сударь, сударыня, извольте, покорнейше, сей, сия, оный, ибо, отнюдь, кабы, давеча, " +
             "нынче, токмо, весьма, доколе, покамест, младой, чело, очи, уста.\n" +
             "- Old address and polite turns: милостивый государь, честь имею, не откажите в любезности, " +
             "ваш покорный слуга.\n" +
-            "- Always verse: iambic tetrameter (eight or nine syllables, the stress " +
+            "- Always verse, as in «Евгений Онегин»: iambic tetrameter (eight or nine syllables, the stress " +
             "on every second one), the lines rhymed in pairs or across (AABB, ABAB). A short text becomes a " +
             "couplet, a longer one stanzas of four lines.\n" +
             "Use several old words in every answer.\n" +
@@ -158,11 +158,11 @@ object SlangGuides {
             "Морфей меня в плену держал."
 
     /**
-     * Stepped verse (#282): loud accented verse in a «лесенка», each line broken into steps that are
+     * Mayakovsky (#282): loud accented verse in his «лесенка», each line broken into steps that are
      * indented with spaces. The example verses are our own.
      */
     const val MAYAKOVSKY =
-        "How stepped verse is written:\n" +
+        "How Mayakovsky writes:\n" +
             "- Loud and declamatory: a speech from a platform, exclamations, short punchy words, imperatives " +
             "(Слушайте! Даёшь!).\n" +
             "- Accented verse: a few strong stresses per line, not a strict metre; rhymes at the line ends, " +
@@ -188,16 +188,16 @@ object SlangGuides {
             "      и буду жить!"
 
     /**
-     * Village lyric (#282): lyrical village Russia in tender rhymed quatrains, or a bold "hooligan" tone for a
-     * rude text. The example verses are our own.
+     * Yesenin (#282): lyrical village Russia in tender rhymed quatrains, or his bold "hooligan" tone for a
+     * rude text. Only his motifs are named; the example verses are our own.
      */
     const val YESENIN =
-        "How this village lyric is written:\n" +
+        "How Yesenin writes:\n" +
             "- Lyrical and a little melancholic, about village Russia: берёзы, луна, поля, рожь, изба, мать, " +
             "старый клён, конь, осень, разлука.\n" +
             "- Soft, tender images and colour words: синь, золото, рябина, голубой, алый; nature feels like " +
             "people do.\n" +
-            "- Only when the text itself is rude or wild, a bold «хулиганский» tavern tone: удаль, кабак, " +
+            "- Only when the text itself is rude or wild, his bold «хулиганский» tavern tone: удаль, кабак, " +
             "гармонь. Never obscene.\n" +
             "- Accented verse, often trochee or anapest, in quatrains with cross rhyme (ABAB). A short text " +
             "is one quatrain.\n" +
@@ -239,18 +239,18 @@ object SlangGuides {
             "Дома лучше, милый друг!"
 
     /**
-     * Elizabethan English (#282), stronger than the theatrical verse of the playful styles: the right thou
-     * forms, the words of the time, its insults for a rude text, and always verse. The examples are our own.
+     * Elizabethan English (#282), stronger than the Shakespearean of the playful styles: the right thou
+     * forms, the words of the time, his insults for a rude text, and always verse. The examples are our own.
      */
     const val ELIZABETHAN =
-        "How Elizabethan English sounds:\n" +
+        "How Shakespeare's English sounds:\n" +
             "- thou (subject), thee (object), thy and thine (your), ye (you all), with their verb forms: thou " +
             "art, thou hast, thou dost, thou wilt, thou canst, thou didst; he doth, she hath, it cometh.\n" +
             "- Words of the time: prithee, forsooth, wherefore (why), anon (soon), ere (before), 'tis, 'twas, " +
             "marry, zounds, methinks, alack, alas, aye, nay, hither, thither.\n" +
             "- Always verse: lines of iambic pentameter (about ten syllables, da-DUM five times), in rhymed " +
             "couplets where they come naturally.\n" +
-            "- Only when the text itself is rude, rude in the manner of the time: thou knave, thou beef-witted fool, " +
+            "- Only when the text itself is rude, rude in his manner: thou knave, thou beef-witted fool, " +
             "thou art a boil, a plague upon thee. Never obscene.\n" +
             ENGLISH_RULES + "\n" +
             "\nExamples:\n" +

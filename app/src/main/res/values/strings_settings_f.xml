@@ -100,7 +100,7 @@
     <string name="style_gen_z">Gen Z</string>
     <string name="style_yoda">Inverted word order</string>
     <string name="style_pirate">Pirate</string>
-    <string name="style_shakespeare">Theatrical verse</string>
+    <string name="style_shakespeare">Shakespearean</string>
 
     <!-- The wiki's pages on Help & feedback (#775): the wiki is in English, so other languages say so -->
     <string name="wiki_home_title">Home</string>

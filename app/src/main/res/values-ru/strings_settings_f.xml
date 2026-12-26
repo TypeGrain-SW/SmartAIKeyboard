@@ -100,7 +100,7 @@
     <string name="style_gen_z">Зумеры</string>
     <string name="style_yoda">Обратный порядок слов</string>
     <string name="style_pirate">Пират</string>
-    <string name="style_shakespeare">Театральный стих</string>
+    <string name="style_shakespeare">Шекспир</string>
 
     <!-- Страницы вики в «Помощи и отзывах» (#775): вики на английском, и описание это говорит -->
     <string name="wiki_home_title">Главная</string>

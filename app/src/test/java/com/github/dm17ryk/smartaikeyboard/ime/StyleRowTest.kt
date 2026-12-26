@@ -78,9 +78,9 @@ class StyleRowTest {
 
     @Test
     fun `the poets and the cartoon are labelled in their own language (#282)`() {
-        assertEquals("Старинный стих", Style.PUSHKIN.label)
-        assertEquals("Стихи лесенкой", Style.MAYAKOVSKY.label)
-        assertEquals("Деревенская лирика", Style.YESENIN.label)
+        assertEquals("Пушкин", Style.PUSHKIN.label)
+        assertEquals("Маяковский", Style.MAYAKOVSKY.label)
+        assertEquals("Есенин", Style.YESENIN.label)
         assertEquals("Добродушный философ", Style.POOH.label)
         assertEquals("Elizabethan English", Style.ELIZABETHAN.label)
         assertEquals("Hip-hop", Style.HIP_HOP.label)
