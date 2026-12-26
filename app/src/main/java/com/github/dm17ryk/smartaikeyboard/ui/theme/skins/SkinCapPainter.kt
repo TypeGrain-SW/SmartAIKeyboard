@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Shader
 import android.graphics.SweepGradient
+import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -66,6 +67,29 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     private val newest = IntArray(SLOTS)
     private val matrix = Matrix()
 
+    /**
+     * The form every part of the key takes ([OutlineGeometry.wide], #876), chosen from the key's face at rest
+     * ([formFrom]); null till then, each part by its own box. A mechanical key's shadow, shorter than its body, took
+     * the wide form under a narrow body and face: a long hexagon's dark corners stood out round Enter's orange one.
+     */
+    private var keyWide: Boolean? = null
+
+    /** Chooses the form of every part from the key's face at rest, [w] x [h] px (#876); a new form builds them again. */
+    fun formFrom(w: Float, h: Float) {
+        val wide = OutlineGeometry.wide(outline, w, h)
+        if (keyWide == wide) return
+        keyWide = wide
+        reset()
+    }
+
+    /** The form each part was built in ([OutlineGeometry.wide]), for a test (#876). */
+    @VisibleForTesting
+    internal val wideAt = BooleanArray(SLOTS)
+
+    /** Whether part [slot] is built for the key's size, for a test (#876). */
+    @VisibleForTesting
+    internal fun built(slot: Int): Boolean = baseW[slot] >= 0f
+
     /** How many outlines were built (a test counts them: never per frame). */
     var builds = 0
         private set
@@ -79,7 +103,9 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     /** The outline of part [slot] laid on [r]; [cornerRatio] rounds a [KeyOutline.ROUNDED] one as the keycap does. */
     fun at(slot: Int, r: RectF, cornerRatio: Float): Path {
         if (baseW[slot] < 0f) {
-            OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
+            val wide = keyWide ?: OutlineGeometry.wide(outline, r.width(), r.height())
+            wideAt[slot] = wide
+            OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed, wide).toPath(base[slot])
             baseW[slot] = r.width().coerceAtLeast(1f)
             baseH[slot] = r.height().coerceAtLeast(1f)
             for (k in 0 until KEPT) lastValid[slot * KEPT + k] = false
