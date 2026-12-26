@@ -7,7 +7,7 @@ When an app is busy, it tells the keyboard about a new selection late, after the
 Test:
 - Type "one two three four", select "wo" in "two" and press Shift + Delete: "one t three four" is left. Do the same with Shift + Delete word and sentence.
 - Select "ur" in "four", press Delete, then Undo: "one two three four" comes back. Do it with a word still being typed and with none.
-- Type "a fsr " so it becomes "a far ", select the next word and press Delete: the selection goes and "far" stays.
+- Type "a fsr " so it becomes "a far ", select the next word and press Delete: the selection goes and "far" stays. Do the same with Shift + Delete.
 - In a slow app (a big document in a web editor), select the end of a word and press Delete: only the selection goes.
 
 Watch for:

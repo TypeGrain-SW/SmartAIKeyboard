@@ -820,8 +820,8 @@ class AutocorrectSession(
         keptAtMark = null
         wordBeforeDash = null // the dash or the word before it is being deleted
         // Text selected since the correction, its report late (#838): the selection goes, not the correction,
-        // as with the report in, which ends the correction's undo.
-        val selectedLate = undo != null && selected == false && target.selectionShown() == true
+        // as with the report in, which ends the correction's undo. Also when the caller found it (Shift + Delete).
+        val selectedLate = undo != null && (selected == true || selected == false && target.selectionShown() == true)
         if (selectedLate) undo = null
         if (takeBack()) return
         if (backspaceIntoWord(if (selectedLate) true else selected)) return

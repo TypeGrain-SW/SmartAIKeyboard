@@ -964,10 +964,13 @@ class LateReportServiceTest {
     }
 
     @Test
-    fun `Delete right after a correction with text selected since deletes the selection, its report in time or late`() {
-        // The correction's undo is not taken for Delete when the text before the cursor read shows a selection (#838).
+    fun `Delete and Shift + Delete right after a correction with text selected since delete the selection, its report in time or late`() {
+        // The correction's undo is not taken for Delete when the text before the cursor read shows a selection (#838),
+        // nor for Shift + Delete, which found the selection itself (#859 review).
         val wrong = ArrayList<String>()
-        for (late in listOf(false, true)) for ((range, expected) in mapOf(
+        val keys = listOf(DELETE) + listOf(SpecialKey.DELETE_FORWARD, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD)
+            .map { DynamicKeyboardView.KeyEvent(special = it) }
+        for (key in keys) for (late in listOf(false, true)) for ((range, expected) in mapOf(
             ("a far ".length to "a far \nnext".length) to "a far  words",
             ("a far ".length to "a far \nne".length) to "a far xt words",
             ("a far ".length to "a far \nnext words".length) to "a far ",
@@ -980,9 +983,9 @@ class LateReportServiceTest {
             Selection.setSelection(field.text, range.first, range.second)
             note()
             if (!late) reportAll()
-            press(DELETE)
+            press(key)
             settle()
-            val name = "$range ${if (late) "late" else "in time"}"
+            val name = "${key.special} $range ${if (late) "late" else "in time"}"
             println("$name: \"${text()}\"")
             if (text() != expected) wrong += "$name: \"${text()}\", expected \"$expected\""
         }
