@@ -13,12 +13,11 @@ import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
-import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HfToken
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
-import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadNotice
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
 import com.github.dm17ryk.smartaikeyboard.llm.download.ModelDownloads
 import java.text.DateFormat
@@ -35,7 +34,7 @@ internal fun downloadStateText(ctx: Context, item: DownloadItem): String = when 
     State.WAITING_WIFI -> ctx.getString(R.string.downloads_waiting_wifi)
     State.WAITING_NETWORK -> ctx.getString(R.string.downloads_waiting_network)
     State.CHECKING -> ctx.getString(R.string.downloads_checking_file)
-    State.FAILED -> item.message.ifEmpty { item.failure?.message.orEmpty() }
+    State.FAILED -> failedText(ctx, item)
     State.DONE -> ctx.getString(R.string.downloads_added_as, item.message)
 }
 
@@ -60,7 +59,7 @@ internal fun downloadRow(ctx: Context, item: DownloadItem): View = ctx.card {
     addView(ctx.cardTitle(item.name))
     addView(ctx.dataLine(listOf(item.fileName, item.quant).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
     if (item.state != State.FAILED) addView(progressBar(ctx, item.percent, item.state == State.RUNNING || item.state == State.CHECKING))
-    if (item.doneBytes > 0 || item.totalBytes > 0) addView(ctx.dataLine(DownloadNotice.progressText(item)))
+    if (item.doneBytes > 0 || item.totalBytes > 0) addView(ctx.dataLine(ctx.progressText(item)))
     downloadStateText(ctx, item).takeIf { it.isNotEmpty() }?.let { addView(ctx.note(it)) }
     val queue = ModelDownloads.queue(ctx)
     val buttons = downloadActions(item).map { action ->
@@ -69,20 +68,20 @@ internal fun downloadRow(ctx: Context, item: DownloadItem): View = ctx.card {
                 DownloadAction.PAUSE -> queue.pause(item.id)
                 DownloadAction.RESUME, DownloadAction.RETRY -> if (!ModelDownloads.resume(ctx, item.id)) {
                     // Its file came meanwhile another way: Cancel takes it off the list.
-                    Toast.makeText(ctx, ModelImport.ALREADY, Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ModelProblem.Already.text(ctx), Toast.LENGTH_LONG).show()
                 }
                 DownloadAction.CANCEL -> queue.cancel(item.id)
             }
         }
     }
     if (buttons.isNotEmpty()) addView(ctx.row(*buttons.toTypedArray()))
-    contentDescription = listOf(item.name, DownloadNotice.progressText(item), downloadStateText(ctx, item)).filter { it.isNotEmpty() }.joinToString(". ")
+    contentDescription = listOf(item.name, ctx.progressText(item), downloadStateText(ctx, item)).filter { it.isNotEmpty() }.joinToString(". ")
 }
 
 /** A finished download: the model it became, and when. */
 internal fun finishedRow(ctx: Context, item: DownloadItem): View = ctx.card {
     addView(ctx.cardTitle(item.name))
-    addView(ctx.dataLine("${ModelStore.size(item.totalBytes)} · ${item.fileName}"))
+    addView(ctx.dataLine("${ctx.size(item.totalBytes)} · ${item.fileName}"))
     // The date on its own line, in the phone's language and direction: inside an English sentence, or a
     // left-to-right data line, a Hebrew date breaks its order.
     addView(ctx.note(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.finishedAt))))
@@ -98,11 +97,11 @@ internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: (
     val (figures, text) = when (state) {
         is ModelStore.State.Downloading -> {
             val percent = if (state.total > 0) (state.done * PERCENT / state.total).toInt() else 0
-            ctx.getString(R.string.downloads_figures, ModelStore.size(state.done), ModelStore.size(state.total), percent) to ""
+            ctx.getString(R.string.downloads_figures, ctx.size(state.done), ctx.size(state.total), percent) to ""
         }
         ModelStore.State.Checking ->
-            ctx.getString(R.string.downloads_figures_checking, ModelStore.size(total)) to ctx.getString(R.string.downloads_checking_file)
-        is ModelStore.State.Failed -> "" to state.reason
+            ctx.getString(R.string.downloads_figures_checking, ctx.size(total)) to ctx.getString(R.string.downloads_checking_file)
+        is ModelStore.State.Failed -> "" to state.problem.text(ctx)
         else -> return null
     }
     return ctx.card {

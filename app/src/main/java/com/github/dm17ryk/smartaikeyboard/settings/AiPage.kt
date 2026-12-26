@@ -11,6 +11,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelCheck
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
@@ -47,7 +48,7 @@ fun aiPage(host: SettingsHost): PageContent {
     }
     val styles = Style.entries
     val styleSpinner = Spinner(ctx).apply {
-        adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, styles.map { it.label })
+        adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, styles.map { it.label(ctx) })
         setSelection(styles.indexOf(Style.GEN_Z))
     }
     // The language names the model's prompt is given (always English, whatever the screen's language);
@@ -138,11 +139,16 @@ fun aiPage(host: SettingsHost): PageContent {
                     info.text = message
                 }
 
+                /** Why there is no answer, in the page's language (#775). */
+                override fun onError(failure: LlmFailure) = onError(failure.text(ctx))
+
                 /**
                  * An experiment's failure stays here (#342 review): the keyboard's model is left as it is.
                  * The panel asks for Auto with its own limits and falls back on its own failures.
                  */
-                override fun onModelFailed(message: String) = onError(tryItFailure(ctx, model.entry, runOn, message))
+                override fun onModelFailed(failure: LlmFailure) = onError(tryItFailure(ctx, model.entry, runOn, failure.text(ctx)))
+
+                override fun onHot() = onError(ctx.getString(R.string.ai_error_hot))
             })
     }
 

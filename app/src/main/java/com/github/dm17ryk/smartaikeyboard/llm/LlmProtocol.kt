@@ -52,6 +52,15 @@ internal object LlmProtocol {
     const val KEY_MODEL_FAILED = "modelFailed"
 
     /**
+     * String in ERROR (#775): why, as LlmFailure.Kind's code, so that Settings words it in the phone's
+     * language; KEY_TEXT keeps the English sentence the keyboard shows.
+     */
+    const val KEY_REASON = "reason"
+
+    /** String in ERROR (#775): the engine's own words about the failure (llama.cpp's last error); may be empty. */
+    const val KEY_DETAIL = "detail"
+
+    /**
      * Int in GENERATE: the longest context the model takes; 0 for the service's own (LlmService.N_CTX).
      * In LOADED and a failed load's ERROR: the context the model was loaded with.
      */

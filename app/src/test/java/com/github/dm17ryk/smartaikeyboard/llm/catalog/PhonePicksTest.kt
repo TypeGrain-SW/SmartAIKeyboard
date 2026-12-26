@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.llm.catalog
 
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures.BILLION
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures.GB
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures.model
@@ -68,10 +69,10 @@ class PhonePicksTest {
 
     @Test
     fun `a model that would not fit is greyed with the reason`() {
-        assertEquals(ModelFit.NO_TEMPLATE, ModelFit.problem(base, "Q4_K_M", phone))
-        assertTrue(ModelFit.problem(tooBig, "Q4_K_M", phone)!!.startsWith("Too big"))
+        assertEquals(ModelProblem.NotChat, ModelFit.problem(base, "Q4_K_M", phone))
+        assertTrue(ModelFit.problem(tooBig, "Q4_K_M", phone) is ModelProblem.TooBig)
         val full = ModelImport.Phone(freeBytes = 2 * GB, totalRamBytes = 16 * GB)
-        assertTrue(ModelFit.problem(c, "Q4_K_M", full)!!.startsWith("Not enough space"))
+        assertTrue(ModelFit.problem(c, "Q4_K_M", full) is ModelProblem.NoSpace)
         assertNull(ModelFit.problem(a, "Q4_K_M", phone))
         assertNull(ModelFit.problem(unknown, "Q4_K_M", phone))
     }

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.llm.download
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.Https
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
 import java.io.File
@@ -30,10 +31,10 @@ class DownloadQueue(
     private val clock: () -> Long,
     private val maxRunning: Int = MAX_RUNNING,
 ) {
-    /** How a whole file's check ended: listed as [modelName], or refused for [failure] ([message] says why). */
+    /** How a whole file's check ended: listed as [modelName], or refused for [failure] ([problem] says why). */
     sealed interface Finished {
         data class Listed(val modelName: String) : Finished
-        data class Refused(val failure: Failure, val message: String) : Finished
+        data class Refused(val failure: Failure, val problem: ModelProblem? = null) : Finished
     }
 
     /** What the page asks to download; [totalBytes] -1 when not known. */
@@ -116,7 +117,7 @@ class DownloadQueue(
             if (item.state != State.PAUSED && item.state != State.FAILED) return
             val fromNothing = item.state == State.FAILED && !partFile(id).exists()
             set(id) {
-                val queued = it.copy(state = State.QUEUED, failure = null, message = "")
+                val queued = it.copy(state = State.QUEUED, failure = null, message = "", problem = null)
                 if (!fromNothing) queued
                 else queued.copy(doneBytes = 0, validator = null, totalBytes = if (it.sha256 == null) UNKNOWN_SIZE else it.totalBytes)
             }
@@ -243,14 +244,14 @@ class DownloadQueue(
         val result = try {
             finish(item, part)
         } catch (e: RuntimeException) {
-            Finished.Refused(Failure.DAMAGED, Failure.DAMAGED.message)
+            Finished.Refused(Failure.DAMAGED)
         }
         part.delete()
         if (control.cancelled) return drop(id)
         update(id, save = true) {
             when (result) {
                 is Finished.Listed -> it.copy(state = State.DONE, message = result.modelName, finishedAt = clock())
-                is Finished.Refused -> it.copy(state = State.FAILED, failure = result.failure, message = result.message, doneBytes = 0)
+                is Finished.Refused -> it.copy(state = State.FAILED, failure = result.failure, message = "", problem = result.problem, doneBytes = 0)
             }
         }
         if (result is Finished.Listed) synchronized(lock) { finished++ }
@@ -266,7 +267,7 @@ class DownloadQueue(
                 bytesPerSecond = 0,
             )
             is DownloadRun.Outcome.Failed -> it.copy(
-                state = State.FAILED, failure = outcome.failure, message = outcome.failure.message, bytesPerSecond = 0,
+                state = State.FAILED, failure = outcome.failure, message = "", problem = null, bytesPerSecond = 0,
                 doneBytes = if (outcome.kept) it.doneBytes else 0, validator = if (outcome.kept) it.validator else null,
             )
             else -> it

@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelLogic
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.Style
@@ -93,10 +94,10 @@ class LlmTranslator(private val context: Context) : AiTranslator {
                 }
 
                 /** The model did not load or took its process down: the default is chosen again (#327). */
-                override fun onModelFailed(message: String) {
+                override fun onModelFailed(failure: LlmFailure) {
                     if (ends.end(run)) logEnd(RunEnds.FAILED)
-                    val notice = registry.fallBack(model, message)
-                    if (run == generation) listener.onError(notice ?: message)
+                    val notice = registry.fallBack(model, failure)
+                    if (run == generation) listener.onError(notice ?: failure.english)
                 }
 
                 override fun onHot() {

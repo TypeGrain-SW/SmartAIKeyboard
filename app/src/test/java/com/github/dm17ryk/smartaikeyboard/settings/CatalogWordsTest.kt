@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
@@ -9,11 +10,14 @@ import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
 import com.github.dm17ryk.smartaikeyboard.llm.download.Failure
 import android.content.Context
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Locale
 
 /**
  * What the Models, model and Downloads pages say (#327): the list's state, a model's line, a download's
@@ -68,6 +72,21 @@ class CatalogWordsTest {
     }
 
     @Test
+    fun `in Hebrew each piece of a model's line is a unit of its own`() {
+        val hebrew = Configuration(ctx.resources.configuration).apply { setLocale(Locale("iw")) }
+        val he = ctx.createConfigurationContext(hebrew)
+        for (line in listOf(catalogDescription(he, model), catalogFacts(he, model, "Q4_K_M"), catalogMarks(he, model))) {
+            val parts = line.split(" · ")
+            assertTrue(line, parts.size > 1)
+            parts.forEach { assertTrue(line, it.startsWith("\u2068") && it.endsWith("\u2069")) }
+        }
+        // A number keeps its own left-to-right order inside the Hebrew words: "340", "1.2M", "32K".
+        val facts = catalogFacts(he, model, "Q4_K_M")
+        assertTrue(facts, "\u2066340\u2069" in facts && "\u20661.2M\u2069" in facts)
+        assertTrue("\u206632K\u2069" in catalogDescription(he, model))
+    }
+
+    @Test
     fun `each filter button opens its chips, All first, and a chip sets or toggles its filter`() {
         val none = CatalogFilters()
         assertEquals(listOf("All types", "Text", "Vision", "Code"), choices(ctx, FilterDimension.TYPE, none, listOf(model)).map { it.label })
@@ -99,8 +118,15 @@ class CatalogWordsTest {
         // The buttons read in English: Pause, Resume, Retry, Cancel.
         assertEquals(listOf("Pause", "Resume", "Retry", "Cancel"), DownloadAction.entries.map { ctx.getString(it.label) })
         assertEquals("Waiting for Wi-Fi. Allow mobile data below to download now.", downloadStateText(ctx, item.copy(state = State.WAITING_WIFI)))
-        assertEquals(Failure.NO_SPACE.message, downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.NO_SPACE)))
-        assertEquals("No template.", downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.REFUSED, message = "No template.")))
+        assertEquals(
+            "Not enough space on the phone. Free some room, then tap Retry.",
+            downloadStateText(ctx, item.copy(state = State.FAILED, failure = Failure.NO_SPACE)),
+        )
+        // A refused file says why from its problem (#775); a sentence an older build saved shows as it is.
+        val refused = item.copy(state = State.FAILED, failure = Failure.REFUSED)
+        assertEquals(ModelProblem.NoTemplate.text(ctx), downloadStateText(ctx, refused.copy(problem = ModelProblem.NoTemplate)))
+        assertEquals("No template.", downloadStateText(ctx, refused.copy(message = "No template.")))
+        assertEquals("The file is not a model the keyboard can run.", downloadStateText(ctx, refused))
         assertEquals("Added as Qwen", downloadStateText(ctx, item.copy(state = State.DONE, message = "Qwen")))
     }
 }

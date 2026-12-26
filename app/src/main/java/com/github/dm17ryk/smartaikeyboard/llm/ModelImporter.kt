@@ -17,8 +17,11 @@ object ModelImporter {
     sealed interface State {
         data object Idle : State
         data class Copying(val name: String, val done: Long, val total: Long) : State
-        /** Ended: [message] says how ([added] when the model is on the list now). */
-        data class Ended(val message: String, val added: Boolean) : State
+        /**
+         * Ended: [added] names the model now on the list, [problem] says why none was added; neither when the
+         * copy was cancelled. Worded where it is shown (#775).
+         */
+        data class Ended(val added: String? = null, val problem: ModelProblem? = null) : State
     }
 
     @Volatile var state: State = State.Idle
@@ -45,12 +48,12 @@ object ModelImporter {
                 )
             } catch (e: SecurityException) {
                 Log.w(TAG, "No access to the picked file", e)
-                ModelImport.Result.Failed("The keyboard may not read that file. Pick it again.")
+                ModelImport.Result.Failed(ModelProblem.NoAccess)
             }
             state = when (result) {
-                is ModelImport.Result.Added -> State.Ended("Added ${result.entry.displayName}. Tap Use to run it in the panel.", added = true)
-                is ModelImport.Result.Failed -> State.Ended(result.reason, added = false)
-                ModelImport.Result.Cancelled -> State.Ended("Cancelled.", added = false)
+                is ModelImport.Result.Added -> State.Ended(added = result.entry.displayName)
+                is ModelImport.Result.Failed -> State.Ended(problem = result.problem)
+                ModelImport.Result.Cancelled -> State.Ended()
             }
         }
         return true

@@ -105,11 +105,13 @@ class ModelRegistryTest {
     fun `a model that failed falls back to the default and says why, once chosen again it is quiet`() {
         val entry = addUser()
         registry.choose(entry.id)
-        val notice = registry.fallBack(entry, "it did not load")
+        val why = LlmFailure.notLoaded("No such device.")
+        val notice = registry.fallBack(entry, why)
         assertNotNull(notice)
         assertEquals(ModelEntry.DEFAULT, registry.active())
-        assertEquals(notice, registry.notice)
-        assertTrue(notice!!.contains(entry.name) && notice.contains(ModelEntry.DEFAULT.name))
+        // The keyboard's English sentence; the page gets the values, to word them in its language (#775).
+        assertTrue(notice!!.contains(entry.name) && notice.contains(ModelEntry.DEFAULT.name) && notice.contains(why.english))
+        assertEquals(ModelRegistry.Notice(entry.displayName, why), ModelRegistry(context).notice)
         // Still listed: the user may try it again.
         assertEquals(entry, registry.byId(entry.id))
         registry.choose(entry.id)
@@ -119,8 +121,20 @@ class ModelRegistryTest {
     @Test
     fun `the default failing, or a model no longer chosen, changes nothing`() {
         val entry = addUser()
-        assertNull(registry.fallBack(ModelEntry.DEFAULT, "x"))
-        assertNull(registry.fallBack(entry, "x"))
+        assertNull(registry.fallBack(ModelEntry.DEFAULT, LlmFailure.processStopped()))
+        assertNull(registry.fallBack(entry, LlmFailure.processStopped()))
+        assertNull(registry.notice)
+    }
+
+    @Test
+    fun `a notice an older build saved as a sentence still shows, as it is, until cleared`() {
+        val old = "Qwen could not run, so the keyboard is back on Gemma 4 E4B. The model did not load."
+        context.getSharedPreferences(ModelStore.PREFS, Context.MODE_PRIVATE).edit().putString("fallback_notice", old).commit()
+        assertEquals(ModelRegistry.Notice(legacy = old), registry.notice)
+        // A JSON value without a name is not one of ours either: shown as it is, not lost.
+        context.getSharedPreferences(ModelStore.PREFS, Context.MODE_PRIVATE).edit().putString("fallback_notice", "{\"x\":1}").commit()
+        assertEquals(ModelRegistry.Notice(legacy = "{\"x\":1}"), registry.notice)
+        registry.clearNotice()
         assertNull(registry.notice)
     }
 

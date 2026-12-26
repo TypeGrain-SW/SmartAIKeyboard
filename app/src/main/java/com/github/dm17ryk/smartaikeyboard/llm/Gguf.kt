@@ -1,7 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.llm
 
 import java.io.EOFException
-import java.io.IOException
 import java.io.InputStream
 
 /**
@@ -23,8 +22,6 @@ data class GgufInfo(
     /** `tokenizer.chat_template`: the Jinja template that writes a conversation for it. */
     val chatTemplate: String?,
 )
-
-class GgufException(message: String) : IOException(message)
 
 object Gguf {
     /** "GGUF" read as a little-endian uint32. */
@@ -50,23 +47,20 @@ object Gguf {
     private const val T_INT64 = 11
     private const val T_FLOAT64 = 12
 
-    const val NOT_GGUF = "This is not a GGUF model file. Pick a .gguf file."
-    const val DAMAGED = "The model file is damaged or incomplete."
-
     /**
      * Reads the header from [input] (left after the key-value block; not closed). Throws
-     * [GgufException] with a plain message when it is not a GGUF file, an old or damaged one.
+     * [GgufException] with its [ModelProblem] when it is not a GGUF file, an old or damaged one.
      */
     fun read(input: InputStream): GgufInfo {
         val r = Reader(input)
         try {
-            if (r.u32() != MAGIC) throw GgufException(NOT_GGUF)
+            if (r.u32() != MAGIC) throw GgufException(ModelProblem.NotGguf)
             val version = r.u32()
             // Version 1 counted with 32 bits and is long gone; llama.cpp reads 2 and 3.
-            if (version !in 2..3) throw GgufException("This GGUF file is version $version, which the keyboard cannot read.")
+            if (version !in 2..3) throw GgufException(ModelProblem.OldGguf(version))
             val tensors = r.u64()
             val keys = r.u64()
-            if (tensors !in 1..MAX_KEYS || keys !in 0..MAX_KEYS) throw GgufException(DAMAGED)
+            if (tensors !in 1..MAX_KEYS || keys !in 0..MAX_KEYS) throw GgufException(ModelProblem.Damaged)
             val values = HashMap<String, Any>()
             repeat(keys.toInt()) {
                 val key = r.string()
@@ -75,7 +69,7 @@ object Gguf {
                 if (value != null) values[key] = value
             }
             val arch = values["general.architecture"] as? String
-            if (arch.isNullOrBlank()) throw GgufException("The model file does not say which model it is (no architecture).")
+            if (arch.isNullOrBlank()) throw GgufException(ModelProblem.NoArchitecture)
             return GgufInfo(
                 version = version,
                 tensorCount = tensors,
@@ -86,7 +80,7 @@ object Gguf {
                 chatTemplate = values["tokenizer.chat_template"] as? String,
             )
         } catch (e: EOFException) {
-            throw GgufException(DAMAGED)
+            throw GgufException(ModelProblem.Damaged)
         }
     }
 
@@ -139,7 +133,7 @@ object Gguf {
         fun u32(): Int = le(4).toInt()
 
         /** A uint64 count or size; one with the top bit set is damage, not a real size. */
-        fun u64(): Long = le(8).also { if (it < 0) throw GgufException(DAMAGED) }
+        fun u64(): Long = le(8).also { if (it < 0) throw GgufException(ModelProblem.Damaged) }
 
         fun skip(n: Long) {
             var left = n
@@ -156,7 +150,7 @@ object Gguf {
 
         fun string(): String {
             val n = u64()
-            if (n > MAX_STRING) throw GgufException(DAMAGED)
+            if (n > MAX_STRING) throw GgufException(ModelProblem.Damaged)
             val bytes = ByteArray(n.toInt())
             var off = 0
             while (off < bytes.size) {
@@ -169,7 +163,7 @@ object Gguf {
 
         private fun skipString() {
             val n = u64()
-            if (n > MAX_STRING) throw GgufException(DAMAGED)
+            if (n > MAX_STRING) throw GgufException(ModelProblem.Damaged)
             skip(n)
         }
 
@@ -184,17 +178,17 @@ object Gguf {
             T_FLOAT64 -> { skip(8); null }
             T_STRING -> if (keep) string() else { skipString(); null }
             T_ARRAY -> { skipArray(); null }
-            else -> throw GgufException(DAMAGED)
+            else -> throw GgufException(ModelProblem.Damaged)
         }
 
         private fun skipArray() {
             val type = u32()
             val count = u64()
-            if (count > MAX_ITEMS) throw GgufException(DAMAGED)
+            if (count > MAX_ITEMS) throw GgufException(ModelProblem.Damaged)
             when (type) {
                 T_STRING -> repeat(count.toInt()) { skipString() }
                 T_ARRAY -> repeat(count.toInt()) { skipArray() }
-                else -> skip(count * (SIZES[type] ?: throw GgufException(DAMAGED)))
+                else -> skip(count * (SIZES[type] ?: throw GgufException(ModelProblem.Damaged)))
             }
         }
 

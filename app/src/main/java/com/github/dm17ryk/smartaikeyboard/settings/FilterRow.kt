@@ -28,10 +28,10 @@ internal fun filterPanel(ctx: Context, models: List<CatalogModel>, onChange: () 
     addView(chipRows(ctx).apply {
         FilterDimension.entries.forEach { d ->
             val open = CatalogUi.expanded == d
-            addView(ctx.filterChip("${d.label} ${if (open) "▴" else "▾"}", filters.isSet(d)) {
+            addView(ctx.filterChip("${d.label(ctx)} ${if (open) "▴" else "▾"}", filters.isSet(d)) {
                 CatalogUi.expanded = if (open) null else d
                 onChange()
-            }.apply { contentDescription = ctx.getString(if (filters.isSet(d)) R.string.filters_desc_on else R.string.filters_desc, d.label) })
+            }.apply { contentDescription = ctx.getString(if (filters.isSet(d)) R.string.filters_desc_on else R.string.filters_desc, d.label(ctx)) })
         }
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     CatalogUi.expanded?.let { d ->
@@ -64,10 +64,10 @@ internal fun choices(ctx: Context, dimension: FilterDimension, f: CatalogFilters
             CatalogQuery.orgOptions(models).map { o -> FilterChoice(o.label, f.orgs.any { it.equals(o.maker, true) }) { it.toggleOrg(o.maker) } }
     FilterDimension.TYPE ->
         listOf(FilterChoice(ctx.getString(R.string.filters_all_types), f.type == null) { it.copy(type = null) }) +
-            ModelKind.entries.map { k -> FilterChoice(k.label, f.type == k) { it.copy(type = k) } }
+            ModelKind.entries.map { k -> FilterChoice(k.label(ctx), f.type == k) { it.copy(type = k) } }
     FilterDimension.SOURCE ->
         listOf(FilterChoice(ctx.getString(R.string.filters_all), f.source == null) { it.copy(source = null) }) +
-            Source.entries.map { s -> FilterChoice(s.label, f.source == s) { it.copy(source = s) } }
+            Source.entries.map { s -> FilterChoice(s.label(ctx), f.source == s) { it.copy(source = s) } }
     FilterDimension.SIZE ->
         listOf(FilterChoice(ctx.getString(R.string.filters_all_sizes), f.size == null) { it.copy(size = null) }) +
             SizeBand.entries.map { b -> FilterChoice(b.label, f.size == b) { it.copy(size = b) } }

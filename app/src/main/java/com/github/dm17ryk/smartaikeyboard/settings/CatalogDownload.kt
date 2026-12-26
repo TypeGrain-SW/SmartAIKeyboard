@@ -6,9 +6,9 @@ import android.os.Looper
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.Gguf
-import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.llm.ModelLimits
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
@@ -29,7 +29,7 @@ internal fun fileProblem(host: SettingsHost, file: ModelFile): String? = filePro
 
 private fun fileProblem(ctx: Context, file: ModelFile): String? {
     val phone = ModelImporter.phone(ctx)
-    return ModelLimits.problem(file.sizeBytes, phone.freeBytes, phone.totalRamBytes)
+    return ModelLimits.problem(file.sizeBytes, phone.freeBytes, phone.totalRamBytes)?.text(ctx)
 }
 
 /**
@@ -58,7 +58,7 @@ private fun repoFiles(repo: String) = "/$repo/resolve/"
  */
 internal fun downloadFile(host: SettingsHost, model: CatalogModel?, details: ModelDetails, file: ModelFile) {
     if (ModelDownloads.installed(host.activity, file.sha256)) {
-        Toast.makeText(host.activity, ModelImport.ALREADY, Toast.LENGTH_LONG).show()
+        Toast.makeText(host.activity, ModelProblem.Already.text(host.activity), Toast.LENGTH_LONG).show()
         return
     }
     fileProblem(host, file)?.let { problem ->
@@ -107,7 +107,7 @@ internal fun quantPicked(host: SettingsHost, model: CatalogModel, quant: String,
             Toast.makeText(app, ctx.getString(R.string.catalog_hf_no_answer_open), Toast.LENGTH_LONG).show()
         !ctx.isDestroyed -> downloadFile(host, model, details, file)
         else -> {
-            val problem = if (ModelDownloads.installed(app, file.sha256)) ModelImport.ALREADY else fileProblem(app, file)
+            val problem = if (ModelDownloads.installed(app, file.sha256)) ModelProblem.Already.text(ctx) else fileProblem(ctx, file)
             if (problem == null) ModelDownloads.add(app, catalogRequest(model, details, file))
             Toast.makeText(app, problem ?: ctx.getString(R.string.catalog_downloading_see, model.name), Toast.LENGTH_LONG).show()
         }
