@@ -55,6 +55,14 @@ class AddressDroppedServiceTest {
     private var merged = false
     private var last = Report(0, 0, -1, -1)
 
+    /**
+     * While true, each report with composing text that the keyboard takes for a move ([ExpectedField.Report.OTHER])
+     * is noted in [moves]: no tap makes composing text, so it is a report of the keyboard's own word, and the move
+     * resets the word.
+     */
+    private var watchMoves = false
+    private val moves = ArrayList<String>()
+
     @Before
     fun setUp() {
         applyScreen(Device.PHONE, Look.LIGHT)
@@ -263,12 +271,72 @@ class AddressDroppedServiceTest {
         assertEquals(emptyList<String>(), wrong)
     }
 
+    @Test
+    fun `letters typed right after Delete of the space after a word are as with the reports in time at every delay`() =
+        assertEquals(emptyList<String>(), asOnTime("the space after a word deleted") { lag ->
+            typeLate("привет ", lag)
+            deleteLate(lag)
+            typeLate("$NEXT_SLIP ", lag)
+        })
+
+    @Test
+    fun `Backspace right after the word typed after Delete of the space takes its correction back at every delay`() =
+        // The late reports of the word's letters come after its Space, no word open: they are not taken for a tap,
+        // which would leave the correction for Backspace to keep (#858).
+        assertEquals(emptyList<String>(), asOnTime("the correction taken back", end = NEXT_SLIP) { lag ->
+            typeLate("привет ", lag)
+            deleteLate(lag)
+            typeLate("$NEXT_SLIP ", lag)
+            deleteLate(lag)
+        })
+
+    @Test
+    fun `a history snapshot after Delete of the space and letters keeps their reports in order at every delay`() {
+        // Codex on #869: the snapshot read put the Delete's state after the letters' and the report of the
+        // selection alone of a letter was taken for a tap, and the reports of the word after it too, which reset the word.
+        // No tap here: no report of the word is a move.
+        val scenes = listOf<Pair<String, (Int) -> Unit>>(
+            "a snapshot after the letters" to { lag ->
+                typeLate("привет ", lag)
+                deleteLate(lag)
+                typeLate(NEXT_SLIP.take(2), lag)
+                call("takeFieldSnapshot")
+                typeLate("${NEXT_SLIP.drop(2)} ", lag)
+            },
+            "a snapshot between the Delete and the letters" to { lag ->
+                typeLate("привет ", lag)
+                deleteLate(lag)
+                call("takeFieldSnapshot")
+                typeLate("$NEXT_SLIP ", lag)
+            },
+            "two Deletes with letters between them, then a snapshot" to { lag ->
+                typeLate("привет ", lag)
+                deleteLate(lag)
+                typeLate("гдм", lag)
+                deleteLate(lag)
+                call("takeFieldSnapshot")
+                typeLate("к ", lag)
+            },
+        )
+        val wrong = ArrayList<String>()
+        for ((name, scene) in scenes) {
+            wrong += asOnTime(name) { lag ->
+                moves.clear()
+                watchMoves = true
+                scene(lag)
+                settle()
+                if (moves.isNotEmpty()) wrong += "$name, ${if (merged) "merged" else "each edit"}, $lag reports late: taken for a move $moves"
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
     /**
      * [scene] in an empty field with its reports up to [LATE_858] reports behind, each edit's own and merged
      * into one a key (#858): the text, what is taught and the words journaled are as with the reports in
-     * time, where the word typed last is corrected to [NEXT_FIXED]. Returns what differs.
+     * time, where the text ends with [end] (the word typed last corrected to [NEXT_FIXED]). Returns what differs.
      */
-    private fun asOnTime(name: String, scene: (lag: Int) -> Unit): List<String> {
+    private fun asOnTime(name: String, end: String = "$NEXT_FIXED ", scene: (lag: Int) -> Unit): List<String> {
         val learner = field("learner") as FinalEditLearner
         val logged = learner.trace
         val taught = ArrayList<String>()
@@ -289,7 +357,7 @@ class AddressDroppedServiceTest {
                 val got = listOf(text, taught.toList(), pieces)
                 val reference = onTime ?: got.also {
                     onTime = it
-                    if (!text.endsWith("$NEXT_FIXED ")) wrong += "$name in time: the last word not corrected: \"$text\""
+                    if (!text.endsWith(end)) wrong += "$name in time: \"$text\", not ending with \"$end\""
                 }
                 println("$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got")
                 if (got != reference) wrong += "$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got, in time $reference"
@@ -339,6 +407,7 @@ class AddressDroppedServiceTest {
 
     /** Runs [typing] in an empty field, every report in before it; returns the field's text after it. */
     private fun afresh(typing: () -> Unit): String {
+        watchMoves = false
         field.setText("")
         note()
         settle()
@@ -386,6 +455,7 @@ class AddressDroppedServiceTest {
     /** The editor hands [r] to the keyboard; what the keyboard does about it is reported in turn. */
     private fun report(r: Report) {
         service.onUpdateSelection(reportedStart, reportedEnd, r.start, r.end, r.composingStart, r.composingEnd)
+        if (watchMoves && r.composingStart >= 0 && (field("expected") as ExpectedField).lastReport == ExpectedField.Report.OTHER) moves += "$r"
         reportedStart = r.start
         reportedEnd = r.end
         idle()

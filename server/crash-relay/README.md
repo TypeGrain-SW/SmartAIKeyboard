@@ -77,10 +77,15 @@ installs (30 builds of about 64 MB: about 2 GB).
   and the daily cron trigger files it (the oldest 20 a run). Once the issue exists, the message is
   dropped from D1; its row (kind, time, the form's id) stays for the limits.
 - **One issue per message, even when GitHub's answer is lost.** Each issue ends with a hidden line
-  `<!-- feedback-id: <message id> -->`. A message sent to GitHub before (`issue_tried`) whose issue
-  number is not stored is looked up by that line among the private repo's issues since it arrived
-  before it is filed again; if GitHub cannot be asked, it waits. An issue made whose number could
-  not be stored is tried 3 times, then found by its line once the claim (10 minutes) lapses.
+  `<!-- feedback-id: <message id> -->`. A message sent to GitHub before (`issue_tried`, its first send;
+  `issue_sent`, its latest) whose issue number is not stored is looked up by that line among the private
+  repo's issues updated since it arrived before it is filed again. They are read oldest first, up to
+  the first one made after the latest send could have made one (its claim's 10 minutes and a minute
+  of clock skew), so issues made later cost nothing; a message whose latest send is not known (sent
+  before `issue_sent` was added) is looked up among them all. If GitHub cannot be asked, it waits. If that
+  look-up needs more than 10 pages of 100, it waits too, and the cron goes on with the next message
+  (#734). An issue made whose number could not be stored is tried 3 times, then found by its line once
+  the claim (10 minutes) lapses.
 - **Limits** (in D1, counted over the last 24 hours, valid messages only):
   - 5 messages per install (the form's own random id, not Debug mode's install id);
   - 100 messages from everyone together.
@@ -441,6 +446,18 @@ more than a page of old issues, a full window, the alert and the shared call bud
    The upload answers `202` with its key; the list shows it. It goes by itself after 30 days.
 
 Later migrations go in `migrations/` with the next number; each is applied once, the same way.
+
+### The latest send of a feedback message (#734), once
+
+The Worker from #734 on reads and writes the column `issue_sent`. Add it **before** that Worker is
+deployed, or filing feedback fails (the messages wait in D1 until the column is there):
+
+```
+npx wrangler d1 execute crash-relay --remote --file migrations/0003_feedback_sent.sql
+```
+
+Messages sent to GitHub before have no `issue_sent`: they are looked up among all the issues since
+they arrived, as before; once sent again, by the time of that send.
 
 ### Moving crash dumps to R2 (#257), once
 

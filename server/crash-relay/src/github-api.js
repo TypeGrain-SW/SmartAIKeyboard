@@ -48,12 +48,12 @@ export function githubClient({ fetch, token }) {
     },
     /**
      * One [page] (from 1) of up to [perPage] issues of [repo], open and closed, updated at or after
-     * [since] (ISO time), newest first: number and body each.
+     * [since] (ISO time), oldest first by creation: number, creation time and body each.
      */
     async listIssues(repo, { since, page, perPage }) {
-      const query = new URLSearchParams({ state: 'all', since, sort: 'created', direction: 'desc', per_page: String(perPage), page: String(page) });
+      const query = new URLSearchParams({ state: 'all', since, sort: 'created', direction: 'asc', per_page: String(perPage), page: String(page) });
       const issues = await call('GET', `/repos/${repo}/issues?${query}`);
-      return issues.map((issue) => ({ number: issue.number, body: issue.body ?? '' }));
+      return issues.map((issue) => ({ number: issue.number, createdAt: issue.created_at, body: issue.body ?? '' }));
     },
     /**
      * One [page] of the issues of [repo] that carry [label], open and closed, oldest first (so a page

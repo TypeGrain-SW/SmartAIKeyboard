@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 # A new push cancels the older run of the same PR branch, never a run on master (#684): a master run
-# that finishes is the one that saves the caches every PR restores (Gradle's, which setup-gradle writes
-# only from master, and Robolectric's jars), and the one that shows a break on master. A master run
+# that finishes is the one that saves the caches every PR restores (Gradle's, by the job Gradle cache, and
+# Robolectric's jars), and the one that shows a break on master. A master run
 # that is only waiting still gives way to the newer one, as GitHub keeps one waiting run per group.
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,8 +18,57 @@ permissions:
   contents: read
 
 jobs:
+  # Saves the one Gradle cache every job restores (.github/actions/gradle, #865), on master only: a cache
+  # saved by a PR is seen by that PR alone. It is there already unless the libraries changed; then this job
+  # ends after its first steps. Otherwise it has Gradle fetch what the other jobs need, by the shortest tasks
+  # that ask for it: one plain test of each build for the test libraries, lint's analysis for the lint tool.
+  # It starts from nothing, so that no library of old stays in the entry. The jobs that build wait for it, so
+  # that one job downloads and not five; they run also when it failed, and in a PR, where it is skipped.
+  gradle-cache:
+    name: Gradle cache
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/gradle
+        id: gradle
+        with:
+          fill: true
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.gradle.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the Android SDK platform 37
+        if: steps.gradle.outputs.cache-hit != 'true'
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
+      # One build after the other: two compilations at once ran out of memory.
+      - name: Fetch everything
+        if: steps.gradle.outputs.cache-hit != 'true'
+        run: |
+          ./gradlew --console=plain :app:assembleDebug
+          ./gradlew --console=plain :app:testDebugUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:assemblePlay
+          ./gradlew --console=plain :app:testPlayUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:lintAnalyzeDebug
+          # Gradle's locks belong to this machine, and its daemon must not write while the cache is packed.
+          ./gradlew --stop
+          find ~/.gradle/caches -name '*.lock' -delete
+          du -sh ~/.gradle/caches/* ~/.gradle/caches/*/transforms ~/.gradle/wrapper
+
+      - name: Libraries downloaded
+        if: always()
+        run: bash tools/ci_downloads.sh
+
   build:
     name: Unit tests and debug APK
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # 60, not 40: a slow runner took 39 minutes for the Play build (#606, #668).
     timeout-minutes: 60
@@ -35,9 +84,9 @@ jobs:
       - name: Install the Android SDK platform 37
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/gradle
 
-      # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of setup-gradle's
+      # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of Gradle's
       # cache: one failed download failed a whole run (#668). Kept here, keyed on Robolectric's version
       # and the SDK levels this job's tests ask for (robolectric.properties and @Config(sdk = [...]) in
       # the test sources of the full build). A key of its own: the Play job's tests are other ones, and
@@ -73,6 +122,10 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+      - name: Libraries downloaded
+        if: always()
+        run: bash tools/ci_downloads.sh
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -86,6 +139,8 @@ jobs:
   # A job of its own: with the unit tests before it, the build job came close to its 60 minutes (#769).
   screenshots:
     name: Screenshot tests
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -100,10 +155,7 @@ jobs:
       - name: Install the Android SDK platform 37
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      # Reads the Gradle cache a test job saved and saves none: the repository's caches are at their 10 GB.
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-read-only: true
+      - uses: ./.github/actions/gradle
 
       # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: these tests
       # need fewer SDK levels, and one (Android 9) that no unit test asks for.
@@ -127,6 +179,10 @@ jobs:
       - name: Screenshot tests
         run: ./gradlew --console=plain :app:verifyRoborazziDebug
 
+      - name: Libraries downloaded
+        if: always()
+        run: bash tools/ci_downloads.sh
+
       - name: Upload screenshot differences
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -146,6 +202,8 @@ jobs:
   # and without the crash relay's address (release.yml passes it).
   play:
     name: Play build
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # 60, not 40: a slow runner took 39 minutes for this build (#606, #668).
     timeout-minutes: 60
@@ -161,7 +219,7 @@ jobs:
       - name: Install the Android SDK platform 37
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/gradle
 
       # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: the
       # Play build's tests (app/src/test and app/src/testPlay) may need other SDK levels.
@@ -196,6 +254,10 @@ jobs:
             echo "::error::check_play_build.py --relay passes a build without the relay address"; exit 1
           fi
 
+      - name: Libraries downloaded
+        if: always()
+        run: bash tools/ci_downloads.sh
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -210,6 +272,8 @@ jobs:
   # app/lint.xml). A job of its own: after the tests it pushed the build job past its 60 minutes (#758).
   lint:
     name: Lint
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -224,10 +288,7 @@ jobs:
       - name: Install the Android SDK platform 37
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      # Reads the Gradle cache a test job saved and saves none: the repository's caches are at their 10 GB.
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-read-only: true
+      - uses: ./.github/actions/gradle
 
       - name: Lint
         run: ./gradlew --console=plain :app:lintDebug
@@ -236,6 +297,10 @@ jobs:
       - name: Lint (Play build)
         if: success() || failure()
         run: ./gradlew --console=plain :app:lintPlay
+
+      - name: Libraries downloaded
+        if: always()
+        run: bash tools/ci_downloads.sh
 
       - name: Upload lint reports
         if: always()
