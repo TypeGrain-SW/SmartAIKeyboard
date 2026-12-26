@@ -199,19 +199,39 @@ class CursorText(
     }
 
     private fun readAroundNow(around: (() -> Around?)?) {
-        if (around == null || surroundingGiven != true || edited || before != null || after != null || !selectionExpected()) return
+        if (around == null || !selectionExpected()) return
+        takeAround(AFTER_WINDOW, around)
+    }
+
+    /**
+     * Whether text is selected now, as the editor says (#838): from this key's first read, taken with the
+     * selected text and the text on both sides of it in one ([around], up to [afterWindow] characters after
+     * it), which this key's readers then share, so no read is added. Null when that is not known so: not
+     * during a key, after its first edit or its first read made otherwise, where the editor gives no such
+     * read, or when the read is refused.
+     */
+    fun selectionNow(afterWindow: Int, around: () -> Around?): Boolean? {
+        if (!active) return null
+        selectedRead?.let { return it.isNotEmpty() }
+        return if (takeAround(afterWindow, around)) selectedRead!!.isNotEmpty() else null
+    }
+
+    /** This key's first read made by [around], before its first edit; false when it was not made so. */
+    private fun takeAround(afterWindow: Int, around: () -> Around?): Boolean {
+        if (surroundingGiven != true || edited || before != null || after != null) return false
         val read = around()
         if (read == null) {
             if (!readsRefused()) surroundingGiven = false
-            return
+            return false
         }
         val a = minOf(read.selStart, read.selEnd)
         val b = maxOf(read.selStart, read.selEnd)
-        if (a < 0 || b > read.text.length) return
+        if (a < 0 || b > read.text.length) return false
         // Fewer characters than asked for: nothing more there, as [readSide] takes it.
         before = Side(read.text.substring(0, a), whole = a < BEFORE_WINDOW)
-        after = Side(read.text.substring(b), whole = read.text.length - b < AFTER_WINDOW)
+        after = Side(read.text.substring(b), whole = read.text.length - b < afterWindow)
         selectedRead = read.text.substring(a, b)
+        return true
     }
 
     private fun readSide(n: Int, window: Int, read: (Int) -> CharSequence?): Side {

@@ -318,6 +318,7 @@ data class LanguageManifest(
                 equivalentLetters = letterMap(obj, "equivalentLetters"),
                 finalForms = letterMap(obj, "finalForms"),
                 wordMarks = letters(obj, "wordMarks", 16),
+                rareSpellingSlipLength = obj.optInt("rareSpellingSlipLength", 1..64) ?: Int.MAX_VALUE,
             )
             obj.finish()
             // A manifest with no special rules gets the shared DEFAULT, as code did before.
