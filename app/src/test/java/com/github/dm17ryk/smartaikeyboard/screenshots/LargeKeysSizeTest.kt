@@ -332,7 +332,9 @@ class LargeKeysSizeTest(
          * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
          * (less 0.02) in any of the cases above, by the letters' ink: a lone hexagon's with hints (honey_light, blueprint:
          * their corner hint under the hexagon's slanted edge, the letters under it, the mechanical Russian pages at a normal
-         * key's size; a honeycomb's hint at its top point leaves honey_dark at least 1.42, #778), and the ring
+         * key's size; a honeycomb's hints at its top points leave honey_dark at least 1.37 on its mechanical Russian page,
+         * #778: each row's hints stand at the top its widest takes, the "№" over х, and the letters under the narrower
+         * ones fit that much lower), and the ring
          * glyph skin's round faces are laid out by their rings. The typewriter, steam and sweet mix skins' round faces
          * inside their rims hold the letters centred (#779), at least 1.2 times a normal key's: the circle's narrowing
          * top and foot hold the tall letters (Й, Щ, ק). A growth under 1 is a page at the normal
@@ -362,6 +364,7 @@ class LargeKeysSizeTest(
             "alien_glyphs" to 0.98f,
             "alien_membrane" to 0.98f,
             "honey_light" to 0.98f,
+            "honey_dark" to 1.35f,
             "blueprint" to 0.98f,
             "newyear_red_gold" to 0.95f,
             "newyear_silver_blue" to 0.90f,

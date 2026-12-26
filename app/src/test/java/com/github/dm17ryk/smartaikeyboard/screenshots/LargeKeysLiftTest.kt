@@ -49,6 +49,7 @@ class LargeKeysLiftTest(
     private val hints: Boolean,
     private val device: Device,
     private val look: Look,
+    private val mechanical: Boolean,
 ) {
 
     /** The room under a letter the page's look keeps, as a share of its size: less on a mechanical face (#768). */
@@ -64,7 +65,7 @@ class LargeKeysLiftTest(
             activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
             val board = DynamicKeyboardView(activity) { }.apply {
                 val base = KeyboardStyle(entrance = false, showHints = hints, lighting = LightingStyle(reflections = false))
-                val look = Skins.byId(skinId)?.let { base.withSkin(it) } ?: base
+                val look = (Skins.byId(skinId)?.let { base.withSkin(it) } ?: base).copy(mechanical = mechanical)
                 style = look.withLargeKeys().shown(systemNight = true)
                 langLabel = "x"
                 buildInto(keys, letterPage(KeyboardLoader.load(activity, page.xml)))
@@ -87,8 +88,11 @@ class LargeKeysLiftTest(
             if (!hints || skinId !in PAST_FACE_WITH_HINTS) {
                 assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
             }
-            // A honeycomb's hints sit at their hexagons' top points (#778), where the slanted edges hold them, not raised with the page.
-            if (hints) hintsRaised(letters, density, raised = Skins.byId(skinId)?.outline != KeyOutline.HONEYCOMB)
+            // A honeycomb's hints sit at their hexagons' top points (#778), where the slanted edges hold them, not raised
+            // with the page: one line in each row instead.
+            val honeycomb = Skins.byId(skinId)?.outline == KeyOutline.HONEYCOMB
+            if (hints) hintsRaised(letters, density, raised = !honeycomb)
+            if (hints && honeycomb) hintsInRows(letters)
             if (!hints) {
                 letters.forEach { l ->
                     val room = l.face.bottom - l.ink.bottom
@@ -123,7 +127,7 @@ class LargeKeysLiftTest(
      * The hints went up together (#669) until the highest of their letters, in any form, is where the top of their
      * line was laid out ([CORNER_GAP_DP] under the face's top): so the highest shown is no higher than that, and not
      * much lower. Each stays on its face. Checked as the page is shown, Shift on or off. Hints not [raised] (a
-     * honeycomb's, at the top point) are only checked on their faces.
+     * honeycomb's, at the top point) are checked on their faces here, and in their rows by [hintsInRows].
      */
     private fun hintsRaised(letters: List<Letter>, density: Float, raised: Boolean) {
         val withHints = letters.filter { it.hint != null }
@@ -136,6 +140,20 @@ class LargeKeysLiftTest(
         withHints.forEach { l ->
             val hint = l.hint!!
             assertTrue("$this: the hint over '${l.text}' leaves its face ($hint on ${l.face})", hint.top > l.face.top && hint.right < l.face.right)
+        }
+    }
+
+    /**
+     * A honeycomb's hints at their top points (#778) stand on one line in each row, Shift off or on: their baselines lie
+     * no more than [ROW_SPREAD_PX] apart, a pixel of rounding, as the hints of a row take one size and one top. Each at
+     * the size its own letter left it, from the top its own width allowed, they lay up to 6 dp apart (the ";" over b
+     * over the "?" over m, the "(" over ל over the "=" over ח), the "1" over й 2.7 dp above the "2" beside it.
+     */
+    private fun hintsInRows(letters: List<Letter>) {
+        letters.filter { it.hint != null }.groupBy { it.row }.forEach { (row, hinted) ->
+            val spread = hinted.maxOf { it.hintBaseline } - hinted.minOf { it.hintBaseline }
+            val shown = hinted.joinToString { "${it.hintText} over ${it.text}" }
+            assertTrue("$this: the hints of row $row stand $spread px apart: $shown", spread <= ROW_SPREAD_PX)
         }
     }
 
@@ -213,6 +231,8 @@ class LargeKeysLiftTest(
         val size: Float,
         val row: Int,
         val glow: Float = 0f,
+        val hintText: String = "",
+        val hintBaseline: Float = 0f,
     )
 
     /** The letters of the page's letter rows (not the bottom row), with their faces and hints. */
@@ -238,6 +258,7 @@ class LargeKeysLiftTest(
             hintLineTop = corner?.top?.toFloat() ?: 0f, hintAt = corner?.let { it.top + it.translationY } ?: 0f,
             dy = main.translationY, capitalDrop = KeyLegend.capitalDrop(main.paint), liftsTails = cap.liftsTails, size = main.textSize,
             row = row, glow = main.shadowRadius,
+            hintText = corner?.text?.toString().orEmpty(), hintBaseline = corner?.let { it.top + it.translationY + it.baseline } ?: 0f,
         )
     }
 
@@ -263,7 +284,7 @@ class LargeKeysLiftTest(
         }
     }
 
-    override fun toString() = "$skinId ${page.id}${if (hints) " with hints" else ""}" +
+    override fun toString() = "$skinId${if (mechanical) " mechanical" else ""} ${page.id}${if (hints) " with hints" else ""}" +
         if (device == Device.PHONE && look == Look.DARK) "" else " (${device.id} ${look.id})"
 
     companion object {
@@ -272,6 +293,12 @@ class LargeKeysLiftTest(
 
         /** A pixel's rounding: what Shift may move a letter by, beyond its capital's drop. */
         private const val ONE_PX = 1f
+
+        /**
+         * How far apart a honeycomb row's hints at their top points may stand (#778): one pixel, as each key rounds its
+         * hint's top to a whole pixel under a face the stagger moves by a fraction of one.
+         */
+        private const val ROW_SPREAD_PX = 1f
 
         /** How much lower than its line's top the page's highest hint may stay: the forms Shift shows may reach higher. */
         private const val HINT_SPREAD_DP = 1.5f
@@ -302,14 +329,18 @@ class LargeKeysLiftTest(
          */
         private val SCREENS = listOf(Device.TABLET7 to Look.DARK, Device.PHONE to Look.LARGE_FONT)
 
+        /** The honeycomb skins, whose hints stand at their top points in rows (#778): flat above, mechanical too. */
+        private val HONEYCOMBS = Skins.ALL.filter { it.outline == KeyOutline.HONEYCOMB }.map { it.id }
+
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} hints={2} {3} {4}")
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} hints={2} {3} {4} mechanical={5}")
         fun cases(): List<Array<Any>> =
-            SKINS.flatMap { s -> PAGES.flatMap { p -> listOf(false, true).map { arrayOf<Any>(s, p, it, Device.PHONE, Look.DARK) } } } +
+            SKINS.flatMap { s -> PAGES.flatMap { p -> listOf(false, true).map { arrayOf<Any>(s, p, it, Device.PHONE, Look.DARK, false) } } } +
                 SCREENS.flatMap { (d, l) ->
                     listOf("none", "newyear_night_snow").flatMap { s ->
-                        listOf(LegendPage.LARGE_SHIFT, LegendPage.RU_LARGE_SHIFT).map { arrayOf<Any>(s, it, true, d, l) }
+                        listOf(LegendPage.LARGE_SHIFT, LegendPage.RU_LARGE_SHIFT).map { arrayOf<Any>(s, it, true, d, l, false) }
                     }
-                }
+                } +
+                HONEYCOMBS.flatMap { s -> PAGES.map { arrayOf<Any>(s, it, true, Device.PHONE, Look.DARK, true) } }
     }
 }

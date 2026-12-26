@@ -2395,6 +2395,8 @@ class DynamicKeyboardView(
                 else -> legend.apply(share, hintFor)
             }
         }
+        // A honeycomb's hints at their top points stand on one line in each row (#778).
+        evenTopHints()
         // A Large keys page lowers only its full stop under its hint ([lowerMark], #845): its letters keep their places.
         dropUnderRim()
         // One lift with Shift off and on, measured at the page's size with Shift off (#669); each letter row of its own
@@ -2606,7 +2608,8 @@ class DynamicKeyboardView(
         val top = faceRect.top
         val atTop = (top + gap).roundToInt()
         val face: FaceArea = cap.restingRoundFace(w, h) ?: cap.restingSkinFace(w, h) ?: return atTop
-        val half = hintWidth(view, legend) * legend.minHintShare / 2f
+        // A honeycomb's top hints (#778) all take the top their row's widest allows ([rowHintWidth]): one top per row.
+        val half = (if (legend in largeHintsOnTop) rowHintWidth(legend) else hintWidth(view, legend) * legend.minHintShare) / 2f
         // The hint's middle, put over the face's ([faceAcross]).
         val dx = w / 2f + (faceRect.centerX() - w / 2f).roundToInt() - faceRect.centerX()
         val cy = faceRect.centerY()
@@ -2628,6 +2631,33 @@ class DynamicKeyboardView(
     private fun faceAcross(cap: KeycapDrawable, w: Int, h: Int): Int {
         measuredAt(cap, w, h) { cap.restingFace(faceRect, keepToCurve = false) }
         return (faceRect.centerX() - w / 2f).roundToInt()
+    }
+
+    /**
+     * The width, px, of the widest hint at its least size of the large keys in [legend]'s row ([rimTop]): a honeycomb's
+     * row of hints at their top points (#778) all stand at the top it takes. At their own tops, each as high as its own
+     * width allowed, a narrow hint stood up to 2.3 dp higher than a wide one ("-" over п, "№" over х). Their letters
+     * fit under them there: about 2 to 3.5% smaller on honey_dark's pages than with each hint at its own top.
+     */
+    private fun rowHintWidth(legend: KeyLegend): Float {
+        val row = keyRow[legend.main]
+        return legends.filter { it.main in largeCaps && keyRow[it.main] == row }
+            .maxOf { other -> other.corner?.let { hintWidth(it, other) * other.minHintShare } ?: 0f }
+    }
+
+    /**
+     * Draws the hints at a honeycomb's top points (#778) of each row at one size, the smallest of the row, so they stand
+     * on one line: each took the size its own letters left it, all from the row's one top ([rowHintWidth]), so a hint
+     * that gave way to a tall letter (the "1" over й's breve, the ";" over b) stood with its foot up to 6 dp higher than
+     * its row's. Smaller, a hint only keeps further off its letters. Each Shift press sizes the hints anew, so this
+     * follows every fit.
+     */
+    private fun evenTopHints() {
+        for (row in largeHintsOnTop.groupBy { keyRow[it.main] }.values) {
+            val hints = row.mapNotNull { it.corner as? TextView }.filter { it.text.isNotBlank() }
+            val least = hints.minOfOrNull { it.textSize } ?: continue
+            hints.forEach { if (it.textSize != least) it.setTextSize(TypedValue.COMPLEX_UNIT_PX, least) }
+        }
     }
 
     /** The least room, dp, [legend]'s letters keep from its hint: more under a hint at a honeycomb's top point ([HEX_TOP_GAP_DP]). */
