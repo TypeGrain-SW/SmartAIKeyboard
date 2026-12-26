@@ -22,6 +22,9 @@ import java.io.BufferedReader
  * A fourth field [KEYS] makes a slip one the keys' own search takes too, for a typed word the
  * dictionary lacks ([forKeys], #705): Russian "ь" for "ъ", a letter behind a long press that many
  * writers never type. A typed [LEFT_OUT] ("-") stands for the letter left out ([leftOutCost]).
+ *
+ * A line of one word is a [realWords] word (#848). A version before it skips such a line as one
+ * that does not parse.
  */
 class SpellingSlips(
     costs: Map<Pair<Char, Char>, Double>,
@@ -29,6 +32,12 @@ class SpellingSlips(
     leftOut: Map<Char, Double> = emptyMap(),
     /** The slips ([costs] keys, and [LEFT_OUT] to a letter) the keys' search takes too ([KEYS]). */
     private val keys: Set<Pair<Char, Char>> = emptySet(),
+    /**
+     * Real words the dictionary lacks that lie one slip of this table from a dictionary word
+     * ("перифразировать", "интраверт"), in lower case (#848). Only the rarer words' slip rule reads
+     * them, and leaves them as typed: they are not known, offered or learned for it.
+     */
+    val realWords: Set<String> = emptySet(),
 ) {
 
     /** For each typed letter, the letters it may stand for and the cost of each. */
@@ -79,12 +88,14 @@ class SpellingSlips(
         private class Slip(val typed: Char, val meant: Char, val cost: Double, val keys: Boolean)
 
         fun load(reader: BufferedReader): SpellingSlips {
-            val slips = reader.lineSequence().map { it.substringBefore('#').trim() }.mapNotNull(::parse).toList()
+            val lines = reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList()
+            val slips = lines.mapNotNull(::parse)
             val (out, written) = slips.partition { it.typed == LEFT_OUT }
             return SpellingSlips(
                 written.associate { (it.typed to it.meant) to it.cost },
                 out.associate { it.meant to it.cost },
                 slips.filter { it.keys }.mapTo(HashSet()) { it.typed to it.meant },
+                lines.filter { l -> l.length > 1 && l.all(Char::isLetter) }.mapTo(HashSet()) { it.lowercase() },
             )
         }
 
