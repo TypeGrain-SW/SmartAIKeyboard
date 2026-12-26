@@ -78,8 +78,12 @@ class CatalogWordsTest {
         for (line in listOf(catalogDescription(he, model), catalogFacts(he, model, "Q4_K_M"), catalogMarks(he, model))) {
             val parts = line.split(" · ")
             assertTrue(line, parts.size > 1)
-            parts.forEach { assertTrue(line, it.startsWith("⁨") && it.endsWith("⁩")) }
+            parts.forEach { assertTrue(line, it.startsWith("\u2068") && it.endsWith("\u2069")) }
         }
+        // A number keeps its own left-to-right order inside the Hebrew words: "340", "1.2M", "32K".
+        val facts = catalogFacts(he, model, "Q4_K_M")
+        assertTrue(facts, "\u2066340\u2069" in facts && "\u20661.2M\u2069" in facts)
+        assertTrue("\u206632K\u2069" in catalogDescription(he, model))
     }
 
     @Test
