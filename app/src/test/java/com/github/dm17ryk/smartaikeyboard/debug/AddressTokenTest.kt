@@ -104,6 +104,30 @@ class AddressTokenTest {
     }
 
     @Test
+    fun `a local part in quotes or brackets after Chinese text is hidden with what is in them (#742)`() {
+        // The break right before the at sign used to leave the local part empty: the whole address was readable.
+        assertEquals(listOf("张三\"@example.com"), addresses("联系\"张三\"@example.com"))
+        assertEquals(listOf("张三」@example.com"), addresses("联系「张三」@example.com"))
+        assertEquals(listOf("张三”@example.com"), addresses("联系“张三”@example.com"))
+        assertEquals(listOf("张三)@example.com"), addresses("联系(张三)@example.com"))
+        assertTrue(AddressToken.hasAddress("联系「张三」@example.com"))
+        assertEquals("a mention in quotes or brackets stays readable", emptyList<String>(), addresses("你好\"@bob\"谢谢"))
+        assertEquals(emptyList<String>(), addresses("你好「@bob」谢谢"))
+    }
+
+    @Test
+    fun `a name joined by an apostrophe or a middle dot, and a domain glued to such letters, are hidden whole (#742)`() {
+        assertEquals(listOf("联系o'neil@example.com"), addresses("联系o'neil@example.com"))
+        assertEquals(listOf("安娜·李@例子.中国"), addresses("安娜·李@例子.中国"))
+        assertEquals(listOf("アンナ・リー@example.com"), addresses("アンナ・リー@example.com"))
+        assertEquals(listOf("anna@shop商店.example.com"), addresses("anna@shop商店.example.com"))
+        assertEquals(listOf("anna@example．中国"), addresses("anna@example．中国"))
+        // An apostrophe next to Chinese text quotes it; the text after the address stays readable.
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("他说'anna@zorbex.qrnt'谢谢"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("邮箱：anna@zorbex.qrnt请联系我"))
+    }
+
+    @Test
     fun `the cursor in Chinese text after an address is not in it`() {
         val text = "我的邮箱是：anna@zorbex.qrnt请联系我"
         val end = text.indexOf("请")

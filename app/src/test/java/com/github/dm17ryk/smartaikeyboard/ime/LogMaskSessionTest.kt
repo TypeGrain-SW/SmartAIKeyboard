@@ -514,6 +514,50 @@ class LogMaskSessionTest {
         }
     }
 
+    /** The text the `text` events of [action] show, after [LogMask], on a field started as [start] does with [withheld] and [initial]. */
+    private fun loggedTexts(withheld: Boolean, initial: String = "", untold: Boolean = false, action: () -> Unit): List<String> {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start(withheld = withheld, initial = initial, untold = untold)
+        val before = DebugLog.recentEvents().toSet()
+        action()
+        service.onFinishInputView(true)
+        pause()
+        val mask = LogMask()
+        return DebugLog.recentEvents().filter { it !in before }.map { JSONObject(mask.maskLine(it)) }
+            .filter { it.getString("e") == "text" }.map { it.optString("text") }
+    }
+
+    @Test
+    fun `ordinary chat after the app's draft in an editor that keeps its text is logged readable`() {
+        // The draft makes the field one that may hold an address; its text of several words is shown, as no address is in it.
+        val texts = loggedTexts(withheld = true, initial = "hey") {
+            pause()
+            typeKeys(" how are you so ", Way())
+        }
+        assertTrue("the field's text was logged: $texts", texts.any { "how are you" in it })
+    }
+
+    @Test
+    fun `ordinary chat where the editor did not tell the cursor is logged readable`() {
+        val texts = loggedTexts(withheld = true, untold = true) { typeKeys("how are you so ", Way()) }
+        assertTrue("the field's text was logged: $texts", texts.any { "how are you" in it })
+    }
+
+    @Test
+    fun `the message after one with an address is logged readable in an editor that keeps its text`() {
+        val texts = loggedTexts(withheld = true) {
+            typeKeys("mail anna@zorbex.qrnt ", token)
+            // The app sent the message (its own Send button): the field is empty.
+            field.setText("")
+            field.setSelection(0)
+            report()
+            pause()
+            typeKeys("see you soon ", Way())
+        }
+        assertTrue("the next message was logged: $texts", texts.any { "see you soon" in it })
+        assertTrue("no part of the address: $texts", texts.none { "zorbex" in it || "qrnt" in it })
+    }
+
     // ------------------------------------------------------------------ #742: an editor that gives no text, the edit panel, a cursor not told
 
     @Test

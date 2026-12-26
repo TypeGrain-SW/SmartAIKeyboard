@@ -1700,8 +1700,11 @@ class LlmKeyboardService : InputMethodService() {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
         val text = fieldWindow?.forLog()
         // A field that held an address its text no longer shows (a view that drops its text after each commit leaves "com"): all
-        // stars, as its parts may be the address's (#742).
-        val shown = if (text != null && addressInField && !AddressToken.hasAddress(text)) "*".repeat(text.length) else text
+        // stars, as its parts may be the address's (#742). Only a single word, which is what such a view gives: text of more words
+        // is the field's own (a draft, the next message after one with an address), and the log hides any address in it.
+        val leftOver = text != null && addressInField && text.isNotBlank() && text.trim().none(AddressToken::isSpace) &&
+            !AddressToken.hasAddress(text)
+        val shown = if (leftOver && text != null) "*".repeat(text.length) else text
         DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to shown)
     }
 
