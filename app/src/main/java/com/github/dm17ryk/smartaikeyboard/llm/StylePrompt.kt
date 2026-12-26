@@ -52,19 +52,19 @@ enum class Style(
     GEN_Z("Gen Z", "in the slang young people write today (Gen Z), with current words of that language, not English slang translated word by word", StyleGroup.TONE),
 
     // Playful styles (#150): any language.
-    YODA("Yoda", "the way Yoda speaks: the main verb or the object first, then the subject, and the helping verb at the very end", StyleGroup.FUN, forFun = true, guide = SlangGuides.YODA),
+    YODA("Inverted word order", "with the word order inverted: the main verb or the object first, then the subject, and the helping verb at the very end", StyleGroup.FUN, forFun = true, guide = SlangGuides.YODA),
     PIRATE("Pirate", "like an old-time pirate, with pirate words and exclamations of that language (arr, matey, ahoy in English)", StyleGroup.FUN, forFun = true),
-    SHAKESPEARE("Shakespearean", "in the lofty, theatrical verse of Shakespeare's plays: lines of iambic pentameter (about ten syllables), in rhymed couplets where they come naturally (thou, thee, hath, doth in English; the same old, poetic stage style in other languages)", StyleGroup.FUN, forFun = true, verse = true),
+    SHAKESPEARE("Theatrical verse", "in lofty, theatrical verse of the old stage: lines of iambic pentameter (about ten syllables), in rhymed couplets where they come naturally (thou, thee, hath, doth in English; the same old, poetic stage style in other languages)", StyleGroup.FUN, forFun = true, verse = true),
 
     // Slangs and dialects (#150): the answer is in their base language (#207).
     FENYA("Феня", "in Russian thieves' cant (феня, блатная музыка)", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.FENYA),
     ODESSA("Одесский говор", "in Odessa Jewish speech (одесский говор) of the old Odessa streets: lively, ironic and warm, full of turns of phrase", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.ODESSA),
     PADONKI("Олбанский", "in the 2000s Russian internet slang олбанский (язык падонков), with deliberate misspellings like «превед», «аффтар жжот», «зачот», «йа креведко»", StyleGroup.SLANG, forFun = true, base = "ru"),
-    // Poets and a cartoon (#282).
-    PUSHKIN("Пушкин", "in the Russian of Pushkin's time, as verse in his manner: rhymed iambic tetrameter, as in «Евгений Онегин»", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.PUSHKIN, verse = true),
-    MAYAKOVSKY("Маяковский", "as a poem in the manner of Mayakovsky: loud, declamatory accented verse in his «лесенка» (stepped lines), with bold new words and rhymes at the line ends", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.MAYAKOVSKY, verse = true),
-    YESENIN("Есенин", "as a lyrical poem in the manner of Yesenin: village Russia, tender images and colour words, accented rhymed quatrains with cross rhyme (ABAB)", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.YESENIN, verse = true),
-    POOH("Винни-Пух", "the way Winnie-the-Pooh speaks in the Soviet cartoon (Винни-Пух): naive, cheerful and a little philosophical, with his chains of reasoning and a little made-up ditty", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.POOH),
+    // Verse manners and a cheerful thinker (#282), under our own descriptive names (#892).
+    PUSHKIN("Старинный стих", "in the Russian of the early 19th century, as verse of that time: rhymed iambic tetrameter", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.PUSHKIN, verse = true),
+    MAYAKOVSKY("Стихи лесенкой", "as a loud, declamatory poem of accented verse in «лесенка» (stepped lines), with bold new words and rhymes at the line ends", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.MAYAKOVSKY, verse = true),
+    YESENIN("Деревенская лирика", "as a lyrical poem about village Russia, tender images and colour words, accented rhymed quatrains with cross rhyme (ABAB)", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.YESENIN, verse = true),
+    POOH("Добродушный философ", "the way a kind, slow-thinking dreamer speaks: naive, cheerful and a little philosophical, with step-by-step chains of reasoning and a little made-up ditty", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.POOH),
     COCKNEY("Cockney", "in Cockney rhyming slang, replacing words with rhyming phrases like apples and pears (stairs), dog and bone (phone), plates of meat (feet)", StyleGroup.SLANG, forFun = true, base = "en"),
     // English parallels of Феня (#214).
     THIEVES_CANT("Thieves' cant", "in old English thieves' cant, the secret speech of 17th- and 18th-century rogues, beggars and thieves", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.THIEVES_CANT),
@@ -73,7 +73,7 @@ enum class Style(
     AUSSIE("Aussie slang", "in Australian slang, with words like arvo, brekkie, mate, reckon, heaps, no worries, fair dinkum", StyleGroup.SLANG, forFun = true, base = "en"),
     JAZZ("1920s jazz", "in 1920s American jazz-age slang, with words like the bee's knees, swell, the cat's pajamas, ritzy, giggle water", StyleGroup.SLANG, forFun = true, base = "en"),
     // A poet and the music (#282).
-    ELIZABETHAN("Elizabethan English", "in the English of Shakespeare's time (Elizabethan English), as verse in his manner: thou, thee, thy, thine with their own verb forms, in iambic pentameter", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.ELIZABETHAN, verse = true),
+    ELIZABETHAN("Elizabethan English", "in the English of the late 16th century (Elizabethan English), as verse of that time: thou, thee, thy, thine with their own verb forms, in iambic pentameter", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.ELIZABETHAN, verse = true),
     HIP_HOP("Hip-hop", "as a short rap verse: one bar per line, rhymes at the line ends, a steady flow and hip-hop slang like lit, drip, no cap, bars, fire, homie, flex", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.HIP_HOP, verse = true),
     // Street talk (#325): everyday street speech as prose, next to Hip-hop's verse.
     STREET_TALK("Street talk", "in casual American street talk, as prose: greetings and address words like yo, wassup, bro, homie, dawg, fam, and words like finna, bet, deadass, no cap, lowkey, ain't, gonna, y'all", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.STREET_TALK),

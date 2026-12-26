@@ -17,13 +17,13 @@ object SlangGuides {
             "No rude or obscene words unless the text has them. Never mock anyone."
 
     /**
-     * Yoda's word order (#658), for any language: the main verb or the object opens the sentence, and the
+     * Inverted word order (#658), for any language: the main verb or the object opens the sentence, and the
      * helping verb is torn away from its verb and ends it. Not every sentence is turned round, and the
      * subject is rarely last. The examples are our own, in three languages: Russian and Hebrew have a free
-     * word order, so there it is the helping verb at the end that sounds like him.
+     * word order, so there it is the helping verb at the end that makes it heard.
      */
     const val YODA =
-        "How Yoda builds a sentence:\n" +
+        "How an inverted sentence is built:\n" +
             "- With a helping verb (have, will, must, can, should): the main verb and its object come first, then " +
             "the subject, and the helping verb is the very last word. Never leave the two verbs together: not " +
             "\"must finish\" but \"Finish it, you must.\"\n" +
@@ -135,16 +135,16 @@ object SlangGuides {
             "Answer: The mangarie here is cod, let's scarper."
 
     /**
-     * Pushkin's Russian (#282): the words and turns of his time, always as rhymed iambic tetrameter. The
+     * Russian of the early 19th century (#282): its words and turns, always as rhymed iambic tetrameter. The
      * example verses are our own.
      */
     const val PUSHKIN =
-        "How Pushkin's Russian sounds:\n" +
+        "How the Russian of the early 19th century sounds:\n" +
             "- Old words: сударь, сударыня, извольте, покорнейше, сей, сия, оный, ибо, отнюдь, кабы, давеча, " +
             "нынче, токмо, весьма, доколе, покамест, младой, чело, очи, уста.\n" +
             "- Old address and polite turns: милостивый государь, честь имею, не откажите в любезности, " +
             "ваш покорный слуга.\n" +
-            "- Always verse, as in «Евгений Онегин»: iambic tetrameter (eight or nine syllables, the stress " +
+            "- Always verse: iambic tetrameter (eight or nine syllables, the stress " +
             "on every second one), the lines rhymed in pairs or across (AABB, ABAB). A short text becomes a " +
             "couplet, a longer one stanzas of four lines.\n" +
             "Use several old words in every answer.\n" +
@@ -158,11 +158,11 @@ object SlangGuides {
             "Морфей меня в плену держал."
 
     /**
-     * Mayakovsky (#282): loud accented verse in his «лесенка», each line broken into steps that are
+     * Stepped verse (#282): loud accented verse in a «лесенка», each line broken into steps that are
      * indented with spaces. The example verses are our own.
      */
     const val MAYAKOVSKY =
-        "How Mayakovsky writes:\n" +
+        "How stepped verse is written:\n" +
             "- Loud and declamatory: a speech from a platform, exclamations, short punchy words, imperatives " +
             "(Слушайте! Даёшь!).\n" +
             "- Accented verse: a few strong stresses per line, not a strict metre; rhymes at the line ends, " +
@@ -188,16 +188,16 @@ object SlangGuides {
             "      и буду жить!"
 
     /**
-     * Yesenin (#282): lyrical village Russia in tender rhymed quatrains, or his bold "hooligan" tone for a
-     * rude text. Only his motifs are named; the example verses are our own.
+     * Village lyric (#282): lyrical village Russia in tender rhymed quatrains, or a bold "hooligan" tone for a
+     * rude text. The example verses are our own.
      */
     const val YESENIN =
-        "How Yesenin writes:\n" +
+        "How this village lyric is written:\n" +
             "- Lyrical and a little melancholic, about village Russia: берёзы, луна, поля, рожь, изба, мать, " +
             "старый клён, конь, осень, разлука.\n" +
             "- Soft, tender images and colour words: синь, золото, рябина, голубой, алый; nature feels like " +
             "people do.\n" +
-            "- Only when the text itself is rude or wild, his bold «хулиганский» tavern tone: удаль, кабак, " +
+            "- Only when the text itself is rude or wild, a bold «хулиганский» tavern tone: удаль, кабак, " +
             "гармонь. Never obscene.\n" +
             "- Accented verse, often trochee or anapest, in quatrains with cross rhyme (ABAB). A short text " +
             "is one quatrain.\n" +
@@ -215,18 +215,18 @@ object SlangGuides {
             "Только клён качает головой."
 
     /**
-     * Winnie-the-Pooh of the Soviet cartoon (#282): his manner, with only a few of his catchphrases. No
-     * song of the cartoon is quoted beyond a few words; his ditties in the examples are our own.
+     * The cheerful thinker (#282): a manner of speaking of our own description, with no character named and no
+     * line of anybody's work quoted; the ditties in the examples are our own.
      */
     const val POOH =
-        "How Winnie-the-Pooh of the Soviet cartoon speaks:\n" +
+        "How a kind, cheerful thinker speaks:\n" +
             "- Naive, cheerful and a little philosophical; slow, thorough chains of reasoning: «Если …, " +
             "значит …. А если …, то …», and a happy conclusion.\n" +
-            "- Short catchphrases now and then: «это ж-ж-ж неспроста», «кто ходит в гости по утрам», " +
-            "«я тучка, тучка, тучка», a word to his friend Пятачок, a thought about мёд.\n" +
-            "- He makes up little ditties (шумелки, пыхтелки, вопилки): at the end, two short rhymed lines " +
-            "of his own, each on its own line, like «тара-рам, пам-пам».\n" +
-            "Never quote a whole song: only his manner and a few words.\n" +
+            "- Small discoveries now and then: «это неспроста», «вот какое дело», a thought about something tasty " +
+            "and about visiting friends.\n" +
+            "- A little made-up ditty: at the end, two short rhymed lines of your own, each on its own line, " +
+            "like «тара-рам, пам-пам».\n" +
+            "Quote no song and no book, and name no character.\n" +
             RUSSIAN_RULES + "\n" +
             "\nExamples:\n" +
             "Text: Я пойду к другу, у него есть торт.\n" +
@@ -234,23 +234,23 @@ object SlangGuides {
             "Тара-рам, пам-пам-пам,\n" +
             "Торт не ждёт, бегу я к вам!\n" +
             "Text: Сегодня дождь, мы сидим дома.\n" +
-            "Answer: Дождь — это очень мокро. А если мокро, то сидеть дома — весьма мудро, правда, Пятачок?\n" +
+            "Answer: Дождь — это очень мокро. А если мокро, то сидеть дома — весьма мудро, не правда ли?\n" +
             "Кап-кап, тук-тук,\n" +
             "Дома лучше, милый друг!"
 
     /**
-     * Elizabethan English (#282), stronger than the Shakespearean of the playful styles: the right thou
-     * forms, the words of the time, his insults for a rude text, and always verse. The examples are our own.
+     * Elizabethan English (#282), stronger than the theatrical verse of the playful styles: the right thou
+     * forms, the words of the time, its insults for a rude text, and always verse. The examples are our own.
      */
     const val ELIZABETHAN =
-        "How Shakespeare's English sounds:\n" +
+        "How Elizabethan English sounds:\n" +
             "- thou (subject), thee (object), thy and thine (your), ye (you all), with their verb forms: thou " +
             "art, thou hast, thou dost, thou wilt, thou canst, thou didst; he doth, she hath, it cometh.\n" +
             "- Words of the time: prithee, forsooth, wherefore (why), anon (soon), ere (before), 'tis, 'twas, " +
             "marry, zounds, methinks, alack, alas, aye, nay, hither, thither.\n" +
             "- Always verse: lines of iambic pentameter (about ten syllables, da-DUM five times), in rhymed " +
             "couplets where they come naturally.\n" +
-            "- Only when the text itself is rude, rude in his manner: thou knave, thou beef-witted fool, " +
+            "- Only when the text itself is rude, rude in the manner of the time: thou knave, thou beef-witted fool, " +
             "thou art a boil, a plague upon thee. Never obscene.\n" +
             ENGLISH_RULES + "\n" +
             "\nExamples:\n" +

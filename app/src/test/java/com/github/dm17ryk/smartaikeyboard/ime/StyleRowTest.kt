@@ -71,17 +71,17 @@ class StyleRowTest {
 
     @Test
     fun `fun styles carry the mark on the button, the others do not`() {
-        assertEquals("Yoda ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.YODA))
+        assertEquals("Inverted word order ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.YODA))
         assertEquals("Феня ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.FENYA))
         assertEquals("Formal", StylePanelLogic.chipLabel(Style.FORMAL))
     }
 
     @Test
     fun `the poets and the cartoon are labelled in their own language (#282)`() {
-        assertEquals("Пушкин", Style.PUSHKIN.label)
-        assertEquals("Маяковский", Style.MAYAKOVSKY.label)
-        assertEquals("Есенин", Style.YESENIN.label)
-        assertEquals("Винни-Пух", Style.POOH.label)
+        assertEquals("Старинный стих", Style.PUSHKIN.label)
+        assertEquals("Стихи лесенкой", Style.MAYAKOVSKY.label)
+        assertEquals("Деревенская лирика", Style.YESENIN.label)
+        assertEquals("Добродушный философ", Style.POOH.label)
         assertEquals("Elizabethan English", Style.ELIZABETHAN.label)
         assertEquals("Hip-hop", Style.HIP_HOP.label)
         assertEquals("ru", StyleMenu.targetAfterStyle(Style.PUSHKIN, "en"))
@@ -177,7 +177,7 @@ class StyleRowTest {
         assertTrue(task.startsWith("Rewrite this text in Cockney rhyming slang"))
         assertTrue(task.endsWith("Keep the meaning and the language of the text."))
         assertTrue(Style.COCKNEY.task("English").startsWith("Translate this text into English, writing it in Cockney"))
-        assertTrue(Style.YODA.task("Russian").startsWith("Translate this text into Russian, writing it the way Yoda speaks"))
+        assertTrue(Style.YODA.task("Russian").startsWith("Translate this text into Russian, writing it with the word order inverted"))
         assertFalse(Style.FENYA.fixes)
         assertEquals("Rewrite", Style.PIRATE.action(translating = false))
     }
