@@ -30,9 +30,15 @@ interface TextTarget {
     /**
      * Whether the editor shows text selected right now, read only where [composeBefore] would read the
      * field anyway: called once a word was found to pick up, and the [composeBefore] that follows uses
-     * the same read. False when the editor does not say.
+     * the same read. False when the editor does not say; true when the read was cut as the editor stopped
+     * answering in time (#782, #838): text may be selected then.
      */
     fun selectedNow(): Boolean = false
+    /**
+     * Whether text is selected now, as the editor says in the read of the text before the cursor the key
+     * makes anyway (#838); null when it is not known so: no read is added for it.
+     */
+    fun selectionShown(): Boolean? = null
     /**
      * Replace the [count] characters before the cursor with [text] shown as the word being typed:
      * a word already in the field becomes composing text again. Nothing is composing when called.
@@ -830,8 +836,12 @@ class AutocorrectSession(
         }
         keptAtMark = null
         wordBeforeDash = null // the dash or the word before it is being deleted
+        // Text selected since the correction, its report late (#838): the selection goes, not the correction,
+        // as with the report in, which ends the correction's undo. Also when the caller found it (Shift + Delete).
+        val selectedLate = undo != null && (selected == true || selected == false && target.selectionShown() == true)
+        if (selectedLate) undo = null
         if (takeBack()) return
-        if (backspaceIntoWord(selected)) return
+        if (backspaceIntoWord(if (selectedLate) true else selected)) return
         restored = null // deleting restored text edits it
         deleteOne()
     }

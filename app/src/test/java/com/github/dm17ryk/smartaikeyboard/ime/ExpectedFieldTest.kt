@@ -745,6 +745,46 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `the user's selection a read found before its report is a late report after the Delete that took it (#838)`() {
+        field.fieldStarted()
+        read("one two three four")
+        field.selectionReported(18, 18)
+        // "ur" selected, the app busy: the next key's read finds it before its report.
+        read("one two three four", 16, 18)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        // Past the end of the text now, but the selection the read found: late, and nothing moves.
+        field.selectionReported(16, 18)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        field.selectionReported(16, 16)
+        assertEquals(FieldState("one two three fo", 16, 16), field.state)
+        // Once reported, the same selection again is no late report any more.
+        field.selectionReported(16, 18)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a selection a read found is not waited for after another report or two seconds (#838)`() {
+        field.fieldStarted()
+        read("one two", 7)
+        field.selectionReported(7, 7)
+        read("one two", 4, 7)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        field.selectionReported(0, 0) // a tap elsewhere came first
+        field.selectionReported(4, 7)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+        field.fieldStarted()
+        read("one two", 7)
+        field.selectionReported(7, 7)
+        read("one two", 4, 7)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        now += 2_001
+        field.selectionReported(4, 7)
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
     fun `Enter and other keys sent as key events are the editor's to handle`() {
         for (key in listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_FORWARD_DEL)) {
             field.fieldStarted()

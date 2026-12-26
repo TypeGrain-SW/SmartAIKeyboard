@@ -1355,12 +1355,11 @@ class LlmKeyboardService : InputMethodService() {
      * cursor, with the spaces before it. A selection is deleted as Delete deletes it.
      */
     private fun deleteUnitForward(ic: InputConnection, sentence: Boolean) {
-        val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic, selected = true)
+        val limit = if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK + CLUSTER_PAD
+        if (selectedForward(ic, limit)) return deleteBack(ic, selected = true)
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
-        val limit = if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK + CLUSTER_PAD
         val after = ic.getTextAfterCursor(limit, 0)?.toString().orEmpty()
         val found = if (sentence) TextUnits.sentenceForward(after) else TextUnits.wordForward(after)
         val count = TextUnits.safeForward(after, found, whole = after.length < limit)
@@ -1407,14 +1406,23 @@ class LlmKeyboardService : InputMethodService() {
      * selection is deleted as Delete deletes it.
      */
     private fun deleteForward(ic: InputConnection) {
-        val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
-        if (selected) return deleteBack(ic, selected = true)
+        if (selectedForward(ic, CHAR_LOOKAHEAD)) return deleteBack(ic, selected = true)
         ic.finishComposingText()
         session.reset()
         val after = ic.getTextAfterCursor(CHAR_LOOKAHEAD, 0)?.toString().orEmpty()
         val count = forwardDeleteLength(after)
         if (count > 0) ic.deleteSurroundingText(0, count)
     }
+
+    /**
+     * Whether text is selected, for Shift + Delete, which then deletes the selection. The editor says, in
+     * the read of up to [after] characters after the cursor the key makes anyway (#838): a selection whose
+     * report is still on its way counts, with no read added. Where the editor gives no such read (before
+     * Android 12), the last report says while no edit was sent since, else the editor is asked.
+     */
+    private fun selectedForward(ic: InputConnection, after: Int): Boolean =
+        (ic as? EditTrackingConnection)?.selectionNow(after)
+            ?: if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
 
     /**
      * Where a slide from Delete started (#38, #406): the cursor and the text before it. Set while the
@@ -4818,6 +4826,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
         override fun hasSelection(): Boolean = connection?.let(::selectionMaybe) ?: false
+        override fun selectionShown(): Boolean? = (connection as? EditTrackingConnection)?.selectionNow()
 
         /** The read of [selectedNow] that found no selection, for the [composeBefore] right after it. */
         private var readFirst: Int? = null
@@ -4826,8 +4835,9 @@ class LlmKeyboardService : InputMethodService() {
         override fun selectedNow(): Boolean {
             val ic = connection ?: return false
             val reported = reportedCursor(ic)
-            // A selection: no word is picked up, so no composeBefore follows to take the read.
-            if (reported == -1) return true
+            // A selection: no word is picked up, so no composeBefore follows to take the read. Also when the read
+            // was cut (#782): a selection may be there, and the word is better left closed than a letter lost (#838).
+            if (reported == -1 || reported == null && readLimit.refusing) return true
             readFirst = reported
             readTaken = true
             return false
