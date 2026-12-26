@@ -46,12 +46,14 @@ jobs:
         if: steps.gradle.outputs.cache-hit != 'true'
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      # One build after the other: all at once, lint and the compilers need more memory than Gradle has.
+      # One build after the other: two compilations at once ran out of memory.
       - name: Fetch everything
         if: steps.gradle.outputs.cache-hit != 'true'
         run: |
-          ./gradlew --console=plain :app:assembleDebug :app:assemblePlay
-          ./gradlew --console=plain :app:testDebugUnitTest --tests '*.AbbreviationsTest' :app:testPlayUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:assembleDebug
+          ./gradlew --console=plain :app:testDebugUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:assemblePlay
+          ./gradlew --console=plain :app:testPlayUnitTest --tests '*.AbbreviationsTest'
           ./gradlew --console=plain :app:lintAnalyzeDebug
           # Gradle's locks belong to this machine, and its daemon must not write while the cache is packed.
           ./gradlew --stop
