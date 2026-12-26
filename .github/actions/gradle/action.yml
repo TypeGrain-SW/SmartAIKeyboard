@@ -1,0 +1,65 @@
+name: Gradle with its cache
+description: >
+  Sets up Gradle and restores one cache for every job of every workflow: the libraries, the lint tool, the
+  Gradle distribution and what Gradle made from them (#865).
+
+# Not setup-gradle's own cache. That one saves an entry per job and commit, and a job without an entry of
+# its own (lint, screenshots) got the entry saved last, whose job had not needed the lint tool or the test
+# libraries: they were downloaded in every run, until Maven Central answered 429. Its transforms hold the
+# app's own classes, so every run on master added over 600 MB, and the repository's 10 GB were full.
+#
+# This entry is saved once for each set of libraries, by ci.yml's job Gradle cache on master (fill: true).
+# After a change of the libraries the newest older entry is restored, and only the new ones are downloaded.
+
+inputs:
+  fill:
+    description: Only looks whether the entry is there, and saves it at the end of a successful job when it is not.
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: "'true' when there is an entry for exactly these libraries."
+    value: ${{ steps.look.outputs.cache-hit || steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # The files that name the libraries, not app/build.gradle.kts: it changes daily and takes its libraries
+    # from the version catalog. v1: raise it to have the entry made anew without a change of the libraries.
+    - name: Cache key
+      id: key
+      shell: bash
+      env:
+        LIBRARIES: ${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'settings.gradle.kts', 'build.gradle.kts', 'buildSrc/build.gradle.kts') }}
+      run: |
+        echo "prefix=gradle-all-v1-${RUNNER_OS}-" >> "$GITHUB_OUTPUT"
+        echo "key=gradle-all-v1-${RUNNER_OS}-${LIBRARIES}" >> "$GITHUB_OUTPUT"
+
+    # path is the same in both, or the entry would not be found: it is part of an entry's identity.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: look
+      if: inputs.fill == 'true'
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: true
+
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: restore
+      if: inputs.fill != 'true'
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    # Files newer than this were downloaded by the job (tools/ci_downloads.sh).
+    - shell: bash
+      run: touch "$RUNNER_TEMP/gradle-restored"
+
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-disabled: true
