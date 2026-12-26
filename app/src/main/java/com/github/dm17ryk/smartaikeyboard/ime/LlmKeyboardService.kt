@@ -295,17 +295,19 @@ class LlmKeyboardService : InputMethodService() {
      * Whether the text an event holds is part of an address: from the copy of the field as the keyboard's own edits leave it. Where
      * that is not known, yes when the field held an address before, no when it never did, so a field without one loses nothing.
      * Once the copy is known again, the field holds an address only when that text does (#742). Where it is not known, also yes
-     * in the domain after an at sign typed after a local part, and in a word the text before which is an address, whoever put that
-     * text there (a paste through the system menu, autofill, a drop: [AutocorrectSession.wordInEmail]). In an editor that never
+     * in the domain after an at sign typed after a local part; known or not, in a word the text before which is an address, whoever
+     * put that text there (a paste through the system menu, autofill, a drop: [AutocorrectSession.wordInEmail]). In an editor that never
      * gives its text whole ([textWithheld]), the field's address hides what is typed only where the cursor is not sure
      * ([tokenUnsure]): what is typed after a white space is a token of its own.
      */
     private fun addressNow(): Boolean {
         val state = expected.state
-        if (state == null) {
-            if (tokenInAddress || session.wordInEmail) return true
-            return if (textWithheld) tokenUnsure && (addressInField || outsideText) else addressInField
-        }
+        // A word the text before which is an address, also where the copy of the field is behind a tap told late (#742). Where the
+        // copy is not known, what is hidden as an address tells that the field holds one: its `text` event shows no part of it.
+        val inAddress = session.wordInEmail || state == null &&
+            (tokenInAddress || if (textWithheld) tokenUnsure && (addressInField || outsideText) else addressInField)
+        if (inAddress) addressInField = true
+        if (inAddress || state == null) return inAddress
         if (AddressToken.around(state.text, state.selStart, state.selEnd)) {
             addressInField = true
             return true
@@ -662,7 +664,9 @@ class LlmKeyboardService : InputMethodService() {
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
-        session.onCommitted = { learner.onCommitted(it) }
+        // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
+        // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
+        session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
         // Before the first dictionary loads, so it never offers one of them (#45).
@@ -1694,7 +1698,11 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun logFieldText(why: String) {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
-        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog())
+        val text = fieldWindow?.forLog()
+        // A field that held an address its text no longer shows (a view that drops its text after each commit leaves "com"): all
+        // stars, as its parts may be the address's (#742).
+        val shown = if (text != null && addressInField && !AddressToken.hasAddress(text)) "*".repeat(text.length) else text
+        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to shown)
     }
 
     /**
@@ -1775,9 +1783,9 @@ class LlmKeyboardService : InputMethodService() {
         addressInField = false
         scannedText = null
         scannedHasAddress = false
-        // Text before the cursor as the field starts (a draft, autofill) was not typed here (#742).
+        // Text before the cursor as the field starts (a draft, autofill) was not typed here (#742); a cursor not told (-1) may have some.
         textWithheld = false
-        outsideText = (info?.initialSelEnd ?: 0) > 0
+        outsideText = (info?.initialSelEnd ?: 0) != 0
         tokenUnsure = outsideText
         tokenLocal = outsideText
         tokenInAddress = false
@@ -2775,7 +2783,17 @@ class LlmKeyboardService : InputMethodService() {
             val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
             DebugLog.event("key", *fields.toTypedArray())
         }
-        noteKeyToken(ev)
+        // What the key tells of the token is noted once the key is handled (#742): the word a Space or Enter ends is logged while
+        // the key is handled, still as part of the token, so in an editor that gives no text the last word of an address is hidden.
+        try {
+            typeKey(ic, ev)
+        } finally {
+            noteKeyToken(ev)
+        }
+    }
+
+    /** What the key [ev] does in the field, once it is logged ([handleKey]). */
+    private fun typeKey(ic: InputConnection, ev: DynamicKeyboardView.KeyEvent) {
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
         // Any key but Shift ends the candidates for the word the cursor was put in (#385).
@@ -4507,6 +4525,10 @@ class LlmKeyboardService : InputMethodService() {
         ic.finishComposingText()
         session.reset()
         lastSpaceAt = 0L
+        // An arrow, Backspace or a paste puts the cursor where the debug log does not know the token (#742, [addressNow]).
+        tokenUnsure = true
+        tokenLocal = true
+        tokenInAddress = false
         val menu = EditKeys.menuFor(action)
         if (menu != null) {
             ic.performContextMenuAction(

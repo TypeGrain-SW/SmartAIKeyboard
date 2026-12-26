@@ -16,7 +16,8 @@ import org.json.JSONObject
  * two white spaces, that holds an `@` (also `＠` and `﹫`) with a letter, a digit, a combining mark, a star or a symbol of a
  * local part (`_@site.com`) somewhere before it. The whole token becomes stars, the dots (`.` `。` `．` `｡`), `_`, quotes,
  * combining marks and a zero-width non-joiner in it included, and so does a token whose right side is still empty (the domain
- * is being typed); in Chinese, Japanese or Thai text without spaces, the address alone ([AddressToken.forEachAddress]). A token
+ * is being typed); in Chinese, Japanese or Thai text without spaces, the address and the text glued to it that may be part of it,
+ * not the text after a break before it or after its domain ([AddressToken.forEachAddress]). A token
  * with none of those before its `@` (a mention like `@name`, `(@name)`, `"@name"`, `**@name**`, `_@name_`, also a domain typed
  * before its local part) and a lone `@` are not addresses: a word that begins with an `@` stays readable, and so does all text
  * outside the token. The same rule is used for texts, for words and for the key state.
@@ -343,7 +344,7 @@ class LogMask {
         /** The name of a special key ([DynamicKeyboardView.SpecialKey] as the log writes it), never a typed text. */
         private fun isSpecialName(k: String): Boolean = k.length >= 3 && k.all { it in 'A'..'Z' || it == '_' }
 
-        /** [text] with each address in it as stars ([AddressToken.forEachAddress]): a whole token, or in Chinese or Thai text the address alone. */
+        /** [text] with each address in it as stars ([AddressToken.forEachAddress]): a whole token, or in Chinese or Thai text the part of it that may be the address. */
         private fun addressesToStars(text: String): String {
             var out: StringBuilder? = null
             AddressToken.forEachAddress(text) { a, b ->

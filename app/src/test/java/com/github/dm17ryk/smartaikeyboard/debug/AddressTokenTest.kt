@@ -47,21 +47,54 @@ class AddressTokenTest {
     }
 
     @Test
-    fun `in Chinese, Japanese or Thai text without spaces only the address is one`() {
-        assertEquals(listOf("anna@zorbex.qrnt"), addresses("我的邮箱是anna@zorbex.qrnt请联系我"))
-        assertEquals(listOf("anna@zorbex.qrnt"), addresses("メールはanna@zorbex.qrntです"))
-        assertEquals(listOf("anna@zorbex.qrnt"), addresses("ติดต่อanna@zorbex.qrntครับ"))
-        assertEquals("punctuation next to it goes with it", listOf("：anna@zorbex.qrnt。"), addresses("邮箱：anna@zorbex.qrnt。谢谢"))
-        assertEquals("two in one run", listOf("anna@zorbex.qrnt", "bob@kwlmx.dypt"), addresses("给anna@zorbex.qrnt和bob@kwlmx.dypt"))
+    fun `in Chinese, Japanese or Thai text without spaces the text after the domain and after a break before it stay readable`() {
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("我的邮箱是：anna@zorbex.qrnt请联系我"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("メールは「anna@zorbex.qrnt」です"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("ติดต่อ(anna@zorbex.qrnt)ครับ"))
+        assertEquals("two in one run", listOf("给anna@zorbex.qrnt", "和bob@kwlmx.dypt"), addresses("给anna@zorbex.qrnt和bob@kwlmx.dypt"))
         assertEquals("text with spaces: the whole token", listOf("(anna@zorbex.qrnt),"), addresses("write (anna@zorbex.qrnt), ok"))
     }
 
     @Test
-    fun `a side of the at sign in a script without spaces reaches to the end of the run`() {
+    fun `text glued to the local part may be part of it and is hidden with it (#742)`() {
+        assertEquals(listOf("我的邮箱是anna@zorbex.qrnt"), addresses("我的邮箱是anna@zorbex.qrnt请联系我"))
+        assertEquals(listOf("メールはanna@zorbex.qrnt"), addresses("メールはanna@zorbex.qrntです"))
+        assertEquals(listOf("ติดต่อanna@zorbex.qrnt"), addresses("ติดต่อanna@zorbex.qrntครับ"))
+        assertEquals(listOf("张三123@zorbex.qrnt"), addresses("张三123@zorbex.qrnt"))
+        assertEquals(listOf("张三123@zorbex.qrnt"), addresses("给：张三123@zorbex.qrnt谢谢"))
+    }
+
+    @Test
+    fun `a label of the domain in a script without spaces is hidden to the end of the run (#742)`() {
         // The local part or the domain may be all Chinese or Thai: where it ends is not known.
         assertEquals(listOf("我的张三@例子.中国"), addresses("我的张三@例子.中国"))
-        assertEquals(listOf("anna@ตัวอย่าง.ไทยครับ"), addresses("ติดต่อanna@ตัวอย่าง.ไทยครับ"))
+        assertEquals(listOf("anna@zorbex.中国"), addresses("anna@zorbex.中国"))
+        assertEquals(listOf("anna@zorbex.中国请联系我"), addresses("邮箱：anna@zorbex.中国请联系我"))
+        assertEquals(listOf("anna@例え.テスト"), addresses("anna@例え.テスト"))
+        assertEquals(listOf("info@mail.张三.中国"), addresses("info@mail.张三.中国"))
+        assertEquals(listOf("张三.li@zorbex.qrnt"), addresses("张三.li@zorbex.qrnt"))
+        assertEquals("an ideographic full stop ends a sentence", listOf("anna@zorbex.qrnt。"), addresses("邮箱：anna@zorbex.qrnt。谢谢"))
+        assertEquals(listOf("ติดต่อanna@ตัวอย่าง.ไทยครับ"), addresses("ติดต่อanna@ตัวอย่าง.ไทยครับ"))
         assertEquals(listOf("แอนนา@ตัวอย่าง.ไทย"), addresses("แอนนา@ตัวอย่าง.ไทย"))
+        assertEquals(listOf("анна@пример.рф"), addresses("анна@пример.рф"))
+    }
+
+    @Test
+    fun `tokens of many at signs are read in one sweep (#742)`() {
+        val n = 50_000
+        val tokens = listOf(
+            "@".repeat(n), "!@".repeat(n / 2), "_@" + "@".repeat(n) + "_", "中a" + "(@".repeat(n / 2), "中" + "(_@".repeat(n / 3) + "中",
+            "a".repeat(n) + "@", "@" + "a".repeat(n),
+        )
+        val started = System.nanoTime()
+        for (token in tokens) {
+            AddressToken.hasAddress(token)
+            AddressToken.forEachAddress(token) { _, _ -> }
+            AddressToken.isAddress(token)
+        }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        // Read twice per character or so, this takes a few milliseconds; a read per at sign took seconds.
+        assertTrue("$ms ms", ms < 2_000)
     }
 
     @Test
@@ -72,12 +105,13 @@ class AddressTokenTest {
 
     @Test
     fun `the cursor in Chinese text after an address is not in it`() {
-        val text = "我的邮箱是anna@zorbex.qrnt请联系我"
+        val text = "我的邮箱是：anna@zorbex.qrnt请联系我"
         val end = text.indexOf("请")
         assertTrue("right behind it", AddressToken.around(text, end, end))
         assertTrue("in its domain", AddressToken.around(text, end - 3, end - 3))
         assertFalse("one character on", AddressToken.around(text, end + 1, end + 1))
-        assertFalse("in the text before it", AddressToken.around(text, 2, 2))
+        assertFalse("in the text before the break", AddressToken.around(text, 2, 2))
+        assertTrue("in the text glued to it", AddressToken.around("我的邮箱是anna@zorbex.qrnt请联系我", 2, 2))
         assertTrue(AddressToken.endsWithAddress("我的邮箱是anna@zorbex.qrnt"))
         assertFalse(AddressToken.endsWithAddress(text))
     }

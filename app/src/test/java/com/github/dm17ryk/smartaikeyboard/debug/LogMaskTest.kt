@@ -446,9 +446,13 @@ class LogMaskTest {
     }
 
     @Test
-    fun `in Chinese or Thai text without spaces the address alone is stars (#742)`() {
-        assertEquals("我的邮箱是${stars(16)}请联系我", LogMask.maskText("我的邮箱是anna@zorbex.qrnt请联系我"))
-        assertEquals("ติดต่อ${stars(16)}ครับ", LogMask.maskText("ติดต่อanna@zorbex.qrntครับ"))
+    fun `in Chinese or Thai text without spaces the text after the address stays readable (#742)`() {
+        assertEquals("我的邮箱是：${stars(16)}请联系我", LogMask.maskText("我的邮箱是：anna@zorbex.qrnt请联系我"))
+        // Text glued to the local part may be part of it: stars too.
+        assertEquals("${stars(21)}请联系我", LogMask.maskText("我的邮箱是anna@zorbex.qrnt请联系我"))
+        assertEquals("${stars(22)}ครับ", LogMask.maskText("ติดต่อanna@zorbex.qrntครับ"))
+        // A label of the domain in such letters: to the end of the run.
+        assertEquals("邮箱：${stars(14)}", LogMask.maskText("邮箱：anna@zorbex.中国"))
         assertEquals("你好(@bob)谢谢", LogMask.maskText("你好(@bob)谢谢"))
     }
 

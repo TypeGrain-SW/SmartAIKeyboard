@@ -12,8 +12,9 @@ package com.github.dm17ryk.smartaikeyboard.debug
  * so does a lone `@`. The stars are the ones the user's Never suggest words leave of a local part; a token wrapped in stars,
  * underscores, tildes or backticks from both ends (`**@name**`, `_@name_`) is emphasis, not a local part.
  *
- * In a run of Chinese, Japanese, Thai, Lao, Khmer or Myanmar text, written without spaces, the address is only the part of the
- * token around its `@` that is in other characters ([spans], #742): "邮箱anna@site.com请" holds the address "anna@site.com".
+ * In a run of Chinese, Japanese, Thai, Lao, Khmer or Myanmar text, written without spaces, the address ends before the text that
+ * follows it and starts after a break before it ([spans], #742): "邮箱：anna@site.com请" holds the address "anna@site.com". Where
+ * that is not sure, the log hides more: "邮箱anna@site.com请" holds "邮箱anna@site.com", "anna@例子.中国" is one whole.
  */
 object AddressToken {
     /** How far from the cursor the token around it is read on each side; a longer token is looked at in the part that was read. */
@@ -47,16 +48,22 @@ object AddressToken {
     /** Whether [token], a run of text with no white space in it, is an address. */
     fun isAddress(token: CharSequence): Boolean = isAddress(token, 0, token.length)
 
-    /** Whether the token from [start] to [end] of [text] is an address; read in place. */
+    /** Whether the token from [start] to [end] of [text] is an address; read in place, each character once or twice. */
     private fun isAddress(text: CharSequence, start: Int, end: Int): Boolean {
         var local = false
         var letters = false
+        val trimmed = trimWrappers(text, start, end)
+        var bad = -1
         var i = start
         while (i < end) {
             val cp = Character.codePointAt(text, i)
             if (cp < Character.MIN_SUPPLEMENTARY_CODE_POINT && isAt(cp.toChar())) {
-                // Wrapping marks alone before the `@`, and at the end too, are emphasis ("**@name**", "_@name_").
-                if (letters || (local && !isEmphasis(text, i, end))) return true
+                if (letters) return true
+                if (local) {
+                    // Wrapping marks alone before the `@`, and at the end too, are emphasis ("**@name**", "_@name_").
+                    if (bad <= i) bad = nextWrapperOrDot(text, i + 1, end)
+                    if (!isEmphasis(i, end, trimmed, bad)) return true
+                }
             } else if (cp < ASCII && isWrapper(cp.toChar())) {
                 local = true
             } else if (isLocalPartChar(cp) || isLocalSymbol(cp)) {
@@ -68,13 +75,27 @@ object AddressToken {
         return false
     }
 
-    /** `**@name**`: wrapping marks on both sides of a plain name after the `@` at [at], with no dot or such mark in the name. */
-    private fun isEmphasis(text: CharSequence, at: Int, end: Int): Boolean {
-        var last = end
-        while (last > at + 1 && isWrapper(text[last - 1])) last--
-        if (last == end || last == at + 1) return false
-        for (j in at + 1 until last) if (isWrapper(text[j]) || text[j] == '.') return false
-        return true
+    /** [end] less the wrapping marks right before it, no further back than [start]. */
+    private fun trimWrappers(text: CharSequence, start: Int, end: Int): Int {
+        var t = end
+        while (t > start && isWrapper(text[t - 1])) t--
+        return t
+    }
+
+    /** Where the first wrapping mark or dot from [from] on is in [text]; [end] for none. */
+    private fun nextWrapperOrDot(text: CharSequence, from: Int, end: Int): Int {
+        var j = from
+        while (j < end && !isWrapper(text[j]) && text[j] != '.') j++
+        return j
+    }
+
+    /**
+     * `**@name**`: wrapping marks at the end of the token up to [end] ([trimmed]: where they start) and a plain name between
+     * them and the `@` at [at], with no dot or such mark in it ([bad]: where the first one after the `@` is).
+     */
+    private fun isEmphasis(at: Int, end: Int, trimmed: Int, bad: Int): Boolean {
+        val last = maxOf(trimmed, at + 1)
+        return last != end && last != at + 1 && bad >= last
     }
 
     /** A letter of a script written without spaces between its words: Chinese, Japanese, Thai, Lao, Khmer, Myanmar. */
@@ -84,52 +105,128 @@ object AddressToken {
         else -> false
     }
 
+    /** A dot between the labels of a domain, also its ideographic and fullwidth forms. */
+    private fun isDot(c: Char): Boolean = c == '.' || c == '。' || c == '．' || c == '｡'
+
+    /**
+     * Punctuation no address is made of, where text without spaces may end and an address begin (#742): a comma, a colon, a
+     * bracket, a quote, `!`, `?`, `<`, `>`, and the like of Chinese and Japanese ("：", "，", "（", "「"). Not a dot, an at sign, a
+     * star or a symbol of a local part.
+     */
+    private fun isBreak(cp: Int): Boolean {
+        if (cp == '<'.code || cp == '>'.code) return true
+        if (cp < Character.MIN_SUPPLEMENTARY_CODE_POINT && (isDot(cp.toChar()) || isAt(cp.toChar()))) return false
+        if (cp == '*'.code || isLocalSymbol(cp)) return false
+        return when (Character.getType(cp)) {
+            Character.START_PUNCTUATION.toInt(), Character.END_PUNCTUATION.toInt(), Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
+            Character.FINAL_QUOTE_PUNCTUATION.toInt(), Character.OTHER_PUNCTUATION.toInt() -> true
+            else -> false
+        }
+    }
+
+    /** Where the first code point from [from] on in [text] that [test] holds for starts; [end] for none. */
+    private inline fun nextWhere(text: CharSequence, from: Int, end: Int, test: (Int) -> Boolean): Int {
+        var j = from
+        while (j < end) {
+            val cp = Character.codePointAt(text, j)
+            if (test(cp)) return j
+            j += Character.charCount(cp)
+        }
+        return end
+    }
+
     /**
      * Each address in the token from [start] to [end] of [text], as its start and end, to [found]; [found] returns false to stop.
-     * The whole token when it has no letter of a script written without spaces ([isSpaceless]). With one, each side of an `@`
-     * reaches only over the other characters next to it: "邮箱anna@site.com请" holds "anna@site.com", and "的(@name)" a mention.
-     * A side that has such a letter right at the `@` ("张三@例子.中国") may be all Chinese, and reaches to the end of the token.
+     * The whole token when it has no letter of a script written without spaces ([isSpaceless]). With one, the log hides more
+     * rather than less, as an address may be in such letters too ("张三123@例子.中国"):
+     * - the left side reaches to the start of the token, or of the address before it ("邮箱anna@site.com"), unless a break
+     *   ([isBreak]) stands before the `@`: then from the last such break on ("邮箱：anna@site.com", "你好(@name)", a mention);
+     * - the right side reaches to the end of the token when such a letter stands right after the `@` or after a `.` ("anna@例子.中国",
+     *   "info@mail.张三.中国", a label of the domain); else up to the first such letter ("anna@site.com请联系我", "anna@site.com。谢谢"),
+     *   or to a break before it.
+     *
+     * One sweep over the token: what each side needs is kept as the sweep goes, or looked up ahead once and kept while it holds
+     * (#742: a token of many at signs costs no more than its length).
      */
     private inline fun spans(text: CharSequence, start: Int, end: Int, found: (Int, Int) -> Boolean) {
         var from = start
+        // What a local part is made of, seen since [from], and since the last break.
+        var fromLocal = false
+        var fromLetters = false
+        var cutLocal = false
+        var cutLetters = false
+        // Right after the last break since [from], and where the last letter of a script without spaces since then starts; -1 for none.
+        var cut = -1
+        var spaceless = -1
+        // Looked up ahead from a point on: the first letter of a script without spaces, the first break, the first wrapping mark or
+        // dot. Each is right for any later point before it, so it is looked up again only once the sweep passes it.
+        var nextSpaceless = -1
+        var nextBreak = -1
+        var nextBad = -1
+        // The end of the span last looked at, and where the wrapping marks right before it start.
+        var trimmedFor = -1
+        var trimmed = -1
         var i = start
         while (i < end) {
-            if (!isAt(text[i])) {
-                i++
-                continue
-            }
-            val a = leftEdge(text, from, i)
-            val b = rightEdge(text, i, end)
-            if (isAddress(text, a, b)) {
-                if (!found(a, b)) return
-                from = b
-                i = b
+            val cp = Character.codePointAt(text, i)
+            val n = Character.charCount(cp)
+            if (cp < Character.MIN_SUPPLEMENTARY_CODE_POINT && isAt(cp.toChar())) {
+                // No address is made of a break: with a letter of a script without spaces before the `@`, it starts after the last one.
+                val afterCut = spaceless >= 0 && cut >= 0
+                val local = if (afterCut) cutLocal else fromLocal
+                if (local) {
+                    if (nextSpaceless <= i) nextSpaceless = nextWhere(text, i + 1, end, ::isSpaceless)
+                    val b = if (nextSpaceless == i + 1 || nextSpaceless >= end) {
+                        end
+                    } else {
+                        if (nextBreak <= i) nextBreak = nextWhere(text, i + 1, end, ::isBreak)
+                        when {
+                            nextBreak < nextSpaceless -> nextBreak
+                            // A label after a dot of a domain; "。" ends a sentence as often, and ends the address there.
+                            text[nextSpaceless - 1] == '.' -> end
+                            else -> nextSpaceless
+                        }
+                    }
+                    var address = if (afterCut) cutLetters else fromLetters
+                    if (!address) {
+                        if (trimmedFor != b) {
+                            trimmedFor = b
+                            trimmed = trimWrappers(text, from, b)
+                        }
+                        if (nextBad <= i) nextBad = nextWrapperOrDot(text, i + 1, end)
+                        address = !isEmphasis(i, b, trimmed, nextBad)
+                    }
+                    if (address) {
+                        if (!found(if (afterCut) cut else from, b)) return
+                        from = b
+                        fromLocal = false
+                        fromLetters = false
+                        cutLocal = false
+                        cutLetters = false
+                        cut = -1
+                        spaceless = -1
+                        i = b
+                        continue
+                    }
+                }
             } else {
-                i++
+                if (isBreak(cp)) {
+                    cut = i + n
+                    cutLocal = false
+                    cutLetters = false
+                } else if (cp < ASCII && isWrapper(cp.toChar())) {
+                    fromLocal = true
+                    cutLocal = true
+                } else if (isLocalPartChar(cp) || isLocalSymbol(cp)) {
+                    fromLocal = true
+                    fromLetters = true
+                    cutLocal = true
+                    cutLetters = true
+                }
+                if (isSpaceless(cp)) spaceless = i
             }
+            i += n
         }
-    }
-
-    private fun leftEdge(text: CharSequence, from: Int, at: Int): Int {
-        if (at > from && isSpaceless(Character.codePointBefore(text, at))) return from
-        var a = at
-        while (a > from) {
-            val cp = Character.codePointBefore(text, a)
-            if (isSpaceless(cp)) break
-            a -= Character.charCount(cp)
-        }
-        return a
-    }
-
-    private fun rightEdge(text: CharSequence, at: Int, end: Int): Int {
-        var b = at + 1
-        if (b < end && isSpaceless(Character.codePointAt(text, b))) return end
-        while (b < end) {
-            val cp = Character.codePointAt(text, b)
-            if (isSpaceless(cp)) break
-            b += Character.charCount(cp)
-        }
-        return b
     }
 
     /** Calls [hide] with the start and end of every address in [text] ([spans]), token by token. */
