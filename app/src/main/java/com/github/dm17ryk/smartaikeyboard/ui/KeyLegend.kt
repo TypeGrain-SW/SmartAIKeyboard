@@ -174,16 +174,19 @@ internal class KeyLegend(
         val inks = forms.map { form -> styled?.inkAt(form, fullPx, scaleX) }
         // Each form's line, as the label's view lays it out: its width and its height. A capital's padding
         // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
+        // How far below its key's middle the label is drawn: a large key's ([labelDrop]), or a normal key's under a hint on
+        // its face's rim ([lowered], #853).
+        val down = labelDrop + lowered
         val lines = forms.mapIndexed { i, form ->
             // Lowered labels have less room below the centre. Include the capital's shift in their ink bounds.
-            val lower = if (labelDrop > 0f && isCapital(form)) drop.toFloat() else 0f
+            val lower = if (down > 0f && isCapital(form)) drop.toFloat() else 0f
             val ink = inks[i] ?: run {
-                val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
+                val height = if (down > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
                 return@mapIndexed paint.measureText(form) to height
             }
             val baseline = centredBaseline + lower
             val inkHeight = 2f * maxOf(-(baseline + ink.top), baseline + ink.bottom)
-            val height = if (labelDrop > 0f) inkHeight else maxOf(lineHeight, inkHeight)
+            val height = if (down > 0f) inkHeight else maxOf(lineHeight, inkHeight)
             2f * maxOf(ink.right, -ink.left) to height
         }
         // A form's letters from the label's centre at full size, as drawn (a capital lower).
@@ -201,9 +204,10 @@ internal class KeyLegend(
         val sameForm = shiftForm == restForm
         val shiftInk = if (sameForm) restInk else inkOf(shiftForm)
         // A pixel of slack, as the views round their sizes: a label that fits as laid out keeps its size.
-        // A label drawn lower keeps as much room under it as above it, inside the key.
+        // A label drawn lower keeps as much room under it as above it, inside the key: lowered under a hint on the rim too,
+        // the room it gains under the hint it loses at its foot (#853).
         val inBox = minOf(
-            KeyFit.boxShare(w * (1f - 2f * sideMargin) + BOX_SLACK_PX, h - 2f * labelDrop + BOX_SLACK_PX, lines),
+            KeyFit.boxShare(w * (1f - 2f * sideMargin) + BOX_SLACK_PX, h - 2f * down + BOX_SLACK_PX, lines),
             if (labelDrop > 0f) lineBox(paint, h) else Float.MAX_VALUE,
         )
         // On a round face (#598): a form's letters [up] px (at full size) higher than drawn on the line, [dy] px below its

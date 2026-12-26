@@ -1926,7 +1926,8 @@ class DynamicKeyboardView(
         val styled = tv as? StyledLegendView
         // A ring glyph is laid out by the key, not on the text's line: the shade keeps its own size.
         if (shown.isEmpty() || styled?.letterStyle == LetterStyle.RINGS) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
-        val box = legendBox(tv, shown, tv.paint, drop + labelDrop, styled?.shownPaths()?.bounds, lookUp = false)
+        // A label lowered under its hint on the rim (#853) is told where it is drawn: the dial's 6 o'clock mark gives way to it.
+        val box = legendBox(tv, shown, tv.paint, drop + labelDrop + (rimShift[tv] ?: 0f), styled?.shownPaths()?.bounds, lookUp = false)
         cap.setLegendInk(box.left, box.top, box.right, box.bottom)
     }
 
