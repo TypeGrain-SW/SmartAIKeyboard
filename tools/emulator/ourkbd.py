@@ -5,17 +5,19 @@ that types on after that measures that other keyboard instead: on 2026-12-24 a w
 the Google keyboard. With no other keyboard switched on, the fallback cannot happen.
 
 Command line (exit code 0: our keyboard; 1: not ours, use no result; 2: refused or no device):
-    python3 tools/emulator/ourkbd.py ensure  [--version V]          ours on, every other keyboard off, then check
-    python3 tools/emulator/ourkbd.py check   [--version V] [--open]  check only; --open: ours open on the screen
-    python3 tools/emulator/ourkbd.py restore                         the other keyboards on again
+    python3 tools/emulator/ourkbd.py ensure  [--version V]     ours on, every other keyboard off, then checked
+    python3 tools/emulator/ourkbd.py check   [--version V] [--open] [--isolated]
+                                    check only; --open: ours open on the screen; --isolated: the only keyboard on
+    python3 tools/emulator/ourkbd.py restore                    every keyboard on again, whatever was on before
 
---serial picks the device (else ANDROID_SERIAL, else the only one attached); ADB names the adb to run.
-ensure and restore change settings: they refuse any device that is not an emulator. check only reads.
+--serial picks the device (else ANDROID_SERIAL, else the only one attached); it is fixed then, and every
+adb command names it. ADB names the adb to run. ensure and restore change settings: they refuse any
+device that is not an emulator. check only reads.
 
 In a script:
     sys.path.insert(0, 'tools/emulator')
     from ourkbd import guarded
-    with guarded(version='0.1.0-dev') as s:   # NotOurKeyboard before, or after when it was not ours all along
+    with guarded(version='phone-d275bf61') as s:   # NotOurKeyboard before, or after when it was not ours all along
         ... type and measure; report s['version'] with the results ...
 """
 import argparse
@@ -33,6 +35,8 @@ RIVALS = ('com.google.android.inputmethod.latin', 'com.touchtype.swiftkey', 'com
           'com.github.dm17ryk.smartaikeyboard')
 # How long Android takes to bind the keyboard chosen, before it is checked.
 SETTLE_S = 3.0
+# How long one adb command may take before the device counts as gone.
+ADB_TIMEOUT_S = 60
 
 
 class NotOurKeyboard(RuntimeError):
@@ -48,20 +52,58 @@ class DeviceError(RuntimeError):
 
 
 class Device:
-    """A device through adb: [serial], else ANDROID_SERIAL, else the only one attached."""
+    """
+    One device through adb: [serial], else ANDROID_SERIAL, else the only one attached. The serial is fixed
+    here and every command names it, so no later command can reach another device (a phone over Wi-Fi
+    left alone when the emulator ends).
+    """
 
-    def __init__(self, serial=None, adb=None):
-        self.serial = serial or os.environ.get('ANDROID_SERIAL') or None
+    def __init__(self, serial=None, adb=None, run=None):
         self.adb = adb or os.environ.get('ADB') or 'adb'
+        self._run = run or subprocess.run
+        self._emulator = None  # whether this serial passed as an emulator; asked once, by require_emulator
+        self.serial = serial or os.environ.get('ANDROID_SERIAL') or self._only_device()
+
+    def _adb(self, args, strict=False):
+        """What adb prints; DeviceError when adb itself fails, or with [strict] when the command fails on the device."""
+        try:
+            done = self._run([self.adb] + args, capture_output=True, timeout=ADB_TIMEOUT_S)
+        except FileNotFoundError:
+            raise DeviceError(f'no adb to run ({self.adb}): put it on the PATH or name it in ADB') from None
+        except subprocess.TimeoutExpired:
+            raise DeviceError(f"adb {' '.join(args)}: no answer in {ADB_TIMEOUT_S} s") from None
+        error = done.stderr.decode('utf-8', 'replace').strip()
+        # adb's own errors start "error:", "adb:", or "adb.exe:" on Windows ("adb.exe: device '...' not found").
+        if done.returncode != 0 and (strict or re.match(r'(error|adb(\.exe)?):', error)):
+            raise DeviceError(error or f"adb {' '.join(args)} failed with exit code {done.returncode}")
+        return done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n').strip()
+
+    def _only_device(self):
+        lines = self._adb(['devices']).split('\n')
+        serials = [line.split('\t')[0] for line in lines if line.endswith('\tdevice')]
+        if len(serials) != 1:
+            raise DeviceError('no device attached' if not serials else
+                              f"{len(serials)} devices attached ({', '.join(serials)}): name one with --serial or ANDROID_SERIAL")
+        return serials[0]
 
     def shell(self, command):
-        """What [command] prints on the device; a command that fails on the device prints nothing (pidof)."""
-        args = [self.adb] + (['-s', self.serial] if self.serial else []) + ['shell', command]
-        done = subprocess.run(args, capture_output=True, timeout=60)
-        error = done.stderr.decode('utf-8', 'replace').strip()
-        if done.returncode != 0 and error.startswith(('error:', 'adb:')):
-            raise DeviceError(error)
-        return done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n').strip()
+        """What [command] prints on this device; for reading only. A command that fails there prints nothing (pidof)."""
+        return self._adb(['-s', self.serial, 'shell', command])
+
+    def require_emulator(self):
+        """NotAnEmulator unless this serial is an emulator."""
+        if self._emulator is None:
+            self._emulator = is_emulator(self.shell('getprop'))
+        if not self._emulator:
+            raise NotAnEmulator(f'{self.serial} is no emulator: this tool switches no keyboard on a phone')
+
+    def change(self, command):
+        """
+        The one way to run a command that changes a setting: on this serial, only when it is an emulator;
+        DeviceError when the command fails.
+        """
+        self.require_emulator()
+        return self._adb(['-s', self.serial, 'shell', command], strict=True)
 
 
 # ------------------------------------------------------------------ what the device's output says
@@ -134,10 +176,32 @@ def faults(s, version=None, opened=False):
     return out
 
 
-def check(version=None, opened=False, device=None):
-    """The state when it is a test of our keyboard; NotOurKeyboard otherwise. Reads only."""
-    s = state(device or Device())
-    wrong = faults(s, version, opened)
+def isolation(device):
+    """Why another keyboard could still take over; empty when ours is the only input method on and no rival app is. Reads only."""
+    out = []
+    imes = ime_ids(device.shell('ime list -s'))
+    if IME not in imes:
+        out.append('our keyboard is not switched on')
+    others = [ime for ime in imes if ime != IME]
+    if others:
+        out.append('other keyboards are on: ' + ', '.join(others))
+    packages = device.shell('pm list packages -e').split()
+    if not packages:
+        out.append('the apps switched on could not be read')
+    rivals = [rival for rival in RIVALS if f'package:{rival}' in packages]
+    if rivals:
+        out.append('other keyboard apps are on: ' + ', '.join(rivals))
+    return out
+
+
+def check(version=None, opened=False, device=None, isolated=False):
+    """
+    The state when it is a test of our keyboard; NotOurKeyboard otherwise. Reads only.
+    [isolated]: ours must also be the only keyboard on, as ensure leaves it.
+    """
+    device = device or Device()
+    s = state(device)
+    wrong = faults(s, version, opened) + (isolation(device) if isolated else [])
     if wrong:
         raise NotOurKeyboard('; '.join(wrong))
     return s
@@ -145,53 +209,63 @@ def check(version=None, opened=False, device=None):
 
 # ------------------------------------------------------------------ what changes settings: emulators only
 
-def only_emulator(device):
-    """NotAnEmulator unless [device] is an emulator. Run before anything that changes a setting."""
-    if not is_emulator(device.shell('getprop')):
-        raise NotAnEmulator(f"{device.serial or 'the device'} is no emulator: this tool switches no keyboard on a phone")
+def listed(device, command):
+    """What [command] lists; DeviceError when it lists nothing, as no device in use has no app or no input method."""
+    text = device.shell(command)
+    if not text:
+        raise DeviceError(f'"{command}" listed nothing')
+    return text
 
 
 def ensure(version=None, device=None, wait=time.sleep):
     """
     On an emulator only: the other keyboards off (their apps, and every other input method, such as the
     Google services' autofill one Android falls back to when ours is force-stopped), ours on and chosen,
-    then checked.
+    then checked: ours, and the only keyboard on.
     """
     device = device or Device()
-    only_emulator(device)
-    enabled = device.shell('pm list packages -e').split()
+    device.require_emulator()
+    enabled = listed(device, 'pm list packages -e').split()
+    imes = ime_ids(listed(device, 'ime list -s'))
     for rival in RIVALS:
         if f'package:{rival}' in enabled:
-            device.shell(f'pm disable-user --user 0 {rival}')
-    for ime in ime_ids(device.shell('ime list -s')):
+            device.change(f'pm disable-user --user 0 {rival}')
+    for ime in imes:
         if ime != IME:
-            device.shell(f'ime disable {ime}')
-    device.shell(f'ime enable {IME}')
-    device.shell(f'ime set {IME}')
+            device.change(f'ime disable {ime}')
+    device.change(f'ime enable {IME}')
+    device.change(f'ime set {IME}')
     wait(SETTLE_S)
-    return check(version, device=device)
+    return check(version, device=device, isolated=True)
 
 
 def restore(device=None):
-    """On an emulator only: the rival apps and every input method on again. Ours stays the one chosen."""
+    """
+    On an emulator only: the rival apps and every input method on, all of them, whatever was on before
+    ensure. Ours stays the one chosen.
+    """
     device = device or Device()
-    only_emulator(device)
+    device.require_emulator()
     disabled = device.shell('pm list packages -d').split()
     for rival in RIVALS:
         if f'package:{rival}' in disabled:
-            device.shell(f'pm enable {rival}')
-    for ime in ime_ids(device.shell('ime list -a -s')):
+            device.change(f'pm enable {rival}')
+    for ime in ime_ids(listed(device, 'ime list -a -s')):
         if ime != IME:
-            device.shell(f'ime enable {ime}')
+            device.change(f'ime enable {ime}')
 
 
 @contextlib.contextmanager
-def guarded(version=None, opened=True, device=None):
-    """Our keyboard before and after, by the same process all along; else NotOurKeyboard, and the results count for nothing."""
+def guarded(version=None, opened=True, isolated=True, device=None):
+    """
+    Our keyboard before and after, the only one on, by the same process all along; else NotOurKeyboard,
+    and the results count for nothing. With no other keyboard on, the run cannot switch to one and back
+    unseen. [isolated]=False only for a phone, where nothing is switched off: such a switch goes unseen.
+    """
     device = device or Device()
-    before = check(version, opened, device)
+    before = check(version, opened, device, isolated)
     yield before
-    after = check(version, opened, device)
+    after = check(version, opened, device, isolated)
     if after['pid'] != before['pid']:
         raise NotOurKeyboard(f"our process was restarted on the way ({before['pid']} to {after['pid']})")
 
@@ -201,15 +275,16 @@ def main(argv=None, device=None):
     p.add_argument('what', choices=('ensure', 'check', 'restore'))
     p.add_argument('--version', help="the version name our build must have (Settings > About)")
     p.add_argument('--open', action='store_true', help='check: ours must be open on the screen too')
+    p.add_argument('--isolated', action='store_true', help='check: ours must be the only keyboard on, as ensure leaves it')
     p.add_argument('--serial', help='the adb serial of the device')
     a = p.parse_args(argv)
-    device = device or Device(a.serial)
     try:
+        device = device or Device(a.serial)
         if a.what == 'restore':
             restore(device)
-            print('the other keyboards are on again; ours is still the one chosen')
+            print('every keyboard is on again; ours is still the one chosen')
             return 0
-        s = ensure(a.version, device) if a.what == 'ensure' else check(a.version, a.open, device)
+        s = ensure(a.version, device) if a.what == 'ensure' else check(a.version, a.open, device, a.isolated)
     except NotOurKeyboard as e:
         print(f'NOT OUR KEYBOARD: {e}. Use no result of this device.')
         return 1
