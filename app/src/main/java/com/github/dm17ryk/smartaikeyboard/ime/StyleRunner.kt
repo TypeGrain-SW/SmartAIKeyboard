@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
@@ -148,11 +149,11 @@ class StyleRunner(private val context: Context) : StyleEngine {
                  * The model did not load, or its process went down (#327): a user's model gives way to the
                  * default, and the caller shows why; the keyboard itself never goes down with it.
                  */
-                override fun onModelFailed(message: String) {
+                override fun onModelFailed(failure: LlmFailure) {
                     logEnd("model_failed", null, tool, m, timing)
-                    val notice = registry.fallBack(m, message)
+                    val notice = registry.fallBack(m, failure)
                     if (notice != null) DebugLog.event("llm_fallback", "model" to m.id, "sha" to m.shaPrefix)
-                    if (isCurrent(run)) listener.onError(notice ?: message)
+                    if (isCurrent(run)) listener.onError(notice ?: failure.english)
                 }
 
                 /** The service flags a heat stop (LlmProtocol.KEY_HOT); the caller chooses the words. */

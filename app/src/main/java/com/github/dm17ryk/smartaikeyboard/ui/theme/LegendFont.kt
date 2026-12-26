@@ -165,14 +165,15 @@ enum class LegendFont(
     companion object {
         fun byName(name: String?): LegendFont = entries.firstOrNull { it.name == name } ?: SANS
 
-        /** The legend fonts and their licenses, for the Open source page. */
+        /**
+         * The legend fonts by license ("SIL Open Font License 1.1: Rubik, Heebo."), names only, for the
+         * Open source page, which words the rest (#775).
+         */
         fun noticeText(): String {
             val byLicense = entries.groupBy { it.license }
-            val lists = FontLicense.entries.mapNotNull { license ->
+            return FontLicense.entries.mapNotNull { license ->
                 byLicense[license]?.joinToString(", ") { it.face }?.let { "${license.title}: $it." }
-            }
-            return "Key legend fonts. " + lists.joinToString(" ") +
-                " The system fonts come with Android; the others are downloaded from Google Fonts when chosen."
+            }.joinToString(" ")
         }
     }
 }

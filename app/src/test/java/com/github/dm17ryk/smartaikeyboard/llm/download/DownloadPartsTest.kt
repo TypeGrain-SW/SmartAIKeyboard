@@ -127,8 +127,8 @@ class DownloadPartsTest {
 
     @Test
     fun `a link must be https, and a Hugging Face file page becomes its download link`() {
-        assertEquals("Paste a link to a .gguf file.", LinkDownload.problem(" "))
-        assertEquals("Only https links can be used.", LinkDownload.problem("http://example.com/m.gguf"))
+        assertEquals(LinkDownload.Problem.EMPTY, LinkDownload.problem(" "))
+        assertEquals(LinkDownload.Problem.NOT_HTTPS, LinkDownload.problem("http://example.com/m.gguf"))
         assertNull(LinkDownload.problem("https://example.com/m.gguf"))
         assertEquals("https://huggingface.co/a/b/resolve/main/m-Q8_0.gguf", LinkDownload.normalize(" https://huggingface.co/a/b/blob/main/m-Q8_0.gguf "))
         assertEquals("https://example.com/blob/m.gguf", LinkDownload.normalize("https://example.com/blob/m.gguf"))

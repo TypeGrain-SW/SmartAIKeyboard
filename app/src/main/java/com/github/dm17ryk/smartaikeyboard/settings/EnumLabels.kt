@@ -2,13 +2,23 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.about.InstallSource
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.feedback.CrashKind
+import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
+import com.github.dm17ryk.smartaikeyboard.llm.Style
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.ModelKind
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.Pick
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.SortBy
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.Source
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
+import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.FontCategory
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
@@ -175,3 +185,105 @@ internal fun RemovedReason.label(ctx: Context): String = ctx.getString(when (thi
     RemovedReason.CLEANUP -> R.string.learned_removed_cleanup
     RemovedReason.REVIEW -> R.string.learned_removed_review
 })
+
+// The catalogue's sort, filters, marks and picks (#775). Their English `label` stays for logs and tests.
+
+internal fun SortBy.label(ctx: Context): String = ctx.getString(when (this) {
+    SortBy.DOWNLOADS -> R.string.sort_downloads
+    SortBy.LIKES -> R.string.sort_likes
+    SortBy.NEWEST -> R.string.sort_newest
+    SortBy.SIZE -> R.string.sort_size
+    SortBy.NAME -> R.string.sort_name
+})
+
+internal fun FilterDimension.label(ctx: Context): String = ctx.getString(when (this) {
+    FilterDimension.ORG -> R.string.filter_org
+    FilterDimension.TYPE -> R.string.filter_type
+    FilterDimension.SOURCE -> R.string.filter_source
+    FilterDimension.SIZE -> R.string.filter_size
+    FilterDimension.QUANT -> R.string.filter_quant
+})
+
+internal fun ModelKind.label(ctx: Context): String = ctx.getString(when (this) {
+    ModelKind.TEXT -> R.string.kind_text
+    ModelKind.VISION -> R.string.kind_vision
+    ModelKind.CODE -> R.string.kind_code
+})
+
+internal fun Source.label(ctx: Context): String = when (this) {
+    // LM Studio is a name, the same in every language.
+    Source.LM_STUDIO -> label
+    Source.OFFICIAL -> ctx.getString(R.string.source_official)
+    Source.VERIFIED -> ctx.getString(R.string.source_verified)
+    Source.COMMUNITY -> ctx.getString(R.string.source_community)
+}
+
+internal fun Pick.Tier.label(ctx: Context): String = ctx.getString(when (this) {
+    Pick.Tier.FAST -> R.string.tier_fast
+    Pick.Tier.BALANCED -> R.string.tier_balanced
+    Pick.Tier.BEST -> R.string.tier_best
+})
+
+/** How the app stopped, on the crash card (#775). The report itself keeps the English `label` for GitHub. */
+internal fun CrashKind.label(ctx: Context): String = ctx.getString(when (this) {
+    CrashKind.JAVA -> R.string.crash_kind_java
+    CrashKind.NATIVE -> R.string.crash_kind_native
+    CrashKind.ANR -> R.string.crash_kind_anr
+})
+
+/**
+ * A style of Try it on the On-device AI page (#775). The slangs and dialects keep their names in their
+ * own base language (Феня, Cockney, סלנג צבאי), as the keyboard's panel shows them.
+ */
+internal fun Style.label(ctx: Context): String = when (this) {
+    Style.FIX -> ctx.getString(R.string.style_fix)
+    Style.PUNCTUATION -> ctx.getString(R.string.style_punctuation)
+    Style.PLAIN -> ctx.getString(R.string.style_plain)
+    Style.FORMAL -> ctx.getString(R.string.style_formal)
+    Style.CASUAL -> ctx.getString(R.string.style_casual)
+    Style.MODERN -> ctx.getString(R.string.style_modern)
+    Style.CLASSIC -> ctx.getString(R.string.style_classic)
+    Style.LITERARY -> ctx.getString(R.string.style_literary)
+    Style.SLANG -> ctx.getString(R.string.style_slang)
+    Style.GEN_Z -> ctx.getString(R.string.style_gen_z)
+    Style.YODA -> ctx.getString(R.string.style_yoda)
+    Style.PIRATE -> ctx.getString(R.string.style_pirate)
+    Style.SHAKESPEARE -> ctx.getString(R.string.style_shakespeare)
+    else -> label
+}
+
+/** Where this build came from, on About (#775): the app's own words translated, the names as they are. */
+internal fun InstallSource.Origin.label(ctx: Context): String = when (this) {
+    InstallSource.Origin.Updater -> ctx.getString(R.string.install_updater)
+    InstallSource.Origin.ApkFile -> ctx.getString(R.string.install_apk)
+    is InstallSource.Origin.ApkFileFrom -> ctx.getString(R.string.install_apk_from, isolated(app))
+    is InstallSource.Origin.Named -> name
+}
+
+/**
+ * A wiki page's title and line on Help & feedback (#775). The wiki is in English: in another language
+ * its line says so. A page this build does not know keeps the English of [GithubLinks.WIKI_PAGES].
+ */
+internal fun GithubLinks.WikiPage.texts(ctx: Context): Pair<String, String> {
+    val (t, a) = when (page) {
+        "Home" -> R.string.wiki_home_title to R.string.wiki_home_about
+        "Install-and-enable" -> R.string.wiki_install_title to R.string.wiki_install_about
+        "Typing-and-autocorrect" -> R.string.wiki_typing_title to R.string.wiki_typing_about
+        "Keys-and-long-press" -> R.string.wiki_keys_title to R.string.wiki_keys_about
+        "Themes-and-look" -> R.string.wiki_themes_title to R.string.wiki_themes_about
+        "Settings" -> R.string.wiki_settings_title to R.string.wiki_settings_about
+        "Privacy" -> R.string.wiki_privacy_title to R.string.wiki_privacy_about
+        "FAQ" -> R.string.wiki_faq_title to R.string.wiki_faq_about
+        else -> return title to about
+    }
+    return ctx.getString(t) to ctx.getString(a)
+}
+
+/** A language's name in the language Settings shows, inside a sentence (#775): "албанский" in Russian, "Albanian" in English. */
+internal fun Context.languageInText(code: String): String = TranslateLogic.localName(code, resources.configuration.locales[0])
+
+/** A language's name as a row or a choice starts with it (#775): "Албанский" in Russian. */
+internal fun Context.languageLabel(code: String): String {
+    val locale = resources.configuration.locales[0]
+    return TranslateLogic.localName(code, locale).replaceFirstChar { it.titlecase(locale) }
+}

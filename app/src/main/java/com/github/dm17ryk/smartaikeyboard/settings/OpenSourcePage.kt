@@ -32,7 +32,7 @@ fun openSourcePage(host: SettingsHost): PageContent {
             list.forEach { addView(ctx.creditCard(it), navRowParams(ctx)) }
         }
         addView(ctx.section(R.string.oss_fonts_section))
-        addView(ctx.note(LegendFont.noticeText()))
+        addView(ctx.note(ctx.getString(R.string.oss_fonts_notice, isolated(LegendFont.noticeText()))))
         addView(ctx.section(R.string.oss_notices_section))
         addView(ctx.navRow("📄", "NOTICE", ctx.getString(R.string.oss_notices_desc)) {
             ctx.openInTab(GithubLinks.NOTICE)

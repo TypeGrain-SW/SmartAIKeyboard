@@ -1,20 +1,21 @@
 package com.github.dm17ryk.smartaikeyboard.llm.download
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Why a download stopped, in plain words for the Downloads page; each can be retried. */
-enum class Failure(val message: String) {
-    NO_SPACE("Not enough space on the phone. Free some room, then tap Retry."),
-    NETWORK_LOST("The connection was lost. Tap Retry to go on from where it stopped."),
-    FILE_CHANGED("The file changed on the server, so the part downloaded was deleted. Tap Retry to start again."),
-    NEEDS_TOKEN("Hugging Face asks for an account for this model. Accept its terms on its page, add a token below, then tap Retry."),
-    GONE("The file is no longer on the server."),
-    SERVER("The server did not send the file. Try again later."),
-    DAMAGED("The downloaded file was damaged and was deleted. Tap Retry to download it again."),
-    /** The file arrived whole but is not a model the keyboard can run; [DownloadItem.message] says why. */
-    REFUSED("The file is not a model the keyboard can run."),
+/** Why a download stopped; each can be retried. The Downloads page words it (#775). */
+enum class Failure {
+    NO_SPACE,
+    NETWORK_LOST,
+    FILE_CHANGED,
+    NEEDS_TOKEN,
+    GONE,
+    SERVER,
+    DAMAGED,
+    /** The file arrived whole but is not a model the keyboard can run; [DownloadItem.problem] says why. */
+    REFUSED,
 }
 
 /**
@@ -36,8 +37,13 @@ data class DownloadItem(
     val doneBytes: Long = 0,
     val bytesPerSecond: Long = 0,
     val failure: Failure? = null,
-    /** What the page says about [failure] (or about the model it became, when [State.DONE]). */
+    /**
+     * The model it became, when [State.DONE]. For [State.FAILED], the sentence an older build saved about
+     * [failure] (#775): shown as it is only when [failure] or [problem] does not say more.
+     */
     val message: String = "",
+    /** Why the file was refused ([Failure.REFUSED]), worded by the Downloads page (#775). */
+    val problem: ModelProblem? = null,
     /** The server's ETag or Last-Modified when the download began: a resume asks for the same file. */
     val validator: String? = null,
     val finishedAt: Long = 0,
@@ -66,6 +72,7 @@ data class DownloadItem(
         .put("id", id).put("name", name).put("file", fileName).put("url", url).put("total", totalBytes)
         .put("sha256", sha256 ?: "").put("quant", quant).put("tags", JSONArray(tags)).put("state", state.name)
         .put("done", doneBytes).put("failure", failure?.name ?: "").put("message", message)
+        .put("problem", problem?.toJson() ?: JSONObject.NULL)
         .put("validator", validator ?: "").put("finished", finishedAt)
 
     companion object {
@@ -79,7 +86,7 @@ data class DownloadItem(
                 tags = o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
                 state = State.valueOf(o.getString("state")), doneBytes = o.optLong("done"),
                 failure = o.optString("failure").ifEmpty { null }?.let { name -> Failure.entries.firstOrNull { it.name == name } },
-                message = o.optString("message"), validator = o.optString("validator").ifEmpty { null },
+                message = o.optString("message"), problem = ModelProblem.fromJson(o.optJSONObject("problem")), validator = o.optString("validator").ifEmpty { null },
                 finishedAt = o.optLong("finished"),
             )
         } catch (e: JSONException) {

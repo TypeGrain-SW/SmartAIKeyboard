@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
@@ -80,25 +79,38 @@ internal fun countLabel(n: Long): String = when {
     else -> n.toString()
 }
 
+/**
+ * [parts] in one line with " · " between them. Right to left (Hebrew), each part is a unit of its own
+ * (#775): a Latin name ("Q4_K_M", "Qwen") stays in its own place, not beside the next part.
+ */
+internal fun Context.dotted(parts: List<String>): String =
+    if (rightToLeft) parts.joinToString(" · ") { "\u2068$it\u2069" }
+    else parts.joinToString(" · ")
+
+/** A number or size inside a phrase: right to left (Hebrew), it reads left to right ("2.3 GB", not "GB 2.3"). */
+private fun Context.number(value: String): String = if (rightToLeft) "\u2066$value\u2069" else value
+
+private val Context.rightToLeft: Boolean get() = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
 /** "Qwen · 1.5B parameters · qwen2 · 32K context": a catalogue model in a line. */
 internal fun catalogDescription(ctx: Context, model: CatalogModel): String = buildList {
     add(model.makerLabel)
-    parametersLabel(model.parameters).takeIf { it.isNotEmpty() }?.let { add(ctx.getString(R.string.catalog_parameters, it)) }
+    parametersLabel(model.parameters).takeIf { it.isNotEmpty() }?.let { add(ctx.getString(R.string.catalog_parameters, ctx.number(it))) }
     if (model.architecture.isNotEmpty()) add(model.architecture)
-    if (model.contextLength > 0) add(ctx.getString(R.string.catalog_context, countLabel(model.contextLength)))
-}.joinToString(" · ")
+    if (model.contextLength > 0) add(ctx.getString(R.string.catalog_context, ctx.number(countLabel(model.contextLength))))
+}.let { ctx.dotted(it) }
 
 /** "about 1.1 GB · Q4_K_M · 1.2M downloads · 340 likes". */
 internal fun catalogFacts(ctx: Context, model: CatalogModel, quant: String?): String = buildList {
-    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add(ctx.getString(R.string.catalog_about_size, ModelStore.size(it))) }
-    quant?.let { add(it) }
-    add(ctx.getString(R.string.catalog_downloads, countLabel(model.downloads)))
-    add(ctx.getString(R.string.catalog_likes, countLabel(model.likes)))
-}.joinToString(" · ")
+    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add(ctx.getString(R.string.catalog_about_size, ctx.number(ctx.size(it)))) }
+    quant?.let { add(quantLabel(ctx, it)) }
+    add(ctx.getString(R.string.catalog_downloads, ctx.number(countLabel(model.downloads))))
+    add(ctx.getString(R.string.catalog_likes, ctx.number(countLabel(model.likes))))
+}.let { ctx.dotted(it) }
 
 /** "LM Studio · vision · tools", with "Gated" for a model behind its maker's terms. */
 internal fun catalogMarks(ctx: Context, model: CatalogModel): String =
-    (listOf(model.source.label) + model.tags + listOfNotNull(ctx.getString(R.string.catalog_needs_token).takeIf { model.gated })).joinToString(" · ")
+    (listOf(model.source.label(ctx)) + model.tags.map { tagLabel(ctx, it) } + listOfNotNull(ctx.getString(R.string.catalog_needs_token).takeIf { model.gated })).let { ctx.dotted(it) }
 
 /**
  * A line of data (sizes, quantisations, file and repository names) in its own order also on a

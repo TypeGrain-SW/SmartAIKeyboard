@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.llm.download
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpRequest
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
@@ -80,13 +81,15 @@ class DownloadQueueTest {
 
     @Test
     fun `a whole file the checks refuse ends failed with their reason, never at 100 %`() {
-        finish = { _, _ -> Finished.Refused(Failure.REFUSED, "No chat template.") }
+        finish = { _, _ -> Finished.Refused(Failure.REFUSED, ModelProblem.NoTemplate) }
         val q = queue()
         val id = q.add(request())!!.id
         runPending()
         val failed = q.item(id)!!
         assertEquals(State.FAILED, failed.state)
-        assertEquals("No chat template.", failed.message)
+        // The reason is kept as a value (#775), so the page words it in the language of the day.
+        assertEquals(ModelProblem.NoTemplate, failed.problem)
+        assertEquals("", failed.message)
         assertEquals(0L, failed.doneBytes)
         assertFalse(q.partFile(id).exists())
     }
@@ -185,7 +188,7 @@ class DownloadQueueTest {
         val failed = q.item(id)!!
         assertEquals(State.FAILED, failed.state)
         assertEquals(Failure.SERVER, failed.failure)
-        assertEquals(Failure.SERVER.message, failed.message)
+        assertEquals("", failed.message)
         assertEquals(0, q.activeCount())
         server = { HttpResponse(200, emptyMap(), ByteArrayInputStream(content)) }
         q.resume(id)

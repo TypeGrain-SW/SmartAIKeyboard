@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.llm
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -98,17 +99,33 @@ class ModelRegistry(context: Context) {
     /**
      * [failed] could not run ([why]: it did not load, or the model process stopped with it): the default
      * is chosen again and [notice] says so. The default's own failures change nothing. Returns the
-     * notice, or null when nothing changed.
+     * notice in English for the keyboard, or null when nothing changed. It is saved as a value (#775), so
+     * the Models page words it in the language of the day it is shown.
      */
-    fun fallBack(failed: ModelEntry, why: String): String? = synchronized(LOCK) {
+    fun fallBack(failed: ModelEntry, why: LlmFailure): String? = synchronized(LOCK) {
         if (failed.builtIn || prefs.getString(KEY_ACTIVE, null) != failed.id) return null
-        val text = fallbackNotice(failed.displayName, why)
-        prefs.edit().remove(KEY_ACTIVE).putString(KEY_NOTICE, text).apply()
-        return text
+        val saved = JSONObject().put(NOTICE_NAME, failed.displayName).put(NOTICE_WHY, why.toJson())
+        prefs.edit().remove(KEY_ACTIVE).putString(KEY_NOTICE, saved.toString()).apply()
+        return fallbackNotice(failed.displayName, why.english)
     }
 
-    /** Why the chosen model went back to the default, until the user chooses again or [clearNotice]. */
-    val notice: String? get() = prefs.getString(KEY_NOTICE, null)
+    /**
+     * Why the chosen model went back to the default ([name] and [why]), until the user chooses again or
+     * [clearNotice]. [legacy] is the English sentence an older build saved (#775): shown as it is.
+     */
+    data class Notice(val name: String = "", val why: LlmFailure? = null, val legacy: String? = null)
+
+    /** The notice saved by [fallBack], or null. */
+    val notice: Notice? get() {
+        val saved = prefs.getString(KEY_NOTICE, null)?.takeIf { it.isNotBlank() } ?: return null
+        val o = try {
+            JSONObject(saved)
+        } catch (e: JSONException) {
+            return Notice(legacy = saved)
+        }
+        val name = o.optString(NOTICE_NAME)
+        return if (name.isEmpty()) Notice(legacy = saved) else Notice(name, LlmFailure.fromJson(o.optJSONObject(NOTICE_WHY)))
+    }
 
     fun clearNotice() = prefs.edit().remove(KEY_NOTICE).apply()
 
@@ -127,6 +144,8 @@ class ModelRegistry(context: Context) {
         private const val KEY_USERS = "user_models"
         private const val KEY_ACTIVE = "active_model"
         private const val KEY_NOTICE = "fallback_notice"
+        private const val NOTICE_NAME = "name"
+        private const val NOTICE_WHY = "why"
 
         /** "Qwen could not run, so the keyboard is back on Gemma 4 E4B. The model did not load. …" */
         fun fallbackNotice(name: String, why: String) =
