@@ -38,8 +38,10 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.TypeCapPainter
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -1227,6 +1229,9 @@ class KeycapDrawable(
      * a rimmed key (its round face is fitted as such, [restingRoundFace]) or one drawn morphing.
      * With [offLights], less where the skin's gloss or glint would fade a light legend (#768,
      * [SkinCapPainter.keepLabelOffLights]).
+     * A honeycomb's hexagon ([interlock]) is drawn past its cell, staggered and reaching into the gaps between the
+     * rows, and its label moves with it: it is taken as drawn (#778). Cut at the cell, only a sliver of it was left
+     * to hold the label, and its large letters were held to a normal key's size. Any other face is taken inside the cell.
      */
     fun restingSkinFace(w: Int, h: Int, offLights: Boolean = false): FaceArea? {
         val skin = skinCap ?: return null
@@ -1237,7 +1242,12 @@ class KeycapDrawable(
         try {
             val out = RectF()
             restingFace(out, keepToCurve = false)
-            val region = Region().apply { setPath(Path(skin.outline.at(CapOutline.FACE, out, cornerRatio)), Region(0, 0, w, h)) }
+            val clip = if (interlock != null) {
+                Region(floor(out.left).toInt() - 1, floor(out.top).toInt() - 1, ceil(out.right).toInt() + 1, ceil(out.bottom).toInt() + 1)
+            } else {
+                Region(0, 0, w, h)
+            }
+            val region = Region().apply { setPath(Path(skin.outline.at(CapOutline.FACE, out, cornerRatio)), clip) }
             if (offLights) skin.keepLabelOffLights(region, out, ThemeColors.luminance(palette.legend) > ThemeColors.luminance(palette.top))
             return OutlineFace(region, out.centerX(), out.centerY())
         } finally {
