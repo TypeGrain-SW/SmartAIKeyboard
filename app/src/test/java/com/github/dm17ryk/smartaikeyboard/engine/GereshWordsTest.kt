@@ -119,6 +119,23 @@ class GereshWordsTest {
     }
 
     @Test
+    fun `a word with both marks is answered as the word with one, its own marks put back by position`() {
+        for (typed in listOf("ג'ורג׳ינכ", "ג׳ורג'ינכ", "צ'יפ׳ס", "ג׳ינז", "ג'ירפ׳")) {
+            val folded = typed.replace('׳', '\'')
+            val mixed = he.correct(typed, "אכלתי")
+            val plain = he.correct(folded, "אכלתי")
+            val offers = mixed.suggestions.map { it.text } + listOfNotNull(mixed.autoCorrection)
+            assertEquals("$typed: same offers as $folded", plain.suggestions.map { it.text }, mixed.suggestions.map { it.text.replace('׳', '\'') })
+            assertEquals("$typed: same correction as $folded", plain.autoCorrection, mixed.autoCorrection?.replace('׳', '\''))
+            for (o in offers) for (i in o.indices) {
+                if (i < typed.length && o.replace('׳', '\'')[i] == '\'' && typed[i] in "'׳") {
+                    assertEquals("$typed: the mark at $i of $o is the user's", typed[i], o[i])
+                }
+            }
+        }
+    }
+
+    @Test
     fun `the text check reads a word with either mark as one word`() {
         for (mark in listOf("'", "׳")) {
             assertEquals(listOf("אכלתי", "צ${mark}יפס", "היום"), CheckRules.tokens("אכלתי צ${mark}יפס היום").map { it.text })
