@@ -36,6 +36,11 @@ internal class KeyLegend(
      */
     val minScaleX: Float = 1f,
     /**
+     * Whether the hint keeps off the label's whole line, above a small letter's top on it, not only off its ink (#845): a
+     * mark low on its line (the full stop) with its hint beside it read as one ("!." on a narrow round key).
+     */
+    val keepsLine: Boolean = false,
+    /**
      * The largest size of the hint, px, per px of the label's (#768): a large key's hint stays well under its letter.
      * Set before [measure], once the page's letters and hints are known.
      */
@@ -241,6 +246,11 @@ internal class KeyLegend(
         val hintLeast = if (textHint) minHintPerLabelPx * fullPx / hintFullPx else 0f
         val hintFloor = if (textHint) minHintPx / hintFullPx else 0f
         val letterFloor = if (textHint) letterFloorPx / fullPx else 0f
+        // A small letter's top on the line, from its baseline, for a label that keeps its hint off its whole line.
+        val lineTop = if (keepsLine) {
+            paint.getTextBounds(X_HEIGHT_LETTER, 0, X_HEIGHT_LETTER.length, r)
+            r.top.toFloat()
+        } else 0f
 
         // The fit with the label's letters [up] px (at full size) higher than on their line, [dy] px below the face's
         // centre, and [foot] px (at full size) kept under them on the face.
@@ -251,9 +261,9 @@ internal class KeyLegend(
                 val baseline = padding / 2 + centredBaseline - up
                 val ink = inks[i] ?: run {
                     paint.getTextBounds(form, 0, form.length, r)
-                    return@mapIndexed KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
+                    return@mapIndexed KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + minOf(r.top.toFloat(), lineTop))
                 }
-                KeyFit.Letters(right = ink.right, top = baseline + ink.top)
+                KeyFit.Letters(right = ink.right, top = baseline + minOf(ink.top, lineTop))
             }
             val restBox = minOf(inBox, onFace(restForm, restInk, up, dy, foot))
             val placed = KeyFit(
@@ -462,6 +472,9 @@ internal class KeyLegend(
 
         /** The rounding a label's view may take beyond its key's edges when laid out (#386). */
         private const val BOX_SLACK_PX = 1f
+
+        /** The small letter whose top is the top of a line's small letters ([keepsLine], #845). */
+        private const val X_HEIGHT_LETTER = "x"
 
         /** How much taller a capital is than a small letter in [paint]: how much lower it is drawn. */
         fun capitalDrop(paint: Paint, scratch: Rect = Rect()): Int {

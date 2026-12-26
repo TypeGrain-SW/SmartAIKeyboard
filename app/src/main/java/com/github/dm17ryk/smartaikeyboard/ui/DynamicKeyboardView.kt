@@ -921,6 +921,9 @@ class DynamicKeyboardView(
         placeHint.clear()
         legendCaps.clear()
         digitLegends.clear()
+        markLegends.clear()
+        marksOnRim.clear()
+        markDrops.clear()
         hintsOnRim = false
         heldByCorners = false
         rimDropShare = 0f
@@ -1124,6 +1127,8 @@ class DynamicKeyboardView(
         role: KeyRole? = null,
         /** Its hue of the spectrum under a skin ([skinHue]); null for the skin's own colours. */
         hue: Float? = null,
+        /** Whether it is the bottom row's comma or full stop ([markLegends], #845). */
+        mark: Boolean = false,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
@@ -1205,13 +1210,19 @@ class DynamicKeyboardView(
         // laid out by its key, keeps its shape.
         val squeezes = large != null && (tvMain as? StyledLegendView)?.letterStyle != LetterStyle.RINGS
         // A normal key's hint is never larger than [HINT_PER_LETTER] of its letter (#853); a large key's is held apart,
-        // and the keys under a Large keys page's letters keep their hints as that page sizes them (#768).
+        // and the keys under a Large keys page's letters keep their hints as that page sizes them (#768), but the comma's
+        // and the full stop's, never larger than [MARK_HINT_PER_MARK] of their mark and off its line (#845).
+        val hintCap = when {
+            mark -> MARK_HINT_PER_MARK
+            large == null && !largeKeysShown -> HINT_PER_LETTER
+            else -> Float.MAX_VALUE
+        }
         val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintFullPx, sideMargin, minHint, labelDrop,
-            minScaleX = if (squeezes) LARGE_MIN_SCALE_X else 1f,
-            maxHintPerLabelPx = if (large == null && !largeKeysShown) HINT_PER_LETTER else Float.MAX_VALUE)
+            minScaleX = if (squeezes) LARGE_MIN_SCALE_X else 1f, keepsLine = mark, maxHintPerLabelPx = hintCap)
             .also { legends.add(it) }
         legendCaps[fit] = cap
         if (role == KeyRole.DIGIT) digitLegends += fit
+        if (mark) markLegends += fit
         cell.addView(buttonBg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         cell.addView(tvMain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         corner?.let { view ->
@@ -1235,6 +1246,7 @@ class DynamicKeyboardView(
             if (r - l != or - ol || b - t != ob - ot) {
                 corner?.let { placeInCorner(it, cap, r - l, b - t, fit) }
                 measureLegends(fit, cap, r - l, b - t)
+                if (mark) lowerMark(fit, cap, r - l, b - t)
                 fitLegends()
             }
         }
@@ -1604,7 +1616,7 @@ class DynamicKeyboardView(
     ) {
         val layout = KeyboardLoader.load(context, R.xml.special_dot)
         val key = layout.rows.firstOrNull()?.keys?.firstOrNull()
-        val cell = key?.let { makeKeyCell(it, defaultSinglePreviewDurationMs) }
+        val cell = key?.let { makeKeyCell(it, defaultSinglePreviewDurationMs, mark = true) }
         parent.addView(cell?.root, fixedLp(parent.context, fixedDp, leftM, rightM))
     }
 
@@ -1615,6 +1627,7 @@ class DynamicKeyboardView(
         val cell = makeKeyCell(
             key, defaultSinglePreviewDurationMs,
             cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },
+            mark = true,
         )
         parent.addView(cell.root, fixedLp(parent.context, fixedDp, leftM, rightM))
     }
@@ -1651,7 +1664,11 @@ class DynamicKeyboardView(
         measuredAt(cap, w, h) { cap.restingFace(faceRect, keepToCurve = !onTop) }
         val lp = view.layoutParams as FrameLayout.LayoutParams
         lp.topMargin = faceRect.top.toInt() + dp(CORNER_GAP_DP)
-        if (hintsOnRim && !onTop) {
+        // A full stop's hint on a face of its own outline goes to its top too (#845): in the corner of the box inside a
+        // narrow round face, it stood beside the stop on its line.
+        val markOnOutline = legend in markLegends && (cap.restingRoundFace(w, h) != null || cap.restingSkinFace(w, h) != null)
+        if (markOnOutline && !onTop) marksOnRim += legend else marksOnRim -= legend
+        if ((hintsOnRim || markOnOutline) && !onTop) {
             // A page whose letters the corner holds under [NORMAL_LETTER_LEAST] (#853): the hint at the top of the face.
             lp.topMargin = rimTop(view, cap, w, h, legend)
             lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -2235,7 +2252,8 @@ class DynamicKeyboardView(
     private fun labelShare(shifted: Boolean): Float {
         val floor = LegendFit.labelFloor(systemFontScale)
         var share = 1f
-        for (legend in legends) legend.fit?.let { share = minOf(share, LegendFit.keyShare(it, floor, shifted)) }
+        // The comma and the full stop take their own size ([markShare], #845): they do not hold the page.
+        for (legend in legends) if (legend !in markLegends) legend.fit?.let { share = minOf(share, LegendFit.keyShare(it, floor, shifted)) }
         return largeFloorShare?.takeIf { largeCaps.isNotEmpty() }?.let { minOf(share, it) } ?: share
     }
 
@@ -2364,10 +2382,12 @@ class DynamicKeyboardView(
                 own != null -> legend.apply(if (shifted()) own.shift else own.rest, own.rest)
                 rimRow != null -> legend.apply(if (shifted()) rimRow.shift else rimRow.rest)
                 digits != null && legend in digitLegends -> legend.apply(minOf(digits, digitPx / legend.fullPx))
+                legend in markLegends -> markShare(legend, share).let { legend.apply(it, it) }
                 else -> legend.apply(share, hintFor)
             }
         }
-        if (!large) dropUnderRim()
+        // A Large keys page lowers only its full stop under its hint ([lowerMark], #845): its letters keep their places.
+        dropUnderRim()
         // One lift with Shift off and on, measured at the page's size with Shift off (#669); each letter row of its own
         // size (#825) its own.
         if (fitNow) {
@@ -2478,10 +2498,44 @@ class DynamicKeyboardView(
     }
 
     /** How far down, as a share of its key's height, [legend]'s label goes under its hint on the rim (#853). */
-    private fun rimDropOf(legend: KeyLegend): Float = rimDrops[legend] ?: rimDropShare
+    private fun rimDropOf(legend: KeyLegend): Float = markDrops[legend] ?: rimDrops[legend] ?: rimDropShare
 
-    /** Whether [legend]'s label goes under a hint on its face's rim ([hintsOnRim], #853): a normal key's, not a digit's. */
-    private fun onRim(legend: KeyLegend): Boolean = hintsOnRim && legend.main !in largeCaps && legend !in digitLegends
+    /**
+     * Whether [legend]'s label goes under a hint on its face's rim ([hintsOnRim], #853): a normal key's, not a digit's;
+     * the comma's and the full stop's on their own ([marksOnRim], #845).
+     */
+    private fun onRim(legend: KeyLegend): Boolean = when {
+        legend in markLegends -> legend in marksOnRim
+        else -> hintsOnRim && legend.main !in largeCaps && legend !in digitLegends
+    }
+
+    /**
+     * Lowers the full stop [legend] under its hint at the top of its face ([marksOnRim], #845) as far as makes it largest,
+     * up to a normal key's letter ([normalLetterPx]): the least drop that reaches that, or else the largest it gets.
+     */
+    private fun lowerMark(legend: KeyLegend, cap: KeycapDrawable, w: Int, h: Int) {
+        markDrops -= legend
+        if (legend !in marksOnRim) return
+        val floor = LegendFit.labelFloor(systemFontScale)
+        val most = normalLetterPx() / legend.fullPx
+        var best = -1f
+        var bestDrop = 0f
+        for (drop in RIM_DROPS) {
+            markDrops[legend] = drop
+            measureLegends(legend, cap, w, h)
+            val share = legend.fit?.let { minOf(LegendFit.keyShare(it, floor), most) } ?: continue
+            if (share > best + RIM_SLACK) {
+                best = share
+                bestDrop = drop
+            }
+        }
+        markDrops[legend] = bestDrop
+        measureLegends(legend, cap, w, h)
+    }
+
+    /** The full stops whose hint is at the top of their faces, of their own outline (#845), and how far each is lowered. */
+    private val marksOnRim = HashSet<KeyLegend>()
+    private val markDrops = HashMap<KeyLegend, Float>()
 
     /**
      * Measures each measured key's legends again, at the page's drop ([rimDropShare]); with [placeHints], its hint put
@@ -2575,6 +2629,16 @@ class DynamicKeyboardView(
         return maxOf(DIGIT_PER_LETTER * largest, density * DIGIT_LEAST_DP)
     }
 
+    /**
+     * The share of its size the bottom row's comma or full stop [legend] is drawn at (#845): its own fit, up to a normal
+     * key's letter ([normalLetterPx]), never smaller than the page's [share]. At the page's share, held by letters under
+     * their hints on a round face, or by a Large keys page's letters, the marks were a third of a normal key's.
+     */
+    private fun markShare(legend: KeyLegend, share: Float): Float {
+        val own = legend.fit?.let { LegendFit.keyShare(it, LegendFit.labelFloor(systemFontScale), shifted()) } ?: return share
+        return maxOf(share, minOf(own, normalLetterPx() / legend.fullPx))
+    }
+
     /** The share the labels of [keys] alone are drawn at, Shift [shifted] or not ([LegendFit.keyShare]); null without any. */
     private fun ownShare(keys: Collection<KeyLegend>, shifted: Boolean): Float? {
         val floor = LegendFit.labelFloor(systemFontScale)
@@ -2596,6 +2660,9 @@ class DynamicKeyboardView(
 
     /** The top row's digits (the number row's, a symbols page's): on a page its faces held small, they take their own size (#853). */
     private val digitLegends = HashSet<KeyLegend>()
+
+    /** The bottom row's comma and full stop: they take their own size ([markShare], #845), their hint off their line. */
+    private val markLegends = HashSet<KeyLegend>()
 
     /** Whether [view] was laid out with no room (#768): a key of no width is never measured ([measureLegends]). */
     private fun laidOutEmpty(view: View): Boolean = view.isLaidOut && (view.width <= 0 || view.height <= 0)
@@ -2858,6 +2925,8 @@ class DynamicKeyboardView(
         const val NORMAL_LETTER_LEAST = 0.85f
         /** The largest a normal key's hint is, as a share of its letter's size (#853): never larger than about that. */
         const val HINT_PER_LETTER = 0.6f
+        /** The largest the full stop's hint ("!") is, as a share of the stop's size (#845), on every page: as on a plain key. */
+        const val MARK_HINT_PER_MARK = 0.7f
         /** How large a top row's digit is drawn, at most, per the page's largest letter, where its faces held it small (#853). */
         private const val DIGIT_PER_LETTER = 1.35f
         /** How small that cap takes a top row's digit, at least, dp (#853). */
