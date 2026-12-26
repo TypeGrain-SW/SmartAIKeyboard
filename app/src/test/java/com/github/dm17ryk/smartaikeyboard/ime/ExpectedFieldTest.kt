@@ -653,6 +653,44 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `with the text not known a move leaves the cursor read not known, and a tap where it was is a move (#858)`() {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        field.cursorRead(5)
+        assertEquals(5, field.cursor)
+        field.selectionReported(5, 5)
+        assertEquals("the report of the Delete", ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(2, 2) // a tap
+        assertEquals(ExpectedField.Report.OTHER, field.lastReport)
+        assertNull("where the tap put the cursor is the editor's to tell", field.cursor)
+        field.committed("x", 1)
+        field.selectionReported(3, 3)
+        field.selectionReported(6, 6) // a tap right where "x" would be, typed at the cursor read before
+        assertEquals("a tap, not the report of \"x\"", ExpectedField.Report.OTHER, field.lastReport)
+    }
+
+    @Test
+    fun `a report of a Delete key event's state not in within OPEN_MS is not taken for it (#858)`() {
+        val open = 2_000L // ExpectedField.OPEN_MS
+        for (wait in listOf(open, open + 1)) {
+            now = 0L
+            field.fieldStarted()
+            read("hello ")
+            checkedDelete("hello ")
+            field.cursorRead(5)
+            field.batchStarted()
+            field.deleted(5, 0)
+            field.composed("hellox", 1)
+            field.batchEnded()
+            now += wait
+            field.selectionReported(5, 5, wordOpen = true)
+            val expected = if (wait <= open) ExpectedField.Report.LATE else ExpectedField.Report.OTHER
+            assertEquals("no report for $wait ms, then the Delete's place: a tap once the reports are overdue", expected, field.lastReport)
+        }
+    }
+
+    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")

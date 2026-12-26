@@ -1350,14 +1350,18 @@ class LlmKeyboardService : InputMethodService() {
      * Whether text is selected, for Shift + Delete, which then deletes the selection. The editor says, in
      * the read of up to [after] characters after the cursor the key makes anyway (#838): a selection whose
      * report is still on its way counts, with no read added. Where the editor gives no such read (before
-     * Android 12), the last report says while no edit was sent since, else the editor is asked. A fresh report
-     * that shows text selected is taken first (#843): an editor whose answer is wrong (an old copy, a
-     * selection always at 0) would otherwise lose the selection the report shows.
+     * Android 12), the last report says while no edit was sent since, else the editor is asked.
+     *
+     * A fresh report that shows text selected where that read shows none (#843): the editor is asked once
+     * more, for the selected text, a read under the key's limit as the others. An editor whose first answer
+     * is wrong (an old copy, a selection always at 0) still has the selection, and it is deleted; a tap
+     * that dropped the selection, its report still on its way, leaves none, and the text after the
+     * cursor goes.
      */
     private fun selectedForward(ic: InputConnection, after: Int): Boolean {
-        if (selectionFresh && selStart != selEnd) return true
-        return (ic as? EditTrackingConnection)?.selectionNow(after)
-            ?: if (selectionFresh) false else !ic.getSelectedText(0).isNullOrEmpty()
+        val now = (ic as? EditTrackingConnection)?.selectionNow(after)
+        if (selectionFresh && selStart != selEnd) return now != false || !ic.getSelectedText(0).isNullOrEmpty()
+        return now ?: if (selectionFresh) false else !ic.getSelectedText(0).isNullOrEmpty()
     }
 
     /**
@@ -2382,12 +2386,12 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun ownCursorConfirmed(): Boolean {
         if (!session.hasPendingEdit && !lateCheckDue) return false
-        val known = expected.cursor ?: return false
+        val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
         val ic = connection ?: return false
         val cursor = reportedCursor(ic) ?: return false
         readCursor = cursor
-        if (cursor != known) return false
-        lateConfirmedCursor = known
+        if (cursor != known.selEnd) return false
+        lateConfirmedCursor = known.selEnd
         return true
     }
 

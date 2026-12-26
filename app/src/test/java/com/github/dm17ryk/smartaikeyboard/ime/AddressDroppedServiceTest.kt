@@ -280,6 +280,17 @@ class AddressDroppedServiceTest {
         })
 
     @Test
+    fun `Backspace right after the word typed after Delete of the space takes its correction back at every delay`() =
+        // The late reports of the word's letters come after its Space, no word open: they are not taken for a tap,
+        // which would leave the correction for Backspace to keep (#858).
+        assertEquals(emptyList<String>(), asOnTime("the correction taken back", end = NEXT_SLIP) { lag ->
+            typeLate("привет ", lag)
+            deleteLate(lag)
+            typeLate("$NEXT_SLIP ", lag)
+            deleteLate(lag)
+        })
+
+    @Test
     fun `a history snapshot after Delete of the space and letters keeps their reports in order at every delay`() {
         // Codex on #869: the snapshot read put the Delete's state after the letters' and the report of the
         // selection alone of a letter was taken for a tap, and the reports of the word after it too, which reset the word.
@@ -323,9 +334,9 @@ class AddressDroppedServiceTest {
     /**
      * [scene] in an empty field with its reports up to [LATE_858] reports behind, each edit's own and merged
      * into one a key (#858): the text, what is taught and the words journaled are as with the reports in
-     * time, where the word typed last is corrected to [NEXT_FIXED]. Returns what differs.
+     * time, where the text ends with [end] (the word typed last corrected to [NEXT_FIXED]). Returns what differs.
      */
-    private fun asOnTime(name: String, scene: (lag: Int) -> Unit): List<String> {
+    private fun asOnTime(name: String, end: String = "$NEXT_FIXED ", scene: (lag: Int) -> Unit): List<String> {
         val learner = field("learner") as FinalEditLearner
         val logged = learner.trace
         val taught = ArrayList<String>()
@@ -346,7 +357,7 @@ class AddressDroppedServiceTest {
                 val got = listOf(text, taught.toList(), pieces)
                 val reference = onTime ?: got.also {
                     onTime = it
-                    if (!text.endsWith("$NEXT_FIXED ")) wrong += "$name in time: the last word not corrected: \"$text\""
+                    if (!text.endsWith(end)) wrong += "$name in time: \"$text\", not ending with \"$end\""
                 }
                 println("$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got")
                 if (got != reference) wrong += "$name, ${if (merge) "merged" else "each edit"}, $lag reports late: $got, in time $reference"

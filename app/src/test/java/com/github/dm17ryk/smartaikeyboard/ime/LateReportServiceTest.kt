@@ -1025,6 +1025,45 @@ class LateReportServiceTest {
     }
 
     @Test
+    fun `Shift + Delete right after a tap that dropped a reported selection deletes after the cursor, the tap's report late or not`() {
+        // Reviewer on #869: the report of the selection was taken first, so with the tap's report still on its way the
+        // selection, gone already, was deleted as Delete deletes it: the letter before the cursor ("one tw three four").
+        val wrong = ArrayList<String>()
+        for (special in listOf(SpecialKey.DELETE_FORWARD, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD)) {
+            val key = DynamicKeyboardView.KeyEvent(special = special)
+            val onTime = tapAfterSelection(key, late = false)
+            val late = tapAfterSelection(key, late = true)
+            println("$special: in time \"$onTime\", the tap's report late \"$late\"")
+            if (!onTime.startsWith("one two")) wrong += "$special in time: \"$onTime\", \"two\" not kept"
+            if (late != onTime) wrong += "$special, the tap's report late: \"$late\", in time \"$onTime\""
+        }
+        val letter = tapAfterSelection(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_FORWARD), late = true)
+        if (letter != "one twothree four") wrong += "by letter: \"$letter\", expected \"one twothree four\""
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /**
+     * "one two three four", "two" selected and its report in; then a tap right after "two", its report held back
+     * ([late]) or handed over, and [key]. The field once every report is in.
+     */
+    private fun tapAfterSelection(key: DynamicKeyboardView.KeyEvent, late: Boolean): String {
+        val text = "one two three four"
+        fresh()
+        field.setText(text)
+        Selection.setSelection(field.text, text.length)
+        note()
+        settle()
+        Selection.setSelection(field.text, "one ".length, "one two".length)
+        note()
+        reportAll()
+        tap("one two".length, dropComposing = false)
+        if (!late) reportAll()
+        press(key)
+        settle()
+        return text()
+    }
+
+    @Test
     fun `in a field that changes what is typed Enter ends a word as Space does`() {
         // The word typed is not found before the cursor as typed, so it is lost before Space or Enter (#821).
         val ended = listOf(SPACE to " ", ENTER to "\n").map { (key, mark) ->
