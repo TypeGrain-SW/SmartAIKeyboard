@@ -310,7 +310,12 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         // reports come in order, so it is the older one.
         val olderTwin = Sent(reported, composingReported) == currentState() && past >= 0 &&
             (past < readPast.lastIndex || sentSelections.isNotEmpty())
-        val olderState = i < 0 && now != null && (Sent(reported, composingReported) != currentState() && inOrder >= 0 || olderTwin)
+        // In the order of reports, an older state than the field's now: not the last state from before the read with nothing
+        // sent since, whose selection reported alone (its composing text in a second call) is the field as it is, neither
+        // late nor a move.
+        val olderInOrder = inOrder >= 0 && (inOrder < readPast.lastIndex || sentSelections.isNotEmpty())
+        val olderState = i < 0 && now != null &&
+            (Sent(reported, composingReported) != currentState() && (past >= 0 || olderInOrder) || olderTwin)
         val ours = i >= 0 || !olderState && now != null && reported.first == selStart && reported.second == selEnd
         // The user's selection the last read found before its report, the keyboard's edits since gone there (#838):
         // late, and nothing moves. A report of an older edit of the keyboard's may still come before it.

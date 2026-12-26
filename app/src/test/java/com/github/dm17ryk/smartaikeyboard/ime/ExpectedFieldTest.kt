@@ -542,6 +542,38 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `the selection alone of the last state from before the read, nothing sent since, is the field as it is and no move (#858)`() {
+        field.fieldStarted()
+        read("привет ")
+        field.composed("дел", 1)
+        field.composed("дела", 1)
+        read("привет дела") // a pause: the reports of both, each in two calls, are still to come
+        field.selectionReported(10, 10, wordOpen = true)
+        field.selectionReported(10, 10, 7, 10, wordOpen = true)
+        assertEquals("the report of \"дел\"", ExpectedField.Report.LATE, field.lastReport)
+        assertFalse("the field as it is now: not moved", field.selectionReported(11, 11, wordOpen = true))
+        assertEquals("its selection alone", ExpectedField.Report.NEWEST, field.lastReport)
+        assertFalse(field.selectionReported(11, 11, 7, 11, wordOpen = true))
+        assertEquals("its composing text", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("привет дела", 11, 11), field.state)
+        assertEquals(7 to 11, field.composing)
+    }
+
+    @Test
+    fun `the selection alone of the only state from before the read, nothing sent since, is no move (#858)`() {
+        field.fieldStarted()
+        read("")
+        field.composed("м", 1)
+        read("м") // a pause before Delete: the report of "м", in two calls, is still to come
+        assertFalse("the field as it is now: not moved", field.selectionReported(1, 1, wordOpen = true))
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        field.selectionReported(1, 1, 0, 1, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("м", 1, 1), field.state)
+        assertEquals(0 to 1, field.composing)
+    }
+
+    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")
