@@ -1,0 +1,4 @@
+Packages:
+  Package [com.typegrain.keyboard] (9ed2b96):
+    versionCode=29999999 minSdk=24 targetSdk=36
+    versionName=phone-d275bf61
