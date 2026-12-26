@@ -74,20 +74,20 @@ class Lexicon internal constructor(
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
     fun logProb(word: String): Double? {
-        val id = index.idOf(word)
+        val id = index.idOf(folded(word))
         return if (id == WordIndex.ABSENT) null else store.logProb(id)
     }
 
-    fun contains(word: String): Boolean = index.idOf(word) != WordIndex.ABSENT
+    fun contains(word: String): Boolean = index.idOf(folded(word)) != WordIndex.ABSENT
 
     /** Rank of a word by frequency, 0 = most frequent; null when unknown. */
     fun rank(word: String): Int? {
-        val id = index.idOf(word)
+        val id = index.idOf(folded(word))
         return if (id == WordIndex.ABSENT) null else id
     }
 
     /** [rank] without boxing it, for a loop of many lookups: [WordIndex.ABSENT] when unknown. */
-    internal fun idOf(word: String): Int = index.idOf(word)
+    internal fun idOf(word: String): Int = index.idOf(folded(word))
 
     /** Whether word [id] is a generated form ([GENERATED_MARKER]). */
     internal fun isGenerated(id: Int): Boolean = store.isGenerated(id)
@@ -130,7 +130,7 @@ class Lexicon internal constructor(
     /** Trie node reached by spelling [prefix] exactly, or null. */
     internal fun nodeFor(prefix: String): Int? {
         var node = ROOT
-        for (ch in prefix) {
+        for (ch in folded(prefix)) {
             var c = store.firstChild(node)
             while (c >= 0 && store.nodeChar(c) != ch) c = store.nextSibling(c)
             if (c < 0) return null
@@ -143,32 +143,89 @@ class Lexicon internal constructor(
         const val ROOT = 0
         const val TOP_PER_NODE = 3
 
+        /** The Hebrew geresh (U+05F3), which the lists write as the apostrophe ('), as the subtitles and Wikipedia do (#761). */
+        private const val GERESH = '׳'
+
+        /** [word] with a geresh read as the apostrophe the lists spell it with ("צ׳יפס" = "צ'יפס"); the same string when it has none. */
+        internal fun folded(word: String): String = if (word.indexOf(GERESH) < 0) word else word.replace(GERESH, '\'')
+
+        /** Marks a word may have for [variants] to give every spelling of it (2^3 = 8); more marks are not real words. */
+        private const val MAX_VARIANT_MARKS = 3
+
+        /**
+         * Every spelling of [word]: each of its marks written as the apostrophe or as the geresh, [word] itself
+         * first. What the user's own words, picks and counts are kept under is what the user wrote, so they are
+         * read under all of these and one word is one word however it was written (#761). A word with no mark has
+         * only itself (no cost). A word with more than [MAX_VARIANT_MARKS] marks is no word: it has itself, the
+         * all-apostrophe and the all-geresh spelling only.
+         */
+        internal fun variants(word: String): List<String> {
+            var marks = 0
+            for (c in word) if (c == '\'' || c == GERESH) marks++
+            if (marks == 0) return listOf(word)
+            val folded = folded(word)
+            if (marks > MAX_VARIANT_MARKS) return listOf(word, folded, folded.replace('\'', GERESH)).distinct()
+            val out = ArrayList<String>(1 shl marks)
+            out += word
+            for (bits in 0 until (1 shl marks)) {
+                var i = 0
+                val sb = StringBuilder(folded.length)
+                for (c in folded) sb.append(if (c == '\'' && (bits shr i++) and 1 == 1) GERESH else c)
+                val s = sb.toString()
+                if (s != word) out += s
+            }
+            return out
+        }
+
         /**
          * The line that starts the generated part of a word list (#246): the forms that
          * tools/dict_paradigms adds below the corpus words, each with a count under the corpus cut.
          */
         const val GENERATED_MARKER = "#generated"
 
+        /**
+         * The line that starts the added part of a word list (#761, #868): words a corpus counted that the
+         * list lacked (Hebrew words with a geresh, loan words ending in a non-final letter). They are counted
+         * words, but come after the list's own: the shares of the other words, and so every threshold made from
+         * them (the "very rare" limit, the corpus cut), are as before the words were added.
+         */
+        const val ADDED_MARKER = "#added"
+
         /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
         fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
             val counts = LinkedHashMap<String, Long>()
             val leftOut = HashSet<String>()
-            // Words first met after the marker come after every counted word in [counts].
+            // Words first met after a marker come after every word in [counts] before it.
             var counted = -1
+            var addedEnd = -1
             reader.forEachLine { line ->
-                if (counted < 0 && line.startsWith(GENERATED_MARKER)) counted = counts.size
+                if (counted < 0 && line.startsWith(ADDED_MARKER)) counted = counts.size
+                if (addedEnd < 0 && line.startsWith(GENERATED_MARKER)) {
+                    addedEnd = counts.size
+                    if (counted < 0) counted = addedEnd
+                }
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
-                val word = line.substring(0, tab).trim().lowercase()
+                // A geresh sign in a list line is the apostrophe the lists spell it with: two lines that fold to one word add up.
+                val word = folded(line.substring(0, tab).trim().lowercase())
                 val count = line.substring(tab + 1).trim().toLongOrNull() ?: return@forEachLine
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
             }
-            return build(counts, leftOut, if (counted < 0) counts.size else counted)
+            val end = if (addedEnd < 0) counts.size else addedEnd
+            return build(counts, leftOut, if (counted < 0) end else counted, end)
         }
 
-        /** [counted]: the first [counted] words of [counts] (in its order) a corpus counted, the rest are generated. */
-        fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet(), counted: Int = counts.size): Lexicon {
+        /**
+         * [counted]: the first [counted] words of [counts] (in its order) are the list's own; the words up to
+         * [addedEnd] are [ADDED_MARKER] ones (counted, but not part of the shares), the rest are generated.
+         */
+        fun build(
+            counts: Map<String, Long>,
+            leftOut: Set<String> = emptySet(),
+            counted: Int = counts.size,
+            addedEnd: Int = counted,
+        ): Lexicon {
             // Ids are frequency ranks: id 0 is the most frequent word.
             val byFreq = counts.entries.withIndex().sortedByDescending { it.value.value }
             val words = Array(byFreq.size) { byFreq[it].value.key }
@@ -178,13 +235,13 @@ class Lexicon internal constructor(
             val total = byFreq.sumOf { if (it.index < counted || counted == 0) it.value.value else 0L }.toDouble()
             val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value.value / total) }
             val generated = BitSet(byFreq.size)
-            byFreq.forEachIndexed { id, entry -> if (entry.index >= counted) generated.set(id) }
+            byFreq.forEachIndexed { id, entry -> if (entry.index >= addedEnd) generated.set(id) }
             // A generated form scores as the rarest counted word: its count, under the cut, only
             // ranks it among the others. The rarest word stays the corpus cut, the ceiling of every
             // word the dictionary lacks (Corrector, Inflections); with it lowered to the forms'
             // counts, rare words the generator left out were changed more (#246).
             var floor = Double.NEGATIVE_INFINITY // the last counted id is the rarest counted word
-            for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
+            for (id in byFreq.indices) if (!generated[id] && (byFreq[id].index < counted || counted == 0)) floor = logProbs[id]
             for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
             return Lexicon(TrieBuilder(words, logProbs, leftOut, generated).build())
         }

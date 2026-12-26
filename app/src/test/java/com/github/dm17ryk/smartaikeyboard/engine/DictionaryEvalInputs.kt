@@ -22,8 +22,16 @@ internal object DictionaryEvalInputs {
     const val PREFIX_EVAL_MIN_LETTERS = 5
     const val PREFIX_EVAL_WORDS = 1000
 
+    /**
+     * The words of [lexicon] in rank order without the Hebrew words with a geresh (#761): the evals draw from
+     * the list as it was before they were added, so the frozen split keeps its guarantee and every draw stays
+     * the same. The words with an apostrophe of another language ("don't") stay in it.
+     */
+    fun rankedWords(lexicon: Lexicon, lang: String): List<String> =
+        if (lang == "he") lexicon.words().filter { '\'' !in it } else lexicon.words()
+
     /** The first [TOP_RANKS] words of [lexicon], in rank order. */
-    fun topWords(lexicon: Lexicon): List<String> = (0 until minOf(TOP_RANKS, lexicon.size)).map(lexicon::word)
+    fun topWords(lexicon: Lexicon, lang: String = ""): List<String> = rankedWords(lexicon, lang).take(TOP_RANKS)
 
     /** The longest of [prefixes] that [word] starts with and leaves a stem [lex] knows, or null. */
     fun prefixOf(word: String, lex: Lexicon, prefixes: List<String>): String? = prefixes.sortedByDescending { it.length }.firstOrNull { p ->
@@ -41,9 +49,9 @@ internal object DictionaryEvalInputs {
         val full = TestData.lexicon("he")
         // Drawn as from the corpus words: a stem that is only a generated name (#748) moves no word in or out.
         val generated = generatedWords("he")
-        val corpus = { w: String -> w !in generated && full.contains(w) }
+        val corpus = { w: String -> w !in generated && '\'' !in w && full.contains(w) }
         val letters = TestData.letterRows("he").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        val band = (PREFIX_EVAL_FROM until minOf(PREFIX_EVAL_TO, full.size)).map(full::word)
+        val band = rankedWords(full, "he").let { ranked -> ranked.subList(PREFIX_EVAL_FROM, minOf(PREFIX_EVAL_TO, ranked.size)) }
             .filter { w -> w.length >= PREFIX_EVAL_MIN_LETTERS && w.all { it in letters } }
         val heldOut = band.filter { w -> corpusPrefixOf(w, corpus, prefixes) != null }.shuffled(rnd).take(PREFIX_EVAL_WORDS).toSet()
         val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && corpus(w.substring(it.length)) } }
@@ -64,7 +72,7 @@ internal object DictionaryEvalInputs {
 
     /** Every word the dictionary-sampled evals of [lang] type or leave out. */
     fun words(lang: String): Set<String> {
-        val out = HashSet(topWords(TestData.lexicon(lang)))
+        val out = HashSet(topWords(TestData.lexicon(lang), lang))
         if (lang == "he") hebrewPrefixEval(Random(PREFIX_EVAL_SEED)).let { out += it.heldOut; out += it.plain }
         return out
     }

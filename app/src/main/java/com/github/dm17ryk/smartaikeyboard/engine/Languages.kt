@@ -134,6 +134,7 @@ object Languages {
         spellingSlips = spellingSlips,
         equivalentLetters = rules.equivalentLetters,
         finalForms = rules.finalForms,
+        wordMarks = rules.wordMarks,
         rareSpellingSlipLength = rules.rareSpellingSlipLength,
     )
 }

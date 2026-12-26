@@ -6,7 +6,7 @@ By: Hermit Dave (FrequencyWords), from the OpenSubtitles 2018 corpus
 License: CC BY-SA 4.0
 License link: https://creativecommons.org/licenses/by-sa/4.0/
 Link: https://github.com/hermitdave/FrequencyWords
-Note: Filtered and cleaned for the keyboard. The changed lists (en.txt, ru.txt, he.txt in the source) are shared under the same license, and so are the files the app ships, en.lex, ru.lex and he.lex, into which they are compiled with the word pairs.
+Note: Filtered and cleaned for the keyboard; the Hebrew words with a geresh, which its tokenizer cut, are counted in the same corpus (OpenSubtitles 2018, OPUS). The changed lists (en.txt, ru.txt, he.txt in the source) are shared under the same license, and so are the files the app ships, en.lex, ru.lex and he.lex, into which they are compiled with the word pairs.
 
 Name: Russian word forms
 Files: ru.lex
@@ -73,6 +73,29 @@ lower case, each form from OpenCorpora or by the usual endings, from the tool's 
 tools/make_proper_nouns.py with ../names/<lang>.txt (see ../names/NOTICE.txt). Only the names are
 used. Run it again after tools/dict_paradigms, which rewrites everything after the first
 "#generated" line.
+
+Hebrew words with a geresh (#761): the FrequencyWords tokenizer cut every word at the apostrophe ("צ'יפס"
+became "צ" and "יפס"), so he.txt lacked them. 5,139 are added in an "#added" block between the list's own
+counted words and the "#generated" block, by count, written with the ASCII apostrophe, as the subtitles and Hebrew
+Wikipedia write them (the keyboard reads a geresh typed as U+05F3 as the same mark). The block is counted words,
+but the shares of the list's own words are not counted from it (Lexicon), so no limit made from them moves; the
+own lines are unchanged. Their counts are counted by tools/make_he_geresh.py in the
+same OpenSubtitles 2018 Hebrew text (OPUS, https://opus.nlpl.eu/OpenSubtitles-v2018.php, mono/he.txt.gz), the
+corpus of the list, with its cut: count >= 20. A word with one to three marks inside ("ג'ינס", "ג'ורג'ינה"),
+or a mark at its end after a letter that takes a geresh (ג ד ז ץ ת ט ח: "קולג'", "סנדוויץ'"), not an abbreviation
+point ("גב'", "מס'", "ד'ר") or a quote after a common word (a count of at least 100 and the plain word at most five
+times as common). The mark in one place of a word only (the commonest place; "ח'ברה" is not "חבר'ה"), a final-form
+letter only at the end of the word ("גו'ן" is not "ג'ון"). The apostrophe of the spoken word after another letter
+("חבר'ה", "מק'קיי", "סבא'לה") only with two letters before it, a count of at least 100 and a plain word the list
+has (or a Mc, Mac name or the affectionate -לה). A hand list of six words the subtitles have too rarely at the cut
+("צ'ולנט", "סח'נין", "מע'אר", "בז'", "ברוגז'", "ג'מוס") is added at count 20, and two everyday words with a stuttered
+ת are left out. The other lines are unchanged. Only the counts of words are
+taken, as for the rest of the list: no subtitle text is in the list or the repository. The corpus is the
+OpenSubtitles collection of Lison and Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from
+Movie and TV Subtitles", LREC 2016. The OPUS terms of the corpus could not be read when this was written.
+FrequencyWords is built from this very corpus, and the words with a geresh are shared on the same ground, under
+CC BY-SA 4.0, as the rest of he.txt. The words of Hebrew Wikipedia that the keyboard was measured on (CC BY-SA 4.0)
+are not part of the list or the repository.
 
 Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
 names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata
