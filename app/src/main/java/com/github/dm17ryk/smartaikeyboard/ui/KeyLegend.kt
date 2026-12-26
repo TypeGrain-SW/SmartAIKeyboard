@@ -107,6 +107,7 @@ internal class KeyLegend(
      * Under a hint set on a plate ([hintPlate], px the plate reaches past the hint's line: a gem skin's, #611) the label
      * keeps clear of the plate, the hint's whole line and that much round it, not only of the hint's letters (#768).
      * A glowing label keeps its glow, [glowGap] px, off its hint too ([KeyFit.glowGap]).
+     * A label fitted where it is laid out is fitted [lowered] px lower still: under a hint on its face's rim (#853).
      *
      * A label that may be drawn narrower ([minScaleX] under 1, #768) is measured that narrow too ([squeezed]); [squeeze]
      * measures it again between the two as the page needs.
@@ -125,10 +126,11 @@ internal class KeyLegend(
         footRoom: Float = 0f,
         hintPlate: Float = 0f,
         glowGap: Float = 0f,
+        lowered: Float = 0f,
         isCapital: (String) -> Boolean,
     ) {
         val at = { scaleX: Float, only: Int? ->
-            measureAt(scaleX, only, w, h, faceDy, gap, face, faceGap, skinFace, restForm, shiftForm, pageMiddle, footRoom, hintPlate, glowGap, isCapital)
+            measureAt(scaleX, only, w, h, faceDy, gap, face, faceGap, skinFace, restForm, shiftForm, pageMiddle, footRoom, hintPlate, glowGap, lowered, isCapital)
         }
         remeasure = at
         narrower.clear()
@@ -155,6 +157,7 @@ internal class KeyLegend(
         footRoom: Float,
         hintPlate: Float,
         glowGap: Float,
+        lowered: Float,
         isCapital: (String) -> Boolean,
     ): List<Place> {
         val r = Rect()
@@ -272,7 +275,7 @@ internal class KeyLegend(
         // letters are largest at ([choose]).
         // The lower places are px lower, whatever the label's size: a hint over it keeps its own size (#768).
         val centre = pageMiddle?.takeIf { face == null && skinFace != null }
-            ?: return listOf(fitAt(0f, labelDrop).let { fit -> Place(null, 0f) { fit } })
+            ?: return listOf(fitAt(0f, labelDrop + lowered).let { fit -> Place(null, 0f) { fit } })
         val steps = only?.let { listOf(PLACE_STEPS[it.coerceIn(PLACE_STEPS.indices)]) } ?: PLACE_STEPS
         // Each place's fits are worked out when asked for: of a page's places, mostly only the one it takes (#768).
         return steps.map { step ->

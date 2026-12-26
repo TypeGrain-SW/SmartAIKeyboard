@@ -2,7 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 /**
  * Sizes each letter row of a large keys page on its own (#825), for a page whose one size stays clearly under a normal
- * key's letter. One row holds such a page: on the Russian page the first, with nine keys instead of eight and й, щ and
+ * key's letter, and of a normal page whose hints went to its faces' rims and still hold it small (#853: its places are
+ * how far its letters go down under them). One row holds such a page: on the Russian page the first, with nine keys instead of eight and й, щ and
  * ц under their hints. Every row takes the place on its keys' faces its letters are largest at, by the page's own rule,
  * never one where they are smaller than in the page's place, with Shift off or on. In the row that holds the page, up
  * to [MAX_HOLDERS] letters, the same with Shift off and on, may be drawn smaller than the row, down to [HOLDER_SHARE] of
