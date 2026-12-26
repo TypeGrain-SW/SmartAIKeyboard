@@ -80,15 +80,14 @@ class FarWordBlockTest {
     }
 
     @Test
-    fun `typed with the touches of a phone, the near word past a costly top word leads the strip`() {
-        // Words from a random touch scatter (the review of #754): the top word ("сияют", "להיות") costs
-        // 3.3 and is too far to go in; the near word is offered first, the typed word stays.
+    fun `the near word past a costly top word leads the strip`() {
+        // The top word ("вкусный", "להיות") is too far to go in; the near word, one slip away and close below
+        // it, is offered first, and the typed word stays. Hebrew with a random touch scatter (the review of #754).
         val off = TestData.corrector("ru", Corrector.Config(maxResults = 8, nearBehindCost = -1.0))
-        val shone = listOf(Touch(-0.11f, 0.07f), Touch(-0.10f, -0.31f), Touch(-0.11f, 0.01f), Touch(0.46f, -0.03f), Touch(0.42f, -0.25f))
-        val r = ru.correct("сиялм", "звезды", shone)
+        val r = ru.correct("гевкусный", "очень")
         assertNull(r.toString(), r.autoCorrection)
-        assertEquals(r.toString(), "сияли", r.suggestions.first().text)
-        assertNotEquals("сияли", off.correct("сиялм", "звезды", shone).suggestions.first().text)
+        assertEquals(r.toString(), "невкусный", r.suggestions.first().text)
+        assertNotEquals("невкусный", off.correct("гевкусный", "очень").suggestions.first().text)
 
         val offHe = TestData.corrector("he", Corrector.Config(maxResults = 8, nearBehindCost = -1.0))
         val omelettes = listOf(
@@ -151,6 +150,21 @@ class FarWordBlockTest {
         val r = ru.correct("посмотрнм", "ка")
         assertNull(r.toString(), r.autoCorrection)
         assertEquals(r.toString(), "посмотрим", r.suggestions.first().text)
+    }
+
+    @Test
+    fun `a near word far less likely than the first word is not offered`() {
+        // "слёзы" (л for з, far keys) leads "следы" (one near slip) by 6 points after "текут": the strip keeps
+        // it first ([Corrector.Config.nearOfferMaxLead]). With no limit "следы" was offered before it.
+        val r = ru.correct("слёлы", "текут")
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(r.toString(), "слёзы", r.suggestions.first().text)
+        val open = TestData.corrector("ru", Corrector.Config(maxResults = 8, nearOfferMaxLead = Double.POSITIVE_INFINITY))
+        assertEquals("следы", open.correct("слёлы", "текут").suggestions.first().text)
+        // With the touches of a phone (a random scatter), "сияют" leads "сияли" by 5.6: it stays first.
+        val shone = listOf(Touch(-0.11f, 0.07f), Touch(-0.10f, -0.31f), Touch(-0.11f, 0.01f), Touch(0.46f, -0.03f), Touch(0.42f, -0.25f))
+        assertEquals("сияют", ru.correct("сиялм", "звезды", shone).suggestions.first().text)
+        assertEquals("сияли", open.correct("сиялм", "звезды", shone).suggestions.first().text)
     }
     private companion object {
         /** The search limit for a typed word of 6 and of 5 letters (min(2.0 + 0.35 * n, 4.6)). */

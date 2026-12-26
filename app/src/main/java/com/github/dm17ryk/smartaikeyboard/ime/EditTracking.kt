@@ -35,6 +35,8 @@ class EditTrackingConnection(
     /** The text a Paste puts in (the clipboard's, as the editor takes it); null when not known. */
     private val pasteText: () -> String? = { null },
     private val limit: ReadLimit = ReadLimit(),
+    /** In place of [onEdit] before finishComposingText, which moves no cursor (#842). */
+    private val onFinishComposing: () -> Unit = onEdit,
 ) : InputConnectionWrapper(target, false) {
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
         expected.committed(text, newCursorPosition)
@@ -46,7 +48,8 @@ class EditTrackingConnection(
     }) { super.setComposingText(text, newCursorPosition) }
     override fun setComposingRegion(start: Int, end: Int): Boolean =
         edit({ expected.regionSet(start, end); cursorText.regionSet() }) { super.setComposingRegion(start, end) }
-    override fun finishComposingText(): Boolean = edit({ expected.finishedComposing(); cursorText.finishedComposing() }) { super.finishComposingText() }
+    override fun finishComposingText(): Boolean =
+        edit({ expected.finishedComposing(); cursorText.finishedComposing() }, onFinishComposing) { super.finishComposingText() }
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = edit({
         expected.deleted(beforeLength, afterLength)
         cursorText.deleted(beforeLength, afterLength)
@@ -116,11 +119,13 @@ class EditTrackingConnection(
     }
 
     /**
-     * Sends one edit, then [model] brings [cursorText] and [expected] up to date with it; after a refused
-     * edit nothing is known of the text.
+     * Sends one edit, [notify] told first, then [model] brings [cursorText] and [expected] up to date with
+     * it; after a refused edit nothing is known of the text.
      */
-    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
-        onEdit()
+    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = edit(model, onEdit, send)
+
+    private inline fun edit(model: () -> Unit, notify: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
+        notify()
         send().also { sent ->
             if (sent) {
                 model()

@@ -377,6 +377,40 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `the states a Delete and the edits after it left before a read are late reports of the keyboard's own (#783)`() {
+        // "on", Space, Delete, Space, "t", the reports coming only now: the Space's, the Delete's, the second Space's.
+        field.fieldStarted()
+        read("on")
+        field.committed(" ", 1)
+        assertTrue(field.beforeDelete("on ", whole = true))
+        field.deleteKey()
+        field.committed(" ", 1) // the text not known: where it went is read
+        read("on ")
+        field.composed("t", 1)
+        assertEquals("three from before the read, and the letter", 4, field.openStates)
+        for ((cursor, what) in listOf(3 to "the first Space", 2 to "the Delete", 3 to "the second Space")) {
+            field.selectionReported(cursor, cursor, wordOpen = true)
+            assertEquals(what, ExpectedField.Report.LATE, field.lastReport)
+        }
+        field.selectionReported(4, 4, 3, 4, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+        // The reports in time: each the keyboard's own, nothing left to wait for.
+        field.fieldStarted()
+        read("on")
+        field.committed(" ", 1)
+        field.selectionReported(3, 3)
+        assertTrue(field.beforeDelete("on ", whole = true))
+        field.deleteKey()
+        field.selectionReported(2, 2)
+        field.committed(" ", 1)
+        read("on ")
+        assertEquals(0, field.openStates)
+        field.selectionReported(3, 3)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+    }
+
+    @Test
     fun `a word ended where it was typed is a state of its own, so its late composing report tells nothing`() {
         // "beautifull" corrected to one letter less, and the space makes up for it: the same selection.
         field.fieldStarted()

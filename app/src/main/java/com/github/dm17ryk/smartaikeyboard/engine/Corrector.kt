@@ -206,6 +206,16 @@ class Corrector(
          */
         val nearBehindLead: Double = 0.0,
         /**
+         * How far the strip's first word may lead such a near word ([nearBehindCost]) in score, and the near
+         * word still be offered before it (#803): "текут слёлы" keeps "слёзы" first (6.0 ahead), not "следы".
+         * Measured on unseen seeds (80321, 80322; natural words, right : wrong of the changed first word):
+         * no limit ru 181:31, en 62:5, he 245:27; 5 gives 144:14, 61:1, 233:19; 4 gives 124:11, 60:0,
+         * 223:17, ten to one or better in each; 3 gives 107:6, 48:0, 202:13. With one letter replaced
+         * by any key, the wrong first words fall from 782, 250, 578 with no limit to 119, 54, 144 at 4
+         * (258, 90, 257 at 5).
+         */
+        val nearOfferMaxLead: Double = 4.0,
+        /**
          * Typed letters up to which [autoMaxCost] holds as it is. Each further letter raises it by
          * [autoMaxCostPerLetter], but only for a correction that leads every other reading by
          * [longWordLead]: three slips leave a short word many words it could be, and a long one
@@ -1355,7 +1365,9 @@ class Corrector(
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                         noRival = slipSplitTexts, completionPrefixes = prefixes)
                 } ?: usualVerdict
+                // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
+                    ?.takeIf { ranked.first().score - it.score < config.nearOfferMaxLead }
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
