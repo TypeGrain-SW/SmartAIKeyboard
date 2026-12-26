@@ -1,0 +1,5 @@
+[ro.boot.qemu]: [1]
+[ro.build.characteristics]: [emulator]
+[ro.hardware]: [ranchu]
+[ro.kernel.qemu]: [1]
+[ro.product.model]: [sdk_gphone64_x86_64]

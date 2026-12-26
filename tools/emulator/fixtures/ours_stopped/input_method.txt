@@ -1,0 +1,2 @@
+      mCurId=com.google.android.gms/.autofill.service.AutofillInputMethodServiceProxy
+      mInputShown=false

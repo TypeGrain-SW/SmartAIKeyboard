@@ -89,13 +89,23 @@ class EditTrackingConnection(
      */
     fun readAround() = cursorText.readAround(::around)
 
+    /**
+     * Whether text is selected now, as the editor says in this key's first read of the text around the
+     * cursor ([CursorText.selectionNow], #838): no read is added, as the key reads that text anyway, now
+     * up to [afterWindow] characters after the cursor. Null where it is not known so.
+     */
+    fun selectionNow(afterWindow: Int = CursorText.AFTER_WINDOW): Boolean? = cursorText.selectionNow(afterWindow) { around(afterWindow) }
+
     /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
     fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
 
-    /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
-    private fun around(): CursorText.Around? {
+    /**
+     * The selected text with the text on both sides of it, up to [afterWindow] characters after it, in one
+     * read (Android 12 and up); null before that or when the editor gives none.
+     */
+    private fun around(afterWindow: Int = CursorText.AFTER_WINDOW): CursorText.Around? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val read = read(null) { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
+        val read = read(null) { super.getSurroundingText(CursorText.BEFORE_WINDOW, afterWindow, 0) } ?: return null
         return CursorText.Around(read.text.toString(), read.selectionStart, read.selectionEnd)
     }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =

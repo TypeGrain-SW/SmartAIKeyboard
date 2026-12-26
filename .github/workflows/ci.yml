@@ -59,6 +59,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew --console=plain :app:testDebugUnitTest
 
+      # The guard that emulator tests run on our keyboard (#800): its self-test needs no device.
+      - name: Emulator keyboard guard self-test
+        run: python3 tools/emulator/test_ourkbd.py
+
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
 
