@@ -66,11 +66,13 @@ class LongWordSpellingSlipTest {
     @Test
     fun `a real word that writers mean as another is put right`() {
         // Real words, but "в кротчайшие сроки" means "кратчайшие" in 15 of 16 uses, and every "аппозиционный"
-        // the second review of #848 met meant "оппозиционный": tools/dict_paradigms/exclude leaves them out.
+        // the second review of #848 met meant "оппозиционный": tools/dict_paradigms/exclude leaves them out. The
+        // rarer word "оппозиционный" goes in with no word before only; after a word it stays as typed, as on master.
         assertEquals("кратчайшие", ru.correct("кротчайшие", "в").autoCorrection)
-        for (previous in contexts) {
-            assertEquals("$previous", "оппозиционный", ru.correct("аппозиционный", previous).autoCorrection)
+        for (previous in contexts + "в") {
+            assertEquals("$previous", "кратчайшие", ru.correct("кротчайшие", previous).autoCorrection)
         }
+        assertEquals("оппозиционный", ru.correct("аппозиционный").autoCorrection)
     }
 
     @Test
@@ -93,10 +95,16 @@ class LongWordSpellingSlipTest {
         assertEquals("окочуриться", unguarded.correct("окачуриться").autoCorrection)
         // Real words neither dictionary has, kept by hand (tools/dict_paradigms/as_typed, the second review of
         // #848): "токсидермия" (a skin disease), "бритонский" (Brythonic), the surname "алексиевич" typed small.
-        for ((typed, slip) in listOf("токсидермия" to "таксидермия", "бритонский" to "британский", "алексиевич" to "алексеевич")) {
+        for ((typed, slip) in listOf("токсидермия" to "таксидермия", "токсидермии" to "таксидермии", "бритонского" to "британского")) {
             assertTrue(typed, typed in slips.realWords)
             for (previous in contexts) assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
-            assertEquals(typed, slip, unguarded.correct(typed).autoCorrection?.lowercase())
+            assertEquals(typed, slip, unguarded.correct(typed).autoCorrection)
+        }
+        // Listed too, but "британский" and "Алексеевич" are common words: the rule for those changes these as on
+        // master, and the list is for the rarer words' rule only.
+        for (typed in listOf("бритонский", "алексиевич")) {
+            assertTrue(typed, typed in slips.realWords)
+            for (previous in contexts) assertEquals("$typed $previous", before.correct(typed, previous), ru.correct(typed, previous))
         }
         // Only that rule reads them: such a word is still no word of the dictionary.
         assertFalse(ru.isKnown("перифразировать"))
