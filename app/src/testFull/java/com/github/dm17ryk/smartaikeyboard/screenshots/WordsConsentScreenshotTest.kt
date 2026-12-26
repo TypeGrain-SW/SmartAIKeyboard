@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.android.material.materialswitch.MaterialSwitch
+import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,13 +49,14 @@ class WordsConsentScreenshotTest(private val look: Look) {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
     /** Opens Help & feedback with the stats on and the words switch [words], its consent [consent]; runs [check] on the page. */
-    private fun help(words: Boolean, consent: Int, check: (SettingsActivity) -> Unit) {
+    private fun help(words: Boolean, consent: Int, stats: Int = LogChoice.STATS_CONSENT_VERSION, check: (SettingsActivity) -> Unit) {
         applyScreen(Device.PHONE, look)
         FirstRunHelp.step(app).markShown()
         // The age question (#451) answered, so the words' own question is the one asked.
         AgeGate.answer(app, oldEnough = true)
         RelayPrefs(app).apply {
             logsAutoSend = true
+            logsStatsConsent = stats
             logsWords = words
             logsWordsConsent = consent
         }
@@ -147,6 +149,32 @@ class WordsConsentScreenshotTest(private val look: Look) {
         assertEquals(LogChoice.WORDS_CONSENT_VERSION, RelayPrefs(app).logsWordsConsent)
         assertEquals(LogLevel.WORDS, RelayLogs.level(app))
     }
+
+    @Test
+    fun `stats agreed to under the old text are asked again, and nothing goes until Keep it on`() =
+        help(words = false, consent = 0, stats = 0) { _ ->
+            val dialog = latestDialog()!!
+            val message = dialog.findViewById<TextView>(android.R.id.message)!!.text.toString()
+            assertTrue(message.startsWith(app.getString(R.string.logs_stats_reask_intro)))
+            assertTrue(message.contains(app.getString(R.string.logs_stats_consent_text)))
+            assertTrue(message.endsWith(app.getString(R.string.logs_access)))
+            assertFalse(RelayLogs.uploads(app))
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            assertEquals(LogChoice.STATS_CONSENT_VERSION, RelayPrefs(app).logsStatsConsent)
+            assertTrue(RelayLogs.uploads(app))
+        }
+
+    @Test
+    fun `stats asked again and turned off take the corrected words with them`() =
+        help(words = true, consent = LogChoice.WORDS_CONSENT_VERSION, stats = 0) { activity ->
+            latestDialog()!!.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+            idle()
+            assertFalse(RelayPrefs(app).logsAutoSend)
+            assertFalse(RelayPrefs(app).logsWords)
+            assertNull("nothing more to ask", latestDialog())
+            assertFalse(wordsSwitch(activity).isChecked)
+        }
 
     private fun wordsSwitch(activity: SettingsActivity): MaterialSwitch =
         descendants(activity.window.decorView).filterIsInstance<MaterialSwitch>().first { it.text == activity.getString(R.string.logs_words_switch) }

@@ -173,6 +173,9 @@ object BackupContents {
                 RelayPrefs.KEY_AUTO_SEND_SINCE to PrefType.LONG,
                 RelayPrefs.KEY_LOGS_AUTO_SEND to BOOLEAN,
                 RelayPrefs.KEY_LOGS_WORDS to BOOLEAN,
+                // The stats' consent goes with their switch (#890): a move from an app that never stored
+                // one asks again.
+                RelayPrefs.KEY_LOGS_STATS_CONSENT to PrefType.INT,
                 // The age question's answer (#451) goes with the switches it guards: the same person
                 // answered it, on the same phone. A backup file and Android backup never carry it.
                 RelayPrefs.KEY_AGE_ANSWER to STRING,

@@ -98,8 +98,8 @@ internal fun Activity.typingLogsSettings(age: AgeCheckUi): View = column {
             Unit
         }
         if (!Distribution.moveAsksConsents(ctx, after = afterMove)) {
-            val asked = askAgeIfPending { age.refresh(); askWordsAgainIfPending(::showSwitches) }
-            if (!asked) askWordsAgainIfPending(::showSwitches)
+            val asked = askAgeIfPending { age.refresh(); askLogsAgainIfPending(::showSwitches) }
+            if (!asked) askLogsAgainIfPending(::showSwitches)
         }
     }
 }
@@ -146,6 +146,34 @@ internal fun Activity.askWordsAgainIfPending(done: () -> Unit): Boolean {
     if (isFinishing || isDestroyed || !RelayLogs.needsWordsConsent(this)) return false
     askWordsAgain(done)
     return true
+}
+
+/**
+ * Asks the stats' consent again ([askStatsAgain]) when it is waiting ([RelayLogs.needsStatsConsent]),
+ * then the words' when that one is ([askWordsAgainIfPending]). Returns whether it showed a dialog;
+ * [done] runs after the last answer.
+ */
+internal fun Activity.askLogsAgainIfPending(done: () -> Unit): Boolean {
+    if (isFinishing || isDestroyed) return false
+    if (!RelayLogs.needsStatsConsent(this)) return askWordsAgainIfPending(done)
+    askStatsAgain { if (!askWordsAgainIfPending(done)) done() }
+    return true
+}
+
+/**
+ * The stats' consent asked again (#890): why it is asked, then what [askStatsConsent] says. "Keep it
+ * on" stores this version; "Turn it off", Back or a tap outside turns the stats off, the corrected
+ * words with them, and deletes their logs not sent yet.
+ */
+private fun Activity.askStatsAgain(done: () -> Unit) {
+    val decline = { RelayLogs.setStats(this, false); done() }
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.logs_stats_reask_title)
+        .setMessage(getString(R.string.logs_stats_reask_intro) + "\n\n" + withLogAccess(R.string.logs_stats_consent_text))
+        .setPositiveButton(R.string.logs_words_keep) { _, _ -> RelayLogs.setStats(this, true); done() }
+        .setNegativeButton(R.string.logs_words_turn_off) { _, _ -> decline() }
+        .setOnCancelListener { decline() }
+        .show()
 }
 
 /**

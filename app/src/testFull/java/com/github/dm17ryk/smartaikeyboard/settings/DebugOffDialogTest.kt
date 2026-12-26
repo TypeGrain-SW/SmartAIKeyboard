@@ -37,6 +37,7 @@ class DebugOffDialogTest {
         RelayPrefs(app).apply {
             logsAutoSend = true
             logsWords = true
+            logsStatsConsent = LogChoice.STATS_CONSENT_VERSION
             logsWordsConsent = consent
         }
         val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.HELP.name)
