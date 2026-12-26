@@ -6,7 +6,7 @@ In Russian, a long word (ten letters or more) typed with one spelling slip, such
 Test:
 - In Russian, type `арестократия` and press Space: `аристократия`.
 - Type `родившейся` and press Space: it stays as before.
-- Type `митрополия` and press Space: it stays.
+- Type `митрополия` and press Space: it stays. So does `перифразировать`.
 - At the start of a sentence, type `Бонковская` and press Space: it stays.
 
 Watch for:

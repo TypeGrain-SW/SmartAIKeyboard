@@ -1356,8 +1356,9 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness),
-                    // Not a word with a capital anywhere, a sentence start included: "Бонковская" is a name (#848).
-                    rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower)
+                    // Not a word with a capital anywhere, a sentence start included: "Бонковская" is a name; nor a
+                    // real word the dictionary lacks one slip from another, "перифразировать" (#848).
+                    rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
                 val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->

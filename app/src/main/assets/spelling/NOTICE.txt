@@ -1,0 +1,9 @@
+Credits (the app's Open source page shows these blocks; every file here must be in one):
+
+Name: Russian real words
+Files: ru.txt
+By: OpenCorpora contributors, read with pymorphy3
+License: CC BY-SA 3.0
+License link: https://creativecommons.org/licenses/by-sa/3.0/
+Link: https://opencorpora.org/
+Note: The words after ru.txt's "# Real words the slip rule leaves as typed" line, from the OpenCorpora dictionary (tools/dict_paradigms, #848), so that a real word the dictionary lacks is not changed for a spelling slip. The file is shared under CC BY-SA 4.0 (a later version of the license); the slip table above that line is Typegrain's own.

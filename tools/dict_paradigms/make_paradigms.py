@@ -126,6 +126,20 @@ SECOND_DICTIONARIES = {
             'aff': '38ce7d4af78e211e9bafe4bf7e3d6a2c420591136cb738ec6648f8fdf6524cd7'}),
 }
 CACHE = os.path.join(HERE, '.cache')
+# The forms the slip step finds that the second dictionary lacks (#848) may be real words ("перифразировать",
+# "интраверт") or misspellings the morphology has as words ("окачуриться"). They are not added; they are
+# written, one per line and sorted, after this line of assets/spelling/<lang>.txt (everything after it is
+# made again), and the rarer words' slip rule leaves them as typed (SpellingSlips.realWords): a real word
+# changed is worse than a slip left as typed.
+REAL_WORDS_MARKER = '# Real words the slip rule leaves as typed (tools/dict_paradigms, #848)'
+REAL_WORDS_NOTE = [
+    '# Written by tools/dict_paradigms/make_paradigms.py; do not edit by hand. Forms of 10 letters or more that',
+    '# the OpenCorpora dictionary has (https://opencorpora.org/, CC BY-SA 3.0, revision 417150, read with',
+    '# pymorphy3) and the dictionary lacks, one slip of the table above (before the last 4 letters) from a',
+    '# dictionary word, and that the second dictionary of the tool lacks: real words or misspellings, so they are',
+    '# not added to the dictionary, and the rarer words\' slip rule leaves them as typed (#848). Shared under',
+    '# CC BY-SA 4.0 (a later version of the license); see NOTICE.txt.',
+]
 
 
 class RussianMorphology:
@@ -586,18 +600,22 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     for word, size in seed_words.items():
         if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
-    twins = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
-                       read_slips(os.path.join(REPO, 'app/src/main/assets/spelling', f'{lang}.txt')))
+    found = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
+                       read_slips(spelling_path(lang)))
     # Only those the second dictionary has too, in either spelling: it writes "е" for "ё".
     second = second_dictionary(lang)
-    twins = [w for w in twins if second and (second(w) or second(m.fold(w)))]
+    twins = [w for w in found if second and (second(w) or second(m.fold(w)))]
+    # The rest may be words or misspellings: they stay out of the dictionary, and the rarer words' slip
+    # rule leaves them as typed (REAL_WORDS_MARKER), spelt as found and with "е" for "ё".
+    real_words = sorted({s for w in set(found) - set(twins) for s in (w, m.fold(w))})
     for word in twins:
         out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
-              f'{len(twins)} real forms one spelling slip from a word; {len(out)} forms to add', file=sys.stderr)
-    return corpus, out
+              f'{len(twins)} real forms one spelling slip from a word, {len(real_words)} more left as typed; '
+              f'{len(out)} forms to add', file=sys.stderr)
+    return corpus, out, real_words
 
 
 def main():
@@ -610,7 +628,7 @@ def main():
     ap.add_argument('--explain', nargs='*', default=(), help='print how these forms are judged')
     args = ap.parse_args()
     path = args.dict or os.path.join(REPO, 'app/src/main/assets/dict', f'{args.lang}.txt')
-    corpus, added = build(args.lang, path, explain=set(args.explain), min_est=args.min_est)
+    corpus, added, real_words = build(args.lang, path, explain=set(args.explain), min_est=args.min_est)
     ordered = sorted(added.items(), key=lambda kv: (-kv[1], kv[0]))
     if args.report:
         with open(args.report, 'w', encoding='utf-8', newline='\n') as f:
@@ -625,8 +643,31 @@ def main():
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
             # The brand names stay; one that is now a form of this script is listed once, as the form.
             f.writelines(f'{l}\n' for l in tail if l.startswith('#') or l.split('\t', 1)[0] not in written)
+        write_real_words(spelling_path(args.lang), real_words)
     by_count = Counter(c for _, c in ordered)
-    print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}')
+    print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}; {len(real_words)} real words left as typed')
+
+
+def spelling_path(lang):
+    return os.path.join(REPO, 'app/src/main/assets/spelling', f'{lang}.txt')
+
+
+def write_real_words(path, words):
+    """Replaces the lines from REAL_WORDS_MARKER on in the spelling slips file [path] with [words] (#848);
+    the slips above it stay as they are. No words and no marker: the file is left alone."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    head = lines[:lines.index(REAL_WORDS_MARKER)] if REAL_WORDS_MARKER in lines else lines
+    if not words and len(head) == len(lines):
+        return
+    while head and not head[-1].strip():
+        head.pop()
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.writelines(f'{l}\n' for l in head)
+        if words:
+            f.write('\n' + '\n'.join([REAL_WORDS_MARKER] + REAL_WORDS_NOTE + list(words)) + '\n')
 
 
 if __name__ == '__main__':

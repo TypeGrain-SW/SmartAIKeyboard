@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -59,6 +61,36 @@ class LongWordSpellingSlipTest {
         for (typed in real) for (previous in contexts) {
             assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
         }
+    }
+
+    @Test
+    fun `a word of one morphology dictionary only stays as typed`() {
+        // OpenCorpora has them, the second dictionary of tools/dict_paradigms does not: they stay out of the
+        // dictionary, and the slip table's real words keep them as typed (#848). "окачуриться" is the price:
+        // a misspelling of "окочуриться" the morphology has as a word, left as typed too.
+        val slips = TestData.spellingSlips("ru")
+        val withoutList = TestData.source("ru").open(LanguageEntry.SPELLING)!!.use { r ->
+            SpellingSlips.load(r.readLines().takeWhile { !it.startsWith("# Real words") }.joinToString("\n").reader().buffered())
+        }
+        val unguarded = TestData.corrector("ru", withAbbreviations = true, withNames = true, slips = withoutList)
+        for (typed in listOf("перифразировать", "интраверты", "вымалевать", "окачуриться")) {
+            assertTrue(typed, typed in slips.realWords)
+            for (previous in contexts) assertNull("$typed $previous", ru.correct(typed, previous).autoCorrection)
+        }
+        // Nine letters: under the rule's length, so not listed, and as typed anyway.
+        for (previous in contexts) assertNull("интраверт $previous", ru.correct("интраверт", previous).autoCorrection)
+        assertEquals("перефразировать", unguarded.correct("перифразировать").autoCorrection)
+        assertEquals("окочуриться", unguarded.correct("окачуриться").autoCorrection)
+        // Only that rule reads them: such a word is still no word of the dictionary.
+        assertFalse(ru.isKnown("перифразировать"))
+        assertTrue(withoutList.realWords.isEmpty())
+    }
+
+    @Test
+    fun `a one-word line of the slip table is a real word, not a slip`() {
+        val s = SpellingSlips.load("и\tе\t0.9\n# a comment\nперифразировать\nОкачуриться # note\nх\n".reader().buffered())
+        assertEquals(setOf("перифразировать", "окачуриться"), s.realWords)
+        assertEquals(1, s.size)
     }
 
     @Test
