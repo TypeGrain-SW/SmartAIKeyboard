@@ -13,11 +13,12 @@ import org.json.JSONObject
  * field for an address or a PIN, so the field's privacy does not catch it.
  *
  * What counts as an address is one rule, whatever the characters ([AddressToken.isAddress]): a token, the text between
- * two white spaces, that holds an `@` (also `＠` and `﹫`) with a letter, a digit, a combining mark or a star somewhere
- * before it. The whole token becomes stars, the dots (`.` `。` `．` `｡`), `_`, quotes, combining marks and a zero-width
- * non-joiner in it included, and so does a token whose right side is still empty (the domain is being typed). A token
- * with none of those before its `@` (a mention like `@name`, `(@name)`, `"@name"`, `**@name**`, also a domain typed before
- * its local part) and a lone `@` are not addresses: a word that begins with an `@` stays readable, and so does all text
+ * two white spaces, that holds an `@` (also `＠` and `﹫`) with a letter, a digit, a combining mark, a star or a symbol of a
+ * local part (`_@site.com`) somewhere before it. The whole token becomes stars, the dots (`.` `。` `．` `｡`), `_`, quotes,
+ * combining marks and a zero-width non-joiner in it included, and so does a token whose right side is still empty (the domain
+ * is being typed); in Chinese, Japanese or Thai text without spaces, the address alone ([AddressToken.forEachAddress]). A token
+ * with none of those before its `@` (a mention like `@name`, `(@name)`, `"@name"`, `**@name**`, `_@name_`, also a domain typed
+ * before its local part) and a lone `@` are not addresses: a word that begins with an `@` stays readable, and so does all text
  * outside the token. The same rule is used for texts, for words and for the key state.
  *
  * Keys are logged one at a time, before the text they type exists, so they are hidden from two sources. The first is
@@ -131,13 +132,16 @@ class LogMask {
         return json.toString()
     }
 
-    /** A key that can be a part of a local part: a letter, digit or mark, also one that Never suggest hid (its class says so). */
+    /**
+     * A key that can be a part of a local part: a letter, digit or mark, also one that Never suggest hid (its class says so), or a
+     * symbol a local part may be made of alone (`_`, `-`, `+`, ..., [AddressToken.isLocalSymbol], #742).
+     */
     private fun isLocalKey(k: String, line: String): Boolean {
         if (k == HIDDEN_KEY) return line.contains("\"kc\":\"letter\"") || line.contains("\"kc\":\"digit\"")
         var i = 0
         while (i < k.length) {
             val cp = k.codePointAt(i)
-            if (AddressToken.isLocalPartChar(cp) && cp != MASK.code) return true
+            if (AddressToken.isLocalPartChar(cp) && cp != MASK.code || AddressToken.isLocalSymbol(cp)) return true
             i += Character.charCount(cp)
         }
         return false
@@ -339,24 +343,17 @@ class LogMask {
         /** The name of a special key ([DynamicKeyboardView.SpecialKey] as the log writes it), never a typed text. */
         private fun isSpecialName(k: String): Boolean = k.length >= 3 && k.all { it in 'A'..'Z' || it == '_' }
 
+        /** [text] with each address in it as stars ([AddressToken.forEachAddress]): a whole token, or in Chinese or Thai text the address alone. */
         private fun addressesToStars(text: String): String {
-            val out = StringBuilder(text.length)
-            var i = 0
-            while (i < text.length) {
-                if (AddressToken.isSpace(text[i])) {
-                    out.append(text[i++])
-                    continue
-                }
-                var j = i
-                while (j < text.length && !AddressToken.isSpace(text[j])) j++
-                val token = text.substring(i, j)
-                out.append(if (AddressToken.isAddress(token)) stars(token) else token)
-                i = j
+            var out: StringBuilder? = null
+            AddressToken.forEachAddress(text) { a, b ->
+                val sb = out ?: StringBuilder(text).also { out = it }
+                for (i in a until b) sb.setCharAt(i, MASK)
             }
-            return out.toString()
+            return out?.toString() ?: text
         }
 
-        private fun hasAt(text: String): Boolean = text.any { it == '@' || it == '＠' || it == '﹫' }
+        private fun hasAt(text: String): Boolean = text.any(AddressToken::isAt)
 
         /** One star for each code point that is a decimal digit (Unicode Nd, also outside the BMP). */
         private fun digitsToStars(text: String): String {

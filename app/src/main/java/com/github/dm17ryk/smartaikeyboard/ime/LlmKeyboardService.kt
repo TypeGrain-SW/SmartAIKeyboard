@@ -47,6 +47,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.debug.MainThreadWatch
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.debug.WordFree
@@ -267,26 +268,93 @@ class LlmKeyboardService : InputMethodService() {
     private var addressInField = false
     private var scannedText: String? = null
     private var scannedHasAddress = false
+    /** The field could not be read whole the last time it was read ([noteHistory]): an editor that keeps its text to itself (#742). */
+    private var textWithheld = false
+    /** The field started with text in it, the app's draft or autofill (#742): text the keyboard did not type. */
+    private var outsideText = false
+    /**
+     * The cursor was put where it is by something else than typing since the last white space typed (#742): a Delete or cursor key,
+     * a tap, a paste, an edit of the app's, the start of the field. Typing there may go on with the token the cursor is in.
+     */
+    private var tokenUnsure = false
+    /** The token at the cursor may have a local part: a letter, digit, mark or symbol was typed in it, or [tokenUnsure]. */
+    private var tokenLocal = false
+    /**
+     * The token being typed is in an e-mail address (#742): an at sign was typed after a local part in it, or, typing begun where
+     * the cursor was not sure in an editor that keeps its text, the text before the cursor was one ([peekAddress]).
+     */
+    private var tokenInAddress = false
     /** [text] was put into the field by the keyboard (a paste): when it holds an address, the field held one ([addressInField]). */
     private fun noteAddressText(text: CharSequence) {
         if (AddressToken.hasAddress(text)) addressInField = true
+        // Typing right after it goes on with its last token, glued to whatever was before it.
+        tokenUnsure = true
+        tokenLocal = true
     }
     /**
      * Whether the text an event holds is part of an address: from the copy of the field as the keyboard's own edits leave it. Where
      * that is not known, yes when the field held an address before, no when it never did, so a field without one loses nothing.
+     * Once the copy is known again, the field holds an address only when that text does (#742). Where it is not known, also yes
+     * in the domain after an at sign typed after a local part, and in a word the text before which is an address, whoever put that
+     * text there (a paste through the system menu, autofill, a drop: [AutocorrectSession.wordInEmail]). In an editor that never
+     * gives its text whole ([textWithheld]), the field's address hides what is typed only where the cursor is not sure
+     * ([tokenUnsure]): what is typed after a white space is a token of its own.
      */
     private fun addressNow(): Boolean {
-        val state = expected.state ?: return addressInField
+        val state = expected.state
+        if (state == null) {
+            if (tokenInAddress || session.wordInEmail) return true
+            return if (textWithheld) tokenUnsure && (addressInField || outsideText) else addressInField
+        }
         if (AddressToken.around(state.text, state.selStart, state.selEnd)) {
             addressInField = true
             return true
         }
-        if (!addressInField) {
-            if (state.text !== scannedText) {
-                scannedText = state.text
-                scannedHasAddress = AddressToken.hasAddress(state.text)
+        if (state.text !== scannedText) {
+            scannedText = state.text
+            scannedHasAddress = AddressToken.hasAddress(state.text)
+        }
+        addressInField = scannedHasAddress
+        return false
+    }
+
+    /**
+     * A key that types where the cursor is not sure ([tokenUnsure]), in an editor that keeps its text to itself ([textWithheld]), with
+     * Debug mode on: whether it goes on with an address the keyboard did not type (a paste through the system menu, autofill, a drop,
+     * the app's draft) is told from the text before the cursor before the key is logged (#742). That text is read for the key anyway,
+     * where its word starts ([AutocorrectSession.cursorInEmail]): the key's reads share one ([cursorText]).
+     */
+    private fun peekAddress(ev: DynamicKeyboardView.KeyEvent) {
+        if (ev.text.isNullOrEmpty() || !tokenUnsure || !textWithheld || !DebugLog.enabled || DebugLog.paused) return
+        if (expected.state != null || session.currentWord.isNotEmpty() || tokenInAddress) return
+        if (session.cursorInEmail()) tokenInAddress = true
+    }
+
+    /** What the key [ev] tells of the token at the cursor, once it is logged (#742): see [tokenUnsure], [tokenLocal], [tokenInAddress]. */
+    private fun noteKeyToken(ev: DynamicKeyboardView.KeyEvent) {
+        val text = ev.text
+        val special = ev.special
+        when {
+            special == SpecialKey.SPACE || special == SpecialKey.ENTER || !text.isNullOrEmpty() && AddressToken.isSpace(text.last()) -> {
+                tokenUnsure = false
+                tokenLocal = false
+                tokenInAddress = false
             }
-            if (scannedHasAddress) addressInField = true
+            !text.isNullOrEmpty() -> if (holdsLocal(text)) tokenLocal = true
+            special != null && special !in TOKEN_NEUTRAL_KEYS -> {
+                tokenUnsure = true
+                tokenLocal = true
+            }
+        }
+    }
+
+    /** Whether [text] has a character a local part can be made of ([AddressToken.isLocalPartChar], [AddressToken.isLocalSymbol]). */
+    private fun holdsLocal(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (AddressToken.isLocalPartChar(cp) || AddressToken.isLocalSymbol(cp)) return true
+            i += Character.charCount(cp)
         }
         return false
     }
@@ -1699,6 +1767,12 @@ class LlmKeyboardService : InputMethodService() {
         addressInField = false
         scannedText = null
         scannedHasAddress = false
+        // Text before the cursor as the field starts (a draft, autofill) was not typed here (#742).
+        textWithheld = false
+        outsideText = (info?.initialSelEnd ?: 0) > 0
+        tokenUnsure = outsideText
+        tokenLocal = outsideText
+        tokenInAddress = false
         // The field as it starts is what Undo goes back to: read before the first key's edit at the latest.
         readOwed = historyAllowed
         if (historyAllowed) scheduleSnapshot()
@@ -1788,6 +1862,8 @@ class LlmKeyboardService : InputMethodService() {
         // correction's Undo, bound to the field as the correction left it, goes with it (#381). The app may
         // put that same text back later; it is not the correction's any more.
         if (!wentOn) correctionField = null
+        // An editor that does not give its text: the debug log cannot tell where in it the cursor is (#742, [addressNow]).
+        textWithheld = state == null
         expected.read(state)
         editedSinceRead = false
         updateUndoButtons()
@@ -2228,6 +2304,13 @@ class LlmKeyboardService : InputMethodService() {
         // user put the cursor here (a tap, a cursor handle), or the app did (#385).
         val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
         val userMoved = moved || (!editedSinceReport || pickedElsewhere) && !awaitingCursor
+        if (userMoved && !late) {
+            // A tap, or text the keyboard did not type (a paste through the system menu, autofill, a drop): the debug log does not
+            // know the token the cursor is in now (#742, [addressNow]).
+            tokenUnsure = true
+            tokenLocal = true
+            tokenInAddress = false
+        }
         if (late && lateConfirmedCursor >= 0) {
             // Told late by reading the cursor (#772): where it is is known, read just now.
             selStart = lateConfirmedCursor
@@ -2652,8 +2735,9 @@ class LlmKeyboardService : InputMethodService() {
      * word-free fields ([WordFree]) that stay when the log drops the words (#336).
      */
     private fun logEvent(event: String, fields: List<Pair<String, Any?>>) {
-        // A word of an address was finished: the field holds one, whatever the keyboard's copy of it says now (#662, [addressNow]).
-        if (event == "word" && fields.any { it.first == "why" && it.second == "address" }) addressInField = true
+        // A word of an e-mail address was finished: the field holds one, whatever the keyboard's copy of it says now (#662, [addressNow]).
+        // Not a link, "e.g." or a mention's name, which are kept as typed too ("why": "address") but hide nothing after them (#742).
+        if (event == "word" && fields.any { it.first == LogMask.AD_FIELD && it.second == true }) addressInField = true
         // Worked out only when something is recorded; the name still counts as a use (DebugLog.event).
         val extra = if (DebugLog.enabled && !DebugLog.paused) WordFree.extra(event, fields.toMap(), logLayout) else emptyList()
         DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
@@ -2671,14 +2755,19 @@ class LlmKeyboardService : InputMethodService() {
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
         doubleSpaceEnded = false
-        // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
-        if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
+        // An at sign typed after a local part: an address begins here (#662, [addressNow]); after white space, a mention (#742).
+        if (ev.text?.singleOrNull()?.let(AddressToken::isAt) == true && tokenLocal) {
+            tokenInAddress = true
+            if (expected.state == null) addressInField = true
+        }
+        peekAddress(ev)
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
             val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
             DebugLog.event("key", *fields.toTypedArray())
         }
+        noteKeyToken(ev)
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
         // Any key but Shift ends the candidates for the word the cursor was put in (#385).
@@ -4849,6 +4938,11 @@ class LlmKeyboardService : InputMethodService() {
         private const val TO_TEXT = "to_text"
         /** A key that types one of these ends a sentence: the text check runs soon after it (#126). */
         private const val SENTENCE_ENDS = ".!?…"
+        /** Special keys that neither type, delete nor move the cursor: the token at the cursor stays as sure as it was (#742). */
+        private val TOKEN_NEUTRAL_KEYS = setOf(
+            SpecialKey.SHIFT, SpecialKey.LANG, SpecialKey.LANG_PREV, SpecialKey.LANG_NEXT,
+            SpecialKey.MODE_NUM, SpecialKey.MODE_SYM, SpecialKey.MODE_ALPHA, SpecialKey.MODE_PAD, SpecialKey.EMOJI,
+        )
         /** What an Undo or Redo tap says ([historyTap]) when it changed the field: a correction taken back, or a step. */
         private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
         /** What an Undo or Redo tap says when the field could not be read first (#782): nothing was done. */

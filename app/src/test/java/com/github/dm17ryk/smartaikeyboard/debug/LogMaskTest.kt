@@ -446,6 +446,30 @@ class LogMaskTest {
     }
 
     @Test
+    fun `in Chinese or Thai text without spaces the address alone is stars (#742)`() {
+        assertEquals("我的邮箱是${stars(16)}请联系我", LogMask.maskText("我的邮箱是anna@zorbex.qrnt请联系我"))
+        assertEquals("ติดต่อ${stars(16)}ครับ", LogMask.maskText("ติดต่อanna@zorbex.qrntครับ"))
+        assertEquals("你好(@bob)谢谢", LogMask.maskText("你好(@bob)谢谢"))
+    }
+
+    @Test
+    fun `a local part of symbols alone is an address, a mention in emphasis marks is not (#742)`() {
+        assertEquals("see ${stars(10)} ok", LogMask.maskText("see _@site.com ok"))
+        assertEquals("hi _@bob_ and `@sam`", LogMask.maskText("hi _@bob_ and `@sam`"))
+    }
+
+    @Test
+    fun `an at sign typed after a symbol alone starts an address in the keys (#742)`() {
+        fun keys(typed: String): List<String> {
+            val mask = LogMask()
+            mask.maskLine(keyLine("SPACE")) // a token starts
+            return typed.map { JSONObject(mask.maskLine(keyLine(it.toString()))).getString("k") }
+        }
+        assertEquals(listOf("_", "@", "*", "*", "*", "*"), keys("_@site"))
+        assertEquals("a bracket before it: a mention", listOf("(", "@", "b", "o", "b"), keys("(@bob"))
+    }
+
+    @Test
     fun `an event that carries the field's flag is masked from itself, with no state`() {
         val mask = LogMask() // a list that begins in the middle of an address: no @ key was seen
         val key = JSONObject(mask.maskLine("""{"t":1,"e":"key","k":"q","mode":"ALPHA","dx":0.5,"ad":true}"""))

@@ -1,0 +1,17 @@
+title: Debug mode's log hides the rare addresses it missed and no longer hides too much
+issue: 742
+events: key, word, learn_word
+---
+Debug mode's log now also hides an address that the keyboard did not type (a paste through the app's menu, autofill, a drop, the app's draft) when you type into it in an app that does not give the keyboard its whole text, and the domain after a fullwidth or small @ (＠, ﹫). An address whose part before the @ is only symbols ("_@site.com") counts as one. The words before a period that turns out to be part of an address are hidden in the learning events too. It also hides less: a mention ("@name", also "_@name_"), a link or "e.g." no longer hides what you type after it in such an app, a real address hides only what is typed into it or after Backspace, cursor keys or a tap, and once the keyboard reads the field without an address, nothing is hidden for it. In Chinese, Japanese or Thai text without spaces, only the address becomes stars, not the whole run.
+
+Test:
+- Turn Debug mode on. In an app that does not give the keyboard its whole text (some web pages, a terminal), paste "anna@example.com" through the app's own menu and type "xy" right after it. In Share logs, the keys x and y are stars.
+- In the same app, type "hi @bob see www.example.com ok fine ": the keys of "fine" are readable.
+- Type "write anna@example.com hello there ": the keys of "there" are readable; press Backspace back into the address and type: those keys are stars.
+- Type "mail anna＠example.com " with a fullwidth @: "example" and "com" are stars in every event, also in learn_word after the third time.
+- Paste "我的邮箱是anna@example.com请联系我" and close the keyboard: in the text event only the address is stars.
+
+Watch for:
+- Letters typed into an address readable in the key events, in any app.
+- A chat with mentions, links or abbreviations turning to stars after them.
+- Typing slower with Debug mode on than off in such an app.

@@ -20,8 +20,66 @@ class AddressTokenTest {
 
     @Test
     fun `a mention, a domain first and a lone at sign are no address`() {
-        listOf("", "@", "@@", "@bob", "＠bob", "bob", "a.b.c", "5pm", "(@bob)", "\"@bob\"", "**@bob**", "*@bob*", "_@x", "-@x", "(@bob", "'@bob'", "[@bob]", "…@bob")
+        listOf("", "@", "@@", "@bob", "＠bob", "bob", "a.b.c", "5pm", "(@bob)", "\"@bob\"", "**@bob**", "*@bob*", "(@bob", "'@bob'", "[@bob]", "…@bob")
             .forEach { assertFalse(it, AddressToken.isAddress(it)) }
+    }
+
+    @Test
+    fun `a local part made only of symbols is one too (#742)`() {
+        listOf("_@x", "-@x", "_@site.com", "+@site.com", "__@site.com", "{}@x", "~@x", "#\$%@x", "_＠site.com", "-﹫site.com")
+            .forEach { assertTrue(it, AddressToken.isAddress(it)) }
+    }
+
+    @Test
+    fun `a mention wrapped for emphasis or code is no address (#742)`() {
+        listOf("_@bob_", "__@bob__", "~~@bob~~", "`@bob`", "*_@bob_*", "!@bob", "?@bob", ".@bob")
+            .forEach { assertFalse(it, AddressToken.isAddress(it)) }
+        // Not emphasis: a dot in the name, or no closing marks.
+        listOf("_@bob.com_", "_@bob").forEach { assertTrue(it, AddressToken.isAddress(it)) }
+    }
+
+    // ------------------------------------------------------------------ text without spaces (#742)
+
+    private fun addresses(text: String): List<String> {
+        val found = ArrayList<String>()
+        AddressToken.forEachAddress(text) { a, b -> found += text.substring(a, b) }
+        return found
+    }
+
+    @Test
+    fun `in Chinese, Japanese or Thai text without spaces only the address is one`() {
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("我的邮箱是anna@zorbex.qrnt请联系我"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("メールはanna@zorbex.qrntです"))
+        assertEquals(listOf("anna@zorbex.qrnt"), addresses("ติดต่อanna@zorbex.qrntครับ"))
+        assertEquals("punctuation next to it goes with it", listOf("：anna@zorbex.qrnt。"), addresses("邮箱：anna@zorbex.qrnt。谢谢"))
+        assertEquals("two in one run", listOf("anna@zorbex.qrnt", "bob@kwlmx.dypt"), addresses("给anna@zorbex.qrnt和bob@kwlmx.dypt"))
+        assertEquals("text with spaces: the whole token", listOf("(anna@zorbex.qrnt),"), addresses("write (anna@zorbex.qrnt), ok"))
+    }
+
+    @Test
+    fun `a side of the at sign in a script without spaces reaches to the end of the run`() {
+        // The local part or the domain may be all Chinese or Thai: where it ends is not known.
+        assertEquals(listOf("我的张三@例子.中国"), addresses("我的张三@例子.中国"))
+        assertEquals(listOf("anna@ตัวอย่าง.ไทยครับ"), addresses("ติดต่อanna@ตัวอย่าง.ไทยครับ"))
+        assertEquals(listOf("แอนนา@ตัวอย่าง.ไทย"), addresses("แอนนา@ตัวอย่าง.ไทย"))
+    }
+
+    @Test
+    fun `a mention after Chinese text is no address when a bracket stands before it`() {
+        assertEquals(emptyList<String>(), addresses("你好(@bob)谢谢"))
+        assertFalse(AddressToken.hasAddress("你好(@bob)谢谢"))
+    }
+
+    @Test
+    fun `the cursor in Chinese text after an address is not in it`() {
+        val text = "我的邮箱是anna@zorbex.qrnt请联系我"
+        val end = text.indexOf("请")
+        assertTrue("right behind it", AddressToken.around(text, end, end))
+        assertTrue("in its domain", AddressToken.around(text, end - 3, end - 3))
+        assertFalse("one character on", AddressToken.around(text, end + 1, end + 1))
+        assertFalse("in the text before it", AddressToken.around(text, 2, 2))
+        assertTrue(AddressToken.endsWithAddress("我的邮箱是anna@zorbex.qrnt"))
+        assertFalse(AddressToken.endsWithAddress(text))
     }
 
     @Test
