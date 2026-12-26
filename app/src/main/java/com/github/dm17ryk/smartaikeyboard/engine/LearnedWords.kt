@@ -96,15 +96,16 @@ class LearnedWords {
 
     /**
      * The key a word [w] (normalized) is kept under in [words]: as the user wrote it, so the same word in
-     * the other spelling of its mark (the Hebrew geresh or the apostrophe, #761) finds the entry that is
-     * there; [w] itself when neither is. One rule for every look-up, so one word is never two entries.
+     * another spelling of its marks (the Hebrew geresh or the apostrophe, each mark on its own, [Lexicon.variants],
+     * #761) finds the entry that is there; [w] itself when none is. One rule for every look-up, so one word is
+     * never two entries.
      */
     private fun wordKey(w: String): String =
-        if (w in words) w else Lexicon.otherMark(w)?.takeIf { it in words } ?: w
+        if (w in words) w else Lexicon.variants(w).firstOrNull { it in words } ?: w
 
     /** As [wordKey], for the Removed list. */
     private fun removedKey(w: String): String =
-        if (w in removed) w else Lexicon.otherMark(w)?.takeIf { it in removed } ?: w
+        if (w in removed) w else Lexicon.variants(w).firstOrNull { it in removed } ?: w
 
     @Synchronized fun get(word: String): LearnedWord? = words[wordKey(normalize(word))]
 
@@ -248,7 +249,7 @@ class LearnedWords {
         if (to == from) {
             // Only the mark of a Hebrew geresh changed ("צ'יפס" to "צ׳יפס"): the same word, written the other way (#761).
             val written = normalize(new)
-            if (written == from || !isValid(written) || Lexicon.otherMark(from) != written) return false
+            if (written == from || !isValid(written) || Lexicon.folded(from) != Lexicon.folded(written)) return false
             words.remove(from)
             noteWord(from, moved = false)
             setWord(written, e.copy(word = written))
@@ -545,7 +546,7 @@ class LearnedWords {
 
         /** The Removed rows of [w] in either spelling go, and are noted gone for the next save. */
         private fun LearnedWords.dropRemovedRows(w: String) {
-            for (s in listOfNotNull(w, Lexicon.otherMark(w))) if (removed.remove(s) != null) noteRemoved(s, moved = false)
+            for (s in Lexicon.variants(w)) if (removed.remove(s) != null) noteRemoved(s, moved = false)
         }
 
         /** A removed word read back ([parse], [of]); the oldest removals go beyond [MAX_REMOVED]. */

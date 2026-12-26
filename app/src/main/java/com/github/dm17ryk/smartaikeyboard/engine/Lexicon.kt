@@ -149,16 +149,32 @@ class Lexicon internal constructor(
         /** [word] with a geresh read as the apostrophe the lists spell it with ("צ׳יפס" = "צ'יפס"); the same string when it has none. */
         internal fun folded(word: String): String = if (word.indexOf(GERESH) < 0) word else word.replace(GERESH, '\'')
 
+        /** Marks a word may have for [variants] to give every spelling of it (2^3 = 8); more marks are not real words. */
+        private const val MAX_VARIANT_MARKS = 3
+
         /**
-         * [word] with the other spelling of its mark: the geresh for the apostrophe and the apostrophe for the
-         * geresh; null when it has neither. What the user's own words, picks and counts are kept under is what
-         * the user wrote (either mark), and they are read under both spellings of a word, so one word is one
-         * word however it was written (#761).
+         * Every spelling of [word]: each of its marks written as the apostrophe or as the geresh, [word] itself
+         * first. What the user's own words, picks and counts are kept under is what the user wrote, so they are
+         * read under all of these and one word is one word however it was written (#761). A word with no mark has
+         * only itself (no cost). A word with more than [MAX_VARIANT_MARKS] marks is no word: it has itself, the
+         * all-apostrophe and the all-geresh spelling only.
          */
-        internal fun otherMark(word: String): String? = when {
-            word.indexOf(GERESH) >= 0 -> word.replace(GERESH, '\'')
-            word.indexOf('\'') >= 0 -> word.replace('\'', GERESH)
-            else -> null
+        internal fun variants(word: String): List<String> {
+            var marks = 0
+            for (c in word) if (c == '\'' || c == GERESH) marks++
+            if (marks == 0) return listOf(word)
+            val folded = folded(word)
+            if (marks > MAX_VARIANT_MARKS) return listOf(word, folded, folded.replace('\'', GERESH)).distinct()
+            val out = ArrayList<String>(1 shl marks)
+            out += word
+            for (bits in 0 until (1 shl marks)) {
+                var i = 0
+                val sb = StringBuilder(folded.length)
+                for (c in folded) sb.append(if (c == '\'' && (bits shr i++) and 1 == 1) GERESH else c)
+                val s = sb.toString()
+                if (s != word) out += s
+            }
+            return out
         }
 
         /**
@@ -190,7 +206,8 @@ class Lexicon internal constructor(
                 }
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
-                val word = line.substring(0, tab).trim().lowercase()
+                // A geresh sign in a list line is the apostrophe the lists spell it with: two lines that fold to one word add up.
+                val word = folded(line.substring(0, tab).trim().lowercase())
                 val count = line.substring(tab + 1).trim().toLongOrNull() ?: return@forEachLine
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
