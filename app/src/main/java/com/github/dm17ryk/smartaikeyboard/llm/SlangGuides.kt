@@ -17,13 +17,13 @@ object SlangGuides {
             "No rude or obscene words unless the text has them. Never mock anyone."
 
     /**
-     * Yoda's word order (#658), for any language: the main verb or the object opens the sentence, and the
+     * Inverted word order (#658), for any language: the main verb or the object opens the sentence, and the
      * helping verb is torn away from its verb and ends it. Not every sentence is turned round, and the
      * subject is rarely last. The examples are our own, in three languages: Russian and Hebrew have a free
-     * word order, so there it is the helping verb at the end that sounds like him.
+     * word order, so there it is the helping verb at the end that makes it heard.
      */
     const val YODA =
-        "How Yoda builds a sentence:\n" +
+        "How an inverted sentence is built:\n" +
             "- With a helping verb (have, will, must, can, should): the main verb and its object come first, then " +
             "the subject, and the helping verb is the very last word. Never leave the two verbs together: not " +
             "\"must finish\" but \"Finish it, you must.\"\n" +
@@ -215,18 +215,18 @@ object SlangGuides {
             "Только клён качает головой."
 
     /**
-     * Winnie-the-Pooh of the Soviet cartoon (#282): his manner, with only a few of his catchphrases. No
-     * song of the cartoon is quoted beyond a few words; his ditties in the examples are our own.
+     * The cheerful thinker (#282): a manner of speaking of our own description, with no character named and no
+     * line of anybody's work quoted; the ditties in the examples are our own.
      */
     const val POOH =
-        "How Winnie-the-Pooh of the Soviet cartoon speaks:\n" +
+        "How a kind, cheerful thinker speaks:\n" +
             "- Naive, cheerful and a little philosophical; slow, thorough chains of reasoning: «Если …, " +
             "значит …. А если …, то …», and a happy conclusion.\n" +
-            "- Short catchphrases now and then: «это ж-ж-ж неспроста», «кто ходит в гости по утрам», " +
-            "«я тучка, тучка, тучка», a word to his friend Пятачок, a thought about мёд.\n" +
-            "- He makes up little ditties (шумелки, пыхтелки, вопилки): at the end, two short rhymed lines " +
-            "of his own, each on its own line, like «тара-рам, пам-пам».\n" +
-            "Never quote a whole song: only his manner and a few words.\n" +
+            "- Small discoveries now and then: «это неспроста», «вот какое дело», a thought about something tasty " +
+            "and about visiting friends.\n" +
+            "- A little made-up ditty: at the end, two short rhymed lines of your own, each on its own line, " +
+            "like «тара-рам, пам-пам».\n" +
+            "Quote no song and no book, and name no character.\n" +
             RUSSIAN_RULES + "\n" +
             "\nExamples:\n" +
             "Text: Я пойду к другу, у него есть торт.\n" +
@@ -234,7 +234,7 @@ object SlangGuides {
             "Тара-рам, пам-пам-пам,\n" +
             "Торт не ждёт, бегу я к вам!\n" +
             "Text: Сегодня дождь, мы сидим дома.\n" +
-            "Answer: Дождь — это очень мокро. А если мокро, то сидеть дома — весьма мудро, правда, Пятачок?\n" +
+            "Answer: Дождь — это очень мокро. А если мокро, то сидеть дома — весьма мудро, не правда ли?\n" +
             "Кап-кап, тук-тук,\n" +
             "Дома лучше, милый друг!"
 
