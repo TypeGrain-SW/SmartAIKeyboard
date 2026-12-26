@@ -573,6 +573,85 @@ class ExpectedFieldTest {
         assertEquals(0 to 1, field.composing)
     }
 
+    /**
+     * "hello ", Delete takes the space, the word picked up and typed on ("hellox", "helloxy"), then a read (the
+     * history's snapshot) with every report still to come (#858, Codex on #869).
+     */
+    private fun deleteThenTypeThenRead(readBetween: Boolean) {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        if (readBetween) read("hello") else field.cursorRead(5)
+        field.batchStarted()
+        field.deleted(5, 0)
+        field.composed("hellox", 1)
+        field.batchEnded()
+        field.composed("helloxy", 1)
+        read("helloxy")
+    }
+
+    @Test
+    fun `the states of a Delete key event and of the letters typed after it stay in the order sent through a read (#858)`() {
+        deleteThenTypeThenRead(readBetween = false)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals("the selection of \"hellox\" alone, its composing text to come", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals("the report of \"hellox\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals("the report of \"helloxy\"", ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("helloxy", 7, 7), field.state)
+        assertEquals(0 to 7, field.composing)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `the same with each report in one call (#858)`() {
+        deleteThenTypeThenRead(readBetween = false)
+        for ((report, what) in listOf(Triple(5, -1, -1) to "the Delete", Triple(6, 0, 6) to "\"hellox\"")) {
+            field.selectionReported(report.first, report.first, report.second, report.third, wordOpen = true)
+            assertEquals(what, ExpectedField.Report.LATE, field.lastReport)
+        }
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
+    @Test
+    fun `the same with a read between the Delete and the letters (#858)`() {
+        deleteThenTypeThenRead(readBetween = true)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, wordOpen = true)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals(ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(FieldState("helloxy", 7, 7), field.state)
+    }
+
+    @Test
+    fun `without a read the report of the Delete still settles only what was sent before it (#858)`() {
+        field.fieldStarted()
+        read("hello ")
+        checkedDelete("hello ")
+        field.cursorRead(5)
+        field.batchStarted()
+        field.deleted(5, 0)
+        field.composed("hellox", 1)
+        field.batchEnded()
+        field.composed("helloxy", 1)
+        field.selectionReported(5, 5, wordOpen = true)
+        assertEquals("the report of the Delete", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(6, 6, 0, 6, wordOpen = true)
+        assertEquals("the report of \"hellox\"", ExpectedField.Report.LATE, field.lastReport)
+        field.selectionReported(7, 7, 0, 7, wordOpen = true)
+        assertEquals(ExpectedField.Report.NEWEST, field.lastReport)
+        assertEquals(0, field.openStates)
+    }
+
     @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()

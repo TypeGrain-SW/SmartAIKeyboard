@@ -62,7 +62,16 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     private data class Sent(val selection: Pair<Int, Int>, val composing: Pair<Int, Int>?) {
         /** When the edit that left it was sent ([clock]); a report is matched without it. */
         var at = 0L
+
+        /**
+         * Where it is in the order the keyboard sent its edits ([sendCount]): [sentSelections] and [unreadStates] are kept
+         * apart, and the editor reports their states in this order (#858).
+         */
+        var order = 0L
     }
+
+    /** How many states the keyboard's edits have left so far: the next one's [Sent.order]. */
+    private var sendCount = 0L
 
     /** Batches of the keyboard's edits open ([batchStarted]): the editor reports only the state the outermost one leaves. */
     private var batchDepth = 0
@@ -405,17 +414,22 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         if (late < 0 && !ours && now == null && sentSelections.isEmpty() && lengthLimit >= 0 && farthest > lengthLimit) changedElsewhere = true
         if (allArrived) composingSeen(composingReported)
         if (i >= 0) {
-            // Reports come in order: those of selections from before the read will not come any more.
+            // Reports come in order: those of selections from before the read will not come any more, nor those of
+            // the Delete key events sent before this state (#858).
             readPast.clear()
+            val order = sentSelections[i].order
+            unreadStates.removeAll { it.order < order }
             repeat(if (selectionAlone(sentSelections[i], composingReported) && i < sentSelections.lastIndex) i else i + 1) {
                 sentSelections.removeFirst()
             }
             return false
         }
         if (ours) {
-            // Where the keyboard's edits left it (a report of composing text ended, say): all arrived.
+            // Where the keyboard's edits left it (a report of composing text ended, say): all arrived, the Delete key
+            // events' before them too (#858).
             sentSelections.clear()
             readPast.clear()
+            unreadStates.clear()
             return false
         }
         if (late >= 0) {
@@ -423,9 +437,12 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
             repeat(if (selectionAlone(readPast[late], composingReported)) late else late + 1) { readPast.removeFirst() }
         }
         if (unreadLate) {
-            // Reports come in order: those of the states before it will not come any more.
+            // Reports come in order: those of the states sent before it will not come any more, the keyboard's
+            // other edits' among them (#858).
+            val order = unreadStates[deleteAt].order
             readPast.clear()
             unreadStates.subList(0, deleteAt + 1).clear()
+            sentSelections.removeAll { it.order < order }
         }
         if (lateOwn) {
             // Maybe late: the newer selections and the field as the keyboard's edits leave it stay (#763).
@@ -584,19 +601,19 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         lengthLimit = -1
         reach = read?.text?.length ?: -1
         // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
-        readPast.addAll(sentSelections)
+        // A run of Delete key events, and the edits after it, made the text not known: their states are the keyboard's too,
+        // in the order they were sent (#858), the one the read finds last (#783).
+        val delete = read != null && unreadStates.isNotEmpty()
+        readPast.addAll(if (delete) (sentSelections + unreadStates).sortedBy { it.order } else sentSelections)
         sentSelections.clear()
         if (read != null) {
             selStart = read.selStart
             selEnd = read.selEnd
             if (composingEnd > read.text.length) composingKnown = false
         }
-        // A run of Delete key events, and the edits after it, made the text not known: their states are the
-        // keyboard's too, the one the read finds last (#783).
-        if (read != null && unreadStates.isNotEmpty()) {
-            readPast.addAll(unreadStates)
+        if (delete) {
             val found = currentState()
-            if (readPast.last() != found) readPast.addLast(found.also { it.at = clock() })
+            if (readPast.last() != found) readPast.addLast(found.also { it.at = clock(); it.order = ++sendCount })
         }
         unreadStates.clear()
         sentAfterUnread = false
@@ -818,12 +835,15 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     private fun record(state: Sent) {
         val last = sentSelections.lastOrNull()
-        if (last != null && last == state) {
+        // The same state again, no Delete key event's between them: one report.
+        if (last != null && last == state && unreadStates.none { it.order > last.order }) {
             last.at = clock()
+            last.order = ++sendCount
             lastSentAt = last.at
             return
         }
         state.at = clock()
+        state.order = ++sendCount
         lastSentAt = state.at
         sentSelections.addLast(state)
         if (sentSelections.size > MAX_SENT_SELECTIONS) sentSelections.removeFirst()
@@ -903,7 +923,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     /** A Delete key event of a run left the cursor at [at], nothing selected or composing: see [unreadStates]. */
     private fun unread(at: Int) {
         sentAfterUnread = false
-        unreadStates.add(Sent(at to at, null).also { it.at = clock() })
+        unreadStates.add(Sent(at to at, null).also { it.at = clock(); it.order = ++sendCount })
         if (unreadStates.size > MAX_SENT_SELECTIONS) unreadStates.removeAt(0)
     }
 
