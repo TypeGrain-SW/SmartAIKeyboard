@@ -1256,10 +1256,11 @@ class ReadLimitServiceTest {
     @Test
     fun `a tool in an editor with no offset writes nothing into text put in at a late tap's place`() {
         // The whole tools in the scene of the write above: a tap at the start, its report late, and a letter
-        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842).
+        // typed there, or put in by the app while the tool runs. Nothing goes in after the letter (#842). The
+        // typing's own reports come in time, so the keyboard has an old report of the cursor after it.
         val wrong = ArrayList<String>()
         for (typed in listOf(true, false)) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) {
-            val text = toolOn(name, late = true, noOffset = true, scene = {
+            val text = toolOn(name, late = false, sceneLate = true, noOffset = true, scene = {
                 field.setSelection(0)
                 note()
                 if (typed) type("q")

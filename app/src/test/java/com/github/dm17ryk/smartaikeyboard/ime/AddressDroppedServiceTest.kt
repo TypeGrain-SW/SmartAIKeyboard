@@ -22,7 +22,6 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +33,8 @@ import java.time.Duration
 /**
  * The correction that comes back after a stray letter behind its period (#774), typed through the
  * keyboard with the editor's selection reports on time and up to four keys late (#763). The text must
- * be right at every delay: the correction back, or the word as typed, never anything mixed.
+ * be right at every delay: the correction back, or the word as typed, never anything mixed. The toolbar's
+ * Undo and Redo with their reports late teach nothing they should not (#797).
  */
 @RunWith(RobolectricTestRunner::class)
 class AddressDroppedServiceTest {
@@ -122,29 +122,102 @@ class AddressDroppedServiceTest {
     }
 
     @Test
-    fun `the toolbar's Undo, then Redo, teaches nothing at every delay`() {
+    fun `the toolbar's Undo, then Redo, teaches nothing at every delay`() = undoThenRedo("щачем.ю ", "зачем.ю ", "щачем" to "зачем")
+
+    @Test
+    fun `the toolbar's Undo, then Redo, of a plain correction teaches nothing at every delay`() =
+        undoThenRedo("приввет ", "привет ", "приввет" to "привет")
+
+    /**
+     * [typed], which the keyboard writes as [written], the toolbar's Undo and Redo, then a word with a slip,
+     * every report [MAX_LAG] keys late at most (#797): the Undo's own selection, reported before it writes,
+     * is no tap, so nothing is taught, the correction ([fix]) is no rejection, the next word is corrected,
+     * and only whole words are journaled.
+     */
+    private fun undoThenRedo(typed: String, written: String, fix: Pair<String, String>) {
         val learner = field("learner") as FinalEditLearner
         val logged = learner.trace
         val taught = ArrayList<String>()
-        learner.trace = { event, fields -> if (event in TAUGHT) taught += "$event $fields"; logged(event, fields) }
-        val got = (0..MAX_LAG).associateWith { lag ->
+        learner.trace = { event, fields -> if (event in TAUGHT) taught += event; logged(event, fields) }
+        // Every delay is run, and what went wrong at each is told together.
+        val wrong = ArrayList<String>()
+        for (lag in 0..MAX_LAG) {
             unlearned()
+            taught.clear()
             afresh {
-                typeLate("щачем.ю ", lag)
-                if (field.text.toString() == "зачем.ю ") {
-                    toolbar("undoTap", lag)
-                    toolbar("redoTap", lag)
-                    assertEquals("$lag keys late", "зачем.ю ", field.text.toString())
-                    typeLate("где ", lag)
-                    settle()
-                    assertFalse("$lag keys late: the correction may be made again", learner.rejectedHere("щачем", "зачем"))
-                    learner.finish(field.text.toString())
-                    assertEquals("$lag keys late: nothing taught", emptyList<String>(), taught)
-                }
+                typeLate(typed, lag)
+                assertEquals("$lag keys late", written, field.text.toString())
+                toolbar("undoTap", lag)
+                toolbar("redoTap", lag)
+                assertEquals("$lag keys late", written, field.text.toString())
+                typeLate("$NEXT_SLIP ", lag)
+                settle()
+                if (field.text.toString() != "$written$NEXT_FIXED ") wrong += "$lag keys late: the next word not corrected"
+                if (learner.rejectedHere(fix.first, fix.second)) wrong += "$lag keys late: the correction taken for rejected"
+                val pieces = journaledTyped(learner).filter { it.length in 1 until NEXT_SLIP.length && NEXT_SLIP.startsWith(it) }
+                if (pieces.isNotEmpty()) wrong += "$lag keys late: ${pieces.size} pieces of the next word journaled"
+                learner.finish(field.text.toString())
+                if (taught.isNotEmpty()) wrong += "$lag keys late: taught $taught"
             }
         }
-        println("undone, then redone: $got")
-        for ((lag, text) in got) assertEquals("$lag keys late", "зачем.ю где ", text)
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `the toolbar's Undo of a plain correction, then a word, is one rejection at every delay`() {
+        val learner = field("learner") as FinalEditLearner
+        val logged = learner.trace
+        val taught = ArrayList<String>()
+        learner.trace = { event, fields -> if (event in TAUGHT) taught += event; logged(event, fields) }
+        val wrong = ArrayList<String>()
+        for (lag in 0..MAX_LAG) {
+            unlearned()
+            taught.clear()
+            afresh {
+                typeLate("приввет ", lag)
+                toolbar("undoTap", lag) // "приввет", Space and all: the next Space keeps it
+                typeLate(" $NEXT_SLIP ", lag)
+                settle()
+                if (field.text.toString() != "приввет $NEXT_FIXED ") wrong += "$lag keys late: the next word not corrected"
+                if (!learner.rejectedHere("приввет", "привет")) wrong += "$lag keys late: the undo not taken for a rejection"
+                val pieces = journaledTyped(learner).filter { it.length in 1 until NEXT_SLIP.length && NEXT_SLIP.startsWith(it) }
+                if (pieces.isNotEmpty()) wrong += "$lag keys late: ${pieces.size} pieces of the next word journaled"
+                learner.finish(field.text.toString())
+                if (taught != listOf("learn_undo")) wrong += "$lag keys late: taught $taught"
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun `a letter after Undo and Redo, taken back with Undo, leaves the text as Redo did at every delay`() {
+        // With the reports of Undo and Redo taken for taps, from two keys late, the letter's Undo left it ("привет бз").
+        val wrong = ArrayList<String>()
+        for (lag in 0..MAX_LAG) {
+            unlearned()
+            afresh {
+                typeLate("приввет ", lag)
+                toolbar("undoTap", lag)
+                toolbar("redoTap", lag)
+                typeLate("б", lag)
+                settle()
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+                toolbar("undoTap", lag)
+                typeLate("з", lag)
+                settle()
+                if (field.text.toString() != "привет з") wrong += "$lag keys late: ${field.text.length} characters"
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /** The words the learner has journaled, as typed. */
+    private fun journaledTyped(learner: FinalEditLearner): List<String> {
+        val journal = FinalEditLearner::class.java.getDeclaredField("journal").apply { isAccessible = true }.get(learner) as List<*>
+        return journal.map { entry ->
+            val word = entry!!.javaClass.getDeclaredField("word").apply { isAccessible = true }.get(entry) as CommittedWord
+            word.typed
+        }
     }
 
     /** As in a new field, with nothing learned yet: what one run teaches does not change the next. */
@@ -153,7 +226,10 @@ class AddressDroppedServiceTest {
         (field("correctors") as CorrectorRepository).get("ru")!!.personal = PersonalModel("ru")
     }
 
-    /** The toolbar's [button] ("undoTap" or "redoTap"); its reports reach the keyboard [lag] keys late, as the keys'. */
+    /**
+     * The toolbar's [button] ("undoTap" or "redoTap"); its reports reach the keyboard [lag] reports late, as
+     * the keys'. The selection it makes before it writes is one of them (#797).
+     */
     private fun toolbar(button: String, lag: Int) {
         call(button)
         idle()
@@ -223,15 +299,45 @@ class AddressDroppedServiceTest {
         last = now
     }
 
-    /** The field's connection, with Delete key events done as the editor does them: the harness has no window to send them through. */
+    /**
+     * The field's connection, with Delete key events done as the editor does them: the harness has no
+     * window to send them through. An edit outside a batch, or the end of the outermost batch, is
+     * reported, as TextView does: the selection Undo makes before it writes is a report of its own (#797).
+     */
     private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
-        override fun sendKeyEvent(event: KeyEvent): Boolean {
-            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+        private var depth = 0
+
+        private fun <T> edit(block: () -> T): T {
+            val done = block()
+            if (depth == 0) note()
+            return done
+        }
+
+        override fun beginBatchEdit(): Boolean {
+            depth++
+            return super.beginBatchEdit()
+        }
+
+        override fun endBatchEdit(): Boolean {
+            val done = super.endBatchEdit()
+            if (--depth == 0) note()
+            return done
+        }
+
+        override fun commitText(text: CharSequence?, newCursorPosition: Int) = edit { super.commitText(text, newCursorPosition) }
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = edit { super.setComposingText(text, newCursorPosition) }
+        override fun setComposingRegion(start: Int, end: Int) = edit { super.setComposingRegion(start, end) }
+        override fun finishComposingText() = edit { super.finishComposingText() }
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = edit { super.deleteSurroundingText(beforeLength, afterLength) }
+        override fun setSelection(start: Int, end: Int) = edit { super.setSelection(start, end) }
+
+        override fun sendKeyEvent(event: KeyEvent): Boolean = edit {
+            if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DEL) return@edit super.sendKeyEvent(event)
             val text = field.text
             val a = Selection.getSelectionStart(text)
             val b = Selection.getSelectionEnd(text)
             if (a != b) text.delete(minOf(a, b), maxOf(a, b)) else if (a > 0) text.delete(a - 1, a)
-            return true
+            true
         }
     }
 
@@ -256,5 +362,9 @@ class AddressDroppedServiceTest {
 
         /** What the learner teaches from a fix, a revert or an undo kept. */
         val TAUGHT = setOf("learn_fix", "learn_revert", "learn_undo")
+
+        /** The word typed after Undo and Redo, with a slip the keyboard corrects to [NEXT_FIXED]. */
+        const val NEXT_SLIP = "гдк"
+        const val NEXT_FIXED = "где"
     }
 }
