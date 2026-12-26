@@ -787,9 +787,22 @@ class Corrector(
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         // A word typed with the geresh (׳) is the list's word with its apostrophe, and what is offered or put in for
         // it is written with the user's mark, never a mix of both in one text (#761).
-        if (hasGeresh && '׳' in typed && '\'' !in typed) {
+        // Also a word with both marks ("ג'ורג׳ינכ"): folded whole before the search, so no part of it is cut at a mark.
+        if (hasGeresh && '׳' in typed) {
             val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital)
-            fun written(s: String) = s.replace('\'', '׳')
+            // The user's marks go back where the letters are the same, position by position; a mark of the result
+            // with no mark of the user's at its place is written as the user mostly wrote it (the sign when only
+            // the sign was typed, the apostrophe otherwise).
+            val folded = Lexicon.folded(typed)
+            val other = if ('\'' in typed) '\'' else '׳'
+            fun written(s: String): String {
+                val out = StringBuilder(s)
+                for (i in s.indices) {
+                    if (s[i] != '\'') continue
+                    out[i] = if (i < typed.length && folded[i] == '\'' && (typed[i] == '\'' || typed[i] == '׳')) typed[i] else other
+                }
+                return out.toString()
+            }
             return read.copy(
                 typed = typed,
                 suggestions = read.suggestions.map { it.copy(text = written(it.text)) },

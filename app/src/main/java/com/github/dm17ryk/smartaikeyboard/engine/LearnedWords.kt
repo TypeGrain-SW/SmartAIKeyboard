@@ -541,7 +541,14 @@ class LearnedWords {
             if (key != e.word) noteWord(e.word, moved = false)
             val own = e.copy(word = key, count = max(1, e.count))
             val there = words[key]
-            if (there == null || key == e.word || own.count > there.count) words[key] = own
+            if (there == null || key == e.word) {
+                words[key] = own
+            } else if (own.count > there.count) {
+                // The later row has the higher count: its entry replaces the kept one, and the kept row is noted
+                // changed too, or the save would delete the later row and leave the kept one as it was.
+                words[key] = own
+                noteWord(key, moved = false)
+            }
         }
 
         /** The Removed rows of [w] in either spelling go, and are noted gone for the next save. */
@@ -554,7 +561,11 @@ class LearnedWords {
             if (!isValid(e.word) || e.word != normalize(e.word)) return
             if (wordKey(e.word) in words) return noteRemoved(e.word, moved = false) // a learned word: its removed row goes
             val key = removedKey(e.word)
-            if (key != e.word) noteRemoved(e.word, moved = false)
+            if (key != e.word) {
+                // The later row replaces the kept one: the kept row is written again, the later one deleted.
+                noteRemoved(e.word, moved = false)
+                noteRemoved(key, moved = false)
+            }
             removed[key] = RemovedWord(e.copy(word = key, count = max(1, e.count)), at, reason, note?.let(::normalize)?.takeIf(::isValid))
             while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
         }

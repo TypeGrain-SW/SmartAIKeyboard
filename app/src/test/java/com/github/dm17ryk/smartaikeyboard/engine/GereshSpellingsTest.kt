@@ -164,6 +164,14 @@ class GereshSpellingsTest {
         assertTrue(m.hasChanges)
         val rowsOf = m.rowsOf(m.takeChanges())
         assertEquals("rows not kept are gone: ${rowsOf.gone}", 6, rowsOf.gone.size)
+        // The kept row is written with the added count, so the save does not leave the old count in the store.
+        val written = rowsOf.entries + rowsOf.tables.values.flatten()
+        fun writtenValue(tag: Char) = written.filter { it.tag == tag }.also { assertEquals("one row of $tag written", 1, it.size) }.single().value
+        assertEquals(6.0, writtenValue(PersonalModel.WORD), 0.0)
+        assertEquals(5.0, writtenValue(PersonalModel.PAIR), 0.0)
+        assertEquals(5.0, writtenValue(PersonalModel.FIX), 0.0)
+        assertEquals(5.0, writtenValue(PersonalModel.KEPT), 0.0)
+        assertEquals(5.0, writtenValue(PersonalModel.PHRASE), 0.0)
         // The same after the merge: a second load of what was saved finds nothing to merge.
         assertFalse(PersonalModel.fromEntries("he", m.entries()).hasChanges)
     }
