@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
+import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
@@ -375,6 +376,20 @@ class AutocorrectSession(
      */
     private var inAddress = false
     /**
+     * Of [inAddress], the word being typed is in an e-mail address: the text glued before it is one by the debug log's rule
+     * ([AddressToken.isAddress]: "anna@|site", not "@|name", "www.|site" or "e.|g"). Its `word` event carries the log's address
+     * flag, which tells the keyboard the field holds an address (#742).
+     */
+    private var inEmail = false
+    /** The word being typed is in an e-mail address by the text before it ([inEmail]), whoever put that text there (#742). */
+    val wordInEmail: Boolean get() = inEmail
+
+    /**
+     * Whether the text before the cursor, back to the white space, is an e-mail address ([AddressToken.isAddress]): a word begun
+     * here goes on with it (#742). The read is the one the word's start makes ([headBefore]).
+     */
+    fun cursorInEmail(): Boolean = headBefore(0)?.let(AddressToken::isAddress) == true
+    /**
      * The word being typed was begun while the editor's reads were cut (#782): what stands before it
      * ([inAddress], [attached], [inIdentifier]) was not read, so it goes in as typed.
      */
@@ -629,7 +644,9 @@ class AutocorrectSession(
         // Not when nothing is picked up: the Backspace that takes the space after the word comes first.
         if (existing != null) ownCapitalWord = null
         inIdentifier = gluedToIdentifier(existing?.length ?: 0)
-        inAddress = addressBefore(existing?.length ?: 0)
+        val head = headBefore(existing?.length ?: 0)
+        inAddress = head != null && isAddressHead(head)
+        inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing != null
         if (existing == null) return 0
         word.append(existing)
@@ -1077,6 +1094,7 @@ class AutocorrectSession(
         recheckOffer = null
         inIdentifier = false
         inAddress = false
+        inEmail = false
         begunUnread = false
         onWordChanged("")
     }
@@ -1105,20 +1123,24 @@ class AutocorrectSession(
         inIdentifier = false
         // Inside an address or a link ("name.|part", "host.|com"), or the user part of an e-mail
         // address ("name|@"): typed exactly as pressed (#411).
-        val inLink = inAddress || next.startsWith(AT)
+        val atNext = next.firstOrNull()?.let(AddressToken::isAt) == true
+        val inLink = inAddress || atNext
+        // Of those, a part of an e-mail address for the debug log (#742): not a link, an abbreviation or a mention's name.
+        val inMail = inEmail || atNext
         inAddress = false
+        inEmail = false
         val unread = begunUnread
         begunUnread = false
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
-            if (pending != null && finishContraction(pending, "", trailing)) return
+            if (pending != null && finishContraction(pending, "", trailing, inLink)) return
             if (trailing.isNotEmpty()) target.commit(trailing)
             previousWords = emptyList()
             undo = null
             return
         }
         val asTyped = currentWord
-        if (pending != null && attached && finishContraction(pending, asTyped, trailing)) return
+        if (pending != null && attached && finishContraction(pending, asTyped, trailing, inLink)) return
         // Acronyms and transliterations ("צה״ל", "צ׳רלי") and letters chosen with a stress mark or
         // dagesh ("за́мок", "בּ") are not in the dictionary: keep them as typed. So is an emoji code
         // (":rose", #42) left without picking an emoji, and an emoticon ending in letters ("xD", #288).
@@ -1170,7 +1192,9 @@ class AutocorrectSession(
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
-        trace("word", listOf(
+        // A part of an e-mail address carries the log's address flag (#742): the keyboard then knows the field holds one. A link,
+        // "e.g." or a mention's name does not, though none of them is checked either ("why": "address").
+        trace("word", LogMask.flagged(listOf(
             "typed" to asTyped,
             "n" to id,
             // Word-free, for "Anonymous typing stats" (#336): the typed length. The edits to what was
@@ -1195,7 +1219,7 @@ class AutocorrectSession(
             // Time the space bar waited for the corrector, the merges tried first included (0 when
             // the suggestions already had the word and no merge searched).
             "ms" to correctMs,
-        ))
+        ), address = inMail || AddressToken.isAddress(asTyped)))
         target.commit(out + trailing)
         lastFinished = Previous(typed, out, asTyped = asTyped)
         ownCapitalWord = out.takeIf { own && it.firstOrNull() == asTyped.firstOrNull() }
@@ -1337,14 +1361,14 @@ class AutocorrectSession(
     }
 
     /**
-     * Whether the word starting at the cursor, after the [skip] letters picked up before it, is inside
-     * an address or a link: the text glued before it, up to the last whitespace, is an address's start
-     * ([isAddressHead]). See [inAddress].
+     * The text glued before the word starting at the cursor, after the [skip] letters picked up before it, up to the last
+     * whitespace; null when it cannot be read. The word is inside an address or a link when it is an address's start
+     * ([isAddressHead], [inAddress]), and in an e-mail address when it is one ([AddressToken.isAddress], [inEmail]).
      */
-    private fun addressBefore(skip: Int): Boolean {
-        val before = target.textBefore(skip + ADDRESS_LOOKBACK)?.toString() ?: return false
-        if (before.length < skip) return false
-        return isAddressHead(before.substring(0, before.length - skip).takeLastWhile { !it.isWhitespace() })
+    private fun headBefore(skip: Int): String? {
+        val before = target.textBefore(skip + ADDRESS_LOOKBACK)?.toString() ?: return null
+        if (before.length < skip) return null
+        return before.substring(0, before.length - skip).takeLastWhile { !it.isWhitespace() }
     }
 
     /**
@@ -1416,7 +1440,9 @@ class AutocorrectSession(
         target.commit(at.typed + at.mark)
         val casing = at.typed.equals(at.committed, ignoreCase = true)
         trace(if (casing) "name_lowered" else "address_kept", listOf("n" to at.id))
-        at.journal.forEach(onCommitted)
+        // The text goes on as an address, a link, a file name or an abbreviation: its words carry the mark for the debug log, as
+        // the words after the period do (#742).
+        at.journal.forEach { onCommitted(it.copy(address = true)) }
         // What the letter starts may still turn out to be no address (#774). Not after a one-letter word:
         // "не т.е" and "at e.g" are the abbreviations of #377, and so are "т.е" and "и.о" typed alone.
         if (letter && !casing && at.mark == PERIOD && at.typed.substringAfterLast(' ').length > 1) keptAtMark = KeptAtMark(at, undo)
@@ -1633,9 +1659,10 @@ class AutocorrectSession(
     /**
      * The word after an apostrophe is finished: when it is a contraction ending ("m", "ve", "ll") or
      * nothing ("dogs'"), the word before the apostrophe gets its waiting correction ("o'm" -> "i'm").
-     * A longer [rest] is a word of its own ("o'clock"), and both parts stay as typed.
+     * A longer [rest] is a word of its own ("o'clock"), and both parts stay as typed. [address]: the word goes on into an
+     * address or a link ("o'm@site"), so its journal entry carries the mark for the debug log, as every word of one does (#742).
      */
-    private fun finishContraction(head: Head, rest: String, trailing: String): Boolean {
+    private fun finishContraction(head: Head, rest: String, trailing: String, address: Boolean): Boolean {
         if (rest.length > CONTRACTION_END_MAX) return false
         val typed = head.typed + head.apostrophe + rest
         if (target.textBefore(typed.length)?.toString() != typed) return false
@@ -1649,7 +1676,8 @@ class AutocorrectSession(
         val id = takeWordId()
         trace("contraction", listOf("typed" to typed, "committed" to fixed, "n" to id))
         // Replaces the head's journal entry, which recorded it as typed.
-        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id, startOfSentence = head.startOfSentence))
+        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id, address = address,
+            startOfSentence = head.startOfSentence))
         // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
         undo = Undo(fixed + trailing, head.asTyped + head.apostrophe + rest, learnWord = head.typed)
         previousWords = emptyList()
@@ -1814,7 +1842,6 @@ class AutocorrectSession(
         /** The typewriter apostrophe and the typographic one. */
         private const val APOSTROPHES = "'’"
         private const val PERIOD = "."
-        private const val AT = "@"
         private const val SLASH = "/"
         /** Marks a corrected word may end at before an address goes on: "nmae.|x@host", "htpp:|//" (#411). */
         private val ADDRESS_MARKS = setOf(PERIOD, ":")
@@ -1830,7 +1857,7 @@ class AutocorrectSession(
         /** How far back the text glued before a word is read to tell whether it is an address (#411). */
         private const val ADDRESS_LOOKBACK = 64
         /** Characters that glue words into an identifier, a user name, an address or a path (#370). */
-        private const val IDENTIFIER_GLUE = "_@/\\"
+        private const val IDENTIFIER_GLUE = "_@＠﹫/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
         /** Marks written inside a word in any known language (Hebrew geresh and gershayim): part of a word, like a letter. */
@@ -1868,7 +1895,8 @@ class AutocorrectSession(
          * "host.com/|path", "e.|g", "т.|е"). Numbers alone are not: "3.|5kg", "1.|Buy". Any alphabet.
          */
         internal fun isAddressHead(head: String): Boolean {
-            if (AT in head || "://" in head) return true
+            // Also the fullwidth and the small at sign (#742).
+            if (head.any(AddressToken::isAt) || "://" in head) return true
             for (i in 1 until head.length) {
                 if (head[i].toString() != PERIOD || !head[i - 1].isLetterOrDigit()) continue
                 val after = head.getOrNull(i + 1)

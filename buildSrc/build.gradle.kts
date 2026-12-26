@@ -6,10 +6,6 @@ plugins {
     `kotlin-dsl`
 }
 
-repositories {
-    mavenCentral()
-}
-
 val engine = "com/github/dm17ryk/smartaikeyboard/engine"
 
 // A copy, not a source folder of its own: a folder shared by two modules confuses the IDE.
