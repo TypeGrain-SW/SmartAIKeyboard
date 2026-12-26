@@ -30,7 +30,7 @@ runs:
       id: key
       shell: bash
       env:
-        LIBRARIES: ${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'settings.gradle.kts', 'build.gradle.kts', 'buildSrc/build.gradle.kts') }}
+        LIBRARIES: ${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'settings.gradle.kts', 'build.gradle.kts', 'buildSrc/settings.gradle.kts', 'buildSrc/build.gradle.kts') }}
       run: |
         echo "prefix=gradle-all-v1-${RUNNER_OS}-" >> "$GITHUB_OUTPUT"
         echo "key=gradle-all-v1-${RUNNER_OS}-${LIBRARIES}" >> "$GITHUB_OUTPUT"
@@ -59,6 +59,21 @@ runs:
     # Files newer than this were downloaded by the job (tools/ci_downloads.sh).
     - shell: bash
       run: touch "$RUNNER_TEMP/gradle-restored"
+
+    # Maven Central refuses GitHub's runners at times (429 Too Many Requests), and for longer than a job can
+    # wait. Google keeps a copy of it (https://storage-download.googleapis.com/maven-central/index.html), the
+    # same files byte for byte. settings.gradle.kts asks it first when this names it. Asked for here, as Gradle
+    # would wait for a dead repository again at every library; without an answer all is as before.
+    - name: Mirror of Maven Central
+      shell: bash
+      env:
+        MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+      run: |
+        if curl -fsS -o /dev/null --max-time 10 --retry 2 "${MIRROR}junit/junit/4.13.2/junit-4.13.2.pom"; then
+          echo "MAVEN_CENTRAL_MIRROR=$MIRROR" >> "$GITHUB_ENV"
+        else
+          echo "::notice::Google's mirror of Maven Central does not answer: the libraries come from Maven Central itself"
+        fi
 
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:

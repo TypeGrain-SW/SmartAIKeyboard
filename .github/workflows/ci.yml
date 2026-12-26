@@ -22,7 +22,8 @@ jobs:
   # saved by a PR is seen by that PR alone. It is there already unless the libraries changed; then this job
   # ends after its first steps. Otherwise it has Gradle fetch what the other jobs need, by the shortest tasks
   # that ask for it: one plain test of each build for the test libraries, lint's analysis for the lint tool.
-  # It starts from nothing, so that no library of old stays in the entry.
+  # It starts from nothing, so that no library of old stays in the entry. The jobs that build wait for it, so
+  # that one job downloads and not five; they run also when it failed, and in a PR, where it is skipped.
   gradle-cache:
     name: Gradle cache
     if: github.event_name != 'pull_request'
@@ -66,6 +67,8 @@ jobs:
 
   build:
     name: Unit tests and debug APK
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # 60, not 40: a slow runner took 39 minutes for the Play build (#606, #668).
     timeout-minutes: 60
@@ -136,6 +139,8 @@ jobs:
   # A job of its own: with the unit tests before it, the build job came close to its 60 minutes (#769).
   screenshots:
     name: Screenshot tests
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -197,6 +202,8 @@ jobs:
   # and without the crash relay's address (release.yml passes it).
   play:
     name: Play build
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # 60, not 40: a slow runner took 39 minutes for this build (#606, #668).
     timeout-minutes: 60
@@ -265,6 +272,8 @@ jobs:
   # app/lint.xml). A job of its own: after the tests it pushed the build job past its 60 minutes (#758).
   lint:
     name: Lint
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
