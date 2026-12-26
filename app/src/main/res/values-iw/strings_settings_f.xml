@@ -63,7 +63,7 @@
     <string name="filter_size">גודל</string>
     <string name="filter_quant">קוונטיזציה</string>
     <string name="kind_text">טקסט</string>
-    <string name="kind_vision">ראייה</string>
+    <string name="kind_vision">תמונות</string>
     <string name="kind_code">קוד</string>
     <string name="source_official">רשמיים</string>
     <string name="source_verified">נבדקו</string>
@@ -71,7 +71,7 @@
     <string name="tier_fast">מהיר</string>
     <string name="tier_balanced">מאוזן</string>
     <string name="tier_best">הטוב ביותר</string>
-    <string name="tag_vision">ראייה</string>
+    <string name="tag_vision">תמונות</string>
     <string name="tag_tools">כלים</string>
     <string name="tag_thinking">חשיבה</string>
     <string name="quant_unknown">לא ידוע</string>

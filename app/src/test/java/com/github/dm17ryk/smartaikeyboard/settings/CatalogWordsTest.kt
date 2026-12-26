@@ -10,11 +10,14 @@ import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
 import com.github.dm17ryk.smartaikeyboard.llm.download.Failure
 import android.content.Context
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Locale
 
 /**
  * What the Models, model and Downloads pages say (#327): the list's state, a model's line, a download's
@@ -66,6 +69,17 @@ class CatalogWordsTest {
         assertEquals("980", countLabel(980))
         assertEquals("34K", countLabel(34_500))
         assertEquals("3M", countLabel(3_000_000))
+    }
+
+    @Test
+    fun `in Hebrew each piece of a model's line is a unit of its own`() {
+        val hebrew = Configuration(ctx.resources.configuration).apply { setLocale(Locale("iw")) }
+        val he = ctx.createConfigurationContext(hebrew)
+        for (line in listOf(catalogDescription(he, model), catalogFacts(he, model, "Q4_K_M"), catalogMarks(he, model))) {
+            val parts = line.split(" · ")
+            assertTrue(line, parts.size > 1)
+            parts.forEach { assertTrue(line, it.startsWith("⁨") && it.endsWith("⁩")) }
+        }
     }
 
     @Test

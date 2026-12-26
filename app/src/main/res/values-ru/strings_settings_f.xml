@@ -63,7 +63,7 @@
     <string name="filter_size">Размер</string>
     <string name="filter_quant">Квантование</string>
     <string name="kind_text">Текст</string>
-    <string name="kind_vision">Зрение</string>
+    <string name="kind_vision">Картинки</string>
     <string name="kind_code">Код</string>
     <string name="source_official">Официальные</string>
     <string name="source_verified">Проверенные</string>
@@ -71,7 +71,7 @@
     <string name="tier_fast">Быстрая</string>
     <string name="tier_balanced">Сбалансированная</string>
     <string name="tier_best">Лучшая</string>
-    <string name="tag_vision">зрение</string>
+    <string name="tag_vision">картинки</string>
     <string name="tag_tools">инструменты</string>
     <string name="tag_thinking">рассуждения</string>
     <string name="quant_unknown">неизвестно</string>

@@ -10,7 +10,7 @@ Test:
 - Add a file that is not a model with Add your own: the message is Russian.
 - Open On-device AI > Translation language packs and Dictionary & learning: each language is named in Russian, the pack's own name after it ("Немецкий · Deutsch").
 - Open About and Help: the install source and the wiki pages' descriptions are Russian (the wiki itself is English, and the row says so).
-- Do the same in Hebrew: the texts are Hebrew, and names like Obtainium or .gguf sit in the right place in the sentence.
+- Do the same in Hebrew: the texts are Hebrew, and names like Obtainium or .gguf sit in the right place in the sentence. In a model's lines on the Models page, each number stays with its own word ("131K" with "הקשר", the downloads with "הורדות").
 
 Watch for:
 - A message that still shows English, or a number or name missing from a sentence.
