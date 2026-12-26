@@ -3506,12 +3506,13 @@ class Corrector(
         return out
     }
 
+    /** Whether [a] and [b] are the same word but for "ё" written as "е". */
+    private fun sameButYo(a: String, b: String): Boolean = a.replace('ё', 'е') == b.replace('ё', 'е')
+
     /**
      * Whether [form] is one of the [COMMON_WORDS] with one letter written for another as a spelling slip of
      * the language ([spellingSlips], [Config.formSpellingSlipCheck]): "несколька" for "несколько" (#829).
      */
-    private fun sameButYo(a: String, b: String): Boolean = a.replace('ё', 'е') == b.replace('ё', 'е')
-
     private fun isMisspeltWord(form: String): Boolean = config.formSpellingSlipCheck && form.indices.any { i ->
         spellingSlips.meantFor(form[i]).any { (meant, _) -> isCommon(form.substring(0, i) + meant + form.substring(i + 1)) }
     }
