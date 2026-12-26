@@ -58,6 +58,12 @@ class Corrector(
     private val equivalentLetters: Map<Char, Char> = emptyMap(),
     /** Final letter forms and their letters ([LanguageRules.finalForms], Hebrew ך for כ). */
     finalForms: Map<Char, Char> = emptyMap(),
+    /**
+     * Marks written inside a word like a letter ([LanguageRules.wordMarks], Hebrew geresh): where the
+     * language has the geresh, its words are written with an apostrophe ([Lexicon.folded]), and a word
+     * typed without it that is no word gets it ([withGeresh], #761).
+     */
+    wordMarks: String = "",
     /** [LanguageRules.rareSpellingSlipLength]: where [Config.spellingSlipRareLength] leaves it to the language. */
     private val rareSpellingSlipLength: Int = Int.MAX_VALUE,
 ) {
@@ -304,6 +310,15 @@ class Corrector(
          * before ё was exempt: 1.0 held back too little, 1.5 lost 37% to 49% of the right forms.
          */
         val formNearWordBand: Double = 1.25,
+        /**
+         * Whether a form of [missingForms] that is one of the [COMMON_WORDS] with one spelling slip of the
+         * language ([spellingSlips], #829) is kept from going in: "несколька" is "несколько" written as
+         * heard, not a form the dictionary lacks. It stays among the readings, and where it would go in,
+         * the reading next to it goes in if it is that word, otherwise what was typed stays; on the strip
+         * that word comes before it. A real form's slip twins are mostly rare ("перемешана",
+         * "перемешано"), so it still goes in. False: such forms go in as any other (measurements).
+         */
+        val formSpellingSlipCheck: Boolean = true,
         /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
@@ -637,7 +652,8 @@ class Corrector(
          * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
          * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
          * A form no dictionary has ([missingForms]) with a dictionary word nearly as close is only
-         * offered too (#762, [Config.formNearWordBand]).
+         * offered too (#762, [Config.formNearWordBand]), and so is one that is a common word with a
+         * spelling slip ("несколька", #829, [Config.formSpellingSlipCheck]).
          */
         OFFERED("offered"),
     }
@@ -735,7 +751,7 @@ class Corrector(
      */
     private fun named(result: Result, cue: String?, previous: String?): Result {
         if (!capitalizeNames) return result
-        val listed = properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
+        val listed = properNouns.apply(result, config.maxResults, cue) { w -> keptWords.holds(w) || userWords.holds(w) }
         // The names the user writes with a capital (#679) are offered second, in the middle of a sentence only.
         return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
@@ -769,6 +785,38 @@ class Corrector(
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
+        // A word typed with the geresh (׳) is the list's word with its apostrophe, and what is offered or put in for
+        // it is written with the user's mark, never a mix of both in one text (#761).
+        if (hasGeresh && '׳' in typed && '\'' !in typed) {
+            val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital)
+            fun written(s: String) = s.replace('\'', '׳')
+            return read.copy(
+                typed = typed,
+                suggestions = read.suggestions.map { it.copy(text = written(it.text)) },
+                autoCorrection = read.autoCorrection?.let(::written),
+            )
+        }
+        val read = answerFolded(typed, previous, touches, autoCapital, cue, ownCapital)
+        if (!hasGeresh) return read
+        val fixes = habits?.fixesOf(typed.lowercase()).orEmpty().filterTo(HashSet()) { '׳' in it }
+        if (userWords.isEmpty() && keptWords.isEmpty() && fixes.isEmpty()) return read
+        // A word the user taught with the sign (U+05F3), or fixed a word to with it, comes back with their own mark, not
+        // the list's apostrophe (#761). Searched and scored folded: the user's mark is put back only here, at the end.
+        if (read.autoCorrection?.let { ownMark(it, fixes) } == read.autoCorrection && read.suggestions.none { ownMark(it.text, fixes) != it.text }) return read
+        return read.copy(
+            suggestions = read.suggestions.map { s -> ownMark(s.text, fixes).let { if (it == s.text) s else s.copy(text = it) } },
+            autoCorrection = read.autoCorrection?.let { ownMark(it, fixes) },
+        )
+    }
+
+    /** [text] with the geresh mark the user's own word has, when the user taught it with the other one. */
+    private fun ownMark(text: String, fixes: Set<String>): String {
+        if ('\'' !in text || text in userWords || text in keptWords) return text
+        // The spelling the user wrote it with, if not this one: a taught word, a kept word, or a fix target.
+        return Lexicon.variants(text).firstOrNull { it != text && (it in userWords || it in keptWords || it in fixes) } ?: text
+    }
+
+    private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         val computed = compute(typed, previous, touches, autoCapital, ownCapital)
         return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
     }
@@ -825,7 +873,7 @@ class Corrector(
     internal fun trustedFix(typed: String, target: String): Boolean {
         val model = habits ?: return false
         if (!model.confirmedFix(typed, target) || typed in blocked || blocked.hits(target)) return false
-        return !inDictionary(typed) && (!isKnown(typed) || (typed in typedOften && mayForget(typed)))
+        return !inDictionary(typed) && (!isKnown(typed) || (typedOften.holds(typed) && mayForget(typed)))
     }
 
     /**
@@ -840,6 +888,25 @@ class Corrector(
 
     /** Pairs of letters that are practically the same key ([LanguageRules.sameKeyLetters]). */
     private val sameKey: Map<Char, Char> = equivalentLetters + finalForms
+
+    /** Whether this language writes a geresh inside words, as an apostrophe in its list ([wordMarks], #761). */
+    private val hasGeresh: Boolean = '׳' in wordMarks
+
+    /**
+     * The one rule for the user's own words (#761): they are stored as the user wrote them, with the
+     * geresh sign or with the apostrophe, and every look-up asks for both spellings. Stores written
+     * before hold either, or a mix of both in a word with more than one mark ([Lexicon.variants]).
+     */
+    private fun Set<String>.holds(word: String): Boolean =
+        word in this || (hasGeresh && Lexicon.variants(word).any { it in this })
+
+    /** Removes [word] in every spelling; true when any was there. */
+    private fun MutableSet<String>.dropBoth(word: String): Boolean {
+        if (!hasGeresh) return remove(word)
+        var any = false
+        for (v in Lexicon.variants(word)) if (remove(v)) any = true
+        return any
+    }
 
     /** The known misspellings of each right form ([misspellings], #404), for [farSlipsLead]. */
     private val misspellingsOf: Map<String, List<String>> =
@@ -891,13 +958,13 @@ class Corrector(
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lowercase()
-        if (w in userWords && source in INSISTED && (typedOften.remove(w) or learnedEarlier.remove(w))) {
+        if (userWords.holds(w) && source in INSISTED && (typedOften.dropBoth(w) or learnedEarlier.dropBoth(w))) {
             changes.incrementAndGet()
             onWordLearned(w, source, inUse)
             return true
         }
         // A Never suggest word is never learned (#45).
-        if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w) || w in blocked) return false
+        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || w in blocked) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
@@ -917,7 +984,7 @@ class Corrector(
      */
     fun keepWhileHere(word: String): Boolean {
         val w = word.lowercase()
-        val changed = w in userWords && (typedOften.remove(w) or learnedEarlier.remove(w))
+        val changed = userWords.holds(w) && (typedOften.dropBoth(w) or learnedEarlier.dropBoth(w))
         if (changed) changes.incrementAndGet()
         return changed
     }
@@ -928,7 +995,7 @@ class Corrector(
      * not mark to keep ([mayForget]): "еслиб" typed and left alone a few times is still put right (#753).
      */
     private fun keepsMisspelling(word: String): Boolean =
-        word in keptWords || word in userWords && !((word in typedOften || word in learnedEarlier) && mayForget(word))
+        keptWords.holds(word) || userWords.holds(word) && !((typedOften.holds(word) || learnedEarlier.holds(word)) && mayForget(word))
 
     /**
      * [lower] with the ending it lost a letter from put right ("нарежте": "нарежьте", "подкидыват":
@@ -951,17 +1018,17 @@ class Corrector(
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
         val w = word.lowercase()
-        if ((w in userWords || w in keptWords) && w !in blocked) onWordUsed(w)
+        if ((userWords.holds(w) || keptWords.holds(w)) && w !in blocked) onWordUsed(w)
     }
 
     /** Forget a word added with [addUserWord] that turned out to be a typo. Returns true when it was there. */
     fun removeUserWord(word: String): Boolean {
         val w = word.lowercase()
         if (!mayForget(w)) return false
-        val removed = userWords.remove(w) or keptWords.remove(w)
+        val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
         if (removed) {
-            typedOften.remove(w)
-            learnedEarlier.remove(w)
+            typedOften.dropBoth(w)
+            learnedEarlier.dropBoth(w)
             changes.incrementAndGet()
             onWordForgotten(w)
         }
@@ -1043,9 +1110,19 @@ class Corrector(
      */
     fun areNeighbourKeys(a: Char, b: Char): Boolean = keys.isNeighbourKey(a, b)
 
+    /**
+     * Whether the dictionary lists [word] itself, written with either geresh sign ("ריצ'רד", "ריצ׳רד"). A word
+     * typed with an apostrophe is judged in parts while it is typed, so a part such as "ריצ" may be put right
+     * before the rest is there: a whole word listed is left as typed (#761).
+     */
+    fun isListedWhole(word: String): Boolean {
+        val w = word.lowercase().let { if (hasGeresh) Lexicon.folded(it) else it }
+        return lexicon.contains(w) || userWords.holds(w)
+    }
+
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
-        if (w in userWords) return true
+        if (userWords.holds(w)) return true
         if (!isPlausibleSpelling(w)) return false
         return lexicon.contains(w) || wordPrefixes.any { pre ->
             w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
@@ -1060,7 +1137,7 @@ class Corrector(
     }
 
     private fun logProbOf(w: String): Double? =
-        lexicon.logProb(w) ?: if (w in userWords) config.userWordLogProb else null
+        lexicon.logProb(w) ?: if (userWords.holds(w)) config.userWordLogProb else null
 
     /**
      * Corrections for [typed]. [previous] is the word before it ([BigramModel.START] at the start of
@@ -1120,7 +1197,9 @@ class Corrector(
         val prevLower = previous?.lowercase()
         // Keep weak evidence out of every auto-correction score, even for a candidate
         // the normal search found on its own. Add its bonus only after deciding on Space.
-        val learned = me?.fixesOf(lower).orEmpty()
+        // Targets learned with the sign (U+05F3) are searched as the dictionary's word with the apostrophe, so both
+        // spellings are one candidate with the one bonus; [answer] puts the user's mark back (#761).
+        val learned = me?.fixesOf(lower).orEmpty().let { all -> if (hasGeresh && all.any { '׳' in it }) all.mapTo(LinkedHashSet()) { Lexicon.folded(it) } else all }
         val trusted = if (learned.isEmpty()) emptySet() else learned.filterTo(HashSet()) { trustedFix(lower, it) }
         fun personalBonus(w: String): Double =
             if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) +
@@ -1160,7 +1239,8 @@ class Corrector(
                 offer(Suggestion(w, score, cost, Kind.COMPLETION))
             }
         }
-        userWords.forEach { w ->
+        userWords.forEach { own ->
+            val w = if (hasGeresh) Lexicon.folded(own) else own
             val cost = weightedCost(w, typing)
             if (cost <= search.maxCost) {
                 offer(Suggestion(w, config.userWordLogProb - config.alpha * cost + personalBonus(w), cost, Kind.CORRECTION))
@@ -1197,6 +1277,9 @@ class Corrector(
         var typedAsForm = Double.NEGATIVE_INFINITY
         // The corrections that are such forms, no dictionary word: not put in beside a near word (#762).
         val generatedForms = HashSet<String>()
+        // Those that are a common word with a spelling slip ("несколька"), with the words they are so (#829):
+        // never put in. Not one that is what was typed, but for ё.
+        val misspeltForms = HashMap<String, Set<String>>()
         // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
         val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
@@ -1208,6 +1291,7 @@ class Corrector(
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
                 else {
                     generatedForms += form.text
+                    if (!sameButYo(form.text, lower)) misspeltWordsOf(form.text).takeIf { it.isNotEmpty() }?.let { misspeltForms[form.text] = it }
                     offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
                 }
             }
@@ -1236,7 +1320,7 @@ class Corrector(
 
         // A known misspelling ("вобщем" -> "в общем", #205) is put right, unless the user kept it
         // as typed: its right form leads the suggestions and replaces it.
-        val kept = lower in keptWords || lower in userWords
+        val kept = keptWords.holds(lower) || userWords.holds(lower)
         val misspelled = if (keepsMisspelling(lower)) null else misspellings.fixOf(lower)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
@@ -1311,7 +1395,9 @@ class Corrector(
         var heldForm: Suggestion? = null
         // A near word behind a top word too costly to go in, not put in: it leads the strip (#803).
         var nearOffer: Suggestion? = null
-        val judged = when {
+        // What goes in where the pick is a form that is a common word misspelt ([misspeltForms], #829).
+        var misspeltPick: Pick? = null
+        val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
             abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
@@ -1372,7 +1458,16 @@ class Corrector(
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
-                if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
+                // A form that is a common word with a spelling slip is never put in (#829): the reading
+                // next to it goes in where it is that word, otherwise what was typed stays. It was judged
+                // with the form among the readings, so the form still keeps a farther word out; and it
+                // stays the pick until the word before has asked for its right form (#322).
+                val misspeltFix = verdict.text?.takeIf { it !in trusted }?.let(misspeltForms::get)
+                if (misspeltFix != null) {
+                    val next = pickable.firstOrNull { it.text != verdict.text }
+                    misspeltPick = if (next != null && next.text in misspeltFix) Pick(next.text) else Pick(null, Kept.OFFERED)
+                    verdict
+                } else if (verdict.text != null && verdict.text in generatedForms && verdict.text !in trusted &&
                     wordPrefixes.isEmpty() && hasNearWord(verdict.text, ranked)
                 ) {
                     heldForm = ranked.firstOrNull { it.text == verdict.text }
@@ -1380,7 +1475,7 @@ class Corrector(
                 } else verdict
             }
             // A learned swap alone is never context for changing a real word.
-            context != null && lower !in keptWords -> {
+            context != null && !keptWords.holds(lower) -> {
                 // A word only the user's dictionary has, or one behind a Hebrew prefix, is not judged by context.
                 val usual = lexicon.rank(lower)?.let { id ->
                     val typedReal = lp(id) + personalBonus(lower)
@@ -1412,6 +1507,7 @@ class Corrector(
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
                 farKeyDiscount, veryRare, typedWordScore))
         }
+        val judged = gereshForSplit(judgedByKeys, lower)
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
             ?: judged
@@ -1434,7 +1530,14 @@ class Corrector(
         val pick = when {
             askedFor != null -> Pick(null, Kept.FORM)
             heldFix != null -> Pick(null, if (known) Kept.KNOWN else Kept.SHORT)
+            // A form that is a common word misspelt is not put in ([misspeltPick], #829).
+            misspeltPick != null && byName.text == judged.text -> misspeltPick
             else -> byName
+        }
+        // Where it stays out, its common word leads the strip, if a reading, as a held #762 form would.
+        if (pick === misspeltPick && pick.text == null) {
+            val words = judged.text?.let(misspeltForms::get).orEmpty()
+            heldForm = ranked.firstOrNull { it.text in words }
         }
         val auto = pick.text
         // The doubled-letter word comes before the readings that step aside for it (#490).
@@ -1459,13 +1562,17 @@ class Corrector(
             common == null || auto != null -> inStrip
             else -> listOf(common) + inStrip.filter { it.text != common.text }
         }
+        // A form that is a common word with a spelling slip does not lead the strip where that word is on it (#829).
+        val ordered = strip.firstOrNull()?.let { first -> misspeltForms[first.text] }
+            ?.let { words -> strip.firstOrNull { it.text in words } }
+            ?.let { word -> listOf(word) + strip.filter { it !== word } } ?: strip
         // The user's Never suggest words leave their places to the next words (#45): looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
         val list = blocked
         val unblocked = when {
-            list.isEmpty -> if (known) strip else withOneSlipWord(lower, strip)
-            known -> strip.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
-            else -> withOneSlipWord(lower, strip.filterNot { list.hits(it.text) })
+            list.isEmpty -> if (known) ordered else withOneSlipWord(lower, ordered)
+            known -> ordered.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
+            else -> withOneSlipWord(lower, ordered.filterNot { list.hits(it.text) })
         }
         val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { list.hits(it.form) }
@@ -1484,7 +1591,7 @@ class Corrector(
         // typed on purpose, though the word before may prefer a word one slip away ("i gpt", "to usa").
         val short = known && lower.length <= MAX_SHORT_ABBREVIATION
         val slipOfWord = auto != null && short
-        val wouldPutIn = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
+        val wouldPutIn = !abbreviation.ambiguous && !userWords.holds(lower) && !keptWords.holds(lower) && !slipOfWord
         // At a sentence start the capital is the sentence's, not the abbreviation's (#605): "Тв" there
         // is no evidence for "ТВ". Where the abbreviation would go in, a word one key away that is far
         // more common ([commonNeighbour]: "ты") goes in instead, also where the judgement above kept
@@ -1519,6 +1626,37 @@ class Corrector(
             if (sure) (listOf(offered) + rest).take(config.maxResults)
             else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
         return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null })
+    }
+
+    /**
+     * [pick] unless it splits [lower] after its first letter ("גירפה" -> "ג ירפה") and the dictionary has the word
+     * with a geresh there ([withGeresh]): that word is the reading, the keys' split is no word. Every other pick,
+     * a typo put right included, stays: a word typed without its geresh is told from a typo by nothing but
+     * the dictionary, and "אוצו" is the typo of "אותו" as much as it is "אוצ'ו" without its mark (#761).
+     */
+    private fun gereshForSplit(pick: Pick, lower: String): Pick {
+        val text = pick.text ?: return pick
+        if (!hasGeresh || ' ' !in text || text.indexOf(' ') != 1 || text.replace(" ", "") != lower) return pick
+        return withGeresh(lower)?.let { Pick(it) } ?: pick
+    }
+
+    /**
+     * The commonest word of the dictionary that is [lower] with a geresh put in ("ג'ירפה" for "גירפה"), when
+     * [lower] is no word of the dictionary itself. A word that is a word is never changed: "גינס" is a name,
+     * "ציפס" a spelling (#761).
+     */
+    private fun withGeresh(lower: String): String? {
+        if (!hasGeresh || lexicon.contains(lower) || lower.length < MIN_GERESH_WORD) return null
+        var best: String? = null
+        var bestId = Int.MAX_VALUE
+        for (i in 1 until lower.length) {
+            val id = lexicon.idOf(lower.substring(0, i) + '\'' + lower.substring(i))
+            if (id != WordIndex.ABSENT && id < bestId) {
+                bestId = id
+                best = lexicon.word(id)
+            }
+        }
+        return best
     }
 
     /**
@@ -1653,7 +1791,7 @@ class Corrector(
     private fun formInContext(model: BigramModel, context: Int, s: Suggestion): Double {
         // All of the unseen share, not [Config.unseenContextWeight] of it as for an unknown typed
         // word: that one may be no word at all, a learned word is a real one the pairs never saw.
-        val unseen = if (s.text in userWords && !lexicon.contains(s.text)) model.unseenLogWeight(context) else 0.0
+        val unseen = if (userWords.holds(s.text) && !lexicon.contains(s.text)) model.unseenLogWeight(context) else 0.0
         return s.score + unseen + endingShift(model, context, s.text)
     }
 
@@ -2837,7 +2975,7 @@ class Corrector(
         val model = bigrams ?: return null
         val w = word.lowercase()
         val n = next.lowercase()
-        if (!lexicon.contains(w) || w in keptWords || w in userWords || logProbOf(n) == null) return null
+        if (!lexicon.contains(w) || keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
         val start = context?.let { model.contextId(it) }
         val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
         var best: String? = null
@@ -2878,7 +3016,7 @@ class Corrector(
         val model = bigrams ?: return null
         val cur = current.lowercase()
         val typed = result.typed.lowercase()
-        if (cur in keptWords || cur in userWords || typed in keptWords || typed in userWords) return null
+        if (keptWords.holds(cur) || userWords.holds(cur) || keptWords.holds(typed) || userWords.holds(typed)) return null
         val nextId = lexicon.rank(next.lowercase()) ?: return null
         val readings = recheckReadings(result, typed, cur, scoredAfter)
         if (readings.size < 2) return null
@@ -3482,8 +3620,10 @@ class Corrector(
                     if (to == from) continue
                     val form = inflections.join(stem, to)
                     // A known misspelling ("прийди") is left out of the dictionary, not missing from it; and so is
-                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762).
-                    if (form == word || lexicon.contains(form) || form in userWords || misspellings.fixOf(form) != null ||
+                    // a form that lost a letter of its ending ("подкидыват" for "подкидывать", #762). A form that is
+                    // a common word with a spelling slip ("несколька") stays among the readings, so it keeps its
+                    // part in every close call; only it is not put in ([misspeltWordsOf], #829).
+                    if (form == word || lexicon.contains(form) || userWords.holds(form) || misspellings.fixOf(form) != null ||
                         lacksEndingLetter(form, typed) || !isPlausibleSpelling(form)) continue
                     val cost = weightedCost(form, typing)
                     if (cost >= sourceCost) continue
@@ -3493,6 +3633,24 @@ class Corrector(
                     out += Suggestion(form, logProb - config.alpha * cost, cost, Kind.CORRECTION)
                 }
             }
+        }
+        return out
+    }
+
+    /** Whether [a] and [b] are the same word but for "ё" written as "е". */
+    private fun sameButYo(a: String, b: String): Boolean = a.replace('ё', 'е') == b.replace('ё', 'е')
+
+    /**
+     * The [COMMON_WORDS] that [form] is with one letter written for another as a spelling slip of the
+     * language ([spellingSlips], [Config.formSpellingSlipCheck]): "несколько" for "несколька" (#829).
+     * Empty for most forms, and always where the check is off.
+     */
+    private fun misspeltWordsOf(form: String): Set<String> {
+        if (!config.formSpellingSlipCheck) return emptySet()
+        val out = HashSet<String>()
+        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i])) {
+            val word = form.substring(0, i) + meant + form.substring(i + 1)
+            if (isCommon(word)) out += word
         }
         return out
     }
@@ -3850,6 +4008,9 @@ class Corrector(
          * slip away ([Corrector.unknownWordCap]): one or two letters are one slip from many words.
          */
         private const val MIN_ONE_SLIP = 3
+
+        /** A word this short with its geresh left out is a slip of its own, not a missing mark ([withGeresh]). */
+        private const val MIN_GERESH_WORD = 4
         /** Shortest very rare dictionary word the word before alone may replace ([veryRareSlip], #512). */
         private const val MIN_VERY_RARE_LETTERS = 3
         /** Shortest unknown word a spelling slip may put right on its own ([spellingSlipPick], #497). */

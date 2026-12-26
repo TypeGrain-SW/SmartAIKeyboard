@@ -162,7 +162,7 @@ class CorrectorEvalTest {
         val alphabet = lexicon.words().flatMapTo(HashSet()) { it.toList() }
         val typedFor = HashMap<Char, MutableList<Char>>()
         for (typed in alphabet.sorted()) for ((meant, _) in slips.meantFor(typed)) typedFor.getOrPut(meant) { ArrayList() } += typed
-        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 4 && w.any { it in typedFor } }
+        val pool = DictionaryEvalInputs.topWords(lexicon, lang).filter { w -> w.length >= 4 && w.any { it in typedFor } }
         val rnd = Random(SEED)
         val out = ArrayList<Pair<String, String>>()
         while (out.size < SPELLING_SAMPLES) {
@@ -181,7 +181,7 @@ class CorrectorEvalTest {
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 3 && w.all { it in letters } }
+        val pool = DictionaryEvalInputs.topWords(lexicon, lang).filter { w -> w.length >= 3 && w.all { it in letters } }
         val rnd = Random(SEED)
         val out = ArrayList<Pair<String, String>>()
         while (out.size < SPELLING_SAMPLES) {
@@ -211,7 +211,7 @@ class CorrectorEvalTest {
             val lexicon = TestData.lexicon(lang)
             val geometry = TestData.geometry(lang)
             val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-            val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 5 && w.all { it in letters } }
+            val pool = DictionaryEvalInputs.topWords(lexicon, lang).filter { w -> w.length >= 5 && w.all { it in letters } }
             val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
                 .filter { w -> w.isNotBlank() && !corrector.isKnown(w) && w.all { it in letters } }.take(SEVERAL_SLIPS_HELDOUT)
             val rnd = Random(SEED)
@@ -368,7 +368,7 @@ class CorrectorEvalTest {
             val lexicon = TestData.lexicon(lang)
             val corrector = TestData.corrector(lang, withContext = false)
             val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-            val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 4 && w.all { it in letters } }
+            val pool = DictionaryEvalInputs.topWords(lexicon, lang).filter { w -> w.length >= 4 && w.all { it in letters } }
             val rnd = Random(SEED + 2)
             val t = Tally()
             val examples = ArrayList<String>()
@@ -432,7 +432,7 @@ class CorrectorEvalTest {
         val corrector = TestData.corrector(lang, config, withContext = false).also { c -> personal?.let { c.personal = it() } }
         val rnd = Random(SEED)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word)
+        val pool = DictionaryEvalInputs.topWords(lexicon, lang)
             .filter { w -> w.length >= 3 && w.all { it in letters } }
         val common = pool.take(2000)
 
