@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sizes and download figures on the model pages (#775) -->
+    <string name="size_gb">%1$.1f GB</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="download_progress_of">%1$s of %2$s</string>
+    <string name="download_speed_mb">%1$.1f MB/s</string>
+    <string name="download_speed_kb">%1$d KB/s</string>
+
+    <!-- Why a model cannot be added, downloaded or run (#775) -->
+    <string name="problem_no_space">Not enough space: the model needs %1$s, and %2$s must stay free; the phone has %3$s free.</string>
+    <string name="problem_no_space_default">Not enough space: the model needs %1$s, the phone has %2$s free.</string>
+    <string name="problem_too_big">Too big for this phone\'s memory: the model is %1$s and the phone has %2$s of memory. Pick a smaller model or a smaller quantisation (Q4).</string>
+    <string name="problem_not_chat">No chat template: this is not an instruct or chat model, so the keyboard cannot talk to it.</string>
+    <string name="problem_no_template">This model has no chat template the keyboard can write, so it would answer with nonsense. Pick an instruct or chat version of it.</string>
+    <string name="problem_already">This model is already on the list.</string>
+    <string name="problem_copy_failed">The file could not be copied. Is there room on the phone? Try again.</string>
+    <string name="problem_no_room">Not enough space: the copy was stopped so that %1$s stays free on the phone.</string>
+    <string name="problem_unreadable">The file could not be read.</string>
+    <string name="problem_no_access">The keyboard may not read that file. Pick it again.</string>
+    <string name="problem_not_gguf">This is not a GGUF model file. Pick a .gguf file.</string>
+    <string name="problem_damaged">The model file is damaged or incomplete.</string>
+    <string name="problem_old_gguf">This GGUF file is version %1$d, which the keyboard cannot read.</string>
+    <string name="problem_no_architecture">The model file does not say which model it is (no architecture).</string>
+    <string name="problem_download_failed">The download failed (code %1$d). Try again.</string>
+
+    <!-- Why a download stopped, on the Downloads page (#775) -->
+    <string name="download_failure_no_space">Not enough space on the phone. Free some room, then tap Retry.</string>
+    <string name="download_failure_network_lost">The connection was lost. Tap Retry to go on from where it stopped.</string>
+    <string name="download_failure_file_changed">The file changed on the server, so the part downloaded was deleted. Tap Retry to start again.</string>
+    <string name="download_failure_needs_token">Hugging Face asks for an account for this model. Accept its terms on its page, add a token below, then tap Retry.</string>
+    <string name="download_failure_gone">The file is no longer on the server.</string>
+    <string name="download_failure_server">The server did not send the file. Try again later.</string>
+    <string name="download_failure_damaged">The downloaded file was damaged and was deleted. Tap Retry to download it again.</string>
+    <string name="download_failure_refused">The file is not a model the keyboard can run.</string>
+
+    <!-- Add your own, and the copy of a picked file (#775) -->
+    <string name="link_problem_empty">Paste a link to a .gguf file.</string>
+    <string name="link_problem_not_https">Only https links can be used.</string>
+    <string name="models_import_added">Added %1$s. Tap Use to run it in the panel.</string>
+    <string name="models_import_cancelled">Cancelled.</string>
+    <string name="models_fallback_notice">%1$s could not run, so the keyboard is back on %2$s.</string>
+
+    <!-- Why the model gave no answer, on the On-device AI page (#775) -->
+    <string name="ai_error_not_started">The model service could not start.</string>
+    <string name="ai_error_stopped">The model stopped. Try again.</string>
+    <string name="ai_error_process_stopped">The model stopped (the phone may have run out of memory). Try again.</string>
+    <string name="ai_error_not_loaded">The model did not load.</string>
+    <string name="ai_error_not_loaded_detail">The model did not load. %1$s</string>
+    <string name="ai_error_failed">The model failed.</string>
+    <string name="ai_error_failed_detail">The model failed: %1$s</string>
+    <string name="ai_error_hot">The phone is hot. Try again in a minute.</string>
+
+    <!-- The catalogue's sort, filters, marks and tiers (#775) -->
+    <string name="sort_downloads">Downloads</string>
+    <string name="sort_likes">Likes</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_name">Name</string>
+    <string name="filter_org">Org</string>
+    <string name="filter_type">Type</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_size">Size</string>
+    <string name="filter_quant">Quant</string>
+    <string name="kind_text">Text</string>
+    <string name="kind_vision">Vision</string>
+    <string name="kind_code">Code</string>
+    <string name="source_official">Official</string>
+    <string name="source_verified">Verified</string>
+    <string name="source_community">Community</string>
+    <string name="tier_fast">Fast</string>
+    <string name="tier_balanced">Balanced</string>
+    <string name="tier_best">Best</string>
+    <string name="tag_vision">vision</string>
+    <string name="tag_tools">tools</string>
+    <string name="tag_thinking">thinking</string>
+    <string name="quant_unknown">unknown</string>
+    <string name="chat_format_no_think">%1$s, thinking off</string>
+
+    <!-- How the app stopped, on the crash card (#775) -->
+    <string name="crash_kind_java">Crash</string>
+    <string name="crash_kind_native">Engine crash</string>
+    <string name="crash_kind_anr">Not responding</string>
+
+    <!-- Where the app was installed from, on About (#775) -->
+    <string name="install_updater">Typegrain updater</string>
+    <string name="install_apk">APK file</string>
+    <string name="install_apk_from">APK file, opened from %1$s</string>
+
+    <!-- The styles of Try it on the On-device AI page (#775); the slangs keep their own names -->
+    <string name="style_fix">Fix errors</string>
+    <string name="style_punctuation">Punctuation</string>
+    <string name="style_plain">Plain language</string>
+    <string name="style_formal">Formal</string>
+    <string name="style_casual">Casual</string>
+    <string name="style_modern">Modern</string>
+    <string name="style_classic">Classic</string>
+    <string name="style_literary">Literary</string>
+    <string name="style_slang">Slang</string>
+    <string name="style_gen_z">Gen Z</string>
+    <string name="style_yoda">Yoda</string>
+    <string name="style_pirate">Pirate</string>
+    <string name="style_shakespeare">Shakespearean</string>
+
+    <!-- The wiki's pages on Help & feedback (#775): the wiki is in English, so other languages say so -->
+    <string name="wiki_home_title">Home</string>
+    <string name="wiki_home_about">What Typegrain is and where to start</string>
+    <string name="wiki_install_title">Install and enable</string>
+    <string name="wiki_install_about">Get the app and turn the keyboard on</string>
+    <string name="wiki_typing_title">Typing and autocorrect</string>
+    <string name="wiki_typing_about">Corrections, suggestions and learning</string>
+    <string name="wiki_keys_title">Keys and long press</string>
+    <string name="wiki_keys_about">Long press, the space bar, the toolbar, symbols</string>
+    <string name="wiki_themes_title">Themes and look</string>
+    <string name="wiki_themes_about">Themes, key shapes and lights</string>
+    <string name="wiki_settings_title">Settings reference</string>
+    <string name="wiki_settings_about">Every setting, one by one</string>
+    <string name="wiki_privacy_title">Privacy</string>
+    <string name="wiki_privacy_about">What stays on the phone</string>
+    <string name="wiki_faq_title">FAQ</string>
+    <string name="wiki_faq_about">Common questions</string>
+    <!-- Open source: the key fonts and their licenses (#775). %1$s: the licenses with their fonts, by name. -->
+    <string name="oss_fonts_notice">Key legend fonts. %1$s The system fonts come with Android; the others are downloaded from Google Fonts when chosen.</string>
+</resources>

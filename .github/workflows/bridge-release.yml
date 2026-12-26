@@ -112,7 +112,7 @@ jobs:
       - name: Install the Android SDK platform 37
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/gradle
 
       # The tests run as the new id, as everywhere; the bridge is only built.
       - name: Unit tests

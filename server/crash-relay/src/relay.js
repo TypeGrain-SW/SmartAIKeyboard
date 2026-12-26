@@ -19,8 +19,8 @@ import { githubClient, limitedFetch } from './github-api.js';
 import { EXPIRY_CRON, EXPIRY_FETCH_BUDGET, expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
-  MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTried, markFeedbackTried,
-  releaseFeedbackClaim, saveFeedback, setFeedbackIssue, unfiledFeedback,
+  FEEDBACK_CLAIM_TIMEOUT_MS, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackSent,
+  markFeedbackTried, releaseFeedbackClaim, saveFeedback, setFeedbackIssue, unfiledFeedback,
 } from './feedback-store.js';
 import { LOG_ROW_DAYS, LOGS_PATH, handleLogs, isLogsPath, logsCron } from './logs-relay.js';
 import { LOG_DAYS, LOG_LIMITS } from './logs.js';
@@ -46,6 +46,8 @@ export const FEEDBACK_RECORD_ATTEMPTS = 3;
 /** Looking for an issue filed before: pages of issues read, and issues per page (GitHub's maximum). */
 export const FEEDBACK_LOOKUP_PAGES = 10;
 export const FEEDBACK_LOOKUP_PER_PAGE = 100;
+/** How far the clocks of the Worker and GitHub may differ, for the times of a look-up. */
+const FEEDBACK_CLOCK_SKEW_MS = 60_000;
 /** GitHub calls the daily cron's retry of waiting messages may make in one run: most of the 50 of an invocation (see feedbackCron). */
 export const FEEDBACK_RETRY_FETCHES = 45;
 export { MAX_NEW_ISSUES_PER_DAY, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY };
@@ -265,7 +267,8 @@ async function fileFeedback(env, deps, job) {
   try {
     const github = githubClient({ fetch: deps.fetch, token });
     // Sent to GitHub before (its answer lost, or the number not stored): the issue may exist; find it.
-    if (await feedbackTried(env.DB, job.id)) number = await filedFeedbackIssue(github, repo, job);
+    const sent = await feedbackSent(env.DB, job.id);
+    if (sent !== null) number = await filedFeedbackIssue(github, repo, job, sent.latest);
     if (number === null || number === undefined) {
       await markFeedbackTried(env.DB, job.id, deps.now());
       number = await github.createIssue(repo, {
@@ -294,23 +297,42 @@ async function recordFeedbackIssue(db, id, number) {
 }
 
 /**
- * The issue already filed for message [job], found by its hidden marker (feedbackMarker) among the
- * private repo's issues updated since the message arrived; null when there is none. Throws when
- * GitHub cannot be asked, or when there are too many issues to look through: filing blind could make
- * a second issue, so the message rather waits.
+ * A look-up that read FEEDBACK_LOOKUP_PAGES pages without reaching the end of the time its issue may have
+ * been made in (#734). It belongs to its message only: the retry goes on with the next one.
  */
-async function filedFeedbackIssue(github, repo, job) {
+class FeedbackLookupTooLong extends Error {}
+
+/**
+ * The issue already filed for message [job], last sent to GitHub at [latest] (ms), found by its hidden
+ * marker (feedbackMarker) among the private repo's issues updated since the message arrived; null when
+ * there is none. Throws when GitHub cannot be asked, or when there are too many issues to look through:
+ * filing blind could make a second issue, so the message rather waits.
+ *
+ * The issues are read oldest first by creation, and the look-up ends at the first one made after the
+ * send could still have made one (#734): the send goes out at once after [latest], and one still under
+ * way when the claim lapses (FEEDBACK_CLAIM_TIMEOUT_MS) is the race the claim already allows. So issues
+ * made later, however many, cost no page; only older issues updated since the message arrived do.
+ * [latest] is null for a message sent only by a Worker that kept its first send alone: its issue may be
+ * of any later send, so all the issues since it arrived are read, as that Worker did.
+ */
+async function filedFeedbackIssue(github, repo, job, latest) {
   const marker = feedbackMarker(job.id);
-  // A minute earlier than the arrival: the clocks of the Worker and GitHub may differ a little.
-  const since = new Date(job.received - 60_000).toISOString();
+  // A minute either way: the clocks of the Worker and GitHub may differ a little.
+  const since = new Date(job.received - FEEDBACK_CLOCK_SKEW_MS).toISOString();
+  const madeBy = latest === null ? Infinity : latest + FEEDBACK_CLAIM_TIMEOUT_MS + FEEDBACK_CLOCK_SKEW_MS;
   for (let page = 1; page <= FEEDBACK_LOOKUP_PAGES; page++) {
     const issues = await github.listIssues(repo, { since, page, perPage: FEEDBACK_LOOKUP_PER_PAGE });
-    // Only the body's real last line counts: a contact or phone field may quote another message's marker.
-    const found = issues.find((issue) => issue.body.trimEnd().endsWith(marker));
-    if (found) return found.number;
+    for (const issue of issues) {
+      // Only the body's real last line counts: a contact or phone field may quote another message's marker.
+      if (issue.body.trimEnd().endsWith(marker)) return issue.number;
+      // A time that cannot be read is never taken for a later one: the look-up goes on.
+      if (Date.parse(issue.createdAt) > madeBy) return null;
+    }
     if (issues.length < FEEDBACK_LOOKUP_PER_PAGE) return null;
   }
-  throw new Error(`more than ${FEEDBACK_LOOKUP_PAGES * FEEDBACK_LOOKUP_PER_PAGE} issues since the message arrived; not filed again blind`);
+  throw new FeedbackLookupTooLong(
+    `more than ${FEEDBACK_LOOKUP_PAGES * FEEDBACK_LOOKUP_PER_PAGE} issues to look through; not filed again blind`,
+  );
 }
 
 /** The daily cron trigger's feedback work: the retry first, then the cleanup of D1's rows, each on its own. */
@@ -366,7 +388,11 @@ async function expireFeedback(env, deps) {
   }
 }
 
-/** The cron trigger's retry: files up to FEEDBACK_RETRIES_PER_RUN waiting messages, oldest first; stops at the first failure. */
+/**
+ * The cron trigger's retry: files up to FEEDBACK_RETRIES_PER_RUN waiting messages, oldest first. Stops at
+ * the first failure (GitHub down, the run's calls used up), except a look-up too long for one message,
+ * which leaves that message waiting and goes on with the next (#734).
+ */
 async function retryFeedback(env, deps) {
   const waiting = await unfiledFeedback(env.DB, FEEDBACK_RETRIES_PER_RUN);
   for (const job of waiting) {
@@ -374,7 +400,7 @@ async function retryFeedback(env, deps) {
       await fileFeedback(env, deps, job);
     } catch (e) {
       deps.log.warn(`crash-relay: feedback ${job.id} still waits: ${e?.message ?? e}`);
-      return;
+      if (!(e instanceof FeedbackLookupTooLong)) return;
     }
   }
 }

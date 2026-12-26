@@ -6,7 +6,6 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadQueue
 import com.github.dm17ryk.smartaikeyboard.llm.download.LinkDownload
@@ -47,7 +46,7 @@ private fun askForLink(host: SettingsHost) {
         .setPositiveButton(R.string.models_next) { _, _ ->
             val url = LinkDownload.normalize(field.text.toString())
             val problem = LinkDownload.problem(url)
-            if (problem != null) Toast.makeText(ctx, problem, Toast.LENGTH_LONG).show() else askSize(host, url)
+            if (problem != null) Toast.makeText(ctx, problem.text(ctx), Toast.LENGTH_LONG).show() else askSize(host, url)
         }
         .show()
 }
@@ -76,7 +75,7 @@ private fun askSize(host: SettingsHost, url: String) {
 private fun confirmLink(host: SettingsHost, url: String, size: Long) {
     val ctx = host.activity
     val request = LinkDownload.request(url, size)
-    val sizeText = if (size > 0) ModelStore.size(size) else ctx.getString(R.string.models_size_unknown)
+    val sizeText = if (size > 0) ctx.size(size) else ctx.getString(R.string.models_size_unknown)
     MaterialAlertDialogBuilder(ctx)
         .setTitle(ctx.getString(R.string.models_download_title, request.fileName))
         .setMessage(ctx.getString(R.string.models_download_message, sizeText, java.net.URL(url).host))

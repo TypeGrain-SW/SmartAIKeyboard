@@ -198,6 +198,29 @@ object TestData {
         )
     }
 
+    /** The app's dictionary of [lang] built from its text, less the words [without] (lower case). */
+    fun textLexiconExcluding(lang: String, without: Set<String>): Lexicon =
+        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words + without) }
+
+    /**
+     * [corrector] with the dictionary of [lang] less the words [without] (lower case), its letter model and
+     * word pairs made from what is left: the list as it was before words were added (#761), for a
+     * before-and-after count.
+     */
+    fun correctorLeaving(lang: String, without: Set<String>): Corrector {
+        val misspelt = misspellings(lang)
+        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspelt.words + without) }
+        return Languages.buildCorrector(
+            source(lang).rules, lexicon, letterRows(lang), shiftKey(lang), Corrector.Config(),
+            Languages.charModel(lexicon, misspelt),
+            required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon) },
+            Abbreviations.EMPTY,
+            misspelt,
+            ProperNouns.EMPTY,
+            spellingSlips = spellingSlips(lang),
+        )
+    }
+
     fun corrector(
         lang: String,
         config: Corrector.Config = Corrector.Config(),

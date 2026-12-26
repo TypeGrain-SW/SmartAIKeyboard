@@ -47,7 +47,7 @@ class GgufTest {
     @Test
     fun `refuses what is not a GGUF model`() {
         val e = assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream("PK\u0003\u0004 a zip file".toByteArray())) }
-        assertEquals(Gguf.NOT_GGUF, e.message)
+        assertEquals(ModelProblem.NotGguf, e.problem)
         assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(ByteArray(0))) }
     }
 
@@ -55,7 +55,7 @@ class GgufTest {
     fun `refuses a cut-off or damaged header`() {
         val whole = gguf { str("general.architecture", "llama"); str("tokenizer.chat_template", "[INST]") }
         val e = assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(whole.copyOf(whole.size - 3))) }
-        assertEquals(Gguf.DAMAGED, e.message)
+        assertEquals(ModelProblem.Damaged, e.problem)
         // A string length no file has.
         val huge = gguf { raw { le(1L shl 40, 8) } }
         assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(huge)) }
@@ -67,9 +67,9 @@ class GgufTest {
     @Test
     fun `refuses an old version and a file without an architecture`() {
         val v1 = gguf(version = 1) { str("general.architecture", "llama") }
-        assertTrue(assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(v1)) }.message!!.contains("version 1"))
+        assertEquals(ModelProblem.OldGguf(1), assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(v1)) }.problem)
         val noArch = gguf { str("general.name", "x") }
-        assertTrue(assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(noArch)) }.message!!.contains("architecture"))
+        assertEquals(ModelProblem.NoArchitecture, assertThrows(GgufException::class.java) { Gguf.read(ByteArrayInputStream(noArch)) }.problem)
     }
 
     @Test

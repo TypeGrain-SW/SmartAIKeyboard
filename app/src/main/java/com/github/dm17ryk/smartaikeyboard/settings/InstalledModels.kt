@@ -16,9 +16,9 @@ import java.util.Date
 
 /** "386 MB · Q8_0 · ChatML · trained for 8,192 tokens": what the Models page says about [entry]. */
 internal fun modelDetails(ctx: Context, entry: ModelEntry): String = buildList {
-    add(ModelStore.size(entry.sizeBytes))
-    add(entry.quantisation)
-    add(entry.format.label)
+    add(ctx.size(entry.sizeBytes))
+    add(quantLabel(ctx, entry.quantisation))
+    add(entry.format.label(ctx))
     if (entry.contextLength > 0) add(ctx.getString(R.string.models_trained_for, entry.contextLength))
 }.joinToString(" · ")
 
@@ -63,7 +63,7 @@ internal fun installedCard(
         entry.nameInFile?.let { addView(ctx.dataLine(nameInFileLine(ctx, it))) }
         val added = addedOn(registry, entry)
         if (added > 0) addView(ctx.note(ctx.getString(R.string.models_added, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(added)))))
-        if (entry.tags.isNotEmpty()) addView(ctx.dataLine(entry.tags.joinToString(" · ")))
+        if (entry.tags.isNotEmpty()) addView(ctx.dataLine(entry.tags.joinToString(" · ") { tagLabel(ctx, it) }))
         addView(ctx.dataLine(when {
             ready || downloading != null -> from
             entry.builtIn -> ctx.getString(R.string.models_not_downloaded_yet, from)
@@ -79,7 +79,7 @@ internal fun installedCard(
         }.apply { isEnabled = ready && !(inUse && ready) }
         val delete = ctx.button(R.string.models_delete) { confirmDelete(ctx, registry, entry, onChange) }
         val buttons = when {
-            entry.builtIn && !ready -> listOf(ctx.button(ctx.getString(R.string.models_download_size, ModelStore.size(entry.sizeBytes))) { downloadDefault() })
+            entry.builtIn && !ready -> listOf(ctx.button(ctx.getString(R.string.models_download_size, ctx.size(entry.sizeBytes))) { downloadDefault() })
             else -> listOf(use, delete)
         }
         addView(ctx.row(*buttons.toTypedArray()))
@@ -90,7 +90,7 @@ private fun confirmDelete(ctx: Context, registry: ModelRegistry, entry: ModelEnt
     val back = if (entry.builtIn) ctx.getString(R.string.models_delete_back_default) else ctx.getString(R.string.models_delete_back_own, ModelEntry.DEFAULT.name)
     MaterialAlertDialogBuilder(ctx)
         .setTitle(ctx.getString(R.string.models_delete_title, entry.displayName))
-        .setMessage(ctx.getString(R.string.models_delete_message, ModelStore.size(entry.sizeBytes), back))
+        .setMessage(ctx.getString(R.string.models_delete_message, ctx.size(entry.sizeBytes), back))
         .setNegativeButton(R.string.common_cancel, null)
         .setPositiveButton(R.string.models_delete) { _, _ ->
             if (entry.builtIn) ModelStore(ctx).delete(LlmModel.GEMMA4_E4B) else registry.delete(entry.id)

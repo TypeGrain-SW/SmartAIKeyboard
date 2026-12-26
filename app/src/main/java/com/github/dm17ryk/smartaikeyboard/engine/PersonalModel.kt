@@ -124,11 +124,50 @@ class PersonalModel(val lang: String) {
 
     // ---------------------------------------------------------------- reading
 
-    fun wordCount(word: String): Double = words[word] ?: 0.0
+    /**
+     * What a table holds for [key], read under every spelling of its marks (the geresh and the apostrophe,
+     * [Lexicon.variants]): the rows keep what the user wrote, and a word is one word either way (#761).
+     */
+    private fun count(table: Map<String, Double>, key: String): Double {
+        val spellings = Lexicon.variants(key)
+        if (spellings.size == 1) return table[key] ?: 0.0
+        var sum = 0.0
+        for (k in spellings) sum += table[k] ?: 0.0
+        return sum
+    }
+
+    /**
+     * [count] for a key of two words ([pairKey]): each word is read under all of its spellings
+     * ([Lexicon.variants], each mark on its own), so a pair written with one spelling and asked with another is
+     * found: the product of the two lists, each key added once. A pair with no mark in it reads one key; with
+     * marks, usually two to four, at most 64 (three marks in each word).
+     */
+    private fun countPair(table: Map<String, Double>, a: String, b: String): Double {
+        var sum = 0.0
+        for ((x, y) in pairKeysIn(table, a, b)) sum += table[pairKey(x, y)] ?: 0.0
+        return sum
+    }
+
+    /** The key of the row [table] holds for [key] in any spelling of its marks, or [key] itself when there is none. */
+    private fun rowKey(table: Map<String, Double>, key: String): String =
+        if (key in table) key else Lexicon.variants(key).firstOrNull { it in table } ?: key
+
+    /** The spellings of [a] and [b] whose [pairKey] [table] holds, [a] and [b] themselves first when it does. */
+    private fun pairKeysIn(table: Map<String, Double>, a: String, b: String): List<Pair<String, String>> {
+        val xs = Lexicon.variants(a)
+        val ys = Lexicon.variants(b)
+        if (xs.size == 1 && ys.size == 1) return if (pairKey(a, b) in table) listOf(a to b) else emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        for (x in xs) for (y in ys) if (pairKey(x, y) in table) out += x to y
+        return out
+    }
+
+    fun wordCount(word: String): Double = count(words, word)
 
     /** Score bonus of a word the user often types. */
     fun wordBonus(word: String): Double {
-        val c = words[word] ?: return 0.0
+        val c = wordCount(word)
+        if (c <= 0.0) return 0.0
         return min(MAX_WORD_BONUS, WORD_WEIGHT * ln(1 + c))
     }
 
@@ -137,20 +176,21 @@ class PersonalModel(val lang: String) {
      * [pairBonus], it keeps growing, so two pairs used often still compare by use (#523).
      */
     fun pairCount(previous: String?, word: String): Double =
-        if (previous == null) 0.0 else pairs[pairKey(previous, word)] ?: 0.0
+        if (previous == null) 0.0 else countPair(pairs, previous, word)
 
     /** Score bonus of [word] right after [previous], for word pairs the user often types. */
     fun pairBonus(previous: String?, word: String): Double {
         if (previous == null) return 0.0
-        val c = pairs[pairKey(previous, word)] ?: return 0.0
+        val c = pairCount(previous, word)
+        if (c <= 0.0) return 0.0
         return min(MAX_PAIR_BONUS, PAIR_WEIGHT * ln(1 + c))
     }
 
     /** In how many fields the user kept [typed] over the keyboard's correction of it (#410). */
-    fun keptOverCorrectionCount(typed: String): Double = keptOverCorrection[typed] ?: 0.0
+    fun keptOverCorrectionCount(typed: String): Double = count(keptOverCorrection, typed)
 
     /** In how many messages the user typed [phrase] as a whole ([learnPhrase]). */
-    fun phraseCount(phrase: String): Double = phrases[phrase] ?: 0.0
+    fun phraseCount(phrase: String): Double = count(phrases, phrase)
 
     /**
      * The phrases the user typed in [PHRASE_LEARN_COUNT] messages or more, the most used first and at
@@ -171,10 +211,16 @@ class PersonalModel(val lang: String) {
         return list
     }
 
-    fun fixCount(typed: String, intended: String): Double = fixes[pairKey(typed, intended)] ?: 0.0
+    fun fixCount(typed: String, intended: String): Double = countPair(fixes, typed, intended)
 
-    /** Words the user has turned [typed] into before. */
-    fun fixesOf(typed: String): Set<String> = fixTargets[typed].orEmpty()
+    /** Words the user has turned [typed] into before, under either spelling of its mark. */
+    fun fixesOf(typed: String): Set<String> {
+        val spellings = Lexicon.variants(typed)
+        if (spellings.size == 1) return fixTargets[typed].orEmpty()
+        val out = LinkedHashSet<String>()
+        for (k in spellings) fixTargets[k]?.let { out += it }
+        return out
+    }
 
     /** Count alone cannot promote a short pair. Corrector also checks the source dictionary. */
     internal fun confirmedFix(typed: String, intended: String): Boolean =
@@ -215,14 +261,16 @@ class PersonalModel(val lang: String) {
         if (word.isEmpty() || word in blocked) return
         changing {
             setBoldness(boldness * (1 - BOLDNESS_DRIFT))
-            words.merge(word, 1.0, Double::plus)
-            changed(WORD, word)
-            val pair = if (previous != null && previous !in blocked) pairKey(previous, word) else null
+            val row = rowKey(words, word)
+            words.merge(row, 1.0, Double::plus)
+            changed(WORD, row)
+            val pair = if (previous != null && previous !in blocked) pairKeysIn(pairs, previous, word).firstOrNull()
+                ?.let { (a, b) -> pairKey(a, b) } ?: pairKey(previous, word) else null
             if (pair != null) {
                 pairs.merge(pair, 1.0, Double::plus)
                 changed(PAIR, pair)
             }
-            if (words.size > MAX_WORDS) capped(WORD, word)
+            if (words.size > MAX_WORDS) capped(WORD, row)
             if (pairs.size > MAX_PAIRS) capped(PAIR, pair)
         }
     }
@@ -236,9 +284,10 @@ class PersonalModel(val lang: String) {
         if (!isPhrase(phrase)) return
         if (blocked.hits(phrase)) return
         changing {
-            phrases.merge(phrase, 1.0, Double::plus)
-            changed(PHRASE, phrase)
-            if (phrases.size > MAX_PHRASES) capped(PHRASE, phrase)
+            val row = rowKey(phrases, phrase)
+            phrases.merge(row, 1.0, Double::plus)
+            changed(PHRASE, row)
+            if (phrases.size > MAX_PHRASES) capped(PHRASE, row)
             phraseChanges.incrementAndGet()
         }
     }
@@ -253,12 +302,14 @@ class PersonalModel(val lang: String) {
         if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
         if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
-            val fix = pairKey(typed, intended)
+            // Under the spellings of a row that is there already: one fix is one row however its marks were written.
+            val (t, i) = pairKeysIn(fixes, typed, intended).firstOrNull() ?: (typed to intended)
+            val fix = pairKey(t, i)
             fixes.merge(fix, 1.0, Double::plus)
             changed(FIX, fix)
-            fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
+            fixTargets.merge(t, setOf(i)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
-            if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
+            dropKept(typed)
             adjustConfusions(typed, intended, 1.0)
             if (fixes.size > MAX_FIXES) capped(FIX, fix)
         }
@@ -364,6 +415,27 @@ class PersonalModel(val lang: String) {
         else -> error("no table with a cap: $tag")
     }
 
+    /**
+     * Rows of one key written in more than one spelling of its marks ("ג׳ינס" and "ג'ינס"; a store written before
+     * kept both) are one row: the counts added under the key that came first, the others noted gone, so the next
+     * save deletes them (#761). Reads already add the spellings ([Lexicon.variants]); this keeps the store from
+     * holding a row twice. Called on load, before anything else touches the model.
+     */
+    private fun mergeSpellings() {
+        val tables = listOf(WORD to words, PAIR to pairs, FIX to fixes, KEPT to keptOverCorrection, PHRASE to phrases)
+        for ((tag, table) in tables) {
+            val first = HashMap<String, String>()
+            for (key in table.keys.toList()) {
+                if (key.none { it == '\'' || it == '׳' }) continue
+                val kept = first.getOrPut(Lexicon.folded(key)) { key }
+                if (kept == key) continue
+                table[kept] = (table[kept] ?: 0.0) + (table.remove(key) ?: 0.0)
+                changed(tag, key)
+                changed(tag, kept)
+            }
+        }
+    }
+
     private fun rebuildTargets() {
         fixTargets.clear()
         for (key in fixes.keys) {
@@ -398,19 +470,29 @@ class PersonalModel(val lang: String) {
         if (typed.isEmpty()) return 0.0
         if (typed in blocked) return keptOverCorrectionCount(typed)
         changing {
-            keptOverCorrection.merge(typed, 1.0, Double::plus)
-            changed(KEPT, typed)
-            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) capped(KEPT, typed)
+            val row = rowKey(keptOverCorrection, typed)
+            keptOverCorrection.merge(row, 1.0, Double::plus)
+            changed(KEPT, row)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) capped(KEPT, row)
         }
         return keptOverCorrectionCount(typed)
     }
 
     /** [typed] joined the user's words: its count of fields kept over a correction is done with. */
-    fun forgetKeptOverCorrection(typed: String) = changing {
-        if (keptOverCorrection.remove(typed) != null) changed(KEPT, typed)
+    fun forgetKeptOverCorrection(typed: String) = changing { dropKept(typed) }
+
+    /** Removes the count of [typed], in each spelling of its mark that the table holds; called under [lock]. */
+    private fun dropKept(typed: String) {
+        for (k in Lexicon.variants(typed)) if (keptOverCorrection.remove(k) != null) changed(KEPT, k)
     }
 
+    /** Forgets the fix of [typed] to [intended], each spelling of the marks of either word that is learned. */
     private fun forgetFix(typed: String, intended: String) {
+        for ((t, i) in pairKeysIn(fixes, typed, intended)) forgetFixKey(t, i)
+    }
+
+    /** Forgets the fix of [typed] to [intended] as these exact words, with its letter confusions. */
+    private fun forgetFixKey(typed: String, intended: String) {
         val fix = pairKey(typed, intended)
         val count = fixes.remove(fix) ?: return
         changed(FIX, fix)
@@ -474,7 +556,7 @@ class PersonalModel(val lang: String) {
             drop(PAIR, pairs, gone::inKey, taken)
             fixes.keys.filter(gone::inKey).forEach { key ->
                 fixes[key]?.let { taken += Entry(FIX, key, doubleArrayOf(it)) }
-                forgetFix(key.substringBefore('\t'), key.substringAfter('\t'))
+                forgetFixKey(key.substringBefore('\t'), key.substringAfter('\t'))
             }
             drop(KEPT, keptOverCorrection, gone::isWord, taken)
             if (drop(PHRASE, phrases, gone::inPhrase, taken)) phraseChanges.incrementAndGet()
@@ -850,6 +932,7 @@ class PersonalModel(val lang: String) {
         fun fromEntries(lang: String, entries: Sequence<Entry>): PersonalModel {
             val m = PersonalModel(lang)
             entries.forEach(m::put)
+            m.mergeSpellings()
             m.rebuildTargets()
             return m
         }

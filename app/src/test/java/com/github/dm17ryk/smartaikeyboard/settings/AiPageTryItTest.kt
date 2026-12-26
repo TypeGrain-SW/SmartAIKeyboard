@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.LlmProtocol
 import com.github.dm17ryk.smartaikeyboard.llm.LlmService
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
@@ -73,7 +74,10 @@ class AiPageTryItTest {
                     asked += msg.data.getInt(LlmProtocol.KEY_DEVICE_CHOICE)
                     Message.obtain(null, LlmProtocol.ERROR, msg.arg1, 0).apply {
                         data = Bundle().apply {
+                            // As LlmService sends it (#775): the English sentence, and the kind and the engine's words.
                             putString(LlmProtocol.KEY_TEXT, FAILURE)
+                            putString(LlmProtocol.KEY_REASON, LlmFailure.Kind.NOT_LOADED.code)
+                            putString(LlmProtocol.KEY_DETAIL, DETAIL)
                             putBoolean(LlmProtocol.KEY_MODEL_FAILED, true)
                         }
                     }
@@ -131,6 +135,7 @@ class AiPageTryItTest {
     }
 
     private companion object {
-        const val FAILURE = "The model did not load. No such device."
+        const val DETAIL = "No such device."
+        const val FAILURE = "The model did not load. $DETAIL"
     }
 }

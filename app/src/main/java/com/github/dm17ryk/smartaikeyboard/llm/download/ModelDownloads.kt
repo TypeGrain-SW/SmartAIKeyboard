@@ -59,7 +59,7 @@ object ModelDownloads {
 
     /**
      * Whether a file with [sha256] is on the phone already: the key part 1's import refuses a second
-     * copy by (ModelImport.ALREADY). False when the hash is not known before the download (a link).
+     * copy by (ModelProblem.Already). False when the hash is not known before the download (a link).
      */
     fun installed(context: Context, sha256: String?): Boolean =
         sha256 != null && ModelRegistry(context.applicationContext).hasFile(sha256)
@@ -125,10 +125,10 @@ object ModelDownloads {
         val result = ModelImport.fromFile(registry, part, item.fileName, item.url, ModelImporter.phone(app).totalRamBytes, item.tags)
         return when (result) {
             is ModelImport.Result.Added -> checked(registry, item, result.entry)
-            is ModelImport.Result.Failed -> DownloadQueue.Finished.Refused(Failure.REFUSED, result.reason).also {
+            is ModelImport.Result.Failed -> DownloadQueue.Finished.Refused(Failure.REFUSED, result.problem).also {
                 DebugLog.event("model_download", "action" to "refused", "file" to item.fileName)
             }
-            ModelImport.Result.Cancelled -> DownloadQueue.Finished.Refused(Failure.DAMAGED, Failure.DAMAGED.message)
+            ModelImport.Result.Cancelled -> DownloadQueue.Finished.Refused(Failure.DAMAGED)
         }
     }
 
@@ -136,7 +136,7 @@ object ModelDownloads {
         if (item.sha256 != null && item.sha256 != entry.sha256) {
             registry.delete(entry.id)
             DebugLog.event("model_download", "action" to "damaged", "file" to item.fileName)
-            return DownloadQueue.Finished.Refused(Failure.DAMAGED, Failure.DAMAGED.message)
+            return DownloadQueue.Finished.Refused(Failure.DAMAGED)
         }
         DebugLog.event("model_download", "action" to "done", "file" to item.fileName, "bytes" to entry.sizeBytes)
         return DownloadQueue.Finished.Listed(entry.displayName)

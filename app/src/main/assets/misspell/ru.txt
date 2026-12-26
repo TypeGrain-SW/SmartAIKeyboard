@@ -274,6 +274,11 @@
 проэктами	проектами
 проэктах	проектах
 
+# A word the dictionary held that no Russian word is spelled so (#829): "говоритс" was offered for a mistyped
+# "говорите". The other doubtful words found with it stay: "дурга" is also the goddess "Дурга", and a
+# misspelling is put right whatever its capital; "рорка", "есеис" and "мелтона" have no one word they stand for.
+говоритс	говорите
+
 # A unit written with one "м" (#773). The dictionary held these as words, so they were never put right,
 # and "колограм" stayed as typed. "грам" and "грама" are not listed: "Грам" is a surname ("Ханс Грам"),
 # and a misspelling is put right whatever its capital, so "Грам" and "Грама" would become "Грамм", "Грамма".

@@ -227,7 +227,10 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
       const page = Number(url.searchParams.get('page') ?? 1);
       const wanted = url.searchParams.get('labels');
       const state = url.searchParams.get('state') ?? 'open';
-      const chosen = issues.filter((i) => (wanted === null || i.labels.includes(wanted)) && (state === 'all' || i.state === state));
+      // GitHub's `since` is on the time of the last update, which is the creation unless a seed says otherwise.
+      const since = url.searchParams.get('since');
+      const chosen = issues.filter((i) => (wanted === null || i.labels.includes(wanted)) && (state === 'all' || i.state === state)
+        && (since === null || Date.parse(i.updated_at ?? i.created_at) >= Date.parse(since)));
       const ordered = url.searchParams.get('direction') === 'asc'
         ? [...chosen].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number)
         : [...chosen].reverse();
@@ -248,13 +251,14 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
     /** The issues made, oldest first. */
     issues,
     /**
-     * Adds an issue that was there before: [createdAt] (ms), [labels], [body], [state]. Returns its number.
-     * Not recorded as a call.
+     * Adds an issue that was there before: [createdAt] (ms), [updatedAt] (ms, its last update; the creation
+     * when not given), [labels], [body], [state]. Returns its number. Not recorded as a call.
      */
-    seed({ createdAt, rawCreatedAt, labels = ['feedback'], body = '', state = 'open', title = 'seeded', pull = false }) {
+    seed({ createdAt, rawCreatedAt, updatedAt, labels = ['feedback'], body = '', state = 'open', title = 'seeded', pull = false }) {
       const number = nextIssue++;
       issues.push({
         number, title, body, labels, state, node_id: `I_${number}`, created_at: rawCreatedAt ?? new Date(createdAt).toISOString(),
+        ...(updatedAt === undefined ? {} : { updated_at: new Date(updatedAt).toISOString() }),
         ...(pull ? { pull_request: {} } : {}),
       });
       return number;
@@ -265,6 +269,10 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
     emptyDeletes() { emptyDeletes = true; },
     /** The recorded calls of one kind: "issue", "list", "labelled" (by label), "delete", "comment" or "file". */
     of: (kind) => calls.filter((call) => callKind(call) === kind),
+    /** From now on calls of [kind] take effect, but their answers never arrive. */
+    lose: (kind) => {
+      lose.add(kind);
+    },
     /** Lets calls of [kind] succeed, and their answers arrive, from now on. */
     heal: (kind) => {
       fail.delete(kind);
