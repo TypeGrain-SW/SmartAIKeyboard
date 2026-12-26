@@ -1083,6 +1083,37 @@ class Corrector(
      */
     fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
 
+    /** [lower] first, then what is left of it behind each attached prefix ("בצה" -> "צה"). */
+    private fun withoutPrefixes(lower: String): List<String> =
+        listOf(lower) + wordPrefixes.sortedByDescending { it.length }.mapNotNull { p -> lower.removePrefix(p).takeIf { it.isNotEmpty() && it.length < lower.length } }
+
+    /**
+     * Whether [head], the letters before a typed plain quote, open an abbreviation written with gershayim ("צה"
+     * and "בצה" before the quote of "צה"ל"): the word is then left as typed until the letters after the quote
+     * are, and not changed to another word at the quote ("מה", #873).
+     */
+    fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lowercase()).any(abbreviations::opens)
+
+    /** Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a prefix, #873). */
+    fun keepsAtGeresh(typed: String): Boolean =
+        typed.length > 1 && withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null }
+
+    /**
+     * Whether [typed] is a known abbreviation as it is written, with the plain mark (`"`, `'`) or its own sign (״ ׳), also
+     * behind an attached prefix, apart from an ordinary word ([Abbreviations.isAbbreviation]); one only offered is not (#873).
+     */
+    private fun writtenAbbreviation(lower: String, typed: String): Boolean {
+        if (abbreviations.lookup(lower)?.let { Abbreviations.sameWritten(it.form, typed) } == true) return true
+        if (hasGeresh && typed.lastOrNull() in "'׳’".toList() && keepsAtGeresh(typed)) return true
+        if (!hasGeresh) return false
+        // A prefix and an abbreviation that is not an ordinary word as well ("בצה"ל", "לעו"ד" is only offered).
+        for (rest in withoutPrefixes(lower).drop(1)) {
+            val entry = abbreviations.lookup(rest) ?: continue
+            if (!entry.ambiguous && rest.length >= MIN_ABBREVIATION && Abbreviations.sameWritten(entry.form, typed.takeLast(rest.length))) return true
+        }
+        return false
+    }
+
     /**
      * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
      * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Вл.")
@@ -1400,7 +1431,7 @@ class Corrector(
         val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
-            abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
+            writtenAbbreviation(lower, typed) -> Pick(null, Kept.ABBREVIATION)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged

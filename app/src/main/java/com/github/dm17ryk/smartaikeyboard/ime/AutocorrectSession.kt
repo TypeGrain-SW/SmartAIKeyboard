@@ -584,12 +584,20 @@ class AutocorrectSession(
             ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
         }
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
-        if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
+        if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true || afterAbbreviationQuote()
         word.append(text)
         repeat(text.length) { touches.add(if (text.length == 1) touch else null) }
         if (picked > 0) target.composeBefore(picked, word) else target.setComposing(word)
         noteWordKind()
         onWordChanged(currentWord)
+    }
+
+    /** A letter typed right after the plain quote of an abbreviation begun ("צה" + quote + "ל"): part of it, never checked alone (#873). */
+    private fun afterAbbreviationQuote(): Boolean {
+        val before = target.textBefore(MAX_PICKED_UP + 2)?.toString() ?: return false
+        if (before.lastOrNull() != '"') return false
+        val letters = before.dropLast(1).takeLastWhile(::isWordChar)
+        return letters.isNotEmpty() && corrector()?.opensAbbreviation(letters) == true
     }
 
     /**
@@ -757,7 +765,9 @@ class AutocorrectSession(
         }
         colonTook = if (text in SMILEY_START) spaces else 0
         gluedMark = if (colonTook > 0) text else ""
-        finishWord("", apostrophe = text.takeIf { it.length == 1 && it[0] in APOSTROPHES }, next = text)
+        // "צה" before the quote of "צה"ל": the word is not changed to another one ("מה") before the rest is typed (#873).
+        val opensAbbreviation = text == "\"" && word.isNotEmpty() && corrector()?.opensAbbreviation(currentWord) == true
+        finishWord("", apostrophe = text.takeIf { it.length == 1 && it[0] in APOSTROPHES }, next = text, keepAsTyped = opensAbbreviation)
         target.commit(text)
         // A fix offered for the word before the one this ends (#495) covers the text up to the cursor.
         recheckOffer = recheckOffer?.let { it.copy(after = it.after + text) }
@@ -1105,7 +1115,7 @@ class AutocorrectSession(
      * punctuation that ends the word, which may make it part of an emoticon still being typed.
      * [spaceTouch]: where the space that ends it landed ([onSpace]), kept with the word ([Previous]).
      */
-    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing, spaceTouch: Touch? = null) {
+    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing, spaceTouch: Touch? = null, keepAsTyped: Boolean = false) {
         val dashed = wordBeforeDash
         wordBeforeDash = null
         lastFinished = null
@@ -1187,7 +1197,7 @@ class AutocorrectSession(
         val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
-        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm }
+        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm && !keepAsTyped }
         if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
@@ -1668,6 +1678,8 @@ class AutocorrectSession(
         if (target.textBefore(typed.length)?.toString() != typed) return false
         // A word the dictionary has with its apostrophe ("ריצ'רד") is left as typed: its head alone ("ריצ") is no word (#761).
         if (corrector()?.isListedWhole(typed) == true) return false
+        // A short form typed with a geresh ("רח'", "עמ'") is the abbreviation, not a word one slip away (#873).
+        if (corrector()?.keepsAtGeresh(typed) == true) return false
         val fixed = head.corrected + head.apostrophe + rest
         word.setLength(0)
         touches.clear()

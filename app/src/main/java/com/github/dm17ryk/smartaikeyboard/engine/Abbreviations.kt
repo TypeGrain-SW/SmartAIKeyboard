@@ -58,6 +58,22 @@ class Abbreviations(entries: List<Entry>) {
     fun lookup(typed: String): Entry? = byKey[keyOf(typed)]
 
     /**
+     * Whether [head], the letters before a typed mark, open an abbreviation written with gershayim: "צה" in
+     * front of the mark of "צה״ל" (#873). Said when the mark is typed, before the letters after it are.
+     */
+    fun opens(head: String): Boolean {
+        val key = keyOf(head)
+        if (key.isEmpty()) return false
+        return entries.any { entry ->
+            entry.form.indices.any { i -> entry.form[i] == GERSHAYIM && keyOf(entry.form.substring(0, i)) == key }
+        }
+    }
+
+    /** The short form [typed] spells when it ends with a geresh instead of its period ("עמ'" for "עמ."); null if none (#873). */
+    fun shortFormAtGeresh(typed: String): Entry? =
+        if (typed.length > 1 && typed.last() in GERESHES) shortByKey[keyOf(typed.dropLast(1))] ?: capitalShortByKey[keyOf(typed.dropLast(1))] else null
+
+    /**
      * The short form [typed] spells when its period follows (#795), whatever its case ("Др.", "ДР.");
      * one marked " ^" only where the user's own Shift put in its first capital ([ownCapital]). Null if none.
      */
@@ -82,11 +98,18 @@ class Abbreviations(entries: List<Entry>) {
 
         /** The marks a written form has and a typed one may lack: periods, geresh, gershayim, quotes. */
         private const val MARKS = ".'\"׳״"
+        private const val GERSHAYIM = '״'
+        private const val GERESHES = "'׳’"
         private const val AMBIGUOUS = "?"
         private const val CAPITAL_ONLY = "^"
         private const val LOWER_AFTER = "~"
 
         internal fun keyOf(word: String): String = unmarked(word).lowercase()
+
+        /** Whether [a] and [b] are the same text when the plain quote is read as the gershayim and the plain apostrophe as the geresh (#873). */
+        internal fun sameWritten(a: String, b: String): Boolean = signs(a) == signs(b)
+
+        private fun signs(word: String): String = word.replace('"', GERSHAYIM).replace('\'', '׳').replace('’', '׳')
 
         private fun unmarked(word: String): String = word.filterNot { it in MARKS }
 
