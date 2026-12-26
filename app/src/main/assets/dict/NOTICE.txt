@@ -75,7 +75,7 @@ used. Run it again after tools/dict_paradigms, which rewrites everything after t
 "#generated" line.
 
 Hebrew words with a geresh (#761): the FrequencyWords tokenizer cut every word at the apostrophe ("צ'יפס"
-became "צ" and "יפס"), so he.txt lacked them. 5,981 are added among the counted words, each at its place by
+became "צ" and "יפס"), so he.txt lacked them. 5,932 are added among the counted words, each at its place by
 count, written with the ASCII apostrophe, as the subtitles and Hebrew Wikipedia write them (the keyboard
 reads a geresh typed as U+05F3 as the same mark). Their counts are counted by tools/make_he_geresh.py in the
 same OpenSubtitles 2018 Hebrew text (OPUS, https://opus.nlpl.eu/OpenSubtitles-v2018.php, mono/he.txt.gz), the

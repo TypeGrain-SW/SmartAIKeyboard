@@ -42,6 +42,7 @@ class GereshEvalTest {
             val b = before.correct(typed, p)
             out.println("PROBE [$p] $typed after: auto=${r.autoCorrection} strip=${r.suggestions.map { it.text }}; before: auto=${b.autoCorrection} strip=${b.suggestions.map { it.text }}")
         }
+        prefixControl(out)
         typedRight(out, "sentences", sentenceWords())
         System.getenv("GERESH_TEXT")?.let { path -> typedRight(out, "running text", textWords(File(path))) }
         heldOut(out)
@@ -61,6 +62,34 @@ class GereshEvalTest {
             val lex = TestData.textLexiconExcluding("he", excluded)
             out.println("LOAD $name the geresh words: ${lex.size} words, text build ${times[3]} ms (median of 7: $times)")
             println("GERESH load $name: ${lex.size} words, ${times[3]} ms")
+        }
+    }
+
+    /**
+     * A word with a prefix that the list has only as its stem ("לצ'יפס") typed right, with no slip: how often
+     * the corrector changes it, for the words of the list without a mark (a control, the same code) and for
+     * the words with one. A prefix form without a mark is a word the list has too, so the control takes only
+     * those the list lacks.
+     */
+    private fun prefixControl(out: java.io.PrintWriter) {
+        val lex = TestData.lexicon("he")
+        val plain = DictionaryEvalInputs.rankedWords(lex, "he").filter { it.length >= 4 }.take(6000)
+        for (prefix in listOf("ל", "ב")) for ((name, list) in listOf("plain" to plain, "geresh" to geresh.filter { it.length >= 5 }.sorted())) {
+            var total = 0
+            var changed = 0
+            val samples = ArrayList<String>()
+            for (w in list) {
+                val form = prefix + w
+                if (lex.contains(form)) continue
+                total++
+                val r = after.correct(form, "אכלתי")
+                if (r.autoCorrection != null) {
+                    changed++
+                    if (samples.size < 6) samples += "$form->${r.autoCorrection}"
+                }
+            }
+            out.println("PREFIX-CONTROL $prefix $name: $total prefixed forms the list lacks typed right, changed $changed ($samples)")
+            println("GERESH prefix control $prefix $name: $changed of $total")
         }
     }
 
@@ -139,6 +168,8 @@ class GereshEvalTest {
             .map { l -> Regex("[א-ת]+").findAll(l).map { it.value }.toList() }.filter { it.isNotEmpty() }
         val gereshTargets = geresh.filter { w -> w.length >= 5 && !lex.contains(w.replace("'", "")) }.sorted()
             .filterIndexed { i, _ -> i % GERESH_STEP == 0 }
+        val plainTargets = DictionaryEvalInputs.rankedWords(lex, "he").filter { it.length >= 5 }.take(6000)
+            .filterIndexed { i, _ -> i % (GERESH_STEP * 8 / 10).coerceAtLeast(1) == 0 }
         val table = if (learned) learnedTable() else null
         after.personal = table
         before.personal = table
@@ -183,6 +214,16 @@ class GereshEvalTest {
                     val (typedApostrophes, touches) = type(form.replace('׳', '\''))
                     val typed = if ('׳' in form) typedApostrophes.replace('\'', '׳') else typedApostrophes
                     judge(out, tally, name, sd, learned, "אכלתי", typed, form, touches)
+                }
+                // A control for the prefix rows, the same code on both sides of the change: the words of the list
+                // without a mark, typed with a prefix and the scatter, and the new words the same way, what the
+                // corrector answers (right, another word, nothing), with no comparison with the list before.
+                for ((name, list) in listOf("plain" to plainTargets, "geresh" to gereshTargets)) for (prefix in listOf("ב", "ל")) for (w in list) {
+                    val (typed, touches) = type(prefix + w)
+                    if (lex.contains(typed)) continue
+                    val a = after.correct(typed, "אכלתי", touches).autoCorrection
+                    val cls = when { a == null -> "nothing"; a == prefix + w -> "right"; else -> "WRONG" }
+                    tally.merge("control $name prefix $cls", 1, Int::plus)
                 }
             }
             val line = tally.entries.sortedBy { it.key }.joinToString("; ") { "${it.key} ${it.value}" }

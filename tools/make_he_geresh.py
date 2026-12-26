@@ -25,8 +25,8 @@ Rules, the list's own where there is one (marks counted together: '  ׳  ’):
     count of the marked form: if the marked form is a fifth of the plain form or more, the plain word is
     mostly this one; a word of the list that is mostly written plain with a closing quote after it
     (דקות', מאוד', להיות') stays out. A plain word the list does not have at all passes;
-  * count >= 20 (the list's cut), no word ending in a non-final letter form (the list's cleaning), except פ
-    (ג'יפ, צ'יפ, ג'אמפ are words; the other endings are abbreviations or reversed text);
+  * count >= 20 (the list's cut), no word ending in a non-final letter form (the list's cleaning, and what the
+    keyboard takes for no spelling: "ג'יפ", "צ'יפ" are left out with it);
   * the abbreviation points (גב', מס', דר', רח', מר', פרופ', וכו') are no geresh words: left out.
 
     python tools/make_he_geresh.py he.txt.gz app/src/main/assets/dict/he.txt
@@ -43,7 +43,7 @@ GERESH_LETTERS = 'גזצץתדטח'
 END_LETTERS = 'גדזץתטח'  # ץ, not the non-final צ: the list drops words ending in a non-final form
 MIN_END_LETTERS = 3
 MAX_PLAIN_PER_MARKED = 5
-NON_FINAL = 'כמנצ'  # no פ: a loan word ends in it ("ג'יפ", "צ'יפ"); the others are abbreviations ("אח'כ", "ק'מ") or reversed text
+NON_FINAL = 'כמנפצ'  # as LanguageRules.isPlausibleSpelling: a word ending so is no word, "ג'יפ" and "צ'יפ" ("ג'יף") stay out
 MARKS = "'׳’"
 GENERATED_MARKER = '#generated'
 MAX_MARKS = 3
