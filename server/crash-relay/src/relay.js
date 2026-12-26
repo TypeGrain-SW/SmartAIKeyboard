@@ -19,7 +19,7 @@ import { githubClient, limitedFetch } from './github-api.js';
 import { EXPIRY_CRON, EXPIRY_FETCH_BUDGET, expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
-  FEEDBACK_CLAIM_TIMEOUT_MS, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTriedAt,
+  FEEDBACK_CLAIM_TIMEOUT_MS, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackSent,
   markFeedbackTried, releaseFeedbackClaim, saveFeedback, setFeedbackIssue, unfiledFeedback,
 } from './feedback-store.js';
 import { LOG_ROW_DAYS, LOGS_PATH, handleLogs, isLogsPath, logsCron } from './logs-relay.js';
@@ -267,8 +267,8 @@ async function fileFeedback(env, deps, job) {
   try {
     const github = githubClient({ fetch: deps.fetch, token });
     // Sent to GitHub before (its answer lost, or the number not stored): the issue may exist; find it.
-    const tried = await feedbackTriedAt(env.DB, job.id);
-    if (tried !== null) number = await filedFeedbackIssue(github, repo, job, tried);
+    const sent = await feedbackSent(env.DB, job.id);
+    if (sent !== null) number = await filedFeedbackIssue(github, repo, job, sent.latest);
     if (number === null || number === undefined) {
       await markFeedbackTried(env.DB, job.id, deps.now());
       number = await github.createIssue(repo, {
@@ -303,21 +303,23 @@ async function recordFeedbackIssue(db, id, number) {
 class FeedbackLookupTooLong extends Error {}
 
 /**
- * The issue already filed for message [job], last sent to GitHub at [tried] (ms), found by its hidden
+ * The issue already filed for message [job], last sent to GitHub at [latest] (ms), found by its hidden
  * marker (feedbackMarker) among the private repo's issues updated since the message arrived; null when
  * there is none. Throws when GitHub cannot be asked, or when there are too many issues to look through:
  * filing blind could make a second issue, so the message rather waits.
  *
  * The issues are read oldest first by creation, and the look-up ends at the first one made after the
- * send could still have made one (#734): the send goes out at once after [tried], and one still under
+ * send could still have made one (#734): the send goes out at once after [latest], and one still under
  * way when the claim lapses (FEEDBACK_CLAIM_TIMEOUT_MS) is the race the claim already allows. So issues
  * made later, however many, cost no page; only older issues updated since the message arrived do.
+ * [latest] is null for a message sent only by a Worker that kept its first send alone: its issue may be
+ * of any later send, so all the issues since it arrived are read, as that Worker did.
  */
-async function filedFeedbackIssue(github, repo, job, tried) {
+async function filedFeedbackIssue(github, repo, job, latest) {
   const marker = feedbackMarker(job.id);
   // A minute either way: the clocks of the Worker and GitHub may differ a little.
   const since = new Date(job.received - FEEDBACK_CLOCK_SKEW_MS).toISOString();
-  const madeBy = tried + FEEDBACK_CLAIM_TIMEOUT_MS + FEEDBACK_CLOCK_SKEW_MS;
+  const madeBy = latest === null ? Infinity : latest + FEEDBACK_CLAIM_TIMEOUT_MS + FEEDBACK_CLOCK_SKEW_MS;
   for (let page = 1; page <= FEEDBACK_LOOKUP_PAGES; page++) {
     const issues = await github.listIssues(repo, { since, page, perPage: FEEDBACK_LOOKUP_PER_PAGE });
     for (const issue of issues) {

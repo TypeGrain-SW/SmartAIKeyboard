@@ -504,10 +504,50 @@ test('the look-up reaches the issue of the latest send, past issues made after t
   await cron();
   assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
   assert.equal(rows()[0].issue_number, null);
-  assert.equal(rows()[0].issue_tried, NOW + DAY_MS);
+  assert.equal(rows()[0].issue_tried, NOW);
+  assert.equal(rows()[0].issue_sent, NOW + DAY_MS);
   // The next day's look-up finds it, so no second issue is made.
   github.heal('issue');
   clock.now = NOW + 2 * DAY_MS;
+  await cron();
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+  assert.equal(rows()[0].issue_number, github.issues.find((i) => i.labels.includes('feedback')).number);
+});
+
+test('a message sent by the Worker before issue_sent is looked up among all the issues since it arrived (#734)', async () => {
+  const { send, cron, rows, clock, github, env } = setupDated({ failing: ['issue'] });
+  const message = feedbackMessage();
+  await send(message);
+  // The row as that Worker leaves it: issue_tried is the first send only, issue_sent is not there.
+  env.DB.query('UPDATE feedback SET issue_sent = NULL');
+  assert.equal(rows()[0].issue_tried, NOW);
+  // Another issue an hour after the first send; a day later that Worker sent the message again, and
+  // GitHub made its issue, but the answer was lost.
+  github.seed({ createdAt: NOW + 3600_000, labels: ['other'] });
+  const made = github.seed({ createdAt: NOW + DAY_MS, body: `Feedback\n\n${feedbackMarker(message.messageId)}` });
+  github.heal('issue');
+  clock.now = NOW + 2 * DAY_MS;
+  await cron();
+  // Found past the other issue, so no second issue is made.
+  assert.equal(github.of('issue').length, 1); // the first, failed send
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+  assert.equal(rows()[0].issue_number, made);
+});
+
+test('a message sent by the Worker before issue_sent, with no issue, is filed once and keeps its latest send (#734)', async () => {
+  const { send, cron, rows, clock, github, env } = setupDated({ failing: ['issue'] });
+  await send(feedbackMessage());
+  env.DB.query('UPDATE feedback SET issue_sent = NULL');
+  github.seed({ createdAt: NOW + 3600_000, labels: ['other'] });
+  github.heal('issue');
+  github.lose('issue');
+  clock.now = NOW + 2 * DAY_MS;
+  await cron();
+  // Not found: sent again, its answer lost. From now on the row knows its latest send.
+  assert.equal(rows()[0].issue_tried, NOW);
+  assert.equal(rows()[0].issue_sent, NOW + 2 * DAY_MS);
+  github.heal('issue');
+  clock.now = NOW + 3 * DAY_MS;
   await cron();
   assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
   assert.equal(rows()[0].issue_number, github.issues.find((i) => i.labels.includes('feedback')).number);
