@@ -97,6 +97,10 @@ class KeycapDrawable(
     @VisibleForTesting
     internal val drawsSkinCap: Boolean get() = skinCap != null
 
+    /** The outline of a skin's cap, built per part (#494, #876); null without one. For tests. */
+    @VisibleForTesting
+    internal val capOutline: CapOutline? get() = skinCap?.outline
+
     /** A skin's outline other than the rounded rectangle, on this keycap; null keeps the rounded one. */
     private val outline: KeyOutline? = look?.outline?.takeIf { skinCap != null && it != KeyOutline.ROUNDED }
 
@@ -483,8 +487,24 @@ class KeycapDrawable(
 
     private val liftFace = RectF()
 
+    /**
+     * Whether this key's outline takes its wide form ([OutlineGeometry.wide], #876): chosen once, from the flat face at
+     * rest ([flatFaceAtRest]), for the shadow, the body and its walls, the face and the legends' box alike, and given
+     * to the skin's [CapOutline]. A mechanical key lays its skin's flat face onto its top, so that face's form is the one
+     * the key shows. Null without a skin's outline.
+     */
+    private fun keyWide(): Boolean? {
+        val skin = skinCap ?: return null
+        flatFaceAtRest(formBox)
+        skin.outline.formFrom(formBox.width(), formBox.height())
+        return outline?.let { OutlineGeometry.wide(it, formBox.width(), formBox.height()) }
+    }
+
+    private val formBox = RectF()
+
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
+        keyWide()
         if (morph) { drawMorph(canvas); return }
         if (shape.rimmed) { drawTypewriter(canvas); return }
         if (mechanical) { drawMechanical(canvas); return }
@@ -615,7 +635,8 @@ class KeycapDrawable(
         val o = outline
         if (keepToCurve && o != null) {
             // A skin's outline (#494): the box inside it, where a legend and a corner symbol stay on the key.
-            OutlineGeometry.innerBox(o, face.left, face.top, face.right, face.bottom, innerBox, look?.seed ?: 0)
+            val wide = keyWide() ?: OutlineGeometry.wide(o, face.width(), face.height())
+            OutlineGeometry.innerBox(o, face.left, face.top, face.right, face.bottom, innerBox, look?.seed ?: 0, wide)
             out.set(innerBox[0], innerBox[1], innerBox[2], innerBox[3])
         } else if (keepToCurve) {
             // Rounded corners: keep to the rectangle whose corners touch the curve (the point at 45 degrees),
@@ -1235,6 +1256,7 @@ class KeycapDrawable(
         val saved = android.graphics.Rect(b)
         b.set(0, 0, w, h)
         try {
+            keyWide()
             val out = RectF()
             restingFace(out, keepToCurve = false)
             val region = Region().apply { setPath(Path(skin.outline.at(CapOutline.FACE, out, cornerRatio)), Region(0, 0, w, h)) }

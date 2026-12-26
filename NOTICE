@@ -94,6 +94,11 @@ On-device model runtime (native libraries, built from native/llm)
   llama.cpp and ggml, https://github.com/ggml-org/llama.cpp
   Copyright (c) The ggml authors. License: MIT.
 
+On-device AI model (not in the repository or the APK; the user downloads it)
+  Gemma 4 E4B by Google DeepMind, GGUF conversion by Unsloth,
+  https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF (a fixed revision).
+  License: Apache License 2.0.
+
 AndroidX and Material Components for Android
   Copyright The Android Open Source Project. License: Apache License 2.0.
   Google Fonts provider certificates (app/src/main/res/values/font_certs.xml)
