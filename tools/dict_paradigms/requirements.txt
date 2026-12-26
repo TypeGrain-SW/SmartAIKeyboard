@@ -4,4 +4,6 @@ pymorphy3==2.0.6
 # OpenCorpora dictionary 0.92, revision 417150 (data: CC BY-SA 3.0; package code: MIT).
 pymorphy3-dicts-ru==2.4.417150.4580142
 dawg2-python==0.9.0
+# Reads the second dictionary of make_paradigms.SECOND_DICTIONARIES (#848); MPL 2.0, runs only here.
+spylls==0.1.7
 setuptools==84.2.1

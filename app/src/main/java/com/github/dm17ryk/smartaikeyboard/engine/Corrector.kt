@@ -58,6 +58,8 @@ class Corrector(
     private val equivalentLetters: Map<Char, Char> = emptyMap(),
     /** Final letter forms and their letters ([LanguageRules.finalForms], Hebrew ך for כ). */
     finalForms: Map<Char, Char> = emptyMap(),
+    /** [LanguageRules.rareSpellingSlipLength]: where [Config.spellingSlipRareLength] leaves it to the language. */
+    private val rareSpellingSlipLength: Int = Int.MAX_VALUE,
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -349,6 +351,19 @@ class Corrector(
          * points fewer slips. "Дезайнер" at a sentence start leads by 0.83 at the slip's cost (1.0).
          */
         val spellingSlipLead: Double = 0.8,
+        /**
+         * Typed letters from which a word past [COMMON_WORDS] may be the word of a spelling slip too (#803):
+         * "арестократия" is "аристократия". null: the language's ([LanguageRules.rareSpellingSlipLength]),
+         * [Int.MAX_VALUE]: never.
+         */
+        val spellingSlipRareLength: Int? = null,
+        /** The lead such a rarer word needs over every other reading and the typed word ([spellingSlipRareLength]). */
+        val spellingSlipRareLead: Double = 3.0,
+        /**
+         * Last letters where a slip never makes such a rarer word ([spellingSlipRareLength]): there the
+         * typed word is often another form the dictionary lacks ("родившейся", not "родившийся").
+         */
+        val spellingSlipRareEnding: Int = 4,
         /** Cost of an intended letter that was never registered. */
         val missCost: Double = 1.4,
         /** Cost of an extra letter with no neighbouring key to explain it. */
@@ -1347,7 +1362,10 @@ class Corrector(
                 // script, or where the user has fixed this word by hand. A gentle setting raises the
                 // bar; a bold one never lowers it.
                 val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
-                else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
+                else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness),
+                    // Not a word with a capital anywhere, a sentence start included: "Бонковская" is a name; nor a
+                    // real word the dictionary lacks one slip from another, "перифразировать" (#848).
+                    rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
                 val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
@@ -1804,14 +1822,19 @@ class Corrector(
      * though "адвоката" is one slip away too), and leaves out a likely name, a Latin word after
      * another script, and a word the user has fixed by hand; a word known as typed never gets here.
      */
-    private fun spellingSlipPick(typed: String, slipped: List<Suggestion>, pool: List<Suggestion>, keepScore: Double): Suggestion? {
+    private fun spellingSlipPick(typed: String, slipped: List<Suggestion>, pool: List<Suggestion>, keepScore: Double, rareOk: Boolean = false): Suggestion? {
         if (slipped.isEmpty() || typed.length < MIN_SPELLING_SLIP) return null
         val eligible = pool.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated = true) }
         val top = eligible.firstOrNull() ?: return null
-        if (slipped.none { it === top } || !isCommon(top.text)) return null
+        if (slipped.none { it === top }) return null
+        // A rarer word only in a long word that is no missing form ([rareOk]), for a slip in the stem:
+        // in the ending the typed word is often another form the dictionary lacks (#803).
+        val common = isCommon(top.text)
+        if (!common && (!rareOk || typed.length < (config.spellingSlipRareLength ?: rareSpellingSlipLength))) return null
+        if (!common && (typed.indices.firstOrNull { it >= top.text.length || typed[it] != top.text[it] } ?: typed.length) >= typed.length - config.spellingSlipRareEnding) return null
         val next = eligible.firstOrNull { !isSameWord(it, top, eligible) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, keepScore)
-        return top.takeIf { lead >= config.spellingSlipLead }
+        return top.takeIf { lead >= if (common) config.spellingSlipLead else config.spellingSlipRareLead }
     }
 
     /**
