@@ -189,9 +189,7 @@ jobs:
           if [[ -z "$MOVE_TO_CERTS" ]]; then
             echo "::error::Variable MOVE_TO_CERTS not set: the new key's certificate SHA-256, which the bridge pins (tools/make_signing_key.ps1). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1
           fi
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          certs=$("$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk)
-          signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | tr -d ': ' | tr 'A-F' 'a-f' | sort -u)
+          signers=$(bash tools/apk_signers.sh app/build/outputs/apk/release/app-release.apk)
           pins=",$(tr -d ': \r\n' <<< "$MOVE_TO_CERTS" | tr 'A-F' 'a-f'),"
           # Exactly one signer, and it is one of the pins: any of them, so a second pin can be added later.
           if [[ -z "$signers" || "$signers" == *$'\n'* || "$pins" != *",$signers,"* ]]; then
