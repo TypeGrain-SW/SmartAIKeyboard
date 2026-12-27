@@ -98,6 +98,8 @@ class CorrectorRepository(
     @Volatile private var usePersonal = true
     /** False: proper nouns stay in the case typed (the user's "Capitalize names" setting, #370). */
     @Volatile private var capitalizeNames = true
+    /** True: rude words are offered like any other (the user's setting for adults, #907). */
+    @Volatile private var offerRude = false
     /** The stamp of the last change to the saved words seen by this keyboard; null before the first look. */
     @Volatile private var dictionaryStamp: Long? = null
     /** The user's Never suggest words (#45), for every language. */
@@ -111,10 +113,11 @@ class CorrectorRepository(
     }
 
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
-    fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true) {
+    fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true, offerRude: Boolean = false) {
         this.strength = strength
         this.usePersonal = usePersonal
         this.capitalizeNames = capitalizeNames
+        this.offerRude = offerRude
         corrector?.let(::applySettings)
     }
 
@@ -122,6 +125,7 @@ class CorrectorRepository(
         c.strength = strength
         c.usePersonal = usePersonal
         c.capitalizeNames = capitalizeNames
+        c.offerRude = offerRude
         // Set after the learned words were added: a learned word the user blocked stays a word, typed as it is.
         c.blocked = blocked
     }
@@ -499,6 +503,7 @@ class CorrectorRepository(
         built.mayLearn = { word -> !learned.isRemoved(word) }
         built.mayForget = { word -> learned.get(word)?.kept != true }
         built.personal = personal
+        built.rude = Languages.rudeWords(language)
         applySettings(built)
         Log.i(
             TAG,

@@ -134,7 +134,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Category | Utility, Productivity, Communication or Other |
 | Violence, blood, fear | No |
 | Sexual content, nudity | No |
-| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
+| Profanity | **No, for a build with #907 only; the owner confirms this answer before it is saved.** Up to 0.2.2 the keyboard could suggest swear words from its dictionaries, so the true answer was Yes. Since #907 it does not suggest them or correct to them. What remains, and what the owner weighs: the package still has these words in its dictionaries (so that one typed stays as typed) and in the lists of `assets/rude`, and an adult can turn suggestions on after an "18 or older" question. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
 | Crude or toilet humor | **Yes, mild:** the sounds Little toots, Real toots and Piggy grunts |
 | Drugs, alcohol, tobacco | No |
 | Gambling, real or simulated | No. Playing cards and Mahjong tiles are only key sounds and looks. |
@@ -144,7 +144,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Unrestricted internet access | No: fixed pages open in the user's browser |
 | AI-generated content, if asked | Yes: the optional on-device model rewrites the user's text and draws pictures of characters |
 
-**Expected:** ESRB Everyone or Everyone 10+, PEGI 3 or 7, which fits the 13+ target. That is our reading of what [ESRB](https://www.esrb.org/ratings-guide/) and [PEGI](https://www.pegi.info/what-do-the-labels-mean) publish (read 2026-12-22), not a promise. If a later build changes an answer, fill in the questionnaire again.
+**Expected:** ESRB Everyone, PEGI 3, USK all ages, ClassInd all ages, 3+ elsewhere: what the questionnaire itself showed for these answers on 2026-12-28 (not saved). With Profanity Yes it showed ESRB Mature 17+ and ClassInd 14+. The target audience stays 13+: it is another setting. If a later build changes an answer, fill in the questionnaire again.
 
 ## Keyboard-specific notes (IME)
 

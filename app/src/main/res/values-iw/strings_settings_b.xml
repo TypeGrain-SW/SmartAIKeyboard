@@ -64,6 +64,10 @@
     <string name="typing_suggestions_section">הצעות</string>
     <string name="typing_personal">הצעות אישיות</string>
     <string name="typing_personal_note">שימוש במה שנלמד מההקלדה שלכם: המילים והביטויים שבהם אתם משתמשים הכי הרבה ושגיאות ההקלדה הנפוצות שלכם. כבוי: רק המילון והמילים השמורות שלכם נחשבים.</string>
+    <string name="rude_words_switch">הצעת מילים גסות</string>
+    <string name="rude_words_note">כבוי: קללות וכינויי גנאי לא מוצעים, ושום תיקון לא הופך מילה לכזו. מה שהקלדתם בעצמכם תמיד נשאר, ומילה שאתם כותבים הרבה מוצעת כמילה שלכם. למבוגרים בלבד.</string>
+    <string name="rude_words_question">מילים גסות מוצעות רק למבוגרים, ולכן נא לציין אם הגיל שלך %1$d ומעלה. התשובה לא נשמרת ולא נשלחת.</string>
+    <string name="rude_words_adults">ההגדרה הזו מיועדת לגיל %1$d ומעלה.</string>
     <string name="typing_emoji">הצעות אימוג׳י</string>
     <string name="typing_emoji_note">מציג אימוג׳י למילה שאתם מקלידים, מימין להצעות. הקישו עליו לפני הרווח כדי להחליף את המילה, או אחרי הרווח כדי להוסיף אותו אחרי המילה.</string>
 

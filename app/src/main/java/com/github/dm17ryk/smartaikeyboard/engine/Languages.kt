@@ -99,6 +99,10 @@ object Languages {
     fun properNouns(source: LanguageSource): ProperNouns =
         source.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
 
+    /** The rude words of [source] (#907), with the prefixes its language attaches; [RudeWords.EMPTY] when it has none. */
+    fun rudeWords(source: LanguageSource): RudeWords =
+        source.open(LanguageEntry.RUDE)?.use { RudeWords.load(it, source.rules.wordPrefixes) } ?: RudeWords.EMPTY
+
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
         rules: LanguageRules,
