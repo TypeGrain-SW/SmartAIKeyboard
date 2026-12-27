@@ -16,8 +16,44 @@ env:
   OBTAINIUM_FILTER: '^typegrain-[0-9][0-9A-Za-z.-]*\.apk$'
 
 jobs:
+  # The unit tests of the full and the Play build (#180), each on a machine of its own, as in ci.yml: both in
+  # one Gradle run compile at once and run out of memory (#902). No environment here: they never see the
+  # signing key. Without the relay address: some tests check a build without one (FeedbackSenderTest).
+  tests:
+    name: Unit tests (${{ matrix.build }})
+    if: startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [Debug, Play]
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    # The debug build's took 50 minutes on master in December 2026 (#900).
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+      - name: Install the Android SDK platform 37
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
+      - uses: ./.github/actions/gradle
+
+      - name: Unit tests
+        run: ./gradlew --console=plain :app:test${{ matrix.build }}UnitTest
+
   release:
     name: Signed APK and GitHub release
+    # Nothing is built, signed or published unless the tests of both builds passed.
+    needs: tests
     # Version tags only. The new key's secrets (SIGNING_*) live in the environment release (#456), which
     # only v* tags may use; the old key is in the environment bridge, for master only, which this job
     # cannot read (docs/play-listing/console-checklist.md).
@@ -28,8 +64,7 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # Both test suites run here one after the other: 50 and 36 minutes on master in December 2026 (#900).
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,11 +159,6 @@ jobs:
             echo "::error::Variable MOVE_FROM_CERTS has a line break: keep it to one line of comma-separated SHA-256 values"; exit 1
           fi
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
-
-      # Without the relay address: some tests check a build without one (FeedbackSenderTest). The Play
-      # build's own tests (#180) run here too, before anything is built with the address.
-      - name: Unit tests
-        run: ./gradlew --console=plain :app:testDebugUnitTest :app:testPlayUnitTest
 
       - name: Release APK
         env:
