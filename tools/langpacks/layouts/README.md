@@ -41,7 +41,8 @@ If a phone table exists, it is the first layout. Where we chose otherwise (Norwe
   AOSP: 38 letters do not fit three rows of 12.
 - The file is one that the app's strict loader (`KeyboardLoader.load(InputStream)`) takes, and the long presses fit the
   language manifest.
-- An apostrophe letter (ʼ) counts as typed by `'`, because the word lists write it so.
+- In Ukrainian the apostrophe letter (ʼ) counts as typed by `'`, because its word list is written so. The other
+languages that have it (Hausa, Breton, Quechua, Uzbek and three more) have it under `c`, beside `'`, or on a key.
 
 Georgian has `cased="false"`: its letters count as small letters in Unicode, but nobody writes with its capitals, so
 the page needs no Shift.

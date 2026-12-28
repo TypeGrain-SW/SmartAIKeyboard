@@ -134,6 +134,13 @@ class Languages(unittest.TestCase):
         rows = layout('dz', 'c', "'")
         self.assertEqual(['ch', 'dž'], tool.missing(rows, ['dz', 'cʼ', 'ch', 'dž']))
 
+    def test_an_apostrophe_letter_is_typed_as_the_word_lists_write_it(self):
+        # make_words.py keeps U+02BC where it is a letter; Ukrainian is written with the plain apostrophe.
+        self.assertIn('cannot type ʼ', self.problems('a ä ʼ'))
+        self.assertIn('cannot type cʼh', self.problems('a ä cʼh'))
+        self.assertEqual('', self.problems('a ä ʼ', long_press='a=ä|c=ʼ'))
+        self.assertNotIn('cannot type', ' '.join(tool.check_language(ROW['uk'], ["ʼ"], LAYOUTS)))
+
     def test_a_letter_with_its_own_key_is_no_long_press(self):
         swedish = dict(tool.with_long_press(LAYOUTS['qwerty-sv'], {'a': ['å', 'à']})[2])
         self.assertEqual(['à', '@'], swedish['a'])

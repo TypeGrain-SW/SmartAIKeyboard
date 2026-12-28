@@ -14,6 +14,9 @@ import unicodedata
 import xml.etree.ElementTree as ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from make_words import PLAIN_APOSTROPHE  # noqa: E402
+
 FOLDER = os.path.join(HERE, 'layouts')
 LANGUAGES = os.path.join(FOLDER, 'languages.tsv')
 SOURCES = os.path.join(HERE, 'sources.tsv')
@@ -29,7 +32,7 @@ MAX_KEYS = 12
 LETTER_ROWS = 3
 # 38 letters do not fit three rows of 12; AOSP has four rows, too.
 MORE_ROWS = {'armenian-phonetic': 4}
-# The word lists write every apostrophe as ' (make_words.py), so one key is enough.
+# One key is enough where the word list has ' for all of them (PLAIN_APOSTROPHE of make_words.py).
 APOSTROPHES = {"'", '\u2019', '\u02bc'}
 
 # The limits of layout/KeyboardLoader.kt (a file read as a stream) and engine/pack/LanguageManifest.kt.
@@ -179,19 +182,19 @@ def with_long_press(rows, extra):
     return result
 
 
-def reachable(rows):
+def reachable(rows, plain_apostrophe=True):
     found = set()
     for row in rows:
         for key, own in row:
             found.update(unicodedata.normalize('NFC', x) for x in [key] + own)
-    if found & APOSTROPHES:
+    if plain_apostrophe and found & APOSTROPHES:
         found |= APOSTROPHES
     return found
 
 
-def missing(rows, letters):
+def missing(rows, letters, plain_apostrophe=True):
     """The letters of a language that no key and no long press gives."""
-    found = reachable(rows)
+    found = reachable(rows, plain_apostrophe)
     # Capital İ is Shift on i in Turkish and Azerbaijani; CLDR lists it beside the small letters.
     wanted = [x for x in letters if x != 'İ']
     return [x for x in wanted
@@ -261,7 +264,7 @@ def check_language(row, letters, layouts):
             problems.append('long press of %s, which is no key of its layouts' % key)
     for name in layouts_of(row):
         rows = with_long_press(layouts[name], extra)
-        lost = missing(rows, letters)
+        lost = missing(rows, letters, row['code'] in PLAIN_APOSTROPHE)
         if lost:
             problems.append('%s cannot type %s' % (name, ' '.join(lost)))
         problems += ['%s: %s' % (name, p) for p in check_layout(name, rows) if p.endswith('twice')]
