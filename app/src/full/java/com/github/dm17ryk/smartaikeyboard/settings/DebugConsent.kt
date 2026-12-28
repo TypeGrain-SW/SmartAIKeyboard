@@ -55,11 +55,13 @@ internal fun Activity.askFullConsentIfPending(accepted: () -> Unit = {}, done: (
 /**
  * What turning Debug mode off says, as string ids in order, by the typing logs switches now (#336):
  * with the stats off all recording stops; with them on only the full log stops, and the stats (with
- * the corrected words, when on) go on. Either way only the full log's waiting files are deleted.
+ * the corrected words, when on) go on. While the stats' consent waits to be asked again ([statsWait],
+ * #896), they stay on but nothing is sent. Either way only the full log's waiting files are deleted.
  */
-internal fun debugOffText(statsOn: Boolean, wordsOn: Boolean): List<Int> = listOf(
+internal fun debugOffText(statsOn: Boolean, wordsOn: Boolean, statsWait: Boolean = false): List<Int> = listOf(
     when {
         !statsOn -> R.string.debug_off_stops
+        statsWait -> R.string.debug_off_stats_wait
         wordsOn -> R.string.debug_off_stats_words_go_on
         else -> R.string.debug_off_stats_go_on
     },
@@ -69,7 +71,8 @@ internal fun debugOffText(statsOn: Boolean, wordsOn: Boolean): List<Int> = listO
 /** Asks before Debug mode stops and deletes its waiting logs; [onYes] only when the user agrees. */
 internal fun Activity.confirmDebugOff(onYes: () -> Unit) {
     // Words waiting for their consent to be asked again (#437) are not sent: then only the stats go on.
-    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsSent(this)).joinToString(" ") { getString(it) }
+    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsSent(this), RelayLogs.needsStatsConsent(this))
+        .joinToString(" ") { getString(it) }
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.debug_off_title)
         .setMessage(text)
