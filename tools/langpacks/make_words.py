@@ -72,7 +72,10 @@ def mark_ranges():
 
 
 MARKS = mark_ranges()
-STRESS = '\u0301\u0300'
+# Stress in Cyrillic: the marks, and the two vowels that a grave makes one letter with. ѓ and ќ are other letters.
+STRESS = {'\u0301': '', '\u0300': '', '\u0450': 'е', '\u045d': 'и'}
+# Where the grave is spelling, not stress: "ѝ" (her) is another word than "и" (and). CLDR lists them as auxiliary letters.
+GRAVE_LETTERS = {'bg': ['\u045d'], 'mk': ['\u0450', '\u045d']}
 TURKIC_I = {'tr', 'az'}
 
 
@@ -81,6 +84,7 @@ class Letters:
 
     def __init__(self, lang, letters):
         self.lang = lang.split('-')[0]
+        letters = letters + GRAVE_LETTERS.get(self.lang, [])
         raw = ''.join(letters)
         self.turned_comma = TURNED_COMMA in raw
         self.apostrophe_letter = APOSTROPHE_LETTER in raw and self.lang not in PLAIN_APOSTROPHE
@@ -97,7 +101,8 @@ class Letters:
                                                         '\u200d?' if self.joins else ''))
 
     def normal(self, text):
-        text = unicodedata.normalize('NFC', text.translate(IGNORED))
+        # Composed first: that takes the old one-piece Hebrew letters apart, so their points go too.
+        text = unicodedata.normalize('NFC', unicodedata.normalize('NFC', text).translate(IGNORED))
         if not self.joins:
             text = text.replace('\u200c', '').replace('\u200d', '')
         if self.turned_comma:
@@ -117,9 +122,9 @@ class Letters:
     def words(self, text):
         text = self.normal(text)
         if self.cyrillic:
-            for mark in STRESS:
+            for mark, letter in STRESS.items():
                 if mark not in self.allowed:
-                    text = text.replace(mark, '')
+                    text = text.replace(mark, letter)
         for token in self.token.findall(text):
             token = token.strip("'-_״\u200c")
             if self.word.fullmatch(token):

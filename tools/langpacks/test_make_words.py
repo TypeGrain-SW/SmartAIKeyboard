@@ -71,6 +71,14 @@ class MarksAndApostropheLetters(unittest.TestCase):
                 found = list(letters.words(base * 2 + mark + base * 2))
                 self.assertLessEqual(len(found), 1, (row['code'], hex(ord(mark))))
 
+    def test_marks_that_compose_with_their_letter(self):
+        # A grave makes one letter of е and и: stress in Russian, a letter of its own in Bulgarian and Macedonian.
+        self.assertEqual(['привет', 'мир'] * 2, self.words('ru', 'приве\u0300т ми\u0300р прив\u0450т м\u045dр'))
+        self.assertEqual(['с\u0450', '\u045d'], self.words('mk', 'с\u0450 и\u0300'))
+        self.assertEqual(['\u045d'], self.words('bg', '\u045d'))
+        self.assertEqual([], self.words('ru', '\u0453ора'))  # the Macedonian letter is no stressed г
+        self.assertEqual(['שלום'], self.words('he', '\ufb2a\u05dc\u05d5\u05dd'))
+
     def test_hebrew_geresh_and_gershayim(self):
         self.assertEqual(["ג'ירפה"] * 2, self.words('he', "ג׳ירפה ג'ירפה"))
         self.assertEqual(['של'], self.words('he', 'צה״ל צה"ל "של"'))
