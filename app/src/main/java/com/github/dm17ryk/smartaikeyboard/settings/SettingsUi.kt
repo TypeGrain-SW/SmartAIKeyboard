@@ -132,8 +132,43 @@ internal fun View.setSlider(value: Int) {
     slider.value = value.toFloat().coerceIn(slider.valueFrom, slider.valueTo)
 }
 
+/**
+ * Exclusive choices side by side. When a label does not fit its share of the row on one line (a large
+ * font, a long word), they are stacked as a list instead, where a label may wrap: none is cut (#882).
+ */
+internal class ChoiceRow(context: Context) : MaterialButtonToggleGroup(context) {
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            stack(!fitSideBySide(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight))
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun buttons() = (0 until childCount).map { getChildAt(it) as MaterialButton }
+
+    private fun fitSideBySide(width: Int): Boolean {
+        val shown = buttons().filter { it.visibility != View.GONE }
+        return shown.all { it.paint.measureText(it.text.toString()) <= width / shown.size - it.compoundPaddingLeft - it.compoundPaddingRight }
+    }
+
+    private fun stack(stacked: Boolean) {
+        val wanted = if (stacked) VERTICAL else HORIZONTAL
+        if (orientation == wanted) return
+        orientation = wanted
+        buttons().forEach { b ->
+            b.maxLines = if (stacked) Int.MAX_VALUE else 1
+            b.ellipsize = if (stacked) null else TextUtils.TruncateAt.END
+            b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).apply {
+                width = if (stacked) MATCH_PARENT else 0
+                weight = if (stacked) 0f else 1f
+            }
+        }
+    }
+}
+
 /** A row of exclusive choices; the picked one is filled. */
-internal fun Context.choiceRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit) = MaterialButtonToggleGroup(this).apply {
+internal fun Context.choiceRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit) = ChoiceRow(this).apply {
     isSingleSelection = true
     isSelectionRequired = true
     labels.forEachIndexed { i, label ->
