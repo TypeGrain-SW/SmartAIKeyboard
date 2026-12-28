@@ -1,6 +1,6 @@
 {
-  "format": 2,
-  "minFormat": 2,
+  "format": 3,
+  "minFormat": 3,
   "kind": "language",
   "id": "ru",
   "version": 0,
