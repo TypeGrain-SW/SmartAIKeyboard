@@ -12,7 +12,12 @@ data class LanguageRules(
      * behind one is a valid word.
      */
     val wordPrefixes: List<String> = emptyList(),
-    /** Letters with a separate final form (Hebrew כמנפצ): the regular form never ends a word. */
+    /**
+     * Letters with a separate final form (Hebrew כמנפצ): the regular form never ends a word that the
+     * dictionary does not list. It judges the typos ("סופ" for "סוף", "כספ"), which are put right whatever
+     * their count; a word the dictionary has, such as the loan words that do end in פ (טיפ, קליפ, #868), is
+     * spelled right ([Corrector.isKnown]).
+     */
     val nonFinalLetters: String = "",
     /**
      * Particles written with a hyphen ("кто-то", "кое-что") for the hyphenated words put back
@@ -44,7 +49,10 @@ data class LanguageRules(
      */
     val rareSpellingSlipLength: Int = Int.MAX_VALUE,
 ) {
-    /** Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. */
+    /**
+     * Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. A word the
+     * dictionary lists is right whatever this says ([Corrector.isKnown]).
+     */
     fun isPlausibleSpelling(word: String): Boolean = word.isEmpty() || word.last() !in nonFinalLetters
 
     /** Pairs of letters that are practically the same key: [equivalentLetters] and [finalForms]. */
