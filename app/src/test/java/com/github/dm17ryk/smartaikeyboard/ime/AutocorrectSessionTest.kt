@@ -68,6 +68,28 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `an emoji ends the word as Space does, and Backspace takes both back (#940)`() {
+        val got = ArrayList<String>()
+        session.onCommitted = { got += "${it.typed}>${it.committed}" }
+        type("привкт")
+        session.onEmoji("😀")
+        assertEquals("привет😀", editor.toString())
+        assertEquals(listOf("привкт>привет"), got)
+        backspace()
+        assertEquals("привкт", editor.toString())
+        session.onEmoji("1\uFE0F\u20E3")
+        assertEquals("привкт1\uFE0F\u20E3", editor.toString())
+    }
+
+    @Test
+    fun `an emoji leaves the word as typed with autocorrect off (#940)`() {
+        session.autoCorrectEnabled = false
+        type("привкт")
+        session.onEmoji("😀")
+        assertEquals("привкт😀", editor.toString())
+    }
+
+    @Test
     fun `a word typed after letters already in the field is a fragment (#189)`() {
         type("при")
         assertFalse("a word of its own", session.continuesText)

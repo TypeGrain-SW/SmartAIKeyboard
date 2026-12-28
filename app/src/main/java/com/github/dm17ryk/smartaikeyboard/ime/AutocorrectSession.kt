@@ -778,6 +778,23 @@ class AutocorrectSession(
     }
 
     /**
+     * [emoji] put in from the emoji panel (#940): the word being typed ends there and is checked first, as
+     * before Space. What takes its fix back (Backspace right after, the toolbar's Undo) takes the emoji
+     * with it, as it takes the space.
+     */
+    fun onEmoji(emoji: String) {
+        keepRestored()
+        spaceDue = false
+        periodPicked = false
+        colonTook = 0
+        gluedMark = ""
+        keptAtMark = null
+        // Not given as what ends the word: the digit of "1\uFE0F\u20E3" is no part of a name before it ("paris1").
+        finishWord(emoji, next = "")
+        previousWords = emptyList()
+    }
+
+    /**
      * How many spaces (one or two) end the text after a letter, digit or closing mark ("word ",
      * "100% ", "(да)  "), so punctuation can take their place; 0 when nothing should be glued.
      */

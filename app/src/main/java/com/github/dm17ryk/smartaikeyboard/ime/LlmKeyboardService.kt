@@ -3926,9 +3926,8 @@ class LlmKeyboardService : InputMethodService() {
     /** Shows the emoji panel in place of the keys, at the same height. */
     private fun openEmoji() {
         if (inputRoot == null) return
+        // The word being typed stays open, as under every panel (#940): closed again, it goes on.
         leavePanels()
-        connection?.finishComposingText()
-        session.reset()
         val panel = emojiPanel ?: EmojiPanelView(this, emojiPrefs).also { p ->
             p.onEmoji = { text -> commitEmoji(text) }
             p.onBackspace = { handleKeyEvent(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
@@ -4282,7 +4281,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun drawMe() {
         val info = currentInputEditorInfo ?: return
         if (inputRoot == null || !FieldPrivacy.of(info).aiTools) return
-        StyleHost().finishWord()
+        // The word being typed stays open until the art goes in (#940).
         val ic = connection ?: return
         val selected = ic.getSelectedText(0)?.toString().orEmpty()
         val typed = selected.isBlank()
@@ -4833,10 +4832,15 @@ class LlmKeyboardService : InputMethodService() {
     /** An emoji from the panel, or the toolbar's after a word: one key, waiting no longer than [readLimit] lets it (#782). */
     private fun commitEmoji(text: String) = readLimit.during(EMOJI_KIND) {
         val ic = connection ?: return@during
-        ic.finishComposingText()
-        session.reset()
         lastSpaceAt = 0L
-        ic.commitText(text, 1)
+        // The word being typed ends here: checked first, as before Space (#940), if it is still before the cursor.
+        if (session.correctionEnabled && !readLimit.plain && session.currentWord.isNotEmpty()) {
+            sessionEdit(ic) { dropLostWord(ic); session.onEmoji(text) }
+        } else {
+            ic.finishComposingText()
+            session.reset()
+            ic.commitText(text, 1)
+        }
         emojiInserted()
     }
 

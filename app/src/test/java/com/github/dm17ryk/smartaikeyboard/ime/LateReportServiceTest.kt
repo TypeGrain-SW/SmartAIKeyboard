@@ -1213,6 +1213,162 @@ class LateReportServiceTest {
         return text()
     }
 
+    /** [name] and [args] called as a tap on the toolbar or in a panel does; its reports join [due]. */
+    private fun tapPanel(name: String, vararg args: Any) {
+        call(name, *args)
+        idle()
+        note()
+    }
+
+    /** The panels that open over the keys: how each is opened and closed. */
+    private val panels = mapOf<String, Pair<() -> Unit, () -> Unit>>(
+        "emoji" to ({ tapPanel("openEmoji") } to { tapPanel("closeEmoji") }),
+        "clipboard" to ({ tapPanel("openClipboard") } to { tapPanel("closeClipboard") }),
+        "tools" to ({ tapPanel("openTools") } to { tapPanel("closeTools") }),
+        "editing" to ({ tapPanel("openEdit") } to { tapPanel("closeEdit") }),
+        "style" to ({ tapPanel("openStyle") } to { tapPanel("closeStyle") }),
+        "translate" to ({ tapPanel("openTranslate") } to { tapPanel("closeTranslate") }),
+        "draw me" to ({ tapPanel("drawMe") } to { tapPanel("closeArt") }),
+        "numbers" to ({ press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_NUM)) } to { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_ALPHA)) }),
+        "symbols" to ({ press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_SYM)) } to { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_ALPHA)) }),
+    )
+
+    @Test
+    fun `a panel opened and closed leaves the word open, and the next key corrects it (#940)`() {
+        val wrong = ArrayList<String>()
+        for ((name, panel) in panels) for (lag in listOf(0, 99)) for (end in listOf(' ', ',', '\n')) {
+            fresh()
+            typeLate("a fsr", lag)
+            panel.first()
+            if (lag == 0) settle()
+            panel.second()
+            if (lag == 0) settle()
+            key(end)
+            settle()
+            if (text() != "a far$end" || events.none { it == "word fsr>far" }) wrong.add("$name, lag $lag, '$end': \"${text()}\", $events")
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test
+    fun `a word goes on after a panel, with its next letter (#940)`() {
+        for ((name, panel) in panels) for (lag in listOf(0, 99)) {
+            fresh()
+            typeLate("a fs", lag)
+            panel.first()
+            panel.second()
+            typeLate("r ", lag)
+            settle()
+            assertEquals("$name, lag $lag", "a far ", text())
+        }
+    }
+
+    /** [typed], the emoji panel opened, and an emoji put in from it, the reports [lag] keys late. */
+    private fun typeThenEmoji(typed: String, lag: Int) {
+        fresh()
+        typeLate(typed, lag)
+        tapPanel("openEmoji")
+        tapPanel("commitEmoji", "😀")
+        if (lag == 0) settle()
+    }
+
+    // One case a test: a word put back by hand is learned, and would stay as typed in the next case.
+
+    private fun emojiThenDelete(lag: Int) {
+        typeThenEmoji("a fsr", lag)
+        assertEquals("a far😀", text())
+        press(DELETE)
+        settle()
+        assertEquals("Delete takes the emoji and the fix", "a fsr", text())
+        tapPanel("commitEmoji", "🦄")
+        settle()
+        assertEquals("the word put back stays", "a fsr🦄", text())
+    }
+
+    @Test
+    fun `an emoji right after a word puts its fix in first, and Delete takes both back (#940)`() = emojiThenDelete(lag = 0)
+
+    @Test
+    fun `an emoji right after a word, reports late, puts its fix in first, and Delete takes both back (#940)`() = emojiThenDelete(lag = 99)
+
+    private fun emojiThenUndo(lag: Int) {
+        typeThenEmoji("a fsr", lag)
+        assertEquals("a far😀", text())
+        assertEquals("a fsr", undone())
+    }
+
+    @Test
+    fun `the toolbar's Undo takes back an emoji and the fix it put in (#940)`() = emojiThenUndo(lag = 0)
+
+    @Test
+    fun `the toolbar's Undo, reports late, takes back an emoji and the fix it put in (#940)`() = emojiThenUndo(lag = 99)
+
+    @Test
+    fun `an emoji after a right word leaves it as it is (#940)`() {
+        for (lag in listOf(0, 99)) {
+            typeThenEmoji("a far", lag)
+            assertEquals("lag $lag", "a far😀", text())
+            assertEquals("Undo takes the emoji only, lag $lag", "a far", undone())
+        }
+    }
+
+    private fun emojiAfterUndone(lag: Int) {
+        typeLate("a fsr ", lag)
+        assertEquals("a far ", text())
+        press(DELETE)
+        tapPanel("openEmoji")
+        tapPanel("commitEmoji", "🦄")
+        settle()
+        assertEquals("a fsr🦄", text())
+    }
+
+    @Test
+    fun `an emoji after a word the user put back leaves it as it is (#940)`() = emojiAfterUndone(lag = 0)
+
+    @Test
+    fun `an emoji after a word the user put back, reports late, leaves it as it is (#940)`() = emojiAfterUndone(lag = 99)
+    @Test
+    fun `an emoji inside a word changes none of its letters (#940)`() {
+        for (typed in listOf("", "q")) {
+            fresh()
+            field.setText("hello")
+            Selection.setSelection(field.text, 2)
+            note()
+            settle()
+            typeLate(typed, 0)
+            tapPanel("openEmoji")
+            tapPanel("commitEmoji", "😀")
+            settle()
+            assertEquals("he${typed}😀llo", text())
+        }
+    }
+
+    @Test
+    fun `an emoji after a tap elsewhere goes where the cursor is and leaves the word (#940)`() {
+        for (late in listOf(false, true)) for (dropComposing in listOf(false, true)) {
+            fresh()
+            typeLate("a fsr", if (late) 99 else 0)
+            tapPanel("openEmoji")
+            tap(1, dropComposing)
+            if (!late) settle()
+            tapPanel("commitEmoji", "😀")
+            settle()
+            assertEquals("late $late, composing dropped $dropComposing", "a😀 fsr", text())
+        }
+    }
+
+    @Test
+    fun `a password keeps what was typed before an emoji (#940)`() {
+        service.currentInputEditorInfo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        service.onStartInput(service.currentInputEditorInfo, false)
+        service.onStartInputView(service.currentInputEditorInfo, false)
+        typeThenEmoji("fsr", 0)
+        assertEquals("fsr😀", text())
+        press(DELETE)
+        settle()
+        assertTrue(text(), text().startsWith("fsr") && text().length < "fsr😀".length)
+    }
+
     private fun press(key: DynamicKeyboardView.KeyEvent) {
         call("timedKey", key)
         idle()
