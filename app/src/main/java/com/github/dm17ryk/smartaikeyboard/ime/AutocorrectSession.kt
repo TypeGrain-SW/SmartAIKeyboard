@@ -321,7 +321,8 @@ class AutocorrectSession(
 
     /**
      * A word finished by an apostrophe, whose correction waits for the rest of the word: "o'm" is
-     * "i'm", but "o'clock" and "y'all" are words of their own (see [finishContraction]).
+     * "i'm", but "o'clock" and "y'all" are words of their own (see [finishContraction]). Also a word
+     * corrected at a plain quote, put back if a letter follows ([restoreBeforeInnerQuote]).
      */
     private class Head(val typed: String, val corrected: String, val apostrophe: String, val asTyped: String = typed, val startOfSentence: Boolean = false)
     private var head: Head? = null
@@ -584,7 +585,10 @@ class AutocorrectSession(
             ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
         }
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
-        if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true || afterAbbreviationQuote()
+        if (word.isEmpty()) {
+            restoreBeforeInnerQuote()
+            attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true || afterInnerQuote()
+        }
         word.append(text)
         repeat(text.length) { touches.add(if (text.length == 1) touch else null) }
         if (picked > 0) target.composeBefore(picked, word) else target.setComposing(word)
@@ -592,12 +596,29 @@ class AutocorrectSession(
         onWordChanged(currentWord)
     }
 
-    /** A letter typed right after the plain quote of an abbreviation begun ("צה" + quote + "ל"): part of it, never checked alone (#873). */
-    private fun afterAbbreviationQuote(): Boolean {
-        val before = target.textBefore(MAX_PICKED_UP + 2)?.toString() ?: return false
-        if (before.lastOrNull() != '"') return false
-        val letters = before.dropLast(1).takeLastWhile(::isWordChar)
-        return letters.isNotEmpty() && corrector()?.opensAbbreviation(letters) == true
+    /**
+     * Whether the cursor is right after a plain quote that follows a Hebrew letter: a letter typed there is
+     * inside one word ("ק" + quote + "מ"), an abbreviation, and is never checked alone (#873).
+     */
+    private fun afterInnerQuote(): Boolean {
+        val before = target.textBefore(2) ?: return false
+        return before.length == 2 && before[1] == '"' && before[0] in HEBREW_LETTERS
+    }
+
+    /**
+     * A letter right after a plain quote shows that the quote was inside a word ("הרמב" + quote + "ם"): the
+     * letters before it, corrected at the quote as if the word ended there, go back as typed (#873).
+     */
+    private fun restoreBeforeInnerQuote() {
+        val cut = head?.takeIf { it.apostrophe == "\"" } ?: return
+        head = null
+        val wrong = cut.corrected + cut.apostrophe
+        if (!afterInnerQuote() || target.textBefore(wrong.length)?.toString() != wrong) return
+        target.deleteBefore(wrong.length)
+        target.commit(cut.asTyped + cut.apostrophe)
+        onCommitted(CommittedWord(cut.typed, cut.typed, corrected = false, touches = null, replaces = 1, id = takeWordId(),
+            startOfSentence = cut.startOfSentence))
+        previousWords = emptyList()
     }
 
     /**
@@ -1273,6 +1294,10 @@ class AutocorrectSession(
             else -> null
         }
         recheckMade = undo.takeIf { recheck != null }
+        // Corrected at a plain quote, which may turn out to be inside the word (#873).
+        if (next == "\"" && auto != null && split == null && recheck == null) {
+            head = Head(typed, auto, next, asTyped, startOfSentence = context == BigramModel.START)
+        }
         // A word of an address is never merged with the words before it either; nor the words of a split.
         // A word left open at a hyphen stays there too: for a join ([hyphenParts]), and so a word before it
         // finished while the corrector loaded is still checked once it is there ([checkLate], #796).
@@ -1855,6 +1880,7 @@ class AutocorrectSession(
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */
         private const val APOSTROPHES = "'’"
+        private val HEBREW_LETTERS = 'א'..'ת'
         private const val PERIOD = "."
         private const val SLASH = "/"
         /** Marks a corrected word may end at before an address goes on: "nmae.|x@host", "htpp:|//" (#411). */

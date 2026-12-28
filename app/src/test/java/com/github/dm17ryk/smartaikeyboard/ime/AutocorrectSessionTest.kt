@@ -621,6 +621,16 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `a Hebrew abbreviation the list lacks is one word around its plain quote, neither part corrected`() {
+        for (typed in listOf("ק\"מ", "ס\"מ", "מ\"מ", "קמ\"ר", "הרמב\"ם")) assertEquals("$typed ", typeHebrew("$typed "))
+    }
+
+    @Test
+    fun `a single Hebrew letter with a geresh stays as typed`() {
+        for (typed in listOf("מ'", "כ'")) assertEquals("$typed ", typeHebrew("$typed "))
+    }
+
+    @Test
     fun `a long-press letter with a stress mark or dagesh stays inside the word, kept as typed`() {
         val ru = TestData.corrector("ru")
         val russian = AutocorrectSession(editor) { ru }

@@ -1138,9 +1138,12 @@ class Corrector(
      */
     fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lowercase()).any(abbreviations::opens)
 
-    /** Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a prefix, #873). */
-    fun keepsAtGeresh(typed: String): Boolean =
-        typed.length > 1 && withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null }
+    /**
+     * Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a
+     * prefix), or a single Hebrew letter with it ("מ'" for metre), which is never a misspelt word (#873).
+     */
+    fun keepsAtGeresh(typed: String): Boolean = typed.length > 1 && (hasGeresh && typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
+        withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
 
     /**
      * Whether [typed] is a known abbreviation as it is written, with the plain mark (`"`, `'`) or its own sign (״ ׳), also
