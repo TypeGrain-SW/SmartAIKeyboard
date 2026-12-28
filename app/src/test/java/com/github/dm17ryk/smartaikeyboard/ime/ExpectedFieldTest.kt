@@ -777,22 +777,6 @@ class ExpectedFieldTest {
     }
 
     @Test
-    fun `a late report from before the read while a Delete key event's is still to come is the keyboard's own (#877)`() {
-        // "hello", Space, a read (the history's snapshot) before its report, Delete, the cursor read: then the Space's report.
-        field.fieldStarted()
-        read("hello")
-        field.committed(" ", 1)
-        read("hello ")
-        checkedDelete("hello ")
-        field.cursorRead(5)
-        field.selectionReported(6, 6, wordOpen = true)
-        assertEquals("the Space's", ExpectedField.Report.LATE, field.lastReport)
-        assertEquals("the cursor read stays", 5, field.cursor)
-        field.selectionReported(5, 5, wordOpen = true)
-        assertEquals("the Delete's", ExpectedField.Report.NEWEST, field.lastReport)
-    }
-
-    @Test
     fun `a batch leaves one state, none when it ends where it began`() {
         field.fieldStarted()
         read("hello ")

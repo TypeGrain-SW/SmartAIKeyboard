@@ -392,9 +392,8 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         val deleteAt = if (ours || late >= 0) -1 else unreadStates.indexOf(Sent(reported, composingReported))
         val unreadLate = deleteAt >= 0 && (deleteAt < unreadStates.lastIndex || sentAfterUnread || deleteFirst) &&
             clock() - unreadStates[deleteAt].at <= OPEN_MS
-        // Newer selections of the keyboard's still to be reported, the Delete key events' since the read among them:
-        // the one from before the read may be late (#763).
-        val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty() || unreadStates.isNotEmpty()) ||
+        // Newer selections of the keyboard's still to be reported: the one from before the read may be late (#763).
+        val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty()) ||
             unreadLate
         val farthest = maxOf(reported.second, composingReported?.second ?: 0)
         // Composing text the keyboard's edits had then and have no more, or a selection past the end of the text
