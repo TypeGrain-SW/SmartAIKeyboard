@@ -56,8 +56,16 @@ data class LanguageManifest(
     val license: String? = null,
 ) {
     companion object {
-        /** The newest manifest schema this app reads. */
-        const val FORMAT = 1
+        /**
+         * The newest manifest schema this app reads.
+         *
+         * The rule (#852): the reader is strict, so every new manifest field, pack file, mark or line
+         * form raises FORMAT, or has a test that gates it (the pack is offered only to builds that read
+         * it). A pack that uses one says so in "minFormat" ([PackFormat.needed]): an older app then
+         * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
+         * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
+         */
+        const val FORMAT = 3
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -77,14 +85,14 @@ data class LanguageManifest(
             LanguageEntry.WORDS -> "words.tsv"
             LanguageEntry.BIGRAMS -> "bigrams.tsv"
             LanguageEntry.MISSPELLINGS -> "misspell.tsv"
-            LanguageEntry.MISSPELLED_ENDINGS -> "misspell_endings.tsv" // #773: builds before it refuse a pack that holds it
+            LanguageEntry.MISSPELLED_ENDINGS -> "misspell_endings.tsv" // #773, format 2
             LanguageEntry.SPELLING -> "spelling.tsv"
             LanguageEntry.ABBREVIATIONS -> "abbrev.tsv"
             LanguageEntry.NAMES -> "names.tsv"
             LanguageEntry.PHRASES -> "phrases.tsv"
             LanguageEntry.EMOJI -> "emoji.tsv"
-            LanguageEntry.CHECK_RULES -> "rules.txt" // the check's rules, as in assets/rules/<lang>.txt
-            LanguageEntry.RUDE -> "rude.txt" // #907: builds before it refuse a pack that holds it
+            LanguageEntry.CHECK_RULES -> "rules.txt" // the check's rules, as in assets/rules/<lang>.txt; format 2
+            LanguageEntry.RUDE -> "rude.txt" // #907, format 2
         }
 
         /** The file of a layout the pack brings itself. */
@@ -320,6 +328,7 @@ data class LanguageManifest(
                 finalForms = letterMap(obj, "finalForms"),
                 wordMarks = letters(obj, "wordMarks", 16),
                 rareSpellingSlipLength = obj.optInt("rareSpellingSlipLength", 1..64) ?: Int.MAX_VALUE,
+                gluedParticles = letters(obj, "gluedParticles", 16),
             )
             obj.finish()
             // A manifest with no special rules gets the shared DEFAULT, as code did before.

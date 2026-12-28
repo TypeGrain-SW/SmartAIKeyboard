@@ -3,6 +3,30 @@ licensed under Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 Every 50th sentence by id; these sentences were not counted into the word pair files in
 app/src/main/assets/dict/*.bigrams.txt.
 
+heldout_ru.txt (#703): rare Russian words typed right, which the corrector must leave alone. Source:
+FrequencyWords 2018, ru_full.txt (Hermit Dave, from the OpenSubtitles 2018 corpus, CC BY-SA 4.0), the
+words seen 10 to 19 times (below the word list's cut of 20). The first 2,000 lines (2026-12-07) were
+drawn from that band and sorted; how they were drawn was not written down.
+In #703 the list was cleaned and made 4,000 lines long, so that a larger dictionary, which knows more of
+it, does not make the guards that skip known words thinner:
+- Candidates: an entry with a run of three letters that no word of OpenCorpora (read with pymorphy3) and
+  no stem of the LibreOffice Russian Hunspell dictionary (tools/dict_paradigms) has (ё read as е, each
+  part of a hyphenated word on its own), and that neither of them, nor the keyboard's word list, nor the
+  names lists (tools/make_proper_nouns_out first_names_ru.txt and places_ru.txt, names/names_ru.txt) knows.
+- A reading by hand decides: junk (mostly text in a wrong code page, "мюбепмъйю" for "наверняка") and
+  misspellings go out, as neither is a rare word typed right; names, loan words, slang and drawn-out
+  words ("давааай") stay.
+- 31 of the old lines went, and the other 1,969 keep their order at the front: аоямы бгцкъд бяеис видишы
+  гюмнбн гюундх давй дбепх йкчвх йювеярбе кккп коиечио краоавица кягу лоияа люййщи меялнрпъ мнплю оеямх
+  опхдер помочы присядте сбепемш ьрсйю юкэанл юмдпе ярнърэ ярпюмс яслюяьедьхи яхдх яью.
+- 2,031 lines follow them, sorted: the pool is the band's words of Russian letters and hyphens that are
+  not in the list and not in the keyboard's word list of commit 81fe2aac1, sorted (47,146 words);
+  Python's random.Random(703).sample(pool, len(pool)) gives the order, and the words are taken in it,
+  passing over the candidates the reading put out, until the list has 4,000 lines. Put out on the way:
+  яосяръ сярюкю ъякх нпж мюбепмъйю йюйху нммх крйем нярюбхк ажояа онбепмскюяэ явхрюеьэ ьйнке унпньецн
+  чпх пнб тхкэл йатастяажгйе пюяярюрэяъ людюл онлнцюрэ сфхм омеияо ярюпье онеьэ дебсьйс лчмуеме апюй
+  ндмнл анкэ онялнрпхре сулжымиа сумхгйес убъёте скзаать закрь нужнь азыя сьели джакуззи опейпюрх.
+
 FROZEN split (#550): frozen/frozen_<lang>.txt, run by FrozenEvalTest, which prints the lines marked
 FROZEN. It is only for judging a release, never for tuning: do not change Corrector.Config, the
 dictionary or any rule because of a FROZEN number. The cases are files made once (a seed over the live

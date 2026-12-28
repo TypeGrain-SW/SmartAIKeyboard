@@ -1,8 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.engine.pack
 
+import com.github.dm17ryk.smartaikeyboard.engine.AssetSource
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
@@ -81,6 +84,75 @@ class PackSourceTest {
         // A listed file that is gone reads as none, never as an error.
         File(dir, "bigrams.tsv").delete()
         assertNull(pack.open(LanguageEntry.BIGRAMS))
+    }
+
+    private fun source(
+        files: Map<LanguageEntry, String>,
+        ownRules: LanguageRules = LanguageRules.DEFAULT,
+    ) = object : LanguageSource {
+        override val id = "de"
+        override val rules = ownRules
+        override fun open(entry: LanguageEntry) = files[entry]?.reader()?.buffered()
+    }
+
+    private fun needed(entry: LanguageEntry, text: String) = PackFormat.needed(source(mapOf(entry to text)))
+
+    @Test
+    fun `no pack uses a newer field, file or mark without saying so`() {
+        val bundled = KnownLanguages.ids.map { id ->
+            val manifest = BundledPacks.manifest(id)
+            manifest to AssetSource(
+                id,
+                list = { File(TestData.assetsDir, it).list() },
+                openAsset = { File(TestData.assetsDir, it).inputStream() },
+                rules = manifest.rules,
+            )
+        }
+        for ((manifest, pack) in bundled + loadFixture().let { it.manifest to it }) {
+            val needed = PackFormat.needed(pack, manifest.files.keys)
+            assertTrue("${manifest.id} needs minFormat $needed, says ${manifest.minFormat}", needed <= manifest.minFormat)
+        }
+        // The check sees the bundled packs' files: without them it would pass for every pack.
+        for ((manifest, pack) in bundled) assertEquals(manifest.id, if (manifest.id == "ru") 3 else 2, PackFormat.needed(pack))
+    }
+
+    @Test
+    fun `what format 1 had needs format 1`() {
+        assertEquals(1, PackFormat.needed(source(emptyMap())))
+        assertEquals(1, needed(LanguageEntry.WORDS, "der\t5\n#generated forms\ndes\t1\n"))
+        assertEquals(1, needed(LanguageEntry.ABBREVIATIONS, "# a comment ^ ~.\nUSA\nUS ? # also \"us\".\n"))
+        assertEquals(1, needed(LanguageEntry.NAMES, "Berlin\nMark ?\n"))
+        assertEquals(1, needed(LanguageEntry.SPELLING, "# typed\tmeant\tcost\na\tb\t1.0\n"))
+        assertEquals(1, PackFormat.needed(source(emptyMap()), setOf("words.tsv", "emoji.tsv", "layouts/qwertz.xml")))
+    }
+
+    @Test
+    fun `each newer file, rule, mark and line needs format 2`() {
+        for (entry in listOf(LanguageEntry.MISSPELLED_ENDINGS, LanguageEntry.CHECK_RULES, LanguageEntry.RUDE)) {
+            assertEquals("$entry", 2, needed(entry, ""))
+            // Listed in the manifest is enough, there or not.
+            assertEquals("$entry", 2, PackFormat.needed(source(emptyMap()), setOf(LanguageManifest.fileOf(entry))))
+        }
+        assertEquals(2, PackFormat.needed(source(emptyMap(), LanguageRules(rareSpellingSlipLength = 10))))
+        assertEquals(2, needed(LanguageEntry.WORDS, "der\t5\n#added by a tool\ndes\t1\n"))
+        for (line in listOf("z.B.", "Dr ^", "usw ~", "St. ?")) assertEquals(line, 2, needed(LanguageEntry.ABBREVIATIONS, line))
+        for (line in listOf("Anna ?f", "Will !", "Will !m", "Berlin ^", "@name-after f Frau")) {
+            assertEquals(line, 2, needed(LanguageEntry.NAMES, line))
+        }
+        for (line in listOf("a\tb\t1.0\tkeys", "-\tb\t1.0", "word")) assertEquals(line, 2, needed(LanguageEntry.SPELLING, line))
+    }
+
+    @Test
+    fun `glued particles need format 3 (#885)`() {
+        assertEquals(3, PackFormat.needed(source(emptyMap(), LanguageRules(gluedParticles = "жб"))))
+        // A file of format 2 beside them does not lower it.
+        assertEquals(3, PackFormat.needed(source(mapOf(LanguageEntry.RUDE to ""), LanguageRules(gluedParticles = "жб"))))
+    }
+
+    @Test
+    fun `a mark no format has yet asks for more than this app reads`() {
+        assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.ABBREVIATIONS, "USA %"))
+        assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.NAMES, "Anna %"))
     }
 
     @Test

@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.lang.reflect.Modifier
 
 /**
  * The language-pack manifest (#476): the bundled languages' rules come from theirs, and a manifest
@@ -64,6 +65,8 @@ class LanguageManifestTest {
             val m = BundledPacks.manifest(id)
             assertEquals(id, 0, m.version) // the bundled copy is version 0 of its pack
             assertEquals(id, LanguageManifest.FORMAT, m.format)
+            // Each uses something newer than format 1 (#852): an app of format 1 gets TooNew, not Broken.
+            assertEquals(id, if (id == "ru") 3 else 2, m.minFormat)
             assertEquals(id, KnownLanguages.byId(id)!!.rules, m.rules)
             assertEquals(id, KnownLanguages.byId(id)!!.nativeName, m.name)
             assertEquals(id, KnownLanguages.byId(id)!!.englishName, m.englishName)
@@ -86,7 +89,7 @@ class LanguageManifestTest {
     fun `rules are read field for field`() {
         val m = ok(manifest(""""rules": {
             "wordPrefixes": ["l'", "d'"], "nonFinalLetters": "σ", "hyphenParticles": {"suffixes": ["то"], "prefixes": []},
-            "equivalentLetters": {"ё": "е"}, "finalForms": {"ς": "σ"}, "wordMarks": "'", "rareSpellingSlipLength": 10 }"""))
+            "equivalentLetters": {"ё": "е"}, "finalForms": {"ς": "σ"}, "wordMarks": "'", "rareSpellingSlipLength": 10, "gluedParticles": "жб" }"""))
         assertEquals(
             LanguageRules(
                 wordPrefixes = listOf("l'", "d'"),
@@ -96,6 +99,7 @@ class LanguageManifestTest {
                 finalForms = mapOf('ς' to 'σ'),
                 wordMarks = "'",
                 rareSpellingSlipLength = 10,
+                gluedParticles = "жб",
             ),
             m.rules,
         )
@@ -173,8 +177,8 @@ class LanguageManifestTest {
     @Test
     fun `a manifest for a newer app is too new, read no further`() {
         // Its other fields may be anything: an older app never reads them.
-        assertEquals(ManifestResult.TooNew(2), LanguageManifest.read("""{"format": 2, "kind": "keyboard-theme", "shiny": true}"""))
-        assertEquals(ManifestResult.TooNew(2), LanguageManifest.read(manifest(format = "\"format\": 3, \"minFormat\": 2")))
+        assertEquals(ManifestResult.TooNew(4), LanguageManifest.read("""{"format": 4, "kind": "keyboard-theme", "shiny": true}"""))
+        assertEquals(ManifestResult.TooNew(4), LanguageManifest.read(manifest(format = "\"format\": 5, \"minFormat\": 4")))
         // A newer schema that an older app can still read says so with minFormat.
         val m = ok(manifest(format = "\"format\": 2, \"minFormat\": 1"))
         assertEquals(2, m.format)
@@ -182,7 +186,9 @@ class LanguageManifestTest {
         broken(manifest(format = "\"format\": 1, \"minFormat\": 2"))
         broken(manifest(format = "\"format\": 0"))
         assertTrue(LanguageManifest.canRead(1))
-        assertFalse(LanguageManifest.canRead(2))
+        assertTrue(LanguageManifest.canRead(2))
+        assertTrue(LanguageManifest.canRead(3))
+        assertFalse(LanguageManifest.canRead(4))
         assertFalse(LanguageManifest.canRead(0))
     }
 
@@ -214,6 +220,29 @@ class LanguageManifestTest {
         assertTrue(LanguageManifest.read(padded.toByteArray()) is ManifestResult.Broken)
         assertTrue(LanguageManifest.read(padded.byteInputStream()) is ManifestResult.Broken)
         assertTrue(LanguageManifest.read(good.inputStream()) is ManifestResult.Ok)
+    }
+
+    /**
+     * The gate for manifest fields (#852): a new one fails here until it is listed with the format that
+     * brought it, and [PackFormat.needed] asks that format of a pack that uses it.
+     */
+    @Test
+    fun `every manifest field has the format that brought it`() {
+        fun fields(type: Class<*>) = type.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
+        assertEquals(
+            setOf("format", "minFormat", "id", "version", "name", "englishName", "script", "rtl", "layouts",
+                "defaultLayout", "longPress", "rules", "files", "credits", "license"), // all format 1
+            fields(LanguageManifest::class.java),
+        )
+        assertEquals(
+            setOf("wordPrefixes", "nonFinalLetters", "hyphenParticles", "equivalentLetters", "finalForms", "wordMarks") + // format 1
+                "rareSpellingSlipLength" + // format 2
+                "gluedParticles", // format 3
+            fields(LanguageRules::class.java),
+        )
+        assertEquals(setOf("suffixes", "prefixes"), fields(HyphenParticles::class.java))
+        assertEquals(setOf("sha256", "bytes"), fields(PackFile::class.java))
+        assertEquals(setOf("name", "by", "license", "link", "note"), fields(PackCredit::class.java))
     }
 
     @Test

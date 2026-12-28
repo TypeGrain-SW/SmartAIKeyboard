@@ -23,8 +23,9 @@ python -m venv .venv
 - `--explain WORD...` prints, for the lexemes with these forms, what the list shows of them and the
   count expected for each form.
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
+- `--fill-min N` changes the least uses of a lexeme whose paradigm is filled (default `FILL_MIN_USES`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `as_typed/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -73,7 +74,19 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   "плагиаторов"). They are found by running the corrector (TestData.correctorWithout) on the
   dictionary with and without the generated forms, over every added form (the fix it used to make)
   and over the valid words near them; a form of a lexeme the list shows 2000 times or more stays.
-  Run that sweep again after a large addition.
+  Run that sweep again after a large addition. It was run again for #703 on the dictionary with its
+  paradigms filled, over the added forms, the real forms the list lacks one or two edits from them
+  (the morphology's and the second dictionary's) and typos of the corpus words near them; the forms
+  that no longer did harm were taken out of the list.
+- Whole paradigms (#703): a lexeme the list shows `FILL_MIN_USES` (20) times or more, over all its
+  forms, gets every form it still lacks that the second dictionary has too ("знахарь" brings
+  "знахари", "санкционировать" its participles), each with `GENERATED_MIN_COUNT`. Left out: the
+  superlatives and "наи-" forms, and the active and present passive participles
+  (`FILL_SKIP_GROUP`), which were half the forms found and are seldom typed.
+- `drop/<lang>.txt`: corpus words that are no word and stand for no one word ("есеис"), one per line
+  with the reason, left out of the list. The tool stops on a word the second dictionary has; check
+  the morphology and the capitals of the corpus by hand before adding one: a name's form ("мелтона"
+  of "Мелтон") is not junk.
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",
@@ -82,7 +95,9 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   comparatives of an adjective, the plural of a noun; not "наи-" or superlative forms), each with a
   count from 15 to 19. A participle ("обновлённый": its lemma is the verb, so no lemma can name it)
   is seeded by its masculine nominative and adds its whole paradigm, sized like a qualitative
-  adjective (#595).
+  adjective (#595). A third column `form` (`техпаспортом<TAB>50<TAB>form`) adds that word as it is,
+  with no paradigm: forms written by hand of a word neither dictionary has (#703), or forms the
+  second dictionary lacks of a word the list has ("печеньке", "бизнесам").
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
