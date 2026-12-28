@@ -237,6 +237,10 @@ class LanguageManifestTest {
                 "rareSpellingSlipLength", // format 2
             fields(LanguageRules::class.java),
         )
+        // The tool that makes the catalogue (#936) refuses a field it does not know.
+        val tool = StrictJson.parse(File(TestData.moduleDir, "../tools/packs/format.json").readText()) as Map<*, *>
+        assertEquals(fields(LanguageManifest::class.java) + "kind", (tool["manifestFields"] as Map<*, *>).keys)
+        assertEquals(fields(LanguageRules::class.java), (tool["ruleFields"] as Map<*, *>).keys)
         assertEquals(setOf("suffixes", "prefixes"), fields(HyphenParticles::class.java))
         assertEquals(setOf("sha256", "bytes"), fields(PackFile::class.java))
         assertEquals(setOf("name", "by", "license", "link", "note"), fields(PackCredit::class.java))

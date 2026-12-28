@@ -112,6 +112,10 @@ jobs:
       - name: Emulator keyboard guard self-test
         run: python3 tools/emulator/test_ourkbd.py
 
+      # The tool that builds, signs and checks the catalogue of language packs (#936).
+      - name: Pack catalogue tool self-test
+        run: python3 tools/packs/test_catalog.py
+
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
 

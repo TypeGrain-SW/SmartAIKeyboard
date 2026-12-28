@@ -16,6 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
  * - in names.tsv, every mark but "?", and the "@name-after" lines;
  * - in spelling.tsv, the field "keys", left-out letters ("-") and real words;
  * - in words.tsv, the "#added" section.
+ * tools/packs/catalog.py asks the same of a pack before it lists it: change its format.json too.
  * A format 1 app refuses the new files and field, and would read the new marks wrong without saying so.
  */
 object PackFormat {
