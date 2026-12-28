@@ -23,12 +23,16 @@ internal object DictionaryEvalInputs {
     const val PREFIX_EVAL_WORDS = 1000
 
     /**
-     * The words of [lexicon] in rank order without the Hebrew words with a geresh (#761): the evals draw from
-     * the list as it was before they were added, so the frozen split keeps its guarantee and every draw stays
-     * the same. The words with an apostrophe of another language ("don't") stay in it.
+     * The words of [lexicon] in rank order without the Hebrew words with a geresh (#761) and without the words
+     * of he.txt's "#added" block (#761, #868): the evals draw from the list as it was before they were added, so
+     * the frozen split keeps its guarantee and every draw stays the same. The words with an apostrophe of another
+     * language ("don't") stay in it.
      */
-    fun rankedWords(lexicon: Lexicon, lang: String): List<String> =
-        if (lang == "he") lexicon.words().filter { '\'' !in it } else lexicon.words()
+    fun rankedWords(lexicon: Lexicon, lang: String): List<String> {
+        if (lang != "he") return lexicon.words()
+        val added = addedWords(lang)
+        return lexicon.words().filter { '\'' !in it && it !in added }
+    }
 
     /** The first [TOP_RANKS] words of [lexicon], in rank order. */
     fun topWords(lexicon: Lexicon, lang: String = ""): List<String> = rankedWords(lexicon, lang).take(TOP_RANKS)
@@ -49,7 +53,8 @@ internal object DictionaryEvalInputs {
         val full = TestData.lexicon("he")
         // Drawn as from the corpus words: a stem that is only a generated name (#748) moves no word in or out.
         val generated = generatedWords("he")
-        val corpus = { w: String -> w !in generated && '\'' !in w && full.contains(w) }
+        val added = addedWords("he")
+        val corpus = { w: String -> w !in generated && w !in added && '\'' !in w && full.contains(w) }
         val letters = TestData.letterRows("he").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
         val band = rankedWords(full, "he").let { ranked -> ranked.subList(PREFIX_EVAL_FROM, minOf(PREFIX_EVAL_TO, ranked.size)) }
             .filter { w -> w.length >= PREFIX_EVAL_MIN_LETTERS && w.all { it in letters } }
@@ -69,6 +74,12 @@ internal object DictionaryEvalInputs {
         java.io.File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").readLines(Charsets.UTF_8)
             .dropWhile { !it.startsWith("#generated") }.filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.substringBefore('\t').lowercase() }.toSet()
+
+    /** The words of [lang]'s "#added" block: the lines between its "#added" and "#generated" lines. */
+    private fun addedWords(lang: String): Set<String> =
+        java.io.File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").readLines(Charsets.UTF_8)
+            .dropWhile { !it.startsWith("#added") }.drop(1).takeWhile { !it.startsWith("#generated") }
+            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t').lowercase() }.toSet()
 
     /** Every word the dictionary-sampled evals of [lang] type or leave out. */
     fun words(lang: String): Set<String> {

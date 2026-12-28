@@ -354,7 +354,14 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         // A state from before the read, though one since looks the same (a letter typed again where Delete or
         // Undo took one, #858): reports come in order, so it is the older one.
         val inOrder = indexOfLate(reported, composingReported)
-        val i = if (inOrder >= 0) -1 else indexOfReport(sentSelections, reported, composingReported)
+        val own = if (inOrder >= 0) -1 else indexOfReport(sentSelections, reported, composingReported)
+        // A Delete key event's state exactly as reported, sent before the state of the keyboard's that only its selection
+        // matches (the letter typed where the Delete left the cursor, its composing text with it): reports come in order,
+        // so it is the Delete's (#877).
+        val deleteFirst = own >= 0 && sentSelections[own] != Sent(reported, composingReported) && unreadStates.any {
+            it == Sent(reported, composingReported) && it.order < sentSelections[own].order && clock() - it.at <= OPEN_MS
+        }
+        val i = if (deleteFirst) -1 else own
         // The state the keyboard's edits leave now, but also an older one of theirs from before the read with
         // newer ones after it, all still to be reported (a space typed again after Delete took one, #783):
         // reports come in order, so it is the older one.
@@ -368,7 +375,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         val placed = now != null || cursorKnown
         val olderState = i < 0 && placed &&
             (Sent(reported, composingReported) != currentState() && (past >= 0 || olderInOrder) || olderTwin)
-        val ours = i >= 0 || !olderState && placed && reported.first == selStart && reported.second == selEnd
+        val ours = i >= 0 || !deleteFirst && !olderState && placed && reported.first == selStart && reported.second == selEnd
         // The user's selection the last read found before its report, the keyboard's edits since gone there (#838):
         // late, and nothing moves. A report of an older edit of the keyboard's may still come before it.
         val found = foundUnreported
@@ -383,11 +390,10 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         // A Delete key event's of a run with the text not known (#783), newer edits of the keyboard's sent after it:
         // its report is one of theirs, late too (#858), as the letters typed right after it on the word picked up.
         val deleteAt = if (ours || late >= 0) -1 else unreadStates.indexOf(Sent(reported, composingReported))
-        val unreadLate = deleteAt >= 0 && (deleteAt < unreadStates.lastIndex || sentAfterUnread) &&
+        val unreadLate = deleteAt >= 0 && (deleteAt < unreadStates.lastIndex || sentAfterUnread || deleteFirst) &&
             clock() - unreadStates[deleteAt].at <= OPEN_MS
-        // Newer selections of the keyboard's still to be reported, the Delete key events' since the read among them:
-        // the one from before the read may be late (#763).
-        val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty() || unreadStates.isNotEmpty()) ||
+        // Newer selections of the keyboard's still to be reported: the one from before the read may be late (#763).
+        val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty()) ||
             unreadLate
         val farthest = maxOf(reported.second, composingReported?.second ?: 0)
         // Composing text the keyboard's edits had then and have no more, or a selection past the end of the text
