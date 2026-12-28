@@ -106,10 +106,11 @@ class Letters:
         self.turned_comma = TURNED_COMMA in raw
         self.apostrophe_letter = APOSTROPHE_LETTER in raw and self.lang not in PLAIN_APOSTROPHE
         self.joins = not any(ch.lower() != ch.upper() or '\u05d0' <= ch <= '\u05ea' for ch in raw)
+        cyrillic = any('CYRILLIC' in unicodedata.name(ch, '') for ch in raw)
+        self.stress = {mark: letter for mark, letter in STRESS.items() if cyrillic and mark not in raw}
         self.allowed = {ch for item in letters for ch in self.normal(item)} - set("'-" + JOINERS)
         if not self.allowed:
             raise ValueError('no letters for %s' % lang)
-        self.cyrillic = any('CYRILLIC' in unicodedata.name(ch, '') for ch in self.allowed)
         others = ''.join(re.escape(ch) for ch in sorted(self.allowed) if not re.match(r'\w', ch))
         # A run of everything that belongs to one word, foreign letters, marks and digits too: such a word goes as a whole.
         self.token = re.compile(r"[\w'\-״%s%s%s]+" % (JOINERS, MARKS, others))
@@ -139,19 +140,17 @@ class Letters:
             text = re.sub(r'(?<=[א-ת])"(?=[א-ת])', '״', text.replace('׳', "'"))
         if self.lang in TURKIC_I:
             text = text.replace('I', 'ı').replace('İ', 'i')
-        return unicodedata.normalize('NFC', text.lower())
+        text = unicodedata.normalize('NFC', text.lower())
+        for mark, letter in self.stress.items():
+            text = text.replace(mark, letter)
+        return text
 
     def words(self, text):
         return [word for word in self.candidates(text) if word]
 
     def candidates(self, text):
         """Every word of the text as it is counted, None for one that is not of this language."""
-        text = self.normal(text)
-        if self.cyrillic:
-            for mark, letter in STRESS.items():
-                if mark not in self.allowed:
-                    text = text.replace(mark, letter)
-        for token in self.token.findall(text):
+        for token in self.token.findall(self.normal(text)):
             short = token.rstrip("'-_")
             token = short if short in self.clipped else token.strip("'-_״·\u200c")
             if token:
@@ -261,9 +260,8 @@ def count_source(source, lines, letters, codes=(), wiki=None, partial=False):
             if not count.isdigit():
                 raise ValueError('line %d is not "word count"' % number)
             texts += 1
-            found = list(letters.candidates(word))
-            if len(found) == 1 and found[0] and letters.normal(word).strip().strip("'-") == found[0].strip("'"):
-                counts[found[0]] += int(count)
+            if letters.token.fullmatch(letters.normal(word).strip()):  # one word and nothing else ("3.haus")
+                counts.update({found: int(count) for found in letters.words(word)})
         return counts, None, texts
     if source == 'wikipedia':
         pages = collections.Counter()

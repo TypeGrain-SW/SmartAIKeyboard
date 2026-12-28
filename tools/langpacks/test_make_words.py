@@ -210,6 +210,16 @@ class FoundWhileReading(unittest.TestCase):
         self.assertEqual({'haus': 6}, dict(counts))
 
 
+    def test_a_count_line_is_read_as_the_text_is(self):
+        for lang, line, word in (('ru', 'приве\u0301т', 'привет'), ('ru', 'Приве\u0300т', 'привет'), ('ru', 'М\u0418\u0300Р', 'мир'),
+                                 ('mk', 'с\u0450', 'с\u0450'), ('he', '\ufb2a\u05b8\u05dc\u05d5\u05dd', 'שלום'), ('ca', 'col·lecció', 'col·lecció'),
+                                 ('fa', 'ما\u200c', 'ما'), ('uz', 'bog‘', 'bogʻ'), ('af', "'n", "'n"), ('de', "'Haus'", 'haus'),
+                                 ('hy', 'ինչպե՞ս', 'ինչպես'), ('ro', '\u015fi', 'și')):
+            letters = tool.Letters(lang, tool.table_letters(lang))
+            self.assertEqual([word], list(letters.words(line)), lang)
+            self.assertEqual({word: 30}, dict(tool.count_source('counts', [line + ' 30\n'], letters)[0]), lang)
+
+
 class Wikitext(unittest.TestCase):
     def words(self, text):
         return list(DE.words(tool.plain(text)))
