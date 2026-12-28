@@ -246,6 +246,18 @@ class LanguageManifestTest {
         assertEquals(setOf("name", "by", "license", "link", "note"), fields(PackCredit::class.java))
     }
 
+    /** tools/packs/catalog.py (#936) refuses the manifests this reader refuses: both read these cases. */
+    @Test
+    fun `the catalogue tool's manifest cases are right`() {
+        val tool = StrictJson.parse(File(TestData.moduleDir, "../tools/packs/format.json").readText()) as Map<*, *>
+        val cases = tool["manifestCases"] as List<*>
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            val (extra, taken) = case as List<*>
+            assertEquals("$extra", taken, LanguageManifest.read(manifest(extra as String)) is ManifestResult.Ok)
+        }
+    }
+
     @Test
     fun `a layout id is plain`() {
         assertTrue(LanguageManifest.isLanguageId("sr-Latn"))

@@ -142,6 +142,22 @@ class CatalogTest(unittest.TestCase):
         for name, line, needed in catalog.FORMATS['lineCases']:
             self.assertEqual(needed, catalog.line_format(name, line), (name, line))
 
+    def test_a_manifest_is_taken_exactly_where_the_app_takes_it(self):
+        self.assertEqual(set(catalog.FORMATS['manifestFields']), set(catalog.MANIFEST_CHECKS))
+        self.assertEqual(set(catalog.FORMATS['ruleFields']), set(catalog.RULE_CHECKS))
+        base = {'format': 1, 'kind': 'language', 'id': 'de', 'version': 1, 'name': 'Deutsch', 'englishName': 'German'}
+        for extra, taken in catalog.FORMATS['manifestCases']:
+            manifest = {**base, **json.loads('{' + extra + '}')}
+            with self.subTest(extra):
+                if taken:
+                    catalog.check_manifest(manifest)
+                else:
+                    self.refused('manifest', catalog.check_manifest, manifest)
+        for key in base:
+            self.refused(key, catalog.check_manifest, {k: v for k, v in base.items() if k != key})
+        self.refused('manifest.name', catalog.check_manifest, {**base, 'name': '\ud800'})
+        self.refused('manifest.rtl', catalog.read_pack, self.pack(rtl='yes'))
+
     def test_a_broken_pack_is_refused(self):
         self.refused('unknown field "shiny"', catalog.read_pack, self.pack(shiny=True))
         self.refused('unknown field "shiny"', catalog.read_pack, self.pack(rules={'shiny': 1}))
@@ -154,8 +170,9 @@ class CatalogTest(unittest.TestCase):
         self.refused('not a file a pack may hold', catalog.read_pack, self.pack(files={'../x': ''}))
         self.refused('not a file a pack may hold', catalog.read_pack, self.pack(files={'layouts/qwertz.xml': ''}))
         catalog.read_pack(self.pack(files={'layouts/qwertz.xml': ''}, layouts=['qwertz']))
-        wrong = {'words.tsv': {'sha256': '0' * 64, 'bytes': 6}}
-        self.refused('not the size and SHA-256', catalog.read_pack, self.with_listed(wrong))
+        sha256 = hashlib.sha256(b'der\t5\n').hexdigest()
+        for listed in ({'sha256': '0' * 64, 'bytes': 6}, {'sha256': sha256, 'bytes': 6.0}, {'sha256': sha256}, None):
+            self.refused('not the size and SHA-256', catalog.read_pack, self.with_listed({'words.tsv': listed}))
         path = os.path.join(self.dir, 'x.zip')
         catalog.write_file(path, b'not a zip')
         self.refused('not a plain zip', catalog.read_pack, path)

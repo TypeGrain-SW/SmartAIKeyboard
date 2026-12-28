@@ -84,9 +84,18 @@ def is_language_id(value):
     return isinstance(value, str) and bool(LANGUAGE_ID.fullmatch(value)) and value.split('-')[0] not in OLD_IDS
 
 
+def length(value):
+    """In UTF-16 units, as the app counts."""
+    return len(value.encode('utf-16-le', 'surrogatepass')) // 2
+
+
+def is_text(value, longest):
+    return isinstance(value, str) and bool(value.strip()) and length(value) <= longest \
+        and not any(c < ' ' or c == '\x7f' or '\ud800' <= c <= '\udfff' for c in value)
+
+
 def is_name(value):
-    return isinstance(value, str) and bool(value.strip()) and len(value.encode('utf-16-le')) <= 128 \
-        and not any(c < ' ' or c == '\x7f' for c in value)
+    return is_text(value, 64)
 
 
 def is_https(url):
@@ -129,17 +138,94 @@ def line_format(name, line):
     return 1
 
 
+def is_word_list(value, most, longest, good=lambda word: True):
+    return isinstance(value, list) and len(value) <= most \
+        and all(is_text(w, longest) and not any(map(str.isspace, w)) and good(w) for w in value) and len(value) == len(set(value))
+
+
+def is_letters(value, longest):
+    return isinstance(value, str) and length(value) <= longest and len(value) == len(set(value)) \
+        and not any(c.isspace() or c < ' ' for c in value)
+
+
+def is_letter_map(value):
+    def letter(c):
+        return isinstance(c, str) and length(c) == 1 and not c.isspace()
+    return isinstance(value, dict) and len(value) <= 128 and all(letter(a) and letter(b) and a != b for a, b in value.items())
+
+
+def is_long_press(value):
+    return isinstance(value, dict) and len(value) <= 128 and all(
+        len(letter) == 1 and isinstance(options, str) and options.strip() and length(options) <= 64 and not any(c < ' ' for c in options)
+        for letter, options in value.items())
+
+
+def is_particles(value):
+    return value is None or isinstance(value, dict) and set(value) <= {'suffixes', 'prefixes'} \
+        and all(is_word_list(v, 32, 16) for v in value.values())
+
+
+def is_credit(value):
+    longest = {'name': 128, 'by': 256, 'license': 64, 'link': 256, 'note': 1024}
+    return isinstance(value, dict) and {'name', 'by', 'license'} <= set(value) <= set(longest) \
+        and all(is_text(v, longest[k]) for k, v in value.items()) and value.get('link', 'https://').startswith('https://')
+
+
+# What LanguageManifest.kt asks of each field; every field of format.json has its line here.
+LAYOUT_ID = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+MANIFEST_CHECKS = {
+    'format': lambda v: whole(v, 1, PACK_FORMAT),
+    'minFormat': lambda v: whole(v, 1, PACK_FORMAT),
+    'kind': lambda v: v == 'language',
+    'id': is_language_id,
+    'version': lambda v: whole(v, 1, INT_MAX),  # 0 is the copy bundled with the app
+    'name': is_name,
+    'englishName': is_name,
+    'script': lambda v: isinstance(v, str) and bool(re.fullmatch('[A-Z][a-z]{3}', v)),
+    'rtl': lambda v: isinstance(v, bool),
+    'layouts': lambda v: is_word_list(v, 16, 32, LAYOUT_ID.fullmatch),
+    'defaultLayout': lambda v: is_text(v, 32),
+    'longPress': is_long_press,
+    'rules': lambda v: isinstance(v, dict),
+    'files': lambda v: isinstance(v, dict),
+    'credits': lambda v: isinstance(v, list) and len(v) <= 32 and all(map(is_credit, v)),
+    'license': lambda v: is_text(v, 64),
+}
+RULE_CHECKS = {
+    'wordPrefixes': lambda v: is_word_list(v, 256, 16),
+    'nonFinalLetters': lambda v: is_letters(v, 64),
+    'hyphenParticles': is_particles,
+    'equivalentLetters': is_letter_map,
+    'finalForms': is_letter_map,
+    'wordMarks': lambda v: is_letters(v, 16),
+    'rareSpellingSlipLength': lambda v: whole(v, 1, 64),
+}
+
+
+def check_manifest(manifest):
+    """Refuses a manifest the app would refuse; the files it lists are checked with the zip."""
+    for key in ('format', 'kind', 'id', 'version', 'name', 'englishName'):
+        if key not in manifest:
+            raise Refused(f'manifest.{key}: missing')
+    for path, fields, checks in (('manifest', manifest, MANIFEST_CHECKS), ('manifest.rules', manifest.get('rules', {}), RULE_CHECKS)):
+        if not isinstance(fields, dict):
+            raise Refused(f'{path}: not an object')
+        for field, value in fields.items():
+            if field not in checks:
+                raise Refused(f'{path}: unknown field "{field}"')
+            if not checks[field](value):
+                raise Refused(f'{path}.{field}: a bad value')
+    if manifest.get('minFormat', 1) > manifest['format']:
+        raise Refused('manifest.minFormat: above format')
+    if 'defaultLayout' in manifest and manifest['defaultLayout'] not in manifest.get('layouts', []):
+        raise Refused('manifest.defaultLayout: not in layouts')
+
+
 def needed_format(manifest, files):
     """The oldest manifest format that reads this pack right; [files] is each file's bytes by name."""
     needed = 1
-    for path, fields, known in (('manifest', manifest, FORMATS['manifestFields']),
-                                ('manifest.rules', manifest.get('rules', {}), FORMATS['ruleFields'])):
-        if not isinstance(fields, dict):
-            raise Refused(f'{path}: not an object')
-        for field in fields:
-            if field not in known:
-                raise Refused(f'{path}: unknown field "{field}"')
-            needed = max(needed, known[field])
+    for fields, since in ((manifest, FORMATS['manifestFields']), (manifest.get('rules', {}), FORMATS['ruleFields'])):
+        needed = max([needed] + [since[field] for field in fields])
     for name, data in files.items():
         if LAYOUT_FILE.fullmatch(name):
             continue
@@ -175,27 +261,9 @@ def read_pack(path):
     if manifest_bytes is None or len(manifest_bytes) > MAX_MANIFEST_BYTES:
         raise Refused('no manifest.json, or one that is too big')
     manifest = parse_json(manifest_bytes, 'manifest')
-
-    if manifest.get('kind') != 'language':
-        raise Refused('manifest.kind: not a language pack')
-    if not is_language_id(manifest.get('id')):
-        raise Refused('manifest.id: not a language id')
-    if not whole(manifest.get('version'), 1, INT_MAX):
-        raise Refused('manifest.version: not a whole number of 1 or more')
-    for key in ('name', 'englishName'):
-        if not is_name(manifest.get(key)):
-            raise Refused(f'manifest.{key}: missing, empty or too long')
-    fmt = manifest.get('format')
-    if not whole(fmt, 1, PACK_FORMAT):
-        raise Refused(f'manifest.format: not 1 to {PACK_FORMAT}')
-    min_format = manifest.get('minFormat', fmt)
-    if not whole(min_format, 1, fmt):
-        raise Refused(f'manifest.minFormat: not 1 to {fmt}')
-
-    layouts = manifest.get('layouts', [])
-    listed = manifest.get('files', {})
-    if not isinstance(layouts, list) or not isinstance(listed, dict):
-        raise Refused('manifest: layouts or files are not of the right type')
+    check_manifest(manifest)
+    min_format = manifest.get('minFormat', manifest['format'])
+    layouts, listed = manifest.get('layouts', []), manifest.get('files', {})
     if set(listed) != set(files):
         raise Refused(f'the zip and manifest.files differ: {", ".join(sorted(set(listed) ^ set(files)))}')
     if 'words.tsv' not in files:
@@ -204,7 +272,8 @@ def read_pack(path):
         layout = LAYOUT_FILE.fullmatch(name)
         if name not in FORMATS['files'] and not (layout and layout.group(1) in layouts):
             raise Refused(f'{name}: not a file a pack may hold')
-        if listed[name] != {'sha256': hashlib.sha256(content).hexdigest(), 'bytes': len(content)}:
+        size = listed[name].get('bytes') if isinstance(listed[name], dict) else None
+        if type(size) is not int or listed[name] != {'sha256': hashlib.sha256(content).hexdigest(), 'bytes': len(content)}:
             raise Refused(f'{name}: not the size and SHA-256 in the manifest')
 
     needed = needed_format(manifest, files)
