@@ -13,8 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
-import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
-import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
@@ -44,18 +43,17 @@ fun backgroundPage(host: SettingsHost): PageContent {
 internal class BackdropGallery(private val host: SettingsHost) {
     private val ctx = host.activity
     private val typing = TypingPrefs(ctx)
-    private val languages by lazy { KeyboardLanguage.all(ctx) }
+    private val languages by lazy { KeyboardLanguages(ctx).enabled() }
     private val appLanguages by lazy { AppLanguages.of(ctx) }
-    private val keysAcross = mutableMapOf<Int, Int>()
+    private val keysAcross = mutableMapOf<String, Int>()
 
     /** A photo can be positioned without an editor. Use the keyboard's opening language for a new app. */
     private fun largeKeysAcross(): Int {
         val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.map { it.id })
             ?: ctx.resources.configuration.locales[0].language
         val language = languages.firstOrNull { it.id == code } ?: languages.first()
-        return keysAcross.getOrPut(language.resId) {
-            val standard = KeyboardLoader.load(ctx, language.resId)
-            LargeKeysLayout.keysAcross(LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = true))
+        return keysAcross.getOrPut(language.id) {
+            LargeKeysLayout.keysAcross(LargeKeysLayout.reflow(language.spec, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = true))
         }
     }
 
