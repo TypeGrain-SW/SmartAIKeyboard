@@ -84,6 +84,7 @@ data class LanguageManifest(
             LanguageEntry.PHRASES -> "phrases.tsv"
             LanguageEntry.EMOJI -> "emoji.tsv"
             LanguageEntry.CHECK_RULES -> "rules.txt" // the check's rules, as in assets/rules/<lang>.txt
+            LanguageEntry.RUDE -> "rude.txt" // #907: builds before it refuse a pack that holds it
         }
 
         /** The file of a layout the pack brings itself. */

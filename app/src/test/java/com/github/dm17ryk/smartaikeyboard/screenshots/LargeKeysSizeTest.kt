@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -114,10 +115,14 @@ class LargeKeysSizeTest(
                     check(dp >= MIN_HINT_DP - HINT_SLACK_DP) { "$case: the hints are only ${fmt(dp, 1)} dp tall" }
                 }
             }
-            // On its face with its tail margin, at every size, with hints and Shift (#768), but a face not measured as drawn.
-            if (skinId !in UNMEASURED_FACE) {
-                check(large.offFace.isEmpty()) { "$case: letters off their faces or short of their tail margin: ${large.offFace}" }
+            // A honeycomb's hint over its letter at the hexagon's top point keeps [HEX_TOP_GAP_DP] off its ink (#778), the tall
+            // letters' (й, ф, б) and Shift's capitals' too: nearer, "1" over "й" read as one sign.
+            if (hints && Skins.byId(skinId)?.outline == KeyOutline.HONEYCOMB) {
+                val near = large.overGaps.filter { it.second < HEX_TOP_GAP_DP * large.density - GAP_SLACK_PX }
+                check(near.isEmpty()) { "$case: hints nearer their letters than ${fmt(HEX_TOP_GAP_DP, 0)} dp: ${near.map { "${it.first} ${fmt(it.second / large.density, 2)} dp" }}" }
             }
+            // On its face with its tail margin, at every size, with hints and Shift (#768): a honeycomb's hexagon as drawn (#778).
+            check(large.offFace.isEmpty()) { "$case: letters off their faces or short of their tail margin: ${large.offFace}" }
             // A wide letter is drawn narrower (#768), never past the least width; a normal key's never.
             check(normal.narrowed.isEmpty()) { "$case: normal letters drawn narrower: ${normal.narrowed}" }
             val tooNarrow = large.narrowed.filter { it.second < LEAST_SCALE_X - SCALE_SLACK }
@@ -146,6 +151,8 @@ class LargeKeysSizeTest(
         val offFace: List<String>,
         val density: Float,
         val narrowed: List<Pair<String, Float>>,
+        /** Each letter whose hint is over it, with the room between their inks, px. */
+        val overGaps: List<Pair<String, Float>>,
     )
 
     private fun page(hints: Boolean, large: Boolean, shift: Boolean): Page {
@@ -181,6 +188,7 @@ class LargeKeysSizeTest(
         val sizes = mutableListOf<Float>()
         val offFace = mutableListOf<String>()
         val narrowed = mutableListOf<Pair<String, Float>>()
+        val overGaps = mutableListOf<Pair<String, Float>>()
         val rows = (0 until keys.childCount).map { keys.getChildAt(it) }.dropLast(1)
         val cells = rows.flatMap { descendants(it).filterIsInstance<FrameLayout>().toList() }
         // As drawn: a keycap gets its bounds, and moves its labels onto its face, only when it is drawn.
@@ -197,8 +205,11 @@ class LargeKeysSizeTest(
             sizes += size
             if (main.textScaleX != 1f) narrowed += shown to main.textScaleX
             texts.firstOrNull { it !== main && it.text.isNotBlank() }?.let {
-                hints += inkOf(it)
+                val hint = inkOf(it)
+                hints += hint
                 hintSizes += it.textSize * it.scaleY
+                // Over its letter: the room between them.
+                if (hint.right > ink.left && hint.left < ink.right && hint.bottom <= ink.centerY()) overGaps += "$shown under ${it.text}" to ink.top - hint.bottom
             }
             // A ring glyph is laid out by its face (#483).
             if ((main as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) continue
@@ -216,7 +227,7 @@ class LargeKeysSizeTest(
             val corners = listOf(inner.left to inner.top, inner.right to inner.top, inner.left to inner.bottom, inner.right to inner.bottom)
             if (corners.any { (x, y) -> !face.holds(x - rect.centerX(), y - rect.centerY(), -reach) }) offFace += "$shown $ink on $rect"
         }
-        return Page(letters, hints, hintSizes, sizes, offFace, keys.resources.displayMetrics.density, narrowed)
+        return Page(letters, hints, hintSizes, sizes, offFace, keys.resources.displayMetrics.density, narrowed, overGaps)
     }
 
     /**
@@ -314,18 +325,16 @@ class LargeKeysSizeTest(
          */
         private const val FLOOR_HINT = 0.8f
 
-        /**
-         * The skins whose faces are not measured as drawn, left for #778: honey_dark's interlocking hexagons. Their large
-         * letters are fitted as a normal key's, at a normal key's size, and may reach over the face as measured here.
-         */
-        private val UNMEASURED_FACE = setOf("honey_dark")
-
         /** A letter this much larger than the normal keys' size is still drawn at it, the views' rounding aside. */
         private const val NORMAL_SLACK = 1.01f
 
         /**
          * The skins whose faces leave less room than [MIN_GROWTH] takes (#768), each with its least growth as measured
-         * (less 0.02) in any of the cases above, by the letters' ink: honey's hexagons are left for #778, and the ring
+         * (less 0.02) in any of the cases above, by the letters' ink: a lone hexagon's with hints (honey_light, blueprint:
+         * their corner hint under the hexagon's slanted edge, the letters under it, the mechanical Russian pages at a normal
+         * key's size; a honeycomb's hints at its top points leave honey_dark at least 1.37 on its mechanical Russian page,
+         * #778: each row's hints stand at the top its widest takes, the "№" over х, and the letters under the narrower
+         * ones fit that much lower), and the ring
          * glyph skin's round faces are laid out by their rings. The typewriter, steam and sweet mix skins' round faces
          * inside their rims hold the letters centred (#779), at least 1.2 times a normal key's: the circle's narrowing
          * top and foot hold the tall letters (Й, Щ, ק). A growth under 1 is a page at the normal
@@ -354,8 +363,8 @@ class LargeKeysSizeTest(
             "laser" to 0.92f,
             "alien_glyphs" to 0.98f,
             "alien_membrane" to 0.98f,
-            "honey_light" to 0.96f,
-            "honey_dark" to 0.96f,
+            "honey_light" to 0.98f,
+            "honey_dark" to 1.35f,
             "blueprint" to 0.98f,
             "newyear_red_gold" to 0.95f,
             "newyear_silver_blue" to 0.90f,
@@ -376,6 +385,12 @@ class LargeKeysSizeTest(
             "crystal_silver" to 1.09f,
             "diamond_platinum" to 1.09f,
         )
+
+        /** The least room between a honeycomb's hint at the top point and its letter under it, dp (DynamicKeyboardView's HEX_TOP_GAP_DP, #778). */
+        private const val HEX_TOP_GAP_DP = 2f
+
+        /** The views' whole-pixel rounding, for [HEX_TOP_GAP_DP]. */
+        private const val GAP_SLACK_PX = 0.5f
 
         /** The narrowest a Large key's wide letter is drawn (DynamicKeyboardView's LARGE_MIN_SCALE_X), as a share of its width. */
         private const val LEAST_SCALE_X = 0.8f

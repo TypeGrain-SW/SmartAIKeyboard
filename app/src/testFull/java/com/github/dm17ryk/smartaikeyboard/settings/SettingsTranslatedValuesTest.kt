@@ -34,6 +34,9 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.C
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.Companion.setLanguage
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.Companion.shownTexts
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.English
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -54,6 +57,7 @@ class SettingsTranslatedValuesTest {
     @After
     fun tearDown() {
         InstallSource.forTests = null
+        app.getSharedPreferences(StylePrefs.FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     /** Each problem, failure, label and line Settings can show, in Russian and in Hebrew. */
@@ -88,6 +92,26 @@ class SettingsTranslatedValuesTest {
         }
     }
 
+    /**
+     * Every built-in theme and collection has its name in the languages (#775), and a style saved before
+     * the names were translated opens with the same theme: the id is the key, never the name.
+     */
+    @Test
+    fun `every built-in theme is named and a saved theme opens unchanged`() {
+        assertEquals(emptyList<String>(), Themes.ALL.map { it.id }.filter { it !in NAMED_THEME_IDS })
+        assertEquals(emptyList<String>(), Themes.COLLECTIONS.map { it.first }.filter { it !in TITLED_COLLECTIONS })
+        // As an older build saved it: the theme's id under the style's key.
+        app.getSharedPreferences(StylePrefs.FILE, Context.MODE_PRIVATE).edit().putString(KeyboardStyle.THEME, "ivory_brass").commit()
+        setLanguage("ru")
+        val theme = StylePrefs.load(app).theme
+        assertEquals("ivory_brass", theme.id)
+        assertEquals("Ivory & Brass", theme.name)
+        assertEquals(app.getString(R.string.theme_ivory_brass), theme.label(app))
+        assertEquals("Кость и латунь", theme.label(app))
+        // A theme no build names (a user's own) keeps its text.
+        assertEquals("My blue", theme.copy(id = "own_1", name = "My blue").label(app))
+    }
+
     private fun wordedValues(c: Context): List<String> {
         val gb = 1_000_000_000L
         val problems = listOf(
@@ -114,6 +138,7 @@ class SettingsTranslatedValuesTest {
             Style.entries.map { it.label(c) } +
             listOf(InstallSource.Origin.Updater, InstallSource.Origin.ApkFile, InstallSource.Origin.ApkFileFrom("org.telegram.messenger"))
                 .map { it.label(c) } +
-            GithubLinks.WIKI_PAGES.flatMap { it.texts(c).toList() }
+            GithubLinks.WIKI_PAGES.flatMap { it.texts(c).toList() } +
+            Themes.ALL.map { it.label(c) } + Themes.COLLECTIONS.map { collectionLabel(c, it.first) }
     }
 }

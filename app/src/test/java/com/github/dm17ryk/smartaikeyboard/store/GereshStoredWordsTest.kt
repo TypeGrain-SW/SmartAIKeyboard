@@ -135,4 +135,77 @@ class GereshStoredWordsTest {
         assertEquals(emptyList<String>(), rows("removed_word"))
         assertFalse(back.hasChanges)
     }
+
+    private class Row(val word: String, val source: String, val count: Int, val added: Long, val lastUsed: Long, val kept: Int)
+
+    /** A store whose learned_word table has [rows] (in this order) and whose removed_word table has [removedRows], closed since. */
+    private fun withRows(rows: List<Row>, removedRows: List<Row> = emptyList()): PersonalStore {
+        store().also { assertTrue(it.replaceWords("he", LearnedWords())); it.close() }
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            rows.forEachIndexed { seq, r ->
+                db.execSQL(
+                    "INSERT INTO learned_word(lang, word, seq, source, count, added, last_used, kept, changed_at) " +
+                        "VALUES ('he', ?, ?, ?, ?, ?, ?, ?, 1)",
+                    arrayOf<Any>(r.word, seq, r.source, r.count, r.added, r.lastUsed, r.kept),
+                )
+            }
+            removedRows.forEachIndexed { seq, r ->
+                db.execSQL(
+                    "INSERT INTO removed_word(lang, word, seq, source, count, added, last_used, kept, removed_at, reason, note, changed_at) " +
+                        "VALUES ('he', ?, ?, ?, ?, ?, ?, ?, 5, 'deleted', NULL, 1)",
+                    arrayOf<Any>(r.word, seq, r.source, r.count, r.added, r.lastUsed, r.kept),
+                )
+            }
+        }
+        return store()
+    }
+
+    @Test
+    fun `the row kept of two spellings holds every field of the entry used more, higher count first or last`() {
+        val high = Row(sign, "edited", 9, 100L, 900L, 1)
+        val low = Row(apostrophe, "typed", 2, 50L, 60L, 0)
+        for (order in listOf(listOf(high, low), listOf(low, high))) {
+            tmp.root.deleteRecursively()
+            val store = withRows(order)
+            val words = store.loadWords("he")!!
+            val back = saveAndReload(store, words)
+            // One row, under the spelling that came first, with the count, source, times and kept mark of the entry used more.
+            val kept = order.first().word
+            assertEquals(listOf(kept), rows("learned_word"))
+            for (spelling in listOf(apostrophe, sign)) {
+                val e = back.get(spelling)!!
+                assertEquals(kept, e.word)
+                assertEquals(9, e.count)
+                assertEquals("edited", e.source.code)
+                assertEquals(100L, e.added)
+                assertEquals(900L, e.lastUsed)
+                assertTrue(e.kept)
+            }
+            assertFalse(back.hasChanges)
+        }
+    }
+
+    @Test
+    fun `the removed row kept of two spellings is written whole, the other deleted`() {
+        val a = Row(apostrophe, "typed", 2, 50L, 60L, 0)
+        val b = Row(sign, "edited", 9, 100L, 900L, 1)
+        for (order in listOf(listOf(a, b), listOf(b, a))) {
+            tmp.root.deleteRecursively()
+            val store = withRows(emptyList(), order)
+            val words = store.loadWords("he")!!
+            assertEquals(1, words.removedSize)
+            val back = saveAndReload(store, words)
+            assertEquals(1, back.removedSize)
+            assertEquals(1, rows("removed_word").size)
+            val written = back.removedList().single()
+            // Whatever the loader kept, what is saved is what is read back, field for field.
+            val before = words.removedList().single()
+            assertEquals(before.word, written.word)
+            assertEquals(before.entry.count, written.entry.count)
+            assertEquals(before.entry.source, written.entry.source)
+            assertEquals(before.entry.added, written.entry.added)
+            assertEquals(before.entry.lastUsed, written.entry.lastUsed)
+            assertEquals(before.entry.kept, written.entry.kept)
+        }
+    }
 }

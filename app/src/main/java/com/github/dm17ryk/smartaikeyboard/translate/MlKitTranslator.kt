@@ -28,7 +28,7 @@ class MlKitTranslator : Translator {
         }
         val run = ++generation
         clientFor(source, target).translate(text)
-            .addOnSuccessListener { answer -> if (run == generation) listener.onDone(answer, ATTRIBUTION) }
+            .addOnSuccessListener { answer -> if (run == generation) listener.onDone(answer, NOTE) }
             .addOnFailureListener { e ->
                 if (run == generation) listener.onError("Could not translate: ${e.message ?: "unknown error"}")
             }
@@ -123,8 +123,8 @@ class MlKitTranslator : Translator {
             }
         }
 
-        /** What the status line shows next to an ML Kit answer, as Google's attribution rules ask. */
-        const val ATTRIBUTION = "Powered by Google Translate · on this phone"
+        /** What the status line says of an ML Kit answer; Google's badge stands at its end (#917). */
+        const val NOTE = "On this phone"
 
         /** The languages ML Kit has packs for, as lower-case codes. */
         fun languages(): Set<String> = TranslateLanguage.getAllLanguages().map { it.lowercase() }.toSet()

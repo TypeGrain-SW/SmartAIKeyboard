@@ -66,6 +66,8 @@ class SettingsResetTest {
             TypingPrefs.KEY_AUTOCORRECT to AutocorrectStrength.STRONG.name,
             TypingPrefs.KEY_PERSONAL to "false",
             TypingPrefs.KEY_CAPITALIZE_NAMES to "false",
+            // Rude words (#907): off again.
+            TypingPrefs.KEY_OFFER_RUDE_WORDS to "true",
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
             TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",

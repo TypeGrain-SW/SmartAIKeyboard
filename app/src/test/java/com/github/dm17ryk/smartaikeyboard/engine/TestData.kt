@@ -180,6 +180,9 @@ object TestData {
     fun properNouns(lang: String): ProperNouns =
         source(lang).open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
 
+    /** The app's rude words of [lang] (assets/rude, #907). */
+    fun rudeWords(lang: String): RudeWords = Languages.rudeWords(source(lang))
+
     /** A proper-noun list file in the app's format; empty when there is none. */
     fun properNouns(file: File): ProperNouns =
         if (file.isFile) file.bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) } else ProperNouns.EMPTY

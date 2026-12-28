@@ -3309,7 +3309,7 @@ class LlmKeyboardService : InputMethodService() {
         session.autoSpace = typingPrefs.autoSpace
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
-        correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
+        correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames, typingPrefs.offerRudeWords)
         reloadDictionaryIfChanged()
     }
 

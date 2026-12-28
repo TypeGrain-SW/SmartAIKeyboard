@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
 
 // Pages about how typing feels and behaves: sound and vibration, typing helpers, autocorrect.
 
@@ -305,6 +306,14 @@ fun autocorrectPage(host: SettingsHost): PageContent {
         // One switch for both ways (#288): the two offers come from one table.
         addView(ctx.switch(ctx.getString(R.string.emoticons_switch), prefs.emoticons) { prefs.emoticons = it })
         addView(ctx.note(ctx.getString(R.string.emoticons_switch_note)))
+        // Rude words (#907): for adults, asked each time it is turned on. Off until the answer.
+        lateinit var rude: MaterialSwitch
+        rude = ctx.switch(R.string.rude_words_switch, prefs.offerRudeWords) { on ->
+            if (!on) prefs.offerRudeWords = false
+            else ctx.askAdult { adult -> if (adult) prefs.offerRudeWords = true else rude.isChecked = false }
+        }
+        addView(rude)
+        addView(ctx.note(R.string.rude_words_note))
 
         // The spelling and punctuation check (#126).
         addView(ctx.section(ctx.getString(R.string.text_check_title)))

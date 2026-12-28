@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import java.util.concurrent.Executors
 
 /** Where the age check (#451) stands for the opt-in data switches. */
@@ -120,10 +121,13 @@ object AgeGate {
     /**
      * Turns every opt-in data switch off when they must stay off ([blocked]); true when one was on.
      * Each goes off as its own switch turns it off: logs not sent yet are deleted, and so are crashes
-     * kept only to be sent by themselves.
+     * kept only to be sent by themselves. "Suggest rude words" (#907), for adults, goes off too; it sends
+     * nothing, so it does not count as one of the data switches.
      */
     fun enforce(context: Context): Boolean {
-        if (!blocked(context) || !anyOn(context)) return false
+        if (!blocked(context)) return false
+        TypingPrefs(context).apply { if (offerRudeWords) offerRudeWords = false }
+        if (!anyOn(context)) return false
         val app = context.applicationContext
         val relay = RelayPrefs(app)
         if (relay.autoSend) {

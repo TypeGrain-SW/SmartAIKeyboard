@@ -79,6 +79,14 @@ class TypingPrefs(context: Context) {
         set(v) = prefs.edit().putBoolean(KEY_CAPITALIZE_NAMES, v).apply()
 
     /**
+     * Offer swearing and slurs like any other word (#907). Off by default, and only an adult turns it on:
+     * the switch asks for the age first ([askAdult]).
+     */
+    var offerRudeWords: Boolean
+        get() = prefs.getBoolean(KEY_OFFER_RUDE_WORDS, false)
+        set(v) = prefs.edit().putBoolean(KEY_OFFER_RUDE_WORDS, v).apply()
+
+    /**
      * A long press puts the option picked most on that key first, over the key (#120). Off by
      * default: the keys keep the order their layout gives, which is what the corner hints show.
      */
@@ -230,6 +238,7 @@ class TypingPrefs(context: Context) {
         /** [KEY_CURRENCY_KEY]'s value for Automatic. */
         const val CURRENCY_AUTOMATIC = "auto"
         const val KEY_CAPITALIZE_NAMES = "capitalize_names"
+        const val KEY_OFFER_RUDE_WORDS = "offer_rude_words"
         const val KEY_TEXT_CHECK = "text_check"
         const val KEY_SPACE_AFTER_COMMA = "space_after_comma"
         const val KEY_SPACE_AFTER_PERIOD = "space_after_period"

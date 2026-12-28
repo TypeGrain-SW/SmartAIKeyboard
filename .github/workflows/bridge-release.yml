@@ -31,7 +31,8 @@ jobs:
     if: github.ref == 'refs/heads/master'
     environment: bridge
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The unit tests alone took 50 minutes on master in December 2026 (#900).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -150,10 +151,9 @@ jobs:
           if [[ "$package" != com.github.dm17ryk.smartaikeyboard || "$version" != "$CODE" ]]; then
             echo "::error::The APK is $package versionCode $version, not com.github.dm17ryk.smartaikeyboard versionCode $CODE"; exit 1
           fi
-          certs=$("$tools/apksigner" verify --print-certs "$apk")
           pinned=$(tr -d ': ' <<< "$MOVE_FROM_CERTS" | tr 'A-F' 'a-f')
           # Every signer, one per line, without repeats: exactly one, and it is the pinned old key.
-          signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | tr -d ': ' | tr 'A-F' 'a-f' | sort -u)
+          signers=$(bash tools/apk_signers.sh "$apk")
           if [[ "$signers" != "$pinned" ]]; then
             echo "::error::The APK's signers are [${signers//$'\n'/, }], not exactly MOVE_FROM_CERTS (the old key, $pinned)"; exit 1
           fi

@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
@@ -54,6 +55,9 @@ internal object PanelControl {
     const val OPEN_STROKE_DP = 2
     const val STROKE_DP = 1
     const val DISABLED_ALPHA = 0.35f
+    /** From a filled button's edge to its label: its round ends need more room than an outline's. */
+    const val FILLED_PAD_DP = 18
+    const val OUTLINE_PAD_DP = 12
     /** The class names TalkBack knows these roles by. */
     const val ROLE_SWITCH = "android.widget.Switch"
     const val ROLE_DROP_DOWN = "android.widget.Spinner"
@@ -68,6 +72,15 @@ internal object PanelControl {
         },
         dp(view, INSET_X_DP), dp(view, INSET_Y_DP), dp(view, INSET_X_DP), dp(view, INSET_Y_DP),
     )
+
+    /**
+     * Draws the button [view] on [face], its label [sideDp] from the sides. A background replaces a view's
+     * padding with its own insets, so the padding must be set after it, or the label touches the face's ends.
+     */
+    fun setFace(view: View, face: Drawable, sideDp: Int) {
+        view.background = face
+        view.setPadding(dp(view, sideDp), 0, dp(view, sideDp), 0)
+    }
 
     /** TalkBack reads [view] as a [role] (a class name such as Switch); [checked] non-null: it is checkable. */
     fun describeAs(view: View, role: String, checked: () -> Boolean? = { null }) {

@@ -643,7 +643,7 @@ class Corrector(
         SHORT_TAIL("shortTail"),
         /** A split whose two words the word pair data never has together, with no clear lead ([splitPick], #551). */
         UNPAIRED_SPLIT("unpairedSplit"),
-        /** The correction is a word the user never wants suggested ([blocked], #45). */
+        /** The correction is a word the user never wants suggested ([blocked], #45), or a rude one ([rude], #907). */
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
         FORM("form"),
@@ -746,6 +746,38 @@ class Corrector(
         set(value) { field = value; personal?.blocked = value; changes.incrementAndGet() }
 
     /**
+     * The language's rude words (#907): not offered and not put in, like [blocked], unless [offerRude] is on
+     * or the user has taught the keyboard the word ([isTaught]). They are learned as any word is, and one
+     * typed exactly stays as typed.
+     */
+    @Volatile var rude: RudeWords = RudeWords.EMPTY
+        set(value) { field = value; changes.incrementAndGet() }
+
+    /** The user's "Suggest rude words" setting (#907), for adults: true offers [rude] like other words. */
+    @Volatile var offerRude: Boolean = false
+        set(value) { field = value; changes.incrementAndGet() }
+
+    /** Whether any word may be left out of what is offered: [withheld] is asked only then. */
+    private val withholds: Boolean get() = !blocked.isEmpty || (!offerRude && !rude.isEmpty)
+
+    /**
+     * Whether [text] is not to be offered or put in: it has a Never suggest word ([blocked], #45) or a rude
+     * word the user did not teach the keyboard ([rude], #907). The word [typed] itself written another way
+     * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
+     */
+    private fun withheld(text: String, typed: String? = null): Boolean {
+        if (blocked.hits(text)) return true
+        if (offerRude || rude.isEmpty) return false
+        val found = rude.rudeIn(text)
+        if (found.isEmpty() || (typed != null && BlockedWords.key(text) == BlockedWords.key(typed))) return false
+        return !isTaught(text.lowercase()) && found.any { !isTaught(it) }
+    }
+
+    /** Whether [word] (lower case) is one of the user's own: learned, kept, or typed often enough. */
+    private fun isTaught(word: String): Boolean =
+        userWords.holds(word) || keptWords.holds(word) || (habits?.wordCount(word) ?: 0.0) >= RUDE_TAUGHT_COUNT
+
+    /**
      * [result] with its proper nouns written as names, unless the user turned that off (#370); after
      * [cue], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
      */
@@ -787,9 +819,22 @@ class Corrector(
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
         // A word typed with the geresh (׳) is the list's word with its apostrophe, and what is offered or put in for
         // it is written with the user's mark, never a mix of both in one text (#761).
-        if (hasGeresh && '׳' in typed && '\'' !in typed) {
+        // Also a word with both marks ("ג'ורג׳ינכ"): folded whole before the search, so no part of it is cut at a mark.
+        if (hasGeresh && '׳' in typed) {
             val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital)
-            fun written(s: String) = s.replace('\'', '׳')
+            // The user's marks go back where the letters are the same, position by position; a mark of the result
+            // with no mark of the user's at its place is written as the user mostly wrote it (the sign when only
+            // the sign was typed, the apostrophe otherwise).
+            val folded = Lexicon.folded(typed)
+            val other = if ('\'' in typed) '\'' else '׳'
+            fun written(s: String): String {
+                val out = StringBuilder(s)
+                for (i in s.indices) {
+                    if (s[i] != '\'') continue
+                    out[i] = if (i < typed.length && folded[i] == '\'' && (typed[i] == '\'' || typed[i] == '׳')) typed[i] else other
+                }
+                return out.toString()
+            }
             return read.copy(
                 typed = typed,
                 suggestions = read.suggestions.map { it.copy(text = written(it.text)) },
@@ -824,12 +869,12 @@ class Corrector(
     /**
      * [result] with the short form [typed] spells offered second on the strip, period and all, when it is
      * one only offered ("кв. ?", #795): the correction at its period goes on, so this is where the user
-     * can have the form. One that stays needs no offer: its period keeps it. Not one the user blocked.
+     * can have the form. One that stays needs no offer: its period keeps it. Not one that is [withheld].
      */
     private fun withShortForm(result: Result, typed: String, ownCapital: Boolean): Result {
         val entry = abbreviations.shortForm(typed, ownCapital)?.takeIf { it.ambiguous } ?: return result
         val form = matchCase(typed, entry.form)
-        if (blocked.hits(form) || result.suggestions.any { it.text == form }) return result
+        if (withheld(form, typed) || result.suggestions.any { it.text == form }) return result
         val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
         // Nothing is cut off the end: the re-check reads the last candidate too ("לפ שנים", #809 review).
         val suggestions = result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)
@@ -837,18 +882,17 @@ class Corrector(
     }
 
     /**
-     * [result] without the user's Never suggest words (#45): a suggestion with one of them is dropped,
+     * [result] without the user's Never suggest words (#45) and the rude ones (#907, [withheld]): a suggestion with one of them is dropped,
      * and a correction to one is not made (the typed word is kept, [Kept.BLOCKED]). [computed] already
      * left them out of its suggestions: only those [named] wrote anew (the typed word as a name) are looked at.
      */
     private fun withoutBlocked(result: Result, computed: Result): Result {
-        val list = blocked
-        if (list.isEmpty) return result
+        if (!withholds) return result
         val checked = if (result.suggestions === computed.suggestions) null
         else computed.suggestions.mapTo(HashSet()) { it.text.lowercase() }
         val suggestions = if (checked == null) result.suggestions
-        else result.suggestions.filterNot { it.text.lowercase() !in checked && list.hits(it.text) }
-        val auto = result.autoCorrection?.takeUnless(list::hits)
+        else result.suggestions.filterNot { it.text.lowercase() !in checked && withheld(it.text, result.typed) }
+        val auto = result.autoCorrection?.takeUnless { withheld(it, result.typed) }
         if (auto == result.autoCorrection && suggestions.size == result.suggestions.size) return result
         return result.copy(
             suggestions = suggestions,
@@ -926,7 +970,7 @@ class Corrector(
      * ("Кто", "то" -> "Кто-то"); null when the dictionary has none or prefers the joined spelling.
      */
     fun hyphenWord(parts: List<String>): String? =
-        hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless(blocked::hits)
+        hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless { withheld(it) }
 
     /**
      * The dictionary's word for [parts] typed with a hyphen between each two and a space beside it ("кто",
@@ -943,7 +987,7 @@ class Corrector(
         if (lower.distinct().size == 1) return null
         val word = lower.joinToString("-")
         if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
-        return matchCase(parts.joinToString(""), word).takeUnless(blocked::hits)
+        return matchCase(parts.joinToString(""), word).takeUnless { withheld(it) }
     }
 
     /** Told about every word removed with [removeUserWord], to drop it from the saved dictionary. */
@@ -1566,16 +1610,15 @@ class Corrector(
         val ordered = strip.firstOrNull()?.let { first -> misspeltForms[first.text] }
             ?.let { words -> strip.firstOrNull { it.text in words } }
             ?.let { word -> listOf(word) + strip.filter { it !== word } } ?: strip
-        // The user's Never suggest words leave their places to the next words (#45): looked at only as
+        // The user's Never suggest words (#45) and rude words (#907) leave their places to the next words: looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
-        val list = blocked
         val unblocked = when {
-            list.isEmpty -> if (known) ordered else withOneSlipWord(lower, ordered)
-            known -> ordered.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
-            else -> withOneSlipWord(lower, ordered.filterNot { list.hits(it.text) })
+            !withholds -> if (known) ordered else withOneSlipWord(lower, ordered)
+            known -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
+            else -> withOneSlipWord(lower, ordered.filterNot { withheld(it.text, typed) })
         }
         val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
-        val abbreviation = abbreviationOf(typed, lower)?.takeUnless { list.hits(it.form) }
+        val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
@@ -1605,7 +1648,7 @@ class Corrector(
         // a sentence start.
         val sentenceStart = autoCapital && context != null && isSentenceCase(typed, previous)
         val sentenceFix = common?.takeIf {
-            wouldPutIn && auto == null && short && sentenceStart && !list.hits(it.text) &&
+            wouldPutIn && auto == null && short && sentenceStart && !withheld(it.text, typed) &&
                 // No further from the keys than any correction of a word this short may be.
                 !tooFarForShortWord(lower, it.cost)
         }
@@ -1756,7 +1799,7 @@ class Corrector(
      * whatever the pair data shows after "to" or "צריך" counts the same way. The endings are too
      * coarse to put the other word in ([byWordBefore] tells why), so the typed word stays and that
      * word leads the strip. A fix the user has made by hand is trusted, and a word the user never
-     * wants suggested ([blocked], #45) asks for nothing: the strip could not show it.
+     * wants suggested or a rude one ([withheld], #45, #907) asks for nothing: the strip could not show it.
      * [truncated] is as for [pickAutoCorrection]: whether a lost last letter may be read at all.
      */
     private fun formAskedFor(
@@ -1772,10 +1815,9 @@ class Corrector(
         val chosen = words.firstOrNull { it.text == pick } ?: return null
         val chosenShift = endingShift(model, context, pick)
         val chosenInContext = formInContext(model, context, chosen)
-        val never = blocked
         return words.asSequence()
             .filter { it.score < chosen.score && readsTyped(it, typed, truncated) && !isSameWord(it, chosen, words) }
-            .filter { never.isEmpty || !never.hits(it.text) }
+            .filter { !withheld(it.text, typed) }
             .filter { endingShift(model, context, it.text) > chosenShift }
             .map { it to formInContext(model, context, it) }
             .filter { (_, inContext) -> inContext - chosenInContext >= config.formLead }
@@ -1866,7 +1908,7 @@ class Corrector(
      * spelling channel ([Typing] with the slips; [touches] as typed). A word [ranked] already has is
      * given again with the lower cost and its score raised by as much (the word before weighed in on
      * it as on any word there); one the slip does not make cheaper is left out, and so is a word the
-     * user never wants suggested ([blocked], #45).
+     * user never wants suggested or a rude one ([withheld], #45, #907).
      *
      * The keys alone ([Config.farSubCost], [byKeyDistance]) cost "дизайнер" for "дезайнер" 2.5, and 3.6
      * by distance: е and и are two rows apart. The letter model scored the typed word higher, so the
@@ -1885,14 +1927,13 @@ class Corrector(
     ): List<Suggestion> {
         val typing by lazy { Typing(typed, touches?.takeIf { it.size == typed.length }, slips = spellingSlips) }
         val byText = ranked.associateBy { it.text }
-        val never = blocked
         val out = LinkedHashMap<String, Suggestion>()
         for (i in typed.indices) {
             for ((meant, _) in spellingSlips.meantFor(typed[i])) {
                 val word = typed.substring(0, i) + meant + typed.substring(i + 1)
                 if (word in out) continue
                 val id = lexicon.rank(word) ?: continue
-                if (hyphens.isDominated(word) || (!never.isEmpty && never.hits(word))) continue
+                if (hyphens.isDominated(word) || withheld(word, typed)) continue
                 val cost = weightedCost(word, typing)
                 val old = byText[word]
                 out[word] = when {
@@ -2076,10 +2117,9 @@ class Corrector(
         if (typed.length < MIN_ONE_SLIP) return null
         val rest = typed.substring(1)
         val dropped = ranked.firstOrNull { it.kind == Kind.CORRECTION && it.text == rest } ?: return null
-        // A Never suggest word (#45) never goes in, so it does not make another reading step aside.
-        val list = blocked
+        // A Never suggest word (#45) or a rude one (#907) never goes in, so it does not make another reading step aside.
         val doubled = ranked.firstOrNull {
-            it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) && !list.hits(it.text)
+            it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) && !withheld(it.text, typed)
         } ?: return null
         if (slipsOf(dropped) - slipsOf(doubled) < config.closeCallSlip) return null
         if (trustedFix(typed, dropped.text)) return null
@@ -2990,7 +3030,7 @@ class Corrector(
                 logProbInContext(idB, n)!! - config.alpha * config.splitCost
             if (score > bestScore) { bestScore = score; best = "$a $b" }
         }
-        val split = best?.let { matchCase(word, it) }?.takeUnless(blocked::hits) ?: return null
+        val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
         return SplitBack(split, lead, made = lead > config.splitBackMargin)
     }
@@ -3008,7 +3048,8 @@ class Corrector(
      * log P([next] | reading). The best reading the next word speaks for (a higher P([next] | reading)
      * than [current]'s) and that leads [current] by [Config.recheckOfferMargin] is returned with its
      * lead; [RecheckBack.made] when the lead reaches [Config.recheckMargin]. Null when there is none, no
-     * word pair data, [next] is a word the dictionary lacks, or the word is one the user kept or added.
+     * word pair data, [next] is a word the dictionary lacks, the word is one the user kept or added, or
+     * [current] has no score of its own as one word (a split, #920).
      * Only the word pairs and the corrector's own scores speak: every language alike. A few lookups:
      * nothing is searched again.
      */
@@ -3058,6 +3099,7 @@ class Corrector(
     /**
      * The readings of a finished word for [recheckBack]: its typed word, its corrections and completions
      * of one word, and the word put in ([cur]), each with the corrector's score after [scoredAfter].
+     * Empty when the word put in has no such score (a split): nothing can be weighed against it.
      */
     private fun recheckReadings(result: Result, typed: String, cur: String, scoredAfter: String?): List<RecheckReading> {
         val model = bigrams
@@ -3076,7 +3118,10 @@ class Corrector(
         single.take(config.recheckCandidates).forEach { readings += RecheckReading(it.text.lowercase(), it.text, it.score) }
         if (readings.none { it.text == cur }) {
             val s = single.firstOrNull { it.text.lowercase() == cur }
-            readings += RecheckReading(cur, s?.text ?: cur, s?.score ?: lp(cur) ?: result.typedScore)
+            // A split ("Ты видимо" for "Тывидимо") is no reading of one word, and the dictionary has no score
+            // for it: on the typed letters' score any other reading would beat it and drop a word (#920).
+            val score = s?.score ?: lp(cur) ?: return emptyList()
+            readings += RecheckReading(cur, s?.text ?: cur, score)
         }
         val curScore = readings.first { it.text == cur }.score
         return readings.filter { it.text == cur || it.score - curScore > -config.recheckMaxDeficit }
@@ -3109,7 +3154,7 @@ class Corrector(
      * part both ways and prefers the correction on a tie (#507). Null: every part as typed.
      */
     fun tryMerge(parts: List<String>, context: String? = null, committed: List<String>? = null): String? =
-        merged(parts, context, committed)?.takeUnless(blocked::hits) // never into a Never suggest word (#45)
+        merged(parts, context, committed)?.takeUnless { withheld(it) } // never into a Never suggest word (#45) or a rude one (#907)
 
     private fun merged(parts: List<String>, context: String?, committed: List<String>?): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
@@ -3969,6 +4014,8 @@ class Corrector(
          */
         const val COMMON_WORDS = 20_000
 
+        /** So many uses of a rude word make it the user's own ([rude], #907), as they make an unknown word a learned one. */
+        const val RUDE_TAUGHT_COUNT = 3.0
         /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
         private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
         /** The ways the user insists on a word as typed: a word learned only by use becomes theirs (#753). */

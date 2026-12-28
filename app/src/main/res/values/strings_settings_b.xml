@@ -64,6 +64,10 @@
     <string name="typing_suggestions_section">Suggestions</string>
     <string name="typing_personal">Personal suggestions</string>
     <string name="typing_personal_note">Use what was learned from your typing: the words and phrases you use most and the typos you usually make. Off: only the dictionary and your saved words count.</string>
+    <string name="rude_words_switch">Suggest rude words</string>
+    <string name="rude_words_note">Off: swear words and slurs are not suggested, and nothing is corrected into one. What you type yourself always stays, and a word you use often is suggested as your own. For adults only.</string>
+    <string name="rude_words_question">Rude words are only suggested to adults, so please say if you are %1$d or older. The answer is not stored and is not sent.</string>
+    <string name="rude_words_adults">This setting is for people of %1$d and older.</string>
     <string name="typing_emoji">Emoji suggestions</string>
     <string name="typing_emoji_note">Shows an emoji for the word you type, at the right of the suggestions. Tap it before the space to put it in place of the word, or after the space to add it after the word.</string>
 

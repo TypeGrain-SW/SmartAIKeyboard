@@ -107,6 +107,8 @@ class TranslatePanelController(
     private var answer = ""
     /** The run that made the answer, for a report of it (#676). Null unless the AI model did. */
     private var answerRun: AiRun? = null
+    /** Google's packs made the answer: its badge must stand next to it (#917). */
+    private var googleAnswer = false
     /** The answer last put in at the cursor (a typed text), so a second Use does not add it twice. */
     private var insertedAnswer: String? = null
     /** The answer is being written (Stop shows; Copy and Use wait). */
@@ -290,6 +292,7 @@ class TranslatePanelController(
         // Incognito when the request began counts too: switching it off mid-run keeps the request private.
         val mayRemember = host.remembers
         answerRun = if (translator === llm) AiRun("${Tool.TRANSLATE.label} (in ${englishName(pair.to)})", mayRemember) else null
+        googleAnswer = translator === mlkit
         running = true
         active = translator
         view.showAnswer("", hint = false)
@@ -545,7 +548,7 @@ class TranslatePanelController(
         view.hideMenu()
         typing = true
         typed = ""
-        inputBar.show(typed, pairShort())
+        showTyped()
         host.startTyping()
     }
 
@@ -554,19 +557,22 @@ class TranslatePanelController(
         if (searching) return typeSearch { it + text }
         if (!typing || typed.length + text.length > RewriteEdit.MAX_CHARS) return
         typed += text
-        inputBar.show(typed, pairShort())
+        showTyped()
     }
+
+    /** The typing line; its button names Google when its packs will translate the text (#917). */
+    private fun showTyped() = inputBar.show(typed, pairShort(), TranslateLogic.byGoogle(pair, engine, fast))
 
     fun backspace() {
         if (searching) return typeSearch { TranslateLogic.backspace(it) }
         typed = TranslateLogic.backspace(typed)
-        inputBar.show(typed, pairShort())
+        showTyped()
     }
 
     fun deleteWord() {
         if (searching) return typeSearch { TranslateLogic.deleteWord(it) }
         typed = TranslateLogic.deleteWord(typed)
-        inputBar.show(typed, pairShort())
+        showTyped()
     }
 
     /** Whether the next letter typed into the panel starts a sentence (for auto caps; never in the search). */
@@ -698,6 +704,7 @@ class TranslatePanelController(
         )
         view.setActions(running, canCopy = answer.isNotBlank(), canUse = answer.isNotBlank() && source != null)
         view.setReportable(answerRun != null && answer.isNotBlank() && !running)
+        view.setGoogle(googleAnswer && answer.isNotBlank() && !running)
     }
 
     /** Report this result (#676): the AI model's translation on screen, its text only where it may be offered. */
