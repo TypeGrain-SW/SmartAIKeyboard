@@ -185,7 +185,7 @@ def kept(counts, listed_words, pieces=None):
             continue
         candidates[word] = n
     # No word with a prefix of another word that is in, in any of its spellings: the keyboard reads the prefix.
-    known = set(listed_words) | set(candidates)
+    known = set(listed_words) | set(candidates) | FROZEN_TYPOS  # nor "הראפ": left out with its stem
     out = {}
     for word, n in candidates.items():
         if any(word.startswith(p) and letters(word[len(p):]) >= 2 and same_word(word, word[len(p):], known, candidates)
