@@ -62,7 +62,6 @@ beforeyou
 behe
 bejust
 believeyou
-belike
 belongto
 bethere
 betterfor
@@ -529,7 +528,6 @@ othertime
 otherway
 otherwomen
 otherwords
-otherworld
 oughtto
 ourfamily
 ourfather
@@ -605,7 +603,6 @@ sayto
 saywe
 sayyou
 schoolbus
-schoolkid
 seemto
 shehas
 shewill
