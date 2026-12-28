@@ -23,6 +23,7 @@ Word lists and downloads are never committed here.
 - **letters:** the main exemplar letters of CLDR. Letters of loan words (German "Café") are not among them:
   `--extra-letters` keeps them.
   U+02BC and U+02BB are letters where the row has them; only Ukrainian is written with the plain apostrophe.
+- **iso639_3:** the three-letter codes of the language, from CLDR's aliases: a Tatoeba file is filtered by them.
 - **unknown** means that no primary source gave the value.
 
 The names, letters and speakers are from Unicode CLDR, under the Unicode License v3 (`CLDR-LICENSE.txt`).
@@ -68,7 +69,8 @@ often offers a choice, or holds hyphenation and spelling under different ones. R
     python -I tools/langpacks/make_words.py --lang uk --source wikipedia --out <folder> ukwiki-...-multistream.xml.bz2
 
 One processor core reads about 30 to 40 MB of a packed dump a minute, so the 8 GB of German take hours. Dumps of large
-Wikipedias are also offered in numbered parts, and `--partial` accepts the start of a file. The tool does not take
+Wikipedias are also offered in numbered parts, and `--partial` accepts the start of a file; without it a
+dump that stops before its end is refused, and so is a file of another language. The tool does not take
 out typing slips, rude words or names, and makes no word pairs: those are the next steps of the pipeline.
 
 ## Building the table again
@@ -78,7 +80,7 @@ out typing slips, rude words or names, and makes no word pairs: those are the ne
 - `dec_aosp_locale_config.xml`: frameworks/base `core/res/res/values/locale_config.xml`; `dec_aosp_method.xml`:
   LatinIME `java/res/xml/method.xml` (both from android.googlesource.com, branch main)
 - from unicode-org/cldr-json, `cldr-core`: `supplemental/territoryInfo.json`, `supplemental/likelySubtags.json` as
-  `likely.json`, `supplemental/territoryContainment.json` as `containment.json`, `scriptMetadata.json`
+  `likely.json`, `supplemental/aliases.json`, `supplemental/territoryContainment.json` as `containment.json`, `scriptMetadata.json`
 - `chars/<locale>.json` (`cldr-misc-full/main/<locale>/characters.json`), `names/<locale>.json`
   (`cldr-localenames-full/main/<locale>/languages.json`), and the English one again as `cldr_en_langs.json`
 - `wikistats.json`: `https://wikistats.wmcloud.org/api.php?action=dump&table=wikipedias&format=csv`

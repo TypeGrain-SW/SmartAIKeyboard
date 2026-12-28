@@ -125,7 +125,112 @@ class SourceIsKept(unittest.TestCase):
                 self.assertEqual([name], os.listdir(folder))
 
 
+class RightAndWholeFile(unittest.TestCase):
+    """A file of another language or a file that was cut is not a list of the language."""
+
+    def run_tool(self, lang, name, data, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, name)
+            with open(path, 'wb') as f:
+                f.write(data)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                tool.main([path, '--lang', lang, '--out', os.path.join(folder, 'out'), '--min-count', '1',
+                           '--min-pages', '1', *args])
+            with open(os.path.join(folder, 'out', lang + '.txt'), encoding='utf-8') as f:
+                return f.read()
+
+    def test_tatoeba_rows_of_other_languages_are_not_counted(self):
+        data = b'1\tdeu\tDas Haus.\n2\teng\tThe house.\n3\t\\N\tNichts\n'
+        self.assertEqual('das\t1\nhaus\t1\n', self.run_tool('de', 's.tsv', data, '--source', 'tatoeba'))
+
+    def test_tatoeba_without_a_row_of_the_language_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, 'deu'):
+            self.run_tool('de', 's.tsv', b'2\teng\tThe house.\n', '--source', 'tatoeba')
+        with self.assertRaises(ValueError):
+            self.run_tool('de', 's.tsv', b'Das Haus.\n', '--source', 'tatoeba')
+
+    def test_tatoeba_files_with_more_columns(self):
+        data = b'1\tdeu\tDas Haus.\tjemand\t2020-01-01\n'
+        self.assertEqual('das\t1\nhaus\t1\n', self.run_tool('de', 's.tsv', data, '--source', 'tatoeba'))
+
+    def test_tatoeba_codes_come_from_the_table(self):
+        for lang, code in (('de', 'deu'), ('uk', 'ukr'), ('fa', 'pes'), ('ms', 'zsm'), ('sw', 'swh'), ('lv', 'lvs'),
+                           ('nb', 'nob'), ('pt-BR', 'por'), ('pt-PT', 'por'), ('fil', 'tgl'), ('kab', 'kab')):
+            self.assertIn(code, tool.table_row(lang)['iso639_3'].split(' '), lang)
+        self.assertNotIn('nno', tool.table_row('nb')['iso639_3'].split(' '))
+
+    def test_a_dump_without_its_end_is_refused_unless_partial(self):
+        cut_dump = (page('Haus') + page('Baum')[:60]).encode()
+        for name, data in (('d.xml', cut_dump), ('d.xml.bz2', bz2.compress(page('Haus').encode()))):
+            with self.assertRaisesRegex(EOFError, 'mediawiki'):
+                self.run_tool('de', name, data, '--source', 'wikipedia')
+            self.assertEqual('haus\t1\n', self.run_tool('de', name, data, '--source', 'wikipedia', '--partial'))
+            self.assertEqual('haus\t1\n', self.run_tool('de', 'd.xml', page('Haus').encode() + b'</mediawiki>',
+                                                        '--source', 'wikipedia'))
+
+    def test_a_partial_file_cut_inside_a_letter_or_a_number(self):
+        self.assertEqual('haus\t1\n', self.run_tool('de', 'd.xml', page('Haus').encode() + 'ü'.encode()[:1],
+                                                    '--source', 'wikipedia', '--partial'))
+        self.assertEqual('haus\t30\n', self.run_tool('de', 'l.txt', b'Haus 30\nBaum 2', '--source', 'frequencywords',
+                                                     '--partial'))
+
+    def test_the_dump_of_another_wikipedia_is_an_error(self):
+        data = ('<dbname>enwiki</dbname>\n' + page('the house') + '</mediawiki>\n').encode()
+        with self.assertRaisesRegex(ValueError, 'enwiki'):
+            self.run_tool('de', 'd.xml', data, '--source', 'wikipedia')
+        self.assertEqual('casa\t1\n', self.run_tool('pt-PT', 'd.xml', data.replace(b'enwiki', b'ptwiki')
+                                                    .replace(b'the house', b'casa'), '--source', 'wikipedia'))
+
+
+class FoundWhileReading(unittest.TestCase):
+    words = MarksAndApostropheLetters.words
+
+    def test_look_alike_letters_of_old_texts(self):
+        self.assertEqual(['și', 'ță'], self.words('ro', '\u015fi \u0163ă'))
+        self.assertEqual(['ş'], self.words('tr', '\u015f'))
+        self.assertEqual(['کی'], self.words('fa', '\u0643\u064a'))
+
+    def test_other_signs_for_apostrophe_and_hyphen(self):
+        self.assertEqual(["d'or"] * 4 + ['ost-west'], self.words('de', 'd´or d`or d‘or d＇or Ost\u2011West'))
+
+    def test_a_word_has_a_letter(self):
+        self.assertEqual(['col·lecció', 'casa'], self.words('ca', 'Col·lecció · ·casa'))
+        self.assertEqual([], self.words('hi', '\u094d'))
+
+    def test_short_words_with_an_apostrophe_first(self):
+        self.assertEqual(["'n", 'huis'], self.words('af', "'n huis"))
+        self.assertEqual(["'t", 'huis'], self.words('nl', "’t 'huis'"))
+
+    def test_zero_width_space_parts_words_where_no_space_does(self):
+        self.assertEqual(['กา', 'กา'], self.words('th', 'กา\u200bกา'))
+        self.assertEqual(['haus'], self.words('de', 'ha\u200bus'))
+
+    def test_a_count_line_is_one_whole_word(self):
+        counts, _, _ = tool.count_source('counts', ['3.haus 9\n', 'haus. 2\n', 'das haus 4\n', 'haus 1\n', '-haus 5\n'], DE)
+        self.assertEqual({'haus': 6}, dict(counts))
+
+
 class Wikitext(unittest.TestCase):
+    def words(self, text):
+        return list(DE.words(tool.plain(text)))
+
+    def test_markup_inside_a_word_does_not_split_it(self):
+        self.assertEqual(['deutsche', 'hauses', 'bahnhof', 'wasser'],
+                         self.words("'''D'''eutsche [[Haus]]<nowiki/>es Bahn<!-- x -->hof <b>W</b>asser"))
+        self.assertEqual(['haus', 'baum'], self.words('Haus<br>Baum H<sub>2</sub>O'))
+
+    def test_a_less_than_sign_is_no_tag(self):
+        self.assertEqual(['anteil', 'nur', 'dann', 'mehr', 'ende'],
+                         self.words('Anteil < 5 % nur <1 % <ref name="x" />dann > 3 mehr <br /> Ende'))
+
+    def test_apostrophe_before_italics(self):
+        self.assertEqual(["l'amour", 'gut'], self.words("l'''amour'' gut"))
+
+    def test_table_inside_a_template(self):
+        self.assertEqual(['haus'], self.words('{{Kasten|\n{| class="x"\n| {{a}} Zelle\n|}\nweg}}Haus'))
+
+    def test_titles_with_a_colon_are_text(self):
+        self.assertEqual(['alien', 'film'], self.words('[[Alien: Romulus|Alien]] Film[[Datei:x.jpg|mini|weg]][[en:Film]]'))
     def test_markup_goes_and_text_stays(self):
         text = ("'''Berlin''' ist{{Info|a={{b|c}}}} die [[Stadt|Hauptstadt]] von [[Deutschland]].<ref>weg</ref>"
                 '<ref name="x" /> [[Datei:B.jpg|mini|ein [[Bild]]]] [https://a.de Seite] [[Kategorie:Ort]]\n'
@@ -133,7 +238,7 @@ class Wikitext(unittest.TestCase):
         self.assertEqual('berlin ist die hauptstadt von deutschland seite ende'.split(), list(DE.words(tool.plain(text))))
 
     def test_only_articles_are_read(self):
-        dump = page('eins\nzwei') + page('nein', ns=1) + page('weiter', extra='<redirect title="X" />\n') + page('drei')
+        dump = page('eins\nzwei') + page('nein', ns=1) + page('weiter', extra='<redirect title="X" />\n') + page('drei') + '</mediawiki>\n'
         self.assertEqual(['eins\nzwei', 'drei'], list(tool.articles(io.StringIO(dump))))
 
 
@@ -145,7 +250,7 @@ class Counting(unittest.TestCase):
             tool.count_source('counts', ['haus\n'], DE)
 
     def test_tatoeba_counts_the_sentence_only(self):
-        self.assertEqual({'das': 1, 'haus': 1}, dict(tool.count_source('tatoeba', ['1\tdeu\tDas Haus.\n'], DE)[0]))
+        self.assertEqual({'das': 1, 'haus': 1}, dict(tool.count_source('tatoeba', ['1\tdeu\tDas Haus.\n'], DE, codes={'deu'})[0]))
 
     def test_cut_by_count_pages_and_number(self):
         counts = {'a': 50, 'b': 20, 'c': 19, 'd': 90, 'e': 20}
@@ -170,7 +275,7 @@ class Command(unittest.TestCase):
         return out
 
     def test_list_and_notice(self):
-        words, note = self.run_tool('d.xml.bz2', bz2.compress(page('Haus und Haus').encode()), '--source', 'wikipedia')
+        words, note = self.run_tool('d.xml.bz2', bz2.compress((page('Haus und Haus') + '</mediawiki>\n').encode()), '--source', 'wikipedia')
         self.assertEqual('haus\t2\nund\t1\n', words)
         for part in ('License: CC-BY-SA-4.0', 'same license', 'Wikipedia contributors', 'd.xml.bz2 (SHA-256 '):
             self.assertIn(part, note)

@@ -6,9 +6,13 @@ Turns one source file into a word list of our format, "word<TAB>count" by count 
 
 The source is a parameter, so another one is a switch and not a rewrite:
   wikipedia       a pages-articles dump (.xml or .xml.bz2) of dumps.wikimedia.org
-  tatoeba         a sentence file of tatoeba.org ("id<TAB>lang<TAB>text"; .tsv or .tsv.bz2)
+  tatoeba         a sentence file of tatoeba.org ("id<TAB>lang<TAB>text"; .tsv or .tsv.bz2); only the rows of the
+                  language are counted, by the "iso639_3" column of sources.tsv
   frequencywords  a list of hermitdave/FrequencyWords ("word count")
   text, counts    any other text, or list of words and counts; --license, --license-url and --credit say whose
+
+A file that is not of the language (a dump of another Wikipedia, no Tatoeba row) is an error, and so is a dump without
+its end, unless --partial says that it is only the start.
 
 Written to the folder: <lang>.txt, and <lang>.NOTICE.txt with the credit, the licence, what was changed and the
 SHA-256 of the source. A licence that forbids selling (NC) or changing (ND), or that is not known, is refused.
@@ -20,7 +24,8 @@ The filters:
     Hawaiian, Tongan), that letter stays, and another apostrophe between two letters is read as it. Ukrainian is
     written with ('), as the keyboard's other lists are;
   * the letters of the language, from the "letters" column of sources.tsv (CLDR), and --extra-letters: a word with
-    any other letter or a digit is dropped. An apostrophe or a hyphen stands between letters only;
+    any other letter or a digit is dropped. An apostrophe or a hyphen stands between letters only, but for a few short
+    words (Afrikaans 'n, Dutch 't). Known limit: a Hausa word typed with a plain ' first loses it;
   * --min-count (20, as our lists have), --min-pages (a word of one or two articles is mostly a name or a slip;
     Wikipedia only) and --max-words, the most used first.
 Not done here, for the pack step: typing slips one letter from a common word, rude words, names, word pairs.
@@ -28,6 +33,7 @@ Not done here, for the pack step: typing slips one letter from a common word, ru
 import argparse
 import bz2
 import collections
+import contextlib
 import csv
 import hashlib
 import html
@@ -52,7 +58,14 @@ LICENSES = {'CC0-1.0', 'CC-BY-2.0-FR', 'CC-BY-3.0', 'CC-BY-4.0', 'CC-BY-SA-3.0',
 APOSTROPHE_LETTER, TURNED_COMMA = 'ʼ', 'ʻ'  # U+02BC, U+02BB
 PLAIN_APOSTROPHE = {'uk'}  # CLDR has U+02BC as a letter, people type the apostrophe
 JOINERS = '\u200c\u200d'
-# Not letters: invisible characters, the vowel points of Hebrew and Arabic with the tatweel, and the Armenian marks of
+# Signs typed for an apostrophe between two letters, and the hyphens that are not the plain one.
+LIKE_APOSTROPHE = re.compile(r"(?<=\w)[‘`´＇](?=\w)")
+HYPHENS = {0x2010: '-', 0x2011: '-'}
+# Letters of old code pages and other keyboards: read as the second one where the language has only that.
+LOOK_ALIKES = {'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț', '\u0643': '\u06a9', '\u064a': '\u06cc'}
+# Words that begin with an apostrophe and are too common to lose it.
+CLIPPED = {'af': {"'n"}, 'nl': {"'t", "'n", "'s", "'k", "'m"}}
+NO_SPACES = re.compile('[\u0e01-\u0eff\u1000-\u109f\u1780-\u17ff]')  # Thai, Lao, Burmese, Khmer# Not letters: invisible characters, the vowel points of Hebrew and Arabic with the tatweel, and the Armenian marks of
 # tone, which stand inside the word.
 IGNORED = dict.fromkeys([*map(ord, '\u00ad\u200b\u200e\u200f\u2060\ufeff\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0640\u0670'
                                    '\u055b\u055c\u055e'),
@@ -86,6 +99,10 @@ class Letters:
         self.lang = lang.split('-')[0]
         letters = letters + GRAVE_LETTERS.get(self.lang, [])
         raw = ''.join(letters)
+        self.look_alikes = str.maketrans({old: new for old, new in LOOK_ALIKES.items()
+                                          if new.lower() in raw and old.lower() not in raw})
+        self.clipped = CLIPPED.get(self.lang, set())
+        self.no_spaces = bool(NO_SPACES.search(raw))
         self.turned_comma = TURNED_COMMA in raw
         self.apostrophe_letter = APOSTROPHE_LETTER in raw and self.lang not in PLAIN_APOSTROPHE
         self.joins = not any(ch.lower() != ch.upper() or '\u05d0' <= ch <= '\u05ea' for ch in raw)
@@ -101,14 +118,18 @@ class Letters:
                                                         '\u200d?' if self.joins else ''))
 
     def normal(self, text):
+        if self.no_spaces:
+            text = text.replace('\u200b', ' ')  # what parts the words there
         # Composed first: that takes the old one-piece Hebrew letters apart, so their points go too.
         text = unicodedata.normalize('NFC', unicodedata.normalize('NFC', text).translate(IGNORED))
+        text = text.translate(HYPHENS).translate(self.look_alikes)
         if not self.joins:
             text = text.replace('\u200c', '').replace('\u200d', '')
         if self.turned_comma:
             # After a letter only: before one it may open a quote. In Uzbek it belongs to o and g, any apostrophe there.
             text = re.sub(r"(?<=\w)[‘`]", TURNED_COMMA, text)
             text = re.sub(r"(?<=[OoGg])['’]" if self.lang == 'uz' else r"(?<=\w)['’](?=\w)", TURNED_COMMA, text)
+        text = LIKE_APOSTROPHE.sub("'", text)
         if self.apostrophe_letter:
             text = re.sub(r"(?<=\w)['’](?=\w)", APOSTROPHE_LETTER, text)
         else:
@@ -119,25 +140,29 @@ class Letters:
         if self.lang in TURKIC_I:
             text = text.replace('I', 'ı').replace('İ', 'i')
         return unicodedata.normalize('NFC', text.lower())
+
     def words(self, text):
+        return [word for word in self.candidates(text) if word]
+
+    def candidates(self, text):
+        """Every word of the text as it is counted, None for one that is not of this language."""
         text = self.normal(text)
         if self.cyrillic:
             for mark, letter in STRESS.items():
                 if mark not in self.allowed:
                     text = text.replace(mark, letter)
         for token in self.token.findall(text):
-            token = token.strip("'-_״\u200c")
-            if self.word.fullmatch(token):
-                yield token
-
-
-def opened(path):
-    return bz2.open(path, 'rt', encoding='utf-8') if path.endswith('.bz2') else open(path, encoding='utf-8')
+            short = token.rstrip("'-_")
+            token = short if short in self.clipped else token.strip("'-_״·\u200c")
+            if token:
+                good = token in self.clipped or self.word.fullmatch(token) and any(ch.isalpha() for ch in token)
+                yield token if good else None
 
 
 def lines_of(path, partial):
-    """The lines of the file. The start of a dump ends in the middle: an error, unless [partial] says it is meant."""
-    with opened(path) as f:
+    """The lines of the file. A packed file that ends in the middle is an error, unless [partial] says it is meant;
+    then the last line, cut anywhere, is left out."""
+    with (bz2.open(path) if path.endswith('.bz2') else open(path, 'rb')) as f:
         while True:
             try:
                 line = f.readline()
@@ -145,49 +170,66 @@ def lines_of(path, partial):
                 if not partial:
                     raise
                 return
-            if not line:
+            if not line or (partial and not line.endswith(b'\n')):
                 return
-            yield line
-
+            yield line.decode('utf-8')
 
 TEMPLATE = re.compile(r'\{\{[^{}]*\}\}')
 TABLES = re.compile(r'\{\|(?:(?!\{\||\|\}).)*\|\}', re.S)
-DROPPED = re.compile(r'<!--.*?-->|<(ref|math|code|syntaxhighlight|gallery|timeline|score|nowiki|pre)\b(?:[^>]*/>|.*?</\1\s*>)',
+DROPPED = re.compile(r'<(ref|math|code|syntaxhighlight|gallery|timeline|score|nowiki|pre)\b(?:[^<>]*/>|.*?</\1\s*>)',
                      re.S | re.I)
 INNER_LINK = re.compile(r'\[\[([^\[\]]*)\]\]')
 OUTER_LINK = re.compile(r'\[(?:https?:)?//[^\s\]]*([^\]]*)\]')
-PLAIN = re.compile(r"<[^>]*>|https?://\S+|'{2,}|__\w+__")
+# What stands inside a word without parting it, and what parts words.
+SEAMLESS = re.compile(r"<!--.*?-->|<nowiki\s*/>|</?(?:b|i|u|s|em|strong|small|big|sub|sup|span|font)\b[^<>]*>", re.S | re.I)
+PARTING = re.compile(r'</?[a-zA-Z][^<>]*>|https?://\S+|__\w+__')
+QUOTES = re.compile("'{2,}")
+# "File:", "Category:", "de:": a word and a colon with no space after it. "Alien: Romulus" is a title.
+NAMESPACE = re.compile(r'\s*:?[^\s:]+(?: [^\s:]+)?:(?!\s)')
 
 
 def link_text(match):
     target, _, label = match.group(1).rpartition('|')
-    # "[[File:...|thumb|text]]", "[[Category:...]]", "[[de:...]]": not running text.
-    if ':' in (target or label).lstrip(':'):
-        return ' '
-    return label
+    return ' ' if NAMESPACE.match(target or label) else label
+
+
+def without_quotes(line):
+    """The line without the marks of bold and italics. As MediaWiki reads it: when both are left open, a "'''" after
+    a letter was an apostrophe and italics ("l'''amour''")."""
+    runs = [len(m) for m in QUOTES.findall(line)]
+    if sum(n in (3, 4) or n >= 5 for n in runs) % 2 and sum(n == 2 or n >= 5 for n in runs) % 2:
+        line = re.sub(r"(?<=\w)'''(?=\w)", "'", line, count=1)
+    return QUOTES.sub('', re.sub(r"(?<=\w)''''(?=\w)", "'", line))
 
 
 def plain(wikitext):
     """The running text of an article, without templates, tables, notes and links to files."""
-    text = DROPPED.sub(' ', wikitext)
-    for pattern in (TEMPLATE, TABLES):
-        for _ in range(12):
-            text, n = pattern.subn(' ', text)
-            if not n:
-                break
+    text = DROPPED.sub(' ', SEAMLESS.sub('', wikitext))
+    for _ in range(12):  # a table holds templates and a template holds tables
+        text, templates = TEMPLATE.subn(' ', text)
+        text, tables = TABLES.subn(' ', text)
+        if not templates + tables:
+            break
     for _ in range(4):
         text, n = INNER_LINK.subn(link_text, text)
         if not n:
             break
-    return html.unescape(PLAIN.sub(' ', OUTER_LINK.sub(r'\1', text)))
+    text = PARTING.sub(' ', OUTER_LINK.sub(r'\1', text))
+    if "''" in text:
+        text = '\n'.join(map(without_quotes, text.split('\n')))
+    return html.unescape(text)
 
-
-def articles(lines):
-    """The wikitext of the articles of a dump: namespace 0, no redirects, whole pages only."""
-    article, redirect, text = False, False, None
+def articles(lines, partial=False, wiki=None):
+    """The wikitext of the articles of a dump: namespace 0, no redirects, whole pages only. An error when the dump is
+    of another Wikipedia than [wiki], or stops before its end and is not said to be [partial]."""
+    article, redirect, text, ended = False, False, None, False
     for line in lines:
         if text is None:
-            if '<ns>' in line:
+            if '<dbname>' in line and wiki and '<dbname>%s</dbname>' % wiki not in line:
+                raise ValueError('not the dump of %s: %s' % (wiki, line.strip()))
+            if '</mediawiki>' in line:
+                ended = True
+            elif '<ns>' in line:
                 article, redirect = '<ns>0</ns>' in line, False
             elif '<redirect ' in line:
                 redirect = True
@@ -203,10 +245,13 @@ def articles(lines):
             if end >= 0:
                 yield html.unescape(''.join(text))
                 text = None
+    if not ended and not partial:
+        raise EOFError('the dump stops before </mediawiki>: load it again, or say --partial')
 
 
-def count_source(source, lines, letters):
-    """(word -> count, word -> number of articles or None, number of texts read)"""
+def count_source(source, lines, letters, codes=(), wiki=None, partial=False):
+    """(word -> count, word -> number of articles or None, number of texts read). [codes] are the language's in a
+    Tatoeba file, [wiki] is the name of its Wikipedia ("dewiki")."""
     counts, texts = collections.Counter(), 0
     if source in ('frequencywords', 'counts'):
         for number, line in enumerate(lines, 1):
@@ -216,21 +261,30 @@ def count_source(source, lines, letters):
             if not count.isdigit():
                 raise ValueError('line %d is not "word count"' % number)
             texts += 1
-            found = list(letters.words(word))
-            if len(found) == 1 and ' ' not in word.strip():
+            found = list(letters.candidates(word))
+            if len(found) == 1 and found[0] and letters.normal(word).strip().strip("'-") == found[0].strip("'"):
                 counts[found[0]] += int(count)
         return counts, None, texts
     if source == 'wikipedia':
         pages = collections.Counter()
-        for text in articles(lines):
+        for text in articles(lines, partial, wiki):
             texts += 1
             of_page = collections.Counter(letters.words(plain(text)))
             counts.update(of_page)
             pages.update(of_page.keys())
         return counts, pages, texts
-    for line in lines:
+    for number, line in enumerate(lines, 1):
+        if source == 'tatoeba':
+            fields = line.rstrip('\r\n').split('\t')
+            if len(fields) < 3:
+                raise ValueError('line %d is not "id<TAB>lang<TAB>text"' % number)
+            if fields[1] not in codes:
+                continue
+            line = fields[2]
         texts += 1
-        counts.update(letters.words(line.split('\t')[-1] if source == 'tatoeba' else line))
+        counts.update(letters.words(line))
+    if source == 'tatoeba' and not texts:
+        raise ValueError('no sentence in the language (%s) in the file' % ', '.join(sorted(codes)))
     return counts, None, texts
 
 
@@ -240,13 +294,21 @@ def cut(counts, pages, min_count, min_pages, max_words):
     return kept[:max_words]
 
 
-def table_letters(lang, table=TABLE):
-    with open(table, encoding='utf-8', newline='') as f:
+def table_row(lang):
+    with open(TABLE, encoding='utf-8', newline='') as f:
         for row in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
             if row['code'] == lang:
-                return [] if row['letters'] == 'unknown' else row['letters'].split(' ')
+                return row
     raise ValueError('%s is not in sources.tsv' % lang)
 
+
+def known(row, column):
+    """The values of a column that holds a list, none for "unknown"."""
+    return [] if row[column] == 'unknown' else row[column].split(' ')
+
+
+def table_letters(lang):
+    return known(table_row(lang), 'letters')
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -298,8 +360,13 @@ def main(argv=None):
     for path in (list_path, notice_path):
         if os.path.exists(path) and os.path.exists(args.file) and os.path.samefile(path, args.file):
             parser.error('%s is the source file: it would be written over. Choose another --out' % path)
-    letters = Letters(args.lang, table_letters(args.lang) + args.extra_letters.split())
-    counts, pages, texts = count_source(args.source, lines_of(args.file, args.partial), letters)
+    row = table_row(args.lang)
+    letters = Letters(args.lang, known(row, 'letters') + args.extra_letters.split())
+    wiki = re.search(r'dumps\.wikimedia\.org/(\w+)/', row['source_url'])
+    digest = sha256(args.file)
+    with contextlib.closing(lines_of(args.file, args.partial)) as lines:
+        counts, pages, texts = count_source(args.source, lines, letters, set(known(row, 'iso639_3')),
+                                            wiki and wiki.group(1), args.partial)
     kept = cut(counts, pages, args.min_count, args.min_pages, args.max_words)
     if not kept:
         sys.exit('no word is left: is %s a file of %s for %s?' % (args.file, args.source, args.lang))
@@ -309,7 +376,7 @@ def main(argv=None):
     with open(list_path, 'w', encoding='utf-8', newline='\n') as f:
         f.writelines('%s\t%d\n' % item for item in kept)
     with open(notice_path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(notice(args.lang, args.file, credit, sha256(args.file), options, args.partial))
+        f.write(notice(args.lang, args.file, credit, digest, options, args.partial))
     total = sum(counts.values())
     print('%s: %d texts, %d words of running text, %d different, %d kept (%.1f%% of the running text), lowest count %d'
           % (args.lang, texts, total, len(counts), len(kept), 100 * sum(n for _, n in kept) / total, kept[-1][1]))

@@ -17,7 +17,7 @@ import sys
 
 COLUMNS = ['code', 'name', 'own_name', 'script', 'direction', 'europe', 'speakers', 'speakers_source', 'word_source',
            'source_url', 'source_mb', 'source_date', 'articles', 'license', 'license_url', 'looked_at', 'tier',
-           'issue', 'letters', 'note']
+           'issue', 'letters', 'note', 'iso639_3']
 UNKNOWN = 'unknown'
 MIN_ARTICLES = 1000  # a Wikipedia smaller than this gives no useful list: layout only
 FULL, LAYOUT, ENGINE = 'correction + suggestions', 'layout only', 'needs its own engine'
@@ -122,6 +122,12 @@ def rounded(number):
     return str(int(round(number / 10 ** digits) * 10 ** digits)) if digits > 0 else str(int(number))
 
 
+def three_letter_codes(aliases, base):
+    """The ISO 639-3 codes that CLDR reads as the language, its macrolanguage's and its main member's: "fas pes"."""
+    return sorted({code for code, alias in aliases.items() if re.fullmatch('[a-z]{3}', code)
+                   and alias['_replacement'] == base} | ({base} if len(base) == 3 else set()))
+
+
 def dump(folder, wiki):
     path = os.path.join(folder, 'wiki', wiki + '.html')
     if not os.path.exists(path):
@@ -145,6 +151,7 @@ def european_regions(containment):
 
 def main(folder, looked_at):
     territories = load(folder, 'territoryInfo.json')['supplemental']['territoryInfo']
+    aliases = load(folder, 'aliases.json')['supplemental']['metadata']['alias']['languageAlias']
     likely = load(folder, 'likely.json')['supplemental']['likelySubtags']
     scripts = load(folder, 'scriptMetadata.json')['scriptMetadata']
     english = load(folder, 'cldr_en_langs.json')['main']['en']['localeDisplayNames']['languages']
@@ -189,6 +196,7 @@ def main(folder, looked_at):
         if script in SYLLABIC:
             notes.append('syllabic script: no issue yet for how its signs are typed')
         row['note'] = '; '.join(notes)
+        row['iso639_3'] = ' '.join(three_letter_codes(aliases, base)) or UNKNOWN
         rows.append(row)
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sources.tsv')
     with open(target, 'w', encoding='utf-8', newline='\n') as f:
