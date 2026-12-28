@@ -67,6 +67,54 @@ class AutocorrectSessionTest {
         assertEquals("", session.currentWord)
     }
 
+    /** "првиет" typed with the cursor right before "умба" and ended by [end]: the text and what was journaled. */
+    private fun typedBeforeLetters(end: () -> Unit): Pair<String, List<String>> {
+        val got = ArrayList<String>()
+        session.onCommitted = { got += it.typed }
+        editor.after = "умба"
+        type("првиет")
+        end()
+        return editor.toString() to got
+    }
+
+    @Test
+    fun `letters typed before a word stay as typed on an Enter that runs an action (#898)`() {
+        var sent = false
+        val (text, journal) = typedBeforeLetters { session.onEnter(splits = false) { sent = true } }
+        assertEquals("првиет", text)
+        assertEquals(emptyList<String>(), journal)
+        assertEquals("", session.currentWord)
+        assertTrue(sent)
+    }
+
+    @Test
+    fun `Space after letters typed before a word checks them (#898)`() {
+        val (text, journal) = typedBeforeLetters { session.onSpace() }
+        assertEquals("привет ", text)
+        assertEquals(listOf("првиет"), journal)
+    }
+
+    @Test
+    fun `punctuation after letters typed before a word checks them (#898)`() {
+        val (text, journal) = typedBeforeLetters { session.onSeparator(",") }
+        assertEquals("привет,", text)
+        assertEquals(listOf("првиет"), journal)
+    }
+
+    @Test
+    fun `an Enter that makes a new line checks letters typed before a word (#898)`() {
+        val (text, journal) = typedBeforeLetters { session.onEnter { editor.commit("\n") } }
+        assertEquals("привет\n", text)
+        assertEquals(listOf("првиет"), journal)
+    }
+
+    @Test
+    fun `an Enter that runs an action still checks a word at the end of the text (#898)`() {
+        type("првиет")
+        session.onEnter(splits = false) {}
+        assertEquals("привет", editor.toString())
+    }
+
     @Test
     fun `an emoji ends the word as Space does, and Backspace takes both back (#940)`() {
         val got = ArrayList<String>()
