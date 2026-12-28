@@ -1,0 +1,176 @@
+code	name	script	layouts	long_press	status	basis	note
+af	Afrikaans	Latn	qwerty		checked	CLDR 42 android	
+agq	Aghem	Latn	qwerty	a=à â ǎ ā|e=è ê ě ē ɛ ɛ̀ ɛ̂ ɛ̌ ɛ̄|h=ʔ|i=ì î ǐ ī ɨ ɨ̀ ɨ̂ ɨ̌ ɨ̄|n=ŋ|o=ò ô ǒ ō ɔ ɔ̀ ɔ̂ ɔ̌ ɔ̄|u=ù û ǔ ū ʉ ʉ̀ ʉ̂ ʉ̌ ʉ̄	unchecked		no table names the language; plain QWERTY is assumed
+ak	Akan	Latn	qwerty	e=ɛ|o=ɔ	unchecked		no table names the language; plain QWERTY is assumed
+asa	Asu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ast	Asturian	Latn	qwerty-es	a=á|e=é|h=ḥ|i=í|l=ḷ|n=ñ|o=ó|u=ú ü	unchecked		FlorisBoard has plain QWERTY; taken as Spanish for its ñ
+az	Azerbaijani	Latn	qwerty-az	c=ç|e=ə|g=ğ|i=ı|o=ö|s=ş|u=ü	checked	CLDR 42 windows, AOSP	
+bas	Basaa	Latn	qwerty	a=á à â ǎ ā a᷆ a᷇|b=ɓ|e=é è ê ě ē e᷆ e᷇ ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌ ɛ̄ ɛ᷆ ɛ᷇|i=í ì î ǐ ī i᷆ i᷇|n=ń ǹ ŋ|o=ó ò ô ǒ ō o᷆ o᷇ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌ ɔ̄ ɔ᷆ ɔ᷇|u=ú ù û ǔ ū u᷆ u᷇	unchecked		no table names the language; plain QWERTY is assumed
+be	Belarusian	Cyrl	jcuken-be		checked	CLDR 42 android, CLDR 42 windows, AOSP	
+bem	Bemba	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+bez	Bena	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+bg	Bulgarian	Cyrl	bulgarian-phonetic bulgarian-bds		checked	CLDR 42 android, AOSP	
+blo	Anii	Latn	qwerty	a=á à â|d=ɖ|e=ǝ ǝ́ ǝ̀ ǝ̂ é è ê ɛ ɛ́ ɛ̀ ɛ̂|i=í ì î ɩ ɩ́ ɩ̀ ɩ̂|m=ḿ m̀|n=ń ǹ ŋ ŋ́ ŋ̀|o=ó ò ô ɔ ɔ́ ɔ̀ ɔ̂|u=ú ù û ʊ ʊ́ ʊ̀ ʊ̂	unchecked		no table names the language; plain QWERTY is assumed
+bm	Bambara	Latn	qwerty	e=ɛ|n=ɲ ŋ|o=ɔ	unchecked		no table names the language; plain QWERTY is assumed
+br	Breton	Latn	azerty	e=ê|n=ñ|u=ù	unchecked		taken as French
+bs	Bosnian	Latn	qwertz qwertz-hr	c=č ć|d=đ|s=š|z=ž	unchecked		no table names the language in Latin letters; taken as Croatian
+ca	Catalan	Latn	qwerty-cedilla	a=à|c=ç|e=é è|i=í ï|l=·|o=ó ò|u=ú ü	checked	CLDR 42 android	
+ce	Chechen	Cyrl	jcuken-ru	к=ӏ	unchecked		no table names the language; where the palochka goes is our choice
+ceb	Cebuano	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+cgg	Chiga	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+cs	Czech	Latn	qwertz qwerty	a=á|c=č|d=ď|e=ě é|i=í|n=ň|o=ó|r=ř|s=š|t=ť|u=ů ú|y=ý|z=ž	checked	CLDR 42 android, CLDR 42 windows	
+cv	Chuvash	Cyrl	jcuken-ru	а=ӑ|е=ӗ|с=ҫ|у=ӳ	unchecked		no table names the language
+cy	Welsh	Latn	qwerty	a=á à â ä|e=é è ê ë|i=í ì î ï|o=ó ò ô ö|u=ú ù û ü|w=ẃ ẁ ŵ ẅ|y=ý ỳ ŷ ÿ	unchecked		no table names the language; plain QWERTY is assumed
+da	Danish	Latn	qwerty-da	a=å æ|o=ø	checked	CLDR 42 android, CLDR 42 windows	
+dav	Taita	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+de	German	Latn	qwertz qwertz-de	a=ä|o=ö|s=ß|u=ü	checked	CLDR 42 android, CLDR 42 windows	
+dje	Zarma	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+dsb	Lower Sorbian	Latn	qwertz	c=č ć|e=ě|l=ł|n=ń|o=ó|r=ŕ|s=š ś|z=ž ź	checked	CLDR 42 windows	
+dua	Duala	Latn	qwerty	a=á|b=ɓ|d=ɗ|e=é ɛ ɛ́|i=í|n=ŋ|o=ó ɔ ɔ́|u=ú ū	unchecked		no table names the language; plain QWERTY is assumed
+dyo	Jola-Fonyi	Latn	qwerty	a=á|e=é|i=í|n=ñ ŋ|o=ó|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+ebu	Embu	Latn	qwerty	i=ĩ|u=ũ	unchecked		no table names the language; plain QWERTY is assumed
+ee	Ewe	Latn	qwerty	a=á à ã|d=ɖ|e=é è ẽ ɛ ɛ́ ɛ̀ ɛ̃|f=ƒ|g=ɣ|i=í ì ĩ|n=ŋ|o=ó ò õ ɔ ɔ́ ɔ̀ ɔ̃|u=ú ù ũ|v=ʋ	unchecked		no table names the language; plain QWERTY is assumed
+el	Greek	Grek	greek	α=ά|ε=έ|η=ή|ι=ί ϊ ΐ|ο=ό|υ=ύ ϋ ΰ|ω=ώ	checked	CLDR 42 android, CLDR 42 windows, AOSP	
+en	English	Latn	qwerty		checked	CLDR 42 android, CLDR 42 windows	
+eo	Esperanto	Latn	esperanto	c=ĉ|g=ĝ|h=ĥ|j=ĵ|s=ŝ|u=ŭ	checked	CLDR 42 android	
+es	Spanish	Latn	qwerty-es	a=á|e=é|i=í|n=ñ|o=ó|u=ú ü	checked	CLDR 42 android, CLDR 42 windows	
+et	Estonian	Latn	qwerty-et	a=ä|o=õ ö|s=š|u=ü|z=ž	checked	CLDR 42 windows	phones of CLDR 42 have no key for õ, it is a long press there
+eu	Basque	Latn	qwerty-es	c=ç|n=ñ	checked	AOSP	
+ewo	Ewondo	Latn	qwerty	a=á à â ǎ|e=é è ê ě ə ə́ ə̀ ə̂ ə̌ ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌|i=í ì î ǐ|n=ń ǹ ŋ|o=ó ò ô ǒ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌|u=ú ù û ǔ	unchecked		no table names the language; plain QWERTY is assumed
+ff	Fula	Latn	qwerty	b=ɓ|d=ɗ|n=ñ ŋ|y=ƴ	unchecked		no table names the language; plain QWERTY is assumed
+fi	Finnish	Latn	qwerty-sv	a=ä å|o=ö|s=š|z=ž	checked	CLDR 42 android, CLDR 42 windows	
+fil	Filipino	Latn	qwerty qwerty-es	n=ñ	checked	CLDR 42 android	
+fo	Faroese	Latn	qwerty-fo	a=á æ|d=ð|i=í|o=ó ø|u=ú|y=ý	checked	CLDR 42 windows, FlorisBoard	
+fr	French	Latn	azerty qwerty qwertz	a=à â æ|c=ç|e=é è ê ë|i=î ï|o=ô œ|u=ù û ü|y=ÿ	checked	CLDR 42 android, CLDR 42 windows	
+fur	Friulian	Latn	qwerty	a=à â|c=ç|e=è ê|i=ì î|o=ò ô|u=ù û	unchecked		no table names the language; plain QWERTY is assumed
+fy	Western Frisian	Latn	qwerty	a=á à â ä|e=é è ê ë|i=í ï|j=j́|o=ó ô ö|u=ú û ü|y=ý	unchecked		no table names the language; plain QWERTY is assumed
+ga	Irish	Latn	qwerty	a=á|e=é|i=í|o=ó|u=ú	checked	CLDR 42 windows	
+gd	Scottish Gaelic	Latn	qwerty	a=à|e=è|i=ì|o=ò|u=ù	checked	CLDR 42 windows	
+gl	Galician	Latn	qwerty-es	a=á|e=é|i=í ï|n=ñ|o=ó|u=ú ü	checked	AOSP	
+gsw	Swiss German	Latn	qwertz-de	a=ä|o=ö|u=ü	unchecked		taken as the Swiss German layout, by its country
+guz	Gusii	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+gv	Manx	Latn	qwerty	c=ç	unchecked		no table names the language; plain QWERTY is assumed
+ha	Hausa	Latn	qwerty	b=ɓ|d=ɗ|k=ƙ|y=ƴ	checked	CLDR 42 windows	
+haw	Hawaiian	Latn	qwerty	a=ā|e=ē|i=ī|l=ʻ|o=ō|u=ū	checked	CLDR 42 windows	
+hr	Croatian	Latn	qwertz qwertz-hr	c=č ć|d=đ|s=š|z=ž	checked	CLDR 42 android	
+hsb	Upper Sorbian	Latn	qwertz	c=č ć|e=ě|l=ł|n=ń|o=ó|r=ř|s=š|z=ź ž	unchecked		no table names the language; its country's usual layout, by our judgement
+hu	Hungarian	Latn	qwertz qwertz-hu	a=á|e=é|i=í|o=ö ó ő|u=ü ú ű	checked	CLDR 42 android, CLDR 42 windows	
+hy	Armenian	Armn	armenian-phonetic		checked	CLDR 42 android, AOSP	four letter rows, as in AOSP: 38 letters do not fit three rows of 12
+ia	Interlingua	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+id	Indonesian	Latn	qwerty		checked	CLDR 42 android	
+ie	Interlingue	Latn	qwerty	a=á|e=é|i=í|o=ó|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+ig	Igbo	Latn	qwerty	i=ị|n=ṅ|o=ọ|u=ụ	checked	CLDR 42 windows	
+is	Icelandic	Latn	qwerty qwerty-is	a=á æ|d=ð|e=é|i=í|o=ó ö|t=þ|u=ú|y=ý	checked	CLDR 42 android, CLDR 42 windows	CLDR and AOSP have plain QWERTY for phones; the national letters are the second layout
+it	Italian	Latn	qwerty	a=à|e=è é|i=ì|o=ò|u=ù	checked	CLDR 42 android, CLDR 42 windows	
+jgo	Ngomba	Latn	qwerty	a=á â ǎ|e=ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌ ɛ̄|h=ꞌ|i=í î ǐ|m=ḿ m̀ m̄|n=ń ǹ n̄ ŋ ŋ́ ŋ̀ ŋ̄|o=ɔ ɔ́ ɔ̂ ɔ̌|u=ú û ǔ ʉ ʉ́ ʉ̂ ʉ̌ ʉ̈|w=ẅ	unchecked		no table names the language; plain QWERTY is assumed
+jmc	Machame	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+jv	Javanese	Latn	qwerty	a=â å|e=é è ê|i=ì|o=ò|u=ù	unchecked		no table names the language; plain QWERTY is assumed
+ka	Georgian	Geor	georgian-qwerty georgian		checked	CLDR 42 android, CLDR 42 windows, AOSP	
+kab	Kabyle	Latn	qwerty azerty	c=č|d=ḍ|e=ɛ|g=ǧ ɣ|h=ḥ|r=ṛ|s=ṣ|t=ṭ|z=ẓ	unchecked		only FlorisBoard names it (QWERTY)
+kam	Kamba	Latn	qwerty	i=ĩ|u=ũ	unchecked		no table names the language; plain QWERTY is assumed
+kde	Makonde	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+kea	Kabuverdianu	Latn	qwerty	n=ñ	unchecked		no table names the language; plain QWERTY is assumed
+kgp	Kaingang	Latn	qwerty	a=á ã|e=é ẽ|i=ĩ|o=ó|u=ũ|y=ỹ	unchecked		no table names the language; plain QWERTY is assumed
+khq	Koyra Chiini	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+ki	Kikuyu	Latn	qwerty	i=ĩ|u=ũ	unchecked		no table names the language; plain QWERTY is assumed
+kk	Kazakh	Cyrl	jcuken-ru	а=ә|г=ғ|и=і|к=қ|н=ң|о=ө|у=ұ ү|х=һ	checked	CLDR 42 windows, AOSP	the national standard has the Kazakh letters in the digit row; here they are long presses
+kkj	Kako	Latn	qwerty	a=á à â a̧|b=ɓ|d=ɗ|e=é è ê ɛ ɛ́ ɛ̀ ɛ̂ ɛ̧|i=í ì î i̧|n=ŋ|o=ó ò ô ɔ ɔ́ ɔ̀ ɔ̂ ɔ̧|u=ú ù û u̧	unchecked		no table names the language; plain QWERTY is assumed
+kl	Kalaallisut	Latn	qwerty-da	a=æ å|o=ø	checked	CLDR 42 windows	
+kln	Kalenjin	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ksb	Shambala	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ksf	Bafia	Latn	qwerty	a=á|e=é ǝ ǝ́ ɛ ɛ́|i=í|n=ŋ|o=ó ɔ ɔ́|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+ksh	Colognian	Latn	qwertz qwertz-de	a=å ä æ|e=ë ė|o=ö œ|s=ß|u=ů ü	unchecked		no table names the language; its country's usual layout, by our judgement
+ku	Kurdish	Latn	qwerty qwerty-tr	c=ç|e=ê|i=î|s=ş|u=û	unchecked		FlorisBoard has a layout of its own (û ê î ç ş keys), no second table agrees
+kw	Cornish	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+kxv	Kuvi	Latn	qwerty	a=ā|d=ḍ|e=ē|i=ī|l=ḷ|n=ñ ṅ ṇ|o=ō|r=ṛ|t=ṭ|u=ū	unchecked		no table names the language; plain QWERTY is assumed
+ky	Kyrgyz	Cyrl	jcuken-ru	н=ң|о=ө|у=ү	checked	CLDR 42 android, CLDR 42 windows, AOSP	
+lag	Langi	Latn	qwerty	a=á|e=é|i=í ɨ|o=ó|u=ú ʉ	unchecked		no table names the language; plain QWERTY is assumed
+lb	Luxembourgish	Latn	qwertz qwertz-de	a=ä|e=é ë	checked	CLDR 42 windows	
+lg	Ganda	Latn	qwerty	n=ŋ	unchecked		no table names the language; plain QWERTY is assumed
+lij	Ligurian	Latn	qwerty	a=à â ä æ|c=ç|e=é è ê ë|i=ì î ï|n=ñ|o=ó ò ô ö|u=ù û ü	unchecked		no table names the language; plain QWERTY is assumed
+lkt	Lakota	Latn	qwerty	a=á|c=č|e=é|g=ǧ|h=ȟ|i=í|n=ŋ|o=ó|s=š|u=ú|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+lmo	Lombard	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ln	Lingala	Latn	qwerty	a=á â ǎ|e=é ê ě ɛ ɛ́ ɛ̂ ɛ̌|i=í î ǐ|o=ó ô ǒ ɔ ɔ́ ɔ̂ ɔ̌|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+lt	Lithuanian	Latn	qwerty	a=ą|c=č|e=ė ę|i=į|s=š|u=ų ū|z=ž	checked	CLDR 42 android, CLDR 42 windows, AOSP	the Windows layout has the Lithuanian letters in the digit row; here they are long presses
+lu	Luba-Katanga	Latn	qwerty	a=á à|e=é è ɛ ɛ́ ɛ̀|i=í ì|o=ó ò ɔ ɔ́ ɔ̀|u=ú ù	unchecked		no table names the language; plain QWERTY is assumed
+luo	Luo	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+luy	Luyia	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+lv	Latvian	Latn	qwerty	a=ā|c=č|e=ē|g=ģ|i=ī|k=ķ|l=ļ|n=ņ|s=š|u=ū|z=ž	checked	CLDR 42 android, AOSP	
+mas	Masai	Latn	qwerty	a=á à â ā|e=é è ê ē ɛ|i=í ì î ī ɨ|n=ŋ|o=ó ò ô ō ɔ|u=ú ù û ū ʉ ʉ́	unchecked		no table names the language; plain QWERTY is assumed
+mer	Meru	Latn	qwerty	i=ĩ|u=ũ	unchecked		no table names the language; plain QWERTY is assumed
+mfe	Morisyen	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+mg	Malagasy	Latn	qwerty	a=à|e=è|i=ì|o=ò ô|y=ỳ	unchecked		no table names the language; plain QWERTY is assumed
+mgh	Makhuwa-Meetto	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+mgo	Metaʼ	Latn	qwerty	a=à|e=è ə ə̀|i=ì|n=ŋ|o=ò ɔ ɔ̀|u=ù	unchecked		no table names the language; plain QWERTY is assumed
+mi	Māori	Latn	qwerty	a=ā|e=ē|i=ī|o=ō|u=ū	checked	CLDR 42 windows	
+mk	Macedonian	Cyrl	macedonian		checked	CLDR 42 android, AOSP	
+mn	Mongolian	Cyrl	mongolian		checked	CLDR 42 android, CLDR 42 windows, AOSP	
+ms	Malay	Latn	qwerty		checked	CLDR 42 android, AOSP	
+mt	Maltese	Latn	qwerty-mt	a=à|c=ċ|e=è|g=ġ|h=ħ|i=ì|o=ò|u=ù|z=ż	checked	CLDR 42 windows	
+naq	Nama	Latn	qwerty	a=â|i=î|o=ô|u=û|x=ǀ ǁ ǂ ǃ	unchecked		no table names the language; plain QWERTY is assumed
+nb	Norwegian Bokmål	Latn	qwerty-nb	a=å æ à|e=é|o=ø ò ó ô	checked	CLDR 42 windows, FlorisBoard	CLDR 42 has plain QWERTY for phones
+nd	North Ndebele	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+nds	Low German	Latn	qwertz qwertz-de	a=å ä|o=ö|u=ü	unchecked		no table names the language; its country's usual layout, by our judgement
+nl	Dutch	Latn	qwerty azerty	a=á ä|e=é ë|i=ï í|j=j́|o=ó ö|u=ü ú	checked	CLDR 42 android, CLDR 42 windows	
+nn	Norwegian Nynorsk	Latn	qwerty-nb	a=à å æ|e=é è ê|o=ó ò ô ø	checked	FlorisBoard	
+nnh	Ngiemboon	Latn	qwerty	a=á à â ǎ|e=é è ê ě ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌|i=í ì|m=ḿ|n=ń ŋ|o=ó ò ô ǒ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌|u=ú ù û ǔ ʉ ʉ́ ʉ̀ ʉ̂ ʉ̌|w=ẅ|y=ÿ	unchecked		no table names the language; plain QWERTY is assumed
+nus	Nuer	Latn	qwerty	a=ä a̱|e=ë e̱ ɛ ɛ̈ ɛ̱ ɛ̱̈|g=ɣ|i=ï i̱|n=ŋ|o=ö o̱ ɔ ɔ̈ ɔ̱	unchecked		no table names the language; plain QWERTY is assumed
+nyn	Nyankole	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+oc	Occitan	Latn	azerty	a=á à|c=ç|e=é è|i=í ï|o=ó ò|u=ú ü	unchecked		taken as French
+om	Oromo	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+os	Ossetic	Cyrl	jcuken-ru	а=ӕ	unchecked		no table names the language; where ӕ goes is our choice
+pcm	Nigerian Pidgin	Latn	qwerty	a=á|e=é ẹ ẹ́|i=í|o=ó ọ ọ́|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+pl	Polish	Latn	qwerty	a=ą|c=ć|e=ę|l=ł|n=ń|o=ó|s=ś|z=ż ź	checked	CLDR 42 android	
+prg	Prussian	Latn	qwerty	a=ā|d=ḑ|e=ē|g=ģ|i=ī|k=ķ|n=ņ|o=ō|r=ŗ|s=š|t=ț|u=ū|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+pt-BR	Brazilian Portuguese	Latn	qwerty qwerty-cedilla	a=ã á à â|c=ç|e=é ê|i=í|o=õ ó ô|u=ú	checked	CLDR 42 android, CLDR 42 windows	
+pt-PT	European Portuguese	Latn	qwerty qwerty-cedilla	a=ã á à â|c=ç|e=é ê|i=í|o=õ ó ô|u=ú	checked	CLDR 42 android, CLDR 42 windows	
+qu	Quechua	Latn	qwerty-es	n=ñ	unchecked		no table names the language; its country's usual layout, by our judgement
+rm	Romansh	Latn	qwertz	a=à|e=é è|i=ì|o=ò|u=ù	unchecked		no table names the language; its country's usual layout, by our judgement
+rn	Rundi	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ro	Romanian	Latn	qwerty qwerty-ro	a=ă â|i=î|s=ș|t=ț	checked	CLDR 42 android, CLDR 42 windows	
+rof	Rombo	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+ru	Russian	Cyrl	jcuken-ru		checked	CLDR 42 android, CLDR 42 windows	
+rw	Kinyarwanda	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+rwk	Rwa	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+sah	Yakut	Cyrl	jcuken-ru	г=ҕ|н=ҥ|о=ө|у=ү|х=һ	checked	CLDR 42 windows	the Windows layout has the Yakut letters in the digit row; here they are long presses
+saq	Samburu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+sbp	Sangu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+sc	Sardinian	Latn	qwerty	a=à|e=è|i=ì|o=ò|u=ù	unchecked		no table names the language; plain QWERTY is assumed
+se	Northern Sami	Latn	sami-northern qwerty-nb	a=á|c=č|d=đ|n=ŋ|s=š|t=ŧ|z=ž	checked	CLDR 42 windows	
+seh	Sena	Latn	qwerty	a=á à â ã|c=ç|e=é ê|i=í|o=ó ò ô õ|u=ú	unchecked		no table names the language; plain QWERTY is assumed
+ses	Koyraboro Senni	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+sg	Sango	Latn	qwerty	a=â ä|e=ê ë|i=î ï|o=ô ö|u=ù û ü	unchecked		no table names the language; plain QWERTY is assumed
+sk	Slovak	Latn	qwerty qwertz	a=á ä|c=č|d=ď|e=é|i=í|l=ĺ ľ|n=ň|o=ó ô|r=ŕ|s=š|t=ť|u=ú|y=ý|z=ž	checked	CLDR 42 android	the national standard is QWERTZ; CLDR and AOSP have QWERTY for phones
+sl	Slovenian	Latn	qwerty qwertz-sl qwertz	c=č|s=š|z=ž	checked	CLDR 42 android, AOSP	the national standard is QWERTZ; CLDR and AOSP have QWERTY for phones
+smn	Inari Sami	Latn	qwerty-sv	a=â ä á|c=č|d=đ|n=ŋ|s=š|z=ž	unchecked		no table names the language; its country's usual layout, by our judgement
+sn	Shona	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+so	Somali	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+sq	Albanian	Latn	qwertz-sq qwerty	c=ç|e=ë	checked	CLDR 42 windows	
+sr	Serbian	Cyrl	serbian-cyrillic		checked	FlorisBoard	the CLDR 42 phone table is the same with one more key, ѕ
+sr-Latn	Serbian (Latin)	Latn	qwertz qwertz-hr	c=č ć|d=đ|s=š|z=ž	checked	CLDR 42 windows	Serbian in Latin letters: not a row of sources.tsv, its letters are those of Croatian
+su	Sundanese	Latn	qwerty	e=é	unchecked		no table names the language; plain QWERTY is assumed
+sv	Swedish	Latn	qwerty-sv	a=ä å à|e=é|o=ö	checked	CLDR 42 android, CLDR 42 windows	
+sw	Swahili	Latn	qwerty		checked	CLDR 42 android	
+szl	Silesian	Latn	qwerty	a=ã|c=ć|l=ł|n=ń|o=ŏ ô õ ō|s=ś|z=ź ż	unchecked		no table names the language; plain QWERTY is assumed
+teo	Teso	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+tg	Tajik	Cyrl	jcuken-tg jcuken-ru	г=ғ|и=ӣ|к=қ|у=ӯ|х=ҳ|ч=ҷ	checked	CLDR 42 windows	
+tk	Turkmen	Latn	turkmen	a=ä|c=ç|n=ň|o=ö|s=ş|u=ü|y=ý|z=ž	checked	CLDR 42 windows	
+to	Tongan	Latn	qwerty	a=á ā|e=é ē|i=í ī|l=ʻ|o=ó ō|u=ú ū	unchecked		no table names the language; plain QWERTY is assumed
+tr	Turkish	Latn	qwerty-tr turkish-f	c=ç|g=ğ|i=ı|o=ö|s=ş|u=ü	checked	CLDR 42 windows, FlorisBoard	CLDR 42 has plain QWERTY for phones, which hides ı
+tt	Tatar	Cyrl	jcuken-tt jcuken-ru	а=ә|ж=җ|н=ң|о=ө|у=ү|х=һ	checked	CLDR 42 windows	
+twq	Tasawaq	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
+tzm	Central Atlas Tamazight	Latn	azerty	d=ḍ|e=ɛ|g=ɣ|h=ḥ|r=ṛ|s=ṣ|t=ṭ|w=ʷ	checked	CLDR 42 windows	
+uk	Ukrainian	Cyrl	jcuken-uk	г=ґ|і=ї	checked	CLDR 42 windows, AOSP	ї has its own key, as in the Windows layout; phones of CLDR 42 have it under і
+uz	Uzbek	Latn	qwerty-uz qwerty	g=gʻ|o=oʻ	checked	AOSP	
+vec	Venetian	Latn	qwerty	a=à|e=é è|i=ì|o=ó ò|u=ù	unchecked		no table names the language; plain QWERTY is assumed
+vmw	Makhuwa	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+vun	Vunjo	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+wae	Walser	Latn	qwertz-de	a=á ä ã|c=č|e=é|i=í|o=ó ö õ|s=š|u=ú ü ũ	unchecked		no table names the language; its country's usual layout, by our judgement
+wo	Wolof	Latn	azerty	a=à|e=é ë|n=ñ ŋ|o=ó	checked	CLDR 42 windows	
+xh	Xhosa	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+xog	Soga	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+yav	Yangben	Latn	qwerty	a=á à â ǎ ā|e=é è ɛ ɛ́ ɛ̀|i=í ì î ī|n=ŋ|o=ó ò ô ǒ ō ɔ ɔ́ ɔ̀|u=ú ù û ǔ ū	unchecked		no table names the language; plain QWERTY is assumed
+yo	Yoruba	Latn	qwerty	a=á à|e=é è ẹ ẹ́ ẹ̀|i=í ì|m=ḿ m̀ m̄|n=ń ǹ n̄|o=ó ò ọ ọ́ ọ̀|s=ṣ|u=ú ù	checked	CLDR 42 windows	
+yrl	Nheengatu	Latn	qwerty	a=ã|e=ẽ|i=ĩ|u=ũ	unchecked		no table names the language; plain QWERTY is assumed
+za	Zhuang	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
+zu	Zulu	Latn	qwerty		checked	CLDR 42 android, AOSP	
