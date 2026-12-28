@@ -3048,7 +3048,8 @@ class Corrector(
      * log P([next] | reading). The best reading the next word speaks for (a higher P([next] | reading)
      * than [current]'s) and that leads [current] by [Config.recheckOfferMargin] is returned with its
      * lead; [RecheckBack.made] when the lead reaches [Config.recheckMargin]. Null when there is none, no
-     * word pair data, [next] is a word the dictionary lacks, or the word is one the user kept or added.
+     * word pair data, [next] is a word the dictionary lacks, the word is one the user kept or added, or
+     * [current] has no score of its own as one word (a split, #920).
      * Only the word pairs and the corrector's own scores speak: every language alike. A few lookups:
      * nothing is searched again.
      */
@@ -3098,6 +3099,7 @@ class Corrector(
     /**
      * The readings of a finished word for [recheckBack]: its typed word, its corrections and completions
      * of one word, and the word put in ([cur]), each with the corrector's score after [scoredAfter].
+     * Empty when the word put in has no such score (a split): nothing can be weighed against it.
      */
     private fun recheckReadings(result: Result, typed: String, cur: String, scoredAfter: String?): List<RecheckReading> {
         val model = bigrams
@@ -3116,7 +3118,10 @@ class Corrector(
         single.take(config.recheckCandidates).forEach { readings += RecheckReading(it.text.lowercase(), it.text, it.score) }
         if (readings.none { it.text == cur }) {
             val s = single.firstOrNull { it.text.lowercase() == cur }
-            readings += RecheckReading(cur, s?.text ?: cur, s?.score ?: lp(cur) ?: result.typedScore)
+            // A split ("Ты видимо" for "Тывидимо") is no reading of one word, and the dictionary has no score
+            // for it: on the typed letters' score any other reading would beat it and drop a word (#920).
+            val score = s?.score ?: lp(cur) ?: return emptyList()
+            readings += RecheckReading(cur, s?.text ?: cur, score)
         }
         val curScore = readings.first { it.text == cur }.score
         return readings.filter { it.text == cur || it.score - curScore > -config.recheckMaxDeficit }
