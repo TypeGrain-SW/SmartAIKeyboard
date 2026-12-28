@@ -1,8 +1,8 @@
 # Play Console checklist
 
-> **Draft for review (#63, #675). Nothing is submitted.** Each rule below with a link to support.google.com was read again on 2026-12-22; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
+> **Nothing is submitted.** Each rule below with a link to support.google.com was read on 2026-12-22 or 2026-12-26; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
 
-`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). `[lawyer]` marks one for the lawyer review of `docs/legal/`.
+`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). The texts in `docs/legal/` are version 1.0 of 26 December 2026.
 
 ## Before the first upload
 
@@ -18,11 +18,22 @@
 | **Developer account** | Decided: personal; being verified by Google (2026-12-22) | Developer name: **TypeGrain**. A personal account created after 13 November 2023 must run a closed test before production: see [The closed test](#the-closed-test-675). |
 | **Version code** | Watch it | Play takes each version code once. `release.yml` makes it from the tag's `major*10000 + minor*100 + patch`, so a suffix does not count: `v0.2.0-beta.1` and `v0.2.0` have the same code. Raise the patch number for every upload during the test. |
 
+## The internal test
+
+Read on 2026-12-26: [testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465), [set up a test](https://support.google.com/googleplay/android-developer/answer/9845334).
+
+- **No requirements to use the track**, and it can start before the app's setup is complete. Up to 100 testers. It "might not be subject to standard Play policy or security reviews".
+- **No Data safety form** while the app is only on this track ([Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)).
+- **Set the privacy policy URL before the first upload.** The test pages do not ask for it, but the [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311) asks every app for one, and users of another tool report that a bundle with `RECORD_AUDIO` is refused without it ([Bubble forum](https://forum.bubble.io/t/google-play-console-error-android-permission-record-audio-solution/382204), not an official source).
+- **The first uploaded bundle fixes the package name for good.**
+- **An internal tester cannot join the closed test** until they leave the internal one and opt in to the closed one ([set up a test](https://support.google.com/googleplay/android-developer/answer/9845334)).
+
 ## The closed test (#675)
 
 Rules from Play Console Help, read on 2026-12-22: [testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465), [set up a test](https://support.google.com/googleplay/android-developer/answer/9845334).
 
-- **12 testers, 14 days.** At least 12 testers must be opted in, continuously, for the last 14 days. Someone who leaves early does not count, and after coming back their 14 days start again. Invite more than 12.
+- **12 testers, 14 days.** When you apply for production, at least 12 testers must be opted in, and must have been for the preceding 14 days without a break. Someone who leaves early does not count, and after coming back their 14 days start again. Invite more than 12. Google does not say whether testers may join later; our reading is yes, and the 12th tester who stays sets the date.
+- **Before the track opens** the app's setup must be complete (App content and Data safety). Review usually takes 7 days or less. "Insufficient tester engagement" can lead to a request for more testing.
 - **Who can join.** Each tester needs a Google account. List them by e-mail address or through a Google Group (a group's members must join the group before they opt in). Keep the list in Play Console or the group only, never in this repository.
 - **The link.** It shows only once the test is published, and can take several hours to work. Each later change can take hours too.
 - **Feedback.** Play asks for a feedback URL or e-mail address and shows it to testers: typegrainsw@gmail.com. Testers cannot leave public reviews on a test version, and their feedback does not change the rating.
@@ -35,11 +46,13 @@ Rules from Play Console Help, read on 2026-12-22: [testing requirements](https:/
 - [ ] The account is verified by Google.
 - [ ] Steps 1 to 5 of [the move](#the-move-to-the-new-app-id-456-the-order-of-steps) are done: the new key is made and backed up, the secrets and variables are set.
 - [ ] A `v*` tag was built by `release.yml`, and its `Typegrain-<version>-play` artifact is downloaded within 30 days. That tag also publishes a GitHub release of the new app id.
-- [ ] The privacy policy is final at its URL: no draft heading and no marks in square brackets.
-- [ ] **The bundle contains these three changes** (all open on 2026-12-22):
-  - [ ] #676: a way to report a bad AI result from inside the app.
-  - [ ] #692: no microphone mark on the comma key. The phone screenshots are made again after it.
-  - [ ] #695: the 18+ sounds "Rude jokes" are not in the Play build.
+- [ ] The privacy policy at its URL shows version 1.0 or later.
+- [ ] **The bundle is the Play build** (`bundlePlay` from `release.yml`), never the debug or release APK: Debug mode and both updaters are not compiled into it (#180). With Debug mode in it, the policy's promise that typing stays on the phone would be false.
+- [ ] **The bundle has the crash relay address.** The policy (sections 5 and 6, Typing logs) and the Data safety answers describe a build with it. Without one, rewrite them first.
+- [ ] **The permissions match the policy's table.** `tools/check_play_build.py` lists them; the install and delete permissions must not be there (#180, #456). Libraries can add permissions, so check before every release.
+- [ ] **The owner has checked that "Help improve Claude" is off** in the Claude account that reads the typing logs. With it on, a consumer account's data may be used for training ([Anthropic](https://www.anthropic.com/news/updates-to-our-consumer-terms)), against the policy's "we do not use your data to train AI models", and Anthropic could not be declared a service provider.
+- [ ] **The in-app texts of the typing statistics say what is sent.** `logs_stats_note` and `logs_stats_consent_text` still say "only key timings, touch positions and correction counts", in all three languages; the policy lists more. Needs a code change.
+- [ ] The bundle contains #676 (report a bad AI result), #692 (no microphone mark on the comma key) and #695 (no 18+ sounds): all three are merged, so any tag made now has them.
 - [ ] The rows still marked below are answered.
 - [ ] The listing, the feature graphic and at least 2 screenshots are in.
 - [ ] The foreground service declaration has its video.
@@ -95,14 +108,14 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 
 | Section | Proposed answer | Notes |
 |---|---|---|
-| **Privacy policy** | Proposed URL: <https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md> | The app already links to exactly this page (`GithubLinks.PRIVACY_POLICY`), so Play Console and the app show the same one. It meets [Play's rules](https://support.google.com/googleplay/android-developer/answer/10144311) (read 2026-12-22): public, active, not geofenced, not a PDF, not editable by visitors, titled as a privacy policy, naming the app, the developer (TypeGrain) and a contact (typegrainsw@gmail.com). **Not ready yet:** the page still has its draft heading, release conditions and `[Lawyer]` marks. If the file ever moves, change the link in the app and in Play Console together. |
+| **Privacy policy** | Proposed URL: <https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md> | The app already links to exactly this page (`GithubLinks.PRIVACY_POLICY`), so Play Console and the app show the same one. It meets [Play's rules](https://support.google.com/googleplay/android-developer/answer/10144311) (read 2026-12-22): public, active, not geofenced, not a PDF, not editable by visitors, titled as a privacy policy, naming the app, the developer (TypeGrain) and a contact (typegrainsw@gmail.com). Version 1.0 has no draft marks. If the file ever moves, change the link in the app and in Play Console together. |
 | **App access** | All functionality is available without special access | No login or account. The AI tools need a model download, which any user can do in Settings. |
 | **Ads** | No, the app contains no ads | |
 | **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | Answers: [Content rating: the answers](#content-rating-the-answers). They are for a build **without** the 18+ sound pack "Rude jokes" (#529). Decided (2026-12-22): it is left out of the Play build only (#695); the GitHub builds keep it. **Upload only a bundle that contains #695.** With an older one the answer "no profanity" is false, and misrepresenting the app can get it removed or suspended ([content ratings](https://support.google.com/googleplay/android-developer/answer/9898843), read 2026-12-22). |
-| **Target audience and content** | Decided (2026-12-22): **13+** | The form has no "13+" box: tick **13-15**, **16-17** and **18 and over**, and none of the younger groups ([target audience](https://support.google.com/googleplay/android-developer/answer/9867159), read 2026-12-22). Not aimed at children; no Families badge. Any age group under 13 would bring the Families policy. Google notes that 13-15 and 16-17 may count as children in some countries `[lawyer]`. The switches that send data by themselves stay locked until the user says they are 16 or older (#451, done). Possible later work, not needed for the test: read Google Play's age signals in the Play build, so that an account Google reports as under 16 cannot turn them on; the app has a hook (`PlayAgeSignal`) but reads nothing today, and the policy does not mention it. Google also rejects a listing that seems to appeal to children under 13: keep cartoon-like skins and sounds out of the graphics. |
+| **Target audience and content** | Decided (2026-12-22): **13+** | The form has no "13+" box: tick **13-15**, **16-17** and **18 and over**, and none of the younger groups ([target audience](https://support.google.com/googleplay/android-developer/answer/9867159), read 2026-12-22). Not aimed at children; no Families badge. Any age group under 13 would bring the Families policy. Google notes that 13-15 and 16-17 may count as children in some countries; the policy tells users under 16 to write no personal data in the feedback form. The switches that send data by themselves stay locked until the user says they are 16 or older (#451, done). Possible later work, not needed for the test: read Google Play's age signals in the Play build, so that an account Google reports as under 16 cannot turn them on; the app has a hook (`PlayAgeSignal`) but reads nothing today, and the policy does not mention it. Google also rejects a listing that seems to appeal to children under 13: keep cartoon-like skins and sounds out of the graphics. |
 | **News app** | No | |
 | **COVID-19 apps** | No | |
-| **Data safety** | Answers ready: [data-safety-form.md](data-safety-form.md) | #180 is done and the Play bundle has the relay. Required for a closed test. The microphone of My sounds adds no data type. |
+| **Data safety** | Answers ready: [data-safety-form.md](data-safety-form.md) | #180 is done and the Play bundle has the relay. Required for a closed test, not while the app is only on the internal track. The microphone of My sounds adds no data type. |
 | **Government app** | No | |
 | **Financial features** | None | |
 | **Health** | None | |
@@ -121,7 +134,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Category | Utility, Productivity, Communication or Other |
 | Violence, blood, fear | No |
 | Sexual content, nudity | No |
-| Profanity | No. The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
+| Profanity | **No, for a build with #907 only; the owner confirms this answer before it is saved.** Up to 0.2.2 the keyboard could suggest swear words from its dictionaries, so the true answer was Yes. Since #907 it does not suggest them or correct to them. What remains, and what the owner weighs: the package still has these words in its dictionaries (so that one typed stays as typed) and in the lists of `assets/rude`, and an adult can turn suggestions on after an "18 or older" question. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). The 18+ sound pack "Rude jokes" (Russian phrases with swear words) is **not in the Play build** (#695): its recordings are in `app/src/full/assets`, which only the debug and release builds compile, and its entry is not in the sound list. A Play build that holds a file of it, or of any pack marked `adult` in `SoundProfile.kt`, fails `tools/check_play_build.py`, for the APK and for the bundle. The GitHub and dev builds keep it, marked 18+. |
 | Crude or toilet humor | **Yes, mild:** the sounds Little toots, Real toots and Piggy grunts |
 | Drugs, alcohol, tobacco | No |
 | Gambling, real or simulated | No. Playing cards and Mahjong tiles are only key sounds and looks. |
@@ -131,7 +144,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Unrestricted internet access | No: fixed pages open in the user's browser |
 | AI-generated content, if asked | Yes: the optional on-device model rewrites the user's text and draws pictures of characters |
 
-**Expected:** ESRB Everyone or Everyone 10+, PEGI 3 or 7, which fits the 13+ target. That is our reading of what [ESRB](https://www.esrb.org/ratings-guide/) and [PEGI](https://www.pegi.info/what-do-the-labels-mean) publish (read 2026-12-22), not a promise. If a later build changes an answer, fill in the questionnaire again.
+**Expected:** ESRB Everyone, PEGI 3, USK all ages, ClassInd all ages, 3+ elsewhere: what the questionnaire itself showed for these answers on 2026-12-28 (not saved). With Profanity Yes it showed ESRB Mature 17+ and ClassInd 14+. The target audience stays 13+: it is another setting. If a later build changes an answer, fill in the questionnaire again.
 
 ## Keyboard-specific notes (IME)
 
@@ -146,8 +159,8 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | Item | Status | Where |
 |---|---|---|
 | App name | Decided (2026-12-22) | "Typegrain Keyboard" (EN), "Typegrain — клавиатура" (RU), "Typegrain – מקלדת" (HE). |
-| Short and full description, EN | Draft, updated 2026-12-22 | [listing-en.md](listing-en.md) |
-| Translations, RU and HE | Draft, updated 2026-12-22; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
+| Short and full description, EN | Updated 2026-12-26 | [listing-en.md](listing-en.md) |
+| Translations, RU and HE | Updated 2026-12-26; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
 | App icon 512 x 512 | Ready | `docs/brand/logos/google-play-icon-512.png` |
 | Feature graphic 1024 x 500 | **Ready** (2026-12-22) | [feature-graphic.png](feature-graphic.png), the same file for all three listings; its text is English. It shows a steampunk keyboard: the skins of #556 must be in the build before the listing goes public. See [screenshots.md](screenshots.md#other-graphics-play-asks-for). |
 | Phone screenshots (2-8) | Plan and script ready; to be made again | After the microphone mark on the comma key is hidden: [screenshots.md](screenshots.md), `tools/make_play_screenshots.py` |

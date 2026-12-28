@@ -167,6 +167,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         r.feedback = { feedback(it) }
     }
     private var reportable = false
+    private var google = false
 
     private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val stop = barButton("Stop", "Stop translating") { onStop() }
@@ -284,6 +285,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         menu.visibility = VISIBLE
         content.visibility = INVISIBLE
         resultArea.setReportable(false) // it would lie over the list's last row
+        resultArea.setGoogle(false) // no translation is on screen
         from.open = tappedPicker === from
         to.open = tappedPicker === to
         (menuList.parent as? ScrollView)?.post {
@@ -308,6 +310,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         menu.visibility = GONE
         content.visibility = VISIBLE
         resultArea.setReportable(reportable)
+        resultArea.setGoogle(google)
         from.open = false
         to.open = false
     }
@@ -318,6 +321,12 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     fun setReportable(on: Boolean) {
         reportable = on
         resultArea.setReportable(on && !menuOpen)
+    }
+
+    /** Whether Google Translate made the answer shown: its badge stands under it (#917). */
+    fun setGoogle(on: Boolean) {
+        google = on
+        resultArea.setGoogle(on && !menuOpen)
     }
 
     /** Which bar buttons work now; Stop shows only while a translation runs. */
@@ -337,6 +346,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         source.setTextColor(if (sourceIsHint) hintColor else textColor)
         status.setTextColor(hintColor)
         resultArea.setTextColor(hintColor)
+        resultArea.setDeck(theme.deck)
         menuTitle.setTextColor(hintColor)
         divider.setBackgroundColor(hintColor)
         divider.alpha = DIVIDER_ALPHA
@@ -349,14 +359,15 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         wifiOnly.applyColors(colors)
         paintSearch()
         engine.setTextColor(textColor)
-        engine.background = chip(filled = false)
+        PanelControl.setFace(engine, chip(filled = false), PanelControl.OUTLINE_PAD_DP)
         // Use is the one filled button: it is what the panel is for.
         use.setTextColor(accentText)
-        use.background = InsetDrawable(
+        val face = InsetDrawable(
             GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(accent) },
             dp(4), dp(5), dp(6), dp(5),
         )
-        download.background = chip(filled = false)
+        PanelControl.setFace(use, face, PanelControl.FILLED_PAD_DP)
+        PanelControl.setFace(download, chip(filled = false), PanelControl.OUTLINE_PAD_DP)
         paintMenu(-1)
     }
 

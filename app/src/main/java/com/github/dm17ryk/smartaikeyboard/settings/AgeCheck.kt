@@ -59,6 +59,30 @@ internal fun Activity.askAgeIfPending(done: () -> Unit): Boolean {
     return true
 }
 
+/**
+ * Asks whether the user is an adult, before rude words are suggested (#907): neutral, as [askAge] is, and
+ * not stored, so turning the switch on again asks again. Nobody who said they are younger than
+ * [AgeGate.minAge], or who is by Google Play, is asked: a short note says the setting is for adults.
+ * [done] gets true only after "I am 18 or older"; closing the dialog is a no.
+ */
+internal fun Activity.askAdult(done: (Boolean) -> Unit) {
+    fun refuse() {
+        Toast.makeText(this, getString(R.string.rude_words_adults, ADULT_AGE), Toast.LENGTH_LONG).show()
+        done(false)
+    }
+    if (AgeGate.blocked(this)) return refuse()
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.age_title)
+        .setMessage(getString(R.string.rude_words_question, ADULT_AGE))
+        .setPositiveButton(getString(R.string.age_old_enough, ADULT_AGE)) { _, _ -> done(true) }
+        .setNegativeButton(R.string.age_younger) { _, _ -> refuse() }
+        .setOnCancelListener { done(false) }
+        .show()
+}
+
+/** From what age rude words can be suggested ([askAdult]). */
+internal const val ADULT_AGE = 18
+
 /** What the note above the switches says for [state]. */
 @StringRes
 internal fun ageNote(state: AgeState): Int = when (state) {

@@ -6,7 +6,7 @@ By: Hermit Dave (FrequencyWords), from the OpenSubtitles 2018 corpus
 License: CC BY-SA 4.0
 License link: https://creativecommons.org/licenses/by-sa/4.0/
 Link: https://github.com/hermitdave/FrequencyWords
-Note: Filtered and cleaned for the keyboard; the Hebrew words with a geresh, which its tokenizer cut, are counted in the same corpus (OpenSubtitles 2018, OPUS). The changed lists (en.txt, ru.txt, he.txt in the source) are shared under the same license, and so are the files the app ships, en.lex, ru.lex and he.lex, into which they are compiled with the word pairs.
+Note: Filtered and cleaned for the keyboard; the Hebrew words with a geresh, which its tokenizer cut, are counted in the same corpus (OpenSubtitles 2018, OPUS). The subtitles are from https://www.opensubtitles.org/, collected by OPUS (Lison and Tiedemann, OpenSubtitles2016, LREC 2016). The changed lists (en.txt, ru.txt, he.txt in the source) are shared under the same license, and so are the files the app ships, en.lex, ru.lex and he.lex, into which they are compiled with the word pairs.
 
 Name: Russian word forms
 Files: ru.lex

@@ -69,7 +69,18 @@ object RelayLogs {
         return LogChoice.sent(
             DebugPrefs(context).enabled, relay.logsAutoSend, relay.logsWords, available,
             fullConsent = relay.logsFullConsent, wordsConsent = relay.logsWordsConsent,
+            statsConsent = relay.logsStatsConsent,
         )
+    }
+
+    /**
+     * Whether "Anonymous typing stats" is on but its consent of this version was never accepted (an
+     * install that turned it on before #890): Help & feedback, where the switch is, asks once. Until
+     * then no stats' or words' logs are sent, they wait on the phone.
+     */
+    fun needsStatsConsent(context: Context): Boolean {
+        val relay = RelayPrefs(context)
+        return LogChoice.statsConsentPending(relay.logsAutoSend, available, relay.logsStatsConsent)
     }
 
     /**
@@ -84,9 +95,11 @@ object RelayLogs {
 
     /**
      * Whether the corrected words are recorded and sent now: their switch is on ([wordsOn]) and its
-     * consent is not waiting to be asked again ([needsWordsConsent]). What Turn off Debug mode says goes on.
+     * consent nor the stats' is waiting to be asked again ([needsWordsConsent], [needsStatsConsent]).
+     * What Turn off Debug mode says goes on.
      */
-    fun wordsSent(context: Context): Boolean = wordsOn(context) && !needsWordsConsent(context)
+    fun wordsSent(context: Context): Boolean =
+        wordsOn(context) && !needsWordsConsent(context) && !needsStatsConsent(context)
 
     /**
      * Whether Debug mode is on in a build with a relay but its relay consent of this version was never
@@ -107,6 +120,9 @@ object RelayLogs {
         override var words: Boolean
             get() = prefs.logsWords
             set(v) { prefs.logsWords = v }
+        override var statsConsent: Int
+            get() = prefs.logsStatsConsent
+            set(v) { prefs.logsStatsConsent = v }
         override var wordsConsent: Int
             get() = prefs.logsWordsConsent
             set(v) { prefs.logsWordsConsent = v }

@@ -329,4 +329,17 @@ class TranslateLogicTest {
         assertEquals("Say hi to Anna", source.text)
         assertEquals("Hello", Source.Typed("Hello").text)
     }
+
+    @Test
+    fun `the typing button names Google only when its packs will translate the text (#917)`() {
+        fun google(from: String, to: String, choice: Engine = Engine.FAST) =
+            TranslateLogic.byGoogle(LangPair(from, to), choice, setOf("en", "ru", "he"))
+        assertTrue(google("en", "ru"))
+        assertTrue("Detect, and a language with a pack", google(TranslateLogic.DETECT, "ru"))
+        assertFalse("the AI model was chosen", google("en", "ru", Engine.AI))
+        assertFalse("no pack for Armenian", google("en", "hy"))
+        assertFalse("no pack for Armenian", google("hy", "en"))
+        assertFalse("Morse code needs no engine", google("en", "x-morse"))
+        assertFalse("nothing to translate", google("en", "en"))
+    }
 }

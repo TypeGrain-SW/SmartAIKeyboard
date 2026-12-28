@@ -115,6 +115,15 @@ jobs:
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
 
+      # The release and the bridge check who signed their APK with this script. It broke unseen when the
+      # runner image got a new apksigner (#904): here it must find the one signer of the debug APK.
+      - name: The signer of an APK can be read
+        run: |
+          signers=$(bash tools/apk_signers.sh app/build/outputs/apk/debug/app-debug.apk)
+          if [[ ! "$signers" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::tools/apk_signers.sh found [${signers//$'\n'/, }] in the debug APK, not one SHA-256"; exit 1
+          fi
+
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

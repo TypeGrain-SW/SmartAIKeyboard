@@ -175,8 +175,7 @@ class SlangGuidesTest {
             Style.MAYAKOVSKY to listOf("Лесенка", "indented with spaces", "Accented verse", "new words", "declamatory"),
             Style.YESENIN to listOf("берёзы", "луна", "рожь", "изба", "мать", "старый клён", "осень", "разлука",
                 "синь", "золото", "рябина", "хулиганский", "cross rhyme (ABAB)", "trochee or anapest", "Never obscene"),
-            Style.POOH to listOf("это ж-ж-ж неспроста", "кто ходит в гости по утрам", "Пятачок", "шумелки",
-                "пыхтелки", "вопилки", "chains of reasoning"),
+            Style.POOH to listOf("это неспроста", "вот какое дело", "made-up ditty", "chains of reasoning"),
             Style.HIP_HOP to listOf("lit", "drip", "no cap", "bars", "fire", "homie", "flex", "One bar per line"),
             Style.STREET_TALK to listOf("yo", "wassup", "bro", "homie", "dawg", "fam", "my G", "my man", "finna",
                 "bet", "deadass", "no cap", "lowkey", "ain't", "gonna", "y'all", "Prose, not verse"),
@@ -272,6 +271,16 @@ class SlangGuidesTest {
     }
 
     @Test
+    fun `no style's name, task or guide names another's character`() {
+        // #892: the answer must not name anyone, so nothing the model reads does. The ids (the enum's names) stay.
+        val names = listOf("Yoda", "Йода", "Winnie", "Pooh", "Винни", "Пух ", "Пятачок")
+        for (style in Style.entries) {
+            val texts = listOfNotNull(style.label, style.task(null), style.task("Russian"), style.guide)
+            for (text in texts) for (name in names) assertFalse("${style.name}: $name", text.contains(name, ignoreCase = true))
+        }
+    }
+
+    @Test
     fun `no guide and no task writes a slur`() {
         // The slur's spellings are kept only as SHA-256 hashes, so this file never writes them out.
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha256("abc"))
@@ -296,8 +305,8 @@ class SlangGuidesTest {
             assertTrue(style.name, answers.all { it.substringAfter("Answer: ").lines().size >= 2 })
         }
         assertTrue(SlangGuides.MAYAKOVSKY.contains("\n   Город\n      в огне реклам."))
-        // The cartoon: only its manner and a few words, never a whole song.
-        assertTrue(SlangGuides.POOH.contains("Never quote a whole song"))
+        // The cheerful thinker: a manner only, nothing quoted.
+        assertTrue(SlangGuides.POOH.contains("Quote no song and no book, and name no character"))
     }
 
     @Test

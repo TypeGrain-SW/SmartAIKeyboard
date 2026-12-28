@@ -200,10 +200,11 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         // Insert is the one filled button: it is what the panel is for.
         insert.setTextColor(colors.accentText)
         val fill = colors.accent // GradientDrawable has a colors of its own
-        insert.background = InsetDrawable(
+        val face = InsetDrawable(
             GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(fill) },
             dp(4), dp(5), dp(6), dp(5),
         )
+        PanelControl.setFace(insert, face, PanelControl.FILLED_PAD_DP)
         mode.button.applyColors(colors)
         contrast.button.applyColors(colors)
         area.applyColors(colors)
