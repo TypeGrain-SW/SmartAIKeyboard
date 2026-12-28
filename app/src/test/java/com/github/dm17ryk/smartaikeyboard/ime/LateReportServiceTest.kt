@@ -1213,6 +1213,24 @@ class LateReportServiceTest {
         return text()
     }
 
+    @Test
+    fun `Enter in a search field does not correct a letter typed at the start of a word (#898)`() {
+        reopen("ru")
+        service.currentInputEditorInfo.imeOptions = EditorInfo.IME_ACTION_SEARCH
+        service.onStartInputView(service.currentInputEditorInfo, false)
+        field.setText("умба")
+        Selection.setSelection(field.text, 0)
+        note()
+        settle()
+        events.clear()
+        key('т')
+        reportAll()
+        press(ENTER)
+        settle()
+        assertEquals("тумба", text())
+        assertEquals(emptyList<String>(), events.filter { it.startsWith("word ") })
+    }
+
     private fun press(key: DynamicKeyboardView.KeyEvent) {
         call("timedKey", key)
         idle()
