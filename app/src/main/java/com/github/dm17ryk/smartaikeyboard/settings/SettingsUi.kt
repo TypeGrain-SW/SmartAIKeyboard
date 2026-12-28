@@ -133,30 +133,44 @@ internal fun View.setSlider(value: Int) {
 }
 
 /**
- * Exclusive choices side by side. When a label does not fit its share of the row on one line (a large
- * font, a long word), they are stacked as a list instead, where a label may wrap: none is cut (#882).
+ * Exclusive choices side by side. When a label does not fit its share of the row on one line, the
+ * buttons first give up most of their side padding; when that is not enough (a large font, a long
+ * word), they are stacked as a list, where a label may wrap: none is cut (#882).
  */
 internal class ChoiceRow(context: Context) : MaterialButtonToggleGroup(context) {
 
+    /** Each button's side padding as it was made, to go back to. */
+    private val madeWith = HashMap<View, Pair<Int, Int>>()
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-            stack(!fitSideBySide(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight))
+            fit(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private fun buttons() = (0 until childCount).map { getChildAt(it) as MaterialButton }
+    private fun fit(room: Int) {
+        val buttons = (0 until childCount).map { getChildAt(it) as MaterialButton }
+        val shown = buttons.filter { it.visibility != View.GONE }
+        if (shown.isEmpty()) return
+        buttons.forEach { b -> madeWith.getOrPut(b) { b.paddingLeft to b.paddingRight } }
+        val share = room / shown.size
+        val narrowest = context.dp(NARROW_PADDING_DP)
+        fun fits(padding: (MaterialButton) -> Int) = shown.all { it.paint.measureText(it.text.toString()) <= share - padding(it) }
+        val asMade = fits { madeWith.getValue(it).let { (left, right) -> left + right } }
+        val narrow = !asMade && fits { 2 * narrowest }
+        val stacked = !asMade && !narrow
 
-    private fun fitSideBySide(width: Int): Boolean {
-        val shown = buttons().filter { it.visibility != View.GONE }
-        return shown.all { it.paint.measureText(it.text.toString()) <= width / shown.size - it.compoundPaddingLeft - it.compoundPaddingRight }
-    }
-
-    private fun stack(stacked: Boolean) {
+        buttons.forEach { b ->
+            val (left, right) = madeWith.getValue(b)
+            val l = if (narrow) minOf(left, narrowest) else left
+            val r = if (narrow) minOf(right, narrowest) else right
+            if (b.paddingLeft != l || b.paddingRight != r) b.setPadding(l, b.paddingTop, r, b.paddingBottom)
+        }
         val wanted = if (stacked) VERTICAL else HORIZONTAL
         if (orientation == wanted) return
         orientation = wanted
-        buttons().forEach { b ->
+        buttons.forEach { b ->
             b.maxLines = if (stacked) Int.MAX_VALUE else 1
             b.ellipsize = if (stacked) null else TextUtils.TruncateAt.END
             b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).apply {
@@ -164,6 +178,10 @@ internal class ChoiceRow(context: Context) : MaterialButtonToggleGroup(context) 
                 weight = if (stacked) 0f else 1f
             }
         }
+    }
+
+    private companion object {
+        const val NARROW_PADDING_DP = 4
     }
 }
 
