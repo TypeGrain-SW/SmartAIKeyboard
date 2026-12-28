@@ -50,6 +50,73 @@ class Words(unittest.TestCase):
         self.assertEqual(['café'], list(tool.Letters('de', tool.table_letters('de') + ['é']).words('Café')))
 
 
+class MarksAndApostropheLetters(unittest.TestCase):
+    """The findings of the review of #928, and the same mistake in the other languages of the table."""
+
+    def words(self, lang, text):
+        return list(tool.Letters(lang, tool.table_letters(lang)).words(text))
+
+    def test_vowel_points_are_taken_off_and_split_nothing(self):
+        self.assertEqual(['שלום'], self.words('he', '\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd'))
+        self.assertEqual(['كتاب'] * 2, self.words('ar', 'كِتَابٌ كتـاب'))
+        self.assertEqual(['کتاب'], self.words('ur', 'کِتاب'))
+
+    def test_no_mark_splits_a_word_in_any_language(self):
+        for row in Table.read():
+            if row['letters'] == 'unknown':
+                continue
+            letters = tool.Letters(row['code'], row['letters'].split(' '))
+            base = next(ch for ch in sorted(letters.allowed) if ch.isalpha())
+            for mark in '\u0301\u0323\u05b8\u064e\u0941\u0e31\u1dc6\u200c\u200d':
+                found = list(letters.words(base * 2 + mark + base * 2))
+                self.assertLessEqual(len(found), 1, (row['code'], hex(ord(mark))))
+
+    def test_hebrew_geresh_and_gershayim(self):
+        self.assertEqual(["ג'ירפה"] * 2, self.words('he', "ג׳ירפה ג'ירפה"))
+        self.assertEqual(['של'], self.words('he', 'צה״ל צה"ל "של"'))
+
+    def test_armenian_marks_inside_a_word(self):
+        self.assertEqual(['ինչպես'], self.words('hy', 'ինչպե՞ս'))
+
+    def test_persian_joiner_stays_in_the_word_and_goes_elsewhere(self):
+        self.assertEqual(['می\u200cخواهم', 'ما'], self.words('fa', 'می\u200cخواهم ما\u200c'))
+        self.assertEqual(['haus'], self.words('de', 'Ha\u200cus'))
+
+    def test_modifier_apostrophe_is_a_letter_where_the_table_says_so(self):
+        self.assertEqual(['ʼyan', 'yan', 'maʼaikata'], self.words('ha', "ʼyan 'yan' ma'aikata"))
+        self.assertEqual(['cʼhoar'] * 3, self.words('br', "c'hoar c’hoar cʼhoar"))
+        self.assertEqual(['pʼunchay'], self.words('qu', "p'unchay"))
+
+    def test_turned_comma_letter(self):
+        self.assertEqual(['oʻzbek'] * 4 + ['bogʻ', 'maʼno'], self.words('uz', "oʻzbek o‘zbek o'zbek o’zbek bog‘ ma'no"))
+        self.assertEqual(['ʻokina', 'hawaiʻi', 'hawaiʻi'], self.words('haw', "ʻokina Hawai‘i Hawai'i"))
+        self.assertEqual(['toʻu'], self.words('to', 'toʻu'))
+
+    def test_every_letter_of_the_table_is_read_back(self):
+        for row in Table.read():
+            if row['word_source'] == 'none':
+                continue
+            letters = tool.Letters(row['code'], row['letters'].split(' '))
+            for item in row['letters'].split(' '):
+                if item[0].isalpha() and not (row['code'] == 'uk' and item == 'ʼ'):
+                    self.assertEqual([letters.normal(item)], list(letters.words(item)), (row['code'], item))
+
+
+class SourceIsKept(unittest.TestCase):
+    def test_an_output_over_the_source_is_refused(self):
+        for name in ('de.txt', 'de.NOTICE.txt'):
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, name)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write('Haus 30\nHaus 10\n')
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        tool.main([path, '--lang', 'de', '--source', 'frequencywords', '--out', os.path.join(folder, '.')])
+                with open(path, encoding='utf-8') as f:
+                    self.assertEqual('Haus 30\nHaus 10\n', f.read())
+                self.assertEqual([name], os.listdir(folder))
+
+
 class Wikitext(unittest.TestCase):
     def test_markup_goes_and_text_stays(self):
         text = ("'''Berlin''' ist{{Info|a={{b|c}}}} die [[Stadt|Hauptstadt]] von [[Deutschland]].<ref>weg</ref>"
@@ -119,10 +186,14 @@ class Command(unittest.TestCase):
 
 
 class Table(unittest.TestCase):
+    @staticmethod
+    def read():
+        with open(tool.TABLE, encoding='utf-8', newline='') as f:
+            return list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
+
     @classmethod
     def setUpClass(cls):
-        with open(tool.TABLE, encoding='utf-8', newline='') as f:
-            cls.rows = list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
+        cls.rows = cls.read()
 
     def test_columns_and_codes(self):
         self.assertEqual(table.COLUMNS, list(self.rows[0]))

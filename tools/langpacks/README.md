@@ -22,6 +22,7 @@ Word lists and downloads are never committed here.
   with or without a source. A Wikipedia of fewer than 1,000 articles counts as no source.
 - **letters:** the main exemplar letters of CLDR. Letters of loan words (German "Café") are not among them:
   `--extra-letters` keeps them.
+  U+02BC and U+02BB are letters where the row has them; only Ukrainian is written with the plain apostrophe.
 - **unknown** means that no primary source gave the value.
 
 The names, letters and speakers are from Unicode CLDR, under the Unicode License v3 (`CLDR-LICENSE.txt`).

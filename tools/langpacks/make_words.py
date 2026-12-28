@@ -14,8 +14,11 @@ Written to the folder: <lang>.txt, and <lang>.NOTICE.txt with the credit, the li
 SHA-256 of the source. A licence that forbids selling (NC) or changing (ND), or that is not known, is refused.
 
 The filters:
-  * Unicode NFC, lower case (Turkish and Azerbaijani with their own i), one apostrophe ('), no stress marks in
-    Cyrillic, no invisible characters;
+  * Unicode NFC, lower case (Turkish and Azerbaijani with their own i), no stress marks in Cyrillic, no vowel points
+    in Hebrew and Arabic script, no invisible characters but the joiners of scripts without capitals (Persian);
+  * one apostrophe ('). Where the table has U+02BC as a letter (Hausa, Breton, Quechua, Uzbek) or U+02BB (Uzbek,
+    Hawaiian, Tongan), that letter stays, and another apostrophe between two letters is read as it. Ukrainian is
+    written with ('), as the keyboard's other lists are;
   * the letters of the language, from the "letters" column of sources.tsv (CLDR), and --extra-letters: a word with
     any other letter or a digit is dropped. An apostrophe or a hyphen stands between letters only;
   * --min-count (20, as our lists have), --min-pages (a word of one or two articles is mostly a name or a slip;
@@ -46,8 +49,29 @@ SOURCES = {
 # What may be shipped in a closed app, free or paid. Anything else needs a person to read it first.
 LICENSES = {'CC0-1.0', 'CC-BY-2.0-FR', 'CC-BY-3.0', 'CC-BY-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-4.0', 'ODC-By-1.0',
             'Unicode-3.0', 'Apache-2.0', 'MIT', 'BSD-3-Clause'}
-APOSTROPHES = "'’ʼ"
-INVISIBLE = dict.fromkeys(map(ord, '\u00ad\u200b\u200e\u200f\u2060\ufeff'))
+APOSTROPHE_LETTER, TURNED_COMMA = 'ʼ', 'ʻ'  # U+02BC, U+02BB
+PLAIN_APOSTROPHE = {'uk'}  # CLDR has U+02BC as a letter, people type the apostrophe
+JOINERS = '\u200c\u200d'
+# Not letters: invisible characters, the vowel points of Hebrew and Arabic with the tatweel, and the Armenian marks of
+# tone, which stand inside the word.
+IGNORED = dict.fromkeys([*map(ord, '\u00ad\u200b\u200e\u200f\u2060\ufeff\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0640\u0670'
+                                   '\u055b\u055c\u055e'),
+                         *range(0x0591, 0x05be), *range(0x064b, 0x0653)])
+
+
+def mark_ranges():
+    """Every combining mark, for a character class: a mark never ends a word, whether the language has it or not."""
+    out = []
+    for code in range(0x300, 0x10000):
+        if unicodedata.category(chr(code))[0] == 'M':
+            if out and out[-1][1] == code - 1:
+                out[-1][1] = code
+            else:
+                out.append([code, code])
+    return ''.join('%s-%s' % (chr(a), chr(b)) for a, b in out)
+
+
+MARKS = mark_ranges()
 STRESS = '\u0301\u0300'
 TURKIC_I = {'tr', 'az'}
 
@@ -56,25 +80,40 @@ class Letters:
     """The letters of one language, and the words that are made of them only."""
 
     def __init__(self, lang, letters):
-        self.turkic = lang.split('-')[0] in TURKIC_I
-        self.allowed = {ch for item in letters for ch in self.normal(item)} - set("'-")
+        self.lang = lang.split('-')[0]
+        raw = ''.join(letters)
+        self.turned_comma = TURNED_COMMA in raw
+        self.apostrophe_letter = APOSTROPHE_LETTER in raw and self.lang not in PLAIN_APOSTROPHE
+        self.joins = not any(ch.lower() != ch.upper() or '\u05d0' <= ch <= '\u05ea' for ch in raw)
+        self.allowed = {ch for item in letters for ch in self.normal(item)} - set("'-" + JOINERS)
         if not self.allowed:
             raise ValueError('no letters for %s' % lang)
         self.cyrillic = any('CYRILLIC' in unicodedata.name(ch, '') for ch in self.allowed)
-        marks = ''.join(re.escape(ch) for ch in sorted(self.allowed) if not re.match(r'\w', ch))
-        # A run of everything that belongs to one word, foreign letters and digits too: such a word goes as a whole.
-        self.token = re.compile(r"[\w\u0300-\u036f'\-%s]+" % marks)
+        others = ''.join(re.escape(ch) for ch in sorted(self.allowed) if not re.match(r'\w', ch))
+        # A run of everything that belongs to one word, foreign letters, marks and digits too: such a word goes as a whole.
+        self.token = re.compile(r"[\w'\-״%s%s%s]+" % (JOINERS, MARKS, others))
         own = '[%s]+' % ''.join(re.escape(ch) for ch in sorted(self.allowed))
-        self.word = re.compile(r"%s(?:['\-]%s)*" % (own, own))
+        self.word = re.compile(r"%s(?:['\-%s]%s)*%s" % (own, JOINERS if self.joins else '', own,
+                                                        '\u200d?' if self.joins else ''))
 
     def normal(self, text):
-        text = unicodedata.normalize('NFC', text.translate(INVISIBLE))
-        for mark in APOSTROPHES[1:]:
-            text = text.replace(mark, "'")
-        if self.turkic:
+        text = unicodedata.normalize('NFC', text.translate(IGNORED))
+        if not self.joins:
+            text = text.replace('\u200c', '').replace('\u200d', '')
+        if self.turned_comma:
+            # After a letter only: before one it may open a quote. In Uzbek it belongs to o and g, any apostrophe there.
+            text = re.sub(r"(?<=\w)[‘`]", TURNED_COMMA, text)
+            text = re.sub(r"(?<=[OoGg])['’]" if self.lang == 'uz' else r"(?<=\w)['’](?=\w)", TURNED_COMMA, text)
+        if self.apostrophe_letter:
+            text = re.sub(r"(?<=\w)['’](?=\w)", APOSTROPHE_LETTER, text)
+        else:
+            text = text.replace(APOSTROPHE_LETTER, "'")
+        text = text.replace('’', "'")
+        if self.lang == 'he':
+            text = re.sub(r'(?<=[א-ת])"(?=[א-ת])', '״', text.replace('׳', "'"))
+        if self.lang in TURKIC_I:
             text = text.replace('I', 'ı').replace('İ', 'i')
         return unicodedata.normalize('NFC', text.lower())
-
     def words(self, text):
         text = self.normal(text)
         if self.cyrillic:
@@ -82,7 +121,7 @@ class Letters:
                 if mark not in self.allowed:
                     text = text.replace(mark, '')
         for token in self.token.findall(text):
-            token = token.strip("'-_")
+            token = token.strip("'-_״\u200c")
             if self.word.fullmatch(token):
                 yield token
 
@@ -250,6 +289,10 @@ def main(argv=None):
         credit = own + (args.link,)
     if credit[1] not in LICENSES:
         parser.error('licence %s is not one of those a closed app may ship: %s' % (credit[1], ', '.join(sorted(LICENSES))))
+    list_path, notice_path = (os.path.join(args.out, args.lang + end) for end in ('.txt', '.NOTICE.txt'))
+    for path in (list_path, notice_path):
+        if os.path.exists(path) and os.path.exists(args.file) and os.path.samefile(path, args.file):
+            parser.error('%s is the source file: it would be written over. Choose another --out' % path)
     letters = Letters(args.lang, table_letters(args.lang) + args.extra_letters.split())
     counts, pages, texts = count_source(args.source, lines_of(args.file, args.partial), letters)
     kept = cut(counts, pages, args.min_count, args.min_pages, args.max_words)
@@ -258,9 +301,9 @@ def main(argv=None):
     os.makedirs(args.out, exist_ok=True)
     options = 'count of at least %d%s, at most %d words' % (
         args.min_count, ' in at least %d articles' % args.min_pages if pages is not None else '', args.max_words)
-    with open(os.path.join(args.out, args.lang + '.txt'), 'w', encoding='utf-8', newline='\n') as f:
+    with open(list_path, 'w', encoding='utf-8', newline='\n') as f:
         f.writelines('%s\t%d\n' % item for item in kept)
-    with open(os.path.join(args.out, args.lang + '.NOTICE.txt'), 'w', encoding='utf-8', newline='\n') as f:
+    with open(notice_path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(notice(args.lang, args.file, credit, sha256(args.file), options, args.partial))
     total = sum(counts.values())
     print('%s: %d texts, %d words of running text, %d different, %d kept (%.1f%% of the running text), lowest count %d'
