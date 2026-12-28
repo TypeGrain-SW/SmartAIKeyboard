@@ -9,7 +9,7 @@ bas	Basaa	Latn	qwerty	a=á à â ǎ ā a᷆ a᷇|b=ɓ|e=é è ê ě ē e᷆ e᷇
 be	Belarusian	Cyrl	jcuken-be		checked	CLDR 42 android, CLDR 42 windows, AOSP	
 bem	Bemba	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 bez	Bena	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
-bg	Bulgarian	Cyrl	bulgarian-phonetic bulgarian-bds		checked	CLDR 42 android, AOSP	
+bg	Bulgarian	Cyrl	bulgarian-phonetic bulgarian-bds	и=ѝ	checked	CLDR 42 android, AOSP	
 blo	Anii	Latn	qwerty	a=á à â|d=ɖ|e=ǝ ǝ́ ǝ̀ ǝ̂ é è ê ɛ ɛ́ ɛ̀ ɛ̂|i=í ì î ɩ ɩ́ ɩ̀ ɩ̂|m=ḿ m̀|n=ń ǹ ŋ ŋ́ ŋ̀|o=ó ò ô ɔ ɔ́ ɔ̀ ɔ̂|u=ú ù û ʊ ʊ́ ʊ̀ ʊ̂	unchecked		no table names the language; plain QWERTY is assumed
 bm	Bambara	Latn	qwerty	e=ɛ|n=ɲ ŋ|o=ɔ	unchecked		no table names the language; plain QWERTY is assumed
 br	Breton	Latn	azerty	c=ʼ|e=ê|n=ñ|u=ù	unchecked		taken as French
@@ -103,7 +103,7 @@ mg	Malagasy	Latn	qwerty	a=à|e=è|i=ì|o=ò ô|y=ỳ	unchecked		no table names t
 mgh	Makhuwa-Meetto	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 mgo	Metaʼ	Latn	qwerty	a=à|c=ʼ|e=è ə ə̀|i=ì|n=ŋ|o=ò ɔ ɔ̀|u=ù	unchecked		no table names the language; plain QWERTY is assumed
 mi	Māori	Latn	qwerty	a=ā|e=ē|i=ī|o=ō|u=ū	checked	CLDR 42 windows	
-mk	Macedonian	Cyrl	macedonian		checked	CLDR 42 android, AOSP	
+mk	Macedonian	Cyrl	macedonian	е=ѐ|и=ѝ	checked	CLDR 42 android, AOSP	
 mn	Mongolian	Cyrl	mongolian		checked	CLDR 42 android, CLDR 42 windows, AOSP	
 ms	Malay	Latn	qwerty		checked	CLDR 42 android, AOSP	
 mt	Maltese	Latn	qwerty-mt	a=à|c=ċ|e=è|g=ġ|h=ħ|i=ì|o=ò|u=ù|z=ż	checked	CLDR 42 windows	

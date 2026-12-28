@@ -18,6 +18,7 @@ The app does not read these files yet.
 - **long_press:** `a=ä à|o=ö`: the letters of the language (from CLDR, see `../CLDR-LICENSE.txt`) under each key. A letter
   that has its own key on a layout is left out there. For some large languages the order was set by hand, for the others
   it is the order of CLDR: **no order is counted from words yet**. Letters of loan words (é in German) are not here.
+  Bulgarian `ѝ` and Macedonian `ѐ` and `ѝ` are there too: the word lists keep them (`GRAVE_LETTERS` of `make_words.py`).
 - **status:** `checked` means that the first layout was found in a table that names the language (**basis**). `unchecked`
   means that no such table was found, or that it says something else; **note** has the reason. It is about the
   places of the keys, not the long presses. No native speaker has looked at any row.

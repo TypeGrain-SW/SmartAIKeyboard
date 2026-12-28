@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from make_words import PLAIN_APOSTROPHE  # noqa: E402
+from make_words import GRAVE_LETTERS, PLAIN_APOSTROPHE  # noqa: E402
 
 FOLDER = os.path.join(HERE, 'layouts')
 LANGUAGES = os.path.join(FOLDER, 'languages.tsv')
@@ -291,7 +291,8 @@ def check_all(layouts, languages, sources):
         if source is None or source['script'] != row['script']:
             problems.append('%s: not a row of sources.tsv with this script' % row['code'])
             continue
-        problems += ['%s: %s' % (row['code'], p) for p in check_language(row, source['letters'].split(), layouts)]
+        letters = source['letters'].split() + GRAVE_LETTERS.get(row['code'], [])
+        problems += ['%s: %s' % (row['code'], p) for p in check_language(row, letters, layouts)]
     used = {name for row in languages for name in layouts_of(row)}
     problems += ['%s: no language has this layout' % name for name in layouts if name not in used]
     return problems

@@ -141,6 +141,15 @@ class Languages(unittest.TestCase):
         self.assertEqual('', self.problems('a ä ʼ', long_press='a=ä|c=ʼ'))
         self.assertNotIn('cannot type', ' '.join(tool.check_language(ROW['uk'], ["ʼ"], LAYOUTS)))
 
+    def test_the_grave_letters_the_word_lists_keep(self):
+        # make_words.py keeps them for these languages, though the letters column does not have them.
+        for code, letters in tool.GRAVE_LETTERS.items():
+            for name in tool.layouts_of(ROW[code]):
+                rows = tool.with_long_press(LAYOUTS[name], tool.long_press(ROW[code]['long_press']))
+                self.assertEqual([], tool.missing(rows, letters), name)
+        without = [dict(r, long_press='') if r['code'] == 'mk' else r for r in LANGUAGES]
+        self.assertEqual(['mk: macedonian cannot type ѐ ѝ'], tool.check_all(LAYOUTS, without, SOURCES))
+
     def test_a_letter_with_its_own_key_is_no_long_press(self):
         swedish = dict(tool.with_long_press(LAYOUTS['qwerty-sv'], {'a': ['å', 'à']})[2])
         self.assertEqual(['à', '@'], swedish['a'])
