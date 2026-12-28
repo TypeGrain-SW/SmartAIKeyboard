@@ -798,14 +798,24 @@ class AutocorrectSession(
         return after.isEmpty() || after[0].isWhitespace()
     }
 
-    fun onEnter(sendEnter: () -> Unit) {
+    /**
+     * Enter. [splits]: it puts in a new line; false when it runs the field's action (search, send, go)
+     * and puts nothing into the text.
+     */
+    fun onEnter(splits: Boolean = true, sendEnter: () -> Unit) {
         keepRestored()
         spaceDue = false
         periodPicked = false
         colonTook = 0
-        // The correction comes back; Enter ends every undo, so none is kept for it.
-        strayLetter(ENTER)
-        finishWord("")
+        // Letters typed onto the start of a word stay one word with it when nothing comes between them:
+        // left as typed and not journaled, as when the cursor leaves them (#898, [reset]).
+        if (!splits && beforeLetters && !attached && word.isNotEmpty()) {
+            reset()
+        } else {
+            // The correction comes back; Enter ends every undo, so none is kept for it.
+            strayLetter(ENTER)
+            finishWord("")
+        }
         previousWords = emptyList()
         undo = null
         recheckOffer = null
