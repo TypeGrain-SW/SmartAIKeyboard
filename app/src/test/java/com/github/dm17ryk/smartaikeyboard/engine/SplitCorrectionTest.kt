@@ -302,6 +302,8 @@ class SplitCorrectionTest {
                 assertEquals("$typed $dx: $r", word, r.autoCorrection)
             }
         }
+        // "б" is next to "ь": the finger touched two keys.
+        assertAuto(ru, "опять", "опятьб")
     }
 
     @Test

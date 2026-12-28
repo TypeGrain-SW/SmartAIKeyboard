@@ -2303,9 +2303,9 @@ class Corrector(
      * [picked], the word about to go in, drops that letter ("кто") or reads it as another key ("яд" for
      * "яж") (#885). Where the word pair data has the word with the particle, the two words go in, over a
      * word with another last letter only within [GLUED_OTHER_KEY_LEAD] of it ("наб" is "над", not "на б").
-     * Where it does not, a common word is left as typed instead of losing the letter to itself or to a
-     * word that is not common ("чеж" is no "чед"). A last key hit near its edge ([touch]) is a slip:
-     * null, and [picked] goes in as before.
+     * Where it does not, one of the [GLUED_WORDS] most common words is left as typed instead of losing
+     * the letter, unless the finger may have touched two keys at once ("опятьб": "б" is next to "ь"). A
+     * last key hit near its edge ([touch]) is a slip: null, and [picked] goes in as before.
      */
     private fun gluedParticle(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
         val particle = typed.last()
@@ -2326,7 +2326,7 @@ class Corrector(
         val paired = lexicon.rank(right)?.let { bigrams?.hasPair(id, it) } == true
         return when {
             paired && (word == picked.text || picked.score - split.score <= GLUED_OTHER_KEY_LEAD) -> GluedParticle(Pick(split.text), split)
-            id < COMMON_WORDS && (dropped || word == stem && !isCommon(picked.text)) -> GluedParticle(Pick(null, Kept.OFFERED), split)
+            dropped && picked.cost >= config.extraCost && id < GLUED_WORDS -> GluedParticle(Pick(null, Kept.OFFERED), split)
             else -> null
         }
     }
@@ -4080,6 +4080,13 @@ class Corrector(
          * still go in ([gluedParticle]): "яд" leads "я ж" by 3.0 at most, "над" leads "на б" by 4.3 or more.
          */
         private const val GLUED_OTHER_KEY_LEAD = 3.5
+
+        /**
+         * The most common words that are left as typed with a particle glued on and no such pair in the
+         * word pair data ([gluedParticle]). With 1,000 no figure of the corrector and context evals moves;
+         * with 20,000 a stray last key is put right less often (89.2% for 89.4%).
+         */
+        private const val GLUED_WORDS = 1000
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
