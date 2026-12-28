@@ -116,6 +116,7 @@ object BackupContents {
                 TypingPrefs.KEY_INCOGNITO to "incognito is a mode of the moment: a restore neither starts nor ends it",
                 TypingPrefs.KEY_INCOGNITO_ENDED_AT to "when incognito last ended on this phone, for its clipboard",
                 TypingPrefs.KEY_DICTIONARY_CHANGED_AT to "this phone's stamp of the last change to the words: a restore sets it anew",
+                TypingPrefs.KEY_OFFER_RUDE_WORDS to "for adults (#907): each phone asks the age of who turns it on",
             ),
         ),
         StylePanelController.PREFS to Include(
