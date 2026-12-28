@@ -23,6 +23,15 @@ class DebugOffTextTest {
     }
 
     @Test
+    fun `while the stats consent waits, nothing is said to be sent (#896)`() {
+        for (words in listOf(false, true)) {
+            assertEquals(listOf(R.string.debug_off_stats_wait, R.string.debug_off_after), debugOffText(true, words, statsWait = true))
+        }
+        assertEquals(listOf(R.string.debug_off_stops, R.string.debug_off_after), debugOffText(false, false, statsWait = true))
+        assertTrue(strings("values").getValue("debug_off_stats_wait").contains("nothing is sent"))
+    }
+
+    @Test
     fun `what the text says goes on is what is kept after Debug mode is off`() {
         val goesOn = mapOf(
             R.string.debug_off_stops to emptySet(),
@@ -44,8 +53,8 @@ class DebugOffTextTest {
     }
 
     @Test
-    fun `every language has the three openings and the common end, and no one-size text`() {
-        val keys = listOf("debug_off_stops", "debug_off_stats_go_on", "debug_off_stats_words_go_on", "debug_off_after")
+    fun `every language has the four openings and the common end, and no one-size text`() {
+        val keys = listOf("debug_off_stops", "debug_off_stats_go_on", "debug_off_stats_words_go_on", "debug_off_stats_wait", "debug_off_after")
         for (folder in listOf("values", "values-ru", "values-iw")) {
             val texts = strings(folder)
             keys.forEach { assertTrue("$folder lacks $it", texts[it].orEmpty().isNotBlank()) }
@@ -56,6 +65,6 @@ class DebugOffTextTest {
         assertFalse("the stats on: recording does not stop", en.getValue("debug_off_stats_go_on").contains("Recording stops"))
         assertTrue(en.getValue("debug_off_stats_go_on").contains("Anonymous typing stats stay on"))
         assertTrue(en.getValue("debug_off_stats_words_go_on").contains("Also send corrected words stay on"))
-        keys.take(3).forEach { assertTrue(it, en.getValue(it).contains("full log")) }
+        keys.take(4).forEach { assertTrue(it, en.getValue(it).contains("full log")) }
     }
 }
