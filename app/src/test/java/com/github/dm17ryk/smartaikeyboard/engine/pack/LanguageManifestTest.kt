@@ -86,7 +86,7 @@ class LanguageManifestTest {
     fun `rules are read field for field`() {
         val m = ok(manifest(""""rules": {
             "wordPrefixes": ["l'", "d'"], "nonFinalLetters": "σ", "hyphenParticles": {"suffixes": ["то"], "prefixes": []},
-            "equivalentLetters": {"ё": "е"}, "finalForms": {"ς": "σ"}, "wordMarks": "'", "rareSpellingSlipLength": 10 }"""))
+            "equivalentLetters": {"ё": "е"}, "finalForms": {"ς": "σ"}, "wordMarks": "'", "rareSpellingSlipLength": 10, "gluedParticles": "жб" }"""))
         assertEquals(
             LanguageRules(
                 wordPrefixes = listOf("l'", "d'"),
@@ -96,6 +96,7 @@ class LanguageManifestTest {
                 finalForms = mapOf('ς' to 'σ'),
                 wordMarks = "'",
                 rareSpellingSlipLength = 10,
+                gluedParticles = "жб",
             ),
             m.rules,
         )

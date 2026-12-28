@@ -10,6 +10,7 @@
   "rules": {
     "hyphenParticles": { "suffixes": ["то", "либо", "нибудь"], "prefixes": ["кое"] },
     "equivalentLetters": { "ё": "е" },
-    "rareSpellingSlipLength": 10
+    "rareSpellingSlipLength": 10,
+    "gluedParticles": "жб"
   }
 }

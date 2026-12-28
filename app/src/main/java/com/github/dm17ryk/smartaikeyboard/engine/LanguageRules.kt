@@ -43,6 +43,11 @@ data class LanguageRules(
      * at 11 Russian kept only 60% of its fixes.
      */
     val rareSpellingSlipLength: Int = Int.MAX_VALUE,
+    /**
+     * Particles of one letter that are written apart but often typed onto the word before them (Russian
+     * "ж", "б": "ктож" is "кто ж", #885): the letter is not dropped as a stray press. "": none.
+     */
+    val gluedParticles: String = "",
 ) {
     /** Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. */
     fun isPlausibleSpelling(word: String): Boolean = word.isEmpty() || word.last() !in nonFinalLetters
