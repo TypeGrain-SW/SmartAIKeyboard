@@ -165,6 +165,15 @@ object TranslateLogic {
         }
     }
 
+    /**
+     * Whether a text typed now goes to Google's packs, as far as is known before it is read: [route] gives
+     * [Route.Fast]. With Detect the text's language comes later; the packs cover nearly all it finds.
+     */
+    fun byGoogle(pair: LangPair, choice: Engine, fast: Set<String>): Boolean {
+        val from = if (pair.from == DETECT) fast.firstOrNull { it != pair.to } else pair.from
+        return route(from, pair.to, choice, fast, aiReady = false) == Route.Fast
+    }
+
     /** Whether the text's language must be found first: From is Detect, and To is not an encoder. */
     fun needsDetect(pair: LangPair) = pair.from == DETECT && !FunTargets.isEncoder(pair.to)
 

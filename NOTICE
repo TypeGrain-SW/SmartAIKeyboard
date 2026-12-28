@@ -93,6 +93,12 @@ FIGlet fonts for the ASCII-art banners (app/src/main/assets/figlet/*.flf)
 On-device model runtime (native libraries, built from native/llm)
   llama.cpp and ggml, https://github.com/ggml-org/llama.cpp
   Copyright (c) The ggml authors. License: MIT.
+  The NPU libraries (libggml-htp-v*.so) are compiled with Qualcomm's Hexagon
+  SDK 6.7. They hold the start and end code of its compiler, which is built on
+  LLVM, Copyright (c) 2003-2014 University of Illinois at Urbana-Champaign,
+  University of Illinois/NCSA Open Source License (full text in
+  app/src/main/assets/libraries/NOTICE.txt), and the glue code its interface
+  compiler generates. No Qualcomm library is shipped: the DSP's are on the phone.
 
 On-device AI model (not in the repository or the APK; the user downloads it)
   Gemma 4 E4B by Google DeepMind, GGUF conversion by Unsloth,
@@ -153,6 +159,9 @@ Google ML Kit on-device Translation and Language Identification
   WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY
   WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF
   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  The "powered by Google Translate" badges (google_translate_*.png in
+  app/src/main/res) are Google's own files, unchanged, from the attribution page
+  above. Google Translate and its logo are trademarks of Google LLC.
   Language packs are downloaded from Google at the user's request and are not
   part of this repository or the APK.
 

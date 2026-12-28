@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.text.InputType
+import android.text.util.Linkify
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -108,7 +109,8 @@ internal fun Context.translatePacksSection(): View {
 
     return column {
         addView(section(getString(R.string.packs_title)))
-        addView(note(getString(R.string.packs_about, TranslateLogic.PACK_MB)))
+        // Google's rules ask for its name and a link to its site where the app explains Translate (#917).
+        addView(note(getString(R.string.packs_about, TranslateLogic.PACK_MB)).also { Linkify.addLinks(it, Linkify.WEB_URLS) })
         addView(switch(getString(R.string.packs_wifi_only), TranslatePrefs.wifiOnly(context)) { on ->
             TranslatePrefs.setWifiOnly(context, on)
             render()

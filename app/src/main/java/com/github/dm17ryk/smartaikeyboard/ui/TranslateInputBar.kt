@@ -75,12 +75,14 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
         show("", "")
     }
 
-    /** The typed text with a cursor at its end, and the pair it is for ("EN → RU"). */
-    fun show(typed: String, pairLabel: String) {
+    /**
+     * The typed text with a cursor at its end, and the pair it is for ("EN → RU"). [byGoogle]: Google
+     * Translate will translate it, and its rules want the button to say so (#917).
+     */
+    fun show(typed: String, pairLabel: String, byGoogle: Boolean = false) {
         layOut(withMatches = false)
         cancel.contentDescription = "Cancel typing"
-        done.text = "Translate"
-        done.contentDescription = "Translate the typed text"
+        setDone(if (byGoogle) "Translate\nwith Google" else "Translate", if (byGoogle) "Translate with Google" else "Translate the typed text")
         this.typed = typed
         pair.text = pairLabel
         text.text = if (typed.isEmpty()) "Type the text to translate" else "$typed▏"
@@ -94,8 +96,7 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
     fun showInstruction(typed: String) {
         layOut(withMatches = false)
         cancel.contentDescription = context.getString(R.string.style_own_cancel_desc)
-        done.text = context.getString(R.string.style_own_done)
-        done.contentDescription = context.getString(R.string.style_own_done_desc)
+        setDone(context.getString(R.string.style_own_done), context.getString(R.string.style_own_done_desc))
         this.typed = typed
         pair.text = "✎"
         text.text = if (typed.isEmpty()) context.getString(R.string.style_own_hint) else "$typed▏"
@@ -109,8 +110,7 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
     fun showSearch(query: String, labels: List<String>, descriptions: List<String>) {
         layOut(withMatches = query.isNotEmpty())
         cancel.contentDescription = context.getString(R.string.translate_search_cancel_desc)
-        done.text = context.getString(R.string.translate_search_done)
-        done.contentDescription = context.getString(R.string.translate_search_done_desc)
+        setDone(context.getString(R.string.translate_search_done), context.getString(R.string.translate_search_done_desc))
         typed = query
         pair.text = "🔍"
         text.text = if (query.isEmpty()) context.getString(R.string.translate_search_typing_hint) else "$query▏"
@@ -133,11 +133,11 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(dp(12), 0, dp(12), 0)
-                background = InsetDrawable(
+                val face = InsetDrawable(
                     GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setStroke(dp(1), hintColor) },
                     dp(2), dp(5), dp(2), dp(5),
                 )
+                PanelControl.setFace(this, face, PanelControl.OUTLINE_PAD_DP)
                 isFocusable = false
                 setOnClickListener { feedback(it); onMatch(i) }
             }, LayoutParams(WRAP, MATCH))
@@ -147,6 +147,13 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
             val end = (matchRow.width - matches.width).coerceAtLeast(0)
             matches.scrollTo(if (layoutDirection == LAYOUT_DIRECTION_RTL) end else 0, 0)
         }
+    }
+
+    /** The button's label; one on two lines is smaller, so that the typed text keeps its room. */
+    private fun setDone(label: String, description: String) {
+        done.text = label
+        done.contentDescription = description
+        done.setTextSize(TypedValue.COMPLEX_UNIT_SP, if ('\n' in label) TWO_LINES_SP else BUTTON_SP)
     }
 
     /** Type: the text takes the line. Search with a query: the query is short, the matches take the rest. */
@@ -170,17 +177,18 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
         cancel.setTextColor(textColor)
         pair.setTextColor(hintColor)
         done.setTextColor(theme.accent.legend)
-        done.background = InsetDrawable(
+        val face = InsetDrawable(
             GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(theme.accent.top) },
             dp(4), dp(4), dp(4), dp(4),
         )
+        PanelControl.setFace(done, face, PanelControl.FILLED_PAD_DP)
         text.setTextColor(if (typed.isEmpty()) hintColor else textColor)
     }
 
     private fun button(label: String, description: String, onTap: () -> Unit) = TextView(context).apply {
         text = label
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, BUTTON_SP)
         setPadding(dp(12), 0, dp(12), 0)
         contentDescription = description
         isFocusable = false
@@ -194,5 +202,7 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         /** The widest the query gets next to the matches. */
         const val QUERY_MAX_DP = 120
+        const val BUTTON_SP = 15f
+        const val TWO_LINES_SP = 11f
     }
 }
