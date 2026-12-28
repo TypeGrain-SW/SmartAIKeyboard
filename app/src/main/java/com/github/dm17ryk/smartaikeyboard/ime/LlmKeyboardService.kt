@@ -2845,7 +2845,7 @@ class LlmKeyboardService : InputMethodService() {
                 lastSpaceAt = 0L
                 // Enter may send the message and clear the field: read the final text first. The word must
                 // still be before the cursor: else Enter goes in place of a selection still to be reported (#821).
-                sessionEdit(ic) { dropLostWord(ic); session.onEnter { takeFieldSnapshot(); sendEnter(ic) } }
+                sessionEdit(ic) { dropLostWord(ic); session.onEnter(splits = !enterRunsAction()) { takeFieldSnapshot(); sendEnter(ic) } }
                 stepEnds() // a line ends: its undo step closes here (#367)
             }
 
@@ -4956,9 +4956,13 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** Performs the editor's action (search, send, ...) when it has one; otherwise a new line. */
+    /** Enter runs the field's action (search, send, go) rather than putting in a new line. */
+    private fun enterRunsAction(): Boolean =
+        dyn.enterAction != EditorInfo.IME_ACTION_NONE && dyn.enterAction != EditorInfo.IME_ACTION_UNSPECIFIED
+
     private fun sendEnter(ic: InputConnection) {
         val action = dyn.enterAction
-        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+        if (enterRunsAction()) {
             // A sent message is never brought back by Undo: the app's text after it starts afresh (#367).
             // The field is read right after the action: one that kept its text (a search) replaced
             // nothing, and its history goes on.

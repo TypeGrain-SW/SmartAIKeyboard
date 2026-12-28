@@ -331,6 +331,19 @@ class AddressDroppedServiceTest {
         assertEquals(emptyList<String>(), wrong)
     }
 
+    @Test
+    fun `two Deletes, a letter and a tap where the cursor is leave the word as with the reports in time at every delay`() =
+        // The first Delete's report, late, has the selection of the letter typed where the second Delete left the cursor:
+        // it is the Delete's, sent first, so the second Delete's report after it is no move (#877).
+        assertEquals(emptyList<String>(), asOnTime("two Deletes, a letter, a tap in place") { lag ->
+            typeLate("привет. ", lag)
+            deleteLate(lag)
+            deleteLate(lag)
+            typeLate(NEXT_SLIP.take(1), lag)
+            tapInPlace(lag)
+            typeLate("${NEXT_SLIP.drop(1)} ", lag)
+        })
+
     /**
      * [scene] in an empty field with its reports up to [LATE_858] reports behind, each edit's own and merged
      * into one a key (#858): the text, what is taught and the words journaled are as with the reports in
@@ -428,6 +441,18 @@ class AddressDroppedServiceTest {
             key(c)
             reportBehind(lag)
         }
+    }
+
+    /** A tap where the cursor already is: the editor reports the field as it is once more, [lag] reports behind. */
+    private fun tapInPlace(lag: Int) {
+        val text = field.text
+        due.addLast(
+            Report(
+                Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
+                BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+            ),
+        )
+        reportBehind(lag)
     }
 
     /** Hands over the reports due but the newest [lag]. */

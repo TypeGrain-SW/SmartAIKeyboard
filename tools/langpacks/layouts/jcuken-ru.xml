@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="ЙЦУКЕН">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="й" lp="%"/>
+        <key l="ц" lp="^"/>
+        <key l="у" lp="~"/>
+        <key l="к" lp="|"/>
+        <key l="е" lp="[ё"/>
+        <key l="н" lp="]"/>
+        <key l="г" lp="&lt;"/>
+        <key l="ш" lp="&gt;"/>
+        <key l="щ" lp="{"/>
+        <key l="з" lp="}"/>
+        <key l="х" lp="№"/>
+    </row>
+    <row>
+        <key l="ф" lp="@"/>
+        <key l="ы" lp="#"/>
+        <key l="в" lp="&amp;"/>
+        <key l="а" lp="*"/>
+        <key l="п" lp="-"/>
+        <key l="р" lp="+"/>
+        <key l="о" lp="="/>
+        <key l="л" lp="("/>
+        <key l="д" lp=")"/>
+        <key l="ж" lp="×"/>
+        <key l="э" lp="÷"/>
+    </row>
+    <row>
+        <key l="я" lp="_"/>
+        <key l="ч" lp="$"/>
+        <key l="с" lp="&quot;'’«»„“”"/>
+        <key l="м" lp=":"/>
+        <key l="и" lp=";"/>
+        <key l="т" lp="/"/>
+        <key l="ь" lp="?ъ"/>
+        <key l="б" lp="€£¥"/>
+        <key l="ю" lp="…"/>
+    </row>
+</keyboard>

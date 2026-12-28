@@ -443,7 +443,7 @@
     <string name="logs_stats_reask_intro">Anonymous typing stats is on. Its explanation did not name everything it sends, so it asks you once more. Until you agree, no typing logs are sent.</string>
     <string name="logs_turn_on">Turn on</string>
     <string name="logs_install_id">Logs go under the random install id %1$s.</string>
-    <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
+    <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent, Claude by Anthropic, look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
     <!-- The typing logs' first-run step, right after the help step (#455); its Turn on asks logs_stats_consent_text, then logs_words_consent_text; first_logs_on and first_logs_later show as it closes -->
     <string name="first_logs_intro">Help the keyboard learn from real typing. Typing logs show where it slips, so its corrections get better for everyone. They go to the developer once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number. A script checks them; the developer does not read them, and an AI agent looks only around a mistake it finds. They are deleted after 30 days.</string>
     <string name="first_logs_not_now">Not now</string>
@@ -469,10 +469,11 @@
     <string name="debug_relay_consent_yes">Agree and send</string>
     <string name="debug_relay_consent_no">Not now</string>
     <string name="debug_off_title">Turn off Debug mode?</string>
-    <!-- The "Turn off Debug mode?" text: one of the three openings, by the typing logs switches, then debug_off_after -->
+    <!-- The "Turn off Debug mode?" text: one of the four openings, by the typing logs switches and the stats' consent, then debug_off_after -->
     <string name="debug_off_stops">Recording stops, and the full logs not sent yet are deleted from this phone.</string>
     <string name="debug_off_stats_go_on">The full log stops, and its logs not sent yet are deleted from this phone. Anonymous typing stats stay on and keep being sent, with no words or text.</string>
     <string name="debug_off_stats_words_go_on">The full log stops, and its logs not sent yet are deleted from this phone. Anonymous typing stats and Also send corrected words stay on and keep being sent.</string>
+    <string name="debug_off_stats_wait">The full log stops, and its logs not sent yet are deleted from this phone. Anonymous typing stats stay on, with no words or text, but nothing is sent until you agree to them again in Help &amp; feedback.</string>
     <string name="debug_off_after">Logs you already shared stay where they went; logs already sent are deleted after 30 days. Crash reports stay on the crash card.</string>
     <string name="debug_off_yes">Turn off and delete</string>
 
