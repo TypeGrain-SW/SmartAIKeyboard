@@ -1,0 +1,40 @@
+package com.github.dm17ryk.smartaikeyboard.packs
+
+import android.annotation.SuppressLint
+import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpsClient
+import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
+import java.io.File
+
+/** The app's one [PackStore] (#945). Packs are data only (word lists, rules, layouts), never code. */
+object LanguagePacks {
+    /**
+     * Where the signed catalogue is: an https address of catalog.json, with catalog.json.sig beside it.
+     *
+     * EMPTY ON PURPOSE: the owner has not decided where the packs are hosted. While it is empty no
+     * catalogue and no pack is ever requested ([CatalogAnswer.Off], [InstallAnswer.Off]). Setting it
+     * also needs a key in CatalogSignature.KEYS, and row N17 of docs/legal/data-inventory.md and the
+     * privacy policy brought up to date.
+     */
+    const val CATALOG_ADDRESS = ""
+
+    /** The packs' folder in no_backup: never in a backup or on another phone, which downloads its own. */
+    private const val DIR = "langpacks"
+
+    @Volatile private var store: PackStore? = null
+
+    @SuppressLint("UsableSpace") // what this app can really write now, without asking the system to clear caches
+    fun store(context: Context): PackStore = store ?: synchronized(this) {
+        store ?: context.applicationContext.let { app ->
+            PackStore(
+                dir = File(app.noBackupFilesDir, DIR),
+                client = HttpsClient(sameHostOnly = true),
+                catalogAddress = CATALOG_ADDRESS,
+                network = { DownloadPrefs.decide(app) },
+                freeBytes = { app.noBackupFilesDir.usableSpace },
+                report = { DebugLog.event("language_pack", "problem" to it) },
+            )
+        }.also { store = it }
+    }
+}
