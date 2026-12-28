@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""
+Turns one source file into a word list of our format, "word<TAB>count" by count (#926, part of #476).
+
+    python -I tools/langpacks/make_words.py --lang uk --source wikipedia --out <folder> ukwiki-...-multistream.xml.bz2
+
+The source is a parameter, so another one is a switch and not a rewrite:
+  wikipedia       a pages-articles dump (.xml or .xml.bz2) of dumps.wikimedia.org
+  tatoeba         a sentence file of tatoeba.org ("id<TAB>lang<TAB>text"; .tsv or .tsv.bz2)
+  frequencywords  a list of hermitdave/FrequencyWords ("word count")
+  text, counts    any other text, or list of words and counts; --license, --license-url and --credit say whose
+
+Written to the folder: <lang>.txt, and <lang>.NOTICE.txt with the credit, the licence, what was changed and the
+SHA-256 of the source. A licence that forbids selling (NC) or changing (ND), or that is not known, is refused.
+
+The filters:
+  * Unicode NFC, lower case (Turkish and Azerbaijani with their own i), one apostrophe ('), no stress marks in
+    Cyrillic, no invisible characters;
+  * the letters of the language, from the "letters" column of sources.tsv (CLDR), and --extra-letters: a word with
+    any other letter or a digit is dropped. An apostrophe or a hyphen stands between letters only;
+  * --min-count (20, as our lists have), --min-pages (a word of one or two articles is mostly a name or a slip;
+    Wikipedia only) and --max-words, the most used first.
+Not done here, for the pack step: typing slips one letter from a common word, rude words, names, word pairs.
+"""
+import argparse
+import bz2
+import collections
+import csv
+import hashlib
+import html
+import os
+import re
+import sys
+import unicodedata
+
+TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sources.tsv')
+SOURCES = {
+    'wikipedia': ('Wikipedia contributors', 'CC-BY-SA-4.0', 'https://creativecommons.org/licenses/by-sa/4.0/',
+                  'https://dumps.wikimedia.org/'),
+    'tatoeba': ('Tatoeba contributors', 'CC-BY-2.0-FR', 'https://creativecommons.org/licenses/by/2.0/fr/',
+                'https://tatoeba.org/'),
+    'frequencywords': ('Hermit Dave (FrequencyWords), from the OpenSubtitles 2018 corpus, https://www.opensubtitles.org/',
+                       'CC-BY-SA-4.0', 'https://creativecommons.org/licenses/by-sa/4.0/',
+                       'https://github.com/hermitdave/FrequencyWords'),
+}
+# What may be shipped in a closed app, free or paid. Anything else needs a person to read it first.
+LICENSES = {'CC0-1.0', 'CC-BY-2.0-FR', 'CC-BY-3.0', 'CC-BY-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-4.0', 'ODC-By-1.0',
+            'Unicode-3.0', 'Apache-2.0', 'MIT', 'BSD-3-Clause'}
+APOSTROPHES = "'’ʼ"
+INVISIBLE = dict.fromkeys(map(ord, '\u00ad\u200b\u200e\u200f\u2060\ufeff'))
+STRESS = '\u0301\u0300'
+TURKIC_I = {'tr', 'az'}
+
+
+class Letters:
+    """The letters of one language, and the words that are made of them only."""
+
+    def __init__(self, lang, letters):
+        self.turkic = lang.split('-')[0] in TURKIC_I
+        self.allowed = {ch for item in letters for ch in self.normal(item)} - set("'-")
+        if not self.allowed:
+            raise ValueError('no letters for %s' % lang)
+        self.cyrillic = any('CYRILLIC' in unicodedata.name(ch, '') for ch in self.allowed)
+        marks = ''.join(re.escape(ch) for ch in sorted(self.allowed) if not re.match(r'\w', ch))
+        # A run of everything that belongs to one word, foreign letters and digits too: such a word goes as a whole.
+        self.token = re.compile(r"[\w\u0300-\u036f'\-%s]+" % marks)
+        own = '[%s]+' % ''.join(re.escape(ch) for ch in sorted(self.allowed))
+        self.word = re.compile(r"%s(?:['\-]%s)*" % (own, own))
+
+    def normal(self, text):
+        text = unicodedata.normalize('NFC', text.translate(INVISIBLE))
+        for mark in APOSTROPHES[1:]:
+            text = text.replace(mark, "'")
+        if self.turkic:
+            text = text.replace('I', 'ı').replace('İ', 'i')
+        return unicodedata.normalize('NFC', text.lower())
+
+    def words(self, text):
+        text = self.normal(text)
+        if self.cyrillic:
+            for mark in STRESS:
+                if mark not in self.allowed:
+                    text = text.replace(mark, '')
+        for token in self.token.findall(text):
+            token = token.strip("'-_")
+            if self.word.fullmatch(token):
+                yield token
+
+
+def opened(path):
+    return bz2.open(path, 'rt', encoding='utf-8') if path.endswith('.bz2') else open(path, encoding='utf-8')
+
+
+def lines_of(path, partial):
+    """The lines of the file. The start of a dump ends in the middle: an error, unless [partial] says it is meant."""
+    with opened(path) as f:
+        while True:
+            try:
+                line = f.readline()
+            except EOFError:
+                if not partial:
+                    raise
+                return
+            if not line:
+                return
+            yield line
+
+
+TEMPLATE = re.compile(r'\{\{[^{}]*\}\}')
+TABLES = re.compile(r'\{\|(?:(?!\{\||\|\}).)*\|\}', re.S)
+DROPPED = re.compile(r'<!--.*?-->|<(ref|math|code|syntaxhighlight|gallery|timeline|score|nowiki|pre)\b(?:[^>]*/>|.*?</\1\s*>)',
+                     re.S | re.I)
+INNER_LINK = re.compile(r'\[\[([^\[\]]*)\]\]')
+OUTER_LINK = re.compile(r'\[(?:https?:)?//[^\s\]]*([^\]]*)\]')
+PLAIN = re.compile(r"<[^>]*>|https?://\S+|'{2,}|__\w+__")
+
+
+def link_text(match):
+    target, _, label = match.group(1).rpartition('|')
+    # "[[File:...|thumb|text]]", "[[Category:...]]", "[[de:...]]": not running text.
+    if ':' in (target or label).lstrip(':'):
+        return ' '
+    return label
+
+
+def plain(wikitext):
+    """The running text of an article, without templates, tables, notes and links to files."""
+    text = DROPPED.sub(' ', wikitext)
+    for pattern in (TEMPLATE, TABLES):
+        for _ in range(12):
+            text, n = pattern.subn(' ', text)
+            if not n:
+                break
+    for _ in range(4):
+        text, n = INNER_LINK.subn(link_text, text)
+        if not n:
+            break
+    return html.unescape(PLAIN.sub(' ', OUTER_LINK.sub(r'\1', text)))
+
+
+def articles(lines):
+    """The wikitext of the articles of a dump: namespace 0, no redirects, whole pages only."""
+    article, redirect, text = False, False, None
+    for line in lines:
+        if text is None:
+            if '<ns>' in line:
+                article, redirect = '<ns>0</ns>' in line, False
+            elif '<redirect ' in line:
+                redirect = True
+            elif article and not redirect and '<text' in line:
+                start = line.index('<text')
+                close = line.find('>', start)
+                if line[close - 1] == '/':
+                    continue
+                line, text = line[close + 1:], []
+        if text is not None:
+            end = line.find('</text>')
+            text.append(line if end < 0 else line[:end])
+            if end >= 0:
+                yield html.unescape(''.join(text))
+                text = None
+
+
+def count_source(source, lines, letters):
+    """(word -> count, word -> number of articles or None, number of texts read)"""
+    counts, texts = collections.Counter(), 0
+    if source in ('frequencywords', 'counts'):
+        for number, line in enumerate(lines, 1):
+            if not line.strip():
+                continue
+            word, count = line.rsplit(None, 1) if len(line.split()) > 1 else (line, '')
+            if not count.isdigit():
+                raise ValueError('line %d is not "word count"' % number)
+            texts += 1
+            found = list(letters.words(word))
+            if len(found) == 1 and ' ' not in word.strip():
+                counts[found[0]] += int(count)
+        return counts, None, texts
+    if source == 'wikipedia':
+        pages = collections.Counter()
+        for text in articles(lines):
+            texts += 1
+            of_page = collections.Counter(letters.words(plain(text)))
+            counts.update(of_page)
+            pages.update(of_page.keys())
+        return counts, pages, texts
+    for line in lines:
+        texts += 1
+        counts.update(letters.words(line.split('\t')[-1] if source == 'tatoeba' else line))
+    return counts, None, texts
+
+
+def cut(counts, pages, min_count, min_pages, max_words):
+    kept = [(w, n) for w, n in counts.items() if n >= min_count and (pages is None or pages[w] >= min_pages)]
+    kept.sort(key=lambda item: (-item[1], item[0]))
+    return kept[:max_words]
+
+
+def table_letters(lang, table=TABLE):
+    with open(table, encoding='utf-8', newline='') as f:
+        for row in csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE):
+            if row['code'] == lang:
+                return [] if row['letters'] == 'unknown' else row['letters'].split(' ')
+    raise ValueError('%s is not in sources.tsv' % lang)
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def notice(lang, path, credit, terms, options, partial):
+    who, license_id, license_url, link = credit
+    share = ('This changed list is shared under the same license.' if '-SA-' in license_id
+             else 'Credit is due wherever the list is shipped.')
+    return ('Name: Word list (%s)\nFiles: %s.txt\nBy: %s\nLicense: %s\nLicense link: %s\nLink: %s\n'
+            'Note: Counted from %s%s (SHA-256 %s) and changed: lower case, words with letters of other languages '
+            'left out, %s. Only words and their counts are taken, no text. %s\n'
+            % (lang, lang, who, license_id, license_url, link, 'the start of ' if partial else '',
+               os.path.basename(path), terms, options, share))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('file')
+    parser.add_argument('--lang', required=True, help='the code of the language in sources.tsv')
+    parser.add_argument('--source', required=True, choices=sorted(SOURCES) + ['counts', 'text'])
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--min-count', type=int, default=20)
+    parser.add_argument('--min-pages', type=int, default=3)
+    parser.add_argument('--max-words', type=int, default=200000)
+    parser.add_argument('--extra-letters', default='', help='letters of loan words to keep, as "é à"')
+    parser.add_argument('--partial', action='store_true', help='the file is only the start of a dump')
+    parser.add_argument('--license')
+    parser.add_argument('--license-url')
+    parser.add_argument('--credit')
+    parser.add_argument('--link', default='')
+    args = parser.parse_args(argv)
+    own = (args.credit, args.license, args.license_url)
+    if args.source in SOURCES:
+        if any(own):
+            parser.error('the licence of %s is known, do not give another' % args.source)
+        credit = SOURCES[args.source]
+    else:
+        if not all(own):
+            parser.error('--source %s needs --license, --license-url and --credit' % args.source)
+        credit = own + (args.link,)
+    if credit[1] not in LICENSES:
+        parser.error('licence %s is not one of those a closed app may ship: %s' % (credit[1], ', '.join(sorted(LICENSES))))
+    letters = Letters(args.lang, table_letters(args.lang) + args.extra_letters.split())
+    counts, pages, texts = count_source(args.source, lines_of(args.file, args.partial), letters)
+    kept = cut(counts, pages, args.min_count, args.min_pages, args.max_words)
+    if not kept:
+        sys.exit('no word is left: is %s a file of %s for %s?' % (args.file, args.source, args.lang))
+    os.makedirs(args.out, exist_ok=True)
+    options = 'count of at least %d%s, at most %d words' % (
+        args.min_count, ' in at least %d articles' % args.min_pages if pages is not None else '', args.max_words)
+    with open(os.path.join(args.out, args.lang + '.txt'), 'w', encoding='utf-8', newline='\n') as f:
+        f.writelines('%s\t%d\n' % item for item in kept)
+    with open(os.path.join(args.out, args.lang + '.NOTICE.txt'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(notice(args.lang, args.file, credit, sha256(args.file), options, args.partial))
+    total = sum(counts.values())
+    print('%s: %d texts, %d words of running text, %d different, %d kept (%.1f%% of the running text), lowest count %d'
+          % (args.lang, texts, total, len(counts), len(kept), 100 * sum(n for _, n in kept) / total, kept[-1][1]))
+
+
+if __name__ == '__main__':
+    main()
