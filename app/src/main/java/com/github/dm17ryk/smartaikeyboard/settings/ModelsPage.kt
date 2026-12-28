@@ -53,14 +53,15 @@ fun modelsPage(host: SettingsHost): PageContent {
     fun downloadDefault() {
         host.askForNotifications()
         val state = ModelStore(ctx).download(LlmModel.GEMMA4_E4B)
-        if (state is ModelStore.State.Failed) Toast.makeText(ctx, state.reason, Toast.LENGTH_LONG).show() else host.open(SettingsPage.DOWNLOADS)
+        if (state is ModelStore.State.Failed) Toast.makeText(ctx, state.problem.text(ctx), Toast.LENGTH_LONG).show() else host.open(SettingsPage.DOWNLOADS)
     }
 
     lateinit var renderCatalog: () -> Unit
 
     fun renderInstalled() {
-        notice.text = registry.notice.orEmpty()
-        notice.visibility = if (registry.notice == null) View.GONE else View.VISIBLE
+        val saved = registry.notice
+        notice.text = saved?.text(ctx).orEmpty()
+        notice.visibility = if (saved == null) View.GONE else View.VISIBLE
         val active = registry.active()
         val onChange = { client.unload(); host.reload() }
         defaultBox.removeAllViews()
@@ -76,7 +77,7 @@ fun modelsPage(host: SettingsHost): PageContent {
     fun renderControls() {
         controls.removeAllViews()
         val filtersLit = CatalogUi.filters.active
-        val sort = ctx.outlinedButton(ctx.getString(R.string.models_sort, CatalogUi.sort.label)) { pickSort(host) { renderCatalog() } }
+        val sort = ctx.outlinedButton(ctx.getString(R.string.models_sort, CatalogUi.sort.label(ctx))) { pickSort(host) { renderCatalog() } }
         val filters = (if (filtersLit) ctx.button(R.string.models_filters) {} else ctx.outlinedButton(R.string.models_filters) {}).apply {
             setOnClickListener {
                 CatalogUi.filtersOpen = !CatalogUi.filtersOpen
@@ -124,9 +125,9 @@ fun modelsPage(host: SettingsHost): PageContent {
             ModelImporter.State.Idle -> Unit
             is ModelImporter.State.Copying -> {
                 importState.text = if (state.total > 0) {
-                    ctx.getString(R.string.models_copying_of, state.name, ModelStore.size(state.done), ModelStore.size(state.total))
+                    ctx.getString(R.string.models_copying_of, isolated(state.name), ctx.size(state.done), ctx.size(state.total))
                 } else {
-                    ctx.getString(R.string.models_copying, state.name, ModelStore.size(state.done))
+                    ctx.getString(R.string.models_copying, isolated(state.name), ctx.size(state.done))
                 }
                 if (state.total > 0) {
                     progress.visibility = View.VISIBLE
@@ -134,8 +135,8 @@ fun modelsPage(host: SettingsHost): PageContent {
                 }
             }
             is ModelImporter.State.Ended -> {
-                importState.text = state.message
-                if (state.added) renderInstalled()
+                importState.text = state.text(ctx)
+                if (state.added != null) renderInstalled()
             }
         }
     }
@@ -254,7 +255,7 @@ private fun pickSort(host: SettingsHost, onPick: () -> Unit) {
     val sorts = SortBy.entries
     MaterialAlertDialogBuilder(host.activity)
         .setTitle(R.string.models_sort_by)
-        .setSingleChoiceItems(sorts.map { it.label }.toTypedArray(), sorts.indexOf(CatalogUi.sort)) { dialog, which ->
+        .setSingleChoiceItems(sorts.map { it.label(host.activity) }.toTypedArray(), sorts.indexOf(CatalogUi.sort)) { dialog, which ->
             CatalogUi.sort = sorts[which]
             CatalogUi.shown = CatalogUi.PAGE
             dialog.dismiss()

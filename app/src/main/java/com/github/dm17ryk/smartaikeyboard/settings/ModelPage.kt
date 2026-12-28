@@ -7,7 +7,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HfApi
@@ -105,7 +104,7 @@ private fun fileCard(
     val problem = if (here || download != null) null else fileProblem(host, file)
     return ctx.card {
         addView(ctx.cardTitle(file.quant.ifEmpty { "GGUF" }))
-        addView(ctx.dataLine("${ModelStore.size(file.sizeBytes)} · ${file.path}"))
+        addView(ctx.dataLine("${ctx.size(file.sizeBytes)} · ${file.path}"))
         when {
             here -> addView(ctx.cardMarks(ctx.getString(R.string.models_on_phone)))
             download != null -> addView(ctx.button(downloadLabel(ctx, download)) { host.open(SettingsPage.DOWNLOADS) })
@@ -113,7 +112,7 @@ private fun fileCard(
                 addView(ctx.note(problem))
                 alpha = GREYED
             }
-            else -> addView(ctx.button(ctx.getString(R.string.models_download_size, ModelStore.size(file.sizeBytes))) { downloadFile(host, model, details, file) })
+            else -> addView(ctx.button(ctx.getString(R.string.models_download_size, ctx.size(file.sizeBytes))) { downloadFile(host, model, details, file) })
         }
     }
 }

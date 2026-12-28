@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.text.InputType
+import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
@@ -167,6 +168,60 @@ class AddressSessionTest {
         assertFalse(committed.drop(1).any { it.corrected })
     }
 
+    /** Types [text] into a fresh session over [c]: the `word` events and the learner's journal. */
+    private fun typeLogged(c: Corrector, text: String): Pair<List<Map<String, Any?>>, List<CommittedWord>> {
+        val session = AutocorrectSession(Editor()) { c }
+        val events = ArrayList<Map<String, Any?>>()
+        val committed = ArrayList<CommittedWord>()
+        session.trace = { event, fields -> if (event == "word") events += fields.toMap() }
+        session.onCommitted = { committed += it }
+        typeInto(session, text)
+        return events to committed
+    }
+
+    @Test
+    fun `after a fullwidth or a small at sign the domain is kept as typed and its words carry the mark (#742)`() {
+        val (user, host, domain) = corrected(en, EN_TYPOS)
+        for (at in listOf("＠", "﹫")) {
+            val address = "$user$at$host.$domain"
+            assertEquals("$address ", type(en, "$address "))
+            val (events, committed) = typeLogged(en, "$address ")
+            assertEquals(at, listOf(true, true, true), committed.map { it.address })
+            assertEquals(at, listOf(true, true, true), events.map { it[LogMask.AD_FIELD] == true })
+        }
+    }
+
+    @Test
+    fun `the words of a local part put back at a period carry the mark too (#742)`() {
+        val (user, part, host) = corrected(en, EN_TYPOS)
+        val (events, committed) = typeLogged(en, "$user.$part@$host ")
+        // The first entry is the correction at the period, replaced by the word as typed when the letter came.
+        assertEquals(listOf(user, part, host), committed.drop(1).map { it.committed })
+        assertTrue("every word of the address: $committed", committed.drop(1).all { it.address })
+        // The word events of the parts after the period: the one before the at sign and the domain's.
+        assertEquals(listOf(false, true, true), events.map { it[LogMask.AD_FIELD] == true })
+    }
+
+    @Test
+    fun `a link, an abbreviation and a mention are kept as typed but are no e-mail address for the log (#742)`() {
+        val (host, domain, name) = corrected(en, EN_TYPOS)
+        for (text in listOf("www.$host.$domain ", "@$name ", "e.g ")) {
+            val (events, _) = typeLogged(en, text)
+            assertTrue(text, events.isNotEmpty())
+            assertFalse("$text: $events", events.any { it[LogMask.AD_FIELD] == true })
+        }
+        val (events, _) = typeLogged(en, "www.$host.$domain ")
+        assertEquals("the words of a link are not checked", "address", events.last()["why"])
+    }
+
+    @Test
+    fun `a contraction that goes on into an address carries the mark (#742)`() {
+        val (_, committed) = typeLogged(en, "o'm@zorbex ")
+        val contraction = committed.firstOrNull { it.typed == "o" && it.corrected }
+        assertNotNull("the contraction was made: $committed", contraction)
+        assertTrue(contraction!!.address)
+    }
+
     @Test
     fun `Backspace after the first part of an address gives the correction back, then works as after the period`() {
         // The letter after the period deleted again: the text is no address, and the correction is back
@@ -187,7 +242,7 @@ class AddressSessionTest {
 
     @Test
     fun `the text before a word tells an address by its shape, in any alphabet`() {
-        for (head in listOf("name.", "x@", "@", "https://", "www.", "host.com/", "e.", "т.", "ש.", "a1.", "site2.", "v1.2")) {
+        for (head in listOf("name.", "x@", "@", "x＠", "x﹫", "＠", "https://", "www.", "host.com/", "e.", "т.", "ש.", "a1.", "site2.", "v1.2")) {
             assertTrue(head, AutocorrectSession.isAddressHead(head))
         }
         for (head in listOf("", ".", "3.", "1.", "3.5", "...", "word...", "word,", "(", "\"", "word-", "100%")) {

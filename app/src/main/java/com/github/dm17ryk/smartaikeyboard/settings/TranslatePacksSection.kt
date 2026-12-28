@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.text.InputType
+import android.text.util.Linkify
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -50,8 +51,10 @@ internal fun Context.translatePacksSection(): View {
             state.visibility = View.VISIBLE
             return
         }
-        val rows = PackList.rows(MlKitTranslator.languages(), have, MlKitTranslator.downloadingNow()) { TranslateLogic.englishName(it) }
-        val shown = PackList.visible(rows, query) { listOf(TranslateLogic.nativeName(it), TranslateLogic.englishName(it)) }
+        val rows = PackList.rows(MlKitTranslator.languages(), have, MlKitTranslator.downloadingNow()) { languageLabel(it) }
+        val shown = PackList.visible(rows, query) {
+            listOf(languageLabel(it), TranslateLogic.nativeName(it), TranslateLogic.englishName(it))
+        }
         state.text = getString(R.string.packs_no_match, query.trim())
         state.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         val wifiOnly = TranslatePrefs.wifiOnly(this)
@@ -106,7 +109,8 @@ internal fun Context.translatePacksSection(): View {
 
     return column {
         addView(section(getString(R.string.packs_title)))
-        addView(note(getString(R.string.packs_about, TranslateLogic.PACK_MB)))
+        // Google's rules ask for its name and a link to its site where the app explains Translate (#917).
+        addView(note(getString(R.string.packs_about, TranslateLogic.PACK_MB)).also { Linkify.addLinks(it, Linkify.WEB_URLS) })
         addView(switch(getString(R.string.packs_wifi_only), TranslatePrefs.wifiOnly(context)) { on ->
             TranslatePrefs.setWifiOnly(context, on)
             render()
@@ -131,9 +135,9 @@ internal fun Context.translatePacksSection(): View {
  */
 private fun Context.packRow(row: PackList.Row, noteKind: Note, error: String?, onDownload: () -> Unit, onDelete: () -> Unit): View {
     val code = row.code
-    val english = TranslateLogic.englishName(code)
+    val local = languageLabel(code)
     val native = TranslateLogic.nativeName(code)
-    val name = if (native.equals(english, ignoreCase = true)) english else "$english · $native"
+    val name = if (native.equals(local, ignoreCase = true)) local else "$local · $native"
     val noteText = when (noteKind) {
         Note.ON_PHONE -> getString(R.string.packs_on_phone)
         Note.SIZE -> getString(R.string.packs_size, TranslateLogic.PACK_MB)
@@ -154,10 +158,10 @@ private fun Context.packRow(row: PackList.Row, noteKind: Note, error: String?, o
     }
     val action: View = when (row.state) {
         State.DOWNLOADING -> ProgressBar(this).apply { isIndeterminate = true; contentDescription = noteText }
-        State.DOWNLOADED -> actionButton(getString(R.string.packs_delete), getString(R.string.packs_delete_desc, english), onDelete)
+        State.DOWNLOADED -> actionButton(getString(R.string.packs_delete), getString(R.string.packs_delete_desc, local), onDelete)
         State.NOT_DOWNLOADED -> actionButton(
             getString(R.string.packs_download),
-            getString(R.string.packs_download_desc, english, TranslateLogic.PACK_MB),
+            getString(R.string.packs_download_desc, local, TranslateLogic.PACK_MB),
             onDownload,
         )
     }

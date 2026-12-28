@@ -52,7 +52,7 @@ enum class Style(
     GEN_Z("Gen Z", "in the slang young people write today (Gen Z), with current words of that language, not English slang translated word by word", StyleGroup.TONE),
 
     // Playful styles (#150): any language.
-    YODA("Yoda", "the way Yoda speaks: the main verb or the object first, then the subject, and the helping verb at the very end", StyleGroup.FUN, forFun = true, guide = SlangGuides.YODA),
+    YODA("Inverted word order", "with the word order inverted: the main verb or the object first, then the subject, and the helping verb at the very end", StyleGroup.FUN, forFun = true, guide = SlangGuides.YODA),
     PIRATE("Pirate", "like an old-time pirate, with pirate words and exclamations of that language (arr, matey, ahoy in English)", StyleGroup.FUN, forFun = true),
     SHAKESPEARE("Shakespearean", "in the lofty, theatrical verse of Shakespeare's plays: lines of iambic pentameter (about ten syllables), in rhymed couplets where they come naturally (thou, thee, hath, doth in English; the same old, poetic stage style in other languages)", StyleGroup.FUN, forFun = true, verse = true),
 
@@ -64,7 +64,7 @@ enum class Style(
     PUSHKIN("Пушкин", "in the Russian of Pushkin's time, as verse in his manner: rhymed iambic tetrameter, as in «Евгений Онегин»", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.PUSHKIN, verse = true),
     MAYAKOVSKY("Маяковский", "as a poem in the manner of Mayakovsky: loud, declamatory accented verse in his «лесенка» (stepped lines), with bold new words and rhymes at the line ends", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.MAYAKOVSKY, verse = true),
     YESENIN("Есенин", "as a lyrical poem in the manner of Yesenin: village Russia, tender images and colour words, accented rhymed quatrains with cross rhyme (ABAB)", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.YESENIN, verse = true),
-    POOH("Винни-Пух", "the way Winnie-the-Pooh speaks in the Soviet cartoon (Винни-Пух): naive, cheerful and a little philosophical, with his chains of reasoning and a little made-up ditty", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.POOH),
+    POOH("Добродушный философ", "the way a kind, slow-thinking dreamer speaks: naive, cheerful and a little philosophical, with step-by-step chains of reasoning and a little made-up ditty", StyleGroup.SLANG, forFun = true, base = "ru", guide = SlangGuides.POOH),
     COCKNEY("Cockney", "in Cockney rhyming slang, replacing words with rhyming phrases like apples and pears (stairs), dog and bone (phone), plates of meat (feet)", StyleGroup.SLANG, forFun = true, base = "en"),
     // English parallels of Феня (#214).
     THIEVES_CANT("Thieves' cant", "in old English thieves' cant, the secret speech of 17th- and 18th-century rogues, beggars and thieves", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.THIEVES_CANT),

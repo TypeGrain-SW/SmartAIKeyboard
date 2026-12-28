@@ -1,6 +1,6 @@
 # Store listing text: English (en-US)
 
-> **Draft for review (#63, #675).** Copy each block into Play Console > Grow users > Store presence > Main store listing. Limits: name 30, short description 80, full description 4000 characters.
+> Copy each block into Play Console > Grow users > Store presence > Main store listing. Limits: name 30, short description 80, full description 4000 characters.
 
 Every claim is backed by the app as it is on `master` (checked 2026-12-22, `e9bf2238`): the README, `changes/`, the Settings pages and the [data inventory](../legal/data-inventory.md). Two lines depend on the Play build. See [Lines that depend on the build](#lines-that-depend-on-the-build).
 
@@ -16,7 +16,7 @@ Typegrain Keyboard
 A keyboard that corrects and learns on your phone. No account, no ads.
 ```
 
-## Full description (3,834 / 4,000)
+## Full description (3,917 / 4,000)
 
 ```text
 Typegrain is a keyboard for Android that corrects your typing and learns how you type, right on your phone. It is built for typing in any language. English, Russian and Hebrew are the first to have their own keys, dictionaries and autocorrect, and more languages are planned.
@@ -38,7 +38,7 @@ Learning on your phone
 
 Tools above the keys
 • Clipboard history for texts and pictures: tap to paste, pin what you want to keep. Unpinned copies go after an hour unless you choose otherwise. Copies marked as sensitive are never kept.
-• Translate runs on the phone with Google ML Kit language packs for dozens of languages. For fun, it also writes Morse code, Braille, runes and ASCII-art banners.
+• Translate runs on the phone with Google ML Kit language packs for dozens of languages; translations are powered by Google Translate (https://cloud.google.com/translate). For fun, it also writes Morse code, Braille, runes and ASCII-art banners.
 • Fix & style, Fix errors and Punctuation correct a text or rewrite it in another tone. They run on an optional AI model that works on the phone. You download it once in Settings; the default model is about 5 GB.
 • Draw me turns a word into a picture made of characters. Picture to art turns a photo into text art.
 • Emoji, an Edit text panel and a one-handed mode.

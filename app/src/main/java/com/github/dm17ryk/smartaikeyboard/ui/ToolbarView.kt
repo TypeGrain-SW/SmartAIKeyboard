@@ -477,13 +477,14 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         copyPicture.setBackgroundColor((iconColor and 0x00FFFFFF) or 0x1A000000)
         for (chip in listOf(clip, notice, check)) {
             chip.setTextColor(iconColor)
-            chip.background = InsetDrawable(
+            val face = InsetDrawable(
                 GradientDrawable().apply {
                     cornerRadius = dp(14).toFloat()
                     setStroke(dp(1), accent)
                 },
                 dp(4), dp(7), dp(4), dp(7),
             )
+            PanelControl.setFace(chip, face, PanelControl.OUTLINE_PAD_DP)
         }
         paint(grid, toolsOpen)
         paint(more, toolsOpen)

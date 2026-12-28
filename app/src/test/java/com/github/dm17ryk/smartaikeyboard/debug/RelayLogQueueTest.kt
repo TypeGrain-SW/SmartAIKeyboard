@@ -150,7 +150,7 @@ class RelayLogQueueTest {
         // An upgraded install starts without the versioned consent: Debug mode's full log stays on the phone.
         var consent = 0
         fun run() = queue.send(pending.finishAll()) {
-            it in LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = consent, wordsConsent = 0)
+            it in LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = consent, wordsConsent = 0, statsConsent = LogChoice.STATS_CONSENT_VERSION)
         }
         run()
         assertEquals(emptyList<String>(), sent)
@@ -171,6 +171,7 @@ class RelayLogQueueTest {
         var consent = 0
         val store = object : LogUploadStore {
             override var autoSend = true
+            override var statsConsent = LogChoice.STATS_CONSENT_VERSION
             override var words: Boolean
                 get() = this@UpgradedWords.words
                 set(v) { this@UpgradedWords.words = v }
@@ -180,7 +181,7 @@ class RelayLogQueueTest {
             override var nextUploadAt = 0L
         }
 
-        fun sent() = LogChoice.sent(debugMode = false, stats = true, words = words, relay = true, fullConsent = 0, wordsConsent = consent)
+        fun sent() = LogChoice.sent(debugMode = false, stats = true, words = words, relay = true, fullConsent = 0, wordsConsent = consent, statsConsent = LogChoice.STATS_CONSENT_VERSION)
         fun kept() = LogChoice.kept(debugMode = false, stats = true, words = words, relay = true)
     }
 

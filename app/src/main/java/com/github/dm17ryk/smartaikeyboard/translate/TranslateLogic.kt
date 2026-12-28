@@ -165,6 +165,15 @@ object TranslateLogic {
         }
     }
 
+    /**
+     * Whether a text typed now goes to Google's packs, as far as is known before it is read: [route] gives
+     * [Route.Fast]. With Detect the text's language comes later; the packs cover nearly all it finds.
+     */
+    fun byGoogle(pair: LangPair, choice: Engine, fast: Set<String>): Boolean {
+        val from = if (pair.from == DETECT) fast.firstOrNull { it != pair.to } else pair.from
+        return route(from, pair.to, choice, fast, aiReady = false) == Route.Fast
+    }
+
     /** Whether the text's language must be found first: From is Detect, and To is not an encoder. */
     fun needsDetect(pair: LangPair) = pair.from == DETECT && !FunTargets.isEncoder(pair.to)
 
@@ -251,6 +260,17 @@ object TranslateLogic {
         val locale = Locale.forLanguageTag(code)
         val name = if ('-' in code) locale.getDisplayName(locale) else locale.getDisplayLanguage(locale)
         return name.replaceFirstChar { it.titlecase(locale) }.ifEmpty { code }
+    }
+
+    /**
+     * A language's name in [inLocale], as a sentence holds it ("албанский" in Russian, "Albanian" in
+     * English), for Settings (#775); an extra's menu name, or the English name when [inLocale] has none.
+     */
+    fun localName(code: String, inLocale: Locale): String {
+        FunTargets.name(code)?.let { return it }
+        val locale = Locale.forLanguageTag(code)
+        val name = if ('-' in code) locale.getDisplayName(inLocale) else locale.getDisplayLanguage(inLocale)
+        return if (name.isEmpty() || name.equals(code, ignoreCase = true)) englishName(code) else name
     }
 
     /** The name the AI model gets for a target: a fan language's fuller name, Yiddish's script, or the English name. */

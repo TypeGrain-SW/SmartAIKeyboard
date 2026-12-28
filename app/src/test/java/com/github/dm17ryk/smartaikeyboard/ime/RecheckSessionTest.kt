@@ -195,6 +195,15 @@ class RecheckSessionTest {
         assertEquals(1, en.rechecks.count { it["made"] == true })
     }
 
+    @Test
+    fun `a split word is not read again as one word, so none of its words is dropped`() {
+        val ru = Setup("ru")
+        ru.type("Тывидимо в ")
+        assertEquals("Ты видимо в ", ru.editor.toString())
+        assertTrue("${ru.rechecks}", ru.rechecks.isEmpty())
+        assertNull("nor is the shorter reading offered", ru.session.recheckOffered)
+    }
+
     // ------------------------------------------------------------------ undo
 
     @Test

@@ -102,7 +102,7 @@ internal object CatalogScreens {
         },
         dir = File(app.cacheDir, "screenshot-downloads"),
         engine = DownloadRun({ throw IOException("no network in a screenshot") }, { NOW }, { NetworkRule.Decision.GO }, { 40 * GB }),
-        finish = { _, _ -> DownloadQueue.Finished.Refused(Failure.SERVER, "") },
+        finish = { _, _ -> DownloadQueue.Finished.Refused(Failure.SERVER) },
         decide = { NetworkRule.Decision.GO },
         execute = {},
         clock = { NOW },
@@ -128,7 +128,7 @@ internal object CatalogScreens {
             DownloadItem(
                 id = "dl-2", name = "Phi 4 mini instruct", fileName = "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf", url = phi,
                 totalBytes = 2_491_874_272, quant = "Q4_K_M", state = DownloadItem.State.FAILED, doneBytes = 734_003_200,
-                failure = Failure.NETWORK_LOST, message = Failure.NETWORK_LOST.message,
+                failure = Failure.NETWORK_LOST,
             ),
             DownloadItem(
                 id = "dl-3", name = "Qwen2.5 1.5B Instruct", fileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf", url = file("Q4_K_M"),

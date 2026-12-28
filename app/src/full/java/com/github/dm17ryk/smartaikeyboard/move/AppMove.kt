@@ -37,7 +37,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.askFullConsentIfPending
-import com.github.dm17ryk.smartaikeyboard.settings.askWordsAgainIfPending
+import com.github.dm17ryk.smartaikeyboard.settings.askLogsAgainIfPending
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.update.ApkChecksum
 import com.github.dm17ryk.smartaikeyboard.update.ApkInstaller
@@ -646,7 +646,7 @@ object AppMove {
     private fun askConsentsThen(activity: Activity, then: () -> Unit) {
         fun words() {
             fullConsentAnswered = true
-            if (!activity.askWordsAgainIfPending(then)) then()
+            if (!activity.askLogsAgainIfPending(then)) then()
         }
         if (fullConsentAnswered || !activity.askFullConsentIfPending(done = ::words)) words()
     }

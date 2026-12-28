@@ -79,17 +79,25 @@ export async function setFeedbackIssue(db, id, number) {
 }
 
 /**
- * Notes that message [id] is being sent to GitHub at [now] (the first time only). From then on an
- * issue may exist even when no answer came back, so a later try looks for it before filing again.
+ * Notes that message [id] is being sent to GitHub at [now]. From then on an issue may exist even when
+ * no answer came back, so a later try looks for it before filing again. issue_tried keeps the first
+ * send, issue_sent the latest (#734, migrations/0003_feedback_sent.sql): a message is sent again only
+ * after a look-up found no issue, so an issue of it can only be the one of its latest send.
  */
 export async function markFeedbackTried(db, id, now) {
-  await db.prepare('UPDATE feedback SET issue_tried = coalesce(issue_tried, ?) WHERE id = ?').bind(now, id).run();
+  await db.prepare('UPDATE feedback SET issue_tried = coalesce(issue_tried, ?), issue_sent = ? WHERE id = ?').bind(now, now, id).run();
 }
 
-/** Whether message [id] was ever sent to GitHub ([markFeedbackTried]). */
-export async function feedbackTried(db, id) {
-  const tried = await db.prepare('SELECT issue_tried FROM feedback WHERE id = ?').bind(id).first('issue_tried');
-  return tried !== null && tried !== undefined;
+/**
+ * Whether message [id] was sent to GitHub before ([markFeedbackTried]): null when it never was, else
+ * `{ latest }`, the time of its latest send in ms. `latest` is null for a message sent only by a
+ * Worker from before issue_sent, which kept the first send alone: when its issue was made is not known.
+ * @returns {Promise<{latest: number | null} | null>}
+ */
+export async function feedbackSent(db, id) {
+  const row = await db.prepare('SELECT issue_tried, issue_sent FROM feedback WHERE id = ?').bind(id).first();
+  if (row === null || row === undefined || (row.issue_tried === null && row.issue_sent === null)) return null;
+  return { latest: row.issue_sent ?? null };
 }
 
 /** Ends a claim whose issue could not be created; the cron trigger tries again. */

@@ -1,6 +1,6 @@
 # Store listing text: Russian (ru-RU)
 
-> **Draft for review (#63, #675).** Add it in Play Console as a translation of the main store listing (Manage translations > Add your own translation text). Limits: name 30, short description 80, full description 4000 characters.
+> Add it in Play Console as a translation of the main store listing (Manage translations > Add your own translation text). Limits: name 30, short description 80, full description 4000 characters.
 
 It says the same as [the English text](listing-en.md), written for Russian readers rather than translated word for word. Its build-dependent lines are the same; see [Lines that depend on the build](listing-en.md#lines-that-depend-on-the-build). Tool, level and page names are the ones the app shows in Russian (#600, #628).
 
@@ -16,7 +16,7 @@ Typegrain — клавиатура
 Исправляет опечатки и учится прямо на телефоне. Без аккаунта и рекламы.
 ```
 
-## Full description (3,881 / 4,000)
+## Full description (3,946 / 4,000)
 
 ```text
 Typegrain — клавиатура для Android, которая исправляет опечатки и подстраивается под вашу манеру набора прямо на телефоне. Она задумана для любого языка. Первыми свои раскладки, словари и автоисправление получили английский, русский и иврит, другие языки в планах.
@@ -38,7 +38,7 @@ Typegrain — клавиатура для Android, которая исправл
 
 Инструменты над клавишами
 • История буфера обмена для текста и картинок: нажмите, чтобы вставить, закрепите нужное. Незакреплённое по умолчанию удаляется через час, а конфиденциальное (например, пароли) не сохраняется вовсе.
-• Перевод прямо на телефоне: языковые пакеты Google ML Kit для десятков языков. Для забавы — азбука Морзе, шрифт Брайля, руны и ASCII-баннеры.
+• Перевод прямо на телефоне: языковые пакеты Google ML Kit для десятков языков; переводит Google Translate (https://cloud.google.com/translate). Для забавы — азбука Морзе, шрифт Брайля, руны и ASCII-баннеры.
 • «Стиль», «Исправить ошибки» и «Пунктуация» правят текст или меняют его тон. Они работают на необязательной ИИ-модели прямо на телефоне: её один раз скачивают в настройках (по умолчанию — около 5 ГБ).
 • «Нарисуй меня» рисует слово символами, а «Картинка в арт» превращает фото в текстовую графику.
 • Эмодзи, панель «Правка текста» и режим одной руки.

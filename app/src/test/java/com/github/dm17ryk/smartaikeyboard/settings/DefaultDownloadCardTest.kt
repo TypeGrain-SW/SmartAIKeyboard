@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
+import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import org.junit.Assert.assertEquals
@@ -40,7 +41,7 @@ class DefaultDownloadCardTest {
     @Test
     fun `a default not on the phone offers its download`() {
         assertTrue(texts(card(ModelStore.State.Missing)).any { it.startsWith("button:Download") })
-        assertTrue(texts(card(ModelStore.State.Failed("lost"))).any { it.startsWith("button:Download") })
+        assertTrue(texts(card(ModelStore.State.Failed(ModelProblem.DownloadFailed(1008)))).any { it.startsWith("button:Download") })
     }
 
     @Test

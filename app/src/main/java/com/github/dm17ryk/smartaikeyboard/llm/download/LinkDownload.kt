@@ -13,10 +13,13 @@ import java.net.URLDecoder
  * and then it goes through the same downloader as the catalogue.
  */
 object LinkDownload {
+    /** Why a link cannot be used; the link dialog words it (#775). */
+    enum class Problem { EMPTY, NOT_HTTPS }
+
     /** Why a link cannot be used, or null. */
-    fun problem(url: String): String? = when {
-        url.isBlank() -> "Paste a link to a .gguf file."
-        !Https.isHttps(url) -> "Only https links can be used."
+    fun problem(url: String): Problem? = when {
+        url.isBlank() -> Problem.EMPTY
+        !Https.isHttps(url) -> Problem.NOT_HTTPS
         else -> null
     }
 

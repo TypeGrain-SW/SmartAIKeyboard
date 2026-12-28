@@ -197,9 +197,14 @@ class LogMaskSessionTest {
      * digit and for any part of the domain of [way] ([Way.secrets]): in every text and every key of every event.
      * The words after the address stay readable; the keys of the domain are in the log as stars, so the log really holds them.
      */
-    private fun checkTyped(way: Way, expect: List<String> = emptyList(), letters: String = "", typing: () -> Unit) {
+    private fun checkTyped(
+        way: Way, expect: List<String> = emptyList(), letters: String = "", withheld: Boolean = false, initial: String = "",
+        blind: Boolean = false, untold: Boolean = false, typing: () -> Unit,
+    ) {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
-        start { prefs -> if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF }
+        start(withheld = withheld, initial = initial, blind = blind, untold = untold) { prefs ->
+            if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF
+        }
         if (way.blocked != null) DebugLog.hidden = BlockedWords.of(listOf(way.blocked))
         typing()
         service.onFinishInputView(true)
@@ -228,7 +233,9 @@ class LogMaskSessionTest {
             val wanted = if (letters.isEmpty()) way.secrets.sumOf { it.length } / 2 else letters.length
             assertTrue("the $where lines hold the starred keys of the domain: $hiddenKeys", hiddenKeys >= wanted)
         }
-        assertTrue("the ordinary words stay readable", written.any { "hello" in it })
+        // In an editor that gives no text the words may not be logged whole: the keys of the ordinary words are readable.
+        if (blind) assertTrue("the ordinary keys stay readable: ${keysOf(written)}", keysOf(written).containsAll(listOf("h", "e", "l", "o")))
+        else assertTrue("the ordinary words stay readable", written.any { "hello" in it })
     }
 
     private fun typeKeys(text: String, way: Way) {
@@ -413,6 +420,221 @@ class LogMaskSessionTest {
         assertTrue("the mention's letters are readable keys: $keys", keys.containsAll(listOf("b", "o", "y")))
     }
 
+    // ------------------------------------------------------------------ #742: text the keyboard did not type, an editor that keeps its text
+
+    /** Text put into the field by the app or the system (a paste through its menu, autofill, a drop) at [at], the cursor after it. */
+    private fun outsideInsert(text: String, at: Int = Selection.getSelectionEnd(field.text)) {
+        field.text.insert(at, text)
+        field.setSelection(at + text.length)
+        report()
+        pause()
+    }
+
+    private fun keysOf(lines: List<String>): List<String> =
+        lines.map { JSONObject(it) }.filter { it.getString("e") == "key" }.map { it.optString("k") }
+
+    @Test
+    fun `an address pasted through the system menu, then typed into, is hidden in an editor that keeps its text`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            typeKeys("mail ", token)
+            outsideInsert("anna@zorbex.qrnt")
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `an address put in by autofill, then typed into, is hidden in an editor that keeps its text`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            field.setText("anna@zorbex.qrnt")
+            field.setSelection(field.text.length)
+            report()
+            pause()
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `an address dropped into the text, then typed into, is hidden in an editor that keeps its text`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            typeKeys("mail hello ", token)
+            outsideInsert("anna@zorbex.qrnt ", at = 5)
+            moveCursor(field.text.indexOf("qrnt") + 4)
+            typeKeys("jwkv so ", token)
+        }
+
+    @Test
+    fun `the app's draft with an address, then typing after it, is hidden in an editor that keeps its text`() =
+        checkTyped(token, letters = "jwkv", withheld = true, initial = "mail anna@zorbex.qrnt") {
+            pause() // the field is read once it has started, before the user types
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `in an editor that keeps its text a mention, a link or e g hide nothing after them`() {
+        val lines = session(withheld = true) {
+            typeKeys("hi @bobby see www.zorbex.org e.g. ok ", token)
+            typeKeys("jwkv ", token)
+        }
+        assertTrue("the keys after them stay readable: ${keysOf(lines)}", keysOf(lines).containsAll(listOf("j", "w", "k", "v")))
+    }
+
+    @Test
+    fun `in an editor that keeps its text the words after an address and a white space stay readable, the address does not`() {
+        val lines = session(withheld = true) {
+            typeKeys("mail anna@zorbex.qrnt hello ", token)
+            typeKeys("jwkv ", token)
+        }
+        assertTrue("the keys after it: ${keysOf(lines)}", keysOf(lines).containsAll(listOf("j", "w", "k", "v")))
+        assertNoneOf(lines, "zorbex", "qrnt")
+    }
+
+    @Test
+    fun `in an editor that keeps its text Backspace back into an address, then typing, is hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            typeKeys("mail anna@zorbex.qrnt hello ", token)
+            repeat(7) { press(SpecialKey.DELETE) } // " hello "
+            val kept = field.text.toString().dropLast(7)
+            fieldChangedByKeys(kept, kept.length)
+            typeKeys("jwkv so ", token)
+        }
+
+    @Test
+    fun `once the field is read without an address, its copy lost again hides nothing`() {
+        session {
+            typeKeys("mail anna@zorbex.qrnt ", token)
+            (serviceOwn("expected") as ExpectedField).unknown()
+            assertTrue("the field held an address: what is typed where its copy is lost is hidden", call("addressNow") as Boolean)
+            // The app sent the message (its own Send button): the field is empty, and read so.
+            field.setText("")
+            field.setSelection(0)
+            report()
+            pause()
+            typeKeys("hey ", token)
+            assertFalse(call("addressNow") as Boolean)
+            (serviceOwn("expected") as ExpectedField).unknown() // a key the editor made: the keyboard's copy is lost
+            assertFalse("the field read last held no address", call("addressNow") as Boolean)
+        }
+    }
+
+    /** The text the `text` events of [action] show, after [LogMask], on a field started as [start] does with [withheld] and [initial]. */
+    private fun loggedTexts(withheld: Boolean, initial: String = "", untold: Boolean = false, action: () -> Unit): List<String> {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start(withheld = withheld, initial = initial, untold = untold)
+        val before = DebugLog.recentEvents().toSet()
+        action()
+        service.onFinishInputView(true)
+        pause()
+        val mask = LogMask()
+        return DebugLog.recentEvents().filter { it !in before }.map { JSONObject(mask.maskLine(it)) }
+            .filter { it.getString("e") == "text" }.map { it.optString("text") }
+    }
+
+    @Test
+    fun `ordinary chat after the app's draft in an editor that keeps its text is logged readable`() {
+        // The draft makes the field one that may hold an address; its text of several words is shown, as no address is in it.
+        val texts = loggedTexts(withheld = true, initial = "hey") {
+            pause()
+            typeKeys(" how are you so ", Way())
+        }
+        assertTrue("the field's text was logged: $texts", texts.any { "how are you" in it })
+    }
+
+    @Test
+    fun `ordinary chat where the editor did not tell the cursor is logged readable`() {
+        val texts = loggedTexts(withheld = true, untold = true) { typeKeys("how are you so ", Way()) }
+        assertTrue("the field's text was logged: $texts", texts.any { "how are you" in it })
+    }
+
+    @Test
+    fun `the message after one with an address is logged readable in an editor that keeps its text`() {
+        val texts = loggedTexts(withheld = true) {
+            typeKeys("mail anna@zorbex.qrnt ", token)
+            // The app sent the message (its own Send button): the field is empty.
+            field.setText("")
+            field.setSelection(0)
+            report()
+            pause()
+            typeKeys("see you soon ", Way())
+        }
+        assertTrue("the next message was logged: $texts", texts.any { "see you soon" in it })
+        assertTrue("no part of the address: $texts", texts.none { "zorbex" in it || "qrnt" in it })
+    }
+
+    // ------------------------------------------------------------------ #742: an editor that gives no text, the edit panel, a cursor not told
+
+    @Test
+    fun `an address typed in an editor that gives no text is hidden to its last word`() =
+        checkTyped(Way(), blind = true) { typeKeys("mail anna@zorbex.qrnt hello ", Way()) }
+
+    @Test
+    fun `an address pasted in an editor that gives no text, then typed into, is hidden`() =
+        checkTyped(token, letters = "jwkv", blind = true) {
+            typeKeys("mail ", token)
+            call("pasteToolbarText", "anna@zorbex.qrnt", false)
+            report()
+            pause()
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `an address already in an editor that gives no text, then typed into, is hidden`() =
+        checkTyped(token, letters = "jwkv", blind = true, initial = "mail anna@zorbex.qrnt") {
+            pause()
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `the edit panel's arrows back into an address typed, then typing, are hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            typeKeys("mail anna@zorbex.qrnt hello ", token)
+            repeat(7) { call("editAction", EditAction.LEFT) } // right behind "qrnt"; the test's field does not move for key events
+            fieldChangedByKeys(field.text.toString(), field.text.indexOf("qrnt") + 4)
+            typeKeys("jwkv so ", token)
+        }
+
+    @Test
+    fun `an address pasted with the edit panel, then typed into, is hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true) {
+            typeKeys("mail ", token)
+            service.getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("", "anna@zorbex.qrnt"))
+            call("editAction", EditAction.PASTE)
+            assertTrue("pasted: ${field.text}", field.text.endsWith("anna@zorbex.qrnt"))
+            report()
+            pause()
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `the edit panel's Backspace back into an address already there, then typing, is hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true, initial = "mail anna@zorbex.qrnt hello") {
+            pause()
+            typeKeys(" so ", token) // a white space typed: what follows is a token of its own
+            repeat(10) { call("editAction", EditAction.BACKSPACE) } // " hello so "
+            val kept = "mail anna@zorbex.qrnt"
+            fieldChangedByKeys(kept, kept.length)
+            typeKeys("jwkv so ", token)
+        }
+
+    @Test
+    fun `an address typed where the editor did not tell the cursor is hidden`() =
+        checkTyped(Way(), withheld = true, untold = true) { typeKeys("mail anna@zorbex.qrnt hello ", Way()) }
+
+    @Test
+    fun `an address pasted where the editor did not tell the cursor, then typed into, is hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true, untold = true) {
+            typeKeys("mail ", token)
+            call("pasteToolbarText", "anna@zorbex.qrnt", false)
+            report()
+            pause()
+            typeKeys("jwkv hello ", token)
+        }
+
+    @Test
+    fun `a domain typed after a local part already there, the cursor not told, is hidden`() =
+        checkTyped(token, letters = "jwkv", withheld = true, untold = true, initial = "mail anna") {
+            pause()
+            typeKeys("@jwkv.qrnt hello ", token)
+        }
+
     @Test
     fun `the editor is read as often with Debug mode on as with the log off`() {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
@@ -436,9 +658,9 @@ class LogMaskSessionTest {
     }
 
     /** The lines Debug mode would write for [action] on a fresh field: the log's kept events, put through [LogMask] in order. */
-    private fun session(action: () -> Unit): List<String> {
+    private fun session(withheld: Boolean = false, action: () -> Unit): List<String> {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
-        start()
+        start(withheld = withheld)
         val before = DebugLog.recentEvents().toSet()
         action()
         val mask = LogMask()
@@ -467,7 +689,17 @@ class LogMaskSessionTest {
     /** How many times the editor was asked for text, caps mode or the selection since [start]. */
     private val reads = java.util.concurrent.atomic.AtomicInteger()
 
-    private fun start(debug: Boolean = true, prefs: (TypingPrefs) -> Unit = {}) {
+    /**
+     * A fresh keyboard and field. [withheld]: an editor that never gives its whole text (getExtractedText answers nothing), the
+     * text around the cursor still (#742). [initial]: the text the field starts with, the cursor after it (the app's draft).
+     * [blind]: an editor that gives no text but the word being composed, as a view on a plain BaseInputConnection that drops its text
+     * at each commit.
+     * [untold]: the editor does not tell where the cursor is as the field starts (initialSelStart and initialSelEnd are -1).
+     */
+    private fun start(
+        debug: Boolean = true, withheld: Boolean = false, initial: String = "", blind: Boolean = false, untold: Boolean = false,
+        prefs: (TypingPrefs) -> Unit = {},
+    ) {
         reads.set(0)
         applyScreen(Device.PHONE, Look.LIGHT)
         keyboard = KeyboardHarness(Look.LIGHT)
@@ -476,26 +708,30 @@ class LogMaskSessionTest {
         prefs(TypingPrefs(service))
         field = EditText(keyboard.window).also {
             keyboard.window.addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-            it.setText("")
-            it.setSelection(0)
+            it.setText(initial)
+            it.setSelection(initial.length)
         }
+        reportedStart = initial.length
+        reportedEnd = initial.length
         info = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT
             packageName = "org.example.chat"
             fieldId = 0x7f0a0042
-            initialSelStart = 0
-            initialSelEnd = 0
+            initialSelStart = if (untold) -1 else initial.length
+            initialSelEnd = if (untold) -1 else initial.length
         }
         val base = field.onCreateInputConnection(EditorInfo())
         serviceField("mStartedInputConnection", object : android.view.inputmethod.InputConnectionWrapper(base, true) {
-            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(n, flags).also { reads.incrementAndGet() }
-            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = super.getTextAfterCursor(n, flags).also { reads.incrementAndGet() }
-            override fun getSelectedText(flags: Int): CharSequence? = super.getSelectedText(flags).also { reads.incrementAndGet() }
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
+                (if (blind) composingBefore() else super.getTextBeforeCursor(n, flags)).also { reads.incrementAndGet() }
+            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
+                (if (blind) "" else super.getTextAfterCursor(n, flags)).also { reads.incrementAndGet() }
+            override fun getSelectedText(flags: Int): CharSequence? = (if (blind) null else super.getSelectedText(flags)).also { reads.incrementAndGet() }
             override fun getCursorCapsMode(reqModes: Int): Int = super.getCursorCapsMode(reqModes).also { reads.incrementAndGet() }
             override fun getSurroundingText(before: Int, after: Int, flags: Int): android.view.inputmethod.SurroundingText? =
-                super.getSurroundingText(before, after, flags).also { reads.incrementAndGet() }
+                (if (blind) null else super.getSurroundingText(before, after, flags)).also { reads.incrementAndGet() }
             override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int): android.view.inputmethod.ExtractedText? =
-                super.getExtractedText(request, flags).also { reads.incrementAndGet() }
+                (if (withheld || blind) null else super.getExtractedText(request, flags)).also { reads.incrementAndGet() }
         })
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
@@ -503,6 +739,14 @@ class LogMaskSessionTest {
         idleUntil("the English dictionary") { (serviceOwn("correctors") as CorrectorRepository).get("en") != null }
         idle()
         if (debug) DebugLog.setEnabled(service, true)
+    }
+
+    /** What a plain BaseInputConnection holds before the cursor: the word still being composed, its text dropped at each commit. */
+    private fun composingBefore(): CharSequence {
+        val text = field.text
+        val start = BaseInputConnection.getComposingSpanStart(text)
+        val end = Selection.getSelectionEnd(text)
+        return if (start in 0..end) text.subSequence(start, end) else ""
     }
 
     private fun type(text: String) = text.forEach { c ->

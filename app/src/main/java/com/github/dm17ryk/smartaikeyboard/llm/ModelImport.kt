@@ -15,19 +15,12 @@ import java.security.MessageDigest
 object ModelImport {
     sealed interface Result {
         data class Added(val entry: ModelEntry) : Result
-        data class Failed(val reason: String) : Result
+        data class Failed(val problem: ModelProblem) : Result
         data object Cancelled : Result
     }
 
     /** What the phone has: free storage where the models go, and its memory. */
     data class Phone(val freeBytes: Long, val totalRamBytes: Long)
-
-    const val NO_TEMPLATE =
-        "This model has no chat template the keyboard can write, so it would answer with nonsense. " +
-            "Pick an instruct or chat version of it."
-    const val ALREADY = "This model is already on the list."
-    const val COPY_FAILED = "The file could not be copied. Is there room on the phone? Try again."
-    val NO_ROOM = "Not enough space: the copy was stopped so that ${ModelStore.gb(ModelLimits.SPARE_BYTES)} stays free on the phone."
 
     /**
      * Checks the model in [open] (opened twice: once for the header, once to copy), named [fileName]
@@ -47,11 +40,11 @@ object ModelImport {
         val info = try {
             open().use { Gguf.read(it) }
         } catch (e: GgufException) {
-            return Result.Failed(e.message ?: Gguf.DAMAGED)
+            return Result.Failed(e.problem)
         } catch (e: IOException) {
-            return Result.Failed("The file could not be read.")
+            return Result.Failed(ModelProblem.Unreadable)
         }
-        val format = ChatFormat.forTemplate(info.architecture, info.chatTemplate) ?: return Result.Failed(NO_TEMPLATE)
+        val format = ChatFormat.forTemplate(info.architecture, info.chatTemplate) ?: return Result.Failed(ModelProblem.NoTemplate)
         if (sizeHint > 0) ModelLimits.problem(sizeHint, phone.freeBytes, phone.totalRamBytes)?.let { return Result.Failed(it) }
 
         val dir = registry.userDir.apply { mkdirs() }
@@ -63,10 +56,10 @@ object ModelImport {
             open().use { input -> DigestOutputStream(partial.outputStream(), digest).use { copy(input, it, room, progress, cancelled) } }
         } catch (e: IOException) {
             partial.delete()
-            return Result.Failed(COPY_FAILED)
+            return Result.Failed(ModelProblem.CopyFailed)
         }
         if (size < 0) partial.delete()
-        if (size == OUT_OF_ROOM) return Result.Failed(NO_ROOM)
+        if (size == OUT_OF_ROOM) return Result.Failed(ModelProblem.NoRoom)
         if (size == CANCELLED) return Result.Cancelled
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
         return register(registry, partial, fileName, size, sha, source, info, format, phone.totalRamBytes)
@@ -84,18 +77,18 @@ object ModelImport {
             file.inputStream().buffered().use { Gguf.read(it) }
         } catch (e: IOException) {
             file.delete()
-            return Result.Failed((e as? GgufException)?.message ?: Gguf.DAMAGED)
+            return Result.Failed((e as? GgufException)?.problem ?: ModelProblem.Damaged)
         }
         val format = ChatFormat.forTemplate(info.architecture, info.chatTemplate)
         if (format == null) {
             file.delete()
-            return Result.Failed(NO_TEMPLATE)
+            return Result.Failed(ModelProblem.NoTemplate)
         }
         val sha = try {
             ModelStore.sha256(file)
         } catch (e: IOException) {
             file.delete()
-            return Result.Failed(Gguf.DAMAGED)
+            return Result.Failed(ModelProblem.Damaged)
         }
         return register(registry, file, fileName, file.length(), sha, source, info, format, totalRamBytes, tags)
     }
@@ -110,13 +103,13 @@ object ModelImport {
         }
         if (registry.hasFile(sha)) {
             file.delete()
-            return Result.Failed(ALREADY)
+            return Result.Failed(ModelProblem.Already)
         }
         val id = ModelEntry.userId(sha)
         val target = File(registry.userDir, "$id.gguf")
         if (file != target && !file.renameTo(target)) {
             file.delete()
-            return Result.Failed(COPY_FAILED)
+            return Result.Failed(ModelProblem.CopyFailed)
         }
         val entry = ModelEntry(
             id = id, name = info.name ?: fileName.removeSuffix(".gguf"), fileName = target.name, sizeBytes = size,

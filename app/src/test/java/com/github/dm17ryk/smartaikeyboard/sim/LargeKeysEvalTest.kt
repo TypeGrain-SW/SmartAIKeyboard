@@ -82,7 +82,7 @@ class LargeKeysEvalTest {
         val lexicon = TestData.lexicon(lang)
         val rnd = Random(EVAL_SEED)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        val pool = DictionaryEvalInputs.topWords(lexicon).filter { w -> w.length >= 3 && w.all { it in letters } }
+        val pool = DictionaryEvalInputs.topWords(lexicon, lang).filter { w -> w.length >= 3 && w.all { it in letters } }
         val common = pool.take(2000)
         var fixed = 0; var wrong = 0; var missed = 0
         repeat(SAMPLES) {
