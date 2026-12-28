@@ -62,7 +62,7 @@ sealed interface InstallAnswer {
     /** The pack is for a newer app. */
     data object TooNew : InstallAnswer
 
-    /** The user's network rule says wait (Wi-Fi only): nothing was requested. */
+    /** The user's network rule says wait (Wi-Fi only), before the download or in it; nothing of it is kept. */
     data class Waiting(val decision: NetworkRule.Decision) : InstallAnswer
     data class Failed(val failure: PackFailure) : InstallAnswer
 }
@@ -94,6 +94,9 @@ class PackStore(
 ) {
     /** Ends the work in progress with [failure]. */
     private class Stop(val failure: PackFailure) : Exception()
+
+    /** Ends a download because the network rule now says wait. */
+    private class Wait(val decision: NetworkRule.Decision) : Exception()
 
     /** Held by the one piece of work that writes in [dir]. */
     private val work = ReentrantLock()
@@ -144,8 +147,8 @@ class PackStore(
         return work.withLock {
             installed().firstOrNull { it.id == entry.id && it.manifest.version >= entry.version }
                 ?.let { return InstallAnswer.AlreadyThere(it) }
-            network().takeIf { it != NetworkRule.Decision.GO }?.let { return InstallAnswer.Waiting(it) }
             try {
+                askNetwork()
                 emptyTmp()
                 val zip = File(tmp, "pack.zip")
                 download(entry, zip, progress, cancelled)
@@ -158,6 +161,8 @@ class PackStore(
                 InstallAnswer.Installed(pack)
             } catch (e: Stop) {
                 InstallAnswer.Failed(e.failure)
+            } catch (e: Wait) {
+                InstallAnswer.Waiting(e.decision)
             } finally {
                 tmp.deleteRecursively()
             }
@@ -237,6 +242,10 @@ class PackStore(
 
     // --- download ---
 
+    private fun askNetwork() {
+        network().takeIf { it != NetworkRule.Decision.GO }?.let { throw Wait(it) }
+    }
+
     private fun fetch(address: String, limit: Int): ByteArray = online {
         open(address).use { LanguageManifest.readAtMost(it.body, limit) }
     } ?: throw Stop(PackFailure.SERVER)
@@ -253,6 +262,7 @@ class PackStore(
         room(entry.size)
         var failure = PackFailure.NETWORK
         for (address in entry.urls) {
+            askNetwork() // Wi-Fi may have gone with the connection that failed
             try {
                 open(address).use { save(it, entry, zip, progress, cancelled) }
                 val result = storing { zip.inputStream().use { PackVerifier.check(it, entry) } }
@@ -276,6 +286,7 @@ class PackStore(
             var done = 0L
             while (done <= entry.size) {
                 if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                askNetwork()
                 val n = online { response.body.read(buffer, 0, minOf(buffer.size.toLong(), entry.size + 1 - done).toInt()) }
                 if (n < 0) break
                 out.write(buffer, 0, n)

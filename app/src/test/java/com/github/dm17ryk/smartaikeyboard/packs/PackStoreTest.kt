@@ -278,6 +278,27 @@ class PackStoreTest {
     }
 
     @Test
+    fun `Wi-Fi that goes away in the download stops it, before another address or block`() {
+        val wait = NetworkRule.Decision.entries.first { it != NetworkRule.Decision.GO }
+        val good = zip(files())
+        val entry = offer(good).copy(urls = listOf("https://down.example/a.zip", "https://packs.example/v1/lang-de-1.zip"))
+        server["https://down.example/a.zip"] = { decision = wait; throw IOException("lost") }
+        assertEquals(InstallAnswer.Waiting(wait), store().install(entry))
+        assertEquals(listOf("https://down.example/a.zip"), requests.map { it.url })
+
+        decision = NetworkRule.Decision.GO
+        val body = Endless()
+        server["https://down.example/a.zip"] = { decision = wait; HttpResponse(200, emptyMap(), body) }
+        assertEquals(InstallAnswer.Waiting(wait), store().install(entry))
+        assertEquals(0L, body.read)
+        assertFalse(File(dir, ".tmp").exists())
+
+        decision = NetworkRule.Decision.GO
+        server -= "https://down.example/a.zip"
+        assertTrue(store().install(entry) is InstallAnswer.Installed)
+    }
+
+    @Test
     fun `a file that is not the listed one is never opened`() {
         val good = zip(files())
         val entry = offer(good)
