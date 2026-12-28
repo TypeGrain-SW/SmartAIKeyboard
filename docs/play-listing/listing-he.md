@@ -1,6 +1,6 @@
 # Store listing text: Hebrew (iw-IL)
 
-> **Draft for review (#63, #675).** Add it in Play Console as a translation of the main store listing (Play Console lists Hebrew as `iw-IL`). Limits: name 30, short description 80, full description 4000 characters.
+> Add it in Play Console as a translation of the main store listing (Play Console lists Hebrew as `iw-IL`). Limits: name 30, short description 80, full description 4000 characters.
 
 It says the same as [the English text](listing-en.md), written for Hebrew readers rather than translated word for word. Its build-dependent lines are the same; see [Lines that depend on the build](listing-en.md#lines-that-depend-on-the-build). Tool, level and page names are the ones the app shows in Hebrew (#600, #628).
 
@@ -26,7 +26,7 @@ Typegrain – מקלדת
 
 </div>
 
-## Full description (3,464 / 4,000)
+## Full description (3,539 / 4,000)
 
 <div dir="rtl">
 
@@ -50,7 +50,7 @@ Typegrain – מקלדת
 
 כלים מעל המקשים
 • היסטוריית לוח ההעתקה, לטקסט ולתמונות: הקשה מדביקה, ואת מה שרוצים לשמור מצמידים. העתקות שלא הוצמדו נמחקות אחרי שעה, אלא אם בוחרים אחרת. העתקות שמסומנות כרגישות, כמו סיסמאות ממנהל סיסמאות, לא נשמרות בכלל.
-• התרגום רץ על הטלפון עם חבילות השפה של Google ML Kit, בעשרות שפות, וחבילה יורדת רק כשמבקשים. בשביל הכיף יש גם קוד מורס, ברייל, רונות ובאנרים של ASCII art.
+• התרגום רץ על הטלפון עם חבילות השפה של Google ML Kit, בעשרות שפות, וחבילה יורדת רק כשמבקשים; התרגום מופעל על ידי Google Translate (https://cloud.google.com/translate). בשביל הכיף יש גם קוד מורס, ברייל, רונות ובאנרים של ASCII art.
 • הכלים סגנון, תיקון שגיאות ופיסוק מתקנים איות ופיסוק, או כותבים את הטקסט מחדש בטון אחר, למשל רשמי או יומיומי. הם רצים על מודל AI אופציונלי שפועל על הטלפון. מורידים אותו פעם אחת בהגדרות; מודל ברירת המחדל שוקל כ-5 ג'יגה-בייט.
 • הכלי "ציירו אותי" הופך מילה לציור שעשוי מתווים, והכלי "תמונה לאמנות" הופך תמונה לאמנות טקסט.
 • לוח אימוג'י, לוח עריכת טקסט ומצב יד אחת.

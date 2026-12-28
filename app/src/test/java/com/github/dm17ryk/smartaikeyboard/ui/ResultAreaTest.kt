@@ -8,12 +8,16 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +49,33 @@ class ResultAreaTest {
         val room = status.paddingRight
         area.setReportable(false)
         assertTrue(status.paddingRight < room)
+    }
+
+    @Test
+    fun `Google's badge is whole on the status line, which ends before it (#917)`() {
+        val badge = descendants(area).single { it.contentDescription == ResultArea.GOOGLE } as ImageView
+        assertEquals("shown before a translation", View.GONE, badge.visibility)
+        area.setGoogle(true)
+        lay()
+        assertEquals(View.VISIBLE, badge.visibility)
+        assertTrue("the status runs under the badge", status.right - status.paddingRight <= badge.left)
+        assertEquals(status.bottom, badge.bottom)
+        assertTrue("the badge is cut", badge.width >= badge.drawable.intrinsicWidth && badge.height >= badge.drawable.intrinsicHeight)
+        val room = status.paddingRight
+        area.setGoogle(false)
+        assertEquals(View.GONE, badge.visibility)
+        assertTrue(status.paddingRight < room)
+    }
+
+    @Test
+    fun `the badge is white on dark decks, in color on light neutral ones and gray on light colored ones`() {
+        fun on(hex: Long) = ResultArea.googleBadge(ThemeColors.rgb(hex))
+        assertEquals(R.drawable.google_translate_white, on(0x000000))
+        assertEquals(R.drawable.google_translate_white, on(0x263238))
+        assertEquals(R.drawable.google_translate_color, on(0xFFFFFF))
+        assertEquals(R.drawable.google_translate_color, on(0xECEFF1))
+        assertEquals(R.drawable.google_translate_gray, on(0xF8BBD0))
+        assertNotEquals(ResultArea.googleBadge(Themes.PAPER.deck), ResultArea.googleBadge(Themes.GRAPHITE.deck))
     }
 
     @Test

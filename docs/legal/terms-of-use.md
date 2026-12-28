@@ -1,9 +1,6 @@
 # Typegrain Terms of Use
 
-> **Draft, to be reviewed by a lawyer before release.**
-> Text in `[square brackets]` is a decision still open for the developer.
-
-**Version 0.2 (draft) · 22 December 2026**
+**Version 1.0 · 26 December 2026**
 
 These terms are the agreement between you and **TypeGrain**, the developer named on the Google Play listing ("we") for the Typegrain app as we distribute it, for example through Google Play (the "app"). By installing or using the app, you agree to these terms. If you do not agree, please do not use the app and uninstall it.
 
@@ -19,23 +16,29 @@ The app is free. There are no purchases, subscriptions or accounts.
 
 We give you a free, non-exclusive right to install the app and use it on devices you own or control, for personal or work use, under these terms.
 
-**Source code.** The app's source code is public under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). That licence allows only noncommercial use of the code; commercial use of the code needs a separate licence from us (see [COMMERCIAL.md](../../COMMERCIAL.md)). Versions of the source code published before this change remain available under the Apache License 2.0. The right in this section to use the app as we distribute it is separate from the source code licence. Nothing in these terms limits the rights the source code licence gives you. If you build the app yourself from the source, that licence applies to your build, and these terms do not. `[Lawyer to confirm: the use right above ("personal or work use") covers using the app we distribute, and is not a commercial licence for the code.]`
+**Source code.** The app's source code is public under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). That licence allows only noncommercial use of the code; commercial use of the code needs a separate licence from us (see [COMMERCIAL.md](../../COMMERCIAL.md)). Versions of the source code published before this change remain available under the Apache License 2.0. The right in this section to use the app as we distribute it is separate from the source code licence. Nothing in these terms limits the rights the source code licence gives you. If you build the app yourself from the source, that licence applies to your build, and these terms do not. The right above to use the app for personal or work use is not a commercial licence for the code.
 
 **Name and logo.** The source code licence does not cover the name "Typegrain" or its logo (see [NOTICE](../../NOTICE)). Do not use them for a modified version or in a way that suggests we made or endorse something we did not.
 
 ## 3. Parts of the app that come from others
 
-The app includes, or lets you download, material made by others. Each part keeps its own licence or terms, and by using that part you agree to follow them. The full list is in [NOTICE](../../NOTICE) and in **Settings > About**.
+The app includes, or lets you download, material made by others. Each part keeps its own licence or terms, and by using that part you agree to follow them. The full list is in [NOTICE](../../NOTICE) and in **Settings > Open source**.
 
 | Part | Licence or terms |
 |---|---|
 | Typegrain source code | PolyForm Noncommercial License 1.0.0 (earlier published versions: Apache License 2.0) |
 | Word lists (FrequencyWords, built from OpenSubtitles 2018) | Creative Commons Attribution-ShareAlike 4.0. Our changed lists are shared under the same licence. |
-| Word pairs (counted from Tatoeba sentences) | Creative Commons Attribution 2.0 France |
+| Word pairs and proper nouns (counted from Tatoeba sentences) | Creative Commons Attribution 2.0 France |
+| Russian word forms and names (from the OpenCorpora dictionary) | Creative Commons Attribution-ShareAlike 3.0; shared with the word lists under 4.0 |
+| English names (from the SCOWL word lists) | The SCOWL licence, with its copyright notice |
+| Brand, product and place names (from Wikidata) | CC0 1.0 (public domain) |
+| Banner fonts (FIGlet) | BSD 3-Clause License |
+| Key letter shapes (traced from Noto Sans) | SIL Open Font License 1.1 |
 | Emoji data (Unicode) | Unicode License v3 |
 | Model runtime (llama.cpp and ggml) | MIT License |
-| AndroidX and Material Components | Apache License 2.0 |
-| **On-device AI model** (Gemma 4 E4B, downloaded from Hugging Face only when you tap Download) | The licence and use terms published with the model by its makers, which you must follow when you download and use it. `[Confirm the licence on the model card at the pinned revision; the app's catalog lists Apache 2.0. Add the model to NOTICE and About.]` |
+| AndroidX, Material Components, Kotlin and the other libraries | Apache License 2.0 for most; each is listed in **Settings > Open source** |
+| **On-device AI model** (Gemma 4 E4B, downloaded from Hugging Face only when you tap Download) | Apache License 2.0, as published with the model by its makers, whose use terms you must follow when you download and use it |
+| **Other models you add yourself** (from Hugging Face or a link) | Each model's own licence and terms; check them before you download |
 | **Google ML Kit** (on-device translation and language detection) | [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms), which include the [Google APIs Terms of Service](https://developers.google.com/terms). Google's notice applies: THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. |
 | **Google Fonts** (key fonts downloaded through Google Play services when you pick one) | SIL Open Font License 1.1 or Apache License 2.0, as listed for each font in NOTICE |
 | Google Play services | Google's own terms, which you accepted with your Android device |
@@ -54,8 +57,6 @@ The app uses statistics and machine learning to correct words, suggest words, re
 
 ## 5. Fan languages
 
-`[Fan languages are not in the app yet. Keep this section if they ship.]`
-
 Some languages, layouts or scripts in the app may be invented languages from books, films or games, or other languages added for fun. They are there for fun. We do not claim that they are complete or correct, and they are not made, approved or endorsed by the creators or owners of those works. All names and marks belong to their owners.
 
 ## 6. Using the app responsibly
@@ -66,8 +67,7 @@ When you use the app, you agree not to:
 - use the AI or translation features to create content that is illegal, or that the model's own use terms forbid;
 - present AI or machine translation output as human work, or as Google's work, where that would mislead people;
 - remove or hide the licence notices, attributions or the Google translation notice;
-- attack, overload or try to get around the security of the services the app connects to (Hugging Face, Google, GitHub);
-- `[if Debug mode stays in the Play build:]` use Debug mode on a phone that is not yours, or to record other people's typing.
+- attack, overload or try to get around the security of the services the app connects to (Hugging Face, Google, GitHub, our crash relay).
 
 ## 7. Downloads, storage and data costs
 
@@ -79,7 +79,7 @@ THE APP IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EX
 
 ## 9. Limitation of liability
 
-TO THE FULLEST EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, BUSINESS OR GOODWILL, ARISING FROM OR RELATED TO THE APP OR THESE TERMS. THIS INCLUDES LOSS CAUSED BY A WRONG CORRECTION, SUGGESTION, REWRITE OR TRANSLATION. IT APPLIES EVEN IF WE WERE TOLD SUCH DAMAGE WAS POSSIBLE. BECAUSE THE APP IS FREE, OUR TOTAL LIABILITY FOR ALL CLAIMS IS LIMITED TO `[amount, for example USD 10]`.
+TO THE FULLEST EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, BUSINESS OR GOODWILL, ARISING FROM OR RELATED TO THE APP OR THESE TERMS. THIS INCLUDES LOSS CAUSED BY A WRONG CORRECTION, SUGGESTION, REWRITE OR TRANSLATION. IT APPLIES EVEN IF WE WERE TOLD SUCH DAMAGE WAS POSSIBLE. BECAUSE THE APP IS FREE, OUR TOTAL LIABILITY FOR ALL CLAIMS IS LIMITED TO USD 50 (FIFTY US DOLLARS).
 
 ## 10. Your rights as a consumer
 
@@ -95,7 +95,7 @@ You can end this agreement at any time by uninstalling the app. If you break the
 
 ## 13. Which law applies
 
-The laws of the State of Israel govern these terms, without regard to its conflict-of-law rules. The competent courts in Israel have jurisdiction over disputes about them. This does not take away the protection that the consumer law of the country where you live gives you. `[Lawyer: decided by the developer on 2026-12-22; review the law, the courts and the wording.]`
+The laws of the State of Israel govern these terms, without regard to its conflict-of-law rules. The competent courts in Israel have jurisdiction over disputes about them. This does not take away the protection that the consumer law of the country where you live gives you.
 
 ## 14. Contact
 

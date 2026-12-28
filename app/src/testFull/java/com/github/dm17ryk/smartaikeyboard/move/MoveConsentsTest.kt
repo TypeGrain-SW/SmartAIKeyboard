@@ -71,6 +71,7 @@ class MoveConsentsTest {
         RelayPrefs(app).apply {
             logsAutoSend = true
             logsWords = true
+            logsStatsConsent = LogChoice.STATS_CONSENT_VERSION // moved with the switch
             logsWordsConsent = 0
             logsFullConsent = 0
         }
@@ -141,6 +142,23 @@ class MoveConsentsTest {
         RelayPrefs(app).logsWords = false
         moved()
         settings().use { assertTrue(isFullConsent(showing().single())) }
+    }
+
+    @Test
+    fun `after a move from an app that stored no stats consent, the stats are asked, then the words`() {
+        pendingBoth()
+        RelayPrefs(app).apply {
+            logsStatsConsent = 0
+            logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+        }
+        moved()
+        settings().use {
+            val first = showing().single()
+            assertTrue(message(first).contains(app.getString(R.string.logs_stats_reask_intro)))
+            press(first, AlertDialog.BUTTON_POSITIVE)
+            assertFalse(RelayLogs.needsStatsConsent(app))
+            assertTrue("then the words' consent", isWordsAgain(showing().single()))
+        }
     }
 
     @Test

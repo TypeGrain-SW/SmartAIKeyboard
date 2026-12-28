@@ -10,9 +10,11 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -20,6 +22,7 @@ import kotlin.math.ceil
  * A tool's [result] over its one-line [status], shared by the AI panels, with a small Report at the end of
  * the status line while there is an AI result to report (#676). The line is too low for a finger, so a tap
  * just above it, on the result's last corner, counts too; a finger that moves there scrolls the result.
+ * A translation by Google has Google's badge in the same place ([setGoogle], #917).
  */
 @SuppressLint("ViewConstructor") // built in code only
 internal class ResultArea(context: Context, result: View, private val status: TextView) : FrameLayout(context) {
@@ -47,6 +50,14 @@ internal class ResultArea(context: Context, result: View, private val status: Te
         setOnClickListener { feedback(it); onReport() }
     }
 
+    /** Google's own picture, never changed: its rules ask for it next to every translation it made (#917). */
+    private val badge = ImageView(context).apply {
+        setImageResource(R.drawable.google_translate_white)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = GOOGLE
+        visibility = GONE
+    }
+
     init {
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -54,6 +65,7 @@ internal class ResultArea(context: Context, result: View, private val status: Te
             addView(status, LinearLayout.LayoutParams(MATCH, dp(STATUS_DP)))
         }, LayoutParams(MATCH, MATCH))
         addView(report, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TOUCH_DP), Gravity.BOTTOM or Gravity.END))
+        addView(badge, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(STATUS_DP), Gravity.BOTTOM or Gravity.END).apply { marginEnd = dp(SIDE_DP) })
     }
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -86,20 +98,53 @@ internal class ResultArea(context: Context, result: View, private val status: Te
     /** Shows or hides Report; the status line ends before it. */
     fun setReportable(on: Boolean) {
         report.visibility = if (on) VISIBLE else GONE
-        // Its width from its text, not from measure(): measured outside a layout pass, a view already laid
-        // out draws its text in the wrong place.
-        val width = ceil(Layout.getDesiredWidth(report.text, report.paint)).toInt() + 2 * dp(SIDE_DP)
-        status.setPaddingRelative(dp(SIDE_DP), 0, if (on) maxOf(width, dp(TOUCH_DP)) else dp(SIDE_DP), 0)
+        endStatus()
+    }
+
+    /** Shows or hides Google's badge, for a translation that Google Translate made; the status line ends before it. */
+    fun setGoogle(on: Boolean) {
+        badge.visibility = if (on) VISIBLE else GONE
+        endStatus()
+    }
+
+    /** The badge that reads best on the panel's [deck]. */
+    fun setDeck(deck: Int) = badge.setImageResource(googleBadge(deck))
+
+    /** Ends the status line before what stands at its end: Report (an AI result) or the badge (Google's), never both. */
+    private fun endStatus() {
+        val end = when {
+            // Its width from its text, not from measure(): measured outside a layout pass, a view already laid
+            // out draws its text in the wrong place.
+            report.visibility == VISIBLE ->
+                maxOf(ceil(Layout.getDesiredWidth(report.text, report.paint)).toInt() + 2 * dp(SIDE_DP), dp(TOUCH_DP))
+            badge.visibility == VISIBLE -> badge.drawable.intrinsicWidth + 2 * dp(SIDE_DP)
+            else -> dp(SIDE_DP)
+        }
+        status.setPaddingRelative(dp(SIDE_DP), 0, end, 0)
     }
 
     fun setTextColor(color: Int) = report.setTextColor(color)
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
-    private companion object {
-        const val STATUS_DP = 20
-        const val TOUCH_DP = PanelControl.TOUCH_DP
-        const val SIDE_DP = 12
-        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    companion object {
+        private const val STATUS_DP = 20
+        private const val TOUCH_DP = PanelControl.TOUCH_DP
+        private const val SIDE_DP = 12
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        /** What the badge says, for TalkBack. */
+        const val GOOGLE = "Powered by Google Translate"
+        private const val WHITE = 0xFFFFFFFF.toInt()
+        /** The gray of the words on Google's color and grayscale badges. */
+        private const val BADGE_GRAY = 0xFF757575.toInt()
+        /** A deck with more color than this would swallow one of the logo's colors. */
+        private const val NEUTRAL_SPREAD = 40
+
+        /** Google's three badges (#917): white on a dark [deck], color (the one it prefers) on a light neutral one, gray on a light colored one. */
+        fun googleBadge(deck: Int): Int {
+            if (ThemeColors.contrast(WHITE, deck) >= ThemeColors.contrast(BADGE_GRAY, deck)) return R.drawable.google_translate_white
+            val channels = listOf(deck shr 16 and 0xFF, deck shr 8 and 0xFF, deck and 0xFF)
+            return if (channels.max() - channels.min() > NEUTRAL_SPREAD) R.drawable.google_translate_gray else R.drawable.google_translate_color
+        }
     }
 }

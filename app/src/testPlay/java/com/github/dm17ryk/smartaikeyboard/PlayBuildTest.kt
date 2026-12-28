@@ -135,6 +135,7 @@ class PlayBuildTest {
         assertNull(RelayLogs.level(app))
 
         relay.logsAutoSend = true
+        relay.logsStatsConsent = LogChoice.STATS_CONSENT_VERSION
         assertEquals(LogLevel.ANON, RelayLogs.level(app))
         relay.logsWords = true
         // Turned on before its consent named every case (#437): lengths only until agreed again.

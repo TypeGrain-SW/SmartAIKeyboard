@@ -26,6 +26,8 @@ enum class LanguageEntry {
     EMOJI,
     /** The language's own rules of the text check ([RulePack], #126); the rules of every language are [RulePack.COMMON]. */
     CHECK_RULES,
+    /** Swearing and slurs the keyboard does not offer by itself ([RudeWords], #907). */
+    RUDE,
 }
 
 /**
@@ -115,6 +117,7 @@ class AssetSource(
         LanguageEntry.PHRASES -> "phrases" to "$id.txt"
         LanguageEntry.EMOJI -> "emoji" to "$id.txt"
         LanguageEntry.CHECK_RULES -> RulePack.DIR to "$id.txt"
+        LanguageEntry.RUDE -> "rude" to "$id.txt"
     }
 
     private companion object {

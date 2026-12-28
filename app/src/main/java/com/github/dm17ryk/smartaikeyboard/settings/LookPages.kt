@@ -42,7 +42,7 @@ fun themesPage(host: SettingsHost): PageContent {
         })
         addView(ctx.note(R.string.icon_follows_enter_note))
         collections.forEach { (collection, themes) ->
-            addView(ctx.subheading(collection))
+            addView(ctx.subheading(collectionLabel(ctx, collection)))
             addView(ctx.gallery(themes, host, swatches))
         }
     }
@@ -62,6 +62,10 @@ fun themesPage(host: SettingsHost): PageContent {
 private fun Context.sideShown(theme: KeyboardTheme, style: KeyboardStyle): KeyboardTheme =
     StylePrefs.shown(this, style.copy(theme = theme)).theme
 
+/** The width of a theme's card and of its name under it, in dp, and the name's text size (a test checks the names fit). */
+internal const val THEME_CARD_DP = 132
+internal const val THEME_NAME_SP = 12f
+
 /** A row of theme previews; tapping one applies it. */
 private fun Context.gallery(themes: List<KeyboardTheme>, host: SettingsHost, swatches: MutableList<Pair<ThemeSwatchView, KeyboardTheme>>) =
     HorizontalScrollView(this).apply {
@@ -71,13 +75,14 @@ private fun Context.gallery(themes: List<KeyboardTheme>, host: SettingsHost, swa
             val swatch = ThemeSwatchView(context, context.sideShown(theme, host.style)).apply { chosen = theme.id == host.style.theme.id }
             swatches += swatch to theme
             val card = column {
-                addView(swatch, LinearLayout.LayoutParams(dp(132), dp(84)))
+                addView(swatch, LinearLayout.LayoutParams(dp(THEME_CARD_DP), dp(84)))
+                // As wide as the card (#775): a long name in Russian or Hebrew wraps under it, never widens or cuts it.
                 addView(TextView(context).apply {
-                    text = theme.name
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    text = theme.label(context)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, THEME_NAME_SP)
                     setPaddingRelative(dp(2), dp(4), 0, 0)
-                })
-                contentDescription = theme.name
+                }, LinearLayout.LayoutParams(dp(THEME_CARD_DP), WRAP_CONTENT))
+                contentDescription = theme.label(context)
                 setOnClickListener { host.update(host.style.withTheme(theme)) }
             }
             strip.addView(card, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })

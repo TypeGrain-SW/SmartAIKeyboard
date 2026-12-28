@@ -53,7 +53,6 @@ import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.theme.FontLicense
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
-import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -383,9 +382,8 @@ class SettingsTranslatedTextsTest(private val case: Case) {
                     MlKitTranslator.languages().map { TranslateLogic.nativeName(it) } +
                     // The emoticons Help lists (xD): what the user types, not words.
                     Emoticons.TABLE.flatMap { it.texts } +
-                    // KNOWN GAP, not a name: the built-in themes' names and collection titles are still
-                    // English (#775, second part); it goes once they are translated.
-                    Themes.ALL.flatMap { listOf(it.name, it.collection) }
+                    // Material You, Google's name for the phone's own colors, as a theme and its collection.
+                    "Material You"
                 ).flatMap(::words).toSet()
 
             /** The words of the made-up data on the pages: catalogue, models, downloads, crash, build. */
