@@ -28,6 +28,11 @@
 цы	ци	0.3	keys
 жы	жи	0.3	keys
 шы	ши	0.3	keys
+# After "ч" and "щ" Russian writes "а" and "у", never "я" and "ю" (#1025: чясто, щястье, чюдо, ищю).
+чя	ча	0.3	keys
+щя	ща	0.3	keys
+чю	чу	0.3	keys
+щю	щу	0.3	keys
 
 # Real words the slip rule leaves as typed (tools/dict_paradigms, #848)
 # Written by tools/dict_paradigms/make_paradigms.py; do not edit by hand. Forms of 10 letters or more that

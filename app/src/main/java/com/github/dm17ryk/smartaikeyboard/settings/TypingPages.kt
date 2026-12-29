@@ -138,10 +138,10 @@ private fun LinearLayout.addAutoSpace(ctx: Context) {
 private fun LinearLayout.addCurrencyKey(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val kept = prefs.currencyKey
-    // Each keyboard language with the sign Automatic gives it on this phone. Each name is wrapped for the
+    // Each letter page (#981) with the sign Automatic gives it on this phone. Each name is wrapped for the
     // page's direction, so the sign after it stays after it (a Hebrew name in an English note too).
     val bidi = BidiFormatter.getInstance()
-    val bySign = KeyboardLanguages(ctx).enabled().joinToString(" · ") { lang ->
+    val bySign = KeyboardLanguages(ctx).pages().joinToString(" · ") { lang ->
         bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.id)
     }
     val automaticNote = ctx.getString(R.string.currency_key_automatic_note, bySign)
@@ -265,9 +265,10 @@ private fun Context.clipChoices(labels: List<String>, selected: Int, pick: (Int)
 private fun LinearLayout.addStartLanguage(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = StartLanguage.entries
-    val languages = KeyboardLanguages(ctx).enabled()
+    // A page that languages share (#981) goes by the first of them, so it is one choice.
+    val languages = KeyboardLanguages(ctx).pages()
     val explain = ctx.note(prefs.startLanguage.description(ctx))
-    val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
+    val fixedIndex = languages.indexOfFirst { it.types(prefs.fixedLanguage) }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->
         prefs.fixedLanguage = languages[i].id
     }.apply { visibility = if (prefs.startLanguage == StartLanguage.FIXED) View.VISIBLE else View.GONE }

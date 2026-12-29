@@ -104,6 +104,7 @@ object BackupContents {
                 // A language or layout the other phone does not have is skipped there (KeyboardLanguages).
                 TypingPrefs.KEY_LANGUAGES to STRING,
                 TypingPrefs.KEY_LANGUAGE_LAYOUTS to STRING,
+                TypingPrefs.KEY_SHARED_PAGE to BOOLEAN,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
                 TypingPrefs.KEY_ONE_HANDED_SIDE to STRING,
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,

@@ -174,6 +174,16 @@ class OpenSourceNoticesTest {
         assertTrue(credits.any { "github.com/ggml-org/llama.cpp" in it.link })
     }
 
+    @Test
+    fun `the speech library and ONNX Runtime inside it are credited as libraries, with their license texts`() {
+        for ((name, start) in mapOf("sherpa-onnx" to "Apache License", "ONNX Runtime" to "MIT License")) {
+            val credit = credits.single { it.name == name }
+            assertFalse("$name is a library", credit.isData)
+            assertTrue(credit.covers("com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime"))
+            assertTrue("$name: no license text", start in File(assets, credit.files.single()).readText())
+        }
+    }
+
     /**
      * The "group:name" of every dependency the app ships, read from app/build.gradle.kts and the
      * version catalog. Test-only and project dependencies are not shipped (or are our own code).
