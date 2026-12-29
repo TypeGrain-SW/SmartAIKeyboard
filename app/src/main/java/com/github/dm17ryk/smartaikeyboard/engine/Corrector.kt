@@ -1180,6 +1180,9 @@ class Corrector(
     fun lowerFollowsShortForm(typed: String, ownCapital: Boolean): Boolean =
         abbreviations.shortForm(typed, ownCapital)?.let { !it.ambiguous && it.lowerAfter } == true
 
+    /** False for a language without a word list (#965): it knows only the user's own words. */
+    val hasDictionary: Boolean get() = lexicon.size > 0
+
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
 
@@ -1201,6 +1204,22 @@ class Corrector(
         return lexicon.contains(w) || userWords.holds(w)
     }
 
+    /**
+     * The right spelling of [word] (lower case), a known misspelling ([misspellings]) or one behind an attached prefix
+     * ([wordPrefixes]), which stays: "כלכך" is "כל כך", "שכלכך" is "שכל כך" (#984). Null for any other word, for a word the
+     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without.
+     */
+    private fun misspellingFix(word: String): String? {
+        if (keepsMisspelling(word)) return null
+        misspellings.fixOf(word)?.let { return it }
+        if (wordPrefixes.isEmpty() || misspellings.size == 0 || lexicon.contains(word)) return null
+        return wordPrefixes.firstNotNullOfOrNull { prefix ->
+            if (!word.startsWith(prefix)) return@firstNotNullOfOrNull null
+            val stem = word.substring(prefix.length)
+            misspellings.fixOf(stem)?.takeIf { !keepsMisspelling(stem) }?.let { prefix + it }
+        }
+    }
+
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (userWords.holds(w)) return true
@@ -1210,8 +1229,12 @@ class Corrector(
         // words that are not listed.
         // A prefix and a listed word end in the same letter, so they follow the same way.
         if (lexicon.contains(w)) return true
+        // A known misspelling can read as a prefix and a word ("כלכך" as "כ" and "לכך"): the list wins (#984).
+        if (misspellingFix(w) != null) return false
         return wordPrefixes.any { pre ->
-            w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
+            // A misspelling the user keeps is a word behind a prefix too ("אכשיו" kept, "ואכשיו" typed).
+            w.length - pre.length >= 2 && w.startsWith(pre) &&
+                w.substring(pre.length).let { lexicon.contains(it) || misspellings.fixOf(it) != null && keepsMisspelling(it) }
         }
     }
 
@@ -1410,7 +1433,7 @@ class Corrector(
         // A word of its own is one only where the word before says so ("think were" -> "we're", #921), and never typed in
         // capitals ("ID").
         val misspelled = if (keepsMisspelling(lower)) null
-        else misspellings.fixOf(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
+        else misspellingFix(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
@@ -1457,8 +1480,9 @@ class Corrector(
         val afterOtherScript = isLatinAfterOtherScript(previous, lower)
         // A name or an acronym is not judged by how close it is to a dictionary word (#108).
         val nameLike = looksLikeName(typed, previous)
+        val nameParticle = isNameParticle(lower, previous)
         // A dictionary word one key away and far more common than the typed rare word (#244).
-        val common = if (!known || kept || nameLike) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
+        val common = if (!known || kept || nameLike || nameParticle) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
         // So rare a word that the word before alone may decide for [common] (#512). Never with
         // personal suggestions off, as #244 never is there: the words the user has written, which
         // keep such a word, are not read then.
@@ -1571,7 +1595,7 @@ class Corrector(
                 } else verdict
             }
             // A learned swap alone is never context for changing a real word.
-            context != null && !keptWords.holds(lower) -> {
+            context != null && !keptWords.holds(lower) && !nameParticle -> {
                 // A word only the user's dictionary has, or one behind a Hebrew prefix, is not judged by context.
                 val usual = lexicon.rank(lower)?.let { id ->
                     val typedReal = lp(id) + personalBonus(lower)
@@ -2405,6 +2429,19 @@ class Corrector(
     private fun looksLikeName(typed: String, previous: String?): Boolean {
         if (isAcronym(typed)) return true
         return typed.firstOrNull(Char::isLetter)?.isUpperCase() == true && previous != BigramModel.START
+    }
+
+    /**
+     * Whether [word] (lower case) is a particle of a foreign name ([NAME_PARTICLES]) typed after a name: "де" after
+     * "Шарль" is not a slip of "же", however often the user writes "же" (#899). A name is a word the dictionary lacks,
+     * one it has only as a name, one of its names typed with a capital ("Вера"), or another particle ("де ла"). After
+     * any other word the particle is judged as before ("так де" is "так же").
+     */
+    private fun isNameParticle(word: String, previous: String?): Boolean {
+        if (word !in NAME_PARTICLES || previous == null || previous == BigramModel.START || previous.none(Char::isLetter)) return false
+        val before = previous.lowercase()
+        return !lexicon.contains(before) || properNouns.isName(before) || (before in NAME_PARTICLES && before != "да") ||
+            (previous.first().isUpperCase() && properNouns.lookup(before) != null)
     }
 
     /**
@@ -4133,6 +4170,16 @@ class Corrector(
 
         /** So many uses of a rude word make it the user's own ([rude], #907), as they make an unknown word a learned one. */
         const val RUDE_TAUGHT_COUNT = 3.0
+
+        /**
+         * Particles of foreign names ([isNameParticle], #899), Russian: the ones the word list has. "де", "ла" and "дос"
+         * went to "же", "да" and "дом" after any name once the user had written those; "сан" went to "ван" after "Винсент".
+         */
+        private val NAME_PARTICLES = setOf(
+            "де", "да", "ди", "ла", "ле", "фон", "ван", "дер", "ден", "дель", "делла", "дю", "дос", "ду", "эль", "аль", "бен", "ибн",
+            "сан", "сен", "лас", "лос",
+        )
+
         /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
         private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
         /** The ways the user insists on a word as typed: a word learned only by use becomes theirs (#753). */

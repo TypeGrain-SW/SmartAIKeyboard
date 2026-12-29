@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
@@ -58,6 +59,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import com.github.dm17ryk.smartaikeyboard.settings.TextCheckMode
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -1593,6 +1595,7 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
     }
 
@@ -1783,6 +1786,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
@@ -2498,9 +2502,12 @@ class LlmKeyboardService : InputMethodService() {
      * the next one, so what an earlier read found says nothing about it. A read that finds the cursor
      * elsewhere, where the report says, tells a tap that landed on a place the keyboard's edits left
      * ([readCursor], #791).
+     *
+     * Asked too for a report the keyboard's edits do not explain, with a word open and the newest of them still to be
+     * reported (#971): a selection from before the word (the app's own, the field just started) told late.
      */
     private fun ownCursorConfirmed(): Boolean {
-        if (!session.hasPendingEdit && !lateCheckDue) return false
+        if (session.currentWord.isEmpty() && !session.hasPendingEdit && !lateCheckDue) return false
         val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
         val ic = connection ?: return false
         val cursor = reportedCursor(ic) ?: return false
@@ -2936,7 +2943,14 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text check's rules for [lang] (#126): the rules of every language with the language's own. Runs on the check's thread. */
     private fun rulePack(lang: String): RulePack =
-        assets.open(RulePack.COMMON).bufferedReader(Charsets.UTF_8).let { RulePack.load(it, BuiltInLanguages.source(assets, lang)) }
+        assets.open(RulePack.COMMON).bufferedReader(Charsets.UTF_8).let { RulePack.load(it, languageSource(lang)) }
+
+    /** Where the files of [lang] are read from: its installed pack or the app (#965). */
+    private fun languageSource(lang: String): LanguageSource =
+        LanguageSources.source(assets, LanguagePacks.store(this).installed(), lang)
+
+    private fun <T : Any> languageCache(read: (lang: String, source: LanguageSource) -> T) =
+        LanguageCache({ LanguagePacks.store(this).installed() }, { lang -> BuiltInLanguages.source(assets, lang) }, read)
 
     private inner class TextCheckHost : TextCheckController.Host {
         private val shared = StyleHost()
@@ -3227,13 +3241,27 @@ class LlmKeyboardService : InputMethodService() {
         val stored = keyboardLanguages.stored()
         if (stored == languagesStored) return false
         languagesStored = stored
+        val wordsChanged = correctors.packsChanged()
+        forgetLanguageFiles()
         val before = languages.getOrNull(currentLangIndex)
         languages = keyboardLanguages.enabled()
         currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
-        if (languages[currentLangIndex] == before) return false
+        if (languages[currentLangIndex] == before) {
+            // The same keys with other words: only the words are loaded again.
+            if (wordsChanged) requestCorrector()
+            return false
+        }
         session.reset()
         requestCorrector()
         return true
+    }
+
+    /** The small files of the languages may be other ones now (a pack came, changed or went, #965): what was read of the old ones is let go. */
+    private fun forgetLanguageFiles() {
+        phrases.clear()
+        emojiHints.clear()
+        emojiSearches.clear()
+        textCheck?.forgetRules()
     }
 
     private fun switchLang(step: Int) {
@@ -3303,7 +3331,9 @@ class LlmKeyboardService : InputMethodService() {
         // every field. A build that ran out of memory or failed otherwise is tried again, untold.
         if (CorrectionsNotice.shouldTell(toldNoCorrections, lang, loaded != null, correctors.failure(lang))) {
             val name = Locale.forLanguageTag(lang).displayLanguage.replaceFirstChar { it.titlecase() }.ifEmpty { lang }
-            Toast.makeText(this, getString(R.string.corrections_unavailable, name), Toast.LENGTH_LONG).show()
+            // A pack's own word list is mended by a new download, the app's by a new install.
+            val text = if (lang in KeyboardLanguage.BUNDLED_IDS) R.string.corrections_unavailable else R.string.corrections_unavailable_pack
+            Toast.makeText(this, getString(text, name), Toast.LENGTH_LONG).show()
         }
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
@@ -3405,16 +3435,16 @@ class LlmKeyboardService : InputMethodService() {
     // ------------------------------------------------------------------ phrase suggestions (#140)
 
     /** Phrase lists per language (its source's phrases, #476), loaded on first use. */
-    private val phrases = java.util.concurrent.ConcurrentHashMap<String, Phrases>()
-
-    private fun phrasesFor(lang: String): Phrases = phrases.getOrPut(lang) {
+    private val phrases = languageCache { lang, source ->
         try {
-            BuiltInLanguages.source(assets, lang).open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
-        } catch (e: java.io.IOException) {
+            source.open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
+        } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the phrase list of $lang", e)
             Phrases.EMPTY
         }
     }
+
+    private fun phrasesFor(lang: String): Phrases = phrases[lang]
 
     /**
      * The words of the sentence before [word], the word being typed, read from the editor (see
@@ -3430,19 +3460,19 @@ class LlmKeyboardService : InputMethodService() {
     // ------------------------------------------------------------------ emoji suggestions (#42)
 
     /** Emoji lists per language (its source's emoji words, #476), loaded on first use. */
-    private val emojiHints = java.util.concurrent.ConcurrentHashMap<String, EmojiHints>()
-
-    /** The user's switch (Settings > Autocorrect > Emoji suggestions), read with the other typing settings. */
-    private var emojiSuggestionsOn = true
-
-    private fun emojiHintsFor(lang: String): EmojiHints = emojiHints.getOrPut(lang) {
+    private val emojiHints = languageCache { lang, source ->
         try {
-            BuiltInLanguages.source(assets, lang).open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
-        } catch (e: java.io.IOException) {
+            source.open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
+        } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the emoji list of $lang", e)
             EmojiHints.EMPTY
         }
     }
+
+    /** The user's switch (Settings > Autocorrect > Emoji suggestions), read with the other typing settings. */
+    private var emojiSuggestionsOn = true
+
+    private fun emojiHintsFor(lang: String): EmojiHints = emojiHints[lang]
 
     /** The emoji to offer for [word] in [lang], or null when the switch is off or none fits. */
     private fun emojiFor(lang: String, word: String?): String? =
@@ -3452,12 +3482,12 @@ class LlmKeyboardService : InputMethodService() {
     @Volatile private var searchCatalog: List<Emoji>? = null
 
     /** Code search (":rose") per language: the emoji list's names plus that language's emoji words. */
-    private val emojiSearches = java.util.concurrent.ConcurrentHashMap<String, EmojiSearch>()
+    private val emojiSearches = languageCache { lang, _ -> EmojiSearch(searchCatalog.orEmpty(), emojiHintsFor(lang)) }
 
     /** Runs on [suggestionWorker]. Built once per language, after the emoji list is read. */
     private fun emojiSearchFor(lang: String): EmojiSearch {
-        val catalog = searchCatalog ?: return EmojiSearch(emptyList(), emojiHintsFor(lang)) // not read yet: not kept
-        return emojiSearches.getOrPut(lang) { EmojiSearch(catalog, emojiHintsFor(lang)) }
+        if (searchCatalog == null) return EmojiSearch(emptyList(), emojiHintsFor(lang)) // not read yet: not kept
+        return emojiSearches[lang]
     }
 
     /**
@@ -3659,7 +3689,7 @@ class LlmKeyboardService : InputMethodService() {
         noteSwapOffer(offer)
         // The toolbar shows the suggestions only while there is a word to suggest for, or an emoticon
         // or emoji to swap (#288), also over the emoji and clipboard panels it was put in from.
-        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen ||
+        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen ||
             (offer == null && (emojiOpen || clipOpen))
         // Or once candidates come for the word the cursor was put in (#385): see [renderCursorWord].
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
@@ -3674,10 +3704,13 @@ class LlmKeyboardService : InputMethodService() {
         val corrector = if (!session.correctionEnabled) null else if (typedIn != null) session.corrector() else currentCorrector()
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
-        val code = if (session.correctionEnabled && word.isNotEmpty()) session.emojiCode else null
+        val code = if (session.correctionEnabled && word.isNotEmpty() && !panelOpen) session.emojiCode else null
         when {
             !session.correctionEnabled -> { s.show(emptyList()); loggedStrip = null }
             offer != null -> renderSwapOffer(word, offer)
+            // A word left open under a panel (#940): the toolbar covers the strip, so nothing is read or worked
+            // out for it. Closing the panel asks again.
+            panelOpen && word.isNotEmpty() -> { s.show(emptyList()); loggedStrip = null }
             code != null -> showEmojiCode(code, generation)
             corrector == null && correctors.isLoading(currentLangCode()) -> {
                 s.showStatus(getString(R.string.dictionary_loading))
@@ -3990,9 +4023,8 @@ class LlmKeyboardService : InputMethodService() {
     /** Shows the emoji panel in place of the keys, at the same height. */
     private fun openEmoji() {
         if (inputRoot == null) return
+        // The word being typed stays open, as under every panel (#940): closed again, it goes on.
         leavePanels()
-        connection?.finishComposingText()
-        session.reset()
         val panel = emojiPanel ?: EmojiPanelView(this, emojiPrefs).also { p ->
             p.onEmoji = { text -> commitEmoji(text) }
             p.onBackspace = { handleKeyEvent(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
@@ -4346,7 +4378,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun drawMe() {
         val info = currentInputEditorInfo ?: return
         if (inputRoot == null || !FieldPrivacy.of(info).aiTools) return
-        StyleHost().finishWord()
+        // The word being typed stays open until the art goes in (#940).
         val ic = connection ?: return
         val selected = ic.getSelectedText(0)?.toString().orEmpty()
         val typed = selected.isBlank()
@@ -4896,10 +4928,15 @@ class LlmKeyboardService : InputMethodService() {
     /** An emoji from the panel, or the toolbar's after a word: one key, waiting no longer than [readLimit] lets it (#782). */
     private fun commitEmoji(text: String) = readLimit.during(EMOJI_KIND) {
         val ic = connection ?: return@during
-        ic.finishComposingText()
-        session.reset()
         lastSpaceAt = 0L
-        ic.commitText(text, 1)
+        // The word being typed ends here: checked first, as before Space (#940), if it is still before the cursor.
+        if (session.correctionEnabled && !readLimit.plain && session.currentWord.isNotEmpty()) {
+            sessionEdit(ic) { dropLostWord(ic); session.onEmoji(text) }
+        } else {
+            ic.finishComposingText()
+            session.reset()
+            ic.commitText(text, 1)
+        }
         emojiInserted()
     }
 
@@ -4937,6 +4974,17 @@ class LlmKeyboardService : InputMethodService() {
             readFirst = reported
             readTaken = true
             return false
+        }
+
+        override fun cursorKept(): Int? = expected.cursor
+
+        override fun cursorNow(): Int? {
+            val ic = connection ?: return null
+            if (!readTaken) {
+                readFirst = reportedCursor(ic)
+                readTaken = true
+            }
+            return readFirst?.takeIf { it >= 0 }
         }
 
         /**

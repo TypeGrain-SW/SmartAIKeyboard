@@ -222,4 +222,21 @@ class MisspellingSessionTest {
         assertEquals("The shell's edge ", english("The shell's edge "))
         assertEquals("Shell's edge ", english("Shell's edge "))
     }
+
+    /** Hebrew has a list since #984: put in at the space, two words typed apart stay, and Backspace gives back what was typed. */
+    @Test
+    fun `a hebrew misspelling is put right, and an undo gives it back`() {
+        val he = TestData.corrector("he")
+        val out = FakeEditor()
+        val s = AutocorrectSession(out) { he }
+        fun write(text: String) { for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString()) }
+        write("זה כלכך יפה ")
+        assertEquals("זה כל כך יפה ", out.toString())
+        write("זה כל כך טוב שכלכך ")
+        assertEquals("זה כל כך יפה זה כל כך טוב שכל כך ", out.toString())
+        s.onBackspace { out.deleteBefore(1) }
+        assertEquals("זה כל כך יפה זה כל כך טוב שכלכך", out.toString())
+        write(" יפה ")
+        assertEquals("זה כל כך יפה זה כל כך טוב שכלכך יפה ", out.toString())
+    }
 }
