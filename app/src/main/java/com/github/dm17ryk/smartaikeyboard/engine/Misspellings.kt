@@ -9,7 +9,8 @@ import java.io.BufferedReader
  * ([Lexicon.load]), so they are never suggested, and the corrector puts in their right form.
  *
  * Read from assets/misspell/<lang>.txt, one "wrong<TAB>right" line per word; the right form may
- * hold a space. "#" starts a comment. Lines that do not parse are skipped.
+ * hold a space. "#" starts a comment. Lines that do not parse are skipped. A third field lists the words
+ * before that make a word of its own a misspelling ([fixAfter], #921): "were" after "think" is "we're".
  *
  * And the endings that a word of the language often loses a letter from ([withEndings], #773, #762):
  * Russian "нарежте" for "нарежьте", "подкидыват" for "подкидывать". Read from assets/misspell/<lang>.endings.
@@ -24,7 +25,17 @@ class Misspellings(
     val verbEndings: List<String> = emptyList(),
     /** The ending of the verb form a word before asks for ("надо": "ть", "он": "ет"), for the verb forms of [Corrector] (#805). */
     val formAfter: Map<String, String> = emptyMap(),
+    /**
+     * Words that are misspelled only after some words (#921): "were" is a word, but after "think" it is "we're". By the
+     * word (lower case): the right form and the words before it that ask for it ([fixAfter]). They stay in the dictionary.
+     */
+    private val afterWords: Map<String, AfterWord> = emptyMap(),
+    /** The right forms with a capital of their own ("I'm"), by the form in lower case ([written]). */
+    private val capitals: Map<String, String> = emptyMap(),
 ) {
+
+    /** A right form (lower case) and the words before that ask for it, [BigramModel.START] for a sentence start. */
+    data class AfterWord(val right: String, val before: Set<String>)
 
     /**
      * A wrong ending and its right one. Where [putIn], a typed word with it gets the form with the right
@@ -49,6 +60,15 @@ class Misspellings(
 
     /** The right spelling of [word] (lower case, may hold a space); null when it is not in the table. */
     fun fixOf(word: String): String? = fixes[word.lowercase()]
+
+    /** The right spelling of [word], a word of its own, after the word [previous] ("were" after "think": "we're"), or null. */
+    fun fixAfter(word: String, previous: String?): String? {
+        val fix = afterWords[word.lowercase()] ?: return null
+        return fix.right.takeIf { previous != null && (if (previous == BigramModel.START) previous else previous.lowercase()) in fix.before }
+    }
+
+    /** [form] with the capital it always has ("i'm": "I'm"); itself when it has none. */
+    fun written(form: String): String = capitals[form] ?: form
 
     /**
      * [word] (lower case) with its wrong ending put right ("нарежте": "нарежьте"), and that ending's kind; null when it has no
@@ -84,7 +104,7 @@ class Misspellings(
                 parts.size == 3 && parts[2] == FORMS_ONLY -> read += Ending(parts[0], parts[1], putIn = false)
             }
         }
-        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after)
+        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after, afterWords, capitals)
     }
 
     companion object {
@@ -99,14 +119,20 @@ class Misspellings(
         /** The first field of an .endings line with the words before that ask for a form ([formAfter]). */
         private const val AFTER = "after"
 
-        fun load(reader: BufferedReader): Misspellings = Misspellings(
-            reader.lineSequence()
-                .map { it.substringBefore('#').trim() }
-                .mapNotNull { line ->
-                    val parts = line.split('\t').map(String::trim)
-                    if (parts.size != 2 || parts.any { it.isEmpty() }) null else parts[0] to parts[1].lowercase()
-                }
-                .toMap(),
-        )
+        /** A line of three fields, "word<TAB>right<TAB>words before", is a word misspelled only after those ([fixAfter], #921). */
+        fun load(reader: BufferedReader): Misspellings {
+            val fixes = LinkedHashMap<String, String>()
+            val after = HashMap<String, AfterWord>()
+            val capitals = HashMap<String, String>()
+            for (raw in reader.lineSequence()) {
+                val parts = raw.substringBefore('#').trim().split('\t').map(String::trim)
+                if (parts.size !in 2..3 || parts.any { it.isEmpty() }) continue
+                val right = parts[1].lowercase()
+                if (parts.size == 2) fixes[parts[0]] = right
+                else after[parts[0].lowercase()] = AfterWord(right, parts[2].split(' ').filter { it.isNotEmpty() }.toSet())
+                if (right != parts[1]) capitals[right] = parts[1]
+            }
+            return Misspellings(fixes, afterWords = after, capitals = capitals)
+        }
     }
 }

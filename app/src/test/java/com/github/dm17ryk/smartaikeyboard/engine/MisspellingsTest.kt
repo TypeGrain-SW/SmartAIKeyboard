@@ -54,7 +54,12 @@ class MisspellingsTest {
             "севодня",  // #570
             "проэкта", "проэкту", "проэктом", "проэкте", "проэкты", "проэктов", "проэктам", "проэктами", "проэктах",  // #803: the forms of "проэкт"
         ),
+        "en" to setOf("theyd", "neednt", "mightve", "mustve", "thatll", "itd", "wholl", "whod"),  // #921
     )
+
+    /** The English endings after an apostrophe, and the two words that are no contraction with one (#921): the list has no word with one. */
+    private val contractionEndings = setOf("t", "m", "s", "d", "re", "ve", "ll")
+    private val apostropheWords = setOf("ma'am", "o'clock")
 
     @Test
     fun `every wrong word was in the dictionary and has left it`() {
@@ -106,7 +111,12 @@ class MisspellingsTest {
             val table = TestData.misspellings(lang)
             for (wrong in table.words) {
                 val right = table.fixOf(wrong)!!
-                for (part in right.split(' ')) assertTrue("$lang $wrong -> $right: $part", lexicon.contains(part))
+                for (part in right.split(' ')) {
+                    if ('\'' in part && part in apostropheWords) continue
+                    val ending = part.substringAfter('\'', "")
+                    if (ending.isNotEmpty()) assertTrue("$lang $wrong -> $right: $ending", ending in contractionEndings)
+                    assertTrue("$lang $wrong -> $right: $part", lexicon.contains(part.substringBefore('\'')))
+                }
             }
         }
     }
