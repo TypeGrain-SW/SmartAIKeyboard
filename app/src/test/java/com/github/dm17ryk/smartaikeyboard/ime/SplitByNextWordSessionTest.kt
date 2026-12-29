@@ -61,30 +61,30 @@ class SplitByNextWordSessionTest {
 
     @Test
     fun `a known word is split once the next word shows it, and Backspace puts it back (#190)`() {
-        type("ну, какты думаешь ")
-        assertEquals("ну, как ты думаешь ", editor.toString())
+        type("ну, такты думаешь ")
+        assertEquals("ну, так ты думаешь ", editor.toString())
         backspace()
-        assertEquals("ну, какты думаешь", editor.toString())
+        assertEquals("ну, такты думаешь", editor.toString())
     }
 
     @Test
     fun `a split at a period is made too, and the next word stays as it is`() {
-        type("какты думаешь.")
-        assertEquals("как ты думаешь.", editor.toString())
+        type("такты думаешь.")
+        assertEquals("так ты думаешь.", editor.toString())
     }
 
     @Test
     fun `the split is logged with its lead and the learner journals both words as one entry`() {
-        type("какты думаешь ")
-        assertEquals("как ты думаешь ", editor.toString())
+        type("такты думаешь ")
+        assertEquals("так ты думаешь ", editor.toString())
         val split = events.single { it.first == "split_back" }.second
-        assertEquals("какты", split["typed"])
-        assertEquals("как ты", split["split"])
+        assertEquals("такты", split["typed"])
+        assertEquals("так ты", split["split"])
         assertEquals("думаешь", split["next"])
         assertEquals(true, split["made"])
         assertNull(split["why"])
         assertTrue((split["lead"] as Double) > 0)
-        assertEquals(listOf("какты думаешь" to "как ты думаешь"), journal.map { it.typed to it.committed })
+        assertEquals(listOf("такты думаешь" to "так ты думаешь"), journal.map { it.typed to it.committed })
         assertTrue(journal.single().corrected)
         assertEquals(1, journal.single().replaces)
         // The split's event names the journal entry's word number.
@@ -119,32 +119,32 @@ class SplitByNextWordSessionTest {
 
     @Test
     fun `a split the user undid in this field is not made again`() {
-        session.rejectedHere = { typed, corrected -> typed == "какты думаешь" && corrected == "как ты думаешь" }
-        type("какты думаешь ")
-        assertEquals("какты думаешь ", editor.toString())
+        session.rejectedHere = { typed, corrected -> typed == "такты думаешь" && corrected == "так ты думаешь" }
+        type("такты думаешь ")
+        assertEquals("такты думаешь ", editor.toString())
         assertEquals("rejected", events.single { it.first == "split_back" }.second["why"])
     }
 
     @Test
     fun `nothing is split with autocorrect off, nor after a word that was not followed by one space`() {
         session.autoCorrectEnabled = false
-        type("какты думаешь ")
-        assertEquals("какты думаешь ", editor.toString())
+        type("такты думаешь ")
+        assertEquals("такты думаешь ", editor.toString())
         session.autoCorrectEnabled = true
-        type("какты, думаешь ")
-        assertEquals("какты думаешь какты, думаешь ", editor.toString())
+        type("такты, думаешь ")
+        assertEquals("такты думаешь такты, думаешь ", editor.toString())
         assertNull(events.firstOrNull { it.first == "split_back" && it.second["made"] == true })
     }
 
     @Test
     fun `the next word going on as a hyphenated word or an identifier splits nothing`() {
-        type("какты думаешь-то ")
-        assertEquals("какты думаешь-то ", editor.toString())
+        type("такты думаешь-то ")
+        assertEquals("такты думаешь-то ", editor.toString())
     }
 
     @Test
     fun `a word that ends an identifier is not split by the word after it`() {
-        for (text in listOf("user_какты думаешь ", "photos/какты думаешь ", "a\\какты думаешь ")) {
+        for (text in listOf("user_такты думаешь ", "photos/такты думаешь ", "a\\такты думаешь ")) {
             val editor = Editor()
             val s = AutocorrectSession(editor) { ru }
             for (ch in text) when {
