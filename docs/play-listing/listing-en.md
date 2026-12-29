@@ -54,7 +54,7 @@ Privacy, in plain words
 • Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, which you turn on yourself.
 • No account, no ads and no analytics of our own.
 • What the keyboard learns stays in the app's private storage, is left out of Android's backups, and can be erased with one button.
-• The microphone is used only while you record in My sounds, never by the keyboard. The recording is not saved or sent.
+• The microphone is used only for voice typing, while its panel is listening, and while you record in My sounds. Your voice stays on the phone unless you allow online recognition.
 • The app goes online only for what you start or turn on: downloading an AI model, a translation pack or a font, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
 • Anonymous typing statistics are off until you turn them on. They hold no words unless you also choose to send corrected common words.
 • When you turn on any keyboard, Android warns that it can collect what you type. Our privacy policy lists everything the app keeps and sends.

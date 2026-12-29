@@ -1,6 +1,6 @@
 # Typegrain Privacy Policy
 
-**Version 1.0 · 26 December 2026**
+**Version 1.1 · 29 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -13,6 +13,7 @@ This policy covers the Typegrain app as published on Google Play by **TypeGrain*
 - **What you type stays on your phone.** The keyboard does not send your typing, your words or your messages to us or to anyone else. The one exception is a message you write to us yourself in the app's **feedback form**, with the text of an AI result if you add it, and send after seeing a preview (see [Sending feedback to us](#6-sending-feedback-to-us-the-feedback-form)). Separately, you can choose to send **typing logs** to help the keyboard improve: off by default, and with no words at all unless you also turn on corrected words (see [Typing logs](#typing-logs)).
 - We have **no accounts**, **no ads** and **no analytics of our own**. Our only server is a small **crash relay**, and it gets a crash report only when you send one, or after you turn on automatic crash reports (see [Sending a crash report to us](#5-sending-a-crash-report-to-us-the-crash-relay)), a feedback message only when you send one, and typing logs only after you turn them on. We never sell data.
 - What the keyboard learns from your typing is saved only on your phone, is left out of Android's backups, and can be erased with one button. It leaves the phone only in a backup file you save yourself, where you choose (see [Backups](#backups)).
+- **Voice typing** uses your phone's own speech recognition, and your voice stays on the phone. Only if you allow online recognition, after a warning, may the speech service of your phone send it to its servers (see [Online speech recognition](#9-online-speech-recognition-only-if-you-allow-it)).
 - The app goes online only to **download things you ask for**: the AI model, translation packs and fonts. One library, Google ML Kit, also sends Google technical usage data once you have opened Translate or downloaded a translation pack in Settings. After that, opening Settings > On-device AI starts it too. Details are below.
 
 A keyboard sees everything you type, including passwords and private messages. You are right to ask what it does with them. This policy answers that.
@@ -25,6 +26,7 @@ A keyboard sees everything you type, including passwords and private messages. Y
 - The **on-device AI** (styles and AI translation) runs on your phone. Text you give it stays in the phone's memory while it works and is not saved.
 - **Translate with Google ML Kit** also translates on your phone. Google says ML Kit does not send the text or the translation to Google.
 - The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, and the text of an AI result if you switch that on, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
+- **Voice typing** writes down what you say. The microphone is on only after you tap it, and only while the voice panel is open and says that it is listening. The speech recognition of your phone, which is another app or a part of Android, listens and gives the keyboard the text. Typegrain never holds the audio, writes the text only into the field you are in, keeps no copy of it, and learns nothing from it. If this phone does not have your language yet, the panel can ask the phone's speech recognition to download it, when you tap **Download**. Voice typing is not there in password fields.
 - **Lens mode can speak** (Settings > Keys & look > Size > **Speak the key in focus**, off by default). The key under your finger is then said aloud by the text-to-speech engine that is set in Android, which is another app on your phone. It gets the name of each key you reach, one at a time, so it can tell what you type while this is on. Typegrain uses only a voice that is installed on the phone and needs no network. Nothing is said in password fields or in fields that ask for privacy.
 
 ## What is kept on your phone
@@ -151,6 +153,15 @@ Links to help pages, the source code and these documents open in your browser, s
 
 The Google Play version has no Debug mode and does not update itself. It sends no typing logs, except the ones you turn on yourself in [Typing logs](#typing-logs). Test builds are different; see [Test builds with Debug mode](#test-builds-with-debug-mode).
 
+### 9. Online speech recognition (only if you allow it)
+
+Voice typing works only on your phone unless you turn off **Only on this phone** in Settings > Voice typing. It is on by default. Before it goes off, the app says what will happen and asks you to agree.
+
+- **When:** only while you use voice typing, and only for a language your phone cannot recognize by itself. Never in incognito, in fields that ask for privacy, or in password fields.
+- **What is sent, and to whom:** your voice goes to the speech recognition service that is set on your phone. It is another company's app, often Google's. It may send the audio to its servers, and it does not tell the keyboard whether it does. Typegrain sends it the language and asks for text; it sends nothing about you or about the app you are typing in.
+- **Who decides how this data is used:** the company that makes that service, under its own privacy policy. We do not get the audio or the text.
+- **How to stop it:** turn **Only on this phone** back on. It works at once.
+
 ## Typing logs
 
 To make its corrections better, and to tune the typing simulator the developer tests the keyboard with, Typegrain can send logs of how you type to the developer. There are three levels. Each is **off** until you turn it on, and each asks first, saying what it sends and who sees it.
@@ -185,7 +196,7 @@ The switches that send data by themselves (**Send crash reports automatically**,
 - We do not show ads, and we do not use advertising or analytics services of our own. The only usage data we get is what you turn on in [Typing logs](#typing-logs).
 - We do not sell, rent or trade any data.
 - We do not use your data to train AI models. The model learns nothing from you. Only the keyboard's own small model of your words learns, and it stays on your phone.
-- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only when you first tap **Record** in Settings > Sound & vibration > My sounds, to record your own key sounds; it is used only there, while you record, and never by the keyboard.
+- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only when you want to use it: for voice typing, after a page that says what it does, and for your own key sounds, when you first tap **Record** in Settings > Sound & vibration > My sounds. The app never listens at any other time.
 
 ## Permissions
 
@@ -199,7 +210,7 @@ The Google Play version asks Android for these permissions:
 | Foreground service (data sync) | A model download goes on with the screen off. The service runs only while something downloads, and shows a notification while it runs. |
 | Notifications (Android 13 and newer) | The progress notification of a model download. Android asks you the first time you start a download. If you refuse, downloads still run. |
 | Keep the phone awake | Keeps the processor running while a model downloads with the screen off. It is released when the downloads end, and after 6 hours at the latest. |
-| Microphone | Recording your own key sounds on Settings > Sound & vibration > My sounds, only while you record there (at most a minute). Android asks you the first time you tap **Record**. If you refuse, you can still pick a sound or video file. The keyboard never uses the microphone, and the recording is not saved: only the short sounds cut from it, on your phone. |
+| Microphone | **Voice typing**, only while its panel is open and listening. Before Android asks, a page in the app says what the microphone is for, and nothing listens until you agree there. If you refuse, everything else works as before. **Your own key sounds** on Settings > Sound & vibration > My sounds, only while you record there (at most a minute). Android asks you the first time you tap **Record**; if you refuse, you can still pick a sound or video file. That recording is not saved: only the short sounds cut from it, on your phone. |
 
 AndroidX, a library from Google inside the app, also adds a permission of the app's own (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Only apps signed with the app's own key can hold it. It keeps the app's internal messages from other apps and gives no access to anything on the phone.
 
