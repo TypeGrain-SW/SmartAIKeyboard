@@ -16,10 +16,9 @@ object LanguagePacks {
     /**
      * Where the signed catalogue is: an https address of catalog.json, with catalog.json.sig beside it.
      *
-     * EMPTY ON PURPOSE: the owner has not decided where the packs are hosted. While it is empty no
-     * catalogue and no pack is ever requested ([CatalogAnswer.Off], [InstallAnswer.Off]). Setting it
-     * also needs a key in CatalogSignature.KEYS, and row N17 of docs/legal/data-inventory.md and the
-     * privacy policy brought up to date.
+     * EMPTY ON PURPOSE: the packs are not hosted yet. While it is empty no catalogue and no pack is ever
+     * requested ([CatalogAnswer.Off], [InstallAnswer.Off]). Setting it also needs row N17 of
+     * docs/legal/data-inventory.md and the privacy policy brought up to date.
      */
     const val CATALOG_ADDRESS = ""
 
