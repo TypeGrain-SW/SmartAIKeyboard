@@ -1,0 +1,264 @@
+package com.github.dm17ryk.smartaikeyboard.sim
+
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+/**
+ * Messages in two languages (#977): Russian and Hebrew with English words, typed by the typist fitted to
+ * real typing ([FittedTypist]) through the real typing path, the page switched for each word of the other
+ * language ([MixedRun]). For the words of each language: typos put right, words typed right that were
+ * changed, words changed into a word of the other language, and the guess of a word's language (today by its
+ * letters only, [MixedMessages.byLetters]). Also each language alone, on the held-out sentences
+ * [TypingSimulatorTest] types.
+ *
+ * The gate: no number of [TODAY] may get worse by more than its margin. The margin is the noise: twice the
+ * standard deviation of the number over groups of as many seeds as CI types, and at least one word.
+ * A change that makes a number better raises it here. The FROZEN rows judge a change; never tune on them.
+ *
+ * To measure the noise and print a new [TODAY] (long, skipped otherwise): `MIXED_GROUPS=20` in the environment and
+ * `./gradlew :app:testDebugUnitTest --tests "*MixedMessagesEvalTest.measure*"`.
+ */
+class MixedMessagesEvalTest {
+
+    private enum class Metric(val label: String, val higherIsBetter: Boolean) {
+        FIXED("fixed", true), BROKEN("broken", false), OTHER("other", false), GUESS("guess", true),
+        /** Words typed on the wrong page that became a word of that page's language. */
+        PAGE_OTHER("page-other", false),
+    }
+
+    /** A share in percent [of] so many words. */
+    private class Share(val pct: Double, val of: Int)
+
+    /** What a number was when it was written down, and by how much it may get worse. */
+    private class Bound(val pct: Double, val margin: Double)
+
+    @Test
+    fun `mixed messages and each language alone are no worse than today`() {
+        val measured = measure(SEEDS, print = true)
+        println("MIXED ${MixedPair.PLANNED.joinToString { it.id }}: planned, no messages yet")
+        val problems = worse(measured, today())
+        assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /**
+     * The gate must be able to fail: the same messages typed with an English dictionary that lacks their words,
+     * and with a corrector that trusts what was typed far too much.
+     */
+    @Test
+    fun `the gate fails for a worse corrector`() {
+        val pair = MixedPair("ru", "en")
+        val english = MixedMessages.load(MixedMessages.TUNING, pair).flatten().flatMap { it.parts }
+            .filter { it.lang == "en" }.map { it.text.lowercase().filter(Char::isLetter) }.toSet()
+        val ru = SimLanguage.load("ru").corrector
+        val poor = problemsWith(pair, mapOf("ru" to ru, "en" to TestData.correctorWithout("en", english)))
+        println("MIXED gate, English words missing: $poor")
+        assertTrue("words missing: $poor", poor.any { " en: ${Metric.BROKEN.label}" in it } && poor.any { " en: ${Metric.FIXED.label}" in it })
+        val timid = problemsWith(pair, pair.languages.associateWith {
+            TestData.corrector(it, Corrector.Config(oovLogPrior = TIMID_OOV), withNames = true)
+        })
+        println("MIXED gate, too timid: $timid")
+        assertTrue("too timid: $timid", pair.languages.all { lang -> timid.any { " $lang: ${Metric.FIXED.label}" in it } })
+    }
+
+    private fun problemsWith(pair: MixedPair, correctors: Map<String, Corrector>): List<String> {
+        val rows = LinkedHashMap<String, Map<Metric, Share>>()
+        measureMixed(rows, MixedMessages.TUNING, pair, PageHabit.AT_ONCE, SEEDS, print = false) { correctors.getValue(it) }
+        return worse(rows, today().filterKeys { it in rows })
+    }
+
+    @Test
+    fun `every number fails the gate once it is worse by more than its margin`() {
+        val bounds = today()
+        fun moved(row: String, metric: Metric, by: Double) = bounds.mapValues { (r, cells) ->
+            cells.mapValues { (m, b) -> Share(b.pct + if (r == row && m == metric) by else 0.0, 1) }
+        }
+        assertEquals(emptyList<String>(), worse(moved("", Metric.FIXED, 0.0), bounds))
+        for ((row, cells) in bounds) for ((metric, bound) in cells) {
+            val worseBy = if (metric.higherIsBetter) -1 else 1
+            assertEquals("$row ${metric.label} at its margin", 0, worse(moved(row, metric, worseBy * bound.margin), bounds).size)
+            assertEquals("$row ${metric.label} past its margin", 1, worse(moved(row, metric, worseBy * (bound.margin + 0.1)), bounds).size)
+            assertEquals("$row ${metric.label} better", 0, worse(moved(row, metric, -worseBy * (bound.margin + 0.1)), bounds).size)
+        }
+        assertEquals("a row that is not measured", bounds.values.first().size, worse(moved("", Metric.FIXED, 0.0) - bounds.keys.first(), bounds).size)
+    }
+    @Test
+    fun `measure the noise (opt in)`() {
+        val groups = System.getenv("MIXED_GROUPS")?.toIntOrNull()
+        assumeTrue("set MIXED_GROUPS to a number of seed groups", groups != null)
+        val runs = (0 until groups!!).map { g -> measure(SEEDS.map { it + g * SEEDS.count() }, print = false) }
+        println("MIXED TODAY: the numbers of the first group, ± the margin from $groups groups of ${SEEDS.count()} seeds")
+        for ((row, first) in runs.first()) println(row + " | " + first.entries.joinToString(" | ") { (metric, share) ->
+            val all = runs.map { it.getValue(row).getValue(metric).pct }
+            val sd = sqrt(all.sumOf { (it - all.average()) * (it - all.average()) } / max(1, all.size - 1))
+            "%s %.2f ±%.2f".format(Locale.ROOT, metric.label, share.pct, max(2 * sd, 100.0 / max(1, share.of)))
+        })
+    }
+
+    @Test
+    fun `the message files are well formed and the frozen ones stand apart`() {
+        for (pair in MixedPair.ALL) {
+            val sets = MixedMessages.SETS.associateWith { MixedMessages.load(it, pair) }
+            for ((set, messages) in sets) {
+                val name = "$set ${pair.id}"
+                assertTrue("$name: ${messages.size} messages", messages.size >= MIN_MESSAGES)
+                for (message in messages) {
+                    val text = MixedMessages.text(message)
+                    val parts = message.flatMap { it.parts }
+                    assertEquals("$name: both languages in '$text'", pair.languages.toSet(), parts.mapNotNull { it.lang }.toSet())
+                    for (part in parts) if (part.text.any(Char::isLetter)) {
+                        assertEquals("$name: the mark of '${part.text}' in '$text'", MixedMessages.byLetters(part.text, pair), part.lang)
+                    } else assertEquals("$name: '${part.text}' in '$text' is no word", null, part.lang)
+                }
+            }
+            val (tuning, frozen) = MixedMessages.SETS.map { sets.getValue(it).flatMapTo(HashSet(), ::runs) }
+            assertEquals("${pair.id}: runs of $RUN words in both sets", emptySet<String>(), tuning intersect frozen)
+        }
+    }
+
+    /** Every [RUN] words in a row of [message], without case and punctuation. */
+    private fun runs(message: List<MixedWord>): List<String> =
+        message.map { w -> w.text.lowercase().filter { it.isLetterOrDigit() } }.windowed(RUN).map { it.joinToString(" ") }
+
+    @Test
+    fun `letters tell the language only when the pages differ`() {
+        val ruEn = MixedPair("ru", "en")
+        assertEquals("en", MixedMessages.byLetters("meeting", ruEn))
+        assertEquals("ru", MixedMessages.byLetters("Привет", ruEn))
+        assertEquals(null, MixedMessages.byLetters("15", ruEn))
+        assertEquals(null, MixedMessages.byLetters("", ruEn))
+    }
+
+    @Test
+    fun `an exact message changes the page for each language and comes out as meant`() {
+        // Without slips the raw text is the message itself, so a page or a space lost on the way shows here.
+        for (pair in MixedPair.ALL) for (message in MixedMessages.load(MixedMessages.TUNING, pair)) {
+            assertEquals(MixedMessages.text(message), MixedRun.exactText(message, pair, PageHabit.AT_ONCE))
+        }
+        // Late: "на" lies on the English page where y and f lie nearest, and the page is Russian again after it.
+        val late = MixedRun.exactText(MixedMessages.load(MixedMessages.TUNING, MixedPair("ru", "en")).first(), MixedPair("ru", "en"), PageHabit.LATE)
+        val words = late.split(' ')
+        assertEquals(late, listOf("скинь", "мне", "link"), words.take(3))
+        assertEquals(late, "en", MixedMessages.byLetters(words[3], MixedPair("ru", "en")))
+        assertEquals(late, listOf("этот", "файл"), words.drop(4))
+    }
+
+    /** Every row of [TODAY] for [seeds]. */
+    private fun measure(seeds: Iterable<Int>, print: Boolean): Map<String, Map<Metric, Share>> {
+        val rows = LinkedHashMap<String, Map<Metric, Share>>()
+        for (code in TestData.shippedLanguages.sorted()) {
+            val lang = SimLanguage.load(code)
+            val t = SimTally(code, FittedTypist.NAME)
+            for (seed in seeds) SimRun.runInto(t, lang, seed, ALONE_SENTENCES, SimTypists.fitted(lang))
+            rows["alone $code"] = mapOf(Metric.FIXED to Share(t.fixedPct, t.typos), Metric.BROKEN to Share(t.brokenPct, t.words - t.typos))
+            if (print) println("MIXED alone $code: ${t.words} words, ${t.typos} typos, fixed %.1f%%, right words changed %.2f%%".format(t.fixedPct, t.brokenPct))
+        }
+        for (set in MixedMessages.SETS) for (pair in MixedPair.ALL) for (habit in PageHabit.entries) {
+            measureMixed(rows, set, pair, habit, seeds, print) { SimLanguage.load(it).corrector }
+        }
+        return rows
+    }
+
+    private fun measureMixed(
+        rows: MutableMap<String, Map<Metric, Share>>, set: String, pair: MixedPair, habit: PageHabit,
+        seeds: Iterable<Int>, print: Boolean, correctorOf: (String) -> Corrector,
+    ) {
+        val name = "$set ${pair.id} ${habit.label}"
+        val tallies = MixedRun.run(pair, MixedMessages.load(set, pair), habit, seeds, correctorOf = correctorOf)
+        for ((lang, t) in tallies) {
+            val s = t.sim
+            rows["$name $lang"] = mapOf(
+                Metric.FIXED to Share(s.fixedPct, s.typos), Metric.BROKEN to Share(s.brokenPct, s.words - s.typos),
+                Metric.OTHER to Share(t.toOtherPct, s.words), Metric.GUESS to Share(t.guessPct, t.guesses),
+            )
+            if (!print) continue
+            println(("MIXED $name $lang: ${s.words} words, ${s.typos} typos, fixed %.1f%%, right words changed %.2f%%, " +
+                "into the other language ${t.toOther}, language guessed %.1f%% of ${t.guesses}").format(s.fixedPct, s.brokenPct, t.guessPct))
+            println("  changed: " + s.top(s.brokenExamples.groupingBy { it }.eachCount(), EXAMPLES))
+            println("  missed: " + s.missedExamples.shuffled(kotlin.random.Random(1)).take(EXAMPLES))
+        }
+        if (habit != PageHabit.LATE) return
+        val all = tallies.values
+        val n = all.sumOf { it.wrongPage }
+        val turned = all.sumOf { it.wrongPageToOther }
+        rows["$name page"] = mapOf(Metric.PAGE_OTHER to Share(100.0 * turned / max(1, n), n))
+        if (print) {
+            println("MIXED $name, words typed on the wrong page: $n, changed ${all.sumOf { it.wrongPageChanged }}, into a word of that page's language $turned")
+            println("  into the other language: " + all.flatMap { it.toOtherExamples }.shuffled(kotlin.random.Random(1)).take(EXAMPLES))
+        }
+    }
+
+    /** The numbers of [measured] that are worse than [bounds] allow; a row on one side only is a problem too. */
+    private fun worse(measured: Map<String, Map<Metric, Share>>, bounds: Map<String, Map<Metric, Bound>>): List<String> {
+        val out = ArrayList<String>()
+        for (row in measured.keys + bounds.keys) {
+            val now = measured[row].orEmpty()
+            val then = bounds[row].orEmpty()
+            for (metric in now.keys + then.keys) {
+                val share = now[metric]
+                val bound = then[metric]
+                if (share == null || bound == null) { out += "$row: ${metric.label} is ${if (share == null) "not measured" else "not in TODAY"}"; continue }
+                val loss = if (metric.higherIsBetter) bound.pct - share.pct else share.pct - bound.pct
+                if (loss > bound.margin + ROUNDING) out += "%s: %s %.2f, was %.2f ±%.2f".format(Locale.ROOT, row, metric.label, share.pct, bound.pct, bound.margin)
+            }
+        }
+        return out
+    }
+
+    private fun today(): Map<String, Map<Metric, Bound>> = TODAY.trim().lines().associate { line ->
+        val cells = line.split(" | ").map(String::trim)
+        cells.first() to cells.drop(1).associate { cell ->
+            val (label, pct, margin) = cell.split(' ')
+            Metric.entries.first { it.label == label } to Bound(pct.toDouble(), margin.removePrefix("±").toDouble())
+        }
+    }
+
+    private companion object {
+        val SEEDS = 977..979
+        const val ALONE_SENTENCES = 150
+        const val MIN_MESSAGES = 150
+        /** So many words in a row may not stand in both sets. */
+        const val RUN = 4
+        const val EXAMPLES = 15
+        /** The two decimals of [TODAY]. */
+        const val ROUNDING = 0.005
+        /** [Corrector.Config.oovLogPrior] of a corrector that trusts the typed word far too much (shipped: 2). */
+        const val TIMID_OOV = 10.0
+
+        /**
+         * The keyboard on 2026-12-29, percent, with the margins from 16 groups of [SEEDS] (`MIXED_GROUPS=16`). A row is
+         * the set, the pair, the [PageHabit] and the language of the words; "page" is the words typed on the wrong page.
+         */
+        val TODAY = """
+            alone en | fixed 90.64 ±1.93 | broken 0.04 ±0.10
+            alone he | fixed 72.31 ±3.21 | broken 0.28 ±0.20
+            alone ru | fixed 89.15 ±1.43 | broken 0.13 ±0.16
+            tuning ru-en at once ru | fixed 87.20 ±1.84 | broken 0.00 ±0.16 | other 0.00 ±0.07 | guess 100.00 ±0.07
+            tuning ru-en at once en | fixed 48.02 ±7.82 | broken 1.81 ±1.08 | other 0.20 ±0.20 | guess 100.00 ±0.20
+            tuning ru-en late ru | fixed 88.63 ±1.70 | broken 0.00 ±0.15 | other 0.00 ±0.06 | guess 82.65 ±0.05
+            tuning ru-en late en | fixed 48.03 ±7.69 | broken 3.64 ±1.43 | other 0.20 ±0.29 | guess 100.00 ±0.20
+            tuning ru-en late page | page-other 14.17 ±2.64
+            tuning he-en at once he | fixed 63.03 ±3.92 | broken 0.32 ±0.16 | other 0.11 ±0.05 | guess 100.00 ±0.05
+            tuning he-en at once en | fixed 64.35 ±6.09 | broken 1.46 ±0.99 | other 0.00 ±0.49 | guess 100.00 ±0.20
+            tuning he-en late he | fixed 64.15 ±3.76 | broken 0.40 ±0.21 | other 0.00 ±0.07 | guess 80.23 ±0.05
+            tuning he-en late en | fixed 64.66 ±5.94 | broken 1.47 ±1.06 | other 0.20 ±0.47 | guess 100.00 ±0.20
+            tuning he-en late page | page-other 16.42 ±3.17
+            frozen ru-en at once ru | fixed 86.17 ±2.43 | broken 0.81 ±0.40 | other 0.00 ±0.05 | guess 100.00 ±0.07
+            frozen ru-en at once en | fixed 45.03 ±4.89 | broken 0.00 ±0.34 | other 0.00 ±0.21 | guess 100.00 ±0.21
+            frozen ru-en late ru | fixed 86.46 ±3.52 | broken 0.28 ±0.27 | other 0.00 ±0.13 | guess 81.12 ±0.05
+            frozen ru-en late en | fixed 43.81 ±5.34 | broken 5.19 ±1.63 | other 0.21 ±0.26 | guess 100.00 ±0.21
+            frozen ru-en late page | page-other 14.57 ±2.77
+            frozen he-en at once he | fixed 70.24 ±3.47 | broken 0.00 ±0.26 | other 0.00 ±0.07 | guess 99.95 ±0.08
+            frozen he-en at once en | fixed 54.67 ±6.51 | broken 0.00 ±0.38 | other 0.00 ±0.37 | guess 100.00 ±0.21
+            frozen he-en late he | fixed 71.23 ±3.77 | broken 0.00 ±0.30 | other 0.00 ±0.07 | guess 80.43 ±0.08
+            frozen he-en late en | fixed 54.67 ±6.31 | broken 0.00 ±0.38 | other 0.00 ±0.50 | guess 100.00 ±0.21
+            frozen he-en late page | page-other 14.87 ±2.14
+        """
+    }
+}
