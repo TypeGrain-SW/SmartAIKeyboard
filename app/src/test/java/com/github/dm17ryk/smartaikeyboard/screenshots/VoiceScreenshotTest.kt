@@ -1,0 +1,107 @@
+package com.github.dm17ryk.smartaikeyboard.screenshots
+
+import android.content.Context
+import android.content.Intent
+import android.widget.ScrollView
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.voicePageService
+import com.github.dm17ryk.smartaikeyboard.ui.VoicePanelView
+import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
+import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
+
+/** The listening panel in its states, the page before the microphone's question, and Settings > Voice typing (#948). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class VoiceScreenshotTest {
+    @get:Rule
+    val relay = RelayShown()
+
+    @After
+    fun tearDown() {
+        voicePageService = { AndroidSpeechService(it) }
+    }
+
+    @Test fun listeningEnglish() = panel("listening", "en", Look.LIGHT, State.Listening("I will be there at seven, save me a"))
+    @Test fun listeningRussian() = panel("listening", "ru", Look.DARK, State.Listening("буду в семь, займи мне"))
+    @Test fun listeningHebrew() = panel("listening", "he", Look.RTL, State.Listening("אני אגיע בשבע, תשמרו לי"))
+    @Test fun permission() = panel("permission", "en", Look.LIGHT, State.NeedsPermission)
+    @Test fun permissionHebrew() = panel("permission", "he", Look.RTL, State.NeedsPermission)
+    @Test fun nothingHeard() = panel("nothing_heard", "en", Look.LIGHT, State.Failed(SpeechError.NOTHING_HEARD))
+    @Test fun noNetwork() = panel("no_network", "en", Look.DARK, State.Failed(SpeechError.NO_NETWORK))
+    @Test fun noLanguage() = panel("no_language", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.NoLanguage))
+    @Test fun needsOnlineHebrew() = panel("needs_online", "he", Look.RTL, State.Unavailable(VoiceRoute.NeedsOnline))
+    @Test fun needsOnlineLargest() = panel("needs_online_largest", "en", Look.LARGEST_FONT, State.Unavailable(VoiceRoute.NeedsOnline))
+    @Test fun download() =
+        panel("download", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false)))
+
+    @Test fun consentEnglish() = page("consent", SettingsPage.VOICE_CONSENT, "en", Look.LIGHT)
+    @Test fun consentRussian() = page("consent", SettingsPage.VOICE_CONSENT, "ru", Look.DARK)
+    @Test fun consentHebrew() = page("consent", SettingsPage.VOICE_CONSENT, "he", Look.RTL)
+    @Test fun settingsEnglish() = page("page", SettingsPage.VOICE, "en", Look.LIGHT)
+    @Test fun settingsRussian() = page("page", SettingsPage.VOICE, "ru", Look.LIGHT)
+    @Test fun settingsHebrew() = page("page", SettingsPage.VOICE, "he", Look.RTL)
+
+    private fun screen(language: String, look: Look) {
+        applyScreen(Device.PHONE, look)
+        if (language == "ru") {
+            RuntimeEnvironment.setQualifiers("+ru")
+            Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+        }
+    }
+
+    private fun panel(name: String, language: String, look: Look, state: State) {
+        screen(language, look)
+        KeyboardHarness(look).use { keyboard ->
+            keyboard.start(language)
+            keyboard.service.speechService = { FakeSpeechService() }
+            keyboard.useTool(Tool.VOICE)
+            val panel = descendants(keyboard.keysContainer).filterIsInstance<VoicePanelView>().single()
+            panel.show(state, mapOf("en" to "English", "ru" to "русский", "he" to "עברית").getValue(language), onlyHere = false, online = false)
+            idle()
+            val problems = LayoutChecks.fitsWindow(keyboard.input) + LayoutChecks.clipped(keyboard.keysContainer) +
+                LayoutChecks.texts(keyboard.keysContainer)
+            capture(keyboard.window, "keyboard/voice/${name}_$language")
+            assertEquals(emptyList<String>(), problems)
+        }
+    }
+
+    private fun page(name: String, page: SettingsPage, language: String, look: Look) {
+        screen(language, look)
+        val app: Context = ApplicationProvider.getApplicationContext()
+        FirstRunHelp.step(app).markShown()
+        val speech = FakeSpeechService(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT)
+        voicePageService = { speech }
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, page.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            speech.questions.takeLast(2).forEach {
+                it(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"), downloadable = listOf("ru-RU"))))
+            }
+            idle()
+            capture(activity, "settings/voice/${name}_$language")
+            val scroll = descendants(activity.window.decorView).filterIsInstance<ScrollView>().first()
+            assertEquals(emptyList<String>(), LayoutChecks.rightToLeft(scroll) + LayoutChecks.page(scroll, activity.resources.displayMetrics.density))
+        }
+    }
+}

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Voice typing (#53, #948): the tool, the listening panel, the consent page and the settings page. -->
+<resources>
+    <string name="tool_voice">הקלדה קולית</string>
+
+    <string name="voice_tap_to_speak">הקישו על המיקרופון ודברו</string>
+    <string name="voice_starting">מתכונן…</string>
+    <string name="voice_listening">מקשיב: %1$s</string>
+    <string name="voice_finishing">כותב את המילים האחרונות…</string>
+    <string name="voice_needs_permission">הקלדה קולית צריכה את רשותכם להשתמש במיקרופון.</string>
+    <string name="voice_nothing_heard">לא נשמע דבר.</string>
+    <string name="voice_no_network">אין חיבור לאינטרנט.</string>
+    <string name="voice_no_language">זיהוי הדיבור בטלפון הזה לא מכיר את השפה: %1$s.</string>
+    <string name="voice_needs_online">לא זמין בטלפון הזה בלי אינטרנט: %1$s. אפשר לאשר זיהוי מקוון בהגדרות ההקלדה הקולית.</string>
+    <string name="voice_private_only_phone">לא זמין בטלפון הזה בלי אינטרנט: %1$s. במצב אנונימי ובשדות פרטיים שום דבר לא נשלח לאינטרנט.</string>
+    <string name="voice_download_offer">צריך להוריד קודם את השפה: %1$s.</string>
+    <string name="voice_downloading">הטלפון מוריד את השפה: %1$s. נסו שוב בעוד כמה דקות.</string>
+    <string name="voice_microphone_busy">אי אפשר להשתמש במיקרופון עכשיו. ייתכן שאפליקציה אחרת משתמשת בו.</string>
+    <string name="voice_busy">זיהוי הדיבור עסוק. נסו שוב בעוד רגע.</string>
+    <string name="voice_no_recognizer">אין בטלפון הזה זיהוי דיבור ש-Typegrain יכולה להשתמש בו.</string>
+    <string name="voice_failed">זיהוי הדיבור הפסיק לפעול. נסו שוב.</string>
+    <string name="voice_start">התחלת ההקשבה</string>
+    <string name="voice_stop">הפסקת ההקשבה</string>
+    <string name="voice_allow">הגדרה</string>
+    <string name="voice_download">הורדה</string>
+    <string name="voice_open_settings">הגדרות</string>
+    <string name="voice_on_phone_note">הזיהוי נעשה בטלפון הזה</string>
+    <string name="voice_online_note">ייתכן שהשמע יישלח לאינטרנט</string>
+
+    <string name="page_voice">הקלדה קולית</string>
+    <string name="page_voice_desc">לדבר במקום להקליד: זיהוי הדיבור, שפות, פרטיות</string>
+    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על "הקלדה קולית" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
+    <string name="voice_engine_section">זיהוי דיבור</string>
+    <string name="voice_engine_phone">זיהוי הדיבור של הטלפון</string>
+    <string name="voice_engine_own">המודל של Typegrain (בקרוב)</string>
+    <string name="voice_privacy_section">פרטיות</string>
+    <string name="voice_only_phone">רק בטלפון הזה</string>
+    <string name="voice_only_phone_note">כשזה פועל, מה שאתם אומרים לא יוצא מהטלפון. ייתכן שחלק מהשפות לא יהיו זמינות. במצב אנונימי ובשדות פרטיים זה תמיד כך.</string>
+    <string name="voice_online_title">לאשר זיהוי מקוון?</string>
+    <string name="voice_online_text">בשפות שהטלפון לא יכול לזהות בעצמו, הקול שלכם יעבור לשירות זיהוי הדיבור של הטלפון. זו אפליקציה של חברה אחרת, לעיתים קרובות Google. היא עשויה לשלוח את השמע לשרתים שלה, ומדיניות הפרטיות שלה היא שחלה עליו. Typegrain לא מקבלת את השמע ולא שומרת אותו.\n\nלעולם לא בשימוש במצב אנונימי, בשדות פרטיים או בסיסמאות. אפשר לכבות את זה כאן בכל רגע.</string>
+    <string name="voice_online_agree">אישור</string>
+    <string name="voice_online_cancel">ביטול</string>
+    <string name="voice_microphone_section">מיקרופון</string>
+    <string name="voice_microphone_on">המיקרופון מאושר להקלדה קולית.</string>
+    <string name="voice_microphone_off">המיקרופון עדיין לא מאושר להקלדה קולית.</string>
+    <string name="voice_microphone_stop">כיבוי ההקלדה הקולית</string>
+    <string name="voice_languages_section">השפות שלכם בטלפון הזה</string>
+    <string name="voice_languages_note">מה שזיהוי הדיבור של הטלפון אומר על השפות של המקלדת שלכם.</string>
+    <string name="voice_lang_checking">בבדיקה…</string>
+    <string name="voice_lang_ready">מוכנה, בטלפון הזה</string>
+    <string name="voice_lang_download">אפשר להוריד</string>
+    <string name="voice_lang_downloading">בהורדה</string>
+    <string name="voice_lang_online">רק באינטרנט</string>
+    <string name="voice_lang_online_maybe">לא בטלפון; אולי באינטרנט</string>
+    <string name="voice_lang_unknown">לא ידוע; נסו</string>
+    <string name="voice_lang_none">לא זמינה</string>
+    <string name="voice_lang_row">%1$s: %2$s</string>
+
+    <string name="voice_consent_title">הקלדה קולית והמיקרופון</string>
+    <string name="voice_consent_desc">מה ההקלדה הקולית עושה עם המיקרופון</string>
+    <string name="voice_consent_what">Typegrain משתמשת במיקרופון כדי לכתוב את מה שאתם אומרים. היא מקליטה שמע רק אחרי שהקשתם על המיקרופון, ורק כל עוד הלוח הקולי פתוח וכתוב בו שהוא מקשיב.</string>
+    <string name="voice_consent_phone">השמע עובר לזיהוי הדיבור של הטלפון עצמו ונשאר בטלפון. רק אם תאשרו זיהוי מקוון בהגדרות, שירות הדיבור עשוי לשלוח אותו לשרתים שלו.</string>
+    <string name="voice_consent_keep">Typegrain לא שומרת את השמע, לא שולחת אותו לשום מקום ולא לומדת דבר ממה שאתם אומרים. הטקסט נכנס רק לשדה שבו אתם כותבים.</string>
+    <string name="voice_consent_after">אחר כך Android תבקש גישה למיקרופון. אפשר לשנות את דעתכם בכל רגע: הגדרות &gt; הקלדה קולית.</string>
+    <string name="voice_consent_agree">הסכמה והמשך</string>
+    <string name="voice_consent_not_now">לא עכשיו</string>
+    <string name="voice_consent_done">ההקלדה הקולית מוכנה. הקישו על המיקרופון ודברו.</string>
+    <string name="voice_consent_refused">Android לא מאשרת ל-Typegrain להשתמש במיקרופון. אפשר לאשר זאת בהרשאות האפליקציה.</string>
+    <string name="voice_consent_app_settings">פתיחת הרשאות האפליקציה</string>
+</resources>

@@ -18,6 +18,9 @@ interface SpeechService {
 
     /** A recognizer of [source], or null when this phone has none. Must be [SpeechRecognition.close]d. */
     fun open(source: SpeechSource): SpeechRecognition?
+
+    /** Has [source] download [language] to this phone, by itself from here on; false when it cannot be asked to. */
+    fun download(source: SpeechSource, language: String): Boolean
 }
 
 /** Which of the phone's recognizers. */

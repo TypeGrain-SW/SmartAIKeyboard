@@ -45,6 +45,15 @@ class FakeSpeechService(vararg sources: SpeechSource) : SpeechService {
 
     val recognition: FakeRecognition get() = opened.last()
 
+    /** What was asked to be downloaded; [canDownload] false: the service cannot be asked. */
+    val downloads = mutableListOf<Pair<SpeechSource, String>>()
+    var canDownload = true
+
+    override fun download(source: SpeechSource, language: String): Boolean {
+        if (canDownload) downloads += source to language
+        return canDownload
+    }
+
     override fun available(source: SpeechSource) = source in present
 
     override fun askSupport(source: SpeechSource, language: String, answer: (SupportAnswer) -> Unit): (() -> Unit)? {

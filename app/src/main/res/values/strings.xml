@@ -831,7 +831,7 @@
     <string name="my_sounds_pick_file">Pick sound or video</string>
     <string name="my_sounds_recording">Recording: %1$d s of %2$d. Tap Stop when you are done.</string>
     <string name="my_sounds_working">Cleaning and cutting the sounds…</string>
-    <string name="my_sounds_privacy">The microphone is used only here, while you record, and never by the keyboard. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups. From a video only the sound is read, never the picture.</string>
+    <string name="my_sounds_privacy">My sounds uses the microphone only here, while you record. Voice typing has its own page and asks separately. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups. From a video only the sound is read, never the picture.</string>
     <string name="my_sounds_no_mic">The microphone is not allowed, so nothing was recorded. You can pick a sound or video file instead.</string>
     <string name="my_sounds_mic_failed">The microphone could not be started.</string>
     <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file, or an mp4 or webm video.</string>

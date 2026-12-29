@@ -106,6 +106,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             finish()
             return
         }
+        // Asked for from the keyboard's voice panel (#948): back to the app typed in, agreed or not.
+        if (page == SettingsPage.VOICE_CONSENT && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
+            finish()
+            return
+        }
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)

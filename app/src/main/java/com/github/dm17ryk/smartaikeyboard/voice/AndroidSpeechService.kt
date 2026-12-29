@@ -93,6 +93,20 @@ class AndroidSpeechService(context: Context) : SpeechService {
 
     override fun open(source: SpeechSource): SpeechRecognition? = create(source)?.let { Recognition(it) { create(source) } }
 
+    override fun download(source: SpeechSource, language: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val recognizer = create(source) ?: return false
+        return try {
+            recognizer.triggerModelDownload(intent(language))
+            // The wish is on its way to the service: letting go at once could overtake it.
+            main.postDelayed({ recognizer.destroy() }, DOWNLOAD_HOLD_MS)
+            true
+        } catch (e: SecurityException) {
+            recognizer.destroy()
+            false
+        }
+    }
+
     /**
      * A recognizer of its own for each utterance, [again] after the [first]: Android's hands an answer still on its
      * way to the listener set last, so a late one of the utterance before would pass for the next one's.
@@ -144,6 +158,8 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     companion object {
+        private const val DOWNLOAD_HOLD_MS = 10_000L
+
         /** The first of [results] with a text in it, which is the likeliest one, formatted where the service can. */
         internal fun bestText(results: Bundle?): String =
             results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()

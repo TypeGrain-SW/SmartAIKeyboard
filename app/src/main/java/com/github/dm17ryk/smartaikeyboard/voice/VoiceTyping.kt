@@ -156,6 +156,20 @@ class VoiceTyping(
         started.start()
     }
 
+    /** The recognizer listening now may send the audio away. */
+    val online: Boolean get() = source == SpeechSource.DEFAULT
+
+    /** Whether going online is ruled out here whatever the consent: in incognito and in private fields. */
+    val onlyHere: Boolean get() = host.incognito || !host.privacy.remembers
+
+    /** The user wants the language the panel offers: the phone's recognizer downloads it, by itself from here on. */
+    fun download() {
+        val route = (state as? State.Unavailable)?.route as? VoiceRoute.Download ?: return
+        if (route.running) return
+        if (service.download(route.source, route.language)) tell(State.Unavailable(route.copy(running = true)))
+        else tell(State.Failed(SpeechError.SERVICE))
+    }
+
     /** The user is done: the last words still come. */
     fun stop() {
         val running = session ?: return cancel()
