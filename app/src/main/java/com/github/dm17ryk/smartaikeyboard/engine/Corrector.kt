@@ -3225,7 +3225,32 @@ class Corrector(
             Token(typed, listOfNotNull(fixed, typed))
         }
         val joined = bestJoin(tokens, start) ?: return null
+        if (areTwoWords(lower, joined.word)) return null
         return if (joined.score > apart(tokens, 0, start) + joined.margin) matchCase(parts[0], joined.word) else null
+    }
+
+    /**
+     * Whether the two [parts] are words typed apart on purpose, whatever [joined] scores (#897): both are
+     * words, each [APART_RATIO] times as common as [joined] or more, and either one of them is a common word
+     * of one letter ("с ии" is no "сии", "сказал и" no "сказали"), or both have [MIN_APART_LONG] letters
+     * and are no rare words ("цвет очков" is no "цветочков"). An abbreviation in capitals, typed in small
+     * letters, is as common as [ABBREVIATION_LOG_PROB] at least, and any common word before or after it will do.
+     *
+     * Counted in 37000 pairs of words of Russian text and as many words with a stray space (#897): of 50
+     * pairs wrongly joined it keeps 12 apart. Of the words that a space cut into two words it leaves 1 in 30
+     * apart, so with one stray space in 300 words that is about 1 word for the 12 pairs. "не плох" is
+     * still "неплох", and a piece that is hardly a word ("сто роны") is joined as before.
+     */
+    private fun areTwoWords(parts: List<String>, joined: String): Boolean {
+        if (parts.size != 2) return false
+        val isAbbreviation = parts.map { p -> abbreviations.lookup(p)?.form?.let { f -> f.length > 1 && f.all(Char::isUpperCase) } == true }
+        val logProbs = parts.mapIndexed { i, p ->
+            val word = lexicon.logProb(p)
+            (if (isAbbreviation[i]) maxOf(word ?: ABBREVIATION_LOG_PROB, ABBREVIATION_LOG_PROB) else word) ?: return false
+        }
+        if (logProbs.min() - (lexicon.logProb(joined) ?: return false) < APART_RATIO) return false
+        val hasShortWord = parts.indices.any { i -> logProbs[i] >= COMMON_LOG_PROB && (parts[i].length == 1 || isAbbreviation[1 - i]) }
+        return hasShortWord || parts.all { it.length >= MIN_APART_LONG } && logProbs.min() >= KNOWN_LOG_PROB
     }
 
     /**
@@ -4183,6 +4208,16 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** How much commoner than the joined word two parts must be to stay apart ([areTwoWords], #897): twice, as a log. */
+        private const val APART_RATIO = 0.7
+        /** Fewest letters of each of two words that stay apart with no one-letter word among them ([areTwoWords], #897). */
+        private const val MIN_APART_LONG = 4
+        /** Least log probability of a one-letter word that keeps the word beside it apart: 1 in 1000 ("с", "и"; not "м") (#897). */
+        private const val COMMON_LOG_PROB = -6.9
+        /** Least log probability of each of two longer words that stay apart: 2 in a million, 300 times in the Russian dictionary (#897). */
+        private const val KNOWN_LOG_PROB = -13.1
+        /** Least log probability of an abbreviation in capitals typed in small letters: 2 in 100000 (#897). */
+        private const val ABBREVIATION_LOG_PROB = -10.8
         /** Fewest letters of all the parts of a merge read with a slip more ([slipJoin], #499), as [MIN_SLIP_SPLIT]. */
         private const val MIN_SLIP_MERGE = 5
         /**
