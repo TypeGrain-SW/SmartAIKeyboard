@@ -146,7 +146,7 @@ class TranslatePanelController(
         v.onType = { startTyping() }
         v.onCopy = { copy() }
         v.onUse = { host.limited { use() } }
-        v.onStop = { stop("Stopped") }
+        v.onStop = { stop(context.getString(R.string.panel_stopped)) }
         v.onDownload = { if (rowAction == RowAction.PACKS) download() else host.openAiSettings() }
         v.onWifiOnly = { toggleWifiOnly() }
         v.onReport = { report() }

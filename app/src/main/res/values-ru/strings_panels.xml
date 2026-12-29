@@ -63,4 +63,7 @@
     <string name="art_whole_in_editor">Строки не переносятся, если отправить из расширенного редактора (%1$s) · %2$s · %3$d символов</string>
     <string name="art_size">%1$s · %2$d символов · %3$s</string>
     <string name="panel_ai_on_phone">ИИ-модель на этом телефоне</string>
+    <string name="panel_style_unreadable">Текст этого поля нельзя прочитать. Попробуйте в другом поле ввода.</string>
+    <string name="panel_style_empty">Сначала напишите или выделите текст.</string>
+    <string name="panel_stopped">Остановлено</string>
 </resources>

@@ -63,4 +63,7 @@
     <string name="art_whole_in_editor">Lines stay whole when sent from %1$s\'s expanded editor · %2$s · %3$d characters</string>
     <string name="art_size">%1$s · %2$d characters · %3$s</string>
     <string name="panel_ai_on_phone">AI model on this phone</string>
+    <string name="panel_style_unreadable">This field\'s text cannot be read. Try it in another text field.</string>
+    <string name="panel_style_empty">Type or select some text first.</string>
+    <string name="panel_stopped">Stopped</string>
 </resources>

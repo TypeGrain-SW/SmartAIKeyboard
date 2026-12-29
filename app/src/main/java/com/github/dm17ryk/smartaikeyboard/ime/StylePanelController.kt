@@ -109,7 +109,7 @@ class StylePanelController(
 
     val view = StylePanelView(context).also { v ->
         v.onAbc = { host.close() }
-        v.onAction = { if (running) stop("Stopped") else run() }
+        v.onAction = { if (running) stop(context.getString(R.string.panel_stopped)) else run() }
         v.onInsert = { host.limited { put("insert") { s, text -> RewriteEdit.insert(s, text) } } }
         v.onAdd = { host.limited { put("add") { s, text -> RewriteEdit.add(s, text) } } }
         v.onUndo = { host.limited { undo() } }
@@ -256,7 +256,7 @@ class StylePanelController(
         scope = null
         val field = readField()
         if (field == null) {
-            view.showAnswer("This field's text cannot be read.", hint = true)
+            view.showAnswer(context.getString(R.string.panel_style_unreadable), hint = true)
             return
         }
         when (val pick = RewriteEdit.pick(field)) {
@@ -264,10 +264,8 @@ class StylePanelController(
                 scope = pick.scope
                 view.showAnswer(pick.scope.text, hint = true)
             }
-            Pick.Empty -> view.showAnswer("Type or select some text first.", hint = true)
-            Pick.TooLong -> view.showAnswer(
-                "The text is too long. Select a part of it, up to ${RewriteEdit.MAX_CHARS} characters.", hint = true,
-            )
+            Pick.Empty -> view.showAnswer(context.getString(R.string.panel_style_empty), hint = true)
+            Pick.TooLong -> view.showAnswer(context.getString(R.string.panel_too_long, RewriteEdit.MAX_CHARS), hint = true)
         }
     }
 

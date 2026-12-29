@@ -29,7 +29,7 @@ class PanelLiteralsTest {
         )
         val PATTERNS = listOf(
             // A message call with words between quotes on its line, or on the next.
-            Regex("""(showStatus|showNote|showSource|showArt|onStatus|onError|Line)\(\s*"[^"\n]*\p{L}{2,}[^"\n]*""""),
+            Regex("""(showStatus|showNote|showSource|showArt|showAnswer|onStatus|onError|stop|Line)\(\s*"[^"\n]*\p{L}{2,}[^"\n]*""""),
             Regex("""ThermalPolicy\.HOT_MESSAGE|failure\.english|REPLACED_NOTHING = """"),
         )
     }

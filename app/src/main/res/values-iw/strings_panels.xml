@@ -63,4 +63,7 @@
     <string name="art_whole_in_editor">השורות נשארות שלמות בשליחה מהעורך המורחב (%1$s)‏ · %2$s · %3$d תווים</string>
     <string name="art_size">%1$s · %2$d תווים · %3$s</string>
     <string name="panel_ai_on_phone">מודל AI בטלפון הזה</string>
+    <string name="panel_style_unreadable">אי אפשר לקרוא את הטקסט בשדה הזה. נסו בשדה טקסט אחר.</string>
+    <string name="panel_style_empty">קודם הקלידו או סמנו טקסט.</string>
+    <string name="panel_stopped">נעצר</string>
 </resources>
