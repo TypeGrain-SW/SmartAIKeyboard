@@ -1,0 +1,6 @@
+# Corpus words make_paradigms.py takes out of dict/ru.txt (#829, #703): no word, and no one word they stand
+# for, so they cannot go into misspell/ru.txt. One word per line, with the reason. A word the second
+# dictionary (SECOND_DICTIONARIES) has, in either case, is refused, and so should be a name: check that the
+# list has no other form of it first ("рорка" and "мелтона" stay: the list has "рорк" and "мелтон", the
+# names Рорк and Мелтон).
+есеис	# no Russian word or name; offered for a mistyped "каким" (#829)

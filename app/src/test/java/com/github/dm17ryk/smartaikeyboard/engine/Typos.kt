@@ -23,8 +23,13 @@ internal object Typos {
         return Op.NEIGHBOUR
     }
 
-    /** One typing error of the given kind, or null when it cannot be applied to [word]. */
+    /**
+     * One typing error of the given kind, or null when it cannot be applied to [word]: an empty word too
+     * (a short word that earlier slips took every letter of), before [rnd] is drawn from, so the other
+     * words' slips stay as they were.
+     */
     fun typo(word: String, op: Op, g: KeyGeometry, letters: List<Char>, rnd: Random): String? {
+        if (word.isEmpty()) return null
         val i = rnd.nextInt(word.length)
         val sb = StringBuilder(word)
         when (op) {
