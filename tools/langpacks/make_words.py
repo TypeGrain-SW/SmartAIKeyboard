@@ -119,6 +119,10 @@ class Letters:
                                                         '\u200d?' if self.joins else ''))
 
     def normal(self, text):
+        return self.lowered(self.cased(text))
+
+    def cased(self, text):
+        """The text with one sign for each letter, its capitals as they are."""
         if self.no_spaces:
             text = text.replace('\u200b', ' ')  # what parts the words there
         # Composed first: that takes the old one-piece Hebrew letters apart, so their points go too.
@@ -138,6 +142,15 @@ class Letters:
         text = text.replace('’', "'")
         if self.lang == 'he':
             text = re.sub(r'(?<=[א-ת])"(?=[א-ת])', '״', text.replace('׳', "'"))
+        return text
+
+    def composed(self, word):
+        """The word without stress marks, its capitals as they are."""
+        for mark, letter in self.stress.items():
+            word = word.replace(mark, letter).replace(mark.upper(), letter.upper())
+        return word
+
+    def lowered(self, text):
         if self.lang in TURKIC_I:
             text = text.replace('I', 'ı').replace('İ', 'i')
         text = unicodedata.normalize('NFC', text.lower())
@@ -151,11 +164,18 @@ class Letters:
     def candidates(self, text):
         """Every word of the text as it is counted, None for one that is not of this language."""
         for token in self.token.findall(self.normal(text)):
-            short = token.rstrip("'-_")
-            token = short if short in self.clipped else token.strip("'-_״·\u200c")
+            token = self.bare(token)
             if token:
-                good = token in self.clipped or self.word.fullmatch(token) and any(ch.isalpha() for ch in token)
-                yield token if good else None
+                yield token if self.is_word(token) else None
+
+    def bare(self, token):
+        """The token without the signs at its ends that are no part of a word."""
+        short = token.rstrip("'-_")
+        return short if short in self.clipped else token.strip("'-_״·\u200c")
+
+    def is_word(self, token):
+        """Whether the token, in lower case, is made of the language's letters only."""
+        return token in self.clipped or bool(self.word.fullmatch(token)) and any(ch.isalpha() for ch in token)
 
 
 def lines_of(path, partial):
