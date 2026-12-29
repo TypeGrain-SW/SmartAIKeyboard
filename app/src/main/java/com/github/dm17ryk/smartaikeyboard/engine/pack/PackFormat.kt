@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine.pack
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
+import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 
 /**
  * The oldest manifest schema ([LanguageManifest.FORMAT]) that reads a pack's data right (#852): what
@@ -17,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
  * - in spelling.tsv, the field "keys", left-out letters ("-") and real words;
  * - in words.tsv, the "#added" section.
  * Format 3 added the rule gluedParticles (#885).
+ * Format 4 added, in spelling.tsv, a slip made only after one letter ("ци<TAB>цы", #906).
  * A format 1 app refuses the new files and field, and would read the new marks wrong without saying so.
  */
 object PackFormat {
@@ -80,7 +82,7 @@ object PackFormat {
             }
             LanguageEntry.SPELLING -> {
                 val fields = text.split('\t')
-                if (fields.size != 3 || fields[0].trim() == "-") 2 else 1
+                if (SpellingSlips.isAfterLetter(text)) 4 else if (fields.size != 3 || fields[0].trim() == "-") 2 else 1
             }
             else -> 1
         }
