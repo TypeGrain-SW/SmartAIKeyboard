@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -16,10 +17,11 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
-import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.progressText
 
 /**
  * Keeps model downloads going with the screen off (#327): a foreground service (data sync) with a
@@ -39,7 +41,7 @@ class DownloadService : Service() {
                 stop()
                 return
             }
-            notify(DownloadNotice.of(queue.items()))
+            notify(DownloadNotice.of(this@DownloadService, queue.items()))
             main.postDelayed(this, TICK_MS)
         }
     }
@@ -49,7 +51,7 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val queue = ModelDownloads.queue(this)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, build(DownloadNotice.of(queue.items())), type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, build(DownloadNotice.of(this, queue.items())), type)
         if (wakeLock == null) {
             wakeLock = getSystemService(PowerManager::class.java)
                 ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Typegrain:model-download")
@@ -83,8 +85,8 @@ class DownloadService : Service() {
     private fun heldNotice(): android.app.Notification =
         NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Model downloads stopped for now")
-            .setContentText("Android lets downloads run only some hours in the background. Open Downloads to go on.")
+            .setContentTitle(getString(R.string.model_downloads_held))
+            .setContentText(getString(R.string.model_downloads_held_text))
             .setAutoCancel(true)
             .setContentIntent(openDownloads())
             .build()
@@ -119,8 +121,9 @@ class DownloadService : Service() {
 
     private fun build(notice: DownloadNotice): android.app.Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager?.getNotificationChannel(CHANNEL) == null) {
-            manager?.createNotificationChannel(NotificationChannel(CHANNEL, "Model downloads", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager?.getNotificationChannel(CHANNEL)?.name != getString(R.string.model_downloads)) {
+            // Made again when the phone's language changed: only the channel's name follows.
+            manager?.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.model_downloads), NotificationManager.IMPORTANCE_LOW))
         }
         val pending = openDownloads()
         return NotificationCompat.Builder(this, CHANNEL)
@@ -157,34 +160,20 @@ class DownloadService : Service() {
 /** What the downloads notification says: the first running download, and how many are waiting. */
 data class DownloadNotice(val title: String, val text: String, val percent: Int) {
     companion object {
-        fun of(items: List<DownloadItem>): DownloadNotice {
+        fun of(context: Context, items: List<DownloadItem>): DownloadNotice {
             val active = items.filter { it.active }
             val first = active.firstOrNull { it.state == DownloadItem.State.RUNNING } ?: active.firstOrNull()
-                ?: return DownloadNotice("Model downloads", "Nothing to download", 0)
+                ?: return DownloadNotice(context.getString(R.string.model_downloads), context.getString(R.string.model_downloads_none), 0)
             val more = active.size - 1
             val what = when (first.state) {
-                DownloadItem.State.WAITING_WIFI -> "Waiting for Wi-Fi"
-                DownloadItem.State.WAITING_NETWORK -> "Waiting for a connection"
-                DownloadItem.State.CHECKING -> "Checking the file"
-                DownloadItem.State.QUEUED -> "Queued"
-                else -> progressText(first)
+                DownloadItem.State.WAITING_WIFI -> context.getString(R.string.model_downloads_wifi)
+                DownloadItem.State.WAITING_NETWORK -> context.getString(R.string.model_downloads_network)
+                DownloadItem.State.CHECKING -> context.getString(R.string.model_downloads_checking)
+                DownloadItem.State.QUEUED -> context.getString(R.string.downloads_queued)
+                else -> context.progressText(first)
             }
-            val text = if (more > 0) "$what · $more more" else what
-            return DownloadNotice("Downloading ${first.name}", text, first.percent)
+            val text = if (more > 0) context.getString(R.string.model_downloads_more, what, more) else what
+            return DownloadNotice(context.getString(R.string.model_downloads_title, first.name), text, first.percent)
         }
-
-        /** "1.2 GB of 2.0 GB · 60 % · 8.5 MB/s". */
-        fun progressText(item: DownloadItem): String = buildList {
-            add(if (item.totalBytes > 0) "${ModelStore.size(item.doneBytes)} of ${ModelStore.size(item.totalBytes)}" else ModelStore.size(item.doneBytes))
-            if (item.percent >= 0) add("${item.percent} %")
-            if (item.bytesPerSecond > 0) add(speed(item.bytesPerSecond))
-        }.joinToString(" · ")
-
-        /** "8.5 MB/s", or "300 KB/s" under a megabyte a second. */
-        fun speed(bytesPerSecond: Long): String =
-            if (bytesPerSecond >= MEGA) "%.1f MB/s".format(bytesPerSecond / MEGA.toDouble()) else "%d KB/s".format(bytesPerSecond / KILO)
-
-        private const val MEGA = 1_000_000L
-        private const val KILO = 1_000L
     }
 }

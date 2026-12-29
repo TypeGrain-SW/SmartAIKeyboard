@@ -822,6 +822,10 @@ class Corrector(
         return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
 
+    /** The name [word] is after [previous] ([ProperNouns.nameOf]), with "Capitalize names" on; the word itself is never corrected (#947). */
+    fun nameOf(word: String, previous: String?): String? =
+        if (capitalizeNames) properNouns.nameOf(word, previous) { w -> keptWords.holds(w) || userWords.holds(w) } else null
+
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).
@@ -1407,6 +1411,11 @@ class Corrector(
                     phraseReadings = phraseReadings(lower, typing, context)
                     phraseReadings.all.forEach(::offer)
                 }
+            } else if (best.values.maxByOrNull { it.score }?.let { it.kind == Kind.SPLIT && !isKnownPair(it.text) } == true) {
+                // Two words never seen together lead: a frequent pair one near key away is a rival (#756, "Тыде": "Ты же", not "Ты де").
+                slipSplitList = phraseSlips(lower, typing, context, MIN_PHRASE_RIVAL)
+                    .filter { it.cost <= config.splitCost + config.slipSplitCost + config.oneSlipCost }
+                slipSplitList.forEach(::offer)
             }
         }
         // The candidates with two errors that are offered as such: they never cut the lead another
@@ -3820,8 +3829,8 @@ class Corrector(
      * in ([Config.farSplitLead]). A pair with a word of one letter ([oneLetterPairs], "яговооил" -> "я
      * говорил") is read with a near key only: before, the letter was dropped ("говорил").
      */
-    private fun phraseSlips(typed: String, typing: Typing, context: Int?): List<Suggestion> {
-        if (typed.length < MIN_SLIP_SPLIT) return emptyList()
+    private fun phraseSlips(typed: String, typing: Typing, context: Int?, minLength: Int = MIN_SLIP_SPLIT): List<Suggestion> {
+        if (typed.length < minLength) return emptyList()
         val out = ArrayList<Suggestion>()
         fun search(glued: GluedPairs, maxCost: Double) {
             for (id in oneEditWords(typed, glued.words)) {
@@ -4600,6 +4609,8 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** As [MIN_SLIP_SPLIT], for a frequent pair against two words never seen together (#756): both of [MIN_EXACT_HALF]. */
+        private const val MIN_PHRASE_RIVAL = 4
         /** How much commoner than the joined word a word and an abbreviation must be to stay apart ([areTwoWords], #897): twice, as a log. */
         private const val APART_RATIO = 0.7
         /**

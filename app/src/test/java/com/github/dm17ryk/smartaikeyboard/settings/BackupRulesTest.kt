@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.w3c.dom.Element
@@ -65,6 +66,8 @@ class BackupRulesTest {
         // The user's Never suggest words (#45): their own word list, kept on the phone like the saved
         // words; it goes only into the backup file the user makes.
         "sharedpref:${NeverSuggest.FILE}.xml",
+        // The consents for voice typing (#53): a restored or new phone asks again.
+        "sharedpref:${VoicePrefs.FILE}.xml",
         // The move to the new application id (#456): its backup, which holds the words, and its state.
         "file:${SettingsReset.APP_MOVE_DIR}",
         "sharedpref:${SettingsReset.APP_MOVE_FILE}.xml",
