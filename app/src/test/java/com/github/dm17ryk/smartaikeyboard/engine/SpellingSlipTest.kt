@@ -150,6 +150,16 @@ class SpellingSlipTest {
     }
 
     @Test
+    fun `two keys swapped after ч and щ are read by the keys (#1025)`() {
+        for (previous in listOf(null, "на")) {
+            for ((typed, right) in listOf("чюь" to "чью", "ничюь" to "ничью", "тысячюь" to "тысячью")) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+        }
+    }
+
+    @Test
     fun `names and foreign words with я or ю after ч, щ, ж and ш stay (#1025)`() {
         for (previous in listOf(null, BigramModel.START, "и", "на")) {
             for (word in listOf("Чюмина", "Чюрлёнис", "Шымкент", "жюри", "брошюра", "парашют", "амбушюр")) {

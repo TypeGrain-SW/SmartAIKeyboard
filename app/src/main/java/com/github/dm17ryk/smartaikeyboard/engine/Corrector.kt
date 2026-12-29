@@ -1340,7 +1340,7 @@ class Corrector(
         // A word the dictionary lacks is searched with the spelling slips the keys take too (#705):
         // "сьезд" is "съезд", "ь" typed for "ъ", which sits behind a long press. A dictionary word
         // typed is meant as typed, so its search stays by the keys alone ("сел" never nears "съел").
-        val keySlips = if (known) null else spellingSlips.forKeys.takeUnless { it.isEmpty }
+        val keySlips = if (known || isSwapAtSlip(lower)) null else spellingSlips.forKeys.takeUnless { it.isEmpty }
         val typing = Typing(lower, touches?.takeIf { it.size == lower.length }, slips = keySlips)
         // Where every letter was hit is known. A word picked up from the text has nulls for its letters (#924).
         val touched = touches != null && touches.size == lower.length && touches.all { it != null }
@@ -2425,6 +2425,20 @@ class Corrector(
         if (picked == null || typed.length < 3 || picked != "${typed.dropLast(1)} ${typed.last()}") return null
         val meant = spellingSlips.forKeys.meantFor(typed.last(), typed[typed.length - 2]).map { typed.dropLast(1) + it.first }
         return ranked.firstOrNull { it.text in meant && lexicon.contains(it.text) }?.let { Pick(it.text) }
+    }
+
+    /**
+     * Whether [typed] is a dictionary word with two keys swapped, where the first of them reads as a slip of spelling
+     * the keys take after one letter: "чюь" is "чью", "ничюь" is "ничью" (#1025). The keys explain all of it, while
+     * the slip needs a second error ("чуть"). Not where the slip alone gives a word.
+     */
+    private fun isSwapAtSlip(typed: String): Boolean {
+        for (i in 1 until typed.length - 1) {
+            val meant = spellingSlips.forKeys.meantAfter(typed[i], typed[i - 1])
+            if (meant.isEmpty() || !lexicon.contains(typed.substring(0, i) + typed[i + 1] + typed[i] + typed.substring(i + 2))) continue
+            if (meant.none { lexicon.contains(typed.substring(0, i) + it + typed.substring(i + 1)) }) return true
+        }
+        return false
     }
 
     /** What [particleWord] found: the hyphenated [word], and whether it is [sure] enough to go in. */
