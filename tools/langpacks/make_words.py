@@ -221,8 +221,9 @@ def without_quotes(line):
     return QUOTES.sub('', re.sub(r"(?<=\w)''''(?=\w)", "'", line))
 
 
-def plain(wikitext):
-    """The running text of an article, without templates, tables, notes and links to files."""
+def plain(wikitext, quotes=without_quotes):
+    """The running text of an article, without templates, tables, notes and links to files. [quotes] takes the marks of
+    bold and italics out of a line."""
     text = DROPPED.sub(' ', SEAMLESS.sub('', wikitext))
     for _ in range(12):  # a table holds templates and a template holds tables
         text, templates = TEMPLATE.subn(' ', text)
@@ -235,7 +236,7 @@ def plain(wikitext):
             break
     text = PARTING.sub(' ', OUTER_LINK.sub(r'\1', text))
     if "''" in text:
-        text = '\n'.join(map(without_quotes, text.split('\n')))
+        text = '\n'.join(map(quotes, text.split('\n')))
     return html.unescape(text)
 
 def articles(lines, partial=False, wiki=None):
