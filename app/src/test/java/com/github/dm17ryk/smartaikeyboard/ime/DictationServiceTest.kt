@@ -29,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -161,6 +162,23 @@ class DictationServiceTest {
     }
 
     @Test
+    fun `nor from a dictated word edited by hand`() {
+        listen()
+        say("we saw the cat")
+        voice().cancel()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        pause(1000)
+        type("r today ")
+        assertEquals("We saw the car today ", text())
+        val model = (field("correctors") as CorrectorRepository).get("en")!!.personal!!
+        val before = model.wordCount("car") to model.wordCount("today")
+        service.onFinishInput()
+        idle()
+        assertEquals(before.first, model.wordCount("car"), 0.0)
+        assertEquals(before.second + 1, model.wordCount("today"), 0.0) // typed
+    }
+
+    @Test
     fun `another field ends it, and its words go nowhere`() {
         listen()
         phone.listener.onPartial("for the first field")
@@ -214,6 +232,19 @@ class DictationServiceTest {
         idle()
         assertEquals(VoiceTyping.State.Off, voice().state)
         assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `incognito switched on while the phone is asked keeps the audio on the phone`() {
+        VoicePrefs(app).onlyOnPhone = false
+        voice().start()
+        assertEquals(2, speech.questions.size)
+        TypingPrefs(app).incognito = true
+        idle()
+        speech.questions.toList().forEach { it(SupportAnswer.Languages(SpeechLanguages())) }
+        pause(60_000)
+        assertEquals(0, speech.opened.size)
+        assertEquals(VoiceTyping.State.Unavailable(VoiceRoute.NeedsOnline), voice().state)
     }
 
     @Test

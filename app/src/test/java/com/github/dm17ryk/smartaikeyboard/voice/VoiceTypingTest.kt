@@ -120,6 +120,79 @@ class VoiceTypingTest {
         assertEquals("close", phone.calls.last())
     }
 
+    /** What takes the default service's permission away; each is undone by the next [allowOnline]. */
+    private val withdrawals = listOf<() -> Unit>(
+        { host.incognito = true }, { host.onlineConsent = false }, { host.privacy = FieldPrivacy.NO_LEARNING },
+    )
+
+    private fun allowOnline() {
+        voice.cancel()
+        host.incognito = false
+        host.onlineConsent = true
+        host.privacy = FieldPrivacy.NORMAL
+        service.questions.clear()
+    }
+
+    @Test
+    fun `made private while the phone is asked, the default service never opens`() {
+        for (withdraw in withdrawals) for (told in listOf(true, false)) for (defaultFirst in listOf(true, false)) {
+            allowOnline()
+            voice.start()
+            assertEquals(2, service.questions.size)
+            val answers = service.questions.toList().let { if (defaultFirst) it.reversed() else it }
+            if (defaultFirst) answers[0](english)
+            withdraw()
+            if (told) voice.privacyChanged()
+            if (!defaultFirst) answers[0](nothing)
+            answers[1](if (defaultFirst) nothing else english)
+            timer.advance(60_000)
+            assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+            assertEquals(0, service.opened.size)
+        }
+    }
+
+    @Test
+    fun `made private while the phone is asked, its own recognizer still listens`() {
+        host.onlineConsent = true
+        voice.start()
+        host.incognito = true
+        voice.privacyChanged()
+        assertEquals(State.Starting, voice.state)
+        service.questions.first()(english)
+        assertEquals(listOf(SpeechSource.ON_DEVICE), service.opened.map { it.source })
+    }
+
+    private fun withdrawnWhileAsked(withdraw: () -> Unit) {
+        voice.start()
+        withdraw()
+        service.questions.first()(english)
+        assertEquals(State.Off, voice.state)
+        assertEquals(0, service.opened.size)
+    }
+
+    @Test
+    fun `the permission withdrawn while the phone is asked opens nothing`() = withdrawnWhileAsked { host.microphoneAllowed = false }
+
+    @Test
+    fun `a password field while the phone is asked opens nothing`() = withdrawnWhileAsked { host.privacy = FieldPrivacy.PASSWORD }
+
+    @Test
+    fun `made private between two utterances, the default service does not hear the next one`() {
+        for (withdraw in withdrawals) {
+            allowOnline()
+            voice.start()
+            service.questions.toList().forEach { it(nothing) }
+            assertEquals(SpeechSource.DEFAULT, phone.source)
+            phone.listener.onReady()
+            withdraw()
+            phone.listener.onFinal("One.")
+            timer.advance(60_000)
+            assertEquals(1, phone.listeners.size)
+            assertEquals("close", phone.calls.last())
+            assertEquals(State.Off, voice.state)
+        }
+    }
+
     @Test
     fun `incognito leaves the phone's own recognizer listening`() {
         listening()

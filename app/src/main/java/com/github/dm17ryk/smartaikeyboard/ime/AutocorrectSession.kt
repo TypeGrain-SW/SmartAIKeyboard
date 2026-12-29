@@ -238,9 +238,10 @@ class AutocorrectSession(
 
     /**
      * The word being typed began as a word already in the field, picked up again ([pickUpWord]): the
-     * user typed it back, so the word after it never re-checks it (#495).
+     * user typed it back, so the word after it never re-checks it (#495). That word, as the field had it
+     * ([CommittedWord.pickedUp]); null when the word being typed is a new one.
      */
-    private var pickedUp = false
+    private var pickedUp: String? = null
 
     /**
      * The first letter of the word being typed got its capital from auto caps, not from the user's
@@ -293,6 +294,7 @@ class AutocorrectSession(
         val identifier: Boolean,
         val autoCapital: Boolean,
         val ownCapital: Boolean,
+        val pickedUp: String?,
     )
 
     private val word = StringBuilder()
@@ -647,7 +649,7 @@ class AutocorrectSession(
         val head = headBefore(existing?.length ?: 0)
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
-        pickedUp = existing != null
+        pickedUp = existing
         if (existing == null) return 0
         word.append(existing)
         repeat(existing.length) { touches.add(null) }
@@ -974,8 +976,9 @@ class AutocorrectSession(
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
             onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic,
-                startOfSentence = sentenceStart))
+                startOfSentence = sentenceStart, pickedUp = pickedUp))
         }
+        pickedUp = null
     }
 
     /**
@@ -1087,12 +1090,12 @@ class AutocorrectSession(
             val typed = currentWord
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && typed.none(::isMark) && !code) {
-                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped))
+                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped, pickedUp = pickedUp))
             }
         }
         beforeLetters = false
         replacesUndone = false
-        pickedUp = false
+        pickedUp = null
         word.setLength(0)
         touches.clear()
         previousWords = emptyList()
@@ -1126,8 +1129,9 @@ class AutocorrectSession(
         correctedAtMark = null
         recheckOffer = null
         recheckMade = null
-        val typedBack = pickedUp
-        pickedUp = false
+        val madeFrom = pickedUp
+        val typedBack = madeFrom != null
+        pickedUp = null
         // Glued to an identifier before ("user_paris") or after ("paris123", "paris@"): never a name.
         val identifier = inIdentifier || continuesIdentifier(next)
         inIdentifier = false
@@ -1191,8 +1195,8 @@ class AutocorrectSession(
         // before it ("и гр.", not "игр.").
         val shortForm = next == PERIOD && c?.keepsAtPeriod(typed, own) == true
         val merger = c ?: joiner
-        if (merger != null && autoCorrectEnabled && !address && !shortForm && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own)) return
-        if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
+        if (merger != null && autoCorrectEnabled && !address && !shortForm && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own, madeFrom)) return
+        if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed, madeFrom)) return
 
         val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
@@ -1239,10 +1243,10 @@ class AutocorrectSession(
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own) else null
+        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own, madeFrom) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
-            startOfSentence = context == BigramModel.START, shortForm = shortForm && auto == null)
+            startOfSentence = context == BigramModel.START, shortForm = shortForm && auto == null, pickedUp = madeFrom)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
@@ -1250,7 +1254,7 @@ class AutocorrectSession(
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
-                replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence))
+                replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence, pickedUp = madeFrom))
         } else if ((correctable || joinable) && late == null) {
             // A word left open at a hyphen too: a join with the words after it takes its entry's place.
             // The word before changed: its entry, still the journal's last, is now the correction.
@@ -1598,7 +1602,7 @@ class AutocorrectSession(
             // Journaled in the field's order: not after a word that already is.
             if (run.drop(i + 1).all { it.late != null }) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
-                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START))
+                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp))
             }
             checked += p.copy(committed = out, late = null)
         }
@@ -1702,7 +1706,7 @@ class AutocorrectSession(
      * list keeps only for a capital typed by hand ([Corrector.isCapitalOnly]) where the user's own Shift
      * ([own]) typed it: "и Юля" is no "июля" (#743).
      */
-    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String, own: Boolean): Boolean {
+    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String, own: Boolean, madeFrom: String?): Boolean {
         if (own && typed.drop(1).none(Char::isUpperCase) && c.isCapitalOnly(typed)) return false
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
@@ -1737,13 +1741,13 @@ class AutocorrectSession(
             // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
             undo = Undo(merged + trailing, parts.joinToString(" ") { it.asTyped } + " " + asTyped, learnWord = null)
             val entry = CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id,
-                startOfSentence = context == BigramModel.START)
+                startOfSentence = context == BigramModel.START, pickedUp = madeFrom)
             onCommitted(entry)
             previousWords = emptyList()
             // "не т." + "е": the words were an abbreviation after a word, put back if a letter follows (#377).
             if (next == PERIOD && trailing.isEmpty()) {
                 val words = parts.map { CommittedWord(it.typed, it.committed, corrected = it.committed != it.typed, touches = null, id = id) } +
-                    CommittedWord(typed, asTyped, corrected = false, touches = null, id = id)
+                    CommittedWord(typed, asTyped, corrected = false, touches = null, id = id, pickedUp = madeFrom)
                 correctedAtMark = CorrectedAtMark(expected, merged, PERIOD, id, entry,
                     journal = listOf(words[0].copy(replaces = 1, startOfSentence = context == BigramModel.START)) + words.drop(1))
             }
@@ -1809,7 +1813,7 @@ class AutocorrectSession(
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word
      * before and the one being finished, when the dictionary has them as one hyphenated word (#177).
      */
-    private fun joinWrongDash(c: Corrector, typed: String, asTyped: String, trailing: String, dashed: Previous?): Boolean {
+    private fun joinWrongDash(c: Corrector, typed: String, asTyped: String, trailing: String, dashed: Previous?, madeFrom: String?): Boolean {
         // The word being typed is in the editor as composing text, as typed (#381).
         val before = target.textBefore(CONTEXT_CHARS + asTyped.length)?.toString() ?: return false
         if (!before.endsWith(asTyped)) return false
@@ -1835,7 +1839,7 @@ class AutocorrectSession(
         val firstAsTyped = dashed?.takeIf { it.committed == first }?.asTyped ?: first
         undo = Undo(word + trailing, firstAsTyped + head.last() + asTyped, learnWord = null)
         // Replaces the journal entry of the word before the dash.
-        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1, id = id))
+        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1, id = id, pickedUp = madeFrom))
         previousWords = emptyList()
         return true
     }
