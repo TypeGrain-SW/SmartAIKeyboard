@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
 import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.TutorialStep
 import com.google.android.material.checkbox.MaterialCheckBox
 import org.junit.After
 import org.junit.Assert.assertEquals
