@@ -59,6 +59,7 @@ class LogsStepTest {
         FirstRunPrefs(app).apply {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
+            tutorial = TutorialStep.State.DONE // seen before the keyboard was turned on (#114)
         }
         // The age question (#451) answered: these tests are about the consents after it.
         AgeGate.answer(app, oldEnough = true)
