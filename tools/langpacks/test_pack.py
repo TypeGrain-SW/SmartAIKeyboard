@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of pack_pairs.py and make_pack.py (#989). Run: python3 tools/langpacks/test_pack.py"""
+import argparse
 import bz2
 import contextlib
 import io
@@ -112,6 +113,45 @@ class Pack(unittest.TestCase):
             with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
                 make_pack.main(['--lang', 'es', '--downloads', root, '--work', root, '--out', root, '--others', 'en'])
             self.assertIn('no sentence', str(stop.exception))
+
+    def test_a_language_without_a_layout_is_said_at_once(self):
+        with tempfile.TemporaryDirectory() as root, self.assertRaises(SystemExit) as stop:
+            make_pack.main(['--lang', 'hi', '--downloads', root, '--work', root, '--out', root])
+        self.assertIn('no layout', str(stop.exception))
+
+    def test_nothing_held_out_is_no_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'tatoeba.test.txt')
+            for text in ('', 'nada\n'):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(text)
+                self.assertIsNone(make_pack.held_out('es', {'la': 1}, [], path))
+
+    def test_words_past_the_limit_are_listed(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('la casa\nla casa\nla mesa\nla mesa\nla casa\n')
+            options = argparse.Namespace(weight=.5, max_words=2, talk_factor=10, max_pairs=9)
+            files, dropped, words, _ = make_pack.word_files('es', path, [path], [], options, say=lambda text: None)
+        self.assertEqual(sorted(words), ['casa', 'la'])
+        self.assertIn('mesa\t2\tcut\n', dropped.decode('utf-8'))
+
+    def test_a_rude_word_in_the_plural_loses_its_accent_and_no_other_gender_is_made(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('ladrón\nmesa\n')
+            words = dict.fromkeys(['ladrones', 'ladrona', 'mesas', 'meso', 'mesos'], 1)
+            self.assertEqual(make_pack.rude_words([path], words, 'es'), ['ladrona', 'ladrones', 'ladrón', 'mesa', 'mesas'])
+
+    def test_an_ordinary_word_of_a_rude_list_is_offered(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('Martillo\ngato\n')
+            self.assertEqual(make_pack.rude_words([path], {'martillos': 1}, 'es'), ['gato'])
+            self.assertEqual(make_pack.rude_words([path], {}, 'de'), ['gato', 'martillo'])
 
     def test_forms_of_a_rude_word_only_when_the_pack_has_them(self):
         with tempfile.TemporaryDirectory() as root:

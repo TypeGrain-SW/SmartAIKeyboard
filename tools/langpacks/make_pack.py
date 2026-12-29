@@ -43,10 +43,12 @@ RUDE_LISTS = {
     'censor-text': ('censor-text profanity list', 'the contributors of censor-text', 'Unlicense',
                     'https://github.com/censor-text/profanity-list'),
 }
+NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
-    'es': [('', 's'), ('', 'es'), ('o', 'a'), ('o', 'os'), ('o', 'as'), ('a', 'as'), ('a', 'o'), ('a', 'os')],
+    # Not "a" to "o": that makes a harmless word of one that is rude in the other gender only.
+    'es': [('', 's'), ('', 'es'), ('n', 'na'), ('n', 'nas'), ('r', 'ra'), ('r', 'ras'), ('o', 'a'), ('o', 'os'), ('o', 'as'), ('a', 'as')],
     'de': [('', 'e'), ('', 'n'), ('', 'en'), ('', 'er'), ('', 's'), ('', 'es'), ('', 'em'), ('e', 'en'), ('en', 'e'), ('en', 't'), ('en', 'st')],
     'uk': [('', 'а'), ('', 'у'), ('', 'и'), ('', 'і'), ('', 'ом'), ('', 'ів'), ('', 'ами'), ('', 'ам'), ('', 'ах'), ('а', 'и'), ('а', 'у'),
            ('а', 'і'), ('а', 'ою'), ('а', ''), ('а', 'ам'), ('а', 'ами'), ('а', 'ах'), ('ий', 'а'), ('ий', 'е'), ('ий', 'і'), ('ий', 'ого'),
@@ -141,8 +143,12 @@ def rude_words(paths, words, lang):
     for path in paths:
         with open(path, encoding='utf-8') as f:
             entries |= {letters.lowered(line.strip()) for line in f}
-    entries = {w for w in entries if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
+    with open(NOT_RUDE, encoding='utf-8') as f:
+        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == lang}
+    entries = {w for w in entries - fine if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 3}
+    if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
+        forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     return sorted(entries | {w for w in forms if w in words})
 
 
@@ -169,9 +175,15 @@ def credits_of(dumps, rude):
     return out
 
 
+def layout_row(lang):
+    for row in layouts.load_table(layouts.LANGUAGES):
+        if row['code'] == lang:
+            return row
+    raise Missing('%s has no layout in layouts/languages.tsv' % lang)
+
+
 def long_press_of(lang):
-    looks = next(r for r in layouts.load_table(layouts.LANGUAGES) if r['code'] == lang)
-    return layouts.long_press(looks['long_press'])
+    return layouts.long_press(layout_row(lang)['long_press'])
 
 
 def spelling(lang, cost=PLAIN_COST):
@@ -182,9 +194,8 @@ def spelling(lang, cost=PLAIN_COST):
 
 def manifest_of(lang, version, files, credits):
     row = make_words.table_row(lang)
-    looks = next(r for r in layouts.load_table(layouts.LANGUAGES) if r['code'] == lang)
     own = row['own_name']
-    names = layouts.layouts_of(looks)
+    names = layouts.layouts_of(layout_row(lang))
     manifest = {
         'format': 1, 'minFormat': 1, 'kind': 'language', 'id': lang, 'version': version,
         'name': own[0].upper() + own[1:], 'englishName': row['name'], 'script': row['script'], 'rtl': row['direction'] == 'rtl',
@@ -228,6 +239,8 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     words = cleaner.clean()
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]
+    kept = set(order)
+    cleaner.drop(words, {w: 'cut' for w in words if w not in kept})
     talk_pairs = pack_pairs.count_pairs([train], order, lowered)
     wiki_pairs = pack_pairs.count_pairs(wiki_texts, order, lowered)
     glued = cleaner.glued(words, pack_pairs.by_words(wiki_pairs, order, pack_words.GLUED_RANK))
@@ -251,10 +264,12 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
 
 
 def held_out(lang, words, pairs, path):
-    """How many of the held-out words the pack knows, and what one costs with and without the pairs."""
+    """How many of the held-out words the pack knows, and what one costs with and without the pairs; None without any."""
     lowered = pack_words.lowering(lang)
     with open(path, encoding='utf-8') as f:
         text = collections.Counter(lowered(w) for line in f for w in read_text.words_of(line.rstrip('\n')))
+    if not any(w in words for w in text):
+        return None
     known, _ = pack_words.cover(words, text)
     return known, pack_pairs.bits([], words, [path], lowered), pack_pairs.bits(pairs, words, [path], lowered)
 
@@ -275,6 +290,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     others = [x for x in (OTHERS if args.others is None else args.others) if x != args.lang]
     try:
+        layout_row(args.lang)
         train, wiki, foreign = read_all(args.lang, others, args.downloads, args.work, args.jobs)
     except Missing as e:
         sys.exit('missing: %s' % e)
@@ -296,8 +312,9 @@ def main(argv=None):
     path = os.path.join(args.out, 'lang-%s-%d.zip' % (args.lang, args.version))
     write_zip(path, files)
     entry = catalog.read_pack(path)
-    known, alone, paired = held_out(args.lang, words, pairs, train.replace('.train.', '.test.'))
-    print('%s: %.2f%% of the held-out words known; a word costs %.2f bits, %.2f with the pairs' % (args.lang, 100 * known, alone, paired))
+    measured = held_out(args.lang, words, pairs, os.path.join(os.path.dirname(train), 'tatoeba.test.txt'))
+    print('%s: %s' % (args.lang, '%.2f%% of the held-out words known; a word costs %.2f bits, %.2f with the pairs'
+                      % (100 * measured[0], *measured[1:]) if measured else 'too few sentences to hold any out'))
     print('%s: %d bytes, SHA-256 %s' % (path, entry['size'], entry['sha256']))
 
 

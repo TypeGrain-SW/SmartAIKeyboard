@@ -120,7 +120,7 @@ so it flatters Tatoeba. Ukrainian gives the same picture: 11.20 bits at 0.5, 11.
 
 It reads the sources (kept in the work folder for the next run), chooses the words, counts the pairs and writes
 `lang-es-1.zip`, checked by `tools/packs/catalog.py`. The same downloads give the same bytes. The work folder also has the
-pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`). **None of it is committed.**
+pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`; the many `rare` words are only counted). **None of it is committed.**
 
 The downloads folder holds, under the names they have at their source:
 
@@ -130,7 +130,8 @@ The downloads folder holds, under the names they have at their source:
   eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
 - `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
-  line. Single words are taken, with their forms among the pack's words. Without a list the pack has no `rude.txt`.
+  line. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
+  look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs; one of Tatoeba counts as 10 of Wikipedia), `names.tsv`,
 `abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
