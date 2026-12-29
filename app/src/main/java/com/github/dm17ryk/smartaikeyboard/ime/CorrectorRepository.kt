@@ -111,6 +111,9 @@ class CorrectorRepository(
      */
     var onLoaded: (lang: String, corrector: Corrector?, ms: Long) -> Unit = { _, _, _ -> }
 
+    /** Called on the main thread when a language not in use was loaded ahead (#976) and is still there: words may wait for it (#1003). */
+    var onLoadedAhead: (lang: String, corrector: Corrector) -> Unit = { _, _ -> }
+
     /** Shifts every correction decision: negative = gentler, positive = bolder (the user's setting). */
     @Volatile private var strength = 0.0
     /** False: suggest from the built-in dictionary only, ignoring what was learned about the user. */
@@ -621,6 +624,7 @@ class CorrectorRepository(
             }
             held.addUnused(lang, built)
         }
+        main.post { if (!closed) loaded(lang)?.let { onLoadedAhead(lang, it) } }
         if (before != null) measured[lang] = (before - settledHeap()).coerceAtLeast(MB)
         return leavesRoom()
     }
