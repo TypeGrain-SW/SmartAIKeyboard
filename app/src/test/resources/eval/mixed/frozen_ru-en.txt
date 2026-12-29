@@ -1,0 +1,156 @@
+# Mixed messages (#977), frozen set: Russian with English words, written by hand for this project; no user text.
+# Every word has its language after a ~ (- for none, as a number); parts of one word in two languages are joined by |.
+# FROZEN: judge a change with it, never tune on it. Tune on the tuning set.
+Подскажи,~ru какой~ru у~ru нас~ru сейчас~ru plan~en на~ru неделю~ru
+я~ru выложил~ru photo~en с~ru прогулки~ru
+у~ru него~ru свой~ru blog~en про~ru еду~ru
+Скачай~ru driver~en с~ru их~ru сайта,~ru без~ru него~ru не~ru печатает~ru
+hello,~en вы~ru ещё~ru открыты?~ru
+я~ru оставил~ru review~en про~ru этот~ru ресторан~ru
+мы~ru решили~ru сделать~ru rollback~en и~ru подождать~ru
+открой~ru terminal~en и~ru введи~ru cd~en project~en
+Наша~ru team~en выросла~ru до~ru десяти~ru человек~ru
+у~ru меня~ru в~ru календаре~ru пусто,~ru ставь~ru event~en
+мне~ru нужен~ru document~en с~ru подписью~ru
+пришли~ru это~ru в~ru PDF,~en так~ru проще~ru
+Не~ru могу~ru зайти,~ru пишет~ru wrong~en password~en
+в~ru Excel~en эта~ru таблица~ru открывается~ru криво~ru
+она~ru ведёт~ru channel~en про~ru путешествия~ru
+я~ru поставил~ru alarm~en на~ru семь~ru утра~ru
+этот~ru keyboard~en мне~ru нравится~ru больше~ru
+Вчера~ru был~ru real~en праздник,~ru жаль~ru тебя~ru не~ru было~ru
+сколько~ru у~ru тебя~ru memory~en на~ru телефоне?~ru
+я~ru включил~ru airplane~en mode,~en чтобы~ru не~ru мешали~ru
+мы~ru ждём~ru approve~en от~ru начальника~ru
+там~ru новый~ru level,~en никак~ru не~ru могу~ru пройти~ru
+Дай~ru мне~ru пять~ru минут,~ru я~ru на~ru phone~en
+подключи~ru printer,~en он~ru в~ru другой~ru комнате~ru
+у~ru нас~ru закончился~ru free~en период~ru
+он~ru сделал~ru fork~en и~ru пишет~ru сам~ru
+мне~ru надо~ru поменять~ru ticket~en на~ru другой~ru день~ru
+Они~ru открыли~ru второй~ru store~en возле~ru метро~ru
+я~ru нашёл~ru typo~en в~ru твоём~ru тексте~ru
+смотри,~ru у~ru них~ru сегодня~ru sale~en
+сделай~ru zoom~en на~ru карту,~ru не~ru видно~ru
+мы~ru играем~ru в~ru football~en по~ru средам~ru
+Сегодня~ru вечером~ru будет~ru stream,~en заходи~ru
+это~ru обычный~ru text~en без~ru картинок~ru
+я~ru подписался~ru на~ru newsletter~en и~ru жалею~ru
+нажми~ru на~ru button~en справа~ru внизу~ru
+у~ru меня~ru два~ru monitor~en на~ru столе~ru
+Поменяй~ru font,~en этот~ru плохо~ru читается~ru
+там~ru сложный~ru setup,~en помоги~ru мне~ru
+я~ru взял~ru это~ru как~ru base~en для~ru работы~ru
+они~ru просят~ru feedback~en до~ru среды~ru
+у~ru вас~ru можно~ru платить~ru card?~en
+Мы~ru пойдём~ru на~ru concert~en в~ru субботу~ru
+он~ru не~ru отвечает,~ru наверное~ru busy~en
+у~ru меня~ru зависла~ru page,~en обнови~ru у~ru себя~ru
+скажи~ru номер~ru gate,~en я~ru уже~ru в~ru аэропорту~ru
+я~ru поставил~ru filter~en и~ru всё~ru стало~ru видно~ru
+Это~ru last~en раз,~ru больше~ru не~ru проси~ru
+он~ru написал~ru short~en письмо~ru и~ru ушёл~ru
+у~ru нас~ru в~ru офисе~ru новый~ru printer~en
+добавь~ru меня~ru в~ru contacts~en
+выбери~ru любой~ru color,~en мне~ru всё~ru равно~ru
+Нам~ru нужен~ru хороший~ru title~en для~ru статьи~ru
+этот~ru battery~en держит~ru два~ru дня~ru
+там~ru был~ru funny~en момент~ru в~ru конце~ru
+она~ru теперь~ru team~en lead~en в~ru большой~ru компании~ru
+я~ru запустил~ru docker~en и~ru всё~ru встало~ru
+Напиши~ru мне~ru summary,~en я~ru не~ru успею~ru прочитать~ru
+у~ru меня~ru нет~ru time~en на~ru это~ru сегодня~ru
+сделай~ru commit~en и~ru иди~ru домой~ru
+давай~ru возьмём~ru taxi,~en уже~ru поздно~ru
+мой~ru новый~ru camera~en снимает~ru очень~ru красиво~ru
+Ищу~ru room~en на~ru месяц,~ru недорого~ru
+проверь~ru sync,~en у~ru меня~ru старые~ru данные~ru
+он~ru опять~ru поставил~ru все~ru на~ru pause~en
+у~ru них~ru есть~ru breakfast~en до~ru десяти~ru
+мы~ru сняли~ru house~en у~ru озера~ru
+Я~ru написал~ru об~ru этом~ru post,~en почитай~ru
+сегодня~ru только~ru remote,~en в~ru офис~ru не~ru еду~ru
+там~ru надо~ru поставить~ru check~en напротив~ru имени~ru
+закрой~ru window,~en там~ru реклама~ru
+у~ru меня~ru просит~ru PIN,~en а~ru я~ru забыл~ru
+Как~ru называется~ru этот~ru song~en из~ru рекламы?~ru
+это~ru new~en правило~ru с~ru понедельника~ru
+он~ru прошёл~ru весь~ru course~en за~ru месяц~ru
+я~ru поставил~ru Linux~en на~ru старый~ru компьютер~ru
+Когда~ru у~ru вас~ru support~en отвечает~ru быстрее?~ru
+она~ru прислала~ru list~en покупок~ru
+мы~ru потеряли~ru signal~en в~ru горах~ru
+я~ru сделал~ru draft,~en посмотри~ru потом~ru
+у~ru него~ru ticket~en на~ru завтрашний~ru поезд~ru
+Не~ru забудь~ru подпись,~ru это~ru official~en письмо~ru
+возьми~ru мой~ru headset,~en он~ru на~ru полке~ru
+мы~ru сидим~ru на~ru training~en до~ru четырёх~ru
+там~ru всё~ru simple,~en разберёшься~ru
+нужна~ru ещё~ru одна~ru copy~en для~ru бухгалтера~ru
+Скажи,~ru какой~ru у~ru тебя~ru size?~en
+у~ru меня~ru в~ru cart~en уже~ru три~ru книги~ru
+они~ru не~ru принимают~ru cash,~en только~ru карту~ru
+я~ru пошёл~ru спать,~ru good~en night~en
+он~ru сменил~ru job~en и~ru очень~ru доволен~ru
+эта~ru machine~en стирает~ru слишком~ru долго~ru
+Вот~ru наш~ru timeline,~en смотри~ru сам~ru
+мы~ru нашли~ru root~en проблемы~ru только~ru к~ru вечеру~ru
+у~ru меня~ru sensor~en не~ru работает~ru после~ru дождя~ru
+я~ru жду~ru delivery~en с~ru утра~ru
+сделай~ru ping,~en если~ru забуду~ru
+они~ru закрыли~ru issue~en без~ru ответа~ru
+У~ru нас~ru завтра~ru holiday,~en магазины~ru закрыты~ru
+попробуй~ru restart,~en иногда~ru помогает~ru
+там~ru плохой~ru sound,~en ничего~ru не~ru слышно~ru
+он~ru пишет~ru book~en про~ru свою~ru жизнь~ru
+мы~ru обсуждаем~ru это~ru уже~ru third~en раз~ru
+включи~ru video,~en тебя~ru не~ru видно~ru
+Кто~ru сломал~ru main~en вчера?~ru
+я~ru включил~ru mute,~en говори~ru громче~ru
+в~ru отчёте~ru нужен~ru chart~en за~ru три~ru месяца~ru
+у~ru меня~ru в~ru голове~ru полный~ru chaos~en
+они~ru дали~ru мне~ru bonus~en к~ru празднику~ru
+это~ru просто~ru joke,~en не~ru обижайся~ru
+Утром~ru надо~ru отвести~ru детей~ru в~ru swimming~en
+мой~ru doctor~en сказал~ru больше~ru ходить~ru
+мы~ru заказали~ru burger~en и~ru картошку~ru
+посмотри~ru map,~en мы~ru едем~ru не~ru туда~ru
+у~ru нас~ru в~ru городе~ru новый~ru museum~en
+он~ru сидит~ru в~ru Instagram~en целый~ru день~ru
+Проверь~ru log,~en там~ru должна~ru быть~ru причина~ru
+я~ru не~ru вижу~ru cursor~en на~ru экране~ru
+сделай~ru reply~en всем,~ru а~ru не~ru только~ru мне~ru
+запиши~ru voice,~en мне~ru неудобно~ru читать~ru
+она~ru купила~ru dress~en для~ru свадьбы~ru
+это~ru мой~ru second~en телефон~ru за~ru год~ru
+Там~ru было~ru warning,~en но~ru я~ru не~ru прочитал~ru
+у~ru нас~ru отключили~ru power~en на~ru два~ru часа~ru
+мне~ru нужен~ru адрес~ru сайта,~ru а~ru не~ru его~ru name~en
+он~ru ушёл~ru из~ru company~en весной~ru
+давай~ru начнём~ru с~ru basic~en вещей~ru
+я~ru забыл~ru username~en и~ru пароль~ru тоже~ru
+Всё~ru done,~en можно~ru закрывать~ru
+там~ru нужен~ru key~en от~ru подвала~ru
+мы~ru встретились~ru на~ru station~en и~ru пошли~ru гулять~ru
+у~ru меня~ru закончился~ru storage~en для~ru фото~ru
+скинь~ru table~en с~ru ценами~ru
+я~ru не~ru люблю~ru fast~en еду~ru
+Нужно~ru поменять~ru tire~en на~ru машине~ru
+он~ru сказал~ru maybe,~en значит~ru нет~ru
+мы~ru опоздали~ru на~ru train~en и~ru ждём~ru следующий~ru
+у~ru нас~ru есть~ru option~en подешевле~ru
+сделай~ru git~en pull,~en я~ru всё~ru исправил~ru
+я~ru смотрю~ru на~ru price~en и~ru плачу~ru
+Можно~ru взять~ru две~ru bottle~en воды?~ru
+в~ru пятницу~ru у~ru нас~ru team~en building~en
+он~ru поставил~ru старый~ru photo~en на~ru аватар~ru
+там~ru висит~ru sign,~en прочитай~ru внимательно~ru
+sure,~en приходи~ru когда~ru хочешь~ru
+я~ru выбрал~ru window~en место~ru в~ru самолёте~ru
+Они~ru хотят~ru refund,~en что~ru ответить?~ru
+у~ru меня~ru сегодня~ru double~en смена~ru
+это~ru только~ru first~en часть,~ru будет~ru ещё~ru
+проверь,~ru включён~ru ли~ru VPN~en
+я~ru не~ru понял~ru этот~ru question~en
+Скоро~ru будет~ru winter,~en купи~ru куртку~ru
+у~ru тебя~ru есть~ru extra~en ручка?~ru
