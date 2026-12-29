@@ -117,4 +117,23 @@ ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
 ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш
 ru-sound-6 | - | цырк | fix | цирк | pass | #906, ы for и after ц
 ru-sound-7 | - | андройде | fix | андроиде | pass | #906, й for и in a word of the misspellings table
+ru-sound-8 | - | чясто | fix | часто | pass | #1025, я for а after ч
+ru-sound-9 | - | чюдо | fix | чудо | pass | #1025, ю for у after ч
+ru-sound-10 | - | щюка | fix | щука | pass | #1025, ю for у after щ
+ru-sound-11 | - | ищю | fix | ищу | pass | #1025, ю for у after щ
+ru-sound-12 | - | встречя | fix | встреча | pass | #1025, я for а after ч
+ru-sound-13 | - | тысячя | fix | тысяча | pass | #1025, я for а after ч
+ru-sound-14 | - | щястье | fix | счастье | pass | #1025, щ for сч as well
+ru-sound-15 | - | Чюмина | keep | - | pass | #1025, a name
+ru-sound-16 | - | Шымкент | keep | - | pass | #1025, a name
+ru-sound-17 | - | жюри | keep | - | pass | #1025, a foreign word
+ru-sound-18 | - | брошюра | keep | - | pass | #1025, a foreign word
+ru-sound-19 | - | парашют | keep | - | pass | #1025, a foreign word
+ru-sound-20 | на | птици | fix | птицы | pass | #1019, no glued и
+ru-sound-21 | для | птици | fix | птицы | pass | #1019, no glued и
+ru-sound-22 | на | месяци | fix | месяцы | pass | #1019, no glued и
+ru-sound-23 | для | месяци | fix | месяцы | pass | #1019, no glued и
+ru-hyphen-lost-3 | и | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
+ru-hyphen-lost-4 | - | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
+ru-hyphen-lost-5 | - | почемут | fix | почему | pass | #1018, почему-то is second on the strip
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

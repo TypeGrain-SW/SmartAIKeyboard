@@ -1669,7 +1669,8 @@ class Corrector(
         val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
             ?.let { gluedFirstWord(lower, it, touches?.takeIf { t -> t.size == lower.length }?.first(), context) }
         glued?.let { particleSplit = it.split }
-        val judged = gereshForSplit(glued?.pick ?: judgedByKeys, lower)
+        val whole = if (!asUnknownWord || misspelled != null || judgedByKeys.text in learned) null else notSplitBySlip(lower, judgedByKeys.text, ranked)
+        val judged = gereshForSplit(glued?.pick ?: whole ?: judgedByKeys, lower)
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
             ?: judged
@@ -1737,8 +1738,9 @@ class Corrector(
         // The user's Never suggest words (#45) and rude words (#907) leave their places to the next words: looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
         val unblocked = when {
-            !withholds -> if (known) ordered else withOneSlipWord(lower, ordered)
-            known -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
+            // The hyphenated word keeps its second place: "почему-то" for "почемут", not "почешут" (#1018).
+            !withholds -> if (known || hyphenWord != null) ordered else withOneSlipWord(lower, ordered)
+            known || hyphenWord != null -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
             else -> withOneSlipWord(lower, ordered.filterNot { withheld(it.text, typed) })
         }
         val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
@@ -2413,6 +2415,18 @@ class Corrector(
     /** [gluedParticle]'s answer: what goes in, and the two words, which lead the strip. */
     private class GluedParticle(val pick: Pick, val split: Suggestion)
 
+    /**
+     * The one word that goes in for [picked], a split of [typed] at its last letter, where that letter is only a
+     * slip of spelling the keys take ([SpellingSlips.forKeys]): "птици" after "на" is "птицы", not "птиц и" (#1019).
+     * The word before favours "птиц" and gives the split that whole gain. In the dictionary's counts the words in
+     * "-цы" with such a split stand 4275 times, the two words 32 times. "немеци" is still "немец и": there is no "немецы".
+     */
+    private fun notSplitBySlip(typed: String, picked: String?, ranked: List<Suggestion>): Pick? {
+        if (picked == null || typed.length < 3 || picked != "${typed.dropLast(1)} ${typed.last()}") return null
+        val meant = spellingSlips.forKeys.meantFor(typed.last(), typed[typed.length - 2]).map { typed.dropLast(1) + it.first }
+        return ranked.firstOrNull { it.text in meant && lexicon.contains(it.text) }?.let { Pick(it.text) }
+    }
+
     /** What [particleWord] found: the hyphenated [word], and whether it is [sure] enough to go in. */
     private class ParticleWord(val word: Suggestion, val sure: Boolean)
 
@@ -2426,10 +2440,15 @@ class Corrector(
      * is meant 30 times for one of any other word (#895: "гдет" 44, "когдат" and "кудат" over 700). Not
      * where the letter left over is a neighbour of the one before it: "чтот" is "что" with a key
      * brushed 6 times for one "что-то", "ктот" about as often either. There the word is only offered.
+     *
+     * A word that mostly stands alone but goes with the particle at times is only offered too ("почемут", #1018).
      */
     private fun particleWord(typed: String, picked: String?, ranked: List<Suggestion>, scored: (String) -> Suggestion): ParticleWord? {
         fun found(word: String) = ranked.firstOrNull { it.text == word } ?: scored(word)
         val lower = typed.lowercase()
+        // The particle's first letter doubled (#1018): the same word as with the letter once, unless another word goes in.
+        hyphens.ofJoinedDoubled(lower)?.takeUnless { withheld(it, typed) }
+            ?.takeIf { picked == null || picked.replace(' ', '-') == it }?.let { return ParticleWord(found(it), sure = true) }
         if (picked != null && ' ' in picked) {
             val parts = picked.split(' ')
             val word = hyphens.ofParts(parts)?.takeIf { hyphens.isParticleForm(parts) && !withheld(it, typed) } ?: return null
@@ -2438,6 +2457,8 @@ class Corrector(
         val word = hyphens.ofJoinedCut(lower)?.takeUnless { withheld(it, typed) } ?: return null
         val base = word.substringBefore('-')
         if (picked != null && picked != base) return null
+        // "почемут": "почему" goes in, with "почему-то" second (#1018).
+        if (!hyphens.isOftenWithParticle(base)) return if (picked == null) null else ParticleWord(found(word), sure = false)
         val brushed = (geometry.neighbourDistance(base.last(), lower[base.length]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
         return ParticleWord(found(word), sure = !brushed)
     }
