@@ -1,10 +1,9 @@
 title: "большу" becomes "большую", "мома" is no longer "сома"
 issue: 895, 924
 ---
-Russian correction weighs a slip of the finger better against how common a word is:
-- A word with its last letter not hit is read as that word, not as another one with a far letter: "большу" is "большую", not "больше".
-- A rare word one key away no longer beats a far more common one: "мома" is not "сома".
-- "чтотто", "гдет", "какт" become "что-то", "где-то", "как-то". For "чтот" the keyboard still puts in "что" and offers "что-то".
+A word with its last letter not hit is no longer read as another word with a far letter: "большу" is "большую", not "больше".
+A rare word one key away no longer beats a far more common one: "мома" is not "сома".
+"чтотто", "гдет" and "какт" become "что-то", "где-то" and "как-то". For "чтот" you still get "что", with "что-то" on the strip.
 
 Test:
 - In Russian type "большу ", "чтотто " and "какт ": the text is "большую ", "что-то " and "как-то ".
