@@ -60,6 +60,9 @@ class PackStoreTest {
     /** The packs whose words were to be compiled (#993). */
     private val prepared = ArrayList<PackSource>()
 
+    /** What happens while they are compiled. */
+    private var compiling: (cancelled: () -> Boolean) -> Unit = {}
+
     /** The versions the keyboard has no keys for. */
     private val withoutKeys = HashSet<Int>()
 
@@ -68,7 +71,7 @@ class PackStoreTest {
         dir, client, at, { decision }, { free }, { reports += it },
         readCatalog = { catalog, signature, last -> PackCatalog.read(catalog, signature, last, listOf(TestCatalog.publicKey)) },
         canType = { it.manifest.version !in withoutKeys },
-        prepare = { prepared += it },
+        prepare = { pack, cancelled -> prepared += pack; compiling(cancelled) },
     )
 
     private fun serve(url: String, body: ByteArray, code: Int = 200) {
@@ -426,6 +429,60 @@ class PackStoreTest {
         var asked = 0
         assertFailed(PackFailure.CANCELLED, store().install(entry, cancelled = { asked++ > 0 }))
         assertEquals(emptyList<String>(), versions(store()))
+    }
+
+    @Test
+    fun `cancelled while the words are compiled, a new pack goes again`() {
+        val store = store()
+        var cancel = false
+        compiling = { cancelled ->
+            assertFalse(cancelled())
+            cancel = true
+            assertTrue("the compiler is told", cancelled())
+        }
+        assertFailed(PackFailure.CANCELLED, store.install(offer(), cancelled = { cancel }))
+        assertEquals(1, prepared.size)
+        assertEquals(emptyList<String>(), versions(store))
+        assertFalse(File(dir, "de").exists())
+        assertEquals(emptyList<String>(), versions(store()))
+
+        cancel = false
+        compiling = {}
+        assertTrue(store.install(offer(), cancelled = { cancel }) is InstallAnswer.Installed)
+        assertEquals(listOf("de 1"), versions(store))
+    }
+
+    @Test
+    fun `an update cancelled while its words are compiled leaves the version before it, in use all the time`() {
+        val store = store()
+        store.install(offer(version = 1))
+        val before = store.installed().single()
+        before.compiled.writeText("compiled")
+        var cancel = false
+        compiling = {
+            assertEquals("not before its words are there", listOf("de 1"), versions(store))
+            cancel = true
+        }
+        assertFailed(PackFailure.CANCELLED, store.install(offer(version = 2), cancelled = { cancel }))
+        assertEquals(before.stamp, store.installed().single().stamp)
+        assertEquals("compiled", before.compiled.readText())
+        assertEquals(listOf("1"), onDisk("de"))
+        assertEquals(listOf("de 1"), versions(store()))
+    }
+
+    @Test
+    fun `an install taken back leaves what was there before it`() {
+        val store = store()
+        store.install(offer("fr"))
+        val first = (store.install(offer(version = 1)) as InstallAnswer.Installed).pack
+        val second = (store.install(offer(version = 2)) as InstallAnswer.Installed).pack
+        assertEquals(listOf("de 2", "fr 1"), versions(store))
+        assertTrue(store.undo(second))
+        assertEquals(listOf("de 1", "fr 1"), versions(store))
+        assertTrue(store.undo(first))
+        assertEquals(listOf("fr 1"), versions(store))
+        assertFalse(File(dir, "de").exists())
+        assertFalse(File(dir, ".tmp").exists())
     }
 
     // --- what is found at the start ---

@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,7 +167,6 @@ class PackWordsTest {
     fun `a switch away and back while a pack's words are compiled ends with the pack's words`() {
         installed = listOf(pack("en", 1, mapOf("words.tsv" to "zorblax\t5\n")))
         val steps = ArrayList<String>()
-        val keys = CorrectorRepository.Keys(TestData.letterRows("en"), shiftKey = true)
         lateinit var own: CorrectorRepository
         own = CorrectorRepository(
             app,
@@ -199,6 +199,78 @@ class PackWordsTest {
         }
     }
 
+    /** A keyboard with [langs] on, typing in the first; [compiling] gives the free heap, asked as a pack is compiled ahead. */
+    private fun ahead(vararg langs: String, compiling: (CorrectorRepository) -> Long, check: (CorrectorRepository, pause: () -> Unit) -> Unit) {
+        lateinit var own: CorrectorRepository
+        own = CorrectorRepository(
+            app,
+            freeHeap = {
+                val compiles = Thread.currentThread().let { it.name == "corrector-ahead" && it.stackTrace.any { at -> at.className.endsWith(".PackLexicons") } }
+                if (compiles) compiling(own) else Long.MAX_VALUE
+            },
+            packs = { installed },
+        )
+        try {
+            own.request(langs[0], keys)
+            own.keepReady(langs.toList()) { keys }
+            check(own) {
+                own.awaitWorker()
+                shadowOf(Looper.getMainLooper()).idleFor(CorrectorRepository.PAUSE_MS, TimeUnit.MILLISECONDS)
+                own.awaitBackground()
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    private val keys = CorrectorRepository.Keys(TestData.letterRows("en"), shiftKey = true)
+
+    @Test
+    fun `the words of a pack are compiled ahead while another language is in use`() {
+        val pack = pack("de", 1, mapOf("words.tsv" to "der\t5\n"))
+        installed = listOf(pack)
+        ahead("en", "de", compiling = { Long.MAX_VALUE }) { own, pause ->
+            repeat(3) { pause() }
+            assertEquals(listOf("en", "de"), own.kept())
+            assertTrue(pack.compiled.isFile)
+            assertTrue(own.loaded("de")!!.isKnown("der"))
+        }
+    }
+
+    @Test
+    fun `compiling a pack ahead stops when another language is asked for, and is done later`() {
+        val pack = pack("de", 1, mapOf("words.tsv" to "der\t5\n"))
+        installed = listOf(pack)
+        var compiled: Boolean? = null
+        ahead("en", "de", "he", compiling = { own ->
+            if (compiled == null) {
+                compiled = false
+                own.request("he", keys)
+            }
+            Long.MAX_VALUE
+        }) { own, pause ->
+            repeat(8) {
+                pause()
+                if (compiled == false && own.get("he") == null) compiled = pack.compiled.isFile
+            }
+            assertEquals("stopped at once", false, compiled)
+            assertNotNull(own.get("he"))
+            assertEquals(setOf("en", "de", "he"), own.kept().toSet())
+            assertTrue(own.loaded("de")!!.isKnown("der"))
+        }
+    }
+
+    @Test
+    fun `without memory to compile a pack ahead the app's own words are not held in its place`() {
+        installed = listOf(pack("he", 1, mapOf("words.tsv" to "zorblax\t5\n")))
+        var asked = 0
+        ahead("en", "he", compiling = { asked++; 0L }) { own, pause ->
+            repeat(3) { pause() }
+            assertTrue(asked > 0)
+            assertEquals(listOf("en"), own.kept())
+        }
+    }
     @Test
     fun `a language with only a layout is not counted on for the room of the next one`() {
         installed = listOf(layoutOnly)

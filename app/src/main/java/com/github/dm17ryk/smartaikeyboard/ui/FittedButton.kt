@@ -63,17 +63,42 @@ internal open class FittedButton(context: Context) : Button(context) {
         invalidate()
     }
 
+    /**
+     * How narrow the label's letters may be drawn to keep their height where the key is too narrow for them
+     * (#985): 1, not at all.
+     */
+    var narrowest = 1f
+
+    /** The width of the letters being tried by [onMeasure]. */
+    private var across = 1f
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        across = 1f
+        var px = sizeFor(widthMeasureSpec, heightMeasureSpec)
+        // Too small beside the page's other labels: narrower letters before smaller ones, when that gains height.
+        if (narrowest < 1f && px < fullPx * SQUEEZE_BELOW) {
+            across = (px / fullPx).coerceAtLeast(narrowest)
+            val squeezed = sizeFor(widthMeasureSpec, heightMeasureSpec)
+            if (squeezed > px) px = squeezed else { across = 1f; px = sizeFor(widthMeasureSpec, heightMeasureSpec) }
+        }
+        if (textScaleX != across) textScaleX = across
+        if (textSize != px) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /** The label's size in px at the width [across]; also puts it on its face ([onFace], [acrossFace]). */
+    private fun sizeFor(widthMeasureSpec: Int, heightMeasureSpec: Int): Float {
         val room = KeyFit.boxShare(
             room(widthMeasureSpec, paddingLeft + paddingRight),
             room(heightMeasureSpec, paddingTop + paddingBottom),
             listOf(lineAt(fullPx)),
         )
         val fits = minOf(room, faceShare(widthMeasureSpec, heightMeasureSpec)).coerceAtMost(1f)
-        val px = fullPx * marginShare(widthMeasureSpec, heightMeasureSpec, fits)
-        if (textSize != px) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        return fullPx * marginShare(widthMeasureSpec, heightMeasureSpec, fits)
     }
+
+    /** The label's paint at [px], its letters as wide as the ones being tried. */
+    private fun trial(px: Float) = Paint(paint).apply { textSize = px; textScaleX = across }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
@@ -148,7 +173,7 @@ internal open class FittedButton(context: Context) : Button(context) {
 
     /** The label's one line at [px]: its width and its height, as the view lays it out. */
     private fun lineAt(px: Float): Pair<Float, Float> {
-        val p = Paint(paint).apply { textSize = px }
+        val p = trial(px)
         val m = p.fontMetrics
         val height = if (includeFontPadding) m.bottom - m.top else m.descent - m.ascent
         return p.measureText(text.toString()) to height
@@ -172,7 +197,7 @@ internal open class FittedButton(context: Context) : Button(context) {
         val cap = background as? KeycapDrawable ?: return Float.MAX_VALUE
         val face = cap.restingRoundFace(w, h) ?: return Float.MAX_VALUE
         val shown = text.toString()
-        val p = Paint(paint).apply { textSize = fullPx }
+        val p = trial(fullPx)
         val m = p.fontMetrics
         val bounds = Rect().also { p.getTextBounds(shown, 0, shown.length, it) }
         // The line is centred in what the padding leaves, so its baseline is this far below that middle; the
@@ -202,7 +227,7 @@ internal open class FittedButton(context: Context) : Button(context) {
         if (cap.showsPicture) return share
         val face = cap.restingLabelFace(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec)) ?: return share
         val margin = MARGIN_DP * resources.displayMetrics.density
-        val p = Paint(paint).apply { textSize = fullPx }
+        val p = trial(fullPx)
         val m = p.fontMetrics
         val bounds = Rect().also { p.getTextBounds(shown, 0, shown.length, it) }
         val baseline = if (includeFontPadding) -(m.top + m.bottom) / 2f else -(m.ascent + m.descent) / 2f
@@ -212,22 +237,27 @@ internal open class FittedButton(context: Context) : Button(context) {
         val stagger = cap.interlock != null
         val dx = (if (stagger) face.movedX else (paddingLeft - paddingRight) / 2f) - face.centerDx
         val dy = (if (stagger) face.movedY else (paddingTop - paddingBottom) / 2f) + onFace - face.centerDy
+        // Narrowed letters are fitted to the edge of the margin: their box, in whole pixels, needs the spare one.
+        val spare = if (across < 1f) 2f else 0f
         val sides = object : FaceArea {
             override fun holds(x: Float, y: Float, gap: Float): Boolean =
                 face.area.holds(x - gap, y, 0f) && face.area.holds(x + gap, y, 0f)
         }
         val kept = listOf(ink.left to ink.top, ink.right to ink.top, ink.left to ink.bottom, ink.right to ink.bottom)
-            .all { (x, y) -> sides.holds(dx + share * x, dy + share * y, margin) }
+            .all { (x, y) -> sides.holds(dx + share * x, dy + share * y, margin + spare) }
         if (kept) return share
         // Off the face even in its middle: nothing to fit it to.
         if (!sides.holds(0f, dy, margin)) return share
         acrossFace = -dx
         // A pixel more than the margin: the letters' box is in whole pixels and need not shrink evenly.
-        return KeyFit.faceShare(sides, listOf(ink), 0f, dy, margin + 1f, upTo = share).coerceAtMost(share)
+        return KeyFit.faceShare(sides, listOf(ink), 0f, dy, margin + 1f + spare, upTo = share).coerceAtMost(share)
     }
 
     private companion object {
         /** The least of the face left on each side of a label of several letters (#874), dp. */
         const val MARGIN_DP = 2f
+
+        /** A label that may be drawn narrower is, once it would be smaller than this share of its full size. */
+        const val SQUEEZE_BELOW = 0.93f
     }
 }

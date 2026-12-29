@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# sherpa-onnx (#996): its native code finds these classes, their fields and methods by name, and the package
+# brings no rules of its own. No build shrinks the code today; the rule is for the day one does.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

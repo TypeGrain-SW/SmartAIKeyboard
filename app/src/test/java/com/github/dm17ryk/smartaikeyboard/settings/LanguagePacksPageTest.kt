@@ -11,6 +11,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.packs.PackLexicons
 import com.github.dm17ryk.smartaikeyboard.packs.PackStore
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -50,6 +52,9 @@ class LanguagePacksPageTest {
     private var decision = NetworkRule.Decision.GO
     private var free = 1L shl 40
 
+    /** What compiles the words of a pack (#1022); nothing by default. */
+    private var prepare: (PackSource, () -> Boolean) -> Unit = { _, _ -> }
+
     /** The work waiting for its thread: [run] is that thread. */
     private val tasks = ArrayDeque<Runnable>()
 
@@ -80,6 +85,7 @@ class LanguagePacksPageTest {
             },
             if (on) ADDRESS else "", { decision }, { free },
             readCatalog = { _, _, _ -> CatalogResult.Ok(PackCatalog(1, offers)) },
+            prepare = { pack, cancelled -> prepare(pack, cancelled) },
         ),
         on, background = { tasks += it },
     )
@@ -166,6 +172,102 @@ class LanguagePacksPageTest {
             assertEquals(listOf("en", "he", "ru"), on())
             assertFalse(requests.any { it.endsWith(".zip") })
         }
+    }
+
+    /** The real compiler, with [during] called at the first line it reads of each pack. */
+    private fun compile(told: MutableList<String> = ArrayList(), during: (PackSource) -> Unit): PackLexicons {
+        val lexicons = PackLexicons("1", { Long.MAX_VALUE }, { Long.MAX_VALUE }, { told += it })
+        prepare = { pack, cancelled ->
+            var begun = false
+            lexicons.prepare(pack) {
+                if (!begun) {
+                    begun = true
+                    during(pack)
+                }
+                cancelled()
+            }
+        }
+        return lexicons
+    }
+
+    @Test
+    fun `Cancel while the words are compiled stops that language only`() {
+        val german = offer("de", "Deutsch", "German")
+        val french = offer("fr", "Français", "French")
+        offers = listOf(german, french)
+        val told = ArrayList<String>()
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            val work = LanguagesUi.work!!
+            compile(told) { if (it.id == "de") work.cancel("de") }
+            work.download(german)
+            work.download(french)
+            run()
+            assertEquals(listOf("fr"), work.packs().map { it.id })
+            assertTrue(work.packs().single().compiled.isFile)
+            assertEquals("only the words of the other one are compiled: $told", 1, told.size)
+            assertEquals(listOf("en", "he", "ru", "fr"), on())
+            assertFalse(File(temp.root, "langpacks/de").exists())
+            assertEquals("German is offered again, and no failure is shown", listOf("Download"), buttons(activity).map { it.text.toString() })
+        }
+    }
+
+    @Test
+    fun `an update cancelled while its words are compiled leaves the old version mapped`() {
+        val told = ArrayList<String>()
+        val work = LanguagesUi.work!!
+        val lexicons = compile(told) { if (it.manifest.version == 2) work.cancel("de") }
+        work.download(offer("de", "Deutsch", "German"))
+        run()
+        val before = work.packs().single()
+        val words = lexicons.open(before, emptySet())!!
+        val stored = LanguagesUi.languages(app).stored()
+        assertTrue(words.isMapped)
+
+        work.download(offer("de", "Deutsch", "German", version = 2))
+        run()
+        assertEquals(1, work.packs().single().manifest.version)
+        assertEquals("the keyboard has nothing to load again", stored, LanguagesUi.languages(app).stored())
+        assertTrue(words.contains("wort"))
+        assertTrue(lexicons.open(work.packs().single(), emptySet())!!.isMapped)
+        assertEquals("compiled once, the old version: $told", 1, told.size)
+        assertEquals(listOf("en", "he", "ru", "de"), on())
+        assertEquals(null, work.job("de"))
+        assertEquals(null, work.problem("de"))
+    }
+
+    /** The background thread has ended the install, and its answer waits for the main thread. */
+    private fun installed(work: LanguagePackWork, entry: CatalogEntry) {
+        work.download(entry)
+        tasks.removeFirst().run()
+        assertEquals(entry.version, work.installed(entry.id)?.first)
+    }
+
+    @Test
+    fun `Cancel after the words are compiled still counts`() {
+        val work = LanguagesUi.work!!
+        installed(work, offer("de", "Deutsch", "German"))
+        work.cancel("de")
+        idle()
+        assertEquals("never switched on", listOf("en", "he", "ru"), on())
+        assertFalse("not while it is taken back", work.remove("de"))
+        run()
+        assertEquals(null, work.installed("de"))
+        assertEquals(null, work.job("de"))
+        assertEquals(null, work.problem("de"))
+        assertEquals(listOf("en", "he", "ru"), on())
+
+        // An update goes back to the version before it.
+        work.download(offer("de", "Deutsch", "German"))
+        run()
+        installed(work, offer("de", "Deutsch", "German", version = 2))
+        work.cancel("de")
+        run()
+        run()
+        assertEquals(1, work.installed("de")?.first)
+        assertEquals(null, work.job("de"))
+        assertEquals(listOf("en", "he", "ru", "de"), on())
     }
 
     @Test

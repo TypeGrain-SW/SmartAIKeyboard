@@ -77,6 +77,11 @@ class SpellingSlips(
         return anywhere + after.filter { it.before == before && it.typed == typed }.map { it.meant to it.cost }
     }
 
+    /** The letters [typed] may have been written for only because it stands after [before] ([After]); empty for none. */
+    fun meantAfter(typed: Char, before: Char): List<Char> =
+        if (after.none { it.before == before && it.typed == typed }) emptyList()
+        else after.filter { it.before == before && it.typed == typed }.map { it.meant }
+
     /** Only the slips marked [KEYS]: those the keys' search takes for a word the dictionary lacks. */
     val forKeys: SpellingSlips by lazy {
         SpellingSlips(costs.filterKeys { it in keys }, leftOut.filterKeys { (LEFT_OUT to it) in keys }, keys, after = after.filter { it.keys })

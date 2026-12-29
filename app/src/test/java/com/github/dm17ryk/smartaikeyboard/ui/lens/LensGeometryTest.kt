@@ -139,6 +139,19 @@ class LensGeometryTest {
     }
 
     @Test
+    fun `the letters of many languages stay inside the keys of a 360dp phone`() {
+        val keys = LensRect(0f, 0f, 360f, 260f)
+        // Each letter row's first and last key, of ten across and of the large keys' seven.
+        for (across in listOf(10, 7)) for (top in listOf(52f, 104f, 156f)) for (at in listOf(0, across - 1)) {
+            val w = 360f / across
+            val grid = LensExtrasGrid.layout(40, LensRect(at * w, top, (at + 1) * w, top + 48f), w, 48f, 4f, keys)
+            assertTrue("$across $top $at: ${grid.box}", grid.box.left >= 0f && grid.box.right <= 360.01f && grid.box.top >= 0f && grid.box.bottom <= 260.01f)
+            assertTrue("a finger's width: ${grid.cells[0].width}", grid.cells[0].width >= 32f)
+            assertEquals((0 until 40).toList(), grid.cells.map { grid.at(it.centre) })
+        }
+    }
+
+    @Test
     fun `no extra characters, no cells`() {
         assertEquals(emptyList<LensRect>(), LensExtrasGrid.layout(0, LensRect(0f, 0f, 1f, 1f), 80f, 90f, 10f, area).cells)
     }
