@@ -1,8 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -254,18 +256,23 @@ class LateLearningTest {
     @Test
     fun `a word with a mark of another language is not learned, checked late or left (#994)`() {
         val text = "col\u00B7legi"
-        for (left in listOf(true, false)) {
-            val p = Phone("en")
-            // As the session reports it while no dictionary says which marks the language writes.
-            val w = CommittedWord(text, text, corrected = false, touches = null, unread = Unread(" "))
-            if (!left) p.ready()
-            p.learner.onCommitted(w)
-            p.learner.onCommitted(CommittedWord("hello", "hello", corrected = false, touches = null))
-            if (left) p.ready()
-            assertEquals("$left", 1, p.learner.pending)
-            p.learner.finish("$text hello")
-            assertEquals(1.0, p.uses("hello"), 0.0)
-            assertEquals(0.0, p.uses(text), 0.0)
+        // A pack on the phone writes the mark like a letter; English does not.
+        WordMarks.use(listOf(LanguageRules(wordMarks = "\u00B7", letterMarks = "\u00B7")))
+        try {
+            for (left in listOf(true, false)) {
+                val p = Phone("en")
+                text.forEach { p.session.onLetter(it.toString()) }
+                p.type(" hello ")
+                if (left) p.moveAway()
+                p.ready()
+                assertEquals("$left", "$text hello ", p.editor.toString())
+                assertEquals("$left", 1, p.learner.pending)
+                p.send()
+                assertEquals(1.0, p.uses("hello"), 0.0)
+                assertEquals(0.0, p.uses(text), 0.0)
+            }
+        } finally {
+            WordMarks.use(emptyList())
         }
     }
 
