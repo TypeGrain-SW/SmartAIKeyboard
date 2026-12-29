@@ -152,6 +152,9 @@ class Pack(unittest.TestCase):
                 f.write('Martillo\ngato\n')
             self.assertEqual(make_pack.rude_words([path], {'martillos': 1}, 'es'), ['gato'])
             self.assertEqual(make_pack.rude_words([path], {}, 'de'), ['gato', 'martillo'])
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('caco\n')
+            self.assertEqual(make_pack.rude_words([path], {'caca': 1, 'cacos': 1}, 'es'), ['caco', 'cacos'])  # nor as a form
 
     def test_forms_of_a_rude_word_only_when_the_pack_has_them(self):
         with tempfile.TemporaryDirectory() as root:

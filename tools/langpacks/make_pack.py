@@ -149,7 +149,7 @@ def rude_words(paths, words, lang):
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 3}
     if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
-    return sorted(entries | {w for w in forms if w in words})
+    return sorted(entries | {w for w in forms - fine if w in words})
 
 
 def rude_files(downloads, lang):
