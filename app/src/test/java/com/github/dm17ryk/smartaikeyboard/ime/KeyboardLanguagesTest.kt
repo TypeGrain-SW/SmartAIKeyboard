@@ -65,7 +65,7 @@ class KeyboardLanguagesTest {
         assertEquals(listOf("en", "he", "ru"), ids())
         assertEquals(listOf("English", "עברית", "Русский"), languages.enabled().map { it.nameOrLabel() })
         // Reading stores nothing.
-        assertEquals(null to null, languages.stored())
+        assertEquals(listOf(null, null, emptyList<Any>()), languages.stored())
     }
 
     // ------------------------------------------------------------------ on, off and in order
