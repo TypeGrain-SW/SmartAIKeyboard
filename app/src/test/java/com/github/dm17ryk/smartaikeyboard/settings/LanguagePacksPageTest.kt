@@ -211,6 +211,26 @@ class LanguagePacksPageTest {
     }
 
     @Test
+    fun `a language's open page takes the layouts of its update, and gives them up with it`() {
+        val work = LanguagesUi.work!!
+        LanguagesUi.open = "ru"
+        withPage(SettingsPage.LANGUAGE) { activity ->
+            val layouts = { buttons(activity).map { it.text.toString() }.filter { it != "Remove" } }
+            assertEquals(emptyList<String>(), layouts())
+            // The pack made here says its language is in Latin letters, so it brings those layouts.
+            work.download(offer("ru", "Русский", "Russian"))
+            run()
+            assertTrue("${layouts()}", "QWERTZ" in layouts() && "ЙЦУКЕН" in layouts())
+            buttons(activity).single { it.text.toString() == "QWERTZ" }.performClick()
+            idle()
+            assertTrue(work.remove("ru"))
+            run()
+            assertEquals(emptyList<String>(), layouts())
+            assertTrue("ЙЦУКЕН" in texts(activity))
+        }
+    }
+
+    @Test
     fun `a removed language leaves the keyboard, and its page gives way to the list`() {
         offers = listOf(offer("de", "Deutsch", "German"))
         val work = LanguagesUi.work!!

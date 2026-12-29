@@ -220,12 +220,13 @@ fun languagePage(host: SettingsHost): PageContent {
     val work = LanguagesUi.work(ctx)
     // Restored without a language, or its pack went away: the list.
     val id = LanguagesUi.open?.takeIf { open -> languages.available().any { it.id == open } } ?: return languagesPage(host)
-    val layouts = languages.layouts(id)
     val root = ctx.column()
 
     fun render() {
         val all = languages.available()
         val language = all.first { it.id == id }
+        // Read each time: an update or a removal of its pack may have changed them.
+        val layouts = languages.layouts(id)
         val last = language.on && all.count { it.on } == 1
         val label = ctx.languageLabel(id)
         val preview = LayoutPreview(ctx)
