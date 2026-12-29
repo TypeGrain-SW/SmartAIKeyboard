@@ -181,10 +181,8 @@ class TranslatePanelController(
         answer = ""
         insertedAnswer = null
         view.hideMenu()
-        host.limited {
-            host.finishWord()
-            readSource()
-        }
+        // The word being typed stays open: it ends when an answer goes into the field (#940).
+        host.limited { readSource() }
         translate()
     }
 

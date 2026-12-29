@@ -1,0 +1,154 @@
+# Mixed messages (#977), tuning set: Hebrew with English words, written by hand for this project; no user text.
+# Every word has its language after a ~ (- for none, as a number); parts of one word in two languages are joined by |.
+תשלח~he לי~he את~he ה-~he|link~en בבקשה~he
+יש~he לנו~he meeting~en היום~he בחמש~he
+ok~en אני~he אבדוק~he את~he זה~he אחר~he כך~he
+ה-~he|deadline~en הוא~he מחר~he בבוקר~he
+תעשה~he git~en push~en ותכתוב~he לי~he
+אני~he מריץ~he build~en עכשיו,~he חכה~he עשר~he דקות~he
+אתה~he יכול~he לעשות~he review~en עד~he הערב?~he
+שוב~he אין~he לי~he Wi-Fi~en בבית~he
+תוריד~he Telegram,~en זה~he יותר~he נוח~he
+מי~he עושה~he את~he ה-~he|release~en היום?~he
+שלחתי~he לך~he invite~en במייל~he
+צריך~he לעשות~he backup~en לפני~he העדכון~he
+זה~he לא~he bug,~en ככה~he זה~he אמור~he לעבוד~he
+תפתח~he את~he Settings~en ותחפש~he שם~he
+אני~he לא~he מוצא~he את~he הכפתור~he Save~en
+זה~he סתם~he spam,~en תמחק~he את~he זה~he
+אז~he ok,~en נדבר~he מחר~he
+כמה~he עולה~he ה-~he|laptop~en הזה?~he
+אני~he רואה~he סרטון~he ב-~he|YouTube~en
+בוא~he נדבר~he ב-~he|Zoom~en בעוד~he שעה~he
+sorry,~en אני~he מאחר~he בעשר~he דקות~he
+יש~he לי~he email~en חדש,~he תרשום~he
+איפה~he ה-~he|version~en האחרונה~he של~he המסמך?~he
+קניתי~he כרטיסים~he online,~en זה~he יותר~he זול~he
+אני~he צריך~he password~en חדש~he לאתר~he
+please~en אל~he תשכח~he לקנות~he חלב~he
+תסתכל~he ב-~he|chat,~en כתבתי~he שם~he הכל~he
+ה-~he|manager~en שלנו~he שוב~he בחופש~he
+אהבתי~he את~he ה-~he|design,~en תשאיר~he ככה~he
+התקנתי~he Windows~en חדש~he והכל~he נשבר~he
+תכתוב~he ל-~he|support,~en הם~he יעזרו~he לך~he
+יש~he לך~he account~en בחנות~he הזאת?~he
+הזמנו~he pizza~en ואנחנו~he מחכים~he כבר~he שעה~he
+תיכנס~he לאתר~he ותלחץ~he login~en
+מה~he ה-~he|username~en שלך?~he
+עשיתי~he screenshot,~en תכף~he אשלח~he
+אף~he אחד~he לא~he צריך~he את~he ה-~he|feature~en הזה~he
+צריך~he לדבר~he על~he ה-~he|budget~en לשנה~he הבאה~he
+מחר~he יש~he לנו~he demo~en ללקוח~he
+הוא~he שלח~he לי~he pull~en request~en ענק~he
+תבדוק~he בבקשה~he את~he ה-~he|code~en שלי~he
+תריץ~he npm~en install~en ותנסה~he שוב~he
+ה-~he|server~en שלי~he נפל,~he תפעיל~he אותו~he מחדש~he
+אני~he offline~en עכשיו,~he אכתוב~he בערב~he
+זה~he היה~he weekend~en מושלם~he
+אל~he תשכח~he לתת~he feedback~en אחרי~he הפגישה~he
+אנחנו~he יושבים~he ב-~he|open~en space~en וממש~he רועש~he שם~he
+הם~he הבטיחו~he discount~en על~he הזוג~he השני~he
+תוריד~he את~he ה-~he|update~en ותפעיל~he מחדש~he
+תראה~he את~he ה-~he|trailer~en הזה,~he ממש~he מצחיק~he
+אני~he שומע~he podcast~en חדש~he על~he היסטוריה~he
+ה-~he|playlist~en שלי~he נעלם~he לאן~he שהוא~he
+תנמיך~he קצת,~he אני~he ב-~he|call~en
+יש~he להם~he service~en טוב~he ואוכל~he טעים~he
+שכחתי~he את~he ה-~he|charger~en בעבודה~he
+קח~he איתך~he power~en bank~en ליתר~he ביטחון~he
+בשבת~he יש~he party~en אצל~he השכנים~he
+הוא~he משחק~he Minecraft~en כל~he היום~he
+תשלח~he לי~he location~en
+אני~he מחכה~he לך~he ליד~he ה-~he|coffee~en shop~en בפינה~he
+צריך~he להחליף~he theme,~en זה~he כהה~he מדי~he
+קיבלתי~he error~en והכל~he נסגר~he
+תנסה~he לנקות~he את~he ה-~he|cache~en ולהיכנס~he שוב~he
+ה-~he|plugin~en הזה~he כבר~he לא~he עובד~he
+איפה~he יש~he פה~he parking?~en
+עברנו~he ל-~he|office~en חדש~he בשבוע~he שעבר~he
+הבוס~he רוצה~he report~en כל~he יום~he שישי~he
+נרשמתי~he לקורס~he online~en של~he ציור~he
+זאת~he old~en version,~en תוריד~he את~he החדשה~he
+שמתי~he לך~he like~en
+מישהו~he ראה~he את~he כבל~he ה-~he|USB~en שלי?~he
+תשלח~he את~he הקובץ~he דרך~he Google~en Drive~en
+אני~he צריך~he לקנות~he mouse~en חדש~he ומקלדת~he
+יש~he לנו~he מקום~he free~en ברכב~he
+הולכים~he ל-~he|fitness~en בערב~he או~he נשארים~he בבית?~he
+תחליף~he language~en בהגדרות~he של~he הטלפון~he
+תכתוב~he test~en לפני~he שאתה~he משנה~he משהו~he
+עשיתי~he merge,~en אתה~he יכול~he להסתכל~he
+אל~he תיגע~he ב-~he|master,~en הכל~he שבור~he שם~he
+איזה~he browser~en יש~he לך?~he
+תפתח~he tab~en חדש~he ותכתוב~he את~he הכתובת~he
+יש~he שם~he search,~en תחפש~he לפי~he שם~he
+שיניתי~he את~he ה-~he|status~en באתר~he
+הוא~he יצא~he ל-~he|lunch,~en יחזור~he בעוד~he חצי~he שעה~he
+אנחנו~he עושים~he את~he זה~he step~en by~en step~en
+זה~he example~en טוב,~he תשתמש~he בו~he
+יש~he לנו~he היום~he day~en off,~en אף~he אחד~he לא~he עובד~he
+איך~he ה-~he|iPhone~en החדש?~he
+אני~he לא~he מבין~he את~he ה-~he|message~en מהבנק~he
+נגמר~he לי~he ה-~he|data~en לחודש~he הזה~he
+תדליק~he Bluetooth~en ותנסה~he שוב~he
+היא~he עובדת~he ב-~he|marketing~en כבר~he חמש~he שנים~he
+נתנו~he לנו~he עוד~he task~en להיום~he
+הוספתי~he comment~en לתמונה~he שלך~he
+ה-~he|internet~en שם~he ממש~he איטי~he
+צריך~he למצוא~he hotel~en טוב~he ליד~he הים~he
+אנחנו~he נוחתים~he ב-~he|terminal~en שלוש~he
+ה-~he|flight~en שלנו~he עבר~he לבוקר~he
+תבדוק~he את~he ה-~he|inbox,~en עניתי~he לך~he
+יש~he לך~he slack~en בטלפון?~he
+תגיד~he לי~he כשזה~he ready~en
+זה~he לא~he ה-~he|style~en שלי~he אבל~he יפה~he
+הם~he מחפשים~he developer~en חדש~he לצוות~he
+תראה~he את~he ה-~he|profile~en הזה,~he זה~he לא~he הוא?~he
+תלחץ~he Enter~en פעמיים~he
+כתוב~he שם~he access~en denied,~en מה~he עושים?~he
+מחקתי~he את~he ה-~he|folder,~en הוא~he היה~he ריק~he
+מחר~he בבוקר~he יש~he לי~he interview~en
+הם~he שלחו~he לי~he offer~en ואני~he חושב~he על~he זה~he
+הכל~he יקר~he ב-~he|shop~en הזה~he
+אני~he צריך~he עוד~he חמש~he minutes~en
+בוא~he נפתח~he group~en לכל~he המשפחה~he
+לא~he מצאתי~he את~he ה-~he|attachment~en במייל~he שלך~he
+תעשה~he forward~en למייל~he הזה~he
+תדליק~he dark~en mode,~en יותר~he נעים~he לעיניים~he
+ה-~he|game~en הזה~he קשה~he מדי~he בשבילי~he
+אפשר~he לשלם~he עם~he PayPal?~en
+כבר~he עשיתי~he order,~en יגיע~he מחר~he
+מה~he ה-~he|address~en שלכם~he בעיר?~he
+הם~he עשו~he upgrade~en וזה~he נהיה~he יותר~he גרוע~he
+אנחנו~he עושים~he deploy~en עד~he הלילה~he
+אין~he עברית~he ב-~he|app~en הזאת~he
+איבדתי~he את~he ה-~he|remote~en של~he הטלוויזיה~he
+תכתוב~he לי~he ב-~he|WhatsApp,~en אני~he שם~he יותר~he
+זה~he רעיון~he ממש~he good~en
+צריך~he להכניס~he שם~he code~en מההודעה~he
+ראיתי~he את~he ה-~he|show~en הזה~he פעמיים~he
+יש~he לי~he low~en battery,~en כותב~he מהר~he
+אמרו~he לי~he שזה~he המקום~he הכי~he best~en בעיר~he
+יש~he לנו~he standup~en כל~he יום~he בתשע~he
+לא~he הייתי~he ב-~he|meeting,~en מה~he החלטתם?~he
+תעשה~he copy~en ותשלח~he לי~he
+git~en status~en מראה~he משהו~he מוזר~he
+תבקש~he ממנו~he access~en לטבלה~he
+הנה~he ה-~he|link,~en תסתכל~he כשיהיה~he לך~he זמן~he
+תגיד~he לה~he thanks~en ממני~he
+אני~he כבר~he בבית,~he all~en good~en
+מה~he שלומך?~he אצלי~he הכל~he fine~en
+הוא~he קנה~he שעון~he smart~en ועכשיו~he סופר~he צעדים~he
+צריך~he לבדוק~he את~he ה-~he|backup,~en אולי~he הוא~he ריק~he
+יש~he לנו~he project~en חדש~he ומעט~he אנשים~he
+היה~he לי~he long~en יום~he ואני~he עייף~he
+ה-~he|screen~en שלי~he שבור~he לגמרי~he
+תחפש~he את~he זה~he ב-~he|Google,~en יש~he הרבה~he כתבות~he
+מי~he שינה~he את~he ה-~he|script~en הזה~he בסוף?~he
+אני~he יושב~he ב-~he|cafe~en ועובד~he
+אין~he לי~he כוח~he ל-~he|meeting~en הזה~he היום~he
+ה-~he|build~en נכשל~he שוב,~he תסתכל~he בבקשה~he
+שלחתי~he לך~he את~he ה-~he|file~en אתמול~he בערב~he
+נגמר~he ה-~he|coffee~en במשרד~he
+אתה~he בא~he ל-~he|party~en בשבת?~he
+ה-~he|email~en הזה~he חשוב,~he תקרא~he אותו~he היום~he

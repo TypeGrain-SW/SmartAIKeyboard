@@ -37,6 +37,24 @@ internal class SimTally(val lang: String, val typist: String) {
     val wrongAfter get() = pct(missed + broken, words)
     val lostRecoveredPct get() = pct(lostRecovered, lostWords)
 
+    /** Counts one intended [word]: what stands for it [before] correction and [after]; [lostPress]: a press of it was lost. */
+    fun add(word: String, before: String?, after: String?, lostPress: Boolean) {
+        val typedRight = before == word
+        val endedRight = after == word
+        words++
+        if (!typedRight) typos++
+        if (lostPress && !typedRight) { lostWords++; if (endedRight) lostRecovered++ }
+        when {
+            !typedRight && endedRight -> fixed++
+            typedRight && !endedRight -> {
+                broken++
+                brokenExamples += "$word -> $after"
+                brokenWords.merge(word, 1, Int::plus)
+            }
+            !typedRight -> { missed++; missedExamples += "$word: $before -> $after" }
+        }
+    }
+
     fun top(map: Map<String, Int>, n: Int) = map.entries.sortedWith(compareBy({ -it.value }, { it.key })).take(n)
 }
 
@@ -53,7 +71,19 @@ internal object SimRun {
         corrector: com.github.dm17ryk.smartaikeyboard.engine.Corrector,
     ): SimTally {
         val simTypist = typist(keyboard, Random(seed))
-        val t = SimTally(lang.code, simTypist.name)
+        return SimTally(lang.code, simTypist.name).also { typeInto(it, lang, sentences, simTypist, keyboard, corrector) }
+    }
+
+    /** [run], counted into [t], which may hold other seeds already (#977). */
+    fun runInto(t: SimTally, lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory) {
+        val keyboard = lang.keyboard()
+        typeInto(t, lang, sentences, typist(keyboard, Random(seed)), keyboard, lang.corrector)
+    }
+
+    private fun typeInto(
+        t: SimTally, lang: SimLanguage, sentences: Int, simTypist: SimTypist, keyboard: SimKeyboard,
+        corrector: com.github.dm17ryk.smartaikeyboard.engine.Corrector,
+    ) {
         for (sentence in lang.sentences.take(sentences)) {
             t.sentences++
             val typed = TypingSimulator.type(sentence, keyboard, simTypist)
@@ -62,7 +92,6 @@ internal object SimRun {
             t.nanos += fixed.finishNanos
             count(t, sentence, typed, raw.text, fixed.text)
         }
-        return t
     }
 
     private fun count(t: SimTally, sentence: String, typed: TypingSimulator.Typed, raw: String, fixed: String) {
@@ -79,22 +108,7 @@ internal object SimRun {
         val intended = TypingSimulator.words(sentence)
         val before = TypingSimulator.align(intended, TypingSimulator.words(raw))
         val after = TypingSimulator.align(intended, TypingSimulator.words(fixed))
-        intended.forEachIndexed { i, word ->
-            val typedRight = before[i] == word
-            val endedRight = after[i] == word
-            t.words++
-            if (!typedRight) t.typos++
-            if (i in lostIn && !typedRight) { t.lostWords++; if (endedRight) t.lostRecovered++ }
-            when {
-                !typedRight && endedRight -> t.fixed++
-                typedRight && !endedRight -> {
-                    t.broken++
-                    t.brokenExamples += "$word -> ${after[i]}"
-                    t.brokenWords.merge(word, 1, Int::plus)
-                }
-                !typedRight -> { t.missed++; t.missedExamples += "$word: ${before[i]} -> ${after[i]}" }
-            }
-        }
+        intended.forEachIndexed { i, word -> t.add(word, before[i], after[i], lostPress = i in lostIn) }
     }
 
     private fun show(c: Char) = if (c == ' ') "␣" else c.toString()
