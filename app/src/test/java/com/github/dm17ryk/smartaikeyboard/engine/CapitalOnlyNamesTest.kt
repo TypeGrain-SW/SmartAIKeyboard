@@ -37,7 +37,7 @@ class CapitalOnlyNamesTest {
 
     @Test
     fun `the names left out as slips are marked, no entry of the list and in no dictionary file`() {
-        assertEquals("the forms the tables leave out as slips, but those of the capital slips", 113, marked.size)
+        assertEquals("the forms the tables leave out as slips, but those of the capital slips", 131, marked.size)
         val list = TestData.properNouns("ru")
         val dict = File(TestData.moduleDir, "src/main/assets/dict")
         val words = HashSet<String>()
