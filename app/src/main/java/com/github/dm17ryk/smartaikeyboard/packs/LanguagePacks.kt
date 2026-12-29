@@ -6,6 +6,8 @@ import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.heapHeadroom
+import com.github.dm17ryk.smartaikeyboard.ime.installStamp
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpsClient
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
 import java.io.File
@@ -37,12 +39,19 @@ object LanguagePacks {
                 network = { DownloadPrefs.decide(app) },
                 freeBytes = { app.noBackupFilesDir.usableSpace },
                 // Not a field LogMask leaves whole: the text may quote what a broken pack says.
-                report = { DebugLog.event("language_pack", "detail" to it) },
+                report = ::report,
                 changed = { packs -> WordMarks.use(packs.map { it.rules }) },
                 canType = { KeyboardLanguages(app).canType(it) },
+                prepare = { lexicons(app).prepare(it) },
             )
         }.also { store = it }
     }
+
+    /** The compiled words of the packs (#993); [freeHeap]: how many bytes the heap can still grow by. */
+    internal fun lexicons(context: Context, freeHeap: () -> Long = ::heapHeadroom): PackLexicons =
+        PackLexicons(installStamp(context), freeHeap, report = ::report)
+
+    private fun report(detail: String) = DebugLog.event("language_pack", "detail" to detail)
 
     /** Forgets the store (tests: each has its own folder). */
     @VisibleForTesting

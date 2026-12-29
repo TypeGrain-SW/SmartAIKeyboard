@@ -78,8 +78,6 @@ class StylePanelView(context: Context) : LinearLayout(context) {
     }
     private val status = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }
