@@ -65,7 +65,7 @@ class PanelTextsFitTest(private val language: String, private val fontScale: Flo
         val problems = messages().flatMap { message ->
             panel.showStatus(message)
             lay(panel, PANEL)
-            whole(panel, message) + inside(panel, "Use")
+            whole(panel, message) + inside(panel, context.getString(R.string.translate_use))
         }
         assertEquals(emptyList<String>(), problems)
     }
@@ -111,7 +111,7 @@ class PanelTextsFitTest(private val language: String, private val fontScale: Flo
     /** Draw me always runs the keyboard's own model: another one picked in Settings changes nothing there. */
     @Test
     fun `Draw me never advises another model`() {
-        val page = mapOf("en" to "On-device AI", "ru" to "ИИ на телефоне", "iw" to "AI במכשיר").getValue(language)
+        val page = context.getString(R.string.page_ai) // the page's own title, which the messages name (#185)
         assertTrue(page in LlmFailure(LlmFailure.Kind.NOT_LOADED, "engine").panelText(context))
         val advised = LlmFailure.Kind.entries.map { LlmFailure(it, "engine").drawMeText(context) }.filter { page in it }
         assertEquals(emptyList<String>(), advised)
