@@ -1,0 +1,49 @@
+# The letter layouts of the alphabetic languages (part of #56 and #476)
+
+| File | What it is |
+|---|---|
+| `<id>.xml` | One layout in the app's `<keyboard>` format: a digit row and the letter rows. 27 Latin, 10 Cyrillic, 2 Georgian, 1 Greek and 1 Armenian |
+| `languages.tsv` | One row per language: its layouts, long-press letters and where they were checked |
+| `../layouts.py` | Checks all of it; `python -I tools/langpacks/layouts.py de` draws the layouts of one language |
+| `../test_layouts.py` | Tests: `python3 tools/langpacks/test_layouts.py` |
+
+The app does not read these files yet.
+
+## The table
+
+- **Rows:** every row of `../sources.tsv` in Latin, Cyrillic, Greek, Georgian or Armenian letters that does not need its
+  own engine, and `sr-Latn`, Serbian in Latin letters.
+- **layouts:** the usual one first. Every Latin language can also have `qwerty`, `qwertz`, `azerty`, `colemak` and
+  `dvorak`, listed or not; `layouts.py` checks those, too.
+- **long_press:** `a=ä à|o=ö`: the letters of the language (from CLDR, see `../CLDR-LICENSE.txt`) under each key. A letter
+  that has its own key on a layout is left out there. For some large languages the order was set by hand, for the others
+  it is the order of CLDR: **no order is counted from words yet**. Letters of loan words (é in German) are not here.
+  Bulgarian `ѝ` and Macedonian `ѐ` and `ѝ` are there too: the word lists keep them (`GRAVE_LETTERS` of `make_words.py`).
+- **status:** `checked` means that the first layout was found in a table that names the language (**basis**). `unchecked`
+  means that no such table was found, or that it says something else; **note** has the reason. It is about the
+  places of the keys, not the long presses. No native speaker has looked at any row.
+
+## Where the places of the keys are from
+
+The files are written by us; the places of letters are facts. They were compared with these tables, no file was copied:
+
+- `CLDR 42 android` and `CLDR 42 windows`: `keyboards/` of [unicode-org/cldr](https://github.com/unicode-org/cldr/tree/release-42/keyboards),
+  Unicode License. The Android ones are for phones; the Windows ones stand for the national layout. The standards
+  themselves were not read.
+- `AOSP`: the languages in `method.xml` of the AOSP keyboard, Apache-2.0.
+- `FlorisBoard`: its layouts, Apache-2.0.
+
+If a phone table exists, it is the first layout. Where we chose otherwise (Norwegian, Turkish, Ukrainian, Estonian) the note says so.
+
+## Rules that `layouts.py` checks
+
+- Every letter of the language is on a key or a long press, on each of its layouts. All of a to z, too, on Latin ones.
+- No letter is on a layout twice, no row has more than 12 keys, and there are three letter rows. Armenian has four, as in
+  AOSP: 38 letters do not fit three rows of 12.
+- The file is one that the app's strict loader (`KeyboardLoader.load(InputStream)`) takes, and the long presses fit the
+  language manifest.
+- In Ukrainian the apostrophe letter (ʼ) counts as typed by `'`, because its word list is written so. The other
+languages that have it (Hausa, Breton, Quechua, Uzbek and three more) have it under `c`, beside `'`, or on a key.
+
+Georgian has `cased="false"`: its letters count as small letters in Unicode, but nobody writes with its capitals, so
+the page needs no Shift.

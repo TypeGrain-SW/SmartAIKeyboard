@@ -65,7 +65,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 2
+        const val FORMAT = 3
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -241,6 +241,7 @@ data class LanguageManifest(
                 finalForms = letterMap(obj, "finalForms"),
                 wordMarks = letters(obj, "wordMarks", 16),
                 rareSpellingSlipLength = obj.optInt("rareSpellingSlipLength", 1..64) ?: Int.MAX_VALUE,
+                gluedParticles = letters(obj, "gluedParticles", 16),
             )
             obj.finish()
             // A manifest with no special rules gets the shared DEFAULT, as code did before.

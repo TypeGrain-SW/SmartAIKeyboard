@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="Türkçe F">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="f" lp="%"/>
+        <key l="g" lp="^"/>
+        <key l="ğ" lp="~"/>
+        <key l="ı" lp="|"/>
+        <key l="o" lp="["/>
+        <key l="d" lp="]"/>
+        <key l="r" lp="&lt;"/>
+        <key l="n" lp="&gt;"/>
+        <key l="h" lp="{"/>
+        <key l="p" lp="}"/>
+        <key l="q" lp="№"/>
+        <key l="w" lp="§"/>
+    </row>
+    <row>
+        <key l="u" lp="@"/>
+        <key l="i" lp="#"/>
+        <key l="e" lp="&amp;"/>
+        <key l="a" lp="*"/>
+        <key l="ü" lp="-"/>
+        <key l="t" lp="+"/>
+        <key l="k" lp="="/>
+        <key l="m" lp="("/>
+        <key l="l" lp=")"/>
+        <key l="y" lp="×"/>
+        <key l="ş" lp="÷"/>
+        <key l="x" lp="±"/>
+    </row>
+    <row>
+        <key l="j" lp="_"/>
+        <key l="ö" lp="$"/>
+        <key l="v" lp="&quot;'’«»„“”"/>
+        <key l="c" lp=":"/>
+        <key l="ç" lp=";"/>
+        <key l="z" lp="/"/>
+        <key l="s" lp="?"/>
+        <key l="b" lp="€£¥"/>
+    </row>
+</keyboard>

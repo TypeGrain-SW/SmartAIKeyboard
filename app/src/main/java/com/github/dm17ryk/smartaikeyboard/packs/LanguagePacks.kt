@@ -33,7 +33,8 @@ object LanguagePacks {
                 catalogAddress = CATALOG_ADDRESS,
                 network = { DownloadPrefs.decide(app) },
                 freeBytes = { app.noBackupFilesDir.usableSpace },
-                report = { DebugLog.event("language_pack", "problem" to it) },
+                // Not a field LogMask leaves whole: the text may quote what a broken pack says.
+                report = { DebugLog.event("language_pack", "detail" to it) },
             )
         }.also { store = it }
     }

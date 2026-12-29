@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="ΕΡΤΥ">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l=";" lp="%"/>
+        <key l="ς" lp="^"/>
+        <key l="ε" lp="~"/>
+        <key l="ρ" lp="|"/>
+        <key l="τ" lp="["/>
+        <key l="υ" lp="]"/>
+        <key l="θ" lp="&lt;"/>
+        <key l="ι" lp="&gt;"/>
+        <key l="ο" lp="{"/>
+        <key l="π" lp="}"/>
+    </row>
+    <row>
+        <key l="α" lp="@"/>
+        <key l="σ" lp="#"/>
+        <key l="δ" lp="&amp;"/>
+        <key l="φ" lp="*"/>
+        <key l="γ" lp="-"/>
+        <key l="η" lp="+"/>
+        <key l="ξ" lp="="/>
+        <key l="κ" lp="("/>
+        <key l="λ" lp=")"/>
+    </row>
+    <row>
+        <key l="ζ" lp="_"/>
+        <key l="χ" lp="$"/>
+        <key l="ψ" lp="&quot;'’«»„“”"/>
+        <key l="ω" lp=":"/>
+        <key l="β"/>
+        <key l="ν" lp="/"/>
+        <key l="μ" lp="?"/>
+    </row>
+</keyboard>
