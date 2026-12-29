@@ -95,6 +95,11 @@ ru-abbrev-9 | что | ТВ | keep | - | pass | #615, after a learned fix an abb
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-yo-1 | на | чёрно | keep | - | pass | #1017, a word the list had only with е
+ru-yo-2 | - | чёрно | keep | - | pass | #1017, a word the list had only with е
+ru-yo-3 | было | нечётко | keep | - | pass | #1017, an adverb the list had only with е
+ru-junk-1 | - | делаешы | fix | делаешь | pass | #1016, a misspelling the list had as a word
+ru-junk-2 | что | ёто | fix | это | pass | #1016, э read as ё in the source text
 ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
 ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
 ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш

@@ -83,6 +83,8 @@ MIN_EST = 10.0
 # corpus word (Lexicon.build keeps the corpus cut the ceiling of every word it lacks), so the counts
 # of the forms only rank them among themselves (completions, ties).
 GENERATED_MIN_COUNT = 15
+# The count of a word pair added for a word of yo/<lang>.txt: the least of the pairs' own.
+YO_PAIR_COUNT = 2
 # Lexemes this often used (summed over their forms) are the ones the slot shares are counted on.
 SHARE_MIN_LEXEME_COUNT = 2000
 # Fewest such lexemes a kind of lexeme needs for shares of its own.
@@ -420,6 +422,51 @@ def drop_junk(lang, corpus, second):
     return {w: c for w, c in corpus.items() if w not in words}
 
 
+def misspelt_words(lang):
+    """The known misspellings, assets/misspell/<lang>.txt."""
+    return {w for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
+
+
+def check_letter_pairs(lang, words):
+    """Stops when one of [words] has a letter pair the language's spelling does not have (#1016): the "pair"
+    lines of letter_pairs/<lang>.txt, but for the words of its "name" lines and the known misspellings, which the
+    build takes out."""
+    path = os.path.join(HERE, 'letter_pairs', f'{lang}.txt')
+    lines = read_pairs(path)
+    pairs = [v for kind, v in lines if kind == 'pair']
+    names = {v for kind, v in lines if kind == 'name'} | misspelt_words(lang)
+    wrong = sorted(w for w in words if w not in names and any(p in w for p in pairs))
+    if wrong:
+        sys.exit(f'{path}: words with a letter pair the spelling does not have: {", ".join(wrong)}. '
+                 f'Misspelt: a line in drop/{lang}.txt or misspell/{lang}.txt; a real name: a "name" line in {path}')
+
+
+def yo_words(m, lang, words, left_out):
+    """The words of yo/<lang>.txt (#1017): read by hand, each a word of [words] whose right spelling has "ё"
+    where the list has only "е". Stops on a line that does not add the "ё" spelling of a word of the list, and
+    on one of [left_out] (folded): the exclude file knows it to take fixes from other words."""
+    path = os.path.join(HERE, 'yo', f'{lang}.txt')
+    out = [w for w, _ in read_pairs(path)]
+    wrong = [w for w in out if 'ё' not in w or m.fold(w) not in words or m.fold(w) in left_out]
+    if wrong:
+        sys.exit(f'{path}: not the "ё" spelling of a word of the list, or in exclude/{lang}.txt: {", ".join(wrong)}')
+    return out
+
+
+def write_yo_pairs(lang, path):
+    """Adds to the word pairs [path] those of yo/<lang>.txt they lack (#1017): a word with the words before it named
+    after a tab, each with YO_PAIR_COUNT. Without a pair the word is put down as a slip of a more common one there."""
+    pairs = [f'{b} {w}' for w, before in read_pairs(os.path.join(HERE, 'yo', f'{lang}.txt')) for b in before.split()]
+    if not pairs:
+        return
+    with open(path, encoding='utf-8', newline='') as f:
+        text = f.read()
+    eol = '\r\n' if '\r\n' in text else '\n'
+    have = {line.split('\t', 1)[0] for line in text.splitlines()}
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text + ''.join(f'{p}\t{YO_PAIR_COUNT}{eol}' for p in pairs if p not in have))
+
+
 def fill_paradigms(m, lexemes, known, left_out, second, min_uses=FILL_MIN_USES):
     """The forms that fill the paradigms of lexemes the list shows (#703): every addable form of a lexeme
     with FILL_MIN_USES uses or more in the list (or seeded), not [known] (folded) nor [left_out], not a
@@ -504,7 +551,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a
     # form left out would block the same fix.
     excluded = {m.fold(w) for w, _ in read_pairs(os.path.join(HERE, 'exclude', f'{lang}.txt'))}
-    misspelt = {m.fold(w) for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
+    misspelt = {m.fold(w) for w in misspelt_words(lang)}
     lexemes = {}
 
     def lexeme(key, parse):
@@ -670,11 +717,16 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     real_words = sorted({s for w in set(found) - set(twins) for s in (w, m.fold(w))})
     for word in twins:
         out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
+    # Last, so that these spellings change nothing the steps above choose.
+    yo = [w for w in yo_words(m, lang, exact | set(out), excluded) if w not in exact and w not in out]
+    for word in yo:
+        out[word] = GENERATED_MIN_COUNT
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
               f'{len(filled)} forms filling paradigms, '
               f'{len(twins)} real forms one spelling slip from a word, {len(real_words)} more left as typed; '
+              f'{len(yo)} words with their "ё"; '
               f'{len(out)} forms to add', file=sys.stderr)
     return corpus, out, real_words
 
@@ -691,12 +743,13 @@ def main():
     args = ap.parse_args()
     path = args.dict or os.path.join(REPO, 'app/src/main/assets/dict', f'{args.lang}.txt')
     corpus, added, real_words = build(args.lang, path, explain=set(args.explain), min_est=args.min_est, fill_min=args.fill_min)
+    tail = kept_tail(path)
+    check_letter_pairs(args.lang, [*corpus, *added, *(l.split('\t', 1)[0] for l in tail if not l.startswith('#'))])
     ordered = sorted(added.items(), key=lambda kv: (-kv[1], kv[0]))
     if args.report:
         with open(args.report, 'w', encoding='utf-8', newline='\n') as f:
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
     if args.write:
-        tail = kept_tail(path)
         written = set(corpus) | set(added)
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.writelines(f'{w}\t{c}\n' for w, c in corpus.items())
@@ -705,6 +758,7 @@ def main():
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
             # The brand names stay; one that is now a form of this script is listed once, as the form.
             f.writelines(f'{l}\n' for l in tail if l.startswith('#') or l.split('\t', 1)[0] not in written)
+        write_yo_pairs(args.lang, os.path.splitext(path)[0] + '.bigrams.txt')
         write_real_words(spelling_path(args.lang), real_words, as_typed_lines(args.lang, real_words))
     by_count = Counter(c for _, c in ordered)
     print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}; {len(real_words)} real words left as typed')
