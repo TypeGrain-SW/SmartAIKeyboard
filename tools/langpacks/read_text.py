@@ -35,16 +35,19 @@ MIN_WORDS = 4
 COMMON_WORDS = 200
 MIN_COMMON = 0.2  # of the words of a sentence
 MAX_FOREIGN = 0.25
-SENTENCE_END = re.compile(r'[.!?…]["»”“\')\]]*\s+(?=[^\w\s]*([^\W\d_]))')
-ENDS = re.compile(r'[.!?…]["»”“\')\]]*$')
-PARTING = re.compile(r'[:;()\[\]{}"«»„“”‹›—–|/=<>*•]|\.\.\.|…|\s[-\'‘]|[\'’]\s|[.!?]')
+END_SIGNS = '.!?…।॥۔؟։።។။'  # also those of the Indian, Arabic, Armenian, Ethiopic, Khmer and Burmese scripts
+SENTENCE_END = re.compile(r'[%s]["»”“\')\]]*\s+(?=[^\w\s]*([^\W\d_]))' % END_SIGNS)
+ENDS = re.compile(r'[%s]["»”“\')\]]*$' % END_SIGNS)
+NO_CAPITALS = re.compile('[\u10d0-\u10ff]')  # Georgian letters are small ones to Unicode, but its sentences start with them
+IN_ITALICS = '\ue000'  # stands for a text in italics: a paragraph may start with it, but not with the "|" of a table
+PARTING = re.compile(r'[:;()\[\]{}"«»„“”‹›—–|/=<>*•‘%s%s]' % (END_SIGNS, IN_ITALICS))
 ITALICS = re.compile(r"(?<!')''(?!')[^\n]*?(?<!')''(?!')")
 NOT_PROSE = re.compile(r'[=*#:;|!{]')
 
 
 def sentence(text, letters, cache):
     """The line of one sentence, or an empty one when it has no word."""
-    out, end = [], 0
+    out, end, quoted = [], 0, False
     text = letters.cased(text)
     for match in letters.token.finditer(text):
         if out and out[-1] != PART and PARTING.search(text[end:match.start()] + ' '):
@@ -59,8 +62,17 @@ def sentence(text, letters, cache):
             if len(cache) > 1000000:
                 cache.clear()
             cache[raw] = word
+        # A hyphen that stands alone and single quotes around words part the sentence, as other signs do. A quote sign
+        # that none opened is an apostrophe ("un po' di").
+        opens = bool(word) and raw[0] == "'" != word[0]
+        closes = bool(word) and (quoted or opens) and raw[-1] == "'" != word[-1]
+        if out and out[-1] != PART and (opens or not word):
+            out.append(PART)
         if word:
             out.append(word)
+        if closes:
+            out.append(PART)
+        quoted = (quoted or opens) and not closes
     while out and out[-1] == PART:
         out.pop()
     return ' '.join(out)
@@ -70,7 +82,7 @@ def sentences(text):
     """The text cut after every end sign that a word with a small first letter does not follow ("z. b." is not cut)."""
     start = 0
     for match in SENTENCE_END.finditer(text):
-        if not match.group(1).islower():
+        if not match.group(1).islower() or NO_CAPITALS.match(match.group(1)):
             yield text[start:match.end()]
             start = match.end()
     yield text[start:]
@@ -124,7 +136,7 @@ def is_prose(line, letters, common):
 def article(wikitext, letters, common, cache):
     """The sentences of one article."""
     out = []
-    for paragraph in make_words.plain(ITALICS.sub(' | ', wikitext)).split('\n'):
+    for paragraph in make_words.plain(ITALICS.sub(' %s ' % IN_ITALICS, wikitext)).split('\n'):
         paragraph = paragraph.strip()
         if not paragraph or NOT_PROSE.match(paragraph):
             continue

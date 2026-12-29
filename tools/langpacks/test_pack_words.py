@@ -37,12 +37,28 @@ class ReadText(unittest.TestCase):
     def test_a_sentence_keeps_its_capitals_and_marks_foreign_words_and_signs(self):
         self.assertEqual(line('Vivo en Madrid, (creo) con Борис.'), 'Vivo en Madrid | creo | con ·')
 
+    def test_a_lone_hyphen_and_single_quotes_part(self):
+        self.assertEqual(line("Vive en casa - Perro dijo 'Hola Ana' y (Gato)"), 'Vive en casa | Perro dijo | Hola Ana | y | Gato')
+
+    def test_an_apostrophe_at_the_end_of_a_word_does_not_part(self):
+        self.assertEqual(line("un po' di pane", 'it'), 'un po di pane')
+
     def test_a_comma_does_not_part(self):
         self.assertEqual(line('sí, claro'), 'sí claro')
 
     def test_sentences_end_at_a_sign_before_a_capital_only(self):
         self.assertEqual([s.strip() for s in read_text.sentences('Es p. ej. así. Ya está. ¿Qué?')], ['Es p. ej. así.', 'Ya está.', '¿Qué?'])
         self.assertEqual(len(list(read_text.sentences('Це т. зв. слово. Так.'))), 2)
+
+    def test_sentences_of_other_scripts_end_at_their_own_signs(self):
+        for text in ('यह राम का घर है। वह घर में है।', 'یہ گھر ہے۔ وہ گھر ہے۔', 'Սա տուն է։ Նա տանն է։', 'ეს სახლია. ის სახლშია.'):
+            self.assertEqual(len(list(read_text.sentences(text))), 2, text)
+        got = read_text.article('यह राम का घर है। वह घर में है अब।', letters('hi'), {'है', 'घर', 'का', 'में'}, {})
+        self.assertEqual(len(got), 2)
+
+    def test_a_paragraph_that_starts_with_italics_is_read(self):
+        got = read_text.article("''La casa'' es una novela de Ana. La casa es de Ana en Madrid.", letters('es'), {'la', 'es', 'de'}, {})
+        self.assertEqual(got, ['es una novela de Ana', 'La casa es de Ana en Madrid'])
 
     def test_the_part_does_not_depend_on_signs_or_capitals(self):
         es = letters('es')
@@ -90,6 +106,14 @@ class Words(unittest.TestCase):
         kept, dropped = cleaned('la casa', 'la casa XVII\nla casa OTAN')
         self.assertEqual((dropped['xvii'], dropped['otan']), ('code', 'code'))
         self.assertIn('casa', kept)
+
+    def test_a_word_shouted_once_is_no_code(self):
+        self.assertIn('traedme', cleaned('Traedme la casa\n' * 50 + 'la casa TRAEDME', 'la casa')[0])
+
+    def test_turkish_abbreviations_keep_their_dotted_i(self):
+        cleaner = pack_words.Cleaner(forms('bir ev', 'tr'), forms('bir İTÜ\nbir ev', 'tr', 300), 0.5)
+        cleaner.clean()
+        self.assertEqual(cleaner.short_forms(), ['İTÜ'])
 
     def test_common_codes_become_abbreviations_but_roman_numbers_do_not(self):
         cleaner = pack_words.Cleaner(forms('la casa'), forms('la XVII\nla OTAN\nla UE', pages=300), 0.5)
@@ -149,6 +173,11 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms('це Том\n' * 9, 'uk'), forms('це том\nце книга', 'uk', 30), 0.5)
         self.assertFalse(cleaner.is_name('том'))
         self.assertAlmostEqual(cleaner.frequency('том'), cleaner.wiki.share('том'))
+
+    def test_a_pronoun_with_a_capital_is_no_name(self):
+        cleaner = pack_words.Cleaner(forms("so I go\nso I'm here\n" * 5, 'en'), forms('so I go\nso we go\nwe go there', 'en', 30), 0.5)
+        for word in ('i', "i'm"):
+            self.assertGreater(cleaner.frequency(word), cleaner.wiki.share(word))
 
     def test_sentences_of_a_bot_count_only_so_often(self):
         with tempfile.TemporaryDirectory() as folder:
