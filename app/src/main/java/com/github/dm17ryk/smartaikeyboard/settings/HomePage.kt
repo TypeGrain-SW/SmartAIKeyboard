@@ -14,6 +14,8 @@ import androidx.core.view.isVisible
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
+import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -45,6 +47,7 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
             val described = ctx.getString(page.descriptionRes)
             val description = if (page == SettingsPage.ABOUT) withToTest(ctx, described) else described
             addView(ctx.navRow(page.glyph, ctx.getString(page.titleRes), description) { open(page) }, navRowParams(ctx))
+            if (page == SettingsPage.HELP) helpRows(host).forEach { addView(it, navRowParams(ctx)) }
         }
         addView(ctx.section(R.string.home_start_over_section))
         addView(ctx.button(R.string.home_restore_button) { confirmRestore(host) })
@@ -55,6 +58,25 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         move?.onStart?.invoke()
         cards.onStart()
     })
+}
+
+/**
+ * Under Help & feedback (#116), one tap from the home list: the feature guides (the public wiki, one page
+ * for each feature) and the feedback form. A build without the crash relay has no form: its Feedback row
+ * opens Help & feedback, which says that its rows go to GitHub and need an account there.
+ */
+private fun helpRows(host: SettingsHost): List<View> {
+    val ctx = host.activity
+    val form = FeedbackRelay.available
+    return listOf(
+        ctx.navRow("📚", ctx.getString(R.string.home_guides), ctx.getString(R.string.home_guides_desc)) {
+            ctx.openInTab(GithubLinks.wikiHome(ctx.resources.configuration.locales[0].language))
+        },
+        ctx.navRow("✉️", ctx.getString(R.string.help_feedback_section), ctx.getString(if (form) R.string.page_feedback_desc else R.string.home_feedback_github_desc)) {
+            // The form keeps the kind chosen last; it can be changed there.
+            if (form) host.openFeedback(FeedbackDraft.kind) else host.open(SettingsPage.HELP)
+        },
+    )
 }
 
 /**

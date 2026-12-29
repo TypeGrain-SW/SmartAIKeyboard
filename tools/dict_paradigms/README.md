@@ -25,7 +25,7 @@ python -m venv .venv
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 - `--fill-min N` changes the least uses of a lexeme whose paradigm is filled (default `FILL_MIN_USES`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `as_typed/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -86,7 +86,13 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - `drop/<lang>.txt`: corpus words that are no word and stand for no one word ("есеис"), one per line
   with the reason, left out of the list. The tool stops on a word the second dictionary has; check
   the morphology and the capitals of the corpus by hand before adding one: a name's form ("мелтона"
-  of "Мелтон") is not junk.
+  of "Мелтон") is not junk. Some are KOI8 text read as Windows-1251 ("анчяэ" was "боюсь", #1016); the list
+  has about 900 more of these. They teach the letter model, so taking many out moves other answers: measure first.
+- `letter_pairs/<lang>.txt`: letter pairs the spelling does not have ("жы", "чя"), and the real names that
+  have one ("шымкент"). The tool stops when any other word of the list has such a pair (#1016).
+- `yo/<lang>.txt`: words the list has only with "е" where "ё" is right ("чёрно", #1017), read by hand, one per
+  line. Each is added with "ё" and `GENERATED_MIN_COUNT`; the "е" spelling stays.
+  Words after a tab are words before it ("на"): `--write` adds those pairs to `<lang>.bigrams.txt` with the least count.
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",
