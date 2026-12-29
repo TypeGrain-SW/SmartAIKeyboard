@@ -71,6 +71,8 @@ class Corrector(
      * language that has them also keeps a one-letter word glued onto the next one ([gluedFirstWord]).
      */
     private val gluedParticles: String = "",
+    /** [LanguageRules.letterMarks]: the marks with which a word is still one of this language to check (#994). */
+    val letterMarks: String = "",
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -820,6 +822,10 @@ class Corrector(
         return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
 
+    /** The name [word] is after [previous] ([ProperNouns.nameOf]), with "Capitalize names" on; the word itself is never corrected (#947). */
+    fun nameOf(word: String, previous: String?): String? =
+        if (capitalizeNames) properNouns.nameOf(word, previous) { w -> keptWords.holds(w) || userWords.holds(w) } else null
+
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).
@@ -1496,8 +1502,9 @@ class Corrector(
             else -> null
         }
         // A frequent pair with a far key that leads every other reading by [Config.farSplitLead] may go in (#414):
-        // its cost, the split's and the far key's, is over what any correction may cost.
-        if (farSlipSplitTexts.isNotEmpty()) best.values.maxByOrNull { it.score }?.takeIf { it.text in farSlipSplitTexts }?.let { top ->
+        // its cost, the split's and the far key's, is over what any correction may cost. Never where a hyphen was typed:
+        // that key is no slip, and "может быть" for "может-быть" is only offered (#621).
+        if (farSlipSplitTexts.isNotEmpty() && '-' !in lower) best.values.maxByOrNull { it.score }?.takeIf { it.text in farSlipSplitTexts }?.let { top ->
             if (best.values.all { it.text == top.text || top.score - it.score >= config.farSplitLead }) {
                 best[top.text] = top.copy(cost = minOf(top.cost, config.autoMaxCost))
                 farSlipSplitTexts -= top.text

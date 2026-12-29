@@ -103,14 +103,16 @@ class Phrases(lines: List<String>) {
             if (sentence.isNotEmpty() && !sentence.last().isWhitespace()) return emptyList()
             var words = sentence.split(' ', '\t').filter { it.isNotEmpty() }
             if (cutOff && end < 0) words = words.drop(1)
-            return words.takeLastWhile { w -> w.all { it.isLetter() || it in WORD_INNER } }.takeLast(MAX_BEFORE)
+            return words.takeLastWhile { w -> w.all(::inWord) }.takeLast(MAX_BEFORE)
         }
 
-        /** Characters inside a word besides letters: apostrophes ("don't"), hyphens, Hebrew geresh and gershayim. */
-        private const val WORD_INNER = "'’-׳״"
+        /** Characters inside a word besides letters and the marks of the languages ([WordMarks]): apostrophes ("don't") and hyphens. */
+        private const val WORD_INNER = "'’-"
 
-        /** [word] can be one word of a phrase: letters, and the marks inside words ([WORD_INNER]). */
-        fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all { it.isLetter() || it in WORD_INNER }
+        private fun inWord(c: Char): Boolean = c.isLetter() || c in WORD_INNER || c in WordMarks
+
+        /** [word] can be one word of a phrase: letters, and the marks inside words ([inWord]). */
+        fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all(::inWord)
 
         fun load(reader: BufferedReader): Phrases = Phrases(
             reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList(),

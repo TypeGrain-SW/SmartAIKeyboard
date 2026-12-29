@@ -1,6 +1,6 @@
 The license of ONNX Runtime 1.28.2, and after it Microsoft's notices for the software of others in it
 https://github.com/microsoft/onnxruntime
-The authors' e-mail addresses are left out here; nothing else is changed. The original:
+The notices are copied word for word from:
 https://github.com/microsoft/onnxruntime/blob/v1.28.2/ThirdPartyNotices.txt
 
 MIT License
@@ -187,7 +187,7 @@ Copyright notice:
   3. This notice may not be removed or altered from any source distribution.
 
   Jean-loup Gailly        Mark Adler
-  [address left out]          [address left out]
+  jloup@gzip.org          madler@alumni.caltech.edu
 
 If you use the zlib library in a product, we would appreciate *not* receiving
 lengthy legal documents to sign.  The sources are provided for free but without
@@ -202,7 +202,7 @@ _____
 
 pybind/pybind11
 
-Copyright (c) 2016 Wenzel Jakob <[address left out]>, All rights reserved.
+Copyright (c) 2016 Wenzel Jakob <wenzel.jakob@epfl.ch>, All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -1763,48 +1763,48 @@ CONTRIBUTORS
 #
 # Please keep the list sorted.
 
-Albert Pretorius <[address left out]>
-Arne Beer <[address left out]>
-Billy Robert O'Neal III <[address left out]> <[address left out]>
-Chris Kennelly <[address left out]> <[address left out]>
-Christopher Seymour <[address left out]>
-David Coeurjolly <[address left out]>
-Deniz Evrenci <[address left out]>
-Dominic Hamon <[address left out]> <[address left out]>
-Dominik Czarnota <[address left out]>
-Eric Fiselier <[address left out]>
-Eugene Zhuk <[address left out]>
-Evgeny Safronov <[address left out]>
-Federico Ficarelli <[address left out]>
-Felix Homann <[address left out]>
-Ismael Jimenez Martinez <[address left out]>
-Jern-Kuan Leong <[address left out]>
-JianXiong Zhou <[address left out]>
-Joao Paulo Magalhaes <[address left out]>
-John Millikin <[address left out]>
-Jussi Knuuttila <[address left out]>
-Kai Wolf <[address left out]>
-Kishan Kumar <[address left out]>
-Kaito Udagawa <[address left out]>
-Lei Xu <[address left out]>
-Matt Clarkson <[address left out]>
-Maxim Vafin <[address left out]>
-Nick Hutchinson <[address left out]>
-Oleksandr Sochka <[address left out]>
-Pascal Leroy <[address left out]>
-Paul Redmond <[address left out]>
-Pierre Phaneuf <[address left out]>
-Radoslav Yovchev <[address left out]>
-Raul Marin <[address left out]>
-Ray Glover <[address left out]>
-Robert Guo <[address left out]>
-Roman Lebedev <[address left out]>
-Shuo Chen <[address left out]>
-Tobias Ulvgård <[address left out]>
-Tom Madams <[address left out]> <[address left out]>
-Yixuan Qiu <[address left out]>
-Yusuke Suzuki <[address left out]>
-Zbigniew Skowron <[address left out]>
+Albert Pretorius <pretoalb@gmail.com>
+Arne Beer <arne@twobeer.de>
+Billy Robert O'Neal III <billy.oneal@gmail.com> <bion@microsoft.com>
+Chris Kennelly <ckennelly@google.com> <ckennelly@ckennelly.com>
+Christopher Seymour <chris.j.seymour@hotmail.com>
+David Coeurjolly <david.coeurjolly@liris.cnrs.fr>
+Deniz Evrenci <denizevrenci@gmail.com>
+Dominic Hamon <dma@stripysock.com> <dominic@google.com>
+Dominik Czarnota <dominik.b.czarnota@gmail.com>
+Eric Fiselier <eric@efcs.ca>
+Eugene Zhuk <eugene.zhuk@gmail.com>
+Evgeny Safronov <division494@gmail.com>
+Federico Ficarelli <federico.ficarelli@gmail.com>
+Felix Homann <linuxaudio@showlabor.de>
+Ismael Jimenez Martinez <ismael.jimenez.martinez@gmail.com>
+Jern-Kuan Leong <jernkuan@gmail.com>
+JianXiong Zhou <zhoujianxiong2@gmail.com>
+Joao Paulo Magalhaes <joaoppmagalhaes@gmail.com>
+John Millikin <jmillikin@stripe.com>
+Jussi Knuuttila <jussi.knuuttila@gmail.com>
+Kai Wolf <kai.wolf@gmail.com>
+Kishan Kumar <kumar.kishan@outlook.com>
+Kaito Udagawa <umireon@gmail.com>
+Lei Xu <eddyxu@gmail.com>
+Matt Clarkson <mattyclarkson@gmail.com>
+Maxim Vafin <maxvafin@gmail.com>
+Nick Hutchinson <nshutchinson@gmail.com>
+Oleksandr Sochka <sasha.sochka@gmail.com>
+Pascal Leroy <phl@google.com>
+Paul Redmond <paul.redmond@gmail.com>
+Pierre Phaneuf <pphaneuf@google.com>
+Radoslav Yovchev <radoslav.tm@gmail.com>
+Raul Marin <rmrodriguez@cartodb.com>
+Ray Glover <ray.glover@uk.ibm.com>
+Robert Guo <robert.guo@mongodb.com>
+Roman Lebedev <lebedev.ri@gmail.com>
+Shuo Chen <chenshuo@chenshuo.com>
+Tobias Ulvgård <tobias.ulvgard@dirac.se>
+Tom Madams <tom.ej.madams@gmail.com> <tmadams@google.com>
+Yixuan Qiu <yixuanq@gmail.com>
+Yusuke Suzuki <utatane.tea@gmail.com>
+Zbigniew Skowron <zbychs@gmail.com>
 
 AUTHORS
 
@@ -1818,43 +1818,43 @@ AUTHORS
 #
 # Please keep the list sorted.
 
-Albert Pretorius <[address left out]>
-Arne Beer <[address left out]>
+Albert Pretorius <pretoalb@gmail.com>
+Arne Beer <arne@twobeer.de>
 Carto
-Christopher Seymour <[address left out]>
-David Coeurjolly <[address left out]>
-Deniz Evrenci <[address left out]>
+Christopher Seymour <chris.j.seymour@hotmail.com>
+David Coeurjolly <david.coeurjolly@liris.cnrs.fr>
+Deniz Evrenci <denizevrenci@gmail.com>
 Dirac Research
-Dominik Czarnota <[address left out]>
-Eric Fiselier <[address left out]>
-Eugene Zhuk <[address left out]>
-Evgeny Safronov <[address left out]>
-Federico Ficarelli <[address left out]>
-Felix Homann <[address left out]>
+Dominik Czarnota <dominik.b.czarnota@gmail.com>
+Eric Fiselier <eric@efcs.ca>
+Eugene Zhuk <eugene.zhuk@gmail.com>
+Evgeny Safronov <division494@gmail.com>
+Federico Ficarelli <federico.ficarelli@gmail.com>
+Felix Homann <linuxaudio@showlabor.de>
 Google Inc.
 International Business Machines Corporation
-Ismael Jimenez Martinez <[address left out]>
-Jern-Kuan Leong <[address left out]>
-JianXiong Zhou <[address left out]>
-Joao Paulo Magalhaes <[address left out]>
-Jussi Knuuttila <[address left out]>
-Kaito Udagawa <[address left out]>
-Kishan Kumar <[address left out]>
-Lei Xu <[address left out]>
-Matt Clarkson <[address left out]>
-Maxim Vafin <[address left out]>
+Ismael Jimenez Martinez <ismael.jimenez.martinez@gmail.com>
+Jern-Kuan Leong <jernkuan@gmail.com>
+JianXiong Zhou <zhoujianxiong2@gmail.com>
+Joao Paulo Magalhaes <joaoppmagalhaes@gmail.com>
+Jussi Knuuttila <jussi.knuuttila@gmail.com>
+Kaito Udagawa <umireon@gmail.com>
+Kishan Kumar <kumar.kishan@outlook.com>
+Lei Xu <eddyxu@gmail.com>
+Matt Clarkson <mattyclarkson@gmail.com>
+Maxim Vafin <maxvafin@gmail.com>
 MongoDB Inc.
-Nick Hutchinson <[address left out]>
-Oleksandr Sochka <[address left out]>
-Paul Redmond <[address left out]>
-Radoslav Yovchev <[address left out]>
-Roman Lebedev <[address left out]>
-Shuo Chen <[address left out]>
-Steinar H. Gunderson <[address left out]>
+Nick Hutchinson <nshutchinson@gmail.com>
+Oleksandr Sochka <sasha.sochka@gmail.com>
+Paul Redmond <paul.redmond@gmail.com>
+Radoslav Yovchev <radoslav.tm@gmail.com>
+Roman Lebedev <lebedev.ri@gmail.com>
+Shuo Chen <chenshuo@chenshuo.com>
+Steinar H. Gunderson <sgunderson@bigfoot.com>
 Stripe, Inc.
-Yixuan Qiu <[address left out]>
-Yusuke Suzuki <[address left out]>
-Zbigniew Skowron <[address left out]>
+Yixuan Qiu <yixuanq@gmail.com>
+Yusuke Suzuki <utatane.tea@gmail.com>
+Zbigniew Skowron <zbychs@gmail.com>
 
 _____
 
@@ -2835,7 +2835,7 @@ http://www.google.com/codesearch/p?hl=en#dR3YEbitojA/COPYING&q=GetSystemTimeAsFi
 
 The license of this code is:
 
-Copyright (c) 2003-2008, Jouni Malinen <[address left out]> and contributors
+Copyright (c) 2003-2008, Jouni Malinen <j@w1.fi> and contributors
 All Rights Reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -3606,7 +3606,7 @@ _____
    =======================
 
    :Author:  Lisandro Dalcin
-   :Contact: [address left out]
+   :Contact: dalcinl@gmail.com
 
 
    Copyright (c) 2019, Lisandro Dalcin.
@@ -3841,7 +3841,7 @@ huggingface/transformers
 _____
 msgpack/msgpack-python
 
-Copyright (C) 2008-2011 INADA Naoki <[address left out]>
+Copyright (C) 2008-2011 INADA Naoki <songofacandy@gmail.com>
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
@@ -5570,7 +5570,7 @@ https://github.com/curl
 
 COPYRIGHT AND PERMISSION NOTICE
 
-Copyright (C) Daniel Stenberg, <[address left out]>, and many
+Copyright (C) Daniel Stenberg, <daniel@haxx.se>, and many
 contributors, see the THANKS file.
 
 All rights reserved.
@@ -6137,7 +6137,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
 END OF TERMS AND CONDITIONS
 
-Copyright 2024-2025 Arm Limited and/or its affiliates <[address left out]>
+Copyright 2024-2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 
