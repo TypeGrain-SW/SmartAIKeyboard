@@ -93,7 +93,7 @@ class LlmKeyboardService : InputMethodService() {
     private lateinit var dyn: DynamicKeyboardView
     private val keyboardLanguages by lazy { KeyboardLanguages(this) }
     /** What the settings held when [languages] was read ([reloadLanguages]). */
-    private var languagesStored: List<String?>? = null
+    private var languagesStored: List<Any?>? = null
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {

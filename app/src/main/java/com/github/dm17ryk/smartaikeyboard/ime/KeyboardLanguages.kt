@@ -105,9 +105,8 @@ class KeyboardLanguages(
             installed.values.filter { pack -> bundled.none { it.id == pack.id } }.map { Found(it.manifest, null, it) }
     }
 
-    /** What is stored now, and the packs here: when it is equal to what it was, [enabled] gives the same languages. */
-    fun stored(): List<String?> =
-        listOf(prefs.languages, prefs.languageLayouts) + packs().map { "${it.id} ${it.manifest.version}" }
+    /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] gives the same languages. */
+    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.manifest.version })
 
     /** The languages the keyboard types, in the order of the language key. Never empty. */
     fun enabled(): List<KeyboardLanguage> = enabled(found())
@@ -172,6 +171,10 @@ class KeyboardLanguages(
         prefs.languageLayouts = (storedLayouts() + (id to layout)).entries.joinToString(",") { "${it.key}=${it.value}" }
         return true
     }
+
+    /** Whether the language of [pack] has keys: a layout of its own that can be read, or one of the app's. */
+    fun canType(pack: PackSource): Boolean =
+        pack.id in KeyboardLanguage.BUNDLED_IDS || onLayout(Found(pack.manifest, null, pack), null) != null
 
     /** Stores [shown] as the languages on, and after them those stored that this phone cannot show now: they may come back. */
     private fun store(shown: List<String>) {
