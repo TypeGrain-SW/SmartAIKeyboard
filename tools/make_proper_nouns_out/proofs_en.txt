@@ -1,101 +1,198 @@
 # Names put in by themselves that are words of dict/en.txt and spellings of the Wikidata
 # snapshot, or forms of first names that are words of it or ordinary words too, and their proof
 # (#678, #725). Written by tools/make_proper_nouns.py; read by ProperNounsTest and FirstNamesTest.
+Abbie	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 0 with a capital, 0 in lower case
 Abbott	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 Adidas	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Adolphus	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 0 with a capital, 0 in lower case
+Adrien	en_US: no lower-case word; Wikidata: a first name of 46 people, counts: 0 with a capital, 0 in lower case
 Aeroflot	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Afula	en_US: no lower-case word; Wikidata: a town of Israel (Afula), counts: 0 with a capital, 0 in lower case
+Aidan	en_US: no lower-case word; Wikidata: a first name of 119 people, counts: 1 with a capital, 0 in lower case
 Airbnb	hand list BRANDS
 Akko	en_US: no lower-case word; Wikidata: a town of Israel (Acre), counts: 0 with a capital, 0 in lower case
+Alain	en_US: no lower-case word; Wikidata: a first name of 295 people, counts: 3 with a capital, 0 in lower case
+Alasdair	en_US: no lower-case word; Wikidata: a first name of 77 people, counts: 0 with a capital, 0 in lower case
+Alastair	en_US: no lower-case word; Wikidata: a first name of 250 people, counts: 0 with a capital, 0 in lower case
+Albus	en_US: no lower-case word; Wikidata: a character in 83 Wikipedias, counts: 0 with a capital, 0 in lower case
 Alcoa	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Aleksandr	en_US: no lower-case word; Wikidata: a first name of 141 people, counts: 0 with a capital, 0 in lower case
+Alexa	en_US: no lower-case word; Wikidata: a first name of 86 people, counts: 2 with a capital, 0 in lower case
+Alexandre	en_US: no lower-case word; Wikidata: a first name of 258 people, counts: 2 with a capital, 0 in lower case
+Alfie	en_US: no lower-case word; Wikidata: a first name of 51 people, counts: 0 with a capital, 0 in lower case
+Algernon	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 0 with a capital, 0 in lower case
+Aloysius	en_US: no lower-case word; Wikidata: a first name of 104 people, counts: 0 with a capital, 0 in lower case
+Alun	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
+Ambrose	en_US: no lower-case word; Wikidata: a first name of 137 people, counts: 0 with a capital, 0 in lower case
 Amgen	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Amidala	en_US: no lower-case word; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
+Amir	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 0 with a capital, 0 in lower case
+Andreas	en_US: no lower-case word; Wikidata: a first name of 64 people, counts: 0 with a capital, 0 in lower case
+Aquaman	en_US: no lower-case word; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
+Arabella	en_US: no lower-case word; Wikidata: a first name of 43 people, counts: 0 with a capital, 0 in lower case
 Arad	en_US: no lower-case word; Wikidata: a town of Israel (Arad), counts: 0 with a capital, 0 in lower case
+Aragorn	en_US: no lower-case word; Wikidata: a character in 54 Wikipedias, counts: 0 with a capital, 0 in lower case
+Ariane	en_US: no lower-case word; Wikidata: a first name of 63 people, counts: 2 with a capital, 0 in lower case
+Arnie	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 3 with a capital, 0 in lower case
 Asahi	counts: 10 with a capital, 0 in lower case
+Asher	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 1 with a capital, 0 in lower case
 Ashkelon	en_US: no lower-case word; Wikidata: a town of Israel (Ashkelon), counts: 2 with a capital, 0 in lower case
 Ata	en_US: no lower-case word; Wikidata: a town of Israel (Kiryat Ata), counts: 1 with a capital, 0 in lower case
 Audi	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
 Avon	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Azor	en_US: no lower-case word; Wikidata: a town of Israel (Azor), counts: 0 with a capital, 0 in lower case
 Bacardi	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Baggins	en_US: no lower-case word; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
 Baikal	counts: 5 with a capital, 0 in lower case
 Barclays	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Batgirl	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Bayer	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
 Bechtel	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Beersheba	en_US: no lower-case word; Wikidata: a town of Israel (Beersheba), counts: 1 with a capital, 0 in lower case
+Benoit	en_US: no lower-case word; Wikidata: a first name of 73 people, counts: 1 with a capital, 0 in lower case
 Bentley	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Bernhard	en_US: no lower-case word; Wikidata: a first name of 50 people, counts: 0 with a capital, 0 in lower case
+Bethan	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 0 with a capital, 0 in lower case
 Bialik	en_US: no lower-case word; Wikidata: a town of Israel (Kiryat Bialik), counts: 0 with a capital, 0 in lower case
+Bing	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 2 with a capital, 0 in lower case
 Blackstone	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Boeing	counts: 12 with a capital, 0 in lower case
+Borat	en_US: no lower-case word; Wikidata: a character in 45 Wikipedias, counts: 1 with a capital, 0 in lower case
+Boromir	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Bosch	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Bose	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Bowser	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 1 with a capital, 0 in lower case
 Brak	en_US: no lower-case word; Wikidata: a town of Israel (Bnei Brak), counts: 0 with a capital, 0 in lower case
 Budweiser	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Buffay	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Bugatti	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Buick	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Burberry	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Cadillac	counts: 7 with a capital, 0 in lower case
 Caesarea	en_US: no lower-case word; Wikidata: a town of Israel (Caesarea Maritima), counts: 0 with a capital, 0 in lower case
+Callum	en_US: no lower-case word; Wikidata: a first name of 121 people, counts: 0 with a capital, 0 in lower case
+Calum	en_US: no lower-case word; Wikidata: a first name of 67 people, counts: 0 with a capital, 0 in lower case
+Carleton	en_US: no lower-case word; Wikidata: a first name of 64 people, counts: 0 with a capital, 0 in lower case
 Carmel	en_US: no lower-case word; Wikidata: a town of Israel (Tirat Carmel), counts: 2 with a capital, 0 in lower case
+Cartman	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Casio	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Catharine	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 1 with a capital, 0 in lower case
+Catwoman	en_US: no lower-case word; Wikidata: a character in 56 Wikipedias, counts: 0 with a capital, 0 in lower case
 Cessna	counts: 5 with a capital, 0 in lower case
 Chanel	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Chantal	en_US: no lower-case word; Wikidata: a first name of 144 people, counts: 4 with a capital, 0 in lower case
+Cheburashka	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
 Cheetos	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Chet	en_US: no lower-case word; Wikidata: a first name of 97 people, counts: 0 with a capital, 0 in lower case
 Chevrolet	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Chewbacca	en_US: no lower-case word; Wikidata: a character in 49 Wikipedias, counts: 4 with a capital, 0 in lower case
 Chiquita	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Christy	en_US: no lower-case word; Wikidata: a first name of 75 people, counts: 0 with a capital, 0 in lower case
 Cisco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Citibank	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Citigroup	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Colgate	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Colton	en_US: no lower-case word; Wikidata: a first name of 42 people, counts: 0 with a capital, 0 in lower case
 Compaq	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Conor	en_US: no lower-case word; Wikidata: a first name of 96 people, counts: 0 with a capital, 0 in lower case
 Costco	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Daenerys	en_US: no lower-case word; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
+Dafydd	en_US: no lower-case word; Wikidata: a first name of 46 people, counts: 0 with a capital, 0 in lower case
 Daimler	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Dany	en_US: no lower-case word; Wikidata: a first name of 48 people, counts: 0 with a capital, 0 in lower case
+Deadpool	en_US: no lower-case word; Wikidata: a character in 56 Wikipedias, counts: 0 with a capital, 0 in lower case
 Dec	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Declan	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 0 with a capital, 0 in lower case
 Dexter	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Diggory	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Dimona	en_US: no lower-case word; Wikidata: a town of Israel (Dimona), counts: 0 with a capital, 0 in lower case
 Dior	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Dolby	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Dooku	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Doubleday	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Douglas	counts: 11 with a capital, 0 in lower case
 Dropbox	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Dupont	counts: 7 with a capital, 0 in lower case
 Duracell	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Durex	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Duryodhana	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Dyson	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
 eBay	counts: 22 with a capital, 0 in lower case
+Ebenezer	en_US: no lower-case word; Wikidata: a first name of 113 people, counts: 1 with a capital, 0 in lower case
 Eilat	en_US: no lower-case word; Wikidata: a town of Israel (Eilat), counts: 0 with a capital, 0 in lower case
 Eliza	counts: 8 with a capital, 0 in lower case
+Ellsworth	en_US: no lower-case word; Wikidata: a first name of 96 people, counts: 0 with a capital, 0 in lower case
+Elrond	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
+Emilie	en_US: no lower-case word; Wikidata: a first name of 103 people, counts: 0 with a capital, 0 in lower case
 Emirates	counts: 28 with a capital, 0 in lower case
 Enron	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Epson	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Euan	en_US: no lower-case word; Wikidata: a first name of 59 people, counts: 0 with a capital, 0 in lower case
+Eulenspiegel	en_US: no lower-case word; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
 European	counts: 642 with a capital, 0 in lower case
+Eustace	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 0 with a capital, 0 in lower case
 Evian	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Ewan	en_US: no lower-case word; Wikidata: a first name of 55 people, counts: 1 with a capital, 0 in lower case
 Facebook	counts: 685 with a capital, 0 in lower case
 FaceTime	hand list BRANDS
 FedEx	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Fernand	en_US: no lower-case word; Wikidata: a first name of 121 people, counts: 0 with a capital, 0 in lower case
 Ferrari	counts: 20 with a capital, 0 in lower case
 Firebase	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Firefox	counts: 13 with a capital, 0 in lower case
 Fitch	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Forbes	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Francesco	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 3 with a capital, 0 in lower case
 Freon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Fujitsu	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Gabe	en_US: no lower-case word; Wikidata: a first name of 97 people, counts: 0 with a capital, 0 in lower case
+Galadriel	en_US: no lower-case word; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
 Gallup	counts: 6 with a capital, 0 in lower case
+Gamgee	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
 Gan	en_US: no lower-case word; Wikidata: a town of Israel (Ramat Gan), counts: 4 with a capital, 0 in lower case
+Gaston	en_US: no lower-case word; Wikidata: a first name of 98 people, counts: 1 with a capital, 0 in lower case
 Gat	en_US: no lower-case word; Wikidata: a town of Israel (Kiryat Gat), counts: 0 with a capital, 0 in lower case
 Gatorade	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Gemma	en_US: no lower-case word; Wikidata: a first name of 99 people, counts: 0 with a capital, 0 in lower case
+Geoff	en_US: no lower-case word; Wikidata: a first name of 573 people, counts: 0 with a capital, 0 in lower case
+Georges	en_US: no lower-case word; Wikidata: a first name of 238 people, counts: 2 with a capital, 0 in lower case
+Geraint	en_US: no lower-case word; Wikidata: a first name of 48 people, counts: 0 with a capital, 0 in lower case
+Gerhard	en_US: no lower-case word; Wikidata: a first name of 58 people, counts: 0 with a capital, 0 in lower case
+Germain	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 3 with a capital, 0 in lower case
 Germania	counts: 6 with a capital, 0 in lower case
 Ghosh	en_US: no lower-case word; Wikidata: a town of Israel (Abu Ghosh), counts: 0 with a capital, 0 in lower case
 Gibson	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Gillette	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Gimli	en_US: no lower-case word; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
+Ginette	en_US: no lower-case word; Wikidata: a first name of 61 people, counts: 0 with a capital, 0 in lower case
+Glyn	en_US: no lower-case word; Wikidata: a first name of 79 people, counts: 0 with a capital, 0 in lower case
+Godfrey	en_US: no lower-case word; Wikidata: a first name of 141 people, counts: 0 with a capital, 0 in lower case
+Goku	en_US: no lower-case word; Wikidata: a character in 56 Wikipedias, counts: 0 with a capital, 0 in lower case
+Gollum	en_US: no lower-case word; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
 Goodyear	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Gord	en_US: no lower-case word; Wikidata: a first name of 82 people, counts: 0 with a capital, 0 in lower case
+Graeme	en_US: no lower-case word; Wikidata: a first name of 332 people, counts: 3 with a capital, 0 in lower case
+Granger	en_US: no lower-case word; Wikidata: a character in 82 Wikipedias, counts: 0 with a capital, 0 in lower case
+Granville	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
 Grumman	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Gucci	counts: 6 with a capital, 0 in lower case
+Guillaume	en_US: no lower-case word; Wikidata: a first name of 152 people, counts: 4 with a capital, 0 in lower case
 Guinness	counts: 15 with a capital, 0 in lower case
+Gustave	en_US: no lower-case word; Wikidata: a first name of 112 people, counts: 0 with a capital, 0 in lower case
+Hagrid	en_US: no lower-case word; Wikidata: a character in 64 Wikipedias, counts: 0 with a capital, 0 in lower case
 Halliburton	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hamish	en_US: no lower-case word; Wikidata: a first name of 93 people, counts: 0 with a capital, 0 in lower case
 Harish	en_US: no lower-case word; Wikidata: a town of Israel (Harish), counts: 1 with a capital, 0 in lower case
+Haruno	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
 Hasbro	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hatake	en_US: no lower-case word; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
+Hawkeye	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Hayley	en_US: no lower-case word; Wikidata: a first name of 100 people, counts: 0 with a capital, 0 in lower case
 Heineken	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Hennessy	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Hercule	en_US: no lower-case word; Wikidata: a character in 68 Wikipedias, counts: 0 with a capital, 0 in lower case
+Hermann	en_US: no lower-case word; Wikidata: a first name of 102 people, counts: 2 with a capital, 0 in lower case
+Hermione	en_US: no lower-case word; Wikidata: a character in 82 Wikipedias, counts: 2 with a capital, 0 in lower case
 Hershey	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Hitachi	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Holden	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
@@ -103,54 +200,127 @@ Holon	en_US: no lower-case word; Wikidata: a town of Israel (Holon), counts: 0 w
 Honda	counts: 12 with a capital, 0 in lower case
 Honeywell	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Hormel	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Howie	en_US: no lower-case word; Wikidata: a first name of 76 people, counts: 0 with a capital, 0 in lower case
+Hoyt	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
+Hyman	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 2 with a capital, 0 in lower case
+Iain	en_US: no lower-case word; Wikidata: a first name of 255 people, counts: 4 with a capital, 0 in lower case
 Iberia	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 Ikea	counts: 6 with a capital, 0 in lower case
 iPhone	counts: 96 with a capital, 0 in lower case
+Isadore	en_US: no lower-case word; Wikidata: a first name of 43 people, counts: 0 with a capital, 0 in lower case
+Isobel	en_US: no lower-case word; Wikidata: a first name of 64 people, counts: 0 with a capital, 0 in lower case
 Isuzu	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Itachi	en_US: no lower-case word; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
 iTunes	hand list BRANDS
+Ivor	en_US: no lower-case word; Wikidata: a first name of 120 people, counts: 0 with a capital, 0 in lower case
 Jackson	counts: 953 with a capital, 0 in lower case
 Jaffa	en_US: no lower-case word; Wikidata: a town of Israel (Jaffa), counts: 1 with a capital, 0 in lower case
+Jakob	en_US: no lower-case word; Wikidata: a first name of 54 people, counts: 1 with a capital, 0 in lower case
+Jalen	en_US: no lower-case word; Wikidata: a first name of 207 people, counts: 0 with a capital, 0 in lower case
 Jatt	en_US: no lower-case word; Wikidata: a town of Israel (Baqa-Jatt), counts: 0 with a capital, 0 in lower case
+Jayden	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 1 with a capital, 0 in lower case
+Jocelyne	en_US: no lower-case word; Wikidata: a first name of 82 people, counts: 0 with a capital, 0 in lower case
+Johan	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 2 with a capital, 0 in lower case
+Johanne	en_US: no lower-case word; Wikidata: a first name of 84 people, counts: 0 with a capital, 0 in lower case
+Jonny	en_US: no lower-case word; Wikidata: a first name of 60 people, counts: 0 with a capital, 0 in lower case
+Julien	en_US: no lower-case word; Wikidata: a first name of 149 people, counts: 0 with a capital, 0 in lower case
+Junius	en_US: no lower-case word; Wikidata: a first name of 53 people, counts: 0 with a capital, 0 in lower case
+Justus	en_US: no lower-case word; Wikidata: a first name of 49 people, counts: 0 with a capital, 0 in lower case
 Kahlua	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Kai	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 3 with a capital, 0 in lower case
+Kaitlyn	en_US: no lower-case word; Wikidata: a first name of 43 people, counts: 1 with a capital, 0 in lower case
+Kakashi	en_US: no lower-case word; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
 Kanna	en_US: no lower-case word; Wikidata: a town of Israel (Kafr Kanna), counts: 0 with a capital, 0 in lower case
+Karine	en_US: no lower-case word; Wikidata: a first name of 94 people, counts: 0 with a capital, 0 in lower case
+Kat	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 3 with a capital, 0 in lower case
 Kawasaki	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 Kellogg	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Kenobi	en_US: no lower-case word; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Ketchum	en_US: no lower-case word; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
+Kieran	en_US: no lower-case word; Wikidata: a first name of 91 people, counts: 0 with a capital, 0 in lower case
+Kirsty	en_US: no lower-case word; Wikidata: a first name of 80 people, counts: 0 with a capital, 0 in lower case
 Kiryat	en_US: no lower-case word; Wikidata: a town of Israel (Kiryat Shmona), counts: 0 with a capital, 0 in lower case
+Krampus	en_US: no lower-case word; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Kristian	en_US: no lower-case word; Wikidata: a first name of 74 people, counts: 0 with a capital, 0 in lower case
 Kroger	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Krueger	en_US: no lower-case word; Wikidata: a character in 47 Wikipedias, counts: 2 with a capital, 0 in lower case
+Kylo	en_US: no lower-case word; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
+Lachlan	en_US: no lower-case word; Wikidata: a first name of 78 people, counts: 0 with a capital, 0 in lower case
 Lamborghini	counts: 6 with a capital, 0 in lower case
+Langdon	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
 Learjet	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Lecter	en_US: no lower-case word; Wikidata: a character in 53 Wikipedias, counts: 4 with a capital, 0 in lower case
 Lego	counts: 15 with a capital, 0 in lower case
+Legolas	en_US: no lower-case word; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
+Leia	en_US: no lower-case word; Wikidata: a character in 63 Wikipedias, counts: 0 with a capital, 0 in lower case
 Leonardo	counts: 20 with a capital, 0 in lower case
+Lestrange	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Lexus	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 Libra	counts: 12 with a capital, 0 in lower case
 Lincoln	counts: 66 with a capital, 0 in lower case
 LinkedIn	hand list BRANDS
 Linux	counts: 39 with a capital, 1 in lower case
+Lise	en_US: no lower-case word; Wikidata: a first name of 136 people, counts: 1 with a capital, 0 in lower case
+Longbottom	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
+Longstocking	en_US: no lower-case word; Wikidata: a character in 61 Wikipedias, counts: 2 with a capital, 0 in lower case
+Lorne	en_US: no lower-case word; Wikidata: a first name of 139 people, counts: 0 with a capital, 0 in lower case
+Lucie	en_US: no lower-case word; Wikidata: a first name of 121 people, counts: 0 with a capital, 0 in lower case
+Luffy	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
 Lufthansa	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Lupin	en_US: no lower-case word; Wikidata: a character in 45 Wikipedias, counts: 1 with a capital, 0 in lower case
+Luthor	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 2 with a capital, 0 in lower case
 Macintosh	counts: 5 with a capital, 0 in lower case
+Mahlon	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 3 with a capital, 0 in lower case
+Malfoy	en_US: no lower-case word; Wikidata: a character in 60 Wikipedias, counts: 2 with a capital, 0 in lower case
+Malik	en_US: no lower-case word; Wikidata: a first name of 118 people, counts: 0 with a capital, 0 in lower case
 Manda	en_US: no lower-case word; Wikidata: a town of Israel (Kafr Manda), counts: 0 with a capital, 0 in lower case
+Manny	en_US: no lower-case word; Wikidata: a first name of 81 people, counts: 1 with a capital, 0 in lower case
+Manu	en_US: no lower-case word; Wikidata: a character in 54 Wikipedias, counts: 1 with a capital, 0 in lower case
+Marcellus	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
 Mars	counts: 595 with a capital, 1 in lower case
+Martine	en_US: no lower-case word; Wikidata: a first name of 104 people, counts: 4 with a capital, 0 in lower case
+Martyn	en_US: no lower-case word; Wikidata: a first name of 136 people, counts: 0 with a capital, 0 in lower case
+Marv	en_US: no lower-case word; Wikidata: a first name of 47 people, counts: 0 with a capital, 0 in lower case
+Maryse	en_US: no lower-case word; Wikidata: a first name of 46 people, counts: 1 with a capital, 0 in lower case
 Maserati	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
 MasterCard	counts: 5 with a capital, 0 in lower case
+Mathieu	en_US: no lower-case word; Wikidata: a first name of 208 people, counts: 2 with a capital, 0 in lower case
 Matlab	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Maury	en_US: no lower-case word; Wikidata: a first name of 47 people, counts: 1 with a capital, 0 in lower case
+Maxime	en_US: no lower-case word; Wikidata: a first name of 142 people, counts: 0 with a capital, 0 in lower case
 Mazda	counts: 7 with a capital, 0 in lower case
 Merrill	counts: 5 with a capital, 0 in lower case
+Mervyn	en_US: no lower-case word; Wikidata: a first name of 131 people, counts: 0 with a capital, 0 in lower case
+Michaela	en_US: no lower-case word; Wikidata: a first name of 49 people, counts: 4 with a capital, 0 in lower case
 Michelin	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Micheline	en_US: no lower-case word; Wikidata: a first name of 65 people, counts: 0 with a capital, 0 in lower case
 Microsoft	counts: 36 with a capital, 0 in lower case
 Midori	counts: 7 with a capital, 0 in lower case
 Milo	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Mireille	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 2 with a capital, 0 in lower case
 Mitsubishi	counts: 5 with a capital, 0 in lower case
 Monsanto	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Mordecai	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
+Moshe	en_US: no lower-case word; Wikidata: a first name of 45 people, counts: 0 with a capital, 0 in lower case
 Motorola	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Myriam	en_US: no lower-case word; Wikidata: a first name of 73 people, counts: 0 with a capital, 0 in lower case
 Myspace	counts: 10 with a capital, 0 in lower case
 Nabisco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Napster	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Naruto	en_US: no lower-case word; Wikidata: a character in 62 Wikipedias, counts: 2 with a capital, 0 in lower case
+Nathalie	en_US: no lower-case word; Wikidata: a first name of 166 people, counts: 1 with a capital, 0 in lower case
+Nels	en_US: no lower-case word; Wikidata: a first name of 42 people, counts: 0 with a capital, 0 in lower case
 Nescafe	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Ness	en_US: no lower-case word; Wikidata: a town of Israel (Ness Ziona), counts: 12 with a capital, 1 in lower case
 Netanya	en_US: no lower-case word; Wikidata: a town of Israel (Netanya), counts: 0 with a capital, 0 in lower case
 Netflix	counts: 47 with a capital, 0 in lower case
 Netscape	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Neve	en_US: no lower-case word; Wikidata: a town of Israel (Neve Yaakov), counts: 0 with a capital, 0 in lower case
+Neville	en_US: no lower-case word; Wikidata: a first name of 198 people, counts: 0 with a capital, 0 in lower case
+Newell	en_US: no lower-case word; Wikidata: a first name of 50 people, counts: 0 with a capital, 0 in lower case
+Niall	en_US: no lower-case word; Wikidata: a first name of 75 people, counts: 0 with a capital, 0 in lower case
+Nicky	en_US: no lower-case word; Wikidata: a first name of 156 people, counts: 0 with a capital, 0 in lower case
+Nico	en_US: no lower-case word; Wikidata: a first name of 42 people, counts: 1 with a capital, 0 in lower case
 Nike	counts: 8 with a capital, 0 in lower case
 Nikon	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Nintendo	counts: 19 with a capital, 0 in lower case
@@ -160,20 +330,31 @@ Nokia	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Northrop	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Norwegian	counts: 118 with a capital, 1 in lower case
 Nutella	counts: 6 with a capital, 0 in lower case
+Obelix	en_US: no lower-case word; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
 Oldsmobile	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Olivetti	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Olympus	counts: 7 with a capital, 0 in lower case
 Opel	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Optimus	en_US: no lower-case word; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
+Oren	en_US: no lower-case word; Wikidata: a first name of 43 people, counts: 0 with a capital, 0 in lower case
+Orrin	en_US: no lower-case word; Wikidata: a first name of 73 people, counts: 0 with a capital, 0 in lower case
 Otis	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Packard	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Palpatine	en_US: no lower-case word; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
 Panasonic	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Pandora	counts: 9 with a capital, 0 in lower case
+Pascale	en_US: no lower-case word; Wikidata: a first name of 72 people, counts: 0 with a capital, 0 in lower case
 PayPal	counts: 9 with a capital, 0 in lower case
 Pentium	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Peyton	en_US: no lower-case word; Wikidata: a first name of 62 people, counts: 0 with a capital, 0 in lower case
 Pfizer	counts: 8 with a capital, 0 in lower case
+Philippa	en_US: no lower-case word; Wikidata: a first name of 73 people, counts: 0 with a capital, 0 in lower case
 Philips	counts: 5 with a capital, 0 in lower case
+Phineas	en_US: no lower-case word; Wikidata: a first name of 53 people, counts: 0 with a capital, 0 in lower case
 Piaget	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Picard	en_US: no lower-case word; Wikidata: a character in 41 Wikipedias, counts: 3 with a capital, 0 in lower case
 Pinna	en_US: no lower-case word; Wikidata: a town of Israel (Rosh Pinna), counts: 0 with a capital, 0 in lower case
+Pippi	en_US: no lower-case word; Wikidata: a character in 61 Wikipedias, counts: 2 with a capital, 0 in lower case
 Plymouth	counts: 7 with a capital, 0 in lower case
 Polaris	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Porsche	counts: 33 with a capital, 0 in lower case
@@ -184,41 +365,67 @@ Qasim	en_US: no lower-case word; Wikidata: a town of Israel (Kafr Qasim), counts
 Rafael	counts: 11 with a capital, 0 in lower case
 Rahat	en_US: no lower-case word; Wikidata: a town of Israel (Rahat), counts: 0 with a capital, 0 in lower case
 Ramat	en_US: no lower-case word; Wikidata: a town of Israel (Ramat Gan), counts: 0 with a capital, 0 in lower case
+Rashad	en_US: no lower-case word; Wikidata: a first name of 48 people, counts: 0 with a capital, 0 in lower case
 Reddit	hand list BRANDS
 Reebok	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Reece	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
 Renault	counts: 5 with a capital, 0 in lower case
 Reuters	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Revlon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Rhys	en_US: no lower-case word; Wikidata: a first name of 151 people, counts: 0 with a capital, 0 in lower case
 Rickenbacker	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Rishon	en_US: no lower-case word; Wikidata: a town of Israel (Rishon LeZion), counts: 0 with a capital, 0 in lower case
+Robb	en_US: no lower-case word; Wikidata: a first name of 43 people, counts: 0 with a capital, 0 in lower case
 Rolex	counts: 9 with a capital, 0 in lower case
+Rolf	en_US: no lower-case word; Wikidata: a first name of 47 people, counts: 0 with a capital, 0 in lower case
+Rollin	en_US: no lower-case word; Wikidata: a first name of 46 people, counts: 0 with a capital, 0 in lower case
 Rosh	en_US: no lower-case word; Wikidata: a town of Israel (Rosh HaAyin), counts: 1 with a capital, 0 in lower case
+Rostam	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
 Russ	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Saba	en_US: no lower-case word; Wikidata: a town of Israel (Kfar Saba), counts: 1 with a capital, 0 in lower case
+Samwise	en_US: no lower-case word; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
+Saruman	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
+Sasuke	en_US: no lower-case word; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
 Saturn	counts: 92 with a capital, 0 in lower case
+Sauron	en_US: no lower-case word; Wikidata: a character in 61 Wikipedias, counts: 1 with a capital, 0 in lower case
 Schwarzkopf	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Schweppes	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Scotty	en_US: no lower-case word; Wikidata: a first name of 56 people, counts: 1 with a capital, 0 in lower case
 Seiko	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Shaquille	en_US: no lower-case word; Wikidata: a first name of 64 people, counts: 1 with a capital, 0 in lower case
 Shean	en_US: no lower-case word; Wikidata: a town of Israel (Beit She'an), counts: 0 with a capital, 0 in lower case
 Shemesh	en_US: no lower-case word; Wikidata: a town of Israel (Beit Shemesh), counts: 0 with a capital, 0 in lower case
 Sheraton	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Sheva	en_US: no lower-case word; Wikidata: a town of Israel (Beersheba), counts: 1 with a capital, 0 in lower case
 Shmuel	en_US: no lower-case word; Wikidata: a town of Israel (Giv'at Shmuel), counts: 2 with a capital, 0 in lower case
+Sian	en_US: no lower-case word; Wikidata: a first name of 42 people, counts: 0 with a capital, 0 in lower case
+Smaug	en_US: no lower-case word; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
 Smirnoff	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Snapchat	counts: 95 with a capital, 0 in lower case
+Snape	en_US: no lower-case word; Wikidata: a character in 70 Wikipedias, counts: 1 with a capital, 0 in lower case
 Sony	counts: 7 with a capital, 0 in lower case
 SpaceX	counts: 11 with a capital, 0 in lower case
 Spotify	counts: 9 with a capital, 0 in lower case
+Squidward	en_US: no lower-case word; Wikidata: a character in 40 Wikipedias, counts: 1 with a capital, 0 in lower case
 Steadicam	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Steinway	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Studebaker	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Subaru	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Susannah	en_US: no lower-case word; Wikidata: a first name of 70 people, counts: 0 with a capital, 0 in lower case
 Svetlana	counts: 6 with a capital, 0 in lower case
 Swiss	counts: 125 with a capital, 1 in lower case
 Swissair	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Sylvain	en_US: no lower-case word; Wikidata: a first name of 178 people, counts: 0 with a capital, 0 in lower case
 Talbot	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Targaryen	en_US: no lower-case word; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
 Ted	counts: 13 with a capital, 0 in lower case
 Texaco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Thanos	en_US: no lower-case word; Wikidata: a character in 57 Wikipedias, counts: 0 with a capital, 0 in lower case
+Theo	en_US: no lower-case word; Wikidata: a first name of 116 people, counts: 0 with a capital, 0 in lower case
+Theodor	en_US: no lower-case word; Wikidata: a first name of 49 people, counts: 0 with a capital, 0 in lower case
+Theophilus	en_US: no lower-case word; Wikidata: a first name of 53 people, counts: 0 with a capital, 0 in lower case
+Thierry	en_US: no lower-case word; Wikidata: a first name of 40 people, counts: 1 with a capital, 0 in lower case
+Thom	en_US: no lower-case word; Wikidata: a first name of 66 people, counts: 1 with a capital, 0 in lower case
 Tiberias	en_US: no lower-case word; Wikidata: a town of Israel (Tiberias), counts: 0 with a capital, 0 in lower case
 Tikva	en_US: no lower-case word; Wikidata: a town of Israel (Petah Tikva), counts: 0 with a capital, 0 in lower case
 Tira	en_US: no lower-case word; Wikidata: a town of Israel (Tira), counts: 0 with a capital, 0 in lower case
@@ -227,6 +434,9 @@ Toyota	counts: 36 with a capital, 0 in lower case
 Trevor	counts: 5 with a capital, 0 in lower case
 Tupperware	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
 Ubuntu	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Uchiha	en_US: no lower-case word; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
+Umbridge	en_US: no lower-case word; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Uzumaki	en_US: no lower-case word; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
 Valentino	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
 Verizon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
 Viacom	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
@@ -235,10 +445,25 @@ Vivaldi	counts: 7 with a capital, 0 in lower case
 Volkswagen	counts: 9 with a capital, 0 in lower case
 Volvo	counts: 21 with a capital, 0 in lower case
 Walgreens	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Wayland	en_US: no lower-case word; Wikidata: a first name of 52 people, counts: 0 with a capital, 0 in lower case
+Weasley	en_US: no lower-case word; Wikidata: a character in 77 Wikipedias, counts: 0 with a capital, 0 in lower case
 WeChat	hand list BRANDS
+Werner	en_US: no lower-case word; Wikidata: a first name of 76 people, counts: 2 with a capital, 0 in lower case
 Wiley	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Wilf	en_US: no lower-case word; Wikidata: a first name of 41 people, counts: 0 with a capital, 0 in lower case
+Wilfrid	en_US: no lower-case word; Wikidata: a first name of 148 people, counts: 0 with a capital, 0 in lower case
+Windu	en_US: no lower-case word; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
+Winfield	en_US: no lower-case word; Wikidata: a first name of 80 people, counts: 0 with a capital, 0 in lower case
+Winslow	en_US: no lower-case word; Wikidata: a first name of 48 people, counts: 2 with a capital, 0 in lower case
+Wukong	en_US: no lower-case word; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
 Yaakov	en_US: no lower-case word; Wikidata: a town of Israel (Zichron Yaakov), counts: 1 with a capital, 0 in lower case
 Yamaha	counts: 6 with a capital, 0 in lower case
+Yannick	en_US: no lower-case word; Wikidata: a first name of 41 people, counts: 0 with a capital, 0 in lower case
 Yehuda	en_US: no lower-case word; Wikidata: a town of Israel (Or Yehuda), counts: 1 with a capital, 0 in lower case
 Yona	en_US: no lower-case word; Wikidata: a town of Israel (Kfar Yona), counts: 0 with a capital, 0 in lower case
+Yury	en_US: no lower-case word; Wikidata: a first name of 41 people, counts: 0 with a capital, 0 in lower case
+Yvan	en_US: no lower-case word; Wikidata: a first name of 73 people, counts: 0 with a capital, 0 in lower case
+Yvon	en_US: no lower-case word; Wikidata: a first name of 138 people, counts: 0 with a capital, 0 in lower case
+Zach	en_US: no lower-case word; Wikidata: a first name of 314 people, counts: 0 with a capital, 0 in lower case
+Zack	en_US: no lower-case word; Wikidata: a first name of 127 people, counts: 1 with a capital, 0 in lower case
 Zeev	en_US: no lower-case word; Wikidata: a town of Israel (Giv'at Ze'ev), counts: 0 with a capital, 0 in lower case
