@@ -40,7 +40,7 @@ object LanguagePacks {
                 // Not a field LogMask leaves whole: the text may quote what a broken pack says.
                 report = ::report,
                 canType = { KeyboardLanguages(app).canType(it) },
-                prepare = { lexicons(app).prepare(it) },
+                prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
             )
         }.also { store = it }
     }
