@@ -234,7 +234,10 @@ class CorrectorRepository(
         main.removeCallbacks(fillTask)
         synchronized(cacheLock) {
             if (critical) held.clear() else held.dropLeastUsed(wordLanguage)
-            building?.takeIf { it.wantedAt == null }?.cancelled = true
+            building?.takeIf { it.wantedAt == null }?.let {
+                it.cancelled = true
+                it.forMemory = true
+            }
             refillFrom = clockMs() + REFILL_WAIT_MS
         }
     }
@@ -488,6 +491,8 @@ class CorrectorRepository(
     private inner class Building(val lang: String, val gen: Long) {
         /** It is no longer wanted: the build stops at its next step and its result is dropped. */
         @Volatile var cancelled = false
+        /** It was stopped because memory was short: the next one waits until the keyboard is used again. */
+        @Volatile var forMemory = false
         /** When the user switched to it (ns): it is loaded as the one in use. */
         var wantedAt: Long? = null
         /** It could not be built, or had no room: the next language is tried. */
@@ -563,7 +568,8 @@ class CorrectorRepository(
             val done = try { loadAhead(job, wanted) } finally { synchronized(cacheLock) { building = null } }
             // Asked for meanwhile and not there: loaded as any other.
             job.wantedAt?.let { if (!done && !job.cancelled) loadInUse(job.lang, wanted, it) }
-            if (done || job.failed) main.post { fillSoon() }
+            // Stopped for another language: a pause that came while it still ran started nothing, so one is waited for again.
+            if (done || job.failed || (job.cancelled && !job.forMemory)) main.post { fillSoon() }
         }
     }
 
@@ -599,7 +605,10 @@ class CorrectorRepository(
                 publish(lang, attempt, job.gen, asked)
                 return true
             }
-            if (lang !in on || lang in held || lang == loadedLang || held.size >= mostHeld()) return false
+            if (lang !in on || lang in held || lang == loadedLang || held.size >= mostHeld()) {
+                job.failed = true // turned off meanwhile, or there already
+                return false
+            }
             held.addUnused(lang, built)
         }
         if (before != null) measured[lang] = (before - settledHeap()).coerceAtLeast(MB)

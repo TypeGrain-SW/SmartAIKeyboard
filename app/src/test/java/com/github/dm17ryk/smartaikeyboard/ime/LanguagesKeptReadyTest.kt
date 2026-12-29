@@ -253,6 +253,28 @@ class LanguagesKeptReadyTest {
     }
 
     @Test
+    fun `loading ahead goes on after a load stopped for another language ends late`() {
+        val started = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        during = { if (it == "en") { started.countDown(); go.await(WAIT_S, TimeUnit.SECONDS) } }
+        use("ru")
+        on("ru", "en", "he")
+        fun pauseOnly() {
+            now += CorrectorRepository.PAUSE_MS
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CorrectorRepository.PAUSE_MS))
+        }
+        pauseOnly()
+        assertTrue(started.await(WAIT_S, TimeUnit.SECONDS))
+        repository.request("he", keys("he"))
+        repository.awaitWorker()
+        shadowOf(Looper.getMainLooper()).idle()
+        pauseOnly() // Hebrew is there and typing pauses, while the stopped English load still runs
+        go.countDown()
+        settle()
+        assertEquals("English follows with no switch or new field", listOf("he", "ru", "en"), repository.kept())
+    }
+
+    @Test
     fun `a language asked for while it is loaded in the background is built once`() {
         val started = CountDownLatch(1)
         val go = CountDownLatch(1)

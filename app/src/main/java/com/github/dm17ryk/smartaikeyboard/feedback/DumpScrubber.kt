@@ -594,6 +594,7 @@ object DumpScrubber {
             "request $lang ready=$bool loading=$bool large=$bool rows=$n stretchPct=$n",
             "discard load $lang closed=$bool superseded=$bool gen=$n/$n",
             "cannot load corrector for $lang",
+            "cannot load $lang ahead",
             "corrector $lang: $n words, $n learned, $n removed, context $bool, mapped $bool, in heap $bool, in $n ms",
             "no compiled word list to map for $lang",
             "cannot map the compiled word list of $lang; reading it into memory",
