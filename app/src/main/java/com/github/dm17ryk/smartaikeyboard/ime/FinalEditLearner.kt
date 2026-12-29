@@ -62,6 +62,7 @@ data class CommittedWord(
      * the word without its period, so it teaches no word ("של עמ " is still "של עם" after three "עמ.").
      * Its uses of words already learned still count. So is a word kept for its geresh ("עמ'") and the letters
      * before the quote inside an abbreviation ("צה" of "צה"ל", #873).
+     * And a word of an identifier the corrector would split in two ("user_воттак", #986): alone it still is.
      */
     val shortForm: Boolean = false,
 )

@@ -55,7 +55,7 @@ class LateCheckSessionTest {
     private fun type(s: String) {
         for (ch in s) when (ch) {
             ' ' -> session.onSpace()
-            ',', '.', '!', '?' -> session.onSeparator(ch.toString())
+            ',', '.', '!', '?', '–' -> session.onSeparator(ch.toString())
             else -> session.onLetter(ch.toString())
         }
     }
@@ -211,6 +211,55 @@ class LateCheckSessionTest {
         assertEquals("привет код ", editor.toString())
         assertEquals(listOf("привет", "код"), committed.map { it.committed })
         assertTrue(deferred().isEmpty())
+    }
+
+    @Test
+    fun `an emoji of several characters between the words is no end of them (#641)`() {
+        for (emoji in listOf("❤️", "1️⃣", "👍🏽", "👩‍👩‍👧", "🇮🇱")) {
+            session.reset()
+            editor.text.setLength(0)
+            corrector = null
+            type("привкт как да")
+            session.onEmoji(emoji)
+            type(" пожлуйста ")
+            ready()
+            assertEquals("привет как да$emoji пожалуйста ", editor.toString())
+        }
+        assertTrue(deferred().isEmpty())
+    }
+
+    @Test
+    fun `words that wait are checked past a picked word, but not journaled after it (#641)`() {
+        type("привкт как де")
+        assertFalse(ready())
+        session.pick("дела")
+        assertEquals("привкт как дела ", editor.toString())
+        type("сегодня ")
+        assertEquals("the words before the pick are checked too", "привет как дела сегодня ", editor.toString())
+        assertEquals("none after a later word", listOf("дела", "сегодня"), committed.map { it.committed })
+        committed.clear()
+        session.reset()
+        corrector = null
+        type("привкт де")
+        assertFalse(ready())
+        session.pick("дела")
+        session.onCursorMoved()
+        assertEquals(listOf("дела"), committed.map { it.committed })
+    }
+
+    @Test
+    fun `words joined over a wrong dash or a space replace no other word's entry (#641)`() {
+        for ((typed, joined) in listOf("ага кое–что " to "ага кое-что ", "ага при вет " to "ага привет ")) {
+            session.reset()
+            editor.text.setLength(0)
+            committed.clear()
+            corrector = null
+            type(typed.dropLast(2))
+            assertFalse(ready())
+            type(typed.takeLast(2))
+            assertEquals(joined, editor.toString())
+            assertEquals(typed, 0, committed.last { it.committed == joined.trim().substringAfter(' ') }.replaces)
+        }
     }
 
     @Test

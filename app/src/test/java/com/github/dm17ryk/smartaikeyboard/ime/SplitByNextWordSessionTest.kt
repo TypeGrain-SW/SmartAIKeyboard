@@ -155,6 +155,8 @@ class SplitByNextWordSessionTest {
             var current: Corrector? = if (late) null else c
             val editor = Editor()
             val s = AutocorrectSession(editor) { current }
+            val journaled = ArrayList<CommittedWord>()
+            s.onCommitted = { journaled += it }
             for (ch in text) when {
                 ch == ' ' -> {
                     val typed = s.currentWord
@@ -170,6 +172,10 @@ class SplitByNextWordSessionTest {
                 s.onCorrectorReady()
             }
             assertEquals("late $late", then, editor.toString())
+            // Kept three times it would be learned as a word, and then never split alone either. A mention is
+            // not checked at all, so nothing tells that it would be split (as before).
+            val kept = !then.startsWith("@") && ("воттак" in then || "aboutyou" in then)
+            assertEquals("$text teaches no word, late $late", kept, journaled.last().shortForm)
         }
     }
 

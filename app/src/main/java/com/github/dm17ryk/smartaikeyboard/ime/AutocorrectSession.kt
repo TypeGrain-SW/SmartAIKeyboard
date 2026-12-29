@@ -1150,6 +1150,8 @@ class AutocorrectSession(
         recheckOffer = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
+            // The words before it are still to be checked, but not journaled after it (#641).
+            if (waiting.isNotEmpty()) waiting = waiting + Waiting(Previous(typed, suggestion), journaled = true)
             onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic,
                 startOfSentence = sentenceStart))
         }
@@ -1426,7 +1428,7 @@ class AutocorrectSession(
         val keptForMark = shortForm || keepAsTyped || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
-            startOfSentence = context == BigramModel.START, shortForm = keptForMark && auto == null)
+            startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
@@ -1591,10 +1593,13 @@ class AutocorrectSession(
         val auto = result.autoCorrection ?: return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
         if (rejectedHere(typed, auto)) return null
-        if (identifier && ' ' in auto && ' ' !in typed) return null
+        if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
     }
+
+    /** The corrector would put a space into [typed]; not done in an identifier, where the word then teaches none (#986). */
+    private fun splits(result: Corrector.Result?, typed: String): Boolean = ' ' in result?.autoCorrection.orEmpty() && ' ' !in typed
 
     // Snapshot the actual decision before the model, language or setting changes (#502).
     // A safety veto (name, other script, etc.) is not evidence for lowering the score threshold.
@@ -1800,7 +1805,8 @@ class AutocorrectSession(
             // Journaled in the field's order: not after a word that already is.
             if (inOrder) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
-                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START))
+                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START,
+                    shortForm = late.identifier && splits(result, p.typed)))
             }
             now[i] = now[i].copy(committed = out)
         }
@@ -1852,15 +1858,22 @@ class AutocorrectSession(
         for (w in words.asReversed()) {
             val text = w.word.committed
             while (!before.startsWith(text, end - text.length)) {
-                if (end == 0 || isWordChar(before[end - 1])) return starts.asReversed()
+                if (end == 0 || inWord(before, end)) return starts.asReversed()
                 end--
             }
             val start = end - text.length
-            if (if (start == 0) cut else isWordChar(before[start - 1])) break
+            if (if (start == 0) cut else inWord(before, start)) break
             starts += start
             end = start
         }
         return starts.asReversed()
+    }
+
+    /** A letter ends right before [end], its marks included; the marks of an emoji ("❤️", "1️⃣") are of no word. */
+    private fun inWord(text: String, end: Int): Boolean {
+        var i = end
+        while (i > 0 && isMark(text[i - 1])) i--
+        return i > 0 && text[i - 1].isLetter()
     }
 
     /** The words of [waiting] cannot be checked any more (a move, another field): they stay as typed, and are learned so. */
@@ -2079,8 +2092,10 @@ class AutocorrectSession(
         // typed when the keyboard finished it right before the dash ([wordBeforeDash]), else as the field holds it.
         val firstAsTyped = dashed?.takeIf { it.committed == first }?.asTyped ?: first
         undo = Undo(word + trailing, firstAsTyped + head.last() + asTyped, learnWord = null)
-        // Replaces the journal entry of the word before the dash.
-        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1, id = id))
+        // Replaces the journal entry of the word before the dash; one still waiting for its check has none (#641).
+        val unread = waiting.lastOrNull()?.word?.takeIf { it.late != null && it.committed == first }
+        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = if (unread != null) 0 else 1, id = id))
+        if (waiting.isNotEmpty()) waiting = waiting.dropLast(1) + Waiting(Previous(word, word), journaled = true)
         previousWords = emptyList()
         return true
     }
@@ -2094,7 +2109,7 @@ class AutocorrectSession(
         /** Words kept for the late check (#641): the seconds a dictionary loads, and few enough to check at once. */
         private const val MAX_WAITING = 20
         /** Characters read for the marks and spaces after each of them. */
-        private const val MAX_GAP = 8
+        private const val MAX_GAP = 12
         private const val NANOS_PER_MS = 1_000_000L
         /** Word numbers ([takeWordId]) run from 1 to this, then start again: far more than a journal holds. */
         private const val MAX_WORD_ID = 9999
