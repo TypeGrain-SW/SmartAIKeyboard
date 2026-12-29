@@ -60,6 +60,14 @@ class WrongLetterListsTest {
     }
 
     @Test
+    fun `every language of another page is asked, and none of this one's`() {
+        val shared = english.copy(shares = listOf(english.copy(id = "es")))
+        fun others(here: KeyboardLanguage) = lists().asked(here, listOf(shared, bulgarian))!!.others.map { it.first }
+        assertEquals(listOf("en", "es"), others(bulgarian))
+        assertEquals(listOf("bg"), others(shared))
+    }
+
+    @Test
     fun `an update brings its words, and a removed pack takes them along`() {
         val old = pack(1, "старо\t5\n").also(::compile)
         val new = pack(2, "ново\t5\n").also(::compile)

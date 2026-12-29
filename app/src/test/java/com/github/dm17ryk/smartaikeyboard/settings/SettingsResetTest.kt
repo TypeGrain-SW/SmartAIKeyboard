@@ -57,6 +57,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_FIXED_LANGUAGE to "he",
             TypingPrefs.KEY_LANGUAGES to "ru,en",
             TypingPrefs.KEY_LANGUAGE_LAYOUTS to "en=azerty",
+            TypingPrefs.KEY_SHARED_PAGE to "false",
             TypingPrefs.KEY_LEARN to "false",
             TypingPrefs.KEY_CLIPBOARD to "false",
             TypingPrefs.KEY_CLIPBOARD_KEEP to "MIN_15",

@@ -43,15 +43,15 @@ fun backgroundPage(host: SettingsHost): PageContent {
 internal class BackdropGallery(private val host: SettingsHost) {
     private val ctx = host.activity
     private val typing = TypingPrefs(ctx)
-    private val languages by lazy { KeyboardLanguages(ctx).enabled() }
+    private val languages by lazy { KeyboardLanguages(ctx).pages() }
     private val appLanguages by lazy { AppLanguages.of(ctx) }
     private val keysAcross = mutableMapOf<String, Int>()
 
     /** A photo can be positioned without an editor. Use the keyboard's opening language for a new app. */
     private fun largeKeysAcross(): Int {
-        val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.map { it.id })
+        val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.flatMap { page -> page.all.map { it.id } })
             ?: ctx.resources.configuration.locales[0].language
-        val language = languages.firstOrNull { it.id == code } ?: languages.first()
+        val language = languages.firstOrNull { it.types(code) } ?: languages.first()
         return keysAcross.getOrPut(language.id) {
             LargeKeysLayout.keysAcross(LargeKeysLayout.reflow(language.spec, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = true))
         }
