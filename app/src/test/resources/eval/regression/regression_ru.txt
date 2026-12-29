@@ -13,6 +13,13 @@
 ru-basic-1 | - | привкт | fix | привет | pass | synthetic
 ru-basic-2 | - | пожлуйста | fix | пожалуйста | pass | synthetic
 ru-basic-3 | - | спассибо | fix | спасибо | pass | synthetic
+ru-first-1 | ^auto | Алучше | fix | А лучше | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-2 | ^ | ивсе | fix | и все | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-3 | что | аесли | fix | а если | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-4 | - | ятоже | fix | я тоже | pass | #1002, right before the fix too
+ru-first-5 | ^ | ылучше | fix | лучше | pass | #1002, a stray first letter that is no word goes
+ru-first-6 | ^ | имне | fix | мне | pass | #1002, a stray first letter next to the word's first key goes
+ru-first-7 | ^ | авот | fix | а вот | gap | #1002, а is next to в, so it is read as a stray press
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
@@ -30,6 +37,8 @@ ru-rare-word-1 | сейчас | кхал | fix | ехал | pass | #512, a very 
 ru-rare-word-2 | я | ге | fix | не | pass | #512, debug log 2026-12-20: a rare dictionary word (under 2 in a million) fixed to the common word by hand before | learned: ге>не
 ru-rare-word-3 | ^ | таи | fix | там | pass | #647, phone: a very rare dictionary word one key from a far more common one at the start of a message
 ru-rare-word-4 | keys | ге | fix | не | pass | #657, debug log 2026-12-22: a two-letter slip after an English word (no context), fixed by hand before | learned: ге>не
+ru-particle-1 | кожебрюн | де | keep | - | pass | #899, a particle of a name after a word the dictionary lacks | learned: жн>же
+ru-particle-2 | так | де | fix | же | pass | #899, a slip after an ordinary word is still fixed | learned: жн>же
 ru-rare-word-5 | keys | фа | keep | - | pass | #657, a rare two-letter word (a note) after an English word stays
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user

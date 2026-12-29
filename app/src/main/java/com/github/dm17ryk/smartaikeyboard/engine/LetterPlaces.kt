@@ -15,6 +15,9 @@ class LetterPlaces private constructor(private val places: Map<Char, Int>) {
         return out.toString()
     }
 
+    /** Whether the page has mostly the letters of [other]: German's and English's, Ukrainian's and Russian's. */
+    internal fun hasLettersOf(other: LetterPlaces): Boolean = places.keys.count { it in other.places } * 2 > places.size
+
     companion object {
         /** The place of the first letter of the first row, where a computer has marks before it: Hebrew's "/" and "'" on Q and W. */
         private val FIRST_KEY = mapOf("he" to 2)

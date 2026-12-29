@@ -1,5 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.translate
 
+import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.ime.withoutAddresses
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -12,7 +16,7 @@ import com.google.mlkit.nl.translate.TranslatorOptions
  * a pack (about 30 MB) that ML Kit downloads from Google, and this class downloads one only when the
  * user taps Download ([download]). Never call [translate] before [missing] says nothing is missing.
  */
-class MlKitTranslator : Translator {
+class MlKitTranslator(private val context: Context) : Translator {
     private val manager by lazy { RemoteModelManager.getInstance() }
     private var client: com.google.mlkit.nl.translate.Translator? = null
     private var clientPair: Pair<String, String>? = null
@@ -23,14 +27,15 @@ class MlKitTranslator : Translator {
         val source = from?.let { TranslateLanguage.fromLanguageTag(it) }
         val target = TranslateLanguage.fromLanguageTag(to)
         if (source == null || target == null) {
-            listener.onError("This pair has no language pack.")
+            listener.onError(context.getString(R.string.panel_no_pack))
             return
         }
         val run = ++generation
         clientFor(source, target).translate(text)
-            .addOnSuccessListener { answer -> if (run == generation) listener.onDone(answer, NOTE) }
+            .addOnSuccessListener { answer -> if (run == generation) listener.onDone(answer, context.getString(R.string.panel_on_phone)) }
             .addOnFailureListener { e ->
-                if (run == generation) listener.onError("Could not translate: ${e.message ?: "unknown error"}")
+                DebugLog.event("translate_failed", "message" to withoutAddresses(e.message.orEmpty()))
+                if (run == generation) listener.onError(context.getString(R.string.panel_translate_failed))
             }
     }
 
