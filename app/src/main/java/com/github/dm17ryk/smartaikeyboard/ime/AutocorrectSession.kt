@@ -617,7 +617,7 @@ class AutocorrectSession(
         target.deleteBefore(wrong.length)
         target.commit(cut.asTyped + cut.apostrophe)
         onCommitted(CommittedWord(cut.typed, cut.typed, corrected = false, touches = null, replaces = 1, id = takeWordId(),
-            startOfSentence = cut.startOfSentence))
+            startOfSentence = cut.startOfSentence, shortForm = true))
         previousWords = emptyList()
     }
 
@@ -1272,9 +1272,11 @@ class AutocorrectSession(
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own) else null
+        // Kept only for the mark after it: "עמ" of "עמ'" and "צה" before the quote of "צה"ל" teach no word either (#873).
+        val keptForMark = shortForm || keepAsTyped || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
-            startOfSentence = context == BigramModel.START, shortForm = shortForm && auto == null)
+            startOfSentence = context == BigramModel.START, shortForm = keptForMark && auto == null)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
