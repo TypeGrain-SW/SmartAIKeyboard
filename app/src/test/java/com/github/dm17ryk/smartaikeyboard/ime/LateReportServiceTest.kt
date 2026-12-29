@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -322,6 +323,43 @@ class LateReportServiceTest {
             assertTrue("lag $lag: $events", events.none { it.startsWith("pick_up") })
         }
     }
+
+    /** [word] typed with a touch for each letter, every report in. */
+    private fun typeTouched(word: String) {
+        for (c in word) press(if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString(), touch = Touch(0.2f, 0f)))
+        settle()
+    }
+
+    /** Text the user did not type where a word was typed before gets no touches of that word (#1006). */
+    @Test
+    fun `text pasted where a sent or deleted word stood gets no touches of it`() {
+        val pasted = { text: String -> field.append(text); Selection.setSelection(field.text, field.length()); note(); settle() }
+        val byKeyboard = { text: String -> call("pasteToolbarText", text, false); note(); settle() }
+        val delete = { repeat(4) { press(DELETE) }; settle() }
+        for ((name, typed, gone, paste) in listOf(
+            Case("sent after a space", "cat ", { send() }, pasted),
+            Case("sent with the word open", "cat", { send() }, pasted),
+            Case("sent, pasted by the keyboard", "cat ", { send() }, byKeyboard),
+            Case("deleted, pasted by the keyboard", "cat ", delete, byKeyboard),
+        )) {
+            fresh()
+            typeTouched(typed)
+            gone()
+            assertEquals(name, "", text())
+            paste("cart")
+            press(DynamicKeyboardView.KeyEvent(text = "s"))
+            val session = field("session") as AutocorrectSession
+            assertEquals(name, "carts", session.currentWord)
+            assertEquals(name, List<Touch?>(5) { null }, session.currentTouches())
+        }
+        // Still there, the word gets them back (#971).
+        fresh()
+        typeTouched("cat ")
+        repeat(2) { press(DELETE) }
+        assertEquals(List(2) { Touch(0.2f, 0f) }, (field("session") as AutocorrectSession).currentTouches())
+    }
+
+    private data class Case(val name: String, val typed: String, val gone: () -> Unit, val paste: (String) -> Unit)
 
     @Test
     fun `a tap inside the word while reports are late ends the word and the letter goes there`() {

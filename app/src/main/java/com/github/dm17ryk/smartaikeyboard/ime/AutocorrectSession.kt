@@ -338,6 +338,17 @@ class AutocorrectSession(
         return back.asList()
     }
 
+    /**
+     * Text the user did not type is going in (a paste), or the field was emptied (the app sent it): letters found
+     * where the last word stood are not the ones typed there, so they get no touches of it (#1006).
+     */
+    fun forgetLeftWord() {
+        leftWord = null
+    }
+
+    /** A word left or finished may still get its touches back ([forgetLeftWord]). */
+    val hasLeftWord: Boolean get() = leftWord != null
+
     /** Another field: a word at the same place there is another word. */
     fun fieldStarted() {
         leftWord = null
