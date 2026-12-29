@@ -149,6 +149,15 @@ class Pack(unittest.TestCase):
             words = dict.fromkeys(['ladrones', 'ladrona', 'mesas', 'meso', 'mesos'], 1)
             self.assertEqual(make_pack.rude_words([path], words, 'es'), ['ladrona', 'ladrones', 'ladrón', 'mesa', 'mesas'])
 
+    def test_forms_with_an_umlaut_and_of_a_soft_ending(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            for lang, entry, there in (('de', 'schatz\nloch\nbaum', ['baum', 'bäume', 'loch', 'löcher', 'schatz', 'schätze']),
+                                       ('uk', 'тінь\nгай\nвікно', ['вікна', 'вікно', 'гай', 'гаї', 'тіні', 'тінь'])):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(entry + '\n')
+                self.assertEqual(make_pack.rude_words([path], dict.fromkeys(there, 1), lang), there)
+
     def test_an_ordinary_word_of_a_rude_list_is_offered(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'x.txt')

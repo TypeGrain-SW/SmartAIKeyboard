@@ -52,7 +52,9 @@ RUDE_ENDINGS = {
     'de': [('', 'e'), ('', 'n'), ('', 'en'), ('', 'er'), ('', 's'), ('', 'es'), ('', 'em'), ('e', 'en'), ('en', 'e'), ('en', 't'), ('en', 'st')],
     'uk': [('', 'а'), ('', 'у'), ('', 'и'), ('', 'і'), ('', 'ом'), ('', 'ів'), ('', 'ами'), ('', 'ам'), ('', 'ах'), ('а', 'и'), ('а', 'у'),
            ('а', 'і'), ('а', 'ою'), ('а', ''), ('а', 'ам'), ('а', 'ами'), ('а', 'ах'), ('ий', 'а'), ('ий', 'е'), ('ий', 'і'), ('ий', 'ого'),
-           ('ий', 'ому'), ('ий', 'им'), ('ий', 'их'), ('ий', 'ими'), ('ий', 'у'), ('ти', 'в'), ('ти', 'ла'), ('ти', 'ли')],
+           ('ий', 'ому'), ('ий', 'им'), ('ий', 'их'), ('ий', 'ими'), ('ий', 'у'), ('ти', 'в'), ('ти', 'ла'), ('ти', 'ли'),
+           ('ь', 'і'), ('ь', 'ю'), ('ь', 'ей'), ('ь', 'ям'), ('ь', 'ями'), ('ь', 'ях'), ('о', 'а'), ('о', 'у'), ('о', 'ом'),
+           ('й', 'я'), ('й', 'ю'), ('й', 'ї'), ('й', 'єм'), ('й', 'їв'), ('й', 'ями'), ('й', 'ям'), ('й', 'ях')],
 }
 
 
@@ -118,7 +120,7 @@ def read(lang, source, folder, common=None):
 
 
 def read_all(lang, others, downloads, work, jobs):
-    """(Tatoeba's counted sentences, the Wikipedia ones, the counted ones of each other language)."""
+    """(Tatoeba's counted sentences, the Wikipedia ones, the language and the counted ones of each other)."""
     folders = {x: os.path.join(work, 'text', x) for x in [lang, *others]}
     sources = {x: tatoeba_file(downloads, x) for x in folders}
     dumps = wiki_dumps(downloads, lang)
@@ -131,7 +133,7 @@ def read_all(lang, others, downloads, work, jobs):
     for path, dump in zip(wiki, dumps):
         if not os.path.getsize(path):
             raise Missing('%s holds no sentence of the language' % dump)
-    return train[lang], wiki, [train[x] for x in others]
+    return train[lang], wiki, [(x, train[x]) for x in others]
 
 
 # --- the files of the pack ---
@@ -146,7 +148,10 @@ def rude_words(paths, words, lang):
     with open(NOT_RUDE, encoding='utf-8') as f:
         fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == lang}
     entries = {w for w in entries - fine if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
-    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 3}
+    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 2}
+    if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
+        umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
+        forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
     if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     return sorted(entries | {w for w in forms - fine if w in words})
@@ -241,9 +246,10 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     lowered = pack_words.lowering(lang)
     talk = pack_words.forms_of([train], lowered)
     wiki = pack_words.forms_of(wiki_texts, lowered, LEAST)
-    others = [pack_words.forms_of([p], lowered, pack_words.MIN_CAPITALS) for p in other_texts]
+    others = [(x, pack_words.forms_of([p], lowered, pack_words.MIN_CAPITALS)) for x, p in other_texts]
+    witnesses = [forms for x, forms in others if x not in pack_words.NOUN_CAPITALS] if lang in pack_words.NOUN_CAPITALS else None
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
-    cleaner = pack_words.Cleaner(talk, wiki, options.weight, others, lang in pack_words.NOUN_CAPITALS,
+    cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
                                  hidden_letters(lang))
     words = cleaner.clean()
     rows = pack_words.ranked(words, options.max_words)
