@@ -305,6 +305,24 @@ class LateReportServiceTest {
         assertTrue("the word left is not corrected", events.none { it == "word fsr>far" })
     }
 
+    /** The field's own selection from before the word, told only after its first letters (#971). */
+    @Test
+    fun `a report from before the word, told after its first letter, does not end it`() {
+        for (lag in 1..3) {
+            fresh()
+            typeLate("a ", lag = 0)
+            reportAll()
+            val moved = movedCount()
+            due.addLast(Report(0, 0, -1, -1))
+            typeLate("fsr", lag = lag)
+            typeLate(" ", lag = lag)
+            settle()
+            assertEquals("lag $lag", "a far ", text())
+            assertEquals("lag $lag: nothing ended the word", moved, movedCount())
+            assertTrue("lag $lag: $events", events.none { it.startsWith("pick_up") })
+        }
+    }
+
     @Test
     fun `a tap inside the word while reports are late ends the word and the letter goes there`() {
         typeLate("a fsr", lag = 3)

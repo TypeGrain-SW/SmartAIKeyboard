@@ -1592,6 +1592,7 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
     }
 
@@ -1782,6 +1783,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
@@ -2497,9 +2499,12 @@ class LlmKeyboardService : InputMethodService() {
      * the next one, so what an earlier read found says nothing about it. A read that finds the cursor
      * elsewhere, where the report says, tells a tap that landed on a place the keyboard's edits left
      * ([readCursor], #791).
+     *
+     * Asked too for a report the keyboard's edits do not explain, with a word open and the newest of them still to be
+     * reported (#971): a selection from before the word (the app's own, the field just started) told late.
      */
     private fun ownCursorConfirmed(): Boolean {
-        if (!session.hasPendingEdit && !lateCheckDue) return false
+        if (session.currentWord.isEmpty() && !session.hasPendingEdit && !lateCheckDue) return false
         val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
         val ic = connection ?: return false
         val cursor = reportedCursor(ic) ?: return false
@@ -4925,6 +4930,17 @@ class LlmKeyboardService : InputMethodService() {
             readFirst = reported
             readTaken = true
             return false
+        }
+
+        override fun cursorKept(): Int? = expected.cursor
+
+        override fun cursorNow(): Int? {
+            val ic = connection ?: return null
+            if (!readTaken) {
+                readFirst = reportedCursor(ic)
+                readTaken = true
+            }
+            return readFirst?.takeIf { it >= 0 }
         }
 
         /**
