@@ -151,6 +151,12 @@ class AutocorrectSession(
      */
     var rejectedHere: (typed: String, corrected: String) -> Boolean = { _, _ -> false }
 
+    /** Whether this word of the field was dictated (FinalEditLearner.wasDictated, #947): what the user makes of it is never saved. */
+    var wasDictated: (word: String) -> Boolean = { false }
+
+    /** The same of the correction whose undo put [restored] back, [after] journal entries ago ([onUndone]). */
+    var undoneWasDictated: (restored: String, after: Int) -> Boolean = { _, _ -> false }
+
     /**
      * What Backspace right after an edit puts back. [swap]: the edit was an emoticon and its emoji
      * swapped (#288), not a correction: its undo is logged with these fields and nothing is learned.
@@ -667,9 +673,10 @@ class AutocorrectSession(
     private fun keepRestored() {
         val r = restored ?: return
         restored = null
-        val learned = r.learnWord?.takeIf { learningEnabled && learnConfirmed(it, WordSource.UNDO) }
+        val teaches = learningEnabled && !undoneWasDictated(r.text, r.entriesAfter ?: 0)
+        val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
-        if (!learningEnabled) r.learnWord?.let { corrector()?.keepWhileHere(it) }
+        if (!teaches) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         onUndone(r.text, learned, r.entriesAfter ?: 0)
     }
@@ -690,12 +697,12 @@ class AutocorrectSession(
     /**
      * The user is picking exactly the word being typed from the suggestions ("this is a real word"):
      * adds it to their words when that confirms it ([learnConfirmed]). Never a fragment of a word
-     * ([continuesText]), nor in private fields. Call before [pick]; returns whether it was added.
+     * ([continuesText]), nor in private fields, nor made from a dictated word (#947). Call before [pick]; returns whether it was added.
      */
     fun learnTypedPick(): Boolean {
         if (!correctionEnabled || word.isEmpty() || attached) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
-        if (!learningEnabled) return false.also { corrector()?.keepWhileHere(currentWord) }
+        if (!learningEnabled || pickedUp?.let(wasDictated) == true) return false.also { corrector()?.keepWhileHere(currentWord) }
         return learnConfirmed(currentWord, WordSource.PICKED)
     }
 
