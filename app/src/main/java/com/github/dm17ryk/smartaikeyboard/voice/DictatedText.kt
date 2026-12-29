@@ -52,7 +52,7 @@ object DictatedText {
                 text = withCapitals(text, before + lead, whole, field, words)
             }
         }
-        val tail = if (spaceBetween(text, after)) " " else ""
+        val tail = if (spaceBetween(before + lead + text, after)) " " else ""
         return lead + text + tail
     }
 
@@ -112,18 +112,18 @@ object DictatedText {
         val written = when {
             starts -> word.replaceFirstChar(Char::titlecase)
             // Every utterance starts with a capital, also one that goes on in the middle of a sentence.
-            lowers(word, field, words) -> word.replaceFirstChar(Char::lowercase)
+            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar(Char::lowercase)
             else -> return text
         }
         return text.replaceRange(first.range, written)
     }
 
     /** [word], first of its segment and inside a sentence, has a capital only for being first. */
-    private fun lowers(word: String, field: Field, words: Words): Boolean {
+    private fun lowers(word: String, previous: String?, field: Field, words: Words): Boolean {
         if (field.nounCapitals || !word[0].isUpperCase()) return false
         if (word.length == 1 || word.startsWith("I'") || word.startsWith("I’")) return word.lowercase() in SMALL_ONE_LETTER
         val rest = word.drop(1)
-        return rest == rest.lowercase() && words.name(word.lowercase(), null) == null && words.ordinary(word.lowercase())
+        return rest == rest.lowercase() && words.name(word.lowercase(), previous) == null && words.ordinary(word.lowercase())
     }
 
     private fun lastWord(before: String): String? {
