@@ -65,8 +65,8 @@ class AssetSourceTest {
                 assertNotNull("$lang $entry", source.open(entry)?.use { it.readLine() })
             }
         }
-        // Hebrew has no misspellings table and no proper nouns (no case), and no spelling slips yet (#497).
-        assertNull(TestData.source("he").open(LanguageEntry.MISSPELLINGS))
+        // Hebrew has a misspellings table since #984; it has no proper nouns (no case), and no spelling slips yet (#497).
+        for (lang in TestData.shippedLanguages) assertNotNull(lang, TestData.source(lang).open(LanguageEntry.MISSPELLINGS)?.use { it.readLine() })
         assertNull(TestData.source("he").open(LanguageEntry.NAMES))
         assertNull(TestData.source("he").open(LanguageEntry.SPELLING))
         for (lang in listOf("en", "ru")) assertNotNull(lang, TestData.source(lang).open(LanguageEntry.SPELLING)?.use { it.readLine() })

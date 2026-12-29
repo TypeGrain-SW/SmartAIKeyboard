@@ -207,6 +207,15 @@ internal class TextCheckController(
         }
     }
 
+    /** The rules of the languages may be other ones now: each is read again at its next check. */
+    fun forgetRules() {
+        try {
+            worker.execute { checkers.clear() }
+        } catch (e: RejectedExecutionException) {
+            // the keyboard is going away
+        }
+    }
+
     private fun loadPack(lang: String): RulePack = try {
         packs(lang)
     } catch (e: Exception) {
