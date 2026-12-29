@@ -26,7 +26,9 @@ class SplitByNextWordTest {
         assertEquals("как ты", made(ru, "какты", BigramModel.START, "думаешь"))
         assertEquals("как ты", made(ru, "какты", null, "думаешь"))
         assertEquals("я с", made(ru, "яс", "отношении", "вами"))
-        assertEquals("in the", made(en, "inthe", "creatures", "sea"))
+        assertEquals("how we", made(en, "howwe", "is", "do"))
+        // "inthe" is no word of the list since #931: it is split at its own space, without the next word.
+        assertEquals("in the", en.correct("inthe", "creatures").autoCorrection)
         assertEquals("it is", made(en, "itis", BigramModel.START, "wrong"))
         assertEquals("אני לא", made(he, "אנילא", BigramModel.START, "רוצה"))
     }
