@@ -2446,7 +2446,8 @@ class DynamicKeyboardView(
         // The top row's digits on a page its faces held small take their own size (#853): they have no hint.
         val digits = if (heldByCorners) ownShare(digitLegends, shifted()) else null
         val digitPx = if (digits != null) heldDigitPx(share) else Float.MAX_VALUE
-        legends.forEach { legend ->
+        // Draws every label at its size; [share] is the page's.
+        fun draw(share: Float) = legends.forEach { legend ->
             val own = rowShares[legend.main]
             val rimRow = rimRowShares[legend]
             when {
@@ -2457,6 +2458,7 @@ class DynamicKeyboardView(
                 else -> legend.apply(share, hintFor)
             }
         }
+        draw(share)
         // A honeycomb's hints at their top points stand on one line in each row (#778).
         evenTopHints()
         // A Large keys page lowers only its full stop under its hint ([lowerMark], #845): its letters keep their places.
@@ -2470,9 +2472,7 @@ class DynamicKeyboardView(
             capitalUp = pageCapitalUp(largeShiftShare, others)
             liftLargeRows()
             // Capitals that reach their faces' edge even so are drawn a little smaller (#729).
-            if (cased && shrinkLowCapitals(others) && shifted()) legends.forEach { legend ->
-                rowShares[legend.main]?.let { legend.apply(it.shift, it.rest) } ?: legend.apply(largeShiftShare, hintFor)
-            }
+            if (cased && shrinkLowCapitals(others) && shifted()) draw(largeShiftShare)
         }
         letterViews.forEach { dropCapital(it.mainLabel) }
         if (fitNow) {
