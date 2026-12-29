@@ -190,6 +190,28 @@ class LanguagesPageTest {
     }
 
     @Test
+    fun `one page for languages with the same letters can be turned off, where it makes a difference`() {
+        LanguagesUi.packs = { listOf(PackSource(File("none"), LanguageManifest(1, 1, "es", 1, "Español", "Spanish", script = "Latn"))) }
+        fun shared(activity: SettingsActivity) = shown(activity).filterIsInstance<MaterialSwitch>().filter { it.text == app.getString(R.string.languages_shared) }.toList()
+        withPage { activity ->
+            assertTrue("English is the only one in its letters", shared(activity).isEmpty())
+            switch(row(activity, "Español")).performClick()
+            idle()
+            assertTrue(shared(activity).single().isChecked)
+            assertTrue(app.getString(R.string.languages_shared_note) in texts(activity))
+            shared(activity).single().performClick()
+            idle()
+            assertFalse(LanguagesUi.languages(app).sharedPage)
+            switch(row(activity, "English")).performClick()
+            idle()
+            assertTrue(shared(activity).isEmpty())
+            switch(row(activity, "English")).performClick()
+            idle()
+            assertFalse("the choice stays", shared(activity).single().isChecked)
+        }
+    }
+
+    @Test
     fun `the page speaks Russian and Hebrew`() {
         RuntimeEnvironment.setQualifiers("+ru")
         withPage { activity ->

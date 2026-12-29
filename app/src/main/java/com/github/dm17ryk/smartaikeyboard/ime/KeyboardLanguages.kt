@@ -33,8 +33,16 @@ data class KeyboardLanguage(
     val spec: KeyboardSpec,
     /** The layout's own name ("QWERTY"), for the settings; null when it has none but the language's. */
     val layoutName: String? = null,
+    /** The other languages typed on this page, in the user's order (#981): [KeyboardLanguages.pages]. The page goes by this one. */
+    val shares: List<KeyboardLanguage> = emptyList(),
 ) {
     fun nameOrLabel(): String = name.ifBlank { label }
+
+    /** This language and those that share its page. */
+    val all: List<KeyboardLanguage> get() = listOf(this) + shares
+
+    /** Whether the language [id] is typed on this page. */
+    fun types(id: String?): Boolean = this.id == id || shares.any { it.id == id }
 
     companion object {
         /** The languages bundled with the app, each with its own compiled layout and that layout's id. */
@@ -105,10 +113,44 @@ class KeyboardLanguages(
             installed.values.filter { pack -> bundled.none { it.id == pack.id } }.map { Found(it.manifest, null, it) }
     }
 
-    /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] gives the same languages. */
-    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.stamp })
+    /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] and [pages] give the same. */
+    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.stamp }, prefs.sharedPage)
 
-    /** The languages the keyboard types, in the order of the language key. Never empty. */
+    /**
+     * The letter pages of the keyboard, in the order of the language key (#981). Never empty. Each has on its long
+     * presses the letters of every language that is on and written in the same script, its own first. Languages
+     * with the same letters on the same keys are one page: it stands where the first of them does and goes by it.
+     * With the setting off, each language has its own page and only its own letters.
+     */
+    fun pages(): List<KeyboardLanguage> {
+        val found = found()
+        val on = enabled(found)
+        if (!prefs.sharedPage || on.size < 2) return on
+        val manifests = found.associate { it.manifest.id to it.manifest }
+        fun script(language: KeyboardLanguage) = manifests.getValue(language.id).script
+        val pages = ArrayList<KeyboardLanguage>()
+        for (language in on) {
+            if (pages.any { it.types(language.id) }) continue
+            val alike = on.filter { it.id != language.id && script(it) != null && script(it) == script(language) }
+            val letters = alike.map { SharedPage.Letters(it.spec, manifests.getValue(it.id).longPress) }
+            pages += language.copy(
+                spec = SharedPage.withLettersOf(language.spec, letters),
+                shares = alike.filter { SharedPage.sameKeys(it.spec, language.spec) },
+            )
+        }
+        return pages
+    }
+
+    /** Whether two languages that are on have the same script, so that [sharedPage] makes a difference. */
+    fun canShare(): Boolean {
+        val scripts = found().associate { it.manifest.id to it.manifest.script }
+        return enabled().mapNotNull { scripts[it.id] }.groupingBy { it }.eachCount().any { it.value > 1 }
+    }
+
+    /** One page for languages with the same letters (#981), on by default. */
+    var sharedPage: Boolean by prefs::sharedPage
+
+    /** The languages that are on, in the user's order. Never empty. The keyboard shows them on its [pages]. */
     fun enabled(): List<KeyboardLanguage> = enabled(found())
 
     private fun enabled(found: List<Found>): List<KeyboardLanguage> {
