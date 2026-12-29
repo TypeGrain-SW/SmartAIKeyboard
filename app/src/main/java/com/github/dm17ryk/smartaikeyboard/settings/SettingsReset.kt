@@ -84,7 +84,9 @@ object SettingsReset {
         LlmKeyboardService.TOOL_PREFS to Reset(keep = setOf(LlmKeyboardService.KEY_PINS_VERSION)),
         TypingPrefs.FILE to Reset(
             keep = setOf(
-                // The languages: which one a field opens in.
+                // The languages: which are on, on which layouts, and which one a field opens in.
+                TypingPrefs.KEY_LANGUAGES,
+                TypingPrefs.KEY_LANGUAGE_LAYOUTS,
                 TypingPrefs.KEY_START_LANGUAGE,
                 TypingPrefs.KEY_FIXED_LANGUAGE,
                 // Privacy choices: a reset never makes the keyboard keep more about the user than they allowed.
