@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.inputmethod.InputConnection
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
@@ -166,10 +167,10 @@ class QuickFixController(
 
             override fun onError(message: String) = end(req.tool, req.language, Outcome.ERROR, message)
 
-            override fun onHot() = end(req.tool, req.language, Outcome.HOT, ThermalPolicy.HOT_MESSAGE)
+            override fun onHot() = end(req.tool, req.language, Outcome.HOT, context.getString(R.string.ai_error_hot))
         }, tool = req.tool.name.lowercase())
         // Too hot to start: nothing runs, and the listener hears nothing.
-        if (started == null) end(req.tool, req.language, Outcome.HOT, ThermalPolicy.HOT_MESSAGE)    }
+        if (started == null) end(req.tool, req.language, Outcome.HOT, context.getString(R.string.ai_error_hot))    }
 
     /**
      * The answer came: it replaces the text it was made from, if the field still holds that text and
@@ -249,9 +250,10 @@ class QuickFixController(
 
     private fun show(tool: Tool?, outcome: Outcome, message: String? = null) {
         val notice = QuickFix.notice(tool ?: Tool.FIX_ERRORS, outcome)
-        val text = if (notice.text != 0) context.getString(notice.text, RewriteEdit.MAX_CHARS) else message.orEmpty()
+        val text = context.getString(notice.text, RewriteEdit.MAX_CHARS)
         // The same argument: "Too long: select up to 1500 characters" is read out with its number too.
-        val description = if (notice.description != 0) context.getString(notice.description, RewriteEdit.MAX_CHARS) else text
+        // A failed run's whole message is read out: the toolbar's one line has only its short form (#883).
+        val description = if (notice.description != 0) context.getString(notice.description, RewriteEdit.MAX_CHARS) else message ?: text
         main.removeCallbacks(hideNotice)
         noticeAction = notice.action
         host.showNotice(text, description)

@@ -40,7 +40,8 @@ class StyleRunStartTest {
 
         assertNull("the tool still runs", tools.running)
         assertNull("the button is still highlighted", host.runningLog.last())
-        assertEquals(ERROR, host.notice)
+        assertEquals(context.getString(R.string.quick_fix_failed), host.notice)
+        assertEquals("the whole message is not read out", ERROR, host.description)
     }
 
     @Test
@@ -52,7 +53,8 @@ class StyleRunStartTest {
 
         assertNull("the tool still runs", tools.running)
         assertNull("the button is still highlighted", host.runningLog.last())
-        assertEquals(ThermalPolicy.HOT_MESSAGE, host.notice)
+        assertEquals(context.getString(R.string.quick_fix_hot), host.notice)
+        assertEquals("the whole message is not read out", ThermalPolicy.HOT_MESSAGE, host.description)
     }
 
     @Test

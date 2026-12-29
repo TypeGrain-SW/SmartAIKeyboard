@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.ArtStatus.Line
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt.Mode
@@ -8,8 +10,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** The art panel's status line (#300): size, characters, and a warning first when the app can't take the art. */
+@RunWith(RobolectricTestRunner::class)
 class ArtStatusTest {
 
     private val telegram = ArtStatus.limits("org.telegram.messenger")
@@ -20,7 +25,7 @@ class ArtStatusTest {
     private fun art(columns: Int, rows: Int) = List(rows) { "⣿".repeat(columns) }.joinToString("\n")
 
     private fun line(art: String, codeBlock: Boolean, limits: ArtStatus.Limits, subject: String? = null) =
-        ArtStatus.line(art, if (codeBlock) PictureArt.codeBlock(art) else art, codeBlock, Mode.BRAILLE, subject, limits)
+        ArtStatus.line(art, if (codeBlock) PictureArt.codeBlock(art) else art, codeBlock, Mode.BRAILLE, subject, limits, ApplicationProvider.getApplicationContext<Context>().resources)
 
     @Test
     fun `telegram takes 4096 characters in its field and 32768 in its expanded editor`() {
