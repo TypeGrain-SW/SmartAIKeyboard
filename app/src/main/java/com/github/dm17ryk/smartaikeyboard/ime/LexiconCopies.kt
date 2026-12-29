@@ -158,12 +158,14 @@ internal class LexiconCopies(
      */
     private fun copy(path: String, target: File, bytes: Long, open: () -> InputStream) {
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot make $dir")
-        // The old copy, replaced, gives its room back only after the rename.
-        val room = usableSpace(dir) - COPYING.values.sum()
-        // A header too short to give a length (-1) is copied anyway: its check then says what is wrong.
-        if (bytes >= 0 && room < bytes + reserve(dir)) throw IOException("no room for $bytes bytes: $room free")
-        val tmp = File.createTempFile("${target.name}.", TMP, dir)
-        COPYING[target.name] = maxOf(bytes, 0L)
+        // Asked and taken in one step: two copies made at once must not both count on the last room (#976).
+        val tmp = synchronized(COPYING) {
+            // The old copy, replaced, gives its room back only after the rename.
+            val room = usableSpace(dir) - COPYING.values.sum()
+            // A header too short to give a length (-1) is copied anyway: its check then says what is wrong.
+            if (bytes >= 0 && room < bytes + reserve(dir)) throw IOException("no room for $bytes bytes: $room free")
+            File.createTempFile("${target.name}.", TMP, dir).also { COPYING[target.name] = maxOf(bytes, 0L) }
+        }
         try {
             // The APK's file is checked as it is copied: a format error here is the APK's own
             // (LexiconFormatException, marked failed until the app changes).

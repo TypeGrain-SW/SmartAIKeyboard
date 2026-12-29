@@ -90,6 +90,24 @@ class LexiconCopyTest {
     }
 
     @Test
+    fun `two copies made at once do not both take the last room of the disk (#976)`() {
+        val asked = CountDownLatch(2)
+        val ended = CountDownLatch(1)
+        val room = LexiconCopies(dir, "1", totalSpace = { 0L }).reserve(dir) + first.size + second.size - 1 // for either one, not for both
+        val nearlyFull = LexiconCopies(
+            dir, "1",
+            // Both ask before either goes on, when that is possible at all.
+            usableSpace = { asked.countDown(); asked.await(1, TimeUnit.SECONDS); room }, totalSpace = { 0L },
+            // Still being written when the other one is refused.
+            writeTo = { file -> ended.await(3, TimeUnit.SECONDS); file.outputStream() },
+        )
+        listOf("en" to first, "ru" to second).map { (lang, file) ->
+            thread { runCatching { nearlyFull.map("dict/$lang.lex") { ByteArrayInputStream(file) } }; ended.countDown() }
+        }.forEach { it.join() }
+        assertEquals(1, dir.list()!!.count { it.endsWith(".lex") })
+    }
+
+    @Test
     fun `an update that brings another file replaces the copy`() {
         place("en.lex", first)
         val lexicon = open(copies("2").map("dict/en.lex") { ByteArrayInputStream(second) })
