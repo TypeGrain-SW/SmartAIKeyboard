@@ -137,7 +137,8 @@ The downloads folder holds, under the names they have at their source:
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
 `abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
-long-press letters of `layouts/`, and the credits of every source. The lists are shared under CC BY-SA 4.0.
+long-press letters of `layouts/`, and the credits of every source. A pack of a language the app already has (Russian, Hebrew,
+English) takes the app's rules and all its lists but the words, since the app reads none of its own beside an installed pack. The lists are shared under CC BY-SA 4.0.
 
 One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of memory. Reading a dump takes about as many
 minutes as it has 30 MB; `--jobs 2` reads two at once. Do not run two builds with one work folder at the same time:

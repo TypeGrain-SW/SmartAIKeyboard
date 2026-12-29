@@ -70,10 +70,10 @@ class KeyPopup(private val context: Context) {
     }
 
     /**
-     * Long press: the [options] in a grid of up to [maxColumns] per row. Option 0 starts picked
+     * Long press: the [options] in a grid of up to [maxColumns] per row ([popupColumns]). Option 0 starts picked
      * and sits over the key, so releasing without moving types it.
      */
-    fun showMulti(anchor: View, options: List<String>, maxColumns: Int = MAX_COLUMNS) {
+    fun showMulti(anchor: View, options: List<String>, maxColumns: Int = popupColumns(options.size)) {
         hideAll()
         val opts = options.ifEmpty { listOf("") }
         val columns = minOf(maxColumns, opts.size)
@@ -204,7 +204,6 @@ class KeyPopup(private val context: Context) {
     }
 
     companion object {
-        private const val MAX_COLUMNS = 5
         private const val MIN_CELL_DP = 36
         private const val PAD_DP = 6
         /** An option shrunk to fit keeps this much room at each side of its cell. */
@@ -230,6 +229,13 @@ internal fun popupTile(color: Int, radiusPx: Int) = GradientDrawable().apply {
  */
 internal fun bubbleLeft(keyLeft: Int, keyWidth: Int, width: Int, screenLeft: Int, screenRight: Int): Int =
     (keyLeft + (keyWidth - width) / 2).coerceIn(screenLeft, maxOf(screenLeft, screenRight - width))
+
+/**
+ * How many of [count] options go in a row of the long-press grid, and of the lens's (#401): five, and more only
+ * when three rows of five do not hold them, as on a page of several languages (#981), so that the grid stays low
+ * enough for the room above the key. Ten at most: a phone 360 dp wide has a finger's width for each.
+ */
+internal fun popupColumns(count: Int): Int = minOf(count, ((count + 2) / 3).coerceIn(5, 10))
 
 /** Fit the requested number of cells in the room available, even on a short landscape screen. */
 internal fun popupCellWidth(keyWidth: Int, minCell: Int, available: Int, columns: Int): Int =

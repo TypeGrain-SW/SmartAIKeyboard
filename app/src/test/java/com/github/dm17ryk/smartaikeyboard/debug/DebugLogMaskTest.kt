@@ -60,7 +60,9 @@ class DebugLogMaskTest {
         debugOn()
         DebugLog.event("text", "why" to "closed", "text" to "write anna@zorbex.qrnt 4827 now")
         val kept = DebugLog.recentEvents().last()
-        assertFalse(kept, "zorbex" in kept || "4827" in kept)
+        // The time stamp is a number of its own and may hold these digits: every other field is searched.
+        val fields = JSONObject(kept).apply { remove("t") }.toString()
+        assertFalse(kept, "zorbex" in kept || "4827" in fields)
         assertEquals("write ${"*".repeat(16)} **** now", JSONObject(kept).getString("text"))
     }
 

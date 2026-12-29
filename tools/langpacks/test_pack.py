@@ -131,6 +131,61 @@ class Pack(unittest.TestCase):
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
 
+    def test_a_pack_of_a_language_of_the_app_has_the_lists_of_the_app(self):
+        own = make_pack.app_files('ru')
+        self.assertEqual(sorted(own), ['abbrev.tsv', 'emoji.tsv', 'misspell.tsv', 'misspell_endings.tsv', 'names.tsv', 'phrases.tsv',
+                                       'rude.txt', 'rules.txt', 'spelling.tsv'])
+        self.assertIn('ь\t'.encode(), own['spelling.tsv'])
+        self.assertNotIn(b'\r', b''.join(own.values()))
+        self.assertEqual(make_pack.app_files('es'), {})
+        # Every list of the app by its folder: a new one must get its place in a pack, too.
+        folders = {name.split('/')[0] for name in make_pack.APP_FILES.values()} | {'dict'}
+        there = {os.path.basename(root) for root, _, names in os.walk(make_pack.ASSETS) if any(n.startswith('ru.') for n in names)}
+        self.assertEqual(there, folders)
+
+    def test_the_russian_pack_has_them(self):
+        with tempfile.TemporaryDirectory() as root:
+            dl = os.path.join(root, 'dl')
+            os.mkdir(dl)
+            for code, text in (('rus', 'дом стоит на горе у моря'), ('eng', 'the house is mine')):
+                with bz2.open(os.path.join(dl, code + '_sentences.tsv.bz2'), 'wt', encoding='utf-8') as f:
+                    f.writelines('%d\t%s\t%s %s\n' % (i, code, text, ' '.join(text.split()[:i % 5])) for i in range(300))
+            with bz2.open(os.path.join(dl, 'ruwiki-20260101-pages-articles.xml.bz2'), 'wt', encoding='utf-8') as f:
+                f.write('<mediawiki>\n<dbname>ruwiki</dbname>\n')
+                f.writelines('<page>\n<ns>0</ns>\n<text>Дом %s стоит на горе у моря.</text>\n</page>\n' % ('а' * (i % 30 + 2)) for i in range(60))
+                f.write('</mediawiki>\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                make_pack.main(['--lang', 'ru', '--downloads', dl, '--work', root, '--out', root, '--others', 'en'])
+            with zipfile.ZipFile(os.path.join(root, 'lang-ru-1.zip')) as z:
+                for name, data in make_pack.app_files('ru').items():
+                    self.assertEqual(z.read(name), data)
+                self.assertIn('дом', z.read('words.tsv').decode('utf-8'))
+                manifest = json.loads(z.read('manifest.json'))
+        self.assertEqual(manifest['rules']['rareSpellingSlipLength'], 10)
+        self.assertEqual(manifest['credits'][-1]['name'], 'TypeGrain')
+
+    def test_a_georgian_name_keeps_its_letters(self):
+        self.assertEqual(make_pack.manifest_of('ka', 1, {}, [])['name'], make_pack.make_words.table_row('ka')['own_name'])
+        self.assertEqual(make_pack.manifest_of('es', 1, {}, [])['name'], 'Español')
+
+    def test_a_refused_pack_leaves_the_old_one(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'dl'))
+            self.downloads(os.path.join(root, 'dl'))
+            good = self.build(root, 'one')
+            most, make_pack.catalog.MAX_PACK_BYTES = make_pack.catalog.MAX_PACK_BYTES, 100
+            try:
+                with self.assertRaises(SystemExit) as stopped:
+                    self.build(root, 'one')
+            finally:
+                make_pack.catalog.MAX_PACK_BYTES = most
+            self.assertIn('refused', str(stopped.exception))
+            with open(os.path.join(root, 'one', 'lang-es-1.zip'), 'rb') as f:
+                self.assertEqual(f.read(), good)
+            self.assertEqual([n for n in os.listdir(os.path.join(root, 'one')) if n.endswith('.part')], [])
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                make_pack.main(['--lang', 'es', '--downloads', root, '--work', root, '--out', root, '--version', '0'])
+
     def test_the_index_of_a_dump_is_not_read(self):
         with tempfile.TemporaryDirectory() as root:
             names = ['eswiki-20260101-pages-articles-multistream-index.txt.bz2', 'eswiki-20260101-pages-articles-multistream.xml.bz2',

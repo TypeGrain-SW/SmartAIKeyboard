@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons, menus, titles and descriptions of the keyboard and its panels, and its notifications (#185). -->
+    <!-- Clipboard -->
+    <string name="clip_clear">ניקוי</string>
+    <string name="clip_clear_desc">הסרת הכול חוץ מהמוצמדים</string>
+    <string name="clip_pin">הצמדה</string>
+    <string name="clip_unpin">ביטול ההצמדה</string>
+    <string name="clip_how_to">הקישו על כרטיס כדי להדביק אותו. כרטיסים מוצמדים נשארים עד שתמחקו אותם.</string>
+    <string name="clip_empty">עדיין לא הועתק כלום. העתיקו טקסט או תמונה בכל אפליקציה, והם יופיעו כאן.</string>
+    <string name="clip_off">היסטוריית לוח ההעתקה כבויה. אפשר להפעיל אותה בהגדרות > הקלדה.</string>
+    <string name="clip_cleared">נוקה. הכרטיסים המוצמדים נשארו.</string>
+    <string name="clip_chip_hidden_desc">הדבקת ההעתקה האחרונה, הטקסט מוסתר</string>
+    <!-- Incognito -->
+    <string name="incognito_on_note">מצב אנונימי פועל: המקלדת לא לומדת ממה שמקלידים ולא שומרת העתקות חדשות.</string>
+    <string name="incognito_off_note">מצב אנונימי כבוי.</string>
+    <string name="incognito_clip_note">מצב אנונימי פועל: העתקות חדשות לא נשמרות. הקישו על כרטיס כדי להדביק אותו.</string>
+    <!-- Text editing -->
+    <string name="edit_home">להתחלה</string>
+    <string name="edit_end">לסוף</string>
+    <string name="edit_select">סימון</string>
+    <string name="edit_left_desc">שמאלה</string>
+    <string name="edit_right_desc">ימינה</string>
+    <string name="edit_up_desc">למעלה</string>
+    <string name="edit_down_desc">למטה</string>
+    <string name="edit_home_desc">לתחילת השורה</string>
+    <string name="edit_end_desc">לסוף השורה</string>
+    <string name="edit_how_to">הפעילו את ״סימון״, ואז סמנו טקסט בעזרת החצים.</string>
+    <string name="edit_selecting">״סימון״ פועל: החצים מסמנים טקסט.</string>
+    <!-- One-handed strip -->
+    <string name="onehand_swap_desc">העברת המקלדת לצד השני</string>
+    <string name="onehand_full_desc">מקלדת ברוחב מלא</string>
+    <!-- The line typed above the keys -->
+    <string name="input_cancel_desc">ביטול ההקלדה</string>
+    <string name="input_translate_desc">תרגום הטקסט שהוקלד</string>
+    <string name="input_translate_google">תרגום\nעם Google</string>
+    <string name="input_translate_google_desc">תרגום עם Google</string>
+    <string name="input_translate_hint">הקלידו טקסט לתרגום</string>
+    <!-- Picture to art -->
+    <string name="art_picture">תמונה</string>
+    <string name="art_picture_desc">בחירת תמונה אחרת</string>
+    <string name="art_copy_desc">העתקת הציור</string>
+    <string name="art_insert">הוספה</string>
+    <string name="art_insert_desc">הוספת הציור במקום הסמן</string>
+    <string name="art_width">רוחב %1$d</string>
+    <string name="art_width_desc">רוחב בעמודות</string>
+    <string name="art_code">בלוק קוד</string>
+    <string name="art_code_desc">עטיפה בבלוק קוד, כדי שצ׳אטים יציגו את הציור בגופן ברוחב קבוע</string>
+    <string name="art_style_desc">סגנון הציור</string>
+    <string name="art_contrast">ניגודיות</string>
+    <string name="art_invert">היפוך</string>
+    <string name="art_invert_desc">היפוך: החלקים הבהירים מצוירים ככהים, לצ׳אטים עם רקע כהה</string>
+    <string name="art_taller">גבוה יותר</string>
+    <string name="art_taller_desc">מקלדת גבוהה יותר בזמן הציור, לתצוגה גדולה יותר</string>
+    <string name="art_mode_braille">ברייל</string>
+    <string name="art_mode_classic">קלאסי</string>
+    <string name="art_mode_blocks">בלוקים</string>
+    <string name="art_mode_braille_note">נקודות; הרוחב נשמר ברוב הגופנים</string>
+    <string name="art_mode_classic_note">אותיות וסימנים</string>
+    <string name="art_mode_blocks_note">בלוקים מוצללים</string>
+    <string name="art_contrast_softer">עדין יותר</string>
+    <string name="art_contrast_same">כמו בתמונה</string>
+    <string name="art_contrast_stronger">חזק יותר</string>
+    <string name="art_contrast_strongest">החזק ביותר</string>
+    <string name="picture_unreadable">לא ניתן לקרוא את התמונה הזו.</string>
+    <!-- Fix and style -->
+    <string name="style_fix_button">תיקון</string>
+    <string name="style_undo_desc">ביטול ההוספה האחרונה</string>
+    <string name="style_add">הוספה</string>
+    <string name="style_add_desc">הוספת התשובה אחרי הטקסט</string>
+    <string name="style_insert">החלפה</string>
+    <string name="style_insert_desc">החלפת הטקסט בתשובה</string>
+    <string name="panel_stop">עצירה</string>
+    <!-- Translate -->
+    <string name="translate_from_desc">שפת הטקסט</string>
+    <string name="translate_to_desc">שפת התרגום</string>
+    <string name="translate_swap_desc">החלפה בין השפות</string>
+    <string name="translate_download">הורדה</string>
+    <string name="translate_download_desc">הורדת חבילת השפה</string>
+    <string name="translate_wifi_only">רק Wi-Fi</string>
+    <string name="translate_wifi_only_desc">הורדה רק ב-Wi-Fi</string>
+    <string name="translate_stop_desc">עצירת התרגום</string>
+    <string name="translate_type">הקלדה</string>
+    <string name="translate_type_desc">הקלדת טקסט חדש לתרגום</string>
+    <string name="translate_copy_desc">העתקת התרגום</string>
+    <string name="translate_use">הוספה</string>
+    <string name="translate_use_desc">הוספת התרגום במקום הטקסט</string>
+    <string name="translate_fast">מהיר</string>
+    <string name="translate_fast_desc">מהיר: חבילות השפה של Google. הקישו כדי לעבור למודל ה-AI</string>
+    <string name="translate_ai">AI</string>
+    <string name="translate_ai_desc">מודל ה-AI במכשיר. הקישו כדי לעבור ל״מהיר״</string>
+    <string name="translate_menu_ai">מודל AI</string>
+    <string name="translate_detect">זיהוי</string>
+    <string name="translate_detect_menu">זיהוי השפה</string>
+    <string name="translate_auto">אוטו׳</string>
+    <!-- The languages for fun and the exact encoders -->
+    <string name="extra_klingon">קלינגונית</string>
+    <string name="extra_quenya">אלפית (קווניה)</string>
+    <string name="extra_sindarin">אלפית (סינדרין)</string>
+    <string name="extra_dothraki">דות׳ראקית</string>
+    <string name="extra_valyrian">ולירית עילית</string>
+    <string name="extra_navi">נאווי</string>
+    <string name="extra_tokipona">טוקי פונה</string>
+    <string name="extra_runes">רונות (פותארק עתיק)</string>
+    <string name="extra_morse">קוד מורס</string>
+    <string name="extra_braille">כתב ברייל</string>
+    <string name="extra_leet">ליט (1337)</string>
+    <string name="extra_upside_down">טקסט הפוך</string>
+    <string name="extra_ascii">קודי ASCII</string>
+    <string name="extra_binary">קוד בינארי</string>
+    <string name="extra_hex">קוד הקסדצימלי</string>
+    <string name="extra_banner_standard">אמנות ASCII: רגיל</string>
+    <string name="extra_banner_small">אמנות ASCII: קטן</string>
+    <string name="extra_banner_big">אמנות ASCII: גדול</string>
+    <string name="extra_banner_slant">אמנות ASCII: נטוי</string>
+    <string name="extra_banner_block">אמנות ASCII: בלוקים</string>
+    <string name="extra_banner_shadow">אמנות ASCII: עם צל</string>
+    <!-- Toolbar -->
+    <string name="toolbar_close_desc">סגירת הכלים</string>
+    <string name="toolbar_all_desc">כל הכלים</string>
+    <string name="toolbar_show_desc">הצגת הכלים</string>
+    <string name="toolbar_hide_desc">הסתרת המקלדת</string>
+    <string name="toolbar_emoji_desc">הוספת אמוג׳י %1$s</string>
+    <!-- Emoji -->
+    <string name="emoji_none_yet">כאן יופיעו האמוג׳י שתשתמשו בהם</string>
+    <string name="emoji_recent_desc">בשימוש לאחרונה</string>
+    <string name="emoji_group_smileys">סמיילים ורגשות</string>
+    <string name="emoji_group_people">אנשים וגוף</string>
+    <string name="emoji_group_animals">חיות וטבע</string>
+    <string name="emoji_group_food">אוכל ושתייה</string>
+    <string name="emoji_group_travel">נסיעות ומקומות</string>
+    <string name="emoji_group_activities">פעילויות</string>
+    <string name="emoji_group_objects">חפצים</string>
+    <string name="emoji_group_symbols">סמלים</string>
+    <string name="emoji_group_flags">דגלים</string>
+    <!-- Notifications of model downloads -->
+    <string name="model_downloads">הורדת מודלים</string>
+    <string name="model_downloads_none">אין מה להוריד</string>
+    <string name="model_downloads_wifi">ממתין ל-Wi-Fi</string>
+    <string name="model_downloads_network">ממתין לחיבור לאינטרנט</string>
+    <string name="model_downloads_checking">בודק את הקובץ</string>
+    <string name="model_downloads_title">מוריד את %1$s</string>
+    <string name="model_downloads_more">%1$s · ועוד %2$d</string>
+    <string name="model_downloads_held">הורדת המודלים נעצרה בינתיים</string>
+    <string name="model_downloads_held_text">אנדרואיד מאפשר הורדות ברקע רק לכמה שעות. כדי להמשיך, פתחו את ״הורדות״.</string>
+    <string name="model_download_system_title">%1$s עבור Typegrain</string>
+    <string name="model_download_system_text">מודל שפה בטלפון, %1$s</string>
+    <plurals name="clip_card_desc">
+        <item quantity="one">טקסט שהועתק, תו אחד. הקישו פעמיים כדי להדביק</item>
+        <item quantity="two">טקסט שהועתק, שני תווים. הקישו פעמיים כדי להדביק</item>
+        <item quantity="other">טקסט שהועתק, %1$d תווים. הקישו פעמיים כדי להדביק</item>
+    </plurals>
+    <plurals name="clip_card_pinned_desc">
+        <item quantity="one">טקסט מוצמד, תו אחד. הקישו פעמיים כדי להדביק</item>
+        <item quantity="two">טקסט מוצמד, שני תווים. הקישו פעמיים כדי להדביק</item>
+        <item quantity="other">טקסט מוצמד, %1$d תווים. הקישו פעמיים כדי להדביק</item>
+    </plurals>
+    <plurals name="clip_chip_desc">
+        <item quantity="one">הדבקת ההעתקה האחרונה, תו אחד</item>
+        <item quantity="two">הדבקת ההעתקה האחרונה, שני תווים</item>
+        <item quantity="other">הדבקת ההעתקה האחרונה, %1$d תווים</item>
+    </plurals>
+    <!-- Texts of strings.xml that had no translation. -->
+    <string name="dictionary_loading">טוען את המילון…</string>
+    <string name="translate_search_hint">חיפוש</string>
+    <string name="translate_search_desc">חיפוש שפה לפי שם או קוד</string>
+    <string name="translate_search_clear">ניקוי החיפוש</string>
+    <string name="translate_search_none">לא נמצאה שפה בשם ״%1$s״.</string>
+    <string name="translate_search_typing_hint">הקלידו שפה או את הקוד שלה</string>
+    <string name="translate_search_no_match">לא נמצא</string>
+    <string name="translate_search_done">סיום</string>
+    <string name="translate_search_done_desc">חזרה לרשימת השפות</string>
+    <string name="translate_search_cancel_desc">ביטול החיפוש</string>
+    <string name="fun_note">✨ בשביל הכיף: ייתכנו אי-דיוקים</string>
+    <string name="translate_menu_fun">✨ בשביל הכיף</string>
+    <string name="translate_menu_exact">מדויק, בלי AI ובלי אינטרנט</string>
+    <string name="translate_encoder_note">מדויק: בלי מודל AI, עובד בלי אינטרנט</string>
+    <string name="translate_extra_only_to">%1$s: אפשר לבחור רק כשפת התרגום.</string>
+    <string name="style_language_desc">שפת התשובה. הקישו כדי לבחור</string>
+    <string name="style_style_desc">סגנון. הקישו כדי לבחור</string>
+    <string name="style_menu_language">שפת התשובה</string>
+    <string name="style_menu_style">סגנון</string>
+    <string name="style_group_basic">בסיסי</string>
+    <string name="style_group_tone">טון</string>
+    <string name="style_group_fun">בשביל הכיף ✨</string>
+    <string name="style_group_slang">סלנג ✨</string>
+    <string name="style_own">משלכם</string>
+    <string name="style_own_menu">✎  משלכם: כתבו מה לעשות</string>
+    <string name="style_own_hint">מה לעשות עם הטקסט?</string>
+    <string name="style_own_field_desc">ההנחיה שלכם לטקסט. הקישו כדי להקליד</string>
+    <string name="style_own_action">ביצוע</string>
+    <string name="style_own_done">ביצוע</string>
+    <string name="style_own_done_desc">ביצוע ההנחיה שלכם על הטקסט</string>
+    <string name="style_own_cancel_desc">ביטול הקלדת ההנחיה</string>
+    <string name="style_own_recent_desc">שימוש ב״%1$s״</string>
+    <string name="style_own_forget_desc">מחיקת ״%1$s״ מההנחיות האחרונות</string>
+    <string name="menu_close">סגירה</string>
+    <string name="menu_close_desc">סגירת הרשימה</string>
+    <string name="translate_google_badge">התרגום מופעל על ידי Google Translate</string>
+</resources>

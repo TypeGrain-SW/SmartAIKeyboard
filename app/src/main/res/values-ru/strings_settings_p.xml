@@ -44,4 +44,8 @@
     <string name="page_help_us_desc">Отчёты о сбоях и обратная связь</string>
     <string name="page_logs_step_desc">Анонимная статистика набора и исправленные слова, предлагается один раз</string>
     <string name="page_feedback_desc">Ошибка, функция, идея или вопрос, отправляются приватно</string>
+    <!-- The home list's rows under Help & feedback (#116). -->
+    <string name="home_guides">Справка по функциям</string>
+    <string name="home_guides_desc">Короткая страница о каждой функции, в браузере</string>
+    <string name="home_feedback_github_desc">На GitHub, нужен аккаунт</string>
 </resources>

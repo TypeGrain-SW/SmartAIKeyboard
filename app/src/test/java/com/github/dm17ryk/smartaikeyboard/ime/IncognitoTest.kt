@@ -1,8 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.view.inputmethod.EditorInfo
+import com.github.dm17ryk.smartaikeyboard.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,8 +56,7 @@ class IncognitoTest {
 
     @Test
     fun `the note says whether incognito is on or off`() {
-        assertTrue(Incognito.note(true).startsWith("Incognito is on"))
-        assertTrue(Incognito.note(false).startsWith("Incognito is off"))
-        assertNotEquals(Incognito.note(true), Incognito.note(false))
+        assertEquals(R.string.incognito_on_note, Incognito.note(true))
+        assertEquals(R.string.incognito_off_note, Incognito.note(false))
     }
 }

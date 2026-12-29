@@ -44,7 +44,12 @@ RUDE_LISTS = {
                     'https://github.com/censor-text/profanity-list'),
 }
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
-BUNDLED = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets', 'langpacks'))
+ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
+BUNDLED = os.path.join(ASSETS, 'langpacks')
+# The lists the app has for its own languages (AssetSource.path), by their names in a pack (LanguageManifest.fileOf).
+APP_FILES = {'misspell.tsv': 'misspell/%s.txt', 'misspell_endings.tsv': 'misspell/%s.endings', 'spelling.tsv': 'spelling/%s.txt',
+             'abbrev.tsv': 'abbrev/%s.txt', 'names.tsv': 'names/%s.txt', 'phrases.tsv': 'phrases/%s.txt', 'emoji.tsv': 'emoji/%s.txt',
+             'rules.txt': 'rules/%s.txt', 'rude.txt': 'rude/%s.txt'}
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
@@ -163,7 +168,7 @@ def rude_files(downloads, lang):
     return {name: path for name, path in found.items() if os.path.isfile(path)}
 
 
-def credits_of(dumps, rude):
+def credits_of(dumps, rude, own=()):
     day = '/'.join(sorted({re.sub(r'(\d{4})(\d\d)(\d\d)', r'\1-\2-\3', d) for d in re.findall(r'-(\d{8})-', ' '.join(map(os.path.basename, dumps)))}))
     out = [
         {'name': 'Wikipedia', 'by': 'the contributors of Wikipedia', 'license': LICENSE, 'link': 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -178,6 +183,10 @@ def credits_of(dumps, rude):
         title, by, terms, link = RUDE_LISTS[name]
         out.append({'name': title, 'by': by, 'license': terms, 'link': link,
                     'note': 'Words the keyboard does not offer by itself. Single words taken, forms added.'})
+    if own:
+        out.append({'name': 'TypeGrain', 'by': 'the contributors of TypeGrain', 'license': 'PolyForm-Noncommercial-1.0.0',
+                    'link': 'https://github.com/TypeGrain-SW/SmartAIKeyboard',
+                    'note': 'The lists the app itself has for this language: %s. Their sources are in the NOTICE file there.' % ', '.join(sorted(own))})
     return out
 
 
@@ -217,13 +226,27 @@ def rules_of(lang):
         return json.load(f).get('rules', {})
 
 
+def app_files(lang):
+    """The app's own lists of a language it already has, but not its words: as soon as a pack is installed, the app reads
+    nothing of its own for that language any more."""
+    if not os.path.isfile(os.path.join(BUNDLED, lang, 'manifest.json')):
+        return {}
+    found = {}
+    for name, asset in APP_FILES.items():
+        path = os.path.join(ASSETS, *(asset % lang).split('/'))
+        if os.path.isfile(path):
+            with open(path, 'rb') as f:
+                found[name] = f.read().replace(b'\r\n', b'\n')
+    return found
+
+
 def manifest_of(lang, version, files, credits):
     row = make_words.table_row(lang)
     own = row['own_name']
     names = layouts.layouts_of(layout_row(lang))
     manifest = {
         'format': 1, 'minFormat': 1, 'kind': 'language', 'id': lang, 'version': version,
-        'name': own[0].upper() + own[1:], 'englishName': row['name'], 'script': row['script'], 'rtl': row['direction'] == 'rtl',
+        'name': own[0].title() + own[1:], 'englishName': row['name'], 'script': row['script'], 'rtl': row['direction'] == 'rtl',
         'layouts': names, 'defaultLayout': names[0],
         'longPress': {letter: ' '.join(more) for letter, more in long_press_of(lang).items()},
         'rules': rules_of(lang),
@@ -316,6 +339,8 @@ def main(argv=None):
     parser.add_argument('--max-words', type=int, default=pack_words.MAX_WORDS)
     parser.add_argument('--max-pairs', type=int, default=pack_pairs.MAX_PAIRS)
     args = parser.parse_args(argv)
+    if args.version < 1:
+        parser.error('--version starts at 1')
     others = [x for x in (OTHERS if args.others is None else args.others) if x != args.lang]
     try:
         layout_row(args.lang)
@@ -324,12 +349,14 @@ def main(argv=None):
     except Missing as e:
         sys.exit('missing: %s' % e)
     files, dropped, words, pairs = word_files(args.lang, train, wiki, foreign, args)
-    rude = rude_files(args.downloads, args.lang)
+    own = app_files(args.lang)
+    rude = {} if 'rude.txt' in own else rude_files(args.downloads, args.lang)
     if rude:
         files['rude.txt'] = lines(rude_words(rude.values(), words, args.lang))
     files['spelling.tsv'] = lines(spelling(args.lang))
+    files.update(own)
     files = {name: data for name, data in files.items() if data}
-    manifest = manifest_of(args.lang, args.version, files, credits_of(wiki_dumps(args.downloads, args.lang), rude))
+    manifest = manifest_of(args.lang, args.version, files, credits_of(wiki_dumps(args.downloads, args.lang), rude, own))
     files['manifest.json'] = (json.dumps(manifest, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
     folder = os.path.join(args.work, 'pack', args.lang)
     for name, data in [*files.items(), ('../%s-dropped.tsv' % args.lang, dropped)]:
@@ -339,8 +366,13 @@ def main(argv=None):
             f.write(data)
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, 'lang-%s-%d.zip' % (args.lang, args.version))
-    write_zip(path, files)
-    entry = catalog.read_pack(path)
+    write_zip(path + '.part', files)
+    try:
+        entry = catalog.read_pack(path + '.part')
+    except catalog.Refused as e:
+        os.remove(path + '.part')
+        sys.exit('refused: %s' % e)
+    os.replace(path + '.part', path)  # a pack from before stays when the new one is refused
     measured = held_out(args.lang, words, pairs, os.path.join(os.path.dirname(train), 'tatoeba.test.txt'))
     print('%s: %s' % (args.lang, '%.2f%% of the held-out words known; a word costs %.2f bits, %.2f with the pairs'
                       % (100 * measured[0], *measured[1:]) if measured else 'too few sentences to hold any out'))

@@ -11,6 +11,7 @@
    Never suggest words (#45) stay too, like the saved words: only the backup file the user makes has them.
    So do the move to the new application id's backup (it holds the words) and its state (#456).
    So do the user's own key sounds (#542): sounds they recorded, kept on the phone like the photo.
+   So do the consents for voice typing (#53): a new phone asks for the microphone and for going online again.
    So does the personal store (#719): the learned words and the personal model as one database, with its files.
    Settings (theme, look, typing options, recent emoji) are still backed up.
    Keep this list in sync with data_extraction_rules.xml (BackupRulesTest checks both).
@@ -37,6 +38,7 @@
     <exclude domain="sharedpref" path="own_instructions.xml" />
     <exclude domain="sharedpref" path="release_updates.xml" />
     <exclude domain="sharedpref" path="never_suggest.xml" />
+    <exclude domain="sharedpref" path="voice_typing.xml" />
     <exclude domain="file" path="move" />
     <exclude domain="sharedpref" path="app_move.xml" />
     <exclude domain="file" path="my_sounds" />

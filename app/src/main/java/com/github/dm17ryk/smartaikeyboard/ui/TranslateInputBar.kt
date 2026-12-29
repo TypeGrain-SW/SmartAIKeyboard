@@ -35,7 +35,7 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
     private var textColor = 0xFFE0E0E0.toInt()
     private var hintColor = 0xFF9E9E9E.toInt()
 
-    private val cancel = button("✕", "Cancel typing") { onCancel() }
+    private val cancel = button("✕", context.getString(R.string.input_cancel_desc)) { onCancel() }
     private val pair = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         gravity = Gravity.CENTER_VERTICAL
@@ -59,7 +59,7 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
         visibility = GONE
         addView(matchRow, ViewGroup.LayoutParams(WRAP, MATCH))
     }
-    private val done = button("Translate", "Translate the typed text") { onDone() }.apply { typeface = Typeface.DEFAULT_BOLD }
+    private val done = button(context.getString(R.string.undo_menu_translate), context.getString(R.string.input_translate_desc)) { onDone() }.apply { typeface = Typeface.DEFAULT_BOLD }
     private var typed = ""
 
     init {
@@ -81,11 +81,14 @@ class TranslateInputBar(context: Context) : LinearLayout(context) {
      */
     fun show(typed: String, pairLabel: String, byGoogle: Boolean = false) {
         layOut(withMatches = false)
-        cancel.contentDescription = "Cancel typing"
-        setDone(if (byGoogle) "Translate\nwith Google" else "Translate", if (byGoogle) "Translate with Google" else "Translate the typed text")
+        cancel.contentDescription = context.getString(R.string.input_cancel_desc)
+        setDone(
+            context.getString(if (byGoogle) R.string.input_translate_google else R.string.undo_menu_translate),
+            context.getString(if (byGoogle) R.string.input_translate_google_desc else R.string.input_translate_desc),
+        )
         this.typed = typed
         pair.text = pairLabel
-        text.text = if (typed.isEmpty()) "Type the text to translate" else "$typed▏"
+        text.text = if (typed.isEmpty()) context.getString(R.string.input_translate_hint) else "$typed▏"
         text.setTextColor(if (typed.isEmpty()) hintColor else textColor)
     }
 

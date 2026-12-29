@@ -53,7 +53,7 @@ class ResultAreaTest {
 
     @Test
     fun `Google's badge is whole on the status line, which ends before it (#917)`() {
-        val badge = descendants(area).single { it.contentDescription == ResultArea.GOOGLE } as ImageView
+        val badge = descendants(area).single { it.contentDescription == context.getString(R.string.translate_google_badge) } as ImageView
         assertEquals("shown before a translation", View.GONE, badge.visibility)
         area.setGoogle(true)
         lay()

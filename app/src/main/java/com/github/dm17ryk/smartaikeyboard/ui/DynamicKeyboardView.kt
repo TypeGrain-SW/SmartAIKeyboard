@@ -834,7 +834,7 @@ class DynamicKeyboardView(
             PAD_SPACE -> {
                 val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
                     setKeyIcon(R.drawable.ic_key_space)
-                    contentDescription = "Space"
+                    contentDescription = context.getString(R.string.key_name_space)
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                 }
                 row.addView(b, weighted)
@@ -1395,6 +1395,8 @@ class DynamicKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeEdgeButton(row: LinearLayout, halfGap: Int, which: SpecialKey, label: String) {
         val b = textFunctionButton(which, label)
+        // As narrow as a letter key: its label keeps the height of the "ABC" below it, drawn narrower (#985).
+        (b as FittedButton).narrowest = PAGE_LABEL_NARROWEST
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -1593,6 +1595,8 @@ class DynamicKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeBottomButton(parent: LinearLayout, which: SpecialKey, label: String, fixedDp: Int, leftM: Int, rightM: Int) {
         val b = textFunctionButton(which, label)
+        // As narrow as a letter key: its label keeps the height of the "ABC" below it, drawn narrower (#985).
+        (b as FittedButton).narrowest = PAGE_LABEL_NARROWEST
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -1933,6 +1937,64 @@ class DynamicKeyboardView(
                 ?.let { room = minOf(room, floor(it).toInt()) }
         }
         return minOf(need, room).coerceAtLeast(0)
+    }
+
+    /**
+     * With no skin and hints on, capitals lifted as far as their hints let them ([pageCapitalUp]) still stood on the
+     * lower edge of their faces, Q's tail past it (#729): the size with Shift goes down a little, no lower than
+     * [CAPITALS_LEAST] of it, until every capital keeps [LARGE_TAIL_MARGIN_MECHANICAL] of its size under it: the page's
+     * one size over its [others] rows, each row of its own size on its own. Small letters and hints stay as they are,
+     * and a skin's page is left alone. True when a size changed.
+     */
+    private fun shrinkLowCapitals(others: Set<TextView>?): Boolean {
+        if (style.skin.isNotEmpty()) return false
+        var changed = false
+        val page = smallerCapitals(largeShiftShare, others) { capitalUp = it }
+        for (row in rowShares.keys.groupBy { keyRow[it] }.values) {
+            val from = rowShares.getValue(row.first()).shift
+            val to = smallerCapitals(from, row.toSet()) { up -> row.forEach { rowCapitalUp[it] = up } }
+            if (to == from) continue
+            row.forEach { rowShares[it] = LargeRows.Share(rowShares.getValue(it).rest, to) }
+            changed = true
+        }
+        if (page != largeShiftShare) {
+            largeShiftShare = page
+            changed = true
+        }
+        return changed
+    }
+
+    /** [from], or the share below it at which the capitals of [only] keep off their faces' edge; [rise] takes their rise then. */
+    private fun smallerCapitals(from: Float, only: Set<TextView>?, rise: (Int) -> Unit): Float {
+        var share = from
+        if (!capitalsReach(share, only)) return share
+        while (share > from * CAPITALS_LEAST) {
+            share -= from * CAPITALS_STEP
+            rise(pageCapitalUp(share, only))
+            if (!capitalsReach(share, only)) break
+        }
+        return share
+    }
+
+    /**
+     * Whether a capital of [only] under a corner hint, at [share] and where Shift shows it, comes within
+     * [LARGE_TAIL_MARGIN_MECHANICAL] of its size of its face's lower edge.
+     */
+    private fun capitalsReach(share: Float, only: Set<TextView>?): Boolean {
+        val paint = Paint()
+        return largeCaps.keys.any { tv ->
+            if (only != null && tv !in only) return@any false
+            if (tv.width <= 0 || tv.height <= 0) return@any false
+            val legend = legends.firstOrNull { it.main === tv } ?: return@any false
+            // Without hints the lift alone keeps the letters on their faces (#669).
+            if ((legend.corner as? TextView)?.text.isNullOrBlank()) return@any false
+            val form = displayMain(legend.forms.first(), shift = true)
+            if (form.isBlank() || !capitalDrops(tv, form)) return@any false
+            paint.set(tv.paint)
+            paint.textSize = legend.fullPx * share
+            val ink = largeInk(tv, legend, form, paint, largeDrop(tv, form, paint)) ?: return@any false
+            ink.bottom + LARGE_TAIL_MARGIN_MECHANICAL * paint.textSize > faceRect.bottom
+        }
     }
 
     /**
@@ -2384,7 +2446,8 @@ class DynamicKeyboardView(
         // The top row's digits on a page its faces held small take their own size (#853): they have no hint.
         val digits = if (heldByCorners) ownShare(digitLegends, shifted()) else null
         val digitPx = if (digits != null) heldDigitPx(share) else Float.MAX_VALUE
-        legends.forEach { legend ->
+        // Draws every label at its size; [share] is the page's.
+        fun draw(share: Float) = legends.forEach { legend ->
             val own = rowShares[legend.main]
             val rimRow = rimRowShares[legend]
             when {
@@ -2395,6 +2458,7 @@ class DynamicKeyboardView(
                 else -> legend.apply(share, hintFor)
             }
         }
+        draw(share)
         // A honeycomb's hints at their top points stand on one line in each row (#778).
         evenTopHints()
         // A Large keys page lowers only its full stop under its hint ([lowerMark], #845): its letters keep their places.
@@ -2407,6 +2471,8 @@ class DynamicKeyboardView(
             largeLift = pageLift(largeRestShare, largeShiftShare, others)
             capitalUp = pageCapitalUp(largeShiftShare, others)
             liftLargeRows()
+            // Capitals that reach their faces' edge even so are drawn a little smaller (#729).
+            if (cased && shrinkLowCapitals(others) && shifted()) draw(largeShiftShare)
         }
         letterViews.forEach { dropCapital(it.mainLabel) }
         if (fitNow) {
@@ -3016,6 +3082,9 @@ class DynamicKeyboardView(
          * keys are drawn narrower, as tall as the others, before the page's letters get smaller.
          */
         const val LARGE_MIN_SCALE_X = 0.8f
+
+        /** As narrow as the narrow page key's label is drawn before it is made smaller (#985). */
+        const val PAGE_LABEL_NARROWEST = 0.75f
         /** How tall a large key's corner hint is at most, as a share of its page's letters' height (#768). */
         const val LARGE_HINT_PER_LABEL = 0.6f
         /**
@@ -3070,6 +3139,10 @@ class DynamicKeyboardView(
          * [LARGE_TAIL_MARGIN] on a mechanical key's face (#768): a tenth of the letters' size was a deal of its deep
          * face kept clear under every page's tails, and held a Russian page with hints to a normal key's size.
          */
+        /** How small capitals may get to keep off their faces' edge (#729), of their size, and the step there. */
+        const val CAPITALS_LEAST = 0.85f
+        const val CAPITALS_STEP = 0.02f
+
         const val LARGE_TAIL_MARGIN_MECHANICAL = 0.05f
         /** The text size the font's capital height is measured at. */
         const val MEASURE_PX = 100f

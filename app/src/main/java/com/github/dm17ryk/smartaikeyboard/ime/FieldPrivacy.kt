@@ -29,6 +29,9 @@ enum class FieldPrivacy {
      */
     val remembers: Boolean get() = this == NORMAL
 
+    /** Voice typing (#53) is offered: in every field but a password's. */
+    val voice: Boolean get() = this != PASSWORD
+
     /** [tool] is offered in this field: on the bar and in the tools panel. */
     fun offers(tool: Tool): Boolean = !tool.ai || aiTools
 
