@@ -137,7 +137,35 @@ class LateCheckServiceTest {
         assertTrue(lateEvents().isEmpty())
     }
 
+    @Test
+    fun `no late fix goes in under a panel that has read the text (#1003)`() {
+        for ((name, panel) in panels) for (pending in listOf(false, true)) {
+            words.clear()
+            field.setText("")
+            report()
+            loadedLang(null)
+            type(if (pending) "a fsr" else "a fsr ")
+            if (pending) pressQuietly(' ')
+            call(panel.first)
+            loaded()
+            if (pending) report()
+            assertEquals("$name open, $pending", "a fsr ", field.text.toString())
+            call(panel.second)
+            idle()
+            report()
+            assertEquals("$name closed, $pending", "a far ", field.text.toString())
+            assertEquals(listOf("kept", "fixed"), lateEvents().map { it["late"] })
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The panels that read the field when they open: how each is opened and closed. */
+    private val panels = mapOf(
+        "style" to ("openStyle" to "closeStyle"),
+        "translate" to ("openTranslate" to "closeTranslate"),
+        "draw me" to ("drawMe" to "closeArt"),
+    )
 
     private fun lateEvents() = words.filter { it["late"] != null }
 

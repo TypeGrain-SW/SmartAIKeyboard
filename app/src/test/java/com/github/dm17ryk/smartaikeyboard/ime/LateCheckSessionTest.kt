@@ -69,6 +69,8 @@ class LateCheckSessionTest {
         return session.onCorrectorReady()
     }
 
+    private fun deferred() = events.filter { it.first == "word_deferred" }.map { it.second }
+
     private fun lateEvents() = events.filter { it.first == "word" && it.second["late"] != null }.map { it.second }
 
     @Test
@@ -133,11 +135,114 @@ class LateCheckSessionTest {
     }
 
     @Test
-    fun `a word moved past by more than a few words is left alone`() {
-        type("привкт как дела ")
+    fun `every word typed while loading is checked, however many came after it (#641)`() {
+        type("привкт как дела сегодня ")
+        assertEquals("the same length: the cursor stays", 0, readyMoved())
+        assertEquals("привет как дела сегодня ", editor.toString())
+        assertEquals(listOf("fixed", "kept", "kept", "kept"), lateEvents().map { it["late"] })
+        assertEquals(listOf("привет", "как", "дела", "сегодня"), committed.map { it.committed })
+        assertTrue(deferred().isEmpty())
+    }
+
+    @Test
+    fun `words before a mark, a number and an emoji are checked too (#641)`() {
+        type("привкт как дела, ")
+        editor.commit("5 ")
+        type("пожлуйста да")
+        session.onEmoji("🙂")
+        assertEquals("привкт как дела, 5 пожлуйста да🙂", editor.toString())
+        assertEquals(1, readyMoved())
+        assertEquals("привет как дела, 5 пожалуйста да🙂", editor.toString())
+        assertEquals(listOf("привет", "как", "дела", "пожалуйста", "да"), committed.map { it.committed })
+    }
+
+    @Test
+    fun `the toolbar puts back every word the late check changed, and Backspace only deletes (#641)`() {
+        type("привкт как пожлуйста да")
+        session.onEmoji("🙂")
         ready()
-        assertEquals("привкт как дела ", editor.toString())
-        assertFalse(lateEvents().any { it["corrected"] == true })
+        assertEquals("привет как пожалуйста да🙂", editor.toString())
+        assertEquals("привет как пожалуйста да🙂" to "привкт как пожлуйста да🙂", session.correctionToTakeBack)
+        session.onBackspace { editor.deleteBefore(2) }
+        assertEquals("привет как пожалуйста да", editor.toString())
+    }
+
+    @Test
+    fun `a corrector that comes while a word is typed checks all before it when a mark ends it (#641)`() {
+        type("привкт как дела сего")
+        assertFalse(ready())
+        type("дня.")
+        assertEquals("привет как дела сегодня.", editor.toString())
+        assertEquals("привет как дела сегодня." to "привкт как дела сегодня.", session.correctionToTakeBack)
+    }
+
+    @Test
+    fun `words the text no longer holds are logged as deferred, the ones after them are checked (#641)`() {
+        type("привкт как пожлуйста ")
+        editor.text.insert(3, "x") // the app changed the first word
+        ready()
+        assertEquals("приxвкт как пожалуйста ", editor.toString())
+        assertEquals(listOf("changed", "kept", "fixed"), lateEvents().map { it["late"] })
+        assertEquals(listOf(events.first { it.first == "word" }.second["n"]), deferred().map { it["n"] })
+    }
+
+    @Test
+    fun `words left behind by a move or another field are deferred, and learned as typed (#641)`() {
+        type("привкт как ")
+        session.onCursorMoved()
+        assertEquals(2, deferred().size)
+        assertEquals(listOf("привкт", "как"), committed.map { it.committed })
+        type("дела ")
+        session.reset()
+        assertEquals(3, deferred().size)
+        assertEquals(listOf("привкт", "как", "дела"), committed.map { it.committed })
+        assertFalse(ready())
+        assertEquals(3, committed.size)
+    }
+
+    @Test
+    fun `a word gone back into while loading is checked once, as retyped (#641)`() {
+        type("привкт кот ")
+        session.onBackspace { editor.deleteBefore(1) } // the space
+        session.onBackspace { editor.deleteBefore(1) } // into the word
+        assertEquals("привкт ко", editor.toString())
+        type("д ")
+        ready()
+        assertEquals("привет код ", editor.toString())
+        assertEquals(listOf("привет", "код"), committed.map { it.committed })
+        assertTrue(deferred().isEmpty())
+    }
+
+    @Test
+    fun `a word ended by an emoji while loading stays as typed and is learned (#1003)`() {
+        type("привкт")
+        session.onEmoji("🙂")
+        assertFalse(ready())
+        assertEquals("привкт🙂", editor.toString())
+        assertEquals(listOf("привкт"), committed.map { it.committed })
+        assertEquals("kept", lateEvents().single()["late"])
+    }
+
+    @Test
+    fun `a word ended by punctuation while loading is learned (#1003)`() {
+        for (mark in listOf(".", ",", "!", "?")) {
+            session.reset()
+            committed.clear()
+            corrector = null
+            type("привкт$mark")
+            assertFalse(ready())
+            assertEquals(mark, listOf("привкт"), committed.map { it.committed })
+        }
+    }
+
+    @Test
+    fun `the start of a contraction typed while loading is no word to learn (#1003)`() {
+        type("дела don")
+        session.onSeparator("'")
+        type("t ")
+        ready()
+        assertFalse(committed.any { it.committed == "don" })
+        assertTrue(committed.any { it.committed == "дела" })
     }
 
     @Test

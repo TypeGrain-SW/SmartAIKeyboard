@@ -3333,6 +3333,11 @@ class LlmKeyboardService : InputMethodService() {
     /** Checks the words finished while the corrector loaded (AutocorrectSession.onCorrectorReady). True when the text changed. */
     private fun checkLateWords(): Boolean {
         val ic = connection ?: return false
+        // A panel works on the text it read when it opened: nothing changes under it (#1003).
+        if (panelReadText()) {
+            lateCheckDue = true
+            return false
+        }
         ic.beginBatchEdit()
         // Its fixes go before the word being typed: one a report let pass is checked against the field first (#763).
         val moved = try { settleWord(ic, mark = true); session.onCorrectorReady() } finally { ic.endBatchEdit(); bindCorrection() } ?: return false
@@ -3341,6 +3346,17 @@ class LlmKeyboardService : InputMethodService() {
         // may come: the next one would be the user's own move, which must still end the correction's undo.
         if (moved != 0) awaitingCursor = true
         return true
+    }
+
+    /** Fix & style, Translate or Draw me is open, or its line is being typed: it has read the field's text. */
+    private fun panelReadText(): Boolean =
+        styleOpen || styleSearching || translateOpen || translateTyping || artOpen && artTool == Tool.DRAW_ME
+
+    /** The late check that waited for a panel to close (#1003); with a report still to come, that runs it. */
+    private val lateCheckAfterPanel = Runnable {
+        if (destroyed || !lateCheckDue || awaitingCursor) return@Runnable
+        lateCheckDue = false
+        if (checkLateWords()) showSuggestions(session.currentWord)
     }
 
     private val typingPrefs by lazy { TypingPrefs(this) }
@@ -4122,6 +4138,8 @@ class LlmKeyboardService : InputMethodService() {
             artPanel?.close()
         }
         markActive()
+        // After the call that closed it: that one may open another panel, or put its result in.
+        if (lateCheckDue) mainHandler.post(lateCheckAfterPanel)
     }
 
     /** Highlights the toolbar button of the open panel. */
