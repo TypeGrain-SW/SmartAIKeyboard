@@ -13,7 +13,7 @@ import java.util.Locale
  * next, in the phone's language. The engine's own words go to the log only.
  */
 internal fun LlmFailure.panelText(context: Context): String {
-    logForPanel("llm_error", detail.ifEmpty { english })
+    logForPanel(detail.ifEmpty { english })
     return context.getString(
         when (kind) {
             LlmFailure.Kind.NOT_STARTED -> R.string.panel_error_not_started
@@ -28,12 +28,12 @@ internal fun LlmFailure.panelText(context: Context): String {
 
 /** [failed] could not run and the keyboard is back on the default model (#327). */
 internal fun fallbackText(context: Context, failed: ModelEntry, why: LlmFailure): String {
-    why.logForPanel("llm_error", why.detail.ifEmpty { why.english })
+    why.logForPanel(why.detail.ifEmpty { why.english })
     return context.getString(R.string.panel_fallback, failed.displayName, ModelEntry.DEFAULT.name)
 }
 
-private fun LlmFailure.logForPanel(type: String, words: String) =
-    DebugLog.event(type, "kind" to kind.code, "message" to withoutAddresses(words))
+private fun LlmFailure.logForPanel(words: String) =
+    DebugLog.event("llm_error", "kind" to kind.code, "message" to withoutAddresses(words))
 
 /** [words] without web addresses, which may carry a key. */
 internal fun withoutAddresses(words: String): String = words.replace(Regex("""\b\w+://\S+"""), "<address>")
