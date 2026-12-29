@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine.pack
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
@@ -31,6 +32,15 @@ class PackSource(val dir: File, val manifest: LanguageManifest) : LanguageSource
 
     /** The pack's own file of [layout] (layouts/<layout>.xml) for [KeyboardLoader.load]; null when it has none. The caller closes it. */
     fun openLayout(layout: String): InputStream? = listed(LanguageManifest.layoutFile(layout))?.inputStream()
+
+    /** Whether the pack lists the file of [entry] and has it. */
+    fun has(entry: LanguageEntry): Boolean = listed(LanguageManifest.fileOf(entry)) != null
+
+    /**
+     * The words and word pairs of this pack compiled on this phone (#993, PackLexicons): no file of the pack
+     * itself, which cannot list one of this name. It goes when the pack goes.
+     */
+    val compiled: File get() = File(dir, "words.${LexiconFile.EXTENSION}")
 
     /** [name] in [dir] when the manifest lists it and it is there. */
     private fun listed(name: String): File? {
