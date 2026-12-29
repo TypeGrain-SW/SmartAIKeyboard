@@ -149,6 +149,61 @@ class LateLearningTest {
         assertFalse(p.learner.rejectedHere("де", "дела"))
     }
 
+    /** A stress mark is not one a Russian word is written with: the word is neither checked nor journaled (#994). */
+    private fun Phone.typeStressed() = "\u0437\u0430\u0301\u043C\u043E\u043A".forEach { session.onLetter(it.toString()) }
+
+    @Test
+    fun `the undo of a late correction takes back no entry for a word that has none (#994)`() {
+        val p = Phone("ru")
+        p.type("как привкт ")
+        p.typeStressed()
+        p.type(" да ")
+        p.ready()
+        assertEquals("как привет за\u0301мок да ", p.editor.toString())
+        p.undo()
+        assertEquals("как привкт за\u0301мок да", p.editor.toString())
+        p.send()
+        for (w in listOf("как", "привкт", "да")) assertEquals(w, 1.0, p.uses(w), 0.0)
+        for (w in listOf("за\u0301мок", "замок", "привет")) assertEquals(w, 0.0, p.uses(w), 0.0)
+        assertTrue(p.learner.rejectedHere("привкт", "привет"))
+        assertFalse(p.learner.rejectedHere("как", "как"))
+    }
+
+    @Test
+    fun `the undo of a correction typed in private takes back no entry of another word`() {
+        val p = Phone("ru")
+        p.type("как ")
+        p.session.learningEnabled = false
+        p.type("привкт ")
+        p.session.learningEnabled = true
+        p.type("дела ")
+        p.ready()
+        assertEquals("как привет дела ", p.editor.toString())
+        val entries = p.learner.pending
+        p.undo()
+        p.type(" сегодня ")
+        assertEquals("only the new word is added", entries + 1, p.learner.pending)
+        assertFalse(p.learner.rejectedHere("дела", "дела"))
+        p.send()
+        for (w in listOf("дела", "сегодня")) assertEquals(w, 1.0, p.uses(w), 0.0)
+        assertEquals(0.0, p.uses("привкт"), 0.0)
+    }
+
+    @Test
+    fun `a word without an entry picked up again after the undo replaces no other`() {
+        val p = Phone("ru")
+        p.type("как привкт ")
+        p.typeStressed()
+        p.type(" ")
+        p.ready()
+        p.undo()
+        repeat(5) { p.session.onBackspace { p.editor.deleteBefore(1) } }
+        p.type("ал ")
+        assertEquals("как привкт зал ", p.editor.toString())
+        assertEquals("зал", p.committed.last().committed)
+        assertEquals(0, p.committed.last().replaces)
+    }
+
     @Test
     fun `an undo of several words leaves the entries of the words it did not change`() {
         val p = Phone("he").also { it.corrector = it.dictionary }

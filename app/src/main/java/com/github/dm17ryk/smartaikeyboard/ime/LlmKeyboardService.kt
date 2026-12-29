@@ -655,7 +655,11 @@ class LlmKeyboardService : InputMethodService() {
         }
 
         correctors = CorrectorRepository(this)
-        correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) }
+        correctors.onLoaded = { lang, loaded, ms ->
+            // The keys went to another language meanwhile: only the words left waiting for this one are learned (#1003).
+            if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) else learner.onLoaded(lang, loaded)
+        }
+        correctors.onLoadedAhead = { lang, loaded -> learner.onLoaded(lang, loaded) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }

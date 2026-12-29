@@ -275,6 +275,20 @@ class LanguagesKeptReadyTest {
     }
 
     @Test
+    fun `each language loaded in the background is told once, and not as the one in use (#1003)`() {
+        val ahead = ArrayList<Pair<String, Corrector>>()
+        val inUse = ArrayList<String>()
+        repository.onLoadedAhead = { lang, c -> ahead += lang to c }
+        repository.onLoaded = { lang, _, _ -> inUse += lang }
+        use("ru")
+        on("ru", "en", "he")
+        settle()
+        assertEquals(listOf("en", "he"), ahead.map { it.first })
+        for ((lang, c) in ahead) assertSame(repository.loaded(lang), c)
+        assertEquals(listOf("ru"), inUse)
+    }
+
+    @Test
     fun `a language asked for while it is loaded in the background is built once`() {
         val started = CountDownLatch(1)
         val go = CountDownLatch(1)

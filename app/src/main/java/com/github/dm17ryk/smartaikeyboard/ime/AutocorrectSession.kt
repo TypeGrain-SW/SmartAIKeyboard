@@ -201,6 +201,9 @@ class AutocorrectSession(
      * a re-check, #495), after both [committed] and [original]: put back with them, never learned.
      * [entriesAfter]: not null for a correction that came back after a stray letter ([strayLetter], #774):
      * how many journal entries came after its own (the letter's, 0 or 1), which an undo kept leaves as they are.
+     * [journaled]: of a late correction, the words of [original] that have a journal entry, when not all have one
+     * (a word never checked for its marks, #994, or typed where nothing is learned): only their entries are taken
+     * back, and none when it is empty. [lastJournaled]: the last word has one (#1003).
      */
     private data class Undo(
         val committed: String,
@@ -211,6 +214,8 @@ class AutocorrectSession(
         val byBackspace: Boolean = true,
         val tail: String = "",
         val entriesAfter: Int? = null,
+        val journaled: String? = null,
+        val lastJournaled: Boolean = true,
     )
 
     /** The undo of a re-check the last word just made (#495), until the mark that ended it is in ([onSeparator]). */
@@ -219,9 +224,12 @@ class AutocorrectSession(
     /**
      * Text an undo put back, waiting to be kept (learned) or edited (not): right before the cursor, or, with
      * [entriesAfter] ([Undo.entriesAfter]), before the stray letter and the mark after it, which a letter
-     * typed next does not edit: it keeps the undo (#774).
+     * typed next does not edit: it keeps the undo (#774). [journaled]: its words that have a journal entry
+     * ([Undo.journaled]); [lastJournaled]: the last one has.
      */
-    private data class Restored(val text: String, val learnWord: String?, val entriesAfter: Int? = null)
+    private data class Restored(
+        val text: String, val learnWord: String?, val entriesAfter: Int? = null, val journaled: String = text, val lastJournaled: Boolean = true,
+    )
     private var restored: Restored? = null
     /**
      * The word being typed was picked up from text an undo had just restored: once committed, it
@@ -878,7 +886,7 @@ class AutocorrectSession(
         word.append(existing)
         touches.addAll(touchesBack(existing))
         attached = false
-        replacesUndone = restored != null
+        replacesUndone = restored?.lastJournaled == true
         restored = null
         trace("pick_up", listOf("word" to existing, "undone" to replacesUndone))
         return existing.length
@@ -891,12 +899,13 @@ class AutocorrectSession(
     private fun keepRestored() {
         val r = restored ?: return
         restored = null
-        val teaches = learningEnabled && !undoneWasDictated(r.text, r.entriesAfter ?: 0)
+        val entered = r.journaled.isNotEmpty()
+        val teaches = learningEnabled && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
         if (!teaches) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
-        onUndone(r.text, learned, r.entriesAfter ?: 0)
+        if (entered) onUndone(r.journaled, learned, r.entriesAfter ?: 0)
     }
 
     /**
@@ -1171,7 +1180,7 @@ class AutocorrectSession(
             ))
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
-            restored = Restored(u.original, u.learnWord, u.entriesAfter)
+            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled)
             return true
         }
         return false
@@ -1832,13 +1841,14 @@ class AutocorrectSession(
         val starts = placesOf(words, before, cut = before.length >= asked)
         val first = words.size - starts.size
         val now = words.map { it.word.copy(late = null) }.toMutableList()
+        val entered = BooleanArray(words.size) // which of them the journal gets
         fun startOf(i: Int) = starts[i - first]
         fun gapAfter(i: Int) = before.substring(startOf(i) + words[i].word.committed.length, if (i < words.lastIndex) startOf(i + 1) else before.length)
         for ((i, w) in words.withIndex()) {
             val p = w.word
             val late = p.late
             if (late == null) {
-                report(w)
+                entered[i] = report(w)
                 continue
             }
             if (i < first) {
@@ -1888,6 +1898,7 @@ class AutocorrectSession(
                 "late" to if (corrected) "fixed" else "kept",
             ))
             val keptForMark = late.unread.keptForMark(c, p.typed)
+            entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
                     heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp,
@@ -1918,8 +1929,17 @@ class AutocorrectSession(
         val last = now.last()
         val tail = gapAfter(now.lastIndex)
         val kept = tail.takeIf { it != " " }.orEmpty()
+        // The words from [start] on with a journal entry, as typed; null when all have one, none when no word with one was corrected.
+        fun journaled(start: Int): String? {
+            val range = start..now.lastIndex
+            if (range.all { entered[it] }) return null
+            if (range.none { entered[it] && now[it].committed != words[it].word.committed }) return ""
+            return range.filter { entered[it] }.joinToString(" ") { now[it].asTyped }
+        }
+        val lastEntered = entered.last()
         val whole = if (from < now.lastIndex) {
-            Undo(replacement, (from until now.lastIndex).joinToString("") { now[it].asTyped + gapAfter(it) } + last.asTyped + kept, learnWord = null)
+            Undo(replacement, (from until now.lastIndex).joinToString("") { now[it].asTyped + gapAfter(it) } + last.asTyped + kept, learnWord = null,
+                journaled = journaled(from), lastJournaled = lastEntered)
         } else {
             null
         }
@@ -1929,7 +1949,7 @@ class AutocorrectSession(
             // The word just finished was corrected on the spot: its own undo stays Backspace's.
             made != null -> if (whole != null) made.copy(whole = whole) else made
             else -> Undo(last.committed + tail, last.asTyped + kept, learnWord = last.typed.takeIf { lastFixed && words.last().learn }, whole = whole,
-                byBackspace = lastFixed && tail == " ")
+                byBackspace = lastFixed && tail == " ", journaled = journaled(now.lastIndex), lastJournaled = lastEntered)
         }
         // The mark that ends the word just finished is not in yet: the toolbar's Undo keeps it ([onSeparator]).
         if (whole != null) recheckMade = undo
@@ -1972,15 +1992,16 @@ class AutocorrectSession(
         left.forEach(::report)
     }
 
-    /** [w] goes to the learner: with its own entry, or, never checked, as typed. */
-    private fun report(w: Waiting) {
+    /** [w] goes to the learner: with its own entry, or, never checked, as typed. False when it has none to give. */
+    private fun report(w: Waiting): Boolean {
         val p = w.word
         val late = p.late
         if (late != null) trace("word_deferred", listOf("n" to late.id, "len" to p.typed.length))
-        if (!w.learn) return
+        if (!w.learn) return false
         val entry = if (late == null) w.entry else CommittedWord(p.typed, p.committed, corrected = false, touches = late.touches, id = late.id,
             startOfSentence = late.context == BigramModel.START, unread = late.unread, pickedUp = late.pickedUp)
         entry?.let(onCommitted)
+        return entry != null
     }
 
     /** [p] waits for its check, or its [entry] for the words before it; the oldest goes when too many do. */

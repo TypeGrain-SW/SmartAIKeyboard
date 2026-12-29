@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.view.inputmethod.BaseInputConnection
@@ -16,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The keyboard's side of the late check (#285): the dictionary finishing to load while the editor has
@@ -200,6 +203,23 @@ class LateCheckServiceTest {
         call("correctorLoaded", "en", null, 5L)
         loaded()
         assertEquals("no dictionary", before, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `words left are learned when their dictionary is loaded in the background after a language switch (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        call("switchLang", 1)
+        service.onFinishInput()
+        assertEquals(before, uses("hello"), 0.0)
+        // English is not on the keys any more: it is loaded ahead, once typing pauses (#976).
+        idleUntil("English loaded in the background") {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CorrectorRepository.PAUSE_MS))
+            correctors.loaded("en") != null
+        }
+        idle()
+        assertTrue("the keys stay in the other language", correctors.get("en") == null)
+        assertEquals(before + 1, uses("hello"), 0.0)
     }
 
     // ------------------------------------------------------------------ helpers
