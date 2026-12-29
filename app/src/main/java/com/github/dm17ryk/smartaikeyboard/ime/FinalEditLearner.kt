@@ -65,7 +65,27 @@ data class CommittedWord(
      * And a word of an identifier the corrector would split in two ("user_воттак", #986): alone it still is.
      */
     val shortForm: Boolean = false,
+    /** The word was never checked, the dictionary was not there: only that can tell whether it is a [shortForm] (#1003). */
+    val unread: Unread? = null,
 )
+
+/**
+ * What a word finished while the dictionary loaded was ended by ([mark]), and whether its capital is the user's own or
+ * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
+ */
+data class Unread(val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false) {
+    /** [typed] was kept only for the mark after it, as the check on the spot tells it (#795, #873). */
+    fun keptForMark(c: Corrector, typed: String): Boolean = when (mark) {
+        "." -> c.keepsAtPeriod(typed, ownCapital)
+        "\"" -> c.opensAbbreviation(typed)
+        "'", "’" -> c.keepsAtGeresh(typed + mark)
+        else -> false
+    }
+
+    /** As [keptForMark], or a part of an identifier that the corrector would split (#986). */
+    fun teachesNoWord(c: Corrector, typed: String): Boolean =
+        keptForMark(c, typed) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
+}
 
 /**
  * Learns from what the user finally sends. The keyboard keeps a journal of the words it put into
@@ -85,17 +105,26 @@ data class CommittedWord(
  *   strip once typed often ([learnPhrases], #140).
  * Pure Kotlin: the service feeds it the field text; tests feed it strings.
  */
-class FinalEditLearner(private val corrector: () -> Corrector?) {
+class FinalEditLearner(private val current: () -> Corrector?) {
+
+    /** The corrector [onLoaded] learns with, whatever language the keys are in; null at any other time. */
+    private var justLoaded: Corrector? = null
+
+    private fun corrector(): Corrector? = justLoaded ?: current()
 
     /** False in private fields: nothing is journaled or learned. */
     var enabled: Boolean = true
-        set(value) { field = value; if (!value) { journal.clear(); newField() } }
+        set(value) { field = value; if (!value) { journal.clear(); held.clear(); newField() } }
 
     /** Receives what was learned (debug mode): an event name and its fields. */
     var trace: (event: String, fields: List<Pair<String, Any?>>) -> Unit = { _, _ -> }
 
     /** An event about [word], which holds its text: flagged when the word is a part of an address ([CommittedWord.address], #662). */
     private fun withFlag(word: CommittedWord, fields: List<Pair<String, Any?>>) = LogMask.flagged(fields, word.address)
+
+    /** The language of the words committed now, and whether its dictionary is still loading: its words are then kept for it (#1003). */
+    var language: () -> String = { "" }
+    var loading: (lang: String) -> Boolean = { false }
 
     /** Called with each model that changed, to save it. */
     var onModelChanged: (PersonalModel) -> Unit = {}
@@ -118,23 +147,107 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /**
      * A journaled word with the model of its language. Only the model is kept, not the corrector:
      * a corrector holds a whole dictionary, and a language switch builds a new one.
+     * Without a model ([read] null) it waits for the dictionary of [lang] and keeps its place meanwhile (#1003).
      */
-    private inner class Entry(val word: CommittedWord, val model: PersonalModel) {
+    private inner class Entry(val word: CommittedWord, private val read: PersonalModel?, val lang: String = read?.lang.orEmpty()) {
+        val waits: Boolean get() = read == null
+
+        /** Only of an entry that no longer [waits]. */
+        val model: PersonalModel get() = checkNotNull(read) { "the dictionary is still loading" }
+
         // The same model follows layout changes within a field (e.g. switching to one-handed mode).
-        val largeKeys = model.largeKeys
+        val largeKeys = read?.largeKeys == true
 
         // The final spelling is not known yet. Remember which sources need the dictionary
         // to rule out a word choice, without retaining the dictionary across a switch (#500).
-        val dictionarySource = dictionaryOf(this)?.inDictionary(word.typed)
+        val dictionarySource = if (read == null) null else dictionaryOf(this)?.inDictionary(word.typed)
     }
 
     private val journal = ArrayList<Entry>()
 
+    /**
+     * A message that ended before the dictionary of some of its words was loaded: its [entries], its final [text] and
+     * whether its field capitalised. In memory only, a few of them, until that dictionary comes (#1003).
+     */
+    private class Held(var entries: List<Entry>, val text: String, val capitalizes: Boolean)
+
+    private val held = ArrayList<Held>()
+
     val pending: Int get() = journal.size
 
-    fun onCommitted(w: CommittedWord) {
+    /**
+     * The dictionary of [lang] finished loading: [c], or null when it cannot be loaded. The words that waited for it get
+     * their model, in their places in the journal, and those of messages already ended are learned from now, once.
+     * Without a dictionary they are forgotten.
+     */
+    fun onLoaded(lang: String, c: Corrector?) {
+        justLoaded = c
+        try {
+            waitedFor(lang, c)
+        } finally {
+            justLoaded = null
+        }
+    }
+
+    private fun waitedFor(lang: String, c: Corrector?) {
+        val model = c?.personal
+        fun waited(e: Entry) = e.waits && e.lang == lang
+        if (c == null || model == null) {
+            journal.removeAll(::waited)
+            held.forEach { m -> m.entries = m.entries.filterNot(::waited) }
+            held.removeAll { m -> m.entries.none { it.waits } }
+            return
+        }
+        fun read(e: Entry) = if (waited(e)) Entry(settled(e.word, c), model).also { learnPick(it.word, model) } else e
+        journal.replaceAll(::read)
+        val changed = LinkedHashSet<PersonalModel>()
+        val confirmed = confirmedHere.toList() // of the message being typed now
+        for (m in held) {
+            confirmedHere.clear()
+            val due = m.entries.mapIndexedNotNullTo(HashSet()) { i, e -> i.takeIf { waited(e) } }
+            if (due.isEmpty()) continue
+            m.entries = m.entries.map(::read)
+            changed += model // a pick alone changes it too
+            learnFrom(m.entries, due.mapTo(HashSet()) { m.entries[it] }, m.text, m.capitalizes, changed)
+        }
+        confirmedHere.clear()
+        confirmedHere += confirmed
+        held.removeAll { m -> m.entries.none { it.waits } }
+        changed.forEach(onModelChanged)
+    }
+
+    /** The words still waiting for a dictionary are forgotten: what was learned was removed in the settings. */
+    fun forgetWaiting() {
+        journal.removeAll { it.waits }
+        held.clear()
+    }
+
+    /** [w] with what only the dictionary could tell of it ([CommittedWord.unread]). */
+    private fun settled(w: CommittedWord, c: Corrector): CommittedWord {
+        val unread = w.unread ?: return w
+        return w.copy(shortForm = w.shortForm || unread.teachesNoWord(c, w.typed), unread = null)
+    }
+
+    /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
+    private fun limitWaiting() {
+        while (held.size > MAX_HELD) held.removeAt(0)
+        while (held.isNotEmpty() && held.sumOf { m -> m.entries.count { it.waits } } + journal.count { it.waits } > MAX_WAITING) held.removeAt(0)
+        if (journal.count { it.waits } > MAX_WAITING) journal.removeAt(journal.indexOfFirst { it.waits })
+    }
+
+    fun onCommitted(word: CommittedWord) {
         if (!enabled) return
-        val model = corrector()?.personal ?: return
+        val c = corrector()
+        if (c == null) {
+            val lang = language()
+            if (!loading(lang)) return
+            repeat(minOf(word.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
+            journal += Entry(word, null, lang)
+            if (journal.size > MAX_JOURNAL) journal.removeAt(0)
+            return limitWaiting()
+        }
+        val model = c.personal ?: return
+        val w = settled(word, c)
         val replaced = List(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
         journal += Entry(w, model)
         learnPick(w, model)
@@ -302,10 +415,16 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /** [onUndone] with the undone correction's entry the journal's last. */
     private fun undoneLast(restored: String, learned: String?) {
-        val words = restored.split(' ').filter { it.isNotEmpty() }
+        val words = putBack(restored)
         val undone = takeUndone(words.size) ?: return
         if (undone.size > 1) return undoneEach(undone, words, learned)
         val last = undone.single()
+        // Several words put back that are not the journal's last ones: which was corrected is not known here, and the
+        // final text tells it. Nor is a word still waiting for its dictionary a correction.
+        if (last.waits || words.size > 1 && words.size != typedWords(last.word)) {
+            journal += last
+            return
+        }
         // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
         val kept = restored.lowercase() == last.word.typed.lowercase()
         val addedNow = rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
@@ -335,7 +454,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         return List(taken) { journal.removeAt(journal.lastIndex) }.asReversed()
     }
 
-    private fun typedWords(w: CommittedWord): Int = w.typed.split(' ').count { it.isNotEmpty() }
+    /** How many words an undo puts back for [w]: as typed, or the word picked, which stays. */
+    private fun typedWords(w: CommittedWord): Int = putBack(if (w.picked) w.committed else w.typed).size
+
+    /** The words of [text] an undo put back, without the marks, digits and emoji between them, which are no entries. */
+    private fun putBack(text: String): List<String> =
+        PUT_BACK.findAll(text).map { it.value }.filter { it.any(Char::isLetter) }.toList()
 
     /**
      * An undo put back the [words] of several entries ([takeUndone]): each corrected one is rejected as
@@ -347,7 +471,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         for (entry in undone) {
             val back = words.subList(at, at + typedWords(entry.word))
             at += back.size
+            // Not changed by the correction: its entry stays, with all it says (a pick, a short form).
             val text = back.joinToString(" ")
+            if (!entry.word.corrected && text == entry.word.committed) {
+                journal += entry
+                continue
+            }
             val learnedHere = learned?.takeIf { it.equals(text, ignoreCase = true) }
             val addedNow = entry.word.corrected && rejected(
                 entry, text.equals(entry.word.typed, ignoreCase = true), learnedHere != null, WordSource.UNDO,
@@ -454,7 +583,20 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         journal.clear()
         if (!enabled || finalText == null) return
         val changed = LinkedHashSet<PersonalModel>()
+        learnFrom(entries, entries.filterNotTo(HashSet()) { it.waits }, finalText, fieldCapitalizes, changed)
+        if (entries.any { it.waits }) {
+            held += Held(entries, finalText, fieldCapitalizes)
+            limitWaiting()
+        }
+        changed.forEach(onModelChanged)
+    }
 
+    /**
+     * Learns from [entries] and the [finalText] they ended in, of the [due] ones only: the others hold their places,
+     * learned from already, or waiting for their dictionary (#1003). Adds the models it [changed].
+     */
+    private fun learnFrom(entries: List<Entry>, due: Set<Entry>, finalText: String, capitalizes: Boolean, changed: MutableSet<PersonalModel>) {
+        if (due.isEmpty()) return
         val typedTokens = ArrayList<Pair<String, Entry>>() // (committed token, its entry)
         for (e in entries) tokens(e.word.committed).forEach { typedTokens += it to e }
         val finalWithContext = tokensWithContext(finalText, last = MAX_FINAL_TOKENS)
@@ -468,11 +610,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
         // How often each word was kept before this message: an edit or a revert learns a word only
         // once an earlier message confirmed it (#89), however often this one has it.
-        val countsBefore = entries.mapTo(LinkedHashSet()) { it.model }.associateWith { m -> finalTokens.associateWith(m::wordCount) }
+        val countsBefore = due.mapTo(LinkedHashSet()) { it.model }.associateWith { m -> finalTokens.associateWith(m::wordCount) }
         fun usesBefore(model: PersonalModel, word: String): Double = countsBefore[model]?.get(word) ?: 0.0
 
-        val matches = align(typedTokens.map { it.first }, finalTokens)
-        countCapitals(finalText, typedTokens, matches, finalWithContext)
+        val aligned = align(typedTokens.map { it.first }, finalTokens)
+        fun isDue(ti: Int) = typedTokens[ti].second in due
+        val matches = aligned.filter { isDue(it.first) }
+        if (!capitalizes) countCapitals(finalText, typedTokens, matches, finalWithContext)
         countCompounds(finalText, typedTokens, matches)
         for ((ti, fi) in matches) {
             val entry = typedTokens[ti].second
@@ -480,7 +624,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             keep(entry, finalTokens[fi], finalWritten[fi], previousOf(fi), model)
             changed += model
         }
-        val replaced = replacements(matches, typedTokens.size, finalTokens.size)
+        val replaced = replacements(aligned, typedTokens.size, finalTokens.size).filter { isDue(it.first) }
         for ((ti, fi) in replaced) {
             val (token, entry) = typedTokens[ti]
             val model = entry.model
@@ -492,7 +636,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val finalOf = matches.toMap(HashMap())
         // Give the nearest preceding deletion first claim on a surviving occurrence.
         for (ti in typedTokens.indices.reversed()) {
-            if (ti in handled) continue
+            if (ti in handled || !isDue(ti)) continue
             val (token, entry) = typedTokens[ti]
             val model = entry.model
             val typed = entry.word.typed.lowercase()
@@ -501,7 +645,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
                 val final = finalTokens[fi]
                 // A typo fixed by retyping, or a correction reverted by typing the original again.
                 val survivor = typedTokens[tj].second
-                survivor !== entry && survivor.model === model && (isClose(typed, final) || (entry.word.corrected && final == typed))
+                survivor !== entry && survivor in due && survivor.model === model && (isClose(typed, final) || (entry.word.corrected && final == typed))
             } ?: continue
             val fi = finalOf.remove(retyped) ?: continue
             val final = finalTokens[fi]
@@ -516,7 +660,6 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         for ((ti, fi) in matches) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
         for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
         learnPhrases(finalText, typedAt, changed)
-        changed.forEach(onModelChanged)
     }
 
     /**
@@ -594,9 +737,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         finalText: String, typed: List<Pair<String, Entry>>, matches: List<Pair<Int, Int>>,
         withContext: List<Pair<String, String?>>,
     ) {
-        if (fieldCapitalizes) return
         // Nothing runs for a language that takes no part (every user today, until the store is wired).
-        if (typed.none { capitals(it.second.model.lang) != null }) return
+        if (matches.none { (ti, _) -> capitals(typed[ti].second.model.lang) != null }) return
         val spans = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
         if (spans.size != withContext.size) return
         val typedOf = matches.associate { (ti, fi) -> fi to ti }
@@ -782,6 +924,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     companion object {
         private const val MAX_JOURNAL = 300
+        /** Words that wait for a dictionary still loading, and messages that ended with such words (#1003). */
+        internal const val MAX_WAITING = 60
+        internal const val MAX_HELD = 3
         private const val MAX_FINAL_TOKENS = 600
         private const val MAX_GAP = 3
         /** How far back the word before a token is looked for (longer words count as cut off). */
@@ -820,6 +965,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private val COMPOUND = Regex("[\\p{L}\\p{M}$MARKS]+(?:[-'’][\\p{L}\\p{M}$MARKS]+)+")
         /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
         private val JOURNALED = Regex("([\\p{L}\\p{M}$MARKS]+)(?:['’][\\p{L}\\p{M}$MARKS]+)*")
+
+        /** A word an undo put back ([putBack]): with the hyphens and apostrophes in it or at its edges. */
+        private val PUT_BACK = Regex("[\\p{L}\\p{M}\\p{N}$MARKS'’\"-]+")
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
 

@@ -673,6 +673,9 @@ class LlmKeyboardService : InputMethodService() {
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
+        // A word left before its dictionary is loaded waits for it (#1003).
+        learner.language = { session.typedInLanguage ?: currentLangCode() }
+        learner.loading = correctors::isLoading
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
@@ -3250,17 +3253,20 @@ class LlmKeyboardService : InputMethodService() {
         val stored = keyboardLanguages.stored()
         if (stored == languagesStored) return false
         languagesStored = stored
+        val before = languages.getOrNull(currentLangIndex)
+        val enabled = keyboardLanguages.enabled()
+        val now = enabled.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        // While the language is still the one the words were typed in (#1003).
+        if (enabled[now] != before) session.reset()
         val wordsChanged = correctors.packsChanged()
         forgetLanguageFiles()
-        val before = languages.getOrNull(currentLangIndex)
-        languages = keyboardLanguages.enabled()
-        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        languages = enabled
+        currentLangIndex = now
         if (languages[currentLangIndex] == before) {
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
             return false
         }
-        session.reset()
         requestCorrector()
         return true
     }
@@ -3344,6 +3350,7 @@ class LlmKeyboardService : InputMethodService() {
             val text = if (lang in KeyboardLanguage.BUNDLED_IDS) R.string.corrections_unavailable else R.string.corrections_unavailable_pack
             Toast.makeText(this, getString(text, name), Toast.LENGTH_LONG).show()
         }
+        learner.onLoaded(lang, loaded) // before the late check, whose words come after those already left
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
     }
@@ -3415,6 +3422,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun reloadDictionaryIfChanged() {
         if (correctors.reloadIfChanged(typingPrefs.dictionaryChangedAt)) {
             learner.finish(null) // the words journaled so far belong to what was just removed
+            learner.forgetWaiting()
             requestCorrector()
         }
     }

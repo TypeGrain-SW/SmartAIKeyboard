@@ -229,14 +229,14 @@ class LateCheckSessionTest {
     }
 
     @Test
-    fun `words that wait are checked past a picked word, but not journaled after it (#641)`() {
+    fun `words that wait are checked past a picked word, and journaled before it (#641)`() {
         type("привкт как де")
         assertFalse(ready())
         session.pick("дела")
         assertEquals("привкт как дела ", editor.toString())
         type("сегодня ")
         assertEquals("the words before the pick are checked too", "привет как дела сегодня ", editor.toString())
-        assertEquals("none after a later word", listOf("дела", "сегодня"), committed.map { it.committed })
+        assertEquals("in the text's order", listOf("привет", "как", "дела", "сегодня"), committed.map { it.committed })
         committed.clear()
         session.reset()
         corrector = null
@@ -244,7 +244,7 @@ class LateCheckSessionTest {
         assertFalse(ready())
         session.pick("дела")
         session.onCursorMoved()
-        assertEquals(listOf("дела"), committed.map { it.committed })
+        assertEquals(listOf("привкт", "дела"), committed.map { it.committed })
     }
 
     @Test

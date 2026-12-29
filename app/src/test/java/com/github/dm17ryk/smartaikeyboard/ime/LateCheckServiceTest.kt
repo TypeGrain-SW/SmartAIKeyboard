@@ -158,7 +158,53 @@ class LateCheckServiceTest {
         }
     }
 
+    @Test
+    fun `words left before the dictionary loads are learned once it is there (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        Selection.setSelection(field.text, 0)
+        report()
+        loaded()
+        assertEquals("not before the message ends", before, uses("hello"), 0.0)
+        service.onFinishInput()
+        assertEquals(before + 1, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `a field closed before the dictionary loads is learned from once it is there (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        service.onFinishInput()
+        loaded()
+        assertEquals(before + 1, uses("hello"), 0.0)
+        loaded()
+        assertEquals("once", before + 1, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `words left are forgotten in a private field, and when the dictionary cannot be loaded (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        service.onFinishInput()
+        service.onStartInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }, false)
+        loaded()
+        assertEquals("a password field came", before, uses("hello"), 0.0)
+
+        service.onFinishInput()
+        field.setText("")
+        service.onStartInput(info, false)
+        report()
+        loadedLang(null)
+        type("hello far ")
+        service.onFinishInput()
+        call("correctorLoaded", "en", null, 5L)
+        loaded()
+        assertEquals("no dictionary", before, uses("hello"), 0.0)
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private fun uses(word: String): Double = english.personal!!.wordCount(word)
 
     /** The panels that read the field when they open: how each is opened and closed. */
     private val panels = mapOf(
@@ -231,7 +277,7 @@ class LateCheckServiceTest {
     private fun field(name: String): Any? =
         LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
 
-    private fun call(name: String, vararg args: Any) {
+    private fun call(name: String, vararg args: Any?) {
         val method = LlmKeyboardService::class.java.declaredMethods
             .firstOrNull { it.name == name && it.parameterCount == args.size }
             ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
