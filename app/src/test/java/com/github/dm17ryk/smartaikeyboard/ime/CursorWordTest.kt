@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import java.lang.Character.UnicodeScript
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,6 +46,17 @@ class CursorWordTest {
         assertEquals("start", at("|word")!!.at)
         assertEquals("middle", at("wo|rd")!!.at)
         assertEquals("end", at("word|")!!.at)
+    }
+
+    /** "Shell" at a sentence start is "She'll" (#921), but its "'s" stays: no "She'll's", highlighted or beside the word. */
+    @Test
+    fun `a word with an ending after an apostrophe is offered no second apostrophe`() {
+        assertEquals("She'll", offerFor("Sh|ell", "en")?.middle)
+        for (text in listOf("Sh|ell's edge", "I think we|ll's fine", "Id|'s", "the im|'s")) {
+            val offered = offerFor(text, "en")?.let { it.texts + it.extra }.orEmpty().filterNotNull()
+            assertEquals("$text offers $offered", emptyList<String>(), offered.filter { word -> word.count { it == '\'' } > 1 })
+        }
+        assertFalse(offerFor("Sh|ell's edge", "en")?.corrected ?: false)
     }
 
     @Test

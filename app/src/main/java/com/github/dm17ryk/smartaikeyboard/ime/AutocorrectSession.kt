@@ -1244,7 +1244,8 @@ class AutocorrectSession(
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm }
-        if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
+        // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
+        if (apostrophe != null && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
