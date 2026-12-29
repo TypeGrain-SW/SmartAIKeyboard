@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -621,6 +622,84 @@ class AutocorrectSessionTest {
         val hebrew = AutocorrectSession(editor) { he }
         for (ch in "צה״ל צ׳רלי ") if (ch == ' ') hebrew.onSpace() else hebrew.onLetter(ch.toString())
         assertEquals("צה״ל צ׳רלי ", editor.toString())
+    }
+
+    /** Types [s] into a new Hebrew session: the marks `"` and `'` as the separators the keyboard sends, the signs ״ ׳ as letters. */
+    private fun typeHebrew(s: String): String {
+        val fresh = FakeEditor()
+        val he = TestData.corrector("he", withAbbreviations = true)
+        val hebrew = AutocorrectSession(fresh) { he }
+        for (ch in s) when (ch) {
+            ' ' -> hebrew.onSpace()
+            '"', '\'' -> hebrew.onSeparator(ch.toString())
+            else -> hebrew.onLetter(ch.toString())
+        }
+        return fresh.toString()
+    }
+
+    @Test
+    fun `a known Hebrew abbreviation typed with a plain or a typographic mark stays as typed, with or without a prefix`() {
+        val abbreviations = TestData.abbreviations("he")
+        val prefixes = listOf("", "ו", "ה", "ב", "ל", "מ", "ש", "כ")
+        val failures = ArrayList<String>()
+        for (entry in abbreviations.entries) for (prefix in prefixes) for (mark in listOf("\"", "״")) {
+            val typed = prefix + entry.form.replace("״", mark)
+            val got = typeHebrew("$typed ")
+            if (got != "$typed ") failures += "$typed -> $got"
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `a known Hebrew short form typed with a geresh stays as typed, with or without a prefix`() {
+        val abbreviations = TestData.abbreviations("he")
+        val failures = ArrayList<String>()
+        for (entry in abbreviations.shortForms) for (prefix in listOf("", "ל", "ב", "ה")) for (mark in listOf("'", "׳")) {
+            val typed = prefix + entry.form.trimEnd('.') + mark
+            val got = typeHebrew("$typed ")
+            if (got != "$typed ") failures += "$typed -> $got"
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `a real closing quote or geresh after a Hebrew word still lets the word be corrected`() {
+        assertEquals("\"שלום\" ", typeHebrew("\"שלומ\" "))
+        assertEquals("שלום' ", typeHebrew("שלומ' "))
+        assertEquals("שלום\" ", typeHebrew("שלומ\" "))
+    }
+
+    @Test
+    fun `a Hebrew abbreviation the list lacks is one word around its plain quote, neither part corrected`() {
+        for (typed in listOf("ק\"מ", "ס\"מ", "מ\"מ", "קמ\"ר", "הרמב\"ם")) assertEquals("$typed ", typeHebrew("$typed "))
+    }
+
+    @Test
+    fun `an English word typed right after a Hebrew closing quote is corrected (#873)`() {
+        val fresh = FakeEditor()
+        fresh.commit("\"שלום\"")
+        val en = TestData.corrector("en")
+        val english = AutocorrectSession(fresh) { en }
+        for (ch in "teh") english.onLetter(ch.toString())
+        english.onSpace()
+        assertEquals("\"שלום\"the ", fresh.toString())
+    }
+
+    @Test
+    fun `an apostrophe after a Russian short form is no geresh (#873)`() {
+        val ru = TestData.corrector("ru", withAbbreviations = true)
+        assertFalse(ru.keepsAtGeresh("др'"))
+        val fresh = FakeEditor()
+        val russian = AutocorrectSession(fresh) { ru }
+        for (ch in "др") russian.onLetter(ch.toString())
+        russian.onSeparator("'")
+        russian.onSpace()
+        assertNotEquals("др' ", fresh.toString())
+    }
+
+    @Test
+    fun `a single Hebrew letter with a geresh stays as typed`() {
+        for (typed in listOf("מ'", "כ'")) assertEquals("$typed ", typeHebrew("$typed "))
     }
 
     @Test
