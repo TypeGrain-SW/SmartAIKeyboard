@@ -6,15 +6,15 @@
     <string name="clip_clear_desc">Удалить всё, кроме закреплённого</string>
     <string name="clip_pin">Закрепить</string>
     <string name="clip_unpin">Открепить</string>
-    <string name="clip_how_to">Нажмите на карточку, чтобы вставить её. Закреплённые остаются, пока вы их не удалите.</string>
+    <string name="clip_how_to">Нажмите, чтобы вставить. Закреплённые не исчезнут.</string>
     <string name="clip_empty">Пока ничего не скопировано. Скопируйте текст или изображение в любом приложении, и они появятся здесь.</string>
     <string name="clip_off">История буфера обмена выключена. Включить её можно здесь: Настройки > Набор текста.</string>
     <string name="clip_cleared">Очищено. Закреплённые карточки остались.</string>
     <string name="clip_chip_hidden_desc">Вставить последнюю копию, текст скрыт</string>
     <!-- Incognito -->
-    <string name="incognito_on_note">Инкогнито включено: клавиатура не запоминает набранное и не хранит новые копии.</string>
+    <string name="incognito_on_note">Инкогнито включено: набранное и новые копии не запоминаются.</string>
     <string name="incognito_off_note">Инкогнито выключено.</string>
-    <string name="incognito_clip_note">Инкогнито включено: новые копии не хранятся. Нажмите на карточку, чтобы вставить её.</string>
+    <string name="incognito_clip_note">Инкогнито: новое не хранится. Нажмите, чтобы вставить.</string>
     <!-- Text editing -->
     <string name="edit_home">В начало</string>
     <string name="edit_end">В конец</string>

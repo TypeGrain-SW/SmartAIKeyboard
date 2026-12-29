@@ -9,6 +9,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiCatalog
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
+import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.extraName
 import com.github.dm17ryk.smartaikeyboard.ime.label
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -17,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.C
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsTranslatedTextsTest.English
 import com.github.dm17ryk.smartaikeyboard.translate.FunTargets
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
+import com.github.dm17ryk.smartaikeyboard.ui.BarNote
 import com.github.dm17ryk.smartaikeyboard.ui.ButtonBar
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EditPanelView
@@ -25,7 +27,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.PanelControl
 import com.github.dm17ryk.smartaikeyboard.ui.PictureArtPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
+import com.github.dm17ryk.smartaikeyboard.ui.ToolsPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.TranslateInputBar
 import com.github.dm17ryk.smartaikeyboard.ui.TranslatePanelView
 import com.github.dm17ryk.smartaikeyboard.ui.WordFitText
@@ -65,6 +69,7 @@ class KeyboardTranslatedTextsTest {
         "input" to TranslateInputBar(app).apply { show("", "") },
         "input by Google" to TranslateInputBar(app).apply { show("", "", byGoogle = true) },
         "input search" to TranslateInputBar(app).apply { showSearch("", emptyList(), emptyList()) },
+        "suggestions" to SuggestionStripView(app).apply { showEmoji("🌹") },
         "toolbar" to ToolbarView(app).apply { showEmoji("🌹") },
         "emoji" to EmojiPanelView(app, EmojiPrefs(app)).apply { setGroups(EmojiCatalog.load(app)) },
         "picture" to PictureArtPanelView(app),
@@ -124,6 +129,38 @@ class KeyboardTranslatedTextsTest {
                 assertTrue("$language $name: ${filled.text} has ${filled.paddingLeft}px, not $least", filled.paddingLeft >= least && filled.paddingRight >= least)
             }
         }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h740dp")
+    fun `a note in the bottom bar is read whole`() {
+        val cut = (listOf("en") + LANGUAGES).flatMap { language ->
+            setLanguage(language)
+            val clipboard = ClipboardPanelView(app).apply { setItems(listOf(ClipItem("1234", 0)), "") } // Clear takes its room
+            val tools = ToolsPanelView(app)
+            val edit = EditPanelView(app)
+            val byTool = listOf(R.string.tools_on_bar, R.string.tools_off_bar, R.string.tools_pinned_left_out)
+            listOf(R.string.clip_how_to, R.string.incognito_clip_note, R.string.clip_cleared)
+                .mapNotNull { cutNote(clipboard, app.getString(it)) { text -> clipboard.showNote(text) } } +
+                listOf(R.string.tools_how_to, R.string.tools_bar_full, R.string.incognito_on_note, R.string.incognito_off_note, R.string.lens_tool_on, R.string.lens_tool_off)
+                    .mapNotNull { cutNote(tools, app.getString(it)) { text -> tools.showNote(text) } } +
+                Tool.entries.flatMap { tool -> byTool.map { app.getString(it, tool.title(app)) } }
+                    .mapNotNull { cutNote(tools, it) { text -> tools.showNote(text) } } +
+                listOf(false to R.string.edit_how_to, true to R.string.edit_selecting)
+                    .mapNotNull { (on, text) -> cutNote(edit, app.getString(text)) { edit.setSelecting(on) } }
+        }
+        assertEquals(emptyList<String>(), cut)
+    }
+
+    /** [text] when [panel], told to [show] it, cuts its end off; null when it is whole. */
+    private fun cutNote(panel: View, text: String, show: (String) -> Unit): String? {
+        show(text)
+        lay(panel)
+        val note = descendants(panel).filterIsInstance<BarNote>().single()
+        assertEquals(text, note.text.toString())
+        val lines = note.layout
+        val last = lines.lineCount - 1
+        return text.takeIf { lines.getEllipsisCount(last) > 0 || lines.getLineEnd(last) < text.length }
     }
 
     private fun lay(panel: View) {

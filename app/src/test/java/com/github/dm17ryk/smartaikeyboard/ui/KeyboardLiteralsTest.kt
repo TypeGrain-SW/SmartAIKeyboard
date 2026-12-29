@@ -31,14 +31,19 @@ class KeyboardLiteralsTest {
             panel.showNote("Cleared")
             builder.setContentTitle("Downloads")
             key.contentDescription = "Space"
+            slot.contentDescription = emoji?.let { "Emoji $it" }
             private val add = barButton(context.getString(R.string.style_add), context.getString(R.string.style_add_desc)) { onAdd() }
         """.trimIndent()
-        assertEquals(listOf("Copy", "Copy the art", "Hide keyboard", "Cleared", "Downloads", "Space"), texts(source))
+        assertEquals(listOf("Copy", "Copy the art", "Hide keyboard", "Cleared", "Downloads", "Space", "Emoji "), texts(source))
     }
 
     /** The texts with words in them; an escape such as \u00AB is a sign, not a word. */
-    private fun texts(source: String) =
-        SettingsLiteralsTest.literalTexts(source.replace(ESCAPE, ""), CALLS).filter { WORD.containsMatchIn(it) }
+    private fun texts(source: String): List<String> {
+        val code = source.replace(ESCAPE, "")
+        // The scan skips lambdas; a text made in one on the same line, as in ?.let { "..." }, is shown too.
+        val inLambdas = IN_LAMBDA.findAll(code).joinToString("\n") { "text = ${it.groupValues[1]}" }
+        return (SettingsLiteralsTest.literalTexts(code, CALLS) + SettingsLiteralsTest.literalTexts(inLambdas, CALLS)).filter { WORD.containsMatchIn(it) }
+    }
 
     private fun sources(): List<Pair<String, String>> {
         val main = AppSources.roots.first { it.path.replace('\\', '/').contains("src/main/") }
@@ -53,6 +58,8 @@ class KeyboardLiteralsTest {
         /** Two letters in a row; "dp" and the like never reach these calls. */
         val WORD = Regex("""\p{L}{2,}""")
         val ESCAPE = Regex("""\\u[0-9A-Fa-f]{4}""")
+
+        val IN_LAMBDA = Regex("""\b(?:text|contentDescription|hint|label)\s*=(?!=)[^\n]*?\{\s*("[^\n]*)""")
 
         /** The calls whose text arguments a person reads or a screen reader says. */
         val CALLS = Regex(

@@ -128,7 +128,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     /** Shows [emoji] at the right end of the strip, or takes it away when null. */
     fun showEmoji(emoji: String?) {
         emojiSlot.text = emoji.orEmpty()
-        emojiSlot.contentDescription = emoji?.let { "Emoji $it" }
+        emojiSlot.contentDescription = emoji?.let { context.getString(R.string.toolbar_emoji_desc, it) }
         emojiSlot.visibility = if (emoji == null) GONE else VISIBLE
         emojiDivider.visibility = emojiSlot.visibility
     }
