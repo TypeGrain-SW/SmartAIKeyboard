@@ -104,8 +104,12 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
 
-    /** False when the user turned autocorrect off: words are never replaced, suggestions still show. */
+    /**
+     * False when the user turned autocorrect off: words are never replaced, suggestions still show. Also false
+     * in a language without a word list (#965): nearly every word is new there, and would become one the user typed before.
+     */
     var autoCorrectEnabled: Boolean = true
+        get() = field && corrector()?.hasDictionary != false
 
     /**
      * The editor stopped answering in time (#782, ReadLimit): the reads of this key give null, which

@@ -1180,6 +1180,9 @@ class Corrector(
     fun lowerFollowsShortForm(typed: String, ownCapital: Boolean): Boolean =
         abbreviations.shortForm(typed, ownCapital)?.let { !it.ambiguous && it.lowerAfter } == true
 
+    /** False for a language without a word list (#965): it knows only the user's own words. */
+    val hasDictionary: Boolean get() = lexicon.size > 0
+
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
 
