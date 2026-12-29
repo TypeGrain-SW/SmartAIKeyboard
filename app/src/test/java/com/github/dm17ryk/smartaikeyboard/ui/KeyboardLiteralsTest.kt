@@ -31,7 +31,7 @@ class KeyboardLiteralsTest {
             panel.showNote("Cleared")
             builder.setContentTitle("Downloads")
             key.contentDescription = "Space"
-            slot.contentDescription = emoji?.let { "Emoji $it" }
+            slot.contentDescription = emoji?.let { "Emoji ${'$'}it" }
             private val add = barButton(context.getString(R.string.style_add), context.getString(R.string.style_add_desc)) { onAdd() }
         """.trimIndent()
         assertEquals(listOf("Copy", "Copy the art", "Hide keyboard", "Cleared", "Downloads", "Space", "Emoji "), texts(source))
