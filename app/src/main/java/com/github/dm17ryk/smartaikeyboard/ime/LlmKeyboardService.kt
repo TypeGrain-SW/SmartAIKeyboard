@@ -26,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
@@ -3676,6 +3677,7 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
+                val asked = if (session.wordStandsAlone) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital)
@@ -3685,8 +3687,9 @@ class LlmKeyboardService : InputMethodService() {
                     // user's Never suggest words (#45).
                     val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
                         ?.takeUnless(corrector.blocked::hits)
+                    val meant = asked?.let { WrongLetters.offer(word, it.here, wrongLetterLists.pages(it), corrector, result) }
                     mainHandler.post {
-                        if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
+                        if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase, meant)
                     }
                 }
             }
@@ -3730,9 +3733,9 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * Middle slot = what space will commit; highlighted when that is a correction. A [phrase] the
-     * word starts takes the right slot.
+     * word starts takes the right slot, or the word [meant] when it was typed on the wrong letters (#908).
      */
-    private fun renderSuggestions(word: String, result: Corrector.Result, emoji: String?, phrase: String?) {
+    private fun renderSuggestions(word: String, result: Corrector.Result, emoji: String?, phrase: String?, meant: WrongLetters.Offer? = null) {
         strip?.showEmoji(emoji)
         // What Space commits, so tapping the middle slot does too: "user_paris" stays without capitals (#370).
         val auto = session.correctionOnSpace(result)
@@ -3746,7 +3749,9 @@ class LlmKeyboardService : InputMethodService() {
         } else {
             nextWord()
         }
-        val right = phrase?.let { SuggestionStripView.Item(it, phrase = true) } ?: nextWord()
+        val right = meant?.let {
+            SuggestionStripView.Item(it.text, letters = it.lang, description = getString(R.string.wrong_letters_description, word, it.text))
+        } ?: phrase?.let { SuggestionStripView.Item(it, phrase = true) } ?: nextWord()
         val middle = SuggestionStripView.Item(onSpace, highlighted = auto != null)
         // Space's choice leads the strip (#511). Keep the other slots (including a phrase),
         // then the remaining results in the order the corrector supplied them.
@@ -3933,6 +3938,7 @@ class LlmKeyboardService : InputMethodService() {
             sessionEdit(ic) { session.replaceWord(item.text) }
             return
         }
+        if (item.letters != null) return pickOtherLetters(ic, item.text, item.letters)
         // Choosing exactly what was typed means "this is a real word": stop correcting it, once an
         // earlier message confirmed it (#89).
         val learned = item.text == typed && session.learnTypedPick()
@@ -3943,6 +3949,19 @@ class LlmKeyboardService : InputMethodService() {
         // "skipped": why the pick is learned as no fix, a name (a completion, #488).
         logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id, "skipped" to FinalEditLearner.pickSkipped(typed, item.text)))
         session.pick(item.text, learned, id, automatic = item.highlighted)
+    }
+
+    /** What a word typed on the wrong letters may have been meant as (#908). */
+    private val wrongLetterLists by lazy { WrongLetterLists(this) }
+
+    /** The word typed on the wrong letters goes in as meant, and the letters change to [lang]'s; nothing is learned from it. */
+    private fun pickOtherLetters(ic: InputConnection, text: String, lang: String) {
+        val index = languages.indexOfFirst { it.id == lang }
+        if (index < 0) return
+        DebugLog.event("wrong_letters", "from" to currentLangCode(), "to" to lang, "len" to text.length)
+        lastSpaceAt = 0L
+        sessionEdit(ic) { session.replaceWord(text) }
+        switchLang(index - currentLangIndex)
     }
 
     // ------------------------------------------------------------------ emoji panel
