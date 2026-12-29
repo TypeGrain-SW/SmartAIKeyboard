@@ -206,10 +206,6 @@ object TranslateLogic {
         }
     }
 
-    /** "Download Russian (about 30 MB)" for the packs still needed. */
-    fun downloadLabel(names: List<String>) =
-        "Download ${names.joinToString(" and ")} (about ${PACK_MB * names.size} MB)"
-
     // ------------------------------------------------------------------ ML Kit packs
 
     /**
