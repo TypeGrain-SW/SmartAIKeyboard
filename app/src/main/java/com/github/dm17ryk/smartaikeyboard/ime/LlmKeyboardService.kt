@@ -78,6 +78,8 @@ import com.github.dm17ryk.smartaikeyboard.voice.MainVoiceTimer
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
+import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechTry
 import java.text.BreakIterator
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -796,6 +798,7 @@ class LlmKeyboardService : InputMethodService() {
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
             correctors.shutdown() // the saves queued so far are still written
+            OwnSpeechTry.onDestroy()
             stylePanel?.destroy()
             quickFix?.destroy()
             textCheck?.destroy()
@@ -815,6 +818,7 @@ class LlmKeyboardService : InputMethodService() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        OwnSpeechTry.onTrimMemory(level)
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         val critical = level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
@@ -5072,7 +5076,21 @@ class LlmKeyboardService : InputMethodService() {
     // ------------------------------------------------------------------ voice typing (#53)
 
     /** The phone's speech recognition; the tests bring their own, before the first use of [voice]. */
-    internal var speechService: () -> SpeechService = { AndroidSpeechService(this) }
+    internal var speechService: () -> SpeechService = {
+        OwnSpeechTry.service(this, AndroidSpeechService(this), ::ownSpeechHints, ::logVoice)
+    }
+
+    /**
+     * The user's own words and the dictionary of [language] for own speech recognition (#998): the words used most
+     * first, and none when Personal suggestions is off. Both are read off the main thread.
+     */
+    private fun ownSpeechHints(language: String) = Hints(
+        read = {
+            val words = if (typingPrefs.personalSuggestions) correctors.learnedWordsOf(language)?.entries() else null
+            words.orEmpty().sortedByDescending { it.count }.map { it.word }
+        },
+        isWord = { correctors.loaded(language)?.isKnown(it) ?: true },
+    )
 
     /** Voice typing, once it was used: the field's comings and goings make none. */
     private var voiceIfUsed: VoiceTyping? = null

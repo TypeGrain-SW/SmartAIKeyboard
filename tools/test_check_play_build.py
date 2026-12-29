@@ -64,6 +64,15 @@ class CheckPlayBuildTest(unittest.TestCase):
         apk = self.zip('odd.apk', ['res/raw/humor.wav', 'assets/sound_packs_humor/x.wav', 'assets/dict/humor/x.txt'])
         self.assertEqual(set(), check_play_build.packs_in(apk))
 
+    def test_a_debug_class_must_not_be_published(self):
+        name = 'com/github/dm17ryk/smartaikeyboard/voice/own/OwnSpeechReport'
+        for text, found in ((f'L{name};', [name]), (f'L{name}$Companion;', [name]),
+                            ('Lcom/github/dm17ryk/smartaikeyboard/voice/own/OwnSpeechTry;', [])):
+            apk = self.zip('debug.apk', [])
+            with zipfile.ZipFile(apk, 'w') as z:
+                z.writestr('classes.dex', text)
+            self.assertEqual(found, check_play_build.debug_only(apk))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -42,6 +42,9 @@ enum class Refusal {
     /** A file of the model is not there. */
     NO_MODEL,
 
+    /** A file of the model is not the one it should be. */
+    WRONG_FILES,
+
     /** The model did not load, or stopped working. */
     BROKEN,
 
@@ -64,9 +67,13 @@ interface Listening {
     fun cancel()
 }
 
-/** The user's own words, which the recognizer should know. */
+/** The user's own words, which the recognizer should know. [read] is called once at most, off the main thread. */
 class Hints(
-    val words: List<String> = emptyList(),
+    read: () -> List<String> = { emptyList() },
     /** Whether a word, in small letters, is in the dictionary: such a word is never replaced. Called off the main thread. */
     val isWord: (String) -> Boolean = { true },
-)
+) {
+    constructor(words: List<String>, isWord: (String) -> Boolean = { true }) : this({ words }, isWord)
+
+    val words: List<String> by lazy(read)
+}

@@ -9,7 +9,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** [OwnSpeech] on this phone: events on the main thread. One for the whole process, as it holds the model. */
-fun ownSpeechOfThisPhone(context: Context): OwnSpeech {
+internal fun ownSpeechOfThisPhone(context: Context, files: ModelFiles, meter: RunMeter? = null): OwnSpeech {
     val manager = context.applicationContext.getSystemService(ActivityManager::class.java)
     val main = Handler(Looper.getMainLooper())
     return OwnSpeech(
@@ -23,6 +23,8 @@ fun ownSpeechOfThisPhone(context: Context): OwnSpeech {
                 short = info.lowMemory, smallPhone = manager.isLowRamDevice,
             )
         },
+        check = { files.look(it).refusal },
+        meter = meter,
     )
 }
 

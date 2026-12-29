@@ -98,6 +98,9 @@ class PlayBuildTest {
         assertTrue("no class found in $full", names.any { it.endsWith(".DebugSync") } && names.any { it.endsWith(".ReleaseUpdates") })
         val present = names.filter { name -> runCatching { Class.forName(name, false, javaClass.classLoader) }.isSuccess }
         assertEquals(emptyList<String>(), present)
+        // Own speech recognition can be tried in debug builds only (#998): here is its empty stand-in.
+        val row = "com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechReport"
+        assertTrue(runCatching { Class.forName(row, false, javaClass.classLoader) }.isFailure)
     }
 
     @Test

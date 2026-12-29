@@ -1,5 +1,8 @@
 # Own speech recognition on a PC
 
+To try it on a phone, see [docs/own-speech/phone-try.md](../../docs/own-speech/phone-try.md); `push_models.ps1`
+copies the models into a debug build.
+
 `OwnSpeechBench.kt` runs the very same classes as the app (`app/src/main/java/.../voice/own`) with the real
 models on recorded sentences whose text is known, and counts the wrong words. It shows that the engine gives
 what was measured for the models themselves (#53). It is not part of the app and no check runs it.

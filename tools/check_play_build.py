@@ -60,26 +60,43 @@ PACKAGE_PERMISSIONS = [
 AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
 # The facade both builds have, each its own (src/full and src/play).
 SHARED = {'Distribution.kt'}
+# What only the debug build has (#998): the choice of own speech recognition. src/notDebug has the empty stand-in.
+DEBUG_SOURCES = os.path.join(ROOT, 'app', 'src', 'debug', 'java')
+DEBUG_SHARED = {'OwnSpeechTry.kt'}
 DECLARATION = re.compile(
     r'^(?:(?:internal|private|data|enum|sealed|abstract|open|fun)\s+)*(?:class|object|interface)\s+(\w+)',
     re.MULTILINE,
 )
 
 
-def full_classes():
+def full_classes(sources=FULL_SOURCES, shared=frozenset(SHARED)):
     """The JVM names (com/x/Y) of the top-level classes of app/src/full, and of each file's FileKt."""
     names = set()
-    for path in glob.glob(os.path.join(FULL_SOURCES, '**', '*.kt'), recursive=True):
-        if os.path.basename(path) in SHARED:
+    for path in glob.glob(os.path.join(sources, '**', '*.kt'), recursive=True):
+        if os.path.basename(path) in shared:
             continue
-        package = os.path.relpath(os.path.dirname(path), FULL_SOURCES).replace(os.sep, '/')
+        package = os.path.relpath(os.path.dirname(path), sources).replace(os.sep, '/')
         with open(path, encoding='utf-8') as f:
             text = f.read()
         names.update(f'{package}/{name}' for name in DECLARATION.findall(text))
         names.add(f'{package}/{os.path.splitext(os.path.basename(path))[0]}Kt')
     if not names:
-        sys.exit(f'no source found in {FULL_SOURCES}')
+        sys.exit(f'no source found in {sources}')
     return names
+
+
+def debug_only(apk):
+    """The classes of app/src/debug that are in the APK: a build that is published has none."""
+    classes = full_classes(DEBUG_SOURCES, DEBUG_SHARED)
+    return sorted({c.split('$')[0] for c in dex_names(apk)} & classes)
+
+
+def check_published(apks):
+    found = {apk: debug_only(apk) for apk in apks}
+    for apk, classes in found.items():
+        print(f'{apk}: {"debug classes: " + ", ".join(classes) if classes else "no debug class"}')
+    if any(found.values()):
+        sys.exit('a published build must not have the classes of app/src/debug (#998)')
 
 
 def adult_packs():
@@ -181,7 +198,13 @@ def main():
     parser.add_argument('--expect-full', action='store_true',
                         help='check a debug or release APK: everything the Play build leaves out is there')
     parser.add_argument('--relay', action='store_true', help="check only that the relay's address is in each file")
+    parser.add_argument('--published', action='store_true',
+                        help='check only that no class of app/src/debug is in each APK (release or Play)')
     args = parser.parse_args()
+    if args.published:
+        if args.expect_full or args.relay:
+            parser.error('run --published on its own')
+        return check_published(args.apk)
     if args.relay:
         if args.expect_full:
             parser.error('--relay checks only the address: run --expect-full on its own')
@@ -231,6 +254,7 @@ def main():
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
         # One line per source class: its nested and synthetic classes ($...) say nothing more.
         problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted({d.split('$')[0] for d in in_dex})]
+        problems += [f'src/debug class in the dex: {c[len(base):]}' for c in debug_only(args.apk)]
 
     kind = 'full (debug/release)' if args.expect_full else 'Play'
     print(f'{args.apk}: {len(permissions)} permissions, {len(classes)} src/full classes checked')

@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.TokenStore
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.ui.KeyHaptics
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechTry
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.concurrent.Executors
 
@@ -149,6 +150,8 @@ fun debugPage(host: SettingsHost): PageContent {
             addView(ctx.note("Closes the app with an error. The next time Settings opens, it offers to report it."))
             addView(ctx.button("Test crash") { CrashCatcher.testCrash() })
         }
+
+        OwnSpeechTry.section(host)?.let { addView(it) } // debug builds only (#998)
 
         addView(ctx.section("Vibration test"))
         addView(ctx.note("Each button plays one way to vibrate at full strength. Tell the developer by number which ones you feel and which feels like a good key press."))

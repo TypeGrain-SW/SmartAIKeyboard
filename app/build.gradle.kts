@@ -172,6 +172,9 @@ android {
         }
         sourceSets.getByName("test${type.replaceFirstChar(Char::uppercase)}").kotlin.directories += "src/testFull/java"
     }
+    // Own speech recognition can be tried in debug builds only (#998): src/debug has the choice and what uses the
+    // engine, src/notDebug an empty stand-in for the two builds that are published.
+    listOf("release", "play").forEach { type -> sourceSets.getByName(type).kotlin.directories += "src/notDebug/java" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -21,6 +21,10 @@ class OwnSpeech internal constructor(
     /** Runs the events, one after the other: on Android the main thread. */
     private val answers: (() -> Unit) -> Unit,
     private val memory: () -> Memory,
+    /** What is wrong with a model's files; asked before each load. */
+    private val check: (OwnModel) -> Refusal? = { model -> if (model.files.all { it.isFile }) null else Refusal.NO_MODEL },
+    /** For a try on a phone: hears what each listening took. */
+    private val meter: RunMeter? = null,
 ) {
     /** One thread, on which everything runs in order. */
     internal interface Worker {
@@ -82,17 +86,22 @@ class OwnSpeech internal constructor(
         if (inUse) kept = KEEP_MS else unload()
     }
 
-    private fun ensure(wanted: OwnModel): LoadedModel {
+    private fun ensure(wanted: OwnModel, times: Times?): LoadedModel {
         stopLooking()
         loaded?.let { if (model == wanted) return it }
         unload()
         refusal(wanted)?.let { throw Refused(it) }
-        if (wanted.files.any { !it.isFile }) throw Refused(Refusal.NO_MODEL)
         val now = memory()
         if (now.short || now.free < wanted.memoryMb) throw Refused(Refusal.NO_MEMORY_NOW)
+        val began = meter?.now() ?: 0
+        check(wanted)?.let { throw Refused(it) }
+        val checked = meter?.now() ?: 0
+        val before = meter?.memoryMb()
+        val loading = meter?.now() ?: 0
         return loader.load(wanted).also {
             loaded = it
             model = wanted
+            if (meter != null) times?.loaded(checked - began, meter.now() - loading, before)
         }
     }
 
@@ -103,6 +112,7 @@ class OwnSpeech internal constructor(
         loaded = null
         model = null
         old.release()
+        meter?.let { it.unloaded(it.memoryMb()) }
     }
 
     /** Nobody speaks: the model stays for a while. */
@@ -117,6 +127,40 @@ class OwnSpeech internal constructor(
     }
 
     private class Refused(val why: Refusal) : Exception()
+
+    /** Adds up what one listening took; made only when there is a [meter]. */
+    private class Times(private val meter: RunMeter) {
+        private var checkMs: Long? = null
+        private var loadMs: Long? = null
+        private var before: Long? = null
+        private var samples = 0L
+        private var work = 0L
+        private var longest = 0L
+        private var last: Long? = null
+
+        fun loaded(checkMs: Long, loadMs: Long, before: Long?) {
+            this.checkMs = checkMs
+            this.loadMs = loadMs
+            this.before = before
+        }
+
+        fun add(count: Int, since: Long) {
+            val took = meter.now() - since
+            samples += count
+            work += took
+            longest = maxOf(longest, took)
+        }
+
+        /** The last text is told; [stopped] is when the user was done. */
+        fun finished(since: Long, stopped: Long) {
+            add(0, since)
+            last = meter.now() - stopped
+        }
+
+        fun tell(model: String, end: String) = meter.ran(
+            RunNumbers(model, end, checkMs, loadMs, samples * 1000 / SAMPLE_RATE, work, longest, last, before, meter.memoryMb()),
+        )
+    }
 
     private inner class Session(
         private val wanted: OwnModel,
@@ -136,6 +180,10 @@ class OwnSpeech internal constructor(
         // On the worker's thread only.
         private var hearing: Hearing? = null
         private var ended = false
+        private val times = meter?.let { Times(it) }
+
+        /** Nobody spoke for a while: the caller ends it then. */
+        private var isQuiet = false
 
         override fun feed(samples: FloatArray, count: Int) = take(samples.copyOf(count))
 
@@ -150,15 +198,20 @@ class OwnSpeech internal constructor(
             }
             inTurn {
                 waiting.addAndGet(-samples.size)
+                val since = meter?.now() ?: 0
                 hearing?.add(samples)
+                times?.add(samples.size, since)
             }
         }
 
         override fun finish() {
             if (cancelled || closed) return
             closed = true
+            val stopped = meter?.now() ?: 0
             inTurn {
+                val since = meter?.now() ?: 0
                 hearing?.finish()
+                times?.finished(since, stopped)
                 end(SpeechEvent.Ended)
             }
         }
@@ -172,7 +225,7 @@ class OwnSpeech internal constructor(
         fun open() = inTurn {
             inUse = true
             kept = 0
-            hearing = when (val it = ensure(wanted)) {
+            hearing = when (val it = ensure(wanted, times)) {
                 is LiveModel -> LiveHearing(it.open(hints), { cancelled }, ::tell)
                 is PauseModel -> PauseHearing(it, hints, { cancelled }, ::tell)
             }
@@ -194,8 +247,9 @@ class OwnSpeech internal constructor(
             }
         }
 
-        private fun tell(event: SpeechEvent) = answers {
-            if (!cancelled) onEvent(event)
+        private fun tell(event: SpeechEvent) {
+            isQuiet = event == SpeechEvent.Silence
+            answers { if (!cancelled) onEvent(event) }
         }
 
         private fun end(last: SpeechEvent?, broken: Boolean = false) {
@@ -206,6 +260,14 @@ class OwnSpeech internal constructor(
             hearing?.close()
             hearing = null
             inUse = false
+            times?.tell(
+                wanted.name,
+                when (last) {
+                    null -> if (isQuiet) "silence" else "cancel"
+                    is SpeechEvent.Failed -> last.why.name.lowercase()
+                    else -> "ended"
+                },
+            )
             if (broken) unload() else keep()
             if (last != null) tell(last)
         }

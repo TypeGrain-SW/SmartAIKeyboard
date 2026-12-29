@@ -72,6 +72,9 @@ interface SpeechRecognition {
     /** Lets go of the recognizer; nothing works after it. */
     fun close()
 
+    /** How long the last text may take after [stop]. */
+    val finalMs: Long get() = VoiceSession.FINAL_MS
+
     interface Listener {
         /** The microphone is open: the user may speak. */
         fun onReady()

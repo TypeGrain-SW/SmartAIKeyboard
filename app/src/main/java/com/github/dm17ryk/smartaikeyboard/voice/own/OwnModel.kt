@@ -3,8 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import java.io.File
 
 /**
- * A speech model of Typegrain's own recognition (#998), as files on the phone. Who puts them there checks
- * them (#999): the library ends the whole process on some broken files, so only whole ones may come here.
+ * A speech model of Typegrain's own recognition (#998), as files on the phone; [ModelFiles] checks them.
  */
 data class OwnModel(
     /** Two models with one name are the same model: it is not loaded again. */
@@ -36,7 +35,7 @@ data class OwnModel(
     companion object {
         /** GigaAM v4 for Russian and English, with the files of its package and the detector in [dir]. */
         fun gigaAm(dir: File, detector: File = File(dir, "silero_vad.int8.onnx")) = OwnModel(
-            name = "gigaam-v4", kind = Kind.AFTER_PAUSE,
+            name = ModelFiles.GIGAAM, kind = Kind.AFTER_PAUSE,
             encoder = File(dir, "encoder.int8.onnx"), decoder = File(dir, "decoder.onnx"),
             joiner = File(dir, "joiner.onnx"), tokens = File(dir, "tokens.txt"), detector = detector,
             memoryMb = 460, phoneMb = 3_000,
@@ -44,7 +43,7 @@ data class OwnModel(
 
         /** The Hebrew Zipformer2, with the files of its package and [pieces] in [dir]. */
         fun hebrew(dir: File, pieces: File = File(dir, "bpe.vocab")) = OwnModel(
-            name = "zipformer2-he", kind = Kind.LIVE,
+            name = ModelFiles.HEBREW, kind = Kind.LIVE,
             encoder = File(dir, "encoder.int8.onnx"), decoder = File(dir, "decoder.int8.onnx"),
             joiner = File(dir, "joiner.int8.onnx"), tokens = File(dir, "tokens.txt"), pieces = pieces,
             memoryMb = 210, phoneMb = 2_000,

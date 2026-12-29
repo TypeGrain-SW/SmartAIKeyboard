@@ -68,7 +68,7 @@ class VoiceSession(
             State.STARTING -> end(null) // nothing can have been said yet
             State.LISTENING -> {
                 state = State.STOPPING
-                restartTimer(FINAL_MS) {
+                restartTimer(recognition?.finalMs ?: FINAL_MS) {
                     finishSegment("")
                     end(null)
                 }
