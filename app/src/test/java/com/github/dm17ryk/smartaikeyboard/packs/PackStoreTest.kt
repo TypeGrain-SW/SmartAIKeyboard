@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.TestCatalog
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpRequest
@@ -56,6 +57,9 @@ class PackStoreTest {
         server[request.url]?.invoke() ?: throw IOException("no answer")
     }
 
+    /** The packs whose words were to be compiled (#993). */
+    private val prepared = ArrayList<PackSource>()
+
     /** The versions the keyboard has no keys for. */
     private val withoutKeys = HashSet<Int>()
 
@@ -64,6 +68,7 @@ class PackStoreTest {
         dir, client, at, { decision }, { free }, { reports += it },
         readCatalog = { catalog, signature, last -> PackCatalog.read(catalog, signature, last, listOf(TestCatalog.publicKey)) },
         canType = { it.manifest.version !in withoutKeys },
+        prepare = { prepared += it },
     )
 
     private fun serve(url: String, body: ByteArray, code: Int = 200) {
@@ -377,17 +382,33 @@ class PackStoreTest {
     }
 
     @Test
+    fun `the words are compiled once a pack has its place, and only then`() {
+        assertTrue(store().install(offer()) is InstallAnswer.Installed)
+        assertEquals(listOf(File(dir, "de/1")), prepared.map { it.dir })
+        store().install(offer())
+        withoutKeys += 2
+        store().install(offer(version = 2))
+        assertEquals(1, prepared.size)
+        // They go with the pack.
+        prepared.single().compiled.writeText("compiled")
+        assertTrue(store().remove("de"))
+        assertFalse(prepared.single().compiled.exists())
+    }
+
+    @Test
     fun `a full disk is said before the download, and before the unpacking`() {
         val large = ByteArray(1_000_000) // packs to almost nothing
         val entry = offer(zip(files(files = mapOf("words.tsv" to large))))
         free = PackStore.SPARE_BYTES + entry.size - 1
         assertFailed(PackFailure.STORAGE, store().install(entry))
         assertEquals(emptyList<HttpRequest>(), requests)
-        free = PackStore.SPARE_BYTES + large.size - 1
+        // The words are compiled on the phone as well (#993).
+        val room = large.size + PackLexicons.diskRoom(large.size.toLong())
+        free = PackStore.SPARE_BYTES + room - 1
         assertFailed(PackFailure.STORAGE, store().install(entry))
         assertEquals(1, requests.size)
         assertEquals(emptyList<String>(), versions(store()))
-        free = PackStore.SPARE_BYTES + large.size
+        free = PackStore.SPARE_BYTES + room
         assertTrue(store().install(entry) is InstallAnswer.Installed)
     }
 
