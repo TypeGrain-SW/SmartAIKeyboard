@@ -41,9 +41,10 @@ fun interface HttpClient {
 /**
  * [HttpClient] over HttpURLConnection, https only (#327). Redirects are followed here, not by the
  * connection, so each hop is checked: it must stay on https, and the Hugging Face token ([token]) goes
- * only to huggingface.co itself, never to the file storage a download is sent on to.
+ * only to huggingface.co itself, never to the file storage a download is sent on to. With
+ * [sameHostOnly] (the language packs, #945) a redirect to another host is refused.
  */
-class HttpsClient(private val token: () -> String? = { null }) : HttpClient {
+class HttpsClient(private val token: () -> String? = { null }, private val sameHostOnly: Boolean = false) : HttpClient {
     override fun open(request: HttpRequest): HttpResponse {
         var url = request.url
         repeat(MAX_REDIRECTS + 1) {
@@ -61,7 +62,7 @@ class HttpsClient(private val token: () -> String? = { null }) : HttpClient {
             if (code in REDIRECTS) {
                 val location = conn.getHeaderField("Location") ?: throw IOException("redirect without a location")
                 conn.disconnect()
-                url = URL(target, location).toString()
+                url = Https.redirect(target, location, sameHostOnly)
                 return@repeat
             }
             val headers = conn.headerFields.filterKeys { it != null }
@@ -99,6 +100,19 @@ object Https {
         }
         return parsed
     }
+
+    /**
+     * The address a redirect from [from] to [location] leads to, or an [IOException] when it is not an
+     * https link or, with [sameHostOnly], on another host or port.
+     */
+    fun redirect(from: URL, location: String, sameHostOnly: Boolean): String {
+        val next = checked(URL(from, location).toString())
+        val sameHost = next.host.equals(from.host, ignoreCase = true) && port(next) == port(from)
+        if (sameHostOnly && !sameHost) throw IOException("a redirect to another host")
+        return next.toString()
+    }
+
+    private fun port(url: URL): Int = if (url.port == -1) url.defaultPort else url.port
 
     /** Whether [url] is an https link with a host. */
     fun isHttps(url: String): Boolean = try {
