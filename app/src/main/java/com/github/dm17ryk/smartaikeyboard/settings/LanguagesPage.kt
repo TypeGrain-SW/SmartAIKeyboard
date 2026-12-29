@@ -100,6 +100,11 @@ private class LanguagesScreen(private val host: SettingsHost) {
             LanguagePlace(on.indexOf(language), on.size, movable = query.isBlank())
         }
         on.singleOrNull()?.let { list.addView(ctx.note(ctx.getString(R.string.languages_last, ctx.languageInText(it.id)))) }
+        // Only where it makes a difference (#981): two languages of one alphabet are on.
+        if (query.isBlank() && languages.canShare()) {
+            list.addView(ctx.switch(R.string.languages_shared, languages.sharedPage) { languages.sharedPage = it })
+            list.addView(ctx.note(R.string.languages_shared_note))
+        }
         section(R.string.languages_off, found.filter { !it.on }) { null }
     }
 
