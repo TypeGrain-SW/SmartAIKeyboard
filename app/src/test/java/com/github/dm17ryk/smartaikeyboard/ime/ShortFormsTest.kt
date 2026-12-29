@@ -233,6 +233,42 @@ class ShortFormsTest {
         assertEquals("של עם ", message("של עמ "))
     }
 
+    /** [text] typed and sent three times stays as typed and teaches no [part] of it; "של [part] " is still corrected to [then]. */
+    private fun teachesNoPart(text: String, part: String, then: String?, autoCorrect: Boolean = true) {
+        val c = corrector("he").also { it.personal = PersonalModel("he") }
+        val learner = FinalEditLearner { c }
+        fun message(text: String): String {
+            val editor = Editor()
+            val session = AutocorrectSession(editor) { c }
+            session.autoCorrectEnabled = autoCorrect
+            session.onCommitted = { learner.onCommitted(it) }
+            for (ch in text) when {
+                ch == ' ' -> session.onSpace()
+                ch.isLetter() -> session.onLetter(ch.toString())
+                else -> session.onSeparator(ch.toString())
+            }
+            learner.finish(editor.toString())
+            return editor.toString()
+        }
+        repeat(3) { assertEquals(text, message(text)) }
+        assertFalse("$part of $text", c.isKnown(part))
+        if (then != null) assertEquals(then, message("של $part "))
+    }
+
+    @Test
+    fun `a form kept for its geresh teaches no word (#873)`() = teachesNoPart("של עמ' ", "עמ", "של עם ")
+
+    @Test
+    fun `the letters before the quote of an abbreviation teach no word (#873)`() = teachesNoPart("של מנכ\"ל ", "מנכ", null)
+
+    /** Not in the list: corrected at the quote, and put back when the letter after it is typed. */
+    @Test
+    fun `letters put back before a quote inside a word teach no word (#873)`() = teachesNoPart("של הרמב\"ם ", "הרמב", null)
+
+    @Test
+    fun `letters before a quote inside a word teach no word with autocorrection off either (#873)`() =
+        teachesNoPart("של הרמב\"ם ", "הרמב", null, autoCorrect = false)
+
     // ------------------------------------------------------------ the strip
 
     @Test

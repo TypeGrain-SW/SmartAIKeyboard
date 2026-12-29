@@ -1,4 +1,4 @@
-# Words glued by a lost space (#931)
+# Words glued by a lost space (#931, #954)
 
 The word lists are counted in subtitles. Where a subtitle lost a space, two words became one entry: "aboutyou", "aboutthe".
 `drop_glued.py` finds them and takes them out. How a candidate is found is written at the top of the script.
@@ -14,7 +14,8 @@ python -I tools/dict_glued/drop_glued.py he --count    # only count the candidat
   pairs the list also has with a dash ("kind-of"), and words the frozen split holds.
 - A candidate in neither file is printed, and the script ends with 1: put it in one of the two after the list is rebuilt.
 
-Only English has the two files so far. On 2026-12-29 the rule found 176 candidates in Hebrew and 145 in Russian; nobody has read
-them yet. In Hebrew many are words with a prefix, so a list by hand is needed there too.
+Taken out: 847 words in English, 13 of 145 candidates in Russian, 9 of 176 in Hebrew. Most Russian candidates are real words, or are
+put right already by the misspellings and the dash rule; most Hebrew ones are words with a prefix. "כלכך" stays in the list:
+`misspell/he.txt` puts it right (#984).
 
-`GluedWordsTest` checks that `en.txt` agrees with both files.
+`GluedWordsTest` checks that the three lists agree with both files.

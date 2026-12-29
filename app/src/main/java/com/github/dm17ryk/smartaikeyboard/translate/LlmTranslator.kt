@@ -4,6 +4,9 @@ import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelLogic
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.fallbackText
+import com.github.dm17ryk.smartaikeyboard.ime.panelText
 import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
@@ -48,7 +51,7 @@ class LlmTranslator(private val context: Context) : AiTranslator {
         )
         if (!limits.allowed) {
             logEnd(RunEnds.HOT)
-            listener.onError(ThermalPolicy.HOT_MESSAGE)
+            listener.onError(context.getString(R.string.ai_error_hot))
             return
         }
         val run = ++generation
@@ -62,13 +65,13 @@ class LlmTranslator(private val context: Context) : AiTranslator {
         val c = client ?: LlmClient(context).also { client = it }
         var answer = ""
         var device = ""
-        listener.onStatus("Starting the AI model…")
+        listener.onStatus(context.getString(R.string.panel_ai_starting))
         requestId = c.generate(
             r.path, NativeLlm.Device.AUTO, prompt, maxTokens, TEMPERATURE,
             contextTokens = r.contextTokens,
             listener = object : LlmClient.Listener {
                 override fun onLoading() {
-                    if (run == generation) listener.onStatus("Loading the AI model…")
+                    if (run == generation) listener.onStatus(context.getString(R.string.panel_ai_loading))
                 }
 
                 override fun onLoaded(loaded: String, millis: Long) {
@@ -93,16 +96,18 @@ class LlmTranslator(private val context: Context) : AiTranslator {
                     if (run == generation) listener.onError(message)
                 }
 
+                override fun onError(failure: LlmFailure) = onError(failure.panelText(context))
+
                 /** The model did not load or took its process down: the default is chosen again (#327). */
                 override fun onModelFailed(failure: LlmFailure) {
                     if (ends.end(run)) logEnd(RunEnds.FAILED)
                     val notice = registry.fallBack(model, failure)
-                    if (run == generation) listener.onError(notice ?: failure.english)
+                    if (run == generation) listener.onError(if (notice != null) fallbackText(context, model, failure) else failure.panelText(context))
                 }
 
                 override fun onHot() {
                     if (ends.end(run)) logEnd(RunEnds.HOT)
-                    if (run == generation) listener.onError(ThermalPolicy.HOT_MESSAGE)
+                    if (run == generation) listener.onError(context.getString(R.string.ai_error_hot))
                 }
             },
         )
@@ -141,8 +146,9 @@ class LlmTranslator(private val context: Context) : AiTranslator {
 
     private fun note(device: String, slowed: Boolean): String {
         val engine = StylePanelLogic.engineName(device)
-        val where = if (engine.isEmpty()) "AI model on this phone" else "AI model on this phone · $engine"
-        return if (slowed) "$where · slower: the phone is warm" else where
+        val here = context.getString(R.string.panel_ai_on_phone)
+        val where = if (engine.isEmpty()) here else "$here · $engine"
+        return if (slowed) "$where · " + context.getString(R.string.panel_warm) else where
     }
 
     private companion object {

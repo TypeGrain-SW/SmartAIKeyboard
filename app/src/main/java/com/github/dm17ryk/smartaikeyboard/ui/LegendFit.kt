@@ -295,7 +295,7 @@ internal const val FACE_STEPS = 24
  * The face a skin draws in its own outline (#598): a circle, a bubble, a blob. [region] is the face as drawn, in
  * the key's px, its centre at [centerX], [centerY]. A point is on it when it and the points [gap] px round it are.
  */
-class OutlineFace(region: Region, private val centerX: Float, private val centerY: Float) : FaceArea {
+class OutlineFace(region: Region, val centerX: Float, val centerY: Float) : FaceArea {
     // The region's pixels, copied once: a large page asks some hundred thousand points (#768), and each Region.contains
     // is a call into native code.
     private val left: Int

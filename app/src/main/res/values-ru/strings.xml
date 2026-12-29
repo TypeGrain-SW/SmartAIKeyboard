@@ -140,6 +140,7 @@
     <string name="show_full_suggestions">Показать подсказки целиком</string>
     <!-- Предложение исправить слово перед последним (#495), для экранного диктора -->
     <string name="recheck_offer_description">Заменить «%1$s» на «%2$s»</string>
+    <string name="wrong_letters_description">Написать «%1$s» как «%2$s» и сменить буквы</string>
     <string name="undo_menu_more">Другие действия с текстом</string>
     <string name="separate_redo">Отдельная кнопка «Повторить»</string>
     <string name="undo_menu_select_all">Выделить всё</string>
@@ -618,6 +619,7 @@
     <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
     <string name="clip_picture_copy">Скопировать изображение</string>
     <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
+    <string name="corrections_unavailable_pack">%1$s: без исправлений и подсказок. Не удалось прочитать список слов. Удалите язык в настройках и скачайте его снова.</string>
     <string name="corrections_unavailable">%1$s: без исправлений и подсказок. Не удалось прочитать словарь. Обновите или переустановите Typegrain.</string>
 
     <!-- Звуки клавиш (#20) на странице Sound & vibration: как у скина или любой набор (#529) -->

@@ -188,6 +188,10 @@ android {
         // The NPU loads its half of the model engine (libggml-htp-v*.so) by file path, so the
         // libraries must be extracted on install rather than read from inside the APK (#131).
         jniLibs.useLegacyPackaging = true
+        // Own speech recognition is for arm64 only (#996): the other processors keep the phone's recognizer.
+        // tools/check_speech_library.py checks it in the APKs and the bundle.
+        jniLibs.excludes += listOf("armeabi-v7a", "x86", "x86_64")
+            .flatMap { listOf("lib/$it/libsherpa-onnx-jni.so", "lib/$it/libonnxruntime.so") }
     }
     lint {
         // Lint fails on errors (CI runs it, #94); app/lint.xml holds the few scoped exceptions, each with its reason.
@@ -392,6 +396,16 @@ roborazzi {
     }
 }
 
+// One part of the unit tests, for CI (#966): -PtestPart=2/3 runs the second of three. Every class belongs to
+// exactly one part, a new one too: the slowest classes to the part that test-parts.txt names, for the
+// balance, every other one by the hash of its name (String.hashCode is the same on every machine).
+// CI checks that its parts ran every test once (tools/check_test_parts.py).
+val testPart: Pair<Int, Int>? = providers.gradleProperty("testPart").orNull?.let { text ->
+    val (part, parts) = text.split("/").map { it.toIntOrNull() ?: 0 }.takeIf { it.size == 2 } ?: listOf(0, 0)
+    if (part !in 1..parts) throw GradleException("-PtestPart=$text: not a part like 2/3")
+    part to parts
+}
+
 // ChangeNotesTest checks every note: a changed note must run the unit tests again.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("changes")).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -428,6 +442,17 @@ tasks.withType<Test>().configureEach {
         // 100 test classes so Robolectric's per-class state does not pile up in one heap.
         maxHeapSize = "2g"
         forkEvery = 100
+        testPart?.let { (part, parts) ->
+            val pinned = file("test-parts.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+                .associate { line -> line.substringAfter(" ").trim() to line.substringBefore(" ").toInt() }
+            inputs.property("testPart", "$part/$parts")
+            inputs.property("testPartsPinned", pinned)
+            // Class files, not a name filter: a class goes with its nested ones.
+            exclude(Spec<FileTreeElement> { element ->
+                val name = element.path.removeSuffix(".class").substringBefore('$').replace('/', '.')
+                !element.isDirectory && Math.floorMod(pinned[name]?.minus(1) ?: name.hashCode(), parts) != part - 1
+            })
+        }
     }
 }
 // The bundled language manifests (assets/langpacks, #476) are read through the class loader, which on a
@@ -480,6 +505,9 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
+    // Own speech recognition (#996), from the maker's GitHub release (settings.gradle.kts). "static-link": ONNX
+    // Runtime is inside the one library. Loaded only by voice/SpeechLibrary.
+    implementation("com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
     testImplementation(libs.junit)
     // The bundled language manifests at their APK paths (assets/langpacks/..., testLangpacks above).
     testImplementation(files(testLangpacks))

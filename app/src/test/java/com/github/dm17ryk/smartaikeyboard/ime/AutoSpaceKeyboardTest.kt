@@ -80,7 +80,7 @@ class AutoSpaceKeyboardTest {
                 val result = Corrector.Result("hel", alternatives.map {
                     Corrector.Suggestion(it, 0.0, 0.0, Corrector.Kind.COMPLETION)
                 }, autoCorrection = null, typedIsKnown = false, typedScore = 0.0)
-                call("renderSuggestions", "hel", result, null, null)
+                call("renderSuggestions", "hel", result, null, null, null)
                 val strip = keyboard.strip
                 idle()
                 if (fromList) {

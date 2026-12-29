@@ -22,6 +22,17 @@
 ь	ъ	0.3	keys
 -	ъ	0.6	keys
 ъ	ь	0.8
+# "и" and "ы" sound the same after "ж", "ш" and "ц" (#906: улици, жызнь, машына, цырк), so they are
+# mixed up there only: elsewhere they make different words. The letter before stands in both fields.
+ци	цы	0.3	keys
+цы	ци	0.3	keys
+жы	жи	0.3	keys
+шы	ши	0.3	keys
+# After "ч" and "щ" Russian writes "а" and "у", never "я" and "ю" (#1025: чясто, щястье, чюдо, ищю).
+чя	ча	0.3	keys
+щя	ща	0.3	keys
+чю	чу	0.3	keys
+щю	щу	0.3	keys
 
 # Real words the slip rule leaves as typed (tools/dict_paradigms, #848)
 # Written by tools/dict_paradigms/make_paradigms.py; do not edit by hand. Forms of 10 letters or more that

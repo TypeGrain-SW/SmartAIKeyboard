@@ -5,6 +5,8 @@
 Аденом	OpenCorpora: its other reading аденома (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Ади	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Азал	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Аквамен	OpenCorpora: no reading but a name; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
+Аквамена	OpenCorpora: no reading but a name; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
 Акко	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Акселе	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Акселем	OpenCorpora: its other reading аксель (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -14,14 +16,17 @@
 Аланом	counts: 3 with a capital, 0 in lower case; also алан (NOUN) 21
 Алеппо	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Алле	OpenCorpora: its other reading алле (INTJ): no other form counted, counts: 0 with a capital, 0 in lower case
+Альбус	OpenCorpora: no reading but a name; Wikidata: a character in 83 Wikipedias, counts: 0 with a capital, 0 in lower case
 Алькатрас	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
 Алькатраса	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Алькатрасе	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Аля	hand list GIVEN_SURE (the sentences' one "аля" is "а-ля" written without its hyphen), counts: 0 with a capital, 1 in lower case
 Амазонки	counts: 4 with a capital, 0 in lower case; also амазонка (NOUN) 44
+Амидала	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
 Анд	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
 Ане	counts: 3 with a capital, 0 in lower case; also ана (NOUN) 1943
 Аню	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
+Арагорн	OpenCorpora: no reading but a name; Wikidata: a character in 54 Wikipedias, counts: 0 with a capital, 0 in lower case
 Аркадии	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Аркадий	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case
 Аркадию	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
@@ -30,7 +35,9 @@
 Ася	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
 Атланте	counts: 3 with a capital, 0 in lower case; also атлант (NOUN) 23
 Афула	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Багз	OpenCorpora: no reading but a name; Wikidata: a character in 69 Wikipedias, counts: 0 with a capital, 0 in lower case
 Байкал	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Банни	OpenCorpora: no reading but a name; Wikidata: a character in 69 Wikipedias, counts: 2 with a capital, 0 in lower case
 Барби	counts: 15 with a capital, 0 in lower case
 Барух	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Белград	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
@@ -42,7 +49,11 @@
 Бенни	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Берлину	counts: 2 with a capital, 0 in lower case; also берлина (NOUN): the place is this word as well; a well-known place
 Билла	counts: 16 with a capital, 0 in lower case
+Бильбо	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 2 with a capital, 0 in lower case
 Бина	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
+Бинг	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Бинга	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Бингом	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Бине	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Бину	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Боаз	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
@@ -57,17 +68,28 @@
 Бонну	counts: 0 with a capital, 0 in lower case; also бонна (NOUN): the place is this word as well; a well-known place
 Борей	OpenCorpora: its other reading борей (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Буркина-Фасо	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Буффе	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Буэнос-Айрес	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Буэнос-Айреса	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Буэнос-Айресе	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Бэггинс	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Бэтмен	OpenCorpora: no reading but a name; Wikidata: a character in 115 Wikipedias, counts: 2 with a capital, 0 in lower case
+Бэтмена	OpenCorpora: no reading but a name; Wikidata: a character in 115 Wikipedias, counts: 3 with a capital, 0 in lower case
+Бэтмене	OpenCorpora: no reading but a name; Wikidata: a character in 115 Wikipedias, counts: 0 with a capital, 0 in lower case
+Бэтменом	OpenCorpora: no reading but a name; Wikidata: a character in 115 Wikipedias, counts: 2 with a capital, 0 in lower case
+Бэтмену	OpenCorpora: no reading but a name; Wikidata: a character in 115 Wikipedias, counts: 0 with a capital, 0 in lower case
 Вальдес	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
 Валя	hand list HAND_NAMES, counts: 0 with a capital, 0 in lower case
 Варе	OpenCorpora: its other reading вар (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Варя	hand list HAND_NAMES, counts: 0 with a capital, 0 in lower case
 Везер	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Вейдер	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 4 with a capital, 0 in lower case
+Вейдера	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 0 with a capital, 0 in lower case
+Вейдером	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 0 with a capital, 0 in lower case
 Вероника	counts: 3 with a capital, 0 in lower case; also вероника (NOUN) 26
 Вест-Индии	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Вест-Индию	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Визли	hand list HAND_CHARACTERS, counts: 0 with a capital, 0 in lower case
 Викторией	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Виктории	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 4 with a capital, 0 in lower case
 Викторию	OpenCorpora: its other reading виктория (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
@@ -84,16 +106,31 @@
 Волги	counts: 4 with a capital, 0 in lower case; also волга (NOUN): the place is this word as well; a well-known place
 Волгой	counts: 0 with a capital, 0 in lower case; also волга (NOUN): the place is this word as well; a well-known place
 Волгу	counts: 0 with a capital, 0 in lower case; also волга (NOUN): the place is this word as well; a well-known place
+Вуди	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Гавейн	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 3 with a capital, 0 in lower case
 Гил	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Гила	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Гилом	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Гилу	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Гильменд	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Гиннес	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Годзилла	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
+Годзилле	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
+Годзиллой	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
+Годзиллу	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
+Годзиллы	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
+Гоку	OpenCorpora: no reading but a name; Wikidata: a character in 56 Wikipedias, counts: 0 with a capital, 0 in lower case
+Голлум	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Гомером	OpenCorpora: no reading but a name; Wikidata: a character in 89 Wikipedias, counts: 1 with a capital, 0 in lower case
+Грейнджер	OpenCorpora: no reading but a name; Wikidata: a character in 82 Wikipedias, counts: 0 with a capital, 0 in lower case
+Грендель	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
+Гренделя	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 1 with a capital, 0 in lower case
 Гугл	hand list BRANDS
 Гудзон	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 2 with a capital, 0 in lower case
 Гудзона	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Гудзоне	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Гуфи	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Гэндальф	OpenCorpora: no reading but a name; Wikidata: a character in 70 Wikipedias, counts: 0 with a capital, 0 in lower case
 Далией	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Далии	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Далию	OpenCorpora: its other reading далия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -102,9 +139,18 @@
 Дамаска	counts: 1 with a capital, 0 in lower case; also дамаск (NOUN): the place is this word as well; a well-known place
 Дамаске	counts: 2 with a capital, 0 in lower case; also дамаск (NOUN): the place is this word as well; a well-known place
 Дамаску	counts: 1 with a capital, 0 in lower case; also дамаск (NOUN): the place is this word as well; a well-known place
+Дамблдор	OpenCorpora: no reading but a name; Wikidata: a character in 83 Wikipedias, counts: 0 with a capital, 0 in lower case
+Дамблдора	OpenCorpora: no reading but a name; Wikidata: a character in 83 Wikipedias, counts: 0 with a capital, 0 in lower case
+Дарт	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 3 with a capital, 0 in lower case
+Дарта	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 0 with a capital, 0 in lower case
+Дартом	OpenCorpora: no reading but a name; Wikidata: a character in 85 Wikipedias, counts: 0 with a capital, 0 in lower case
+Даффи	OpenCorpora: no reading but a name; Wikidata: a character in 55 Wikipedias, counts: 0 with a capital, 0 in lower case
+Дейзи	OpenCorpora: no reading but a name; Wikidata: a character in 57 Wikipedias, counts: 0 with a capital, 0 in lower case
 Делавэр	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 1 with a capital, 0 in lower case
 Делавэра	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Делавэре	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Джинни	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 1 with a capital, 0 in lower case
+Диггори	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Диме	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Диму	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Димы	OpenCorpora: its other reading дим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -116,6 +162,12 @@
 Дов	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Дова	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Дону	counts: 3 with a capital, 0 in lower case; also дон (NOUN) 72
+Драко	OpenCorpora: no reading but a name; Wikidata: a character in 60 Wikipedias, counts: 1 with a capital, 0 in lower case
+Дракула	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 3 with a capital, 0 in lower case
+Дракуле	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 0 with a capital, 0 in lower case
+Дракулой	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 1 with a capital, 0 in lower case
+Дракулу	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 4 with a capital, 0 in lower case
+Дракулы	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 4 with a capital, 0 in lower case
 Дрина	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Ессентукам	counts: 0 with a capital, 0 in lower case; also ессентуки (NOUN): the place is this word as well; a well-known place
 Ессентуками	counts: 0 with a capital, 0 in lower case; also ессентуки (NOUN): the place is this word as well; a well-known place
@@ -131,12 +183,19 @@
 Златоуста	counts: 0 with a capital, 0 in lower case; also златоуст (NOUN): the place is this word as well; a well-known place
 Златоусте	counts: 0 with a capital, 0 in lower case; also златоуст (NOUN): the place is this word as well; a well-known place
 Златоусту	counts: 0 with a capital, 0 in lower case; also златоуст (NOUN): the place is this word as well; a well-known place
+Зорро	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
+Ивановой	counts: 3 with a capital, 0 in lower case; also иванов (ADJF): no other form counted
 Ида	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Иде	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Икар	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Индиана	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
 Индианаполис	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Индианаполиса	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Индианаполисе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Индиане	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Индианой	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Индиану	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Индианы	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
 Инну	OpenCorpora: its other reading инну (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Инстаграм	counts: 10 with a capital, 0 in lower case
 Интел	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
@@ -149,6 +208,7 @@
 Итаки	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Итаку	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Итамар	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Итачи	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
 Йорам	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Йоханнесбург	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Йоханнесбурга	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
@@ -162,6 +222,10 @@
 Кагуле	OpenCorpora: its other reading кагуль (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Калашников	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
 Калифорния	counts: 3 with a capital, 0 in lower case; also калифорний (NOUN): the place is this word as well; a well-known place
+Каллен	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Каллена	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Калленом	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Каллену	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Калуга	counts: 2 with a capital, 0 in lower case; also калуга (NOUN): the place is this word as well; a well-known place
 Калуге	counts: 0 with a capital, 0 in lower case; also калуга (NOUN): the place is this word as well; a well-known place
 Калуги	counts: 2 with a capital, 0 in lower case; also калуга (NOUN): the place is this word as well; a well-known place
@@ -174,38 +238,66 @@
 Камчатку	counts: 1 with a capital, 0 in lower case; also камчатка (NOUN): the place is this word as well; a well-known place
 Кано	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Капри	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Картман	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Картмана	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Катар	counts: 0 with a capital, 0 in lower case; also катар (NOUN): the place is this word as well; a well-known place
 Катара	counts: 4 with a capital, 0 in lower case; also катар (NOUN): the place is this word as well; a well-known place
 Катаром	counts: 0 with a capital, 0 in lower case; also катар (NOUN): the place is this word as well; a well-known place
 Катару	counts: 0 with a capital, 0 in lower case; also катар (NOUN): the place is this word as well; a well-known place
 Кате	hand list GIVEN_SURE ("кат" (an executioner) is hardly written), counts: 1 with a capital, 0 in lower case
 Кати	counts: 4 with a capital, 0 in lower case; also катить (VERB) 252
+Квинн	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
 Кейп-Код	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
+Кеноби	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
+Кермит	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Кермита	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Кингстон	counts: 0 with a capital, 0 in lower case; also кингстон (NOUN): the place is this word as well; a well-known place
 Кингстона	counts: 0 with a capital, 0 in lower case; also кингстон (NOUN): the place is this word as well; a well-known place
 Кингстоне	counts: 0 with a capital, 0 in lower case; also кингстон (NOUN): the place is this word as well; a well-known place
 Кингстоном	counts: 0 with a capital, 0 in lower case; also кингстон (NOUN): the place is this word as well; a well-known place
 Кингстону	counts: 0 with a capital, 0 in lower case; also кингстон (NOUN): the place is this word as well; a well-known place
+Кирби	OpenCorpora: no reading but a name; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
+Кляйн	OpenCorpora: no reading but a name; Wikidata: a family name of 64 people, the best known in 45 Wikipedias, counts: 2 with a capital, 0 in lower case
+Кляйна	OpenCorpora: no reading but a name; Wikidata: a family name of 64 people, the best known in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
 Колумбус	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Колумбусе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Коля	hand list HAND_NAMES, counts: 3 with a capital, 0 in lower case
 Комодо	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 2 with a capital, 0 in lower case
+Конан	OpenCorpora: no reading but a name; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
+Конана	OpenCorpora: no reading but a name; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
+Корлеоне	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
 Коста-Рика	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Коста-Рике	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Коста-Рики	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Костя	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
+Крампус	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Крампуса	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
 Кропоткин	counts: 6 with a capital, 0 in lower case; also кропоткин (NOUN): the place is read as this word
+Крофт	OpenCorpora: no reading but a name; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
 Куала-Лумпур	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Купер	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
 Курск	hand list PLACE_SURE (a regional capital of 440,000 people; no form of it is counted, so the measure has only the prior to go on), counts: 0 with a capital, 0 in lower case
 Ла-Манш	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Ла-Маншем	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Ла-Пас	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Лавров	counts: 4 with a capital, 0 in lower case; also лавр (NOUN) 244
+Ланселот	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
+Ланселота	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
 Лас-Вегас	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Лас-Вегаса	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Лас-Вегасе	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Леголас	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лекс	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лекса	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лексе	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лексом	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лексу	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Лексус	hand list BRANDS
+Лектер	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лектера	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лектером	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
 Лене	hand list GIVEN_SURE ("лен" (лён, flax) is hardly written in this form), counts: 2 with a capital, 0 in lower case
+Ленину	counts: 4 with a capital, 0 in lower case; also ленин (ADJF): no other form counted
 Лену	hand list GIVEN_SURE ("лен" (лён, flax) is hardly written in this form), counts: 1 with a capital, 0 in lower case
 Лида	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Лиде	OpenCorpora: its other reading лид (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -223,12 +315,20 @@
 Лонг-Айленд	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Лонг-Айленда	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Лонг-Айленде	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Луффи	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лэнгдон	OpenCorpora: no reading but a name; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
+Люпен	OpenCorpora: no reading but a name; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
+Люпена	OpenCorpora: no reading but a name; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лютор	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
+Лютора	OpenCorpora: no reading but a name; Wikidata: a character in 42 Wikipedias, counts: 0 with a capital, 0 in lower case
 Майкрософт	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
 Майна	counts: 1 with a capital, 0 in lower case; also майна (NOUN): the place is this word as well; a well-known place
 Майне	counts: 2 with a capital, 0 in lower case; also майна (NOUN): the place is this word as well; a well-known place
 Майну	counts: 1 with a capital, 0 in lower case; also майна (NOUN): the place is this word as well; a well-known place
 Мак-Кинли	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
 Макао	counts: 3 with a capital, 0 in lower case; also макао (NOUN): the place is read as this word; a well-known place
+Макдональд	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Макдональда	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 1 with a capital, 0 in lower case
 Макдональдс	counts: 8 with a capital, 0 in lower case
 Максе	OpenCorpora: its other reading макса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максим	OpenCorpora: its other reading максим (NOUN), максима (NOUN): no other form counted, counts: 3 with a capital, 0 in lower case
@@ -237,20 +337,34 @@
 Максимом	OpenCorpora: its other reading максим (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максиму	OpenCorpora: its other reading максим (NOUN), максима (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Максу	OpenCorpora: its other reading макса (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Малфой	OpenCorpora: no reading but a name; Wikidata: a character in 60 Wikipedias, counts: 0 with a capital, 0 in lower case
+Мардж	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 0 with a capital, 0 in lower case
 Мариам	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Марпл	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 2 with a capital, 0 in lower case
 Марселе	counts: 4 with a capital, 0 in lower case; also марсель (NOUN): the place is this word as well; a well-known place
 Марселем	counts: 0 with a capital, 0 in lower case; also марсель (NOUN): the place is this word as well; a well-known place
 Марселю	counts: 0 with a capital, 0 in lower case; also марсель (NOUN): the place is this word as well; a well-known place
 Маттерхорн	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
-Маше	counts: 72 with a capital, 5 in lower case; also маш (NOUN) 43
+Маус	OpenCorpora: no reading but a name; Wikidata: a character in 180 Wikipedias, counts: 1 with a capital, 0 in lower case
 Маэ	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Медельин	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Медельина	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
 Медельине	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Меир	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Меира	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Мейер	OpenCorpora: no reading but a name; Wikidata: a family name of 39 people, the best known in 22 Wikipedias, counts: 0 with a capital, 0 in lower case
+Мейера	OpenCorpora: no reading but a name; Wikidata: a family name of 39 people, the best known in 22 Wikipedias, counts: 1 with a capital, 0 in lower case
+Мейс	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
+Мейса	OpenCorpora: no reading but a name; Wikidata: a character in 46 Wikipedias, counts: 0 with a capital, 0 in lower case
 Менахем	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Мерлин	OpenCorpora: no reading but a name; Wikidata: a character in 58 Wikipedias, counts: 0 with a capital, 0 in lower case
+Мерлина	OpenCorpora: no reading but a name; Wikidata: a character in 58 Wikipedias, counts: 1 with a capital, 0 in lower case
+Мерлином	OpenCorpora: no reading but a name; Wikidata: a character in 58 Wikipedias, counts: 0 with a capital, 0 in lower case
+Мерлину	OpenCorpora: no reading but a name; Wikidata: a character in 58 Wikipedias, counts: 0 with a capital, 0 in lower case
 Месопотамии	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 4 with a capital, 0 in lower case
+Минерва	OpenCorpora: no reading but a name; Wikidata: a character in 55 Wikipedias, counts: 0 with a capital, 0 in lower case
+Минервы	OpenCorpora: no reading but a name; Wikidata: a character in 55 Wikipedias, counts: 1 with a capital, 0 in lower case
+Минни	OpenCorpora: no reading but a name; Wikidata: a character in 81 Wikipedias, counts: 0 with a capital, 0 in lower case
 Мирон	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Мирона	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мироне	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
@@ -258,19 +372,27 @@
 Мирону	OpenCorpora: its other reading мирон (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Мозес	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Мозеса	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Момотаро	OpenCorpora: no reading but a name; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
 Москва	counts: 34 with a capital, 0 in lower case
+Моссад	OpenCorpora: no reading but a name; Wikidata: an organisation of Israel in 97 Wikipedias, counts: 0 with a capital, 0 in lower case
+Моссада	OpenCorpora: no reading but a name; Wikidata: an organisation of Israel in 97 Wikipedias, counts: 0 with a capital, 0 in lower case
+Моссаде	OpenCorpora: no reading but a name; Wikidata: an organisation of Israel in 97 Wikipedias, counts: 0 with a capital, 0 in lower case
 Мумбаи	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 4 with a capital, 0 in lower case
 Муром	counts: 0 with a capital, 0 in lower case; also мурома (NOUN): the place is this word as well; a well-known place
 Мурома	counts: 0 with a capital, 0 in lower case; also мурома (NOUN): the place is this word as well; a well-known place
 Муроме	counts: 0 with a capital, 0 in lower case; also мурома (NOUN): the place is this word as well; a well-known place
 Мурому	counts: 0 with a capital, 0 in lower case; also мурома (NOUN): the place is this word as well; a well-known place
+Мэгги	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
 Навои	counts: 1 with a capital, 0 in lower case; also навой (NOUN): the place is this word as well; a well-known place
 Наде	hand list GIVEN_SURE (offer_only reads it as "над" + "е", but "наде" is no form of "над"), counts: 1 with a capital, 0 in lower case
 Найк	hand list BRANDS
 Нантакет	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
 Нантакете	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 0 with a capital, 0 in lower case
+Наруто	OpenCorpora: no reading but a name; Wikidata: a character in 62 Wikipedias, counts: 0 with a capital, 0 in lower case
 Насте	OpenCorpora: its other reading наст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Нафтали	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Невилл	OpenCorpora: no reading but a name; Wikidata: a character in 44 Wikipedias, counts: 1 with a capital, 0 in lower case
+Невилла	OpenCorpora: no reading but a name; Wikidata: a character in 44 Wikipedias, counts: 0 with a capital, 0 in lower case
 Нетфликс	hand list BRANDS
 Ниагара	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Николаус	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
@@ -286,27 +408,44 @@
 Нью-Йорком	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Нью-Йорку	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Оаху	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
+Обеликс	OpenCorpora: no reading but a name; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
 Оклахома-Сити	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Омо	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Оптимус	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
+Оптимуса	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 0 with a capital, 0 in lower case
 Оскар	counts: 4 with a capital, 0 in lower case; also оскар (NOUN) 28
 Отар	OpenCorpora: its other reading отара (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Отара	OpenCorpora: its other reading отара (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Палпатин	OpenCorpora: no reading but a name; Wikidata: a character in 53 Wikipedias, counts: 0 with a capital, 0 in lower case
+Пандора	OpenCorpora: no reading but a name; Wikidata: a character in 76 Wikipedias, counts: 1 with a capital, 0 in lower case
+Пандоре	OpenCorpora: no reading but a name; Wikidata: a character in 76 Wikipedias, counts: 0 with a capital, 0 in lower case
+Пандору	OpenCorpora: no reading but a name; Wikidata: a character in 76 Wikipedias, counts: 0 with a capital, 0 in lower case
 Паша	hand list HAND_NAMES, counts: 4 with a capital, 0 in lower case
+Пеппи	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 0 with a capital, 0 in lower case
 Петербург	counts: 25 with a capital, 0 in lower case
+Петров	counts: 4 with a capital, 0 in lower case; also петров (ADJF): no other form counted
+Петрова	counts: 3 with a capital, 0 in lower case; also петров (ADJF): no other form counted
+Пикар	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Пинхас	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Плимут	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Попай	OpenCorpora: no reading but a name; Wikidata: a character in 68 Wikipedias, counts: 0 with a capital, 0 in lower case
 Претории	counts: 3 with a capital, 0 in lower case; also преторий (NOUN): the place is this word as well; a well-known place
 Преторию	counts: 0 with a capital, 0 in lower case; also преторий (NOUN): the place is this word as well; a well-known place
 Претория	counts: 0 with a capital, 0 in lower case; also преторий (NOUN): the place is this word as well; a well-known place
+Пуаро	OpenCorpora: no reading but a name; Wikidata: a character in 68 Wikipedias, counts: 2 with a capital, 0 in lower case
+Равана	OpenCorpora: no reading but a name; Wikidata: a character in 63 Wikipedias, counts: 0 with a capital, 0 in lower case
 Райнхольд	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Рами	OpenCorpora: its other reading рами (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
+Ремус	OpenCorpora: no reading but a name; Wikidata: a character in 45 Wikipedias, counts: 0 with a capital, 0 in lower case
 Рено	counts: 6 with a capital, 0 in lower case
 Рио-Гранде	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Рое	OpenCorpora: its other reading рой (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рози	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 1 with a capital, 0 in lower case
 Рон	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
 Россия	counts: 112 with a capital, 0 in lower case
 Ростов	counts: 3 with a capital, 0 in lower case; also рост (NOUN) 5136
 Рустам	OpenCorpora: its other reading руст (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
+Рэмбо	OpenCorpora: no reading but a name; Wikidata: a character in 40 Wikipedias, counts: 1 with a capital, 0 in lower case
 Сайтама	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Сакраменто	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
 Сан-Антонио	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
@@ -318,6 +457,9 @@
 Санкт-Петербурге	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Санто-Доминго	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Сараево	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
+Саске	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
+Саурон	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 0 with a capital, 0 in lower case
+Саурона	OpenCorpora: no reading but a name; Wikidata: a character in 61 Wikipedias, counts: 0 with a capital, 0 in lower case
 Сахеле	counts: 0 with a capital, 0 in lower case; also сахель (NOUN): the place is read as this word; a well-known place
 Сахелем	counts: 0 with a capital, 0 in lower case; also сахель (NOUN): the place is read as this word; a well-known place
 Сахель	counts: 1 with a capital, 0 in lower case; also сахель (NOUN): the place is read as this word; a well-known place
@@ -325,18 +467,29 @@
 Сахеля	counts: 1 with a capital, 0 in lower case; also сахель (NOUN): the place is read as this word; a well-known place
 Саше	OpenCorpora: its other reading саше (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Светлана	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Свон	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Северус	OpenCorpora: no reading but a name; Wikidata: a character in 70 Wikipedias, counts: 0 with a capital, 0 in lower case
 Сент-Люсии	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Сибирь	counts: 22 with a capital, 0 in lower case
 Скайп	hand list BRANDS
+Скайуокер	OpenCorpora: no reading but a name; Wikidata: a character in 65 Wikipedias, counts: 0 with a capital, 0 in lower case
+Скайуокера	OpenCorpora: no reading but a name; Wikidata: a character in 65 Wikipedias, counts: 0 with a capital, 0 in lower case
 Скопье	counts: 3 with a capital, 0 in lower case; also скопье (NOUN): the place is read as this word; a well-known place
 Скопьем	counts: 0 with a capital, 0 in lower case; also скопье (NOUN): the place is read as this word; a well-known place
 Скопью	counts: 0 with a capital, 0 in lower case; also скопье (NOUN): the place is read as this word; a well-known place
 Скопья	counts: 0 with a capital, 0 in lower case; also скопье (NOUN): the place is read as this word; a well-known place
+Скрудж	OpenCorpora: no reading but a name; Wikidata: a character in 55 Wikipedias, counts: 0 with a capital, 0 in lower case
 Снейк	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Сноуден	OpenCorpora: no reading but a name; Wikidata: a family name of 1 people, the best known in 117 Wikipedias, counts: 0 with a capital, 0 in lower case
+Сноудена	OpenCorpora: no reading but a name; Wikidata: a family name of 1 people, the best known in 117 Wikipedias, counts: 1 with a capital, 0 in lower case
+Снупи	OpenCorpora: no reading but a name; Wikidata: a character in 48 Wikipedias, counts: 3 with a capital, 0 in lower case
 Сона	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
+Соник	OpenCorpora: no reading but a name; Wikidata: a character in 63 Wikipedias, counts: 0 with a capital, 0 in lower case
 Сону	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 0 with a capital, 0 in lower case
 Спарта	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
 Стромболи	OpenCorpora: no reading of it; Wikidata: a place (Q23442), counts: 1 with a capital, 0 in lower case
+Стрэндж	OpenCorpora: no reading but a name; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
+Стрэнджа	OpenCorpora: no reading but a name; Wikidata: a character in 50 Wikipedias, counts: 0 with a capital, 0 in lower case
 Сьерра-Леоне	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Сяньян	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Тайбэе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 2 with a capital, 0 in lower case
@@ -344,11 +497,18 @@
 Тайбэя	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 3 with a capital, 0 in lower case
 Тамра	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
 Тане	hand list GIVEN_SURE ("тан" (a Scottish lord) is hardly written), counts: 1 with a capital, 0 in lower case
+Таргариен	OpenCorpora: no reading but a name; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
+Тарзан	OpenCorpora: no reading but a name; Wikidata: a character in 77 Wikipedias, counts: 2 with a capital, 0 in lower case
+Тарзана	OpenCorpora: no reading but a name; Wikidata: a character in 77 Wikipedias, counts: 0 with a capital, 0 in lower case
+Тарзане	OpenCorpora: no reading but a name; Wikidata: a character in 77 Wikipedias, counts: 0 with a capital, 0 in lower case
 Твикс	hand list BRANDS
 Тель-Авив	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Тель-Авива	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Тель-Авиве	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
 Теннесси	OpenCorpora: no reading of it; Wikidata: a place (Q4022), counts: 4 with a capital, 0 in lower case
+Тиль	OpenCorpora: no reading but a name; Wikidata: a character in 48 Wikipedias, counts: 0 with a capital, 0 in lower case
+Тинтин	OpenCorpora: no reading but a name; Wikidata: a character in 43 Wikipedias, counts: 0 with a capital, 0 in lower case
+Тинтина	OpenCorpora: no reading but a name; Wikidata: a character in 43 Wikipedias, counts: 1 with a capital, 0 in lower case
 Тихуана	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Тихуане	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Тихуану	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 1 with a capital, 0 in lower case
@@ -359,11 +519,13 @@
 Тоню	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case
 Тоня	OpenCorpora: its other reading тоня (NOUN): no other form counted, counts: 1 with a capital, 0 in lower case
 Тянь-Шань	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Уизли	OpenCorpora: no reading but a name; Wikidata: a character in 77 Wikipedias, counts: 0 with a capital, 0 in lower case
 Уитни	OpenCorpora: no reading of it; Wikidata: a place (Q8502), counts: 0 with a capital, 0 in lower case
 Уле	hand list GIVEN_SURE (no ordinary word ("улей", a beehive, is "улье")), counts: 0 with a capital, 0 in lower case
 Умани	OpenCorpora: its other reading уманить (VERB): no other form counted, counts: 0 with a capital, 0 in lower case
 Ури	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Уриэль	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Учиха	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
 Фаберже	hand list BRANDS
 Файф	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
 Файфа	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
@@ -372,7 +534,14 @@
 Финиксе	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Фракии	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 0 with a capital, 0 in lower case
 Фракия	OpenCorpora: no reading of it; Wikidata: a place (Q1620908), counts: 0 with a capital, 0 in lower case
+Фримен	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Фримена	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Фродо	OpenCorpora: no reading but a name; Wikidata: a character in 59 Wikipedias, counts: 1 with a capital, 0 in lower case
 Фукуока	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 3 with a capital, 0 in lower case
+Хагрид	OpenCorpora: no reading but a name; Wikidata: a character in 64 Wikipedias, counts: 0 with a capital, 0 in lower case
+Халк	OpenCorpora: no reading but a name; Wikidata: a character in 95 Wikipedias, counts: 0 with a capital, 0 in lower case
+Халка	OpenCorpora: no reading but a name; Wikidata: a character in 95 Wikipedias, counts: 0 with a capital, 0 in lower case
+Халком	OpenCorpora: no reading but a name; Wikidata: a character in 95 Wikipedias, counts: 0 with a capital, 0 in lower case
 Хамовникам	counts: 0 with a capital, 0 in lower case; also хамовник (NOUN): the place is this word as well; a well-known place
 Хамовниками	counts: 0 with a capital, 0 in lower case; also хамовник (NOUN): the place is this word as well; a well-known place
 Хамовниках	counts: 0 with a capital, 0 in lower case; also хамовник (NOUN): the place is this word as well; a well-known place
@@ -384,10 +553,22 @@
 Ханной	hand list HAND_DECLINED, counts: 1 with a capital, 0 in lower case
 Ханну	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Ханны	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
+Харли	OpenCorpora: no reading but a name; Wikidata: a character in 47 Wikipedias, counts: 0 with a capital, 0 in lower case
+ЦАХАЛ	hand list HAND_WRITTEN
+ЦАХАЛа	hand list HAND_WRITTEN
+ЦАХАЛе	hand list HAND_WRITTEN
+ЦАХАЛом	hand list HAND_WRITTEN
+ЦАХАЛу	hand list HAND_WRITTEN
 Цви	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Чада	counts: 3 with a capital, 0 in lower case; also чадо (NOUN): the place is this word as well; hand list PLACE_OFFER (fumes)
 Чандэ	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
+Чендлер	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Чендлера	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Чендлером	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
+Чендлеру	OpenCorpora: no reading but a name; Wikidata: a character in 41 Wikipedias, counts: 0 with a capital, 0 in lower case
 Чита	OpenCorpora: a place in every reading, counts: 0 with a capital, 0 in lower case
+Чубакка	OpenCorpora: no reading but a name; Wikidata: a character in 49 Wikipedias, counts: 1 with a capital, 0 in lower case
+Чубакки	OpenCorpora: no reading but a name; Wikidata: a character in 49 Wikipedias, counts: 0 with a capital, 0 in lower case
 Чэнду	OpenCorpora: no reading of it; Wikidata: a place (city), counts: 0 with a capital, 0 in lower case
 Шира	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Шломи	OpenCorpora: no reading of it; Wikidata: a place (in:Q801), counts: 0 with a capital, 0 in lower case
@@ -411,6 +592,8 @@
 Эри	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
 Эрика	counts: 4 with a capital, 0 in lower case; also эрика (NOUN) 351
 Эриксон	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Эркюль	OpenCorpora: no reading but a name; Wikidata: a character in 68 Wikipedias, counts: 0 with a capital, 0 in lower case
+Эркюля	OpenCorpora: no reading but a name; Wikidata: a character in 68 Wikipedias, counts: 1 with a capital, 0 in lower case
 Юваль	hand list HAND_DECLINED, counts: 0 with a capital, 0 in lower case
 Юкатан	OpenCorpora: no reading of it; Wikidata: a place (Q34763), counts: 0 with a capital, 0 in lower case
 Юра	OpenCorpora: its other reading юр (NOUN), юра (NOUN): no other form counted, counts: 2 with a capital, 0 in lower case

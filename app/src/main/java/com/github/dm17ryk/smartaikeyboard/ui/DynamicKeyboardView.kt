@@ -1411,6 +1411,8 @@ class DynamicKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeEdgeButton(row: LinearLayout, halfGap: Int, which: SpecialKey, label: String) {
         val b = textFunctionButton(which, label)
+        // As narrow as a letter key: its label keeps the height of the "ABC" below it, drawn narrower (#985).
+        (b as FittedButton).narrowest = PAGE_LABEL_NARROWEST
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -1609,6 +1611,8 @@ class DynamicKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeBottomButton(parent: LinearLayout, which: SpecialKey, label: String, fixedDp: Int, leftM: Int, rightM: Int) {
         val b = textFunctionButton(which, label)
+        // As narrow as a letter key: its label keeps the height of the "ABC" below it, drawn narrower (#985).
+        (b as FittedButton).narrowest = PAGE_LABEL_NARROWEST
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -3035,6 +3039,9 @@ class DynamicKeyboardView(
          * keys are drawn narrower, as tall as the others, before the page's letters get smaller.
          */
         const val LARGE_MIN_SCALE_X = 0.8f
+
+        /** As narrow as the narrow page key's label is drawn before it is made smaller (#985). */
+        const val PAGE_LABEL_NARROWEST = 0.75f
         /** How tall a large key's corner hint is at most, as a share of its page's letters' height (#768). */
         const val LARGE_HINT_PER_LABEL = 0.6f
         /**

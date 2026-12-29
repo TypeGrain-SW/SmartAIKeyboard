@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Languages (#476) -->
+    <string name="page_languages">Языки</string>
+    <string name="page_languages_desc">Какие языки есть на клавиатуре, их порядок и раскладки</string>
+    <string name="page_language">Язык</string>
+    <string name="page_language_desc">Его раскладка, включён или выключен</string>
+    <string name="languages_intro">Чтобы сменить язык, проведите пальцем по пробелу. Языки идут в этом порядке.</string>
+    <string name="languages_on">На клавиатуре</string>
+    <string name="languages_off">Выключены</string>
+    <string name="languages_state_on">Включён, %1$d из %2$d</string>
+    <string name="languages_state_off">Выключен</string>
+    <string name="languages_switch">%1$s на клавиатуре</string>
+    <string name="languages_last">Один язык всегда остаётся включённым. Чтобы выключить %1$s, сначала включите другой.</string>
+    <string name="languages_shared">Одна страница для языков с одинаковыми буквами</string>
+    <string name="languages_shared_note">Языки с одинаковыми клавишами делят одну страницу, и пробел не переключает между ними. Страница работает на первом из них по порядку выше. Удерживайте клавишу, чтобы увидеть буквы всех ваших языков с этим алфавитом. Выключено: у каждого языка своя страница.</string>
+    <string name="languages_open">Выбрать раскладку</string>
+    <string name="languages_full">Исправления и подсказки</string>
+    <string name="languages_layout_only">Только раскладка, запоминает ваши слова</string>
+    <string name="language_full_note">Клавиатура исправляет ошибки и подсказывает слова на этом языке.</string>
+    <string name="language_layout_only_note">Для этого языка нет словаря. Клавиатура запоминает слова, которые вы вводите.</string>
+    <string name="language_layout_section">Раскладка</string>
+    <string name="language_layout_standard">Стандартная</string>
+    <string name="language_layout_one">У этого языка одна раскладка.</string>
+    <string name="language_words_section">Слова</string>
+    <string name="language_preview_desc">Клавиши: %1$s</string>
+</resources>

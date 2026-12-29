@@ -141,6 +141,7 @@
     <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
     <!-- הצעה לתקן את המילה שלפני האחרונה (#495), עבור קורא מסך -->
     <string name="recheck_offer_description">להחליף את %1$s ב־%2$s</string>
+    <string name="wrong_letters_description">לכתוב את %1$s כ־%2$s ולהחליף את האותיות</string>
     <string name="undo_menu_more">פעולות עריכה נוספות</string>
     <string name="separate_redo">לחצן נפרד לביצוע חוזר</string>
     <string name="undo_menu_select_all">בחירת הכול</string>
@@ -619,6 +620,7 @@
     <string name="clip_picture_unsupported">האפליקציה הזו לא מקבלת תמונות</string>
     <string name="clip_picture_copy">העתקת התמונה</string>
     <string name="clip_picture_copy_failed">לא ניתן להעתיק את התמונה</string>
+    <string name="corrections_unavailable_pack">%1$s: ללא תיקונים והצעות. לא ניתן לקרוא את רשימת המילים. יש להסיר את השפה בהגדרות ולהוריד אותה שוב.</string>
     <string name="corrections_unavailable">%1$s: ללא תיקונים והצעות. לא ניתן לקרוא את המילון. עדכון או התקנה מחדש של Typegrain יפתרו זאת.</string>
 
     <!-- צלילי המקשים (#20) בעמוד Sound & vibration: לפי הסקין או כל חבילה (#529) -->

@@ -1,0 +1,10 @@
+# The given names (P735) of the people of one country (P27) with their label in one language, and how many of
+# the country's people have each (#725), for names at least the given number of them have. Run by fetch.py on
+# https://query.wikidata.org/ once for each "language:country:least people" on the COUNTRIES line: English
+# (the USA, the United Kingdom, Ireland, Australia) and Hebrew (Israel).
+# COUNTRIES: en:Q30:30 en:Q145:30 en:Q16:30 en:Q408:30 he:Q801:5
+SELECT ?name (COUNT(?person) AS ?people) WHERE {
+  ?person wdt:P27 wd:%COUNTRY% ; wdt:P735 ?name .
+}
+GROUP BY ?name
+HAVING (COUNT(?person) >= %MIN_PEOPLE%)

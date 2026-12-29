@@ -23,6 +23,9 @@ import java.io.BufferedReader
  * dictionary lacks ([forKeys], #705): Russian "ь" for "ъ", a letter behind a long press that many
  * writers never type. A typed [LEFT_OUT] ("-") stands for the letter left out ([leftOutCost]).
  *
+ * A slip made only after one letter has that letter in both fields ("ци<TAB>цы<TAB>0.3", #906): "и" is
+ * written for "ы" after "ц" ("улици"), where the two sound the same, and nowhere else ([After]).
+ *
  * A line of one word is a [realWords] word (#848). A version before it skips such a line as one
  * that does not parse.
  */
@@ -38,7 +41,11 @@ class SpellingSlips(
      * them, and leaves them as typed: they are not known, offered or learned for it.
      */
     val realWords: Set<String> = emptySet(),
+    /** The slips made only after one letter. */
+    private val after: List<After> = emptyList(),
 ) {
+    /** [typed] written for [meant] right after the letter [before]; [keys]: the keys' search takes it too ([KEYS]). */
+    data class After(val before: Char, val typed: Char, val meant: Char, val cost: Double, val keys: Boolean)
 
     /** For each typed letter, the letters it may stand for and the cost of each. */
     private val byTyped: Map<Char, List<Pair<Char, Double>>> = costs.entries
@@ -48,13 +55,14 @@ class SpellingSlips(
 
     private val leftOut: Map<Char, Double> = leftOut.toMap()
 
-    val isEmpty: Boolean get() = costs.isEmpty() && leftOut.isEmpty()
+    val isEmpty: Boolean get() = costs.isEmpty() && leftOut.isEmpty() && after.isEmpty()
 
-    /** The letters written for others; the letters left out ([leftOutCost]) are not counted. */
+    /** The letters written for others; the letters left out ([leftOutCost]) and the slips after one letter are not counted. */
     val size: Int get() = costs.size
 
-    /** The cost of [typed] written where [meant] was meant, or null when that is no spelling slip here. */
-    fun cost(meant: Char, typed: Char): Double? = costs[typed to meant]
+    /** The cost of [typed] written after [before] where [meant] was meant, or null when that is no spelling slip here. */
+    fun cost(meant: Char, typed: Char, before: Char? = null): Double? =
+        costs[typed to meant] ?: after.firstOrNull { it.before == before && it.typed == typed && it.meant == meant }?.cost
 
     /** The cost of [meant] left out, or null when leaving it out is no spelling slip here. */
     fun leftOutCost(meant: Char): Double? = leftOut[meant]
@@ -62,12 +70,21 @@ class SpellingSlips(
     /** The letters with a [leftOutCost]. */
     val leftOutLetters: Set<Char> get() = leftOut.keys
 
-    /** The letters [typed] may have been written for, each with its cost; empty for none. */
-    fun meantFor(typed: Char): List<Pair<Char, Double>> = byTyped[typed].orEmpty()
+    /** The letters [typed] may have been written for after [before], each with its cost; empty for none. */
+    fun meantFor(typed: Char, before: Char? = null): List<Pair<Char, Double>> {
+        val anywhere = byTyped[typed].orEmpty()
+        if (after.none { it.before == before && it.typed == typed }) return anywhere
+        return anywhere + after.filter { it.before == before && it.typed == typed }.map { it.meant to it.cost }
+    }
+
+    /** The letters [typed] may have been written for only because it stands after [before] ([After]); empty for none. */
+    fun meantAfter(typed: Char, before: Char): List<Char> =
+        if (after.none { it.before == before && it.typed == typed }) emptyList()
+        else after.filter { it.before == before && it.typed == typed }.map { it.meant }
 
     /** Only the slips marked [KEYS]: those the keys' search takes for a word the dictionary lacks. */
     val forKeys: SpellingSlips by lazy {
-        SpellingSlips(costs.filterKeys { it in keys }, leftOut.filterKeys { (LEFT_OUT to it) in keys }, keys)
+        SpellingSlips(costs.filterKeys { it in keys }, leftOut.filterKeys { (LEFT_OUT to it) in keys }, keys, after = after.filter { it.keys })
     }
 
     companion object {
@@ -96,7 +113,18 @@ class SpellingSlips(
                 out.associate { it.meant to it.cost },
                 slips.filter { it.keys }.mapTo(HashSet()) { it.typed to it.meant },
                 lines.filter { l -> l.length > 1 && l.all(Char::isLetter) }.mapTo(HashSet()) { it.lowercase() },
+                lines.mapNotNull(::parseAfter),
             )
+        }
+
+        /** Whether [line] is a slip made only after one letter ("ци<TAB>цы<TAB>0.3"): pack format 4. */
+        internal fun isAfterLetter(line: String): Boolean = parseAfter(line) != null
+
+        private fun parseAfter(line: String): After? {
+            val parts = line.lowercase().split('\t').map(String::trim)
+            if (parts.size < 3 || parts[0].length != 2 || parts[1].length != 2 || parts[0][0] != parts[1][0] || !parts[0][0].isLetter()) return null
+            val slip = parse((listOf(parts[0].substring(1), parts[1].substring(1)) + parts.drop(2)).joinToString("\t")) ?: return null
+            return if (slip.typed == LEFT_OUT) null else After(parts[0][0], slip.typed, slip.meant, slip.cost, slip.keys)
         }
 
         private fun parse(line: String): Slip? {

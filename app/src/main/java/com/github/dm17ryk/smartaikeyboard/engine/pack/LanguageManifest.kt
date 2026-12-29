@@ -51,6 +51,12 @@ data class LanguageManifest(
     val rules: LanguageRules = LanguageRules.DEFAULT,
     /** The pack's files by name ([fileOf], layouts/<layout>.xml), each with its SHA-256 and size. */
     val files: Map<String, PackFile> = emptyMap(),
+    /**
+     * The pack has no word list on purpose (#965): no open source of words was found for the language. It is
+     * typed on its layout and learns the user's own words. Such a pack lists neither words.tsv nor bigrams.tsv,
+     * and the tool that makes the catalogue refuses a pack without words that does not say so. Format 5.
+     */
+    val layoutOnly: Boolean = false,
     val credits: List<PackCredit> = emptyList(),
     /** The licence of the pack's data ("CC BY-SA 4.0"). */
     val license: String? = null,
@@ -65,7 +71,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 3
+        const val FORMAT = 5
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -99,6 +105,9 @@ data class LanguageManifest(
         fun layoutFile(layout: String): String = "layouts/$layout.xml"
 
         private val ENTRY_FILES: Set<String> = LanguageEntry.entries.map(::fileOf).toSet()
+
+        /** What a pack that is [layoutOnly] does not have. */
+        private val WORD_LISTS = listOf(LanguageEntry.WORDS, LanguageEntry.BIGRAMS).map(::fileOf)
 
         private val LANGUAGE_ID = Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
         private val SCRIPT = Regex("[A-Z][a-z]{3}")
@@ -210,11 +219,22 @@ data class LanguageManifest(
                 longPress = longPress(),
                 rules = root.optObject("rules")?.let(::rules) ?: LanguageRules.DEFAULT,
                 files = files(layouts),
+                layoutOnly = layoutOnly(),
                 credits = credits(),
                 license = root.optString("license", 64),
             )
             root.finish()
+            if (manifest.layoutOnly) {
+                WORD_LISTS.firstOrNull { it in manifest.files }?.let { root.fail("layoutOnly", "the pack has $it") }
+            }
             return ManifestResult.Ok(manifest)
+        }
+
+        /** Only true is written: a pack with words leaves the field out, so apps before format 5 read it. */
+        private fun layoutOnly(): Boolean {
+            val value = root.optBoolean("layoutOnly") ?: return false
+            if (!value) root.fail("layoutOnly", "only true may be written")
+            return true
         }
 
         /** A letter's long-press letters: one letter to a [KeySpec.longPress] string. */

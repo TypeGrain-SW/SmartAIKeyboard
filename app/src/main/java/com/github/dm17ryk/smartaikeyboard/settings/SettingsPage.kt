@@ -28,6 +28,8 @@ enum class SettingsPage(
     KEYS("⌨️", R.string.page_keys, R.string.page_keys_desc, true, previewOnTop = true),
     LIGHTS("💡", R.string.page_lights, R.string.page_lights_desc, true, previewOnTop = true),
     VIBRATION("🔊", R.string.page_vibration, R.string.page_vibration_desc, true),
+    /** Which languages are on the keyboard, in which order and on which layouts (#476). */
+    LANGUAGES("🌐", R.string.page_languages, R.string.page_languages_desc, false),
     TYPING("✍️", R.string.page_typing, R.string.page_typing_desc, true),
     AUTOCORRECT("✅", R.string.page_autocorrect, R.string.page_autocorrect_desc, false),
     /** Voice typing (#53): the engine, the microphone, going online, and what this phone has for each language. */
@@ -47,6 +49,8 @@ enum class SettingsPage(
      * and hold. Opened from Typing's Toolbar section.
      */
     TOOLBAR_BUTTONS("🧰", R.string.toolbar_buttons_title, R.string.toolbar_buttons_desc, false, parent = TYPING),
+    /** One language (#476), [LanguagesUi.open]: its switch and its layout; opened from Languages. */
+    LANGUAGE("🌐", R.string.page_language, R.string.page_language_desc, false, parent = LANGUAGES),
     /** What voice typing does with the microphone (#948), before Android's own question; from Voice typing or the keyboard. */
     VOICE_CONSENT("🎤", R.string.voice_consent_title, R.string.voice_consent_desc, false, parent = VOICE),
     LEARNED_WORDS("📝", R.string.page_learned_words, R.string.page_learned_words_desc, false, parent = DICTIONARY),
@@ -98,9 +102,9 @@ enum class SettingsPage(
 
     /**
      * Whether a link (the intent's page name) may open this page. The typing logs' step (#455) opens
-     * only by itself, during first run, and a sound's part (#702) only with a sound; restoring the screen one was on still brings it back.
+     * only by itself, during first run, and a sound's part (#702) only with a sound, and a language's page (#476) only with a language; restoring the screen one was on still brings it back.
      */
-    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART && this != SOUND_CUT
+    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART && this != SOUND_CUT && this != LANGUAGE
 
     companion object {
         fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
@@ -186,6 +190,8 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.KEYS -> keysPage(host)
     SettingsPage.LIGHTS -> lightsPage(host)
     SettingsPage.VIBRATION -> vibrationPage(host)
+    SettingsPage.LANGUAGES -> languagesPage(host)
+    SettingsPage.LANGUAGE -> languagePage(host)
     SettingsPage.TYPING -> typingPage(host)
     SettingsPage.AUTOCORRECT -> autocorrectPage(host)
     SettingsPage.VOICE -> voicePage(host)

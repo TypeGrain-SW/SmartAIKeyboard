@@ -703,7 +703,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Аттике	0	0	аттик (NOUN) 31	-	?	offered	Аттика
 Аттики	0	0	аттик (NOUN) 31	-	?	offered	Аттика
 Аттикой	0	0	-	-	sure	name	Аттика
-Аттику	0	0	аттик (NOUN) 31	аттикус 0.4 / 2.9	?	offered	Аттика
+Аттику	0	0	аттик (NOUN) 31	-	?	offered	Аттика
 Атырау	7	0	-	-	sure	name	Атырау
 Атырауская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Атырауская область
 Аурангабад	0	0	-	-	sure	name	Аурангабад
@@ -1003,10 +1003,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Барбуду	0	0	-	-	sure	name	Барбуда
 Барбуды	0	0	-	-	sure	name	Барбуда
 Барда	0	0	бард (NOUN) 59	-	?	offered	Барда
-Барде	0	0	бард (NOUN) 59	банде 0.7 / 4.1	?	offered	Барда
+Барде	0	0	бард (NOUN) 59	-	?	offered	Барда
 Бардинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Бардинский район
 Бардой	0	0	-	бандой 0.3 / 0.5	sure	name, a slip close	Барда
-Барду	0	0	бард (NOUN) 59	банду 0.5 / 2.9	?	offered	Барда
+Барду	0	0	бард (NOUN) 59	-	?	offered	Барда
 Барды	0	0	бард (NOUN) 59	банды 1.1 / 2.8	-	left out: a slip of "банды" types it, and no form of the place is counted	Барда
 Барекет	0	0	-	-	sure	name	Барекет
 Барекета	0	0	-	-	sure	name	Барекет
@@ -4638,8 +4638,8 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Катар	0	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
 Катара	4	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
 Катаре	5	0	катар (NOUN): the place is this word as well; a well-known place	-	-	listed by another rule	Катар
-Катаром	0	0	катар (NOUN): the place is this word as well; a well-known place	катером 0.0 / 8.6	sure	name	Катар
-Катару	0	0	катар (NOUN): the place is this word as well; a well-known place	ватару 0.0 / 22.5	sure	name	Катар
+Катаром	0	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
+Катару	0	0	катар (NOUN): the place is this word as well; a well-known place	-	sure	name	Катар
 Катманду	1	0	-	-	-	listed by another rule	Катманду
 Катовице	2	0	-	-	sure	name	Катовице
 Каттакурганский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Каттакурганский район
@@ -5176,12 +5176,12 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Корюковский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Корюковский район
 Кос	1	0	a frequent word's form (offer_only)	-	?	offered	Кос
 Коса	0	10	Tatoeba in lower case	-	?	offered	Кос
-Косе	0	2	Tatoeba in lower case	коме 3.5 / 8.9	?	offered	Кос
+Косе	0	2	Tatoeba in lower case	-	?	offered	Кос
 Косино-Ухтомский	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Косино-Ухтомский
 Космический район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Космический район
 космическое пространство	0	0	-	-	-	not taken: several words, each typed as a word of its own	космическое пространство
 Косовский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Косовский район
-Косом	0	0	a frequent word's form (offer_only)	копом 1.0 / 1.4	?	offered, a slip close	Кос
+Косом	0	0	a frequent word's form (offer_only)	-	?	offered	Кос
 Коста-Рика	0	0	-	-	sure	name	Коста-Рика
 Коста-Рике	0	0	-	-	sure	name	Коста-Рика
 Коста-Рики	0	0	-	-	sure	name	Коста-Рика
@@ -8982,7 +8982,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Сантьяго	1	0	-	-	-	listed by another rule	Сантьяго
 Сану	0	0	сан (NOUN) 3563	-	?	offered	Сана
 Санчурский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Санчурский район
-Саны	0	0	сан (NOUN) 3563	санты 1.8 / 8.3	?	offered	Сана
+Саны	0	0	сан (NOUN) 3563	-	?	offered	Сана
 Саньмин	0	0	-	-	sure	name	Саньмин
 Саньмина	0	0	-	-	sure	name	Саньмин
 Саньмине	0	0	-	-	sure	name	Саньмин
@@ -9021,7 +9021,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Сарк	0	0	-	старк 2.9 / 5.9	sure	name	Сарк
 Сарка	0	0	-	марка 5.9 / 2.8	-	left out: a slip of "марка" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 2.44, meant 2.8	Сарк
 Сарке	0	0	-	парке 2.0 / 3.0	sure	name, a slip close	Сарк
-Сарком	0	0	саркома (NOUN) 43	старком 0.2 / 0.5	?	offered, a slip close	Сарк
+Сарком	0	0	саркома (NOUN) 43	-	?	offered	Сарк
 Сарку	0	0	-	марку 2.1 / 1.2	sure	name, a slip close	Сарк
 Сарненский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Сарненский район
 Саров	0	0	-	паров 0.0 / 5.9	sure	name	Саров
@@ -10142,12 +10142,12 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Тирой	0	0	-	трой 0.9 / 1.4	sure	name, a slip close	Тира
 Тирренское море	0	0	-	-	-	not taken: several words, each typed as a word of its own	Тирренское море
 Тиру	0	0	тир (NOUN) 148	-	?	offered	Тира
-Тиры	0	0	тир (NOUN) 148	типы 1.4 / 8.3	?	offered	Тира
+Тиры	0	0	тир (NOUN) 148	-	?	offered	Тира
 Тиса	0	0	тис (NOUN) 238	-	?	offered	Тиса
 Тисе	0	0	тис (NOUN) 238	-	?	offered	Тиса
 Тисой	0	0	-	-	sure	name	Тиса
 Тису	0	0	тис (NOUN) 238	-	?	offered	Тиса
-Тисы	0	0	тис (NOUN) 238	типы 0.1 / 2.8	?	offered	Тиса
+Тисы	0	0	тис (NOUN) 238	-	?	offered	Тиса
 Титикака	2	0	-	-	sure	name	Титикака
 Титикаке	0	0	-	-	sure	name	Титикака
 Титикаки	0	0	-	-	sure	name	Титикака
@@ -11575,7 +11575,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Шадринском	0	0	шадринский (ADJF): a form of an adjective too	-	?	offered	Шадринск
 Шадринску	0	0	-	-	sure	name	Шадринск
 Шайхантахурский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Шайхантахурский район
-Шалей	0	0	шаль (NOUN): the place is read as this word	шалфей 0.2 / 2.8	?	offered	Шали
+Шалей	0	0	шаль (NOUN): the place is read as this word	-	?	offered	Шали
 Шали	0	1	Tatoeba in lower case	-	?	offered	Шали
 Шалинский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Шалинский район
 Шалинское городское поселение	0	0	-	-	-	not taken: several words, each typed as a word of its own	Шалинское городское поселение
