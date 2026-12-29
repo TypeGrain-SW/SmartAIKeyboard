@@ -14,7 +14,7 @@
     <string name="voice_needs_online">לא זמין בטלפון הזה בלי אינטרנט: %1$s. אפשר לאשר זיהוי מקוון בהגדרות ההקלדה הקולית.</string>
     <string name="voice_private_only_phone">לא זמין בטלפון הזה בלי אינטרנט: %1$s. במצב אנונימי ובשדות פרטיים שום דבר לא נשלח לאינטרנט.</string>
     <string name="voice_download_offer">צריך להוריד קודם את השפה: %1$s. נדרש אינטרנט (Wi-Fi) פעם אחת.</string>
-    <string name="voice_download_asked">Android התבקש להוריד את השפה: %1$s. נדרש אינטרנט (Wi-Fi) פעם אחת.</string>
+    <string name="voice_download_asked">נשלחה ל-Android בקשה להוריד את השפה: %1$s. נדרש אינטרנט (Wi-Fi) פעם אחת.</string>
     <string name="voice_downloading">ההורדה נעשית כשיש אינטרנט (Wi-Fi): %1$s. נסו שוב בעוד כמה דקות.</string>
     <string name="voice_microphone_busy">אי אפשר להשתמש במיקרופון עכשיו. ייתכן שאפליקציה אחרת משתמשת בו.</string>
     <string name="voice_busy">זיהוי הדיבור עסוק. נסו שוב בעוד רגע.</string>
