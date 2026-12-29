@@ -10,6 +10,8 @@ matter which server a file came from ([#872](https://github.com/TypeGrain-SW/Sma
 A pull request that changes a library version is red until the list has the new files: "Dependency
 verification failed". Dependabot does not write the list, so this is so for its pull requests too.
 
+A Dependabot pull request that is older than the list needs the comment `@dependabot rebase` first.
+
 1. Wait for the workflow **Dependency checksums** of the pull request (it starts when a file under
    `gradle/` or a build file changes). It goes red, says which files are new and which are no longer
    needed, and keeps the new list.

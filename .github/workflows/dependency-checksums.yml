@@ -54,15 +54,13 @@ jobs:
           cache-disabled: true
 
       # Gradle writes down all configurations of the build whatever the task is, and what a task asks for only
-      # when it runs (aapt2, the lint tool): so real tasks, one build after the other for the memory. The tools
-      # of connectedDebugAndroidTest are a configuration that exists only once that task is made: tasks --all
-      # makes every task, and needs no device.
+      # when it runs (aapt2, the lint tool): so real tasks, one build after the other for the memory.
       - name: Write the checksums anew
         run: |
           cp gradle/verification-metadata.xml "$RUNNER_TEMP/committed.xml"
           python3 tools/verification_metadata.py empty gradle/verification-metadata.xml
           for tasks in ":app:assembleDebug" ":app:testDebugUnitTest --test-dry-run" ":app:assemblePlay" \
-              ":app:bundlePlay" ":app:lintDebug" ":app:tasks --all"; do
+              ":app:bundlePlay" ":app:lintDebug"; do
             # shellcheck disable=SC2086
             ./gradlew --console=plain --write-verification-metadata sha256 $tasks
           done
@@ -117,5 +115,6 @@ jobs:
           ./gradlew --console=plain :app:assembleDebug
           ./gradlew --console=plain :app:testDebugUnitTest --test-dry-run
           ./gradlew --console=plain :app:lintAnalyzeDebug
-          ./gradlew --console=plain :app:assembleDebugAndroidTest
+          # The libraries of the tests on a device, without the tests.
+          ./gradlew --console=plain :app:mergeExtDexDebugAndroidTest
           ./gradlew --console=plain :app:assembleRelease
