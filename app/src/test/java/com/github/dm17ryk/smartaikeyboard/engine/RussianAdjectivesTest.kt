@@ -55,7 +55,8 @@ class RussianAdjectivesTest {
 
     @Test
     fun `an everyday word one slip from an adjective left out is still put right`() {
-        for ((typed, meant) in listOf("шаманское" to "шампанское", "утлом" to "утром", "еловой" to "деловой", "сучная" to "скучная")) {
+        val left = listOf("шаманское" to "шампанское", "утлом" to "утром", "еловой" to "деловой", "сучная" to "скучная", "рослом" to "послом", "кмкими" to "какими")
+        for ((typed, meant) in left) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
     }

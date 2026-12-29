@@ -2,10 +2,9 @@
 # adds the case forms every adjective has (no short forms, no comparatives) with the least count (README.md).
 # Chosen by use: both dictionaries of the tool have the family, and it is in 50 or more articles of a 53 million
 # word sample of the Russian Wikipedia (8 or more of its forms seen) or in 3 or more sentences of Tatoeba. Read by
-# hand after that: terms of one science, spelling variants and archaic words were left out,
-# and so were those one slip from a far more common word ("шаманское" and "шампанское"; single forms are in
-# exclude/ru.txt). The texts only chose
-# the words; none of their text is here.
+# hand after that: terms of one science, spelling variants and archaic words were left out, and so were those one
+# slip from a far more common word ("шаманское" and "шампанское"; single forms are in exclude/ru.txt). The texts
+# only chose the words; none of their text is here.
 аборигенный
 абразивный
 абхазский
@@ -146,7 +145,6 @@
 баскский
 баснословный
 басовый
-бассейный
 батальный
 батальонный
 батарейный
@@ -230,7 +228,6 @@
 бревенчатый
 брезгливый
 брестский
-бретонский
 бреющий
 броневой
 броненосный
@@ -610,7 +607,6 @@
 елизаветинский
 еловый
 ёлочный
-ёмкий
 енисейский
 епархиальный
 епископский
@@ -1556,7 +1552,6 @@
 пикирующий
 пирамидальный
 писаный
-пистолетный
 питейный
 питерский
 пифагорейский
@@ -1870,7 +1865,6 @@
 романский
 ромбический
 ромбовидный
-рослый
 ротный
 ртутный
 рубленый
@@ -2236,7 +2230,6 @@
 установочный
 устаревший
 утилитарный
-утлый
 утолщённый
 утопический
 участковый
