@@ -1325,6 +1325,11 @@ def declined(lemma, how):
     return [(stem + ending, frozenset({case, 'masc', 'Name'})) for case, ending in endings]
 
 
+# Forms no slip of a frequent word types, but one near key from a common slip of it, so the slip has two readings
+# and stays: {form: the word}. "мегала" of a log is "мешала" (#197), not "Сегала". Left out as the slips are, so
+# the form is kept when its capital is typed by hand.
+NEAR_SLIPS = {'ru': {'сегала': 'мешала'}}
+
 # Family names of other languages that only look like a Russian one in -ин: "Рабином", not "Рабиным".
 NOUN_SURNAMES = {'Берлин', 'Рабин'}
 
@@ -2316,7 +2321,9 @@ def known_people(lang, folder, rank, entries, capital, lower, counts, spelling, 
             outcome = 'offered' if mark else 'name, by hand' if hand else 'name'
             measure = None if word in rank or hand else \
                 slip_measure(word, words, anchors, shares, common, near, letters, counts, capital, scale)
-            if measure:
+            if word in NEAR_SLIPS.get(lang, ()):
+                outcome = 'left out: a slip of "%s" is one near key from it (NEAR_SLIPS)' % NEAR_SLIPS[lang][word]
+            elif measure:
                 by, slips, meant = measure
                 slip = '%s %.1f / %.1f' % (by, slips, meant)
                 if slips >= SLIP_CLEAR * meant:
