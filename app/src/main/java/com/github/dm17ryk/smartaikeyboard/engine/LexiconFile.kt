@@ -471,12 +471,16 @@ object LexiconFile {
     /**
      * [write] into [file], a chunk at a time, so that it takes no memory of the file's size. [begin] is
      * told the size before a byte is written, and may throw when there is no room for it. The header goes
-     * in last, once the rest is on the disk: a file cut off is not one [open] or [check] takes.
+     * in last, once the rest is on the disk: a file cut off is not one [open] or [check] takes. [access] opens
+     * the file; the tests give one that fails half way.
      */
-    fun write(file: File, lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null, begin: (bytes: Long) -> Unit = {}) {
+    fun write(
+        file: File, lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null, begin: (bytes: Long) -> Unit = {},
+        access: (File) -> RandomAccessFile = { RandomAccessFile(it, "rw") },
+    ) {
         val plan = Plan(lexicon, exclude, pairs)
         begin(plan.size.toLong())
-        RandomAccessFile(file, "rw").use { out ->
+        access(file).use { out ->
             out.setLength(0)
             out.seek(HEADER_SIZE.toLong())
             val header = plan.write { chunk, n -> out.write(chunk, 0, n) }
@@ -649,7 +653,7 @@ object LexiconFile {
 
     /**
      * Reads a compiled file whole through [input] and checks what a stream can: the magic, the
-     * version, the header size, the length its header gives and the CRC of its body. A bad block of
+     * version, the header size and its last entry, the length its header gives and the CRC of its body. A bad block of
      * the storage shows here as an [IOException] (where a read through a map would stop the app).
      *
      * With [exclude], it must have left out these words too, as [open] asks.
@@ -675,6 +679,9 @@ object LexiconFile {
             size += n
         }
         expect(size == fileSize(header)) { "${fileSize(header)} bytes written, $size read: cut off or grown" }
+        // The CRC is of the body only. The table's last entry is the end of the header: one written half way lacks it.
+        val last = TABLE_AT + 8 * Section.entries.lastIndex
+        expect(h.getInt(last).toLong() + h.getInt(last + 4) == size) { "the header is not whole" }
         expect(crc.value.toInt() == h.getInt(CRC_AT)) { "damaged: CRC 0x${Integer.toHexString(crc.value.toInt())}, not 0x${Integer.toHexString(h.getInt(CRC_AT))}" }
     }
 
