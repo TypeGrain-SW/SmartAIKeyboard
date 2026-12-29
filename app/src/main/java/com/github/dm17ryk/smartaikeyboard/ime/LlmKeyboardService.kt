@@ -2929,6 +2929,9 @@ class LlmKeyboardService : InputMethodService() {
     private fun languageSource(lang: String): LanguageSource =
         LanguageSources.source(assets, LanguagePacks.store(this).installed(), lang)
 
+    private fun <T : Any> languageCache(read: (lang: String, source: LanguageSource) -> T) =
+        LanguageCache({ LanguagePacks.store(this).installed() }, { lang -> BuiltInLanguages.source(assets, lang) }, read)
+
     private inner class TextCheckHost : TextCheckController.Host {
         private val shared = StyleHost()
         override val inputConnection get() = connection // marks the tracked cursor stale (#188)
@@ -3233,7 +3236,7 @@ class LlmKeyboardService : InputMethodService() {
         return true
     }
 
-    /** The small files of the languages may be other ones now (a pack came, changed or went, #965): each is read again when used. */
+    /** The small files of the languages may be other ones now (a pack came, changed or went, #965): what was read of the old ones is let go. */
     private fun forgetLanguageFiles() {
         phrases.clear()
         emojiHints.clear()
@@ -3407,16 +3410,16 @@ class LlmKeyboardService : InputMethodService() {
     // ------------------------------------------------------------------ phrase suggestions (#140)
 
     /** Phrase lists per language (its source's phrases, #476), loaded on first use. */
-    private val phrases = java.util.concurrent.ConcurrentHashMap<String, Phrases>()
-
-    private fun phrasesFor(lang: String): Phrases = phrases.getOrPut(lang) {
+    private val phrases = languageCache { lang, source ->
         try {
-            languageSource(lang).open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
+            source.open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
         } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the phrase list of $lang", e)
             Phrases.EMPTY
         }
     }
+
+    private fun phrasesFor(lang: String): Phrases = phrases[lang]
 
     /**
      * The words of the sentence before [word], the word being typed, read from the editor (see
@@ -3432,19 +3435,19 @@ class LlmKeyboardService : InputMethodService() {
     // ------------------------------------------------------------------ emoji suggestions (#42)
 
     /** Emoji lists per language (its source's emoji words, #476), loaded on first use. */
-    private val emojiHints = java.util.concurrent.ConcurrentHashMap<String, EmojiHints>()
-
-    /** The user's switch (Settings > Autocorrect > Emoji suggestions), read with the other typing settings. */
-    private var emojiSuggestionsOn = true
-
-    private fun emojiHintsFor(lang: String): EmojiHints = emojiHints.getOrPut(lang) {
+    private val emojiHints = languageCache { lang, source ->
         try {
-            languageSource(lang).open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
+            source.open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
         } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the emoji list of $lang", e)
             EmojiHints.EMPTY
         }
     }
+
+    /** The user's switch (Settings > Autocorrect > Emoji suggestions), read with the other typing settings. */
+    private var emojiSuggestionsOn = true
+
+    private fun emojiHintsFor(lang: String): EmojiHints = emojiHints[lang]
 
     /** The emoji to offer for [word] in [lang], or null when the switch is off or none fits. */
     private fun emojiFor(lang: String, word: String?): String? =
@@ -3454,12 +3457,12 @@ class LlmKeyboardService : InputMethodService() {
     @Volatile private var searchCatalog: List<Emoji>? = null
 
     /** Code search (":rose") per language: the emoji list's names plus that language's emoji words. */
-    private val emojiSearches = java.util.concurrent.ConcurrentHashMap<String, EmojiSearch>()
+    private val emojiSearches = languageCache { lang, _ -> EmojiSearch(searchCatalog.orEmpty(), emojiHintsFor(lang)) }
 
     /** Runs on [suggestionWorker]. Built once per language, after the emoji list is read. */
     private fun emojiSearchFor(lang: String): EmojiSearch {
-        val catalog = searchCatalog ?: return EmojiSearch(emptyList(), emojiHintsFor(lang)) // not read yet: not kept
-        return emojiSearches.getOrPut(lang) { EmojiSearch(catalog, emojiHintsFor(lang)) }
+        if (searchCatalog == null) return EmojiSearch(emptyList(), emojiHintsFor(lang)) // not read yet: not kept
+        return emojiSearches[lang]
     }
 
     /**

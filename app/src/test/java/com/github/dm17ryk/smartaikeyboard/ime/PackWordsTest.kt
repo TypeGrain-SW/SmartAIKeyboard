@@ -164,6 +164,26 @@ class PackWordsTest {
     }
 
     @Test
+    fun `a file read while its pack was replaced is read again from the new one`() {
+        val old = pack("de", 1, mapOf("words.tsv" to "der\t5\n", "phrases.tsv" to "alt\n"))
+        val new = pack("de", 2, mapOf("words.tsv" to "der\t5\n", "phrases.tsv" to "neu\n"))
+        installed = listOf(old)
+        var reads = 0
+        lateinit var cache: LanguageCache<String>
+        cache = LanguageCache({ installed }, { error("not bundled") }) { _, source ->
+            reads++
+            source.open(LanguageEntry.PHRASES)!!.use { it.readLine() }.also {
+                // The update comes, and the keyboard forgets what it read, before this read is kept.
+                if (source === old) { installed = listOf(new); cache.clear() }
+            }
+        }
+        assertEquals("alt", cache["de"])
+        assertEquals("neu", cache["de"])
+        assertEquals("neu", cache["de"])
+        assertEquals("kept from then on", 2, reads)
+    }
+
+    @Test
     fun `the small files come from the pack too`() {
         installed = listOf(pack("de", 1, mapOf("words.tsv" to "der\t5\n", "phrases.tsv" to "guten morgen\n")))
         val phrases = LanguageSources.source(app.assets, installed, "de").open(LanguageEntry.PHRASES)

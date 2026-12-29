@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import java.util.concurrent.ConcurrentHashMap
 
 /** Where the words and the other files of a language are read from (#965): its installed pack, else the app's assets. */
 internal object LanguageSources {
@@ -20,4 +21,28 @@ internal object LanguageSources {
 
     fun source(assets: AssetManager, packs: List<PackSource>, lang: String): LanguageSource =
         pack(packs, lang) ?: BuiltInLanguages.source(assets, lang)
+}
+
+/**
+ * What was read from a small file of each language, kept while the language is read from the same files (#965).
+ * Any thread may ask. A read that began before a pack changed may end after it: its result carries the
+ * [PackSource.stamp] of the old files, so the next one to ask reads the new ones.
+ */
+internal class LanguageCache<T : Any>(
+    private val packs: () -> List<PackSource>,
+    private val bundled: (lang: String) -> LanguageSource,
+    private val read: (lang: String, source: LanguageSource) -> T,
+) {
+    private class Kept<T>(val stamp: String, val value: T)
+
+    private val kept = ConcurrentHashMap<String, Kept<T>>()
+
+    operator fun get(lang: String): T {
+        val pack = LanguageSources.pack(packs(), lang)
+        val stamp = pack?.stamp.orEmpty()
+        kept[lang]?.takeIf { it.stamp == stamp }?.let { return it.value }
+        return read(lang, pack ?: bundled(lang)).also { kept[lang] = Kept(stamp, it) }
+    }
+
+    fun clear() = kept.clear()
 }
