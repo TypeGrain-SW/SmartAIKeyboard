@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import java.io.BufferedReader
 import java.io.StringReader
 
@@ -142,6 +143,7 @@ object BackupContents {
         ArtChoices.FILE to Leave("picture art's choices per app name the apps used; kept out of Android backup"),
         AppLanguages.FILE to Leave("the language of each app names the apps used; kept out of Android backup"),
         LongPressPicks.FILE to Leave("how often each long-press option was picked on this phone (#120): learned, kept out of Android backup"),
+        VoicePrefs.FILE to Leave("the consents for voice typing (#53): each phone asks for its own"),
         ModelStore.PREFS to Leave("the models on this phone, their downloads and the Hugging Face token"),
         DebugPrefs.FILE to Leave("Debug mode and its GitHub token"),
         InstallId.FILE to Leave("the random id of this phone's logs"),
