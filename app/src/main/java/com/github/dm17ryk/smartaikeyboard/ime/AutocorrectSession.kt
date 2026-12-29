@@ -1441,7 +1441,7 @@ class AutocorrectSession(
             "checked" to (result != null),
             "known" to result?.typedIsKnown,
             "typedScore" to result?.typedScore,
-            "candidates" to result?.suggestions?.map { listOf(it.text, it.kind.name, it.score, it.cost) },
+            "candidates" to result?.candidates()?.map { listOf(it.text, it.kind.name, it.score, it.cost) },
             // Time the space bar waited for the corrector, the merges tried first included (0 when
             // the suggestions already had the word and no merge searched).
             "ms" to correctMs,
@@ -1827,7 +1827,7 @@ class AutocorrectSession(
                 "checked" to true,
                 "known" to result.typedIsKnown,
                 "typedScore" to result.typedScore,
-                "candidates" to result.suggestions.map { listOf(it.text, it.kind.name, it.score, it.cost) },
+                "candidates" to result.candidates().map { listOf(it.text, it.kind.name, it.score, it.cost) },
                 "ms" to correctMs,
                 "late" to if (corrected) "fixed" else "kept",
             ))

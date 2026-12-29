@@ -42,7 +42,7 @@ object LanguagePacks {
                 report = ::report,
                 changed = { packs -> WordMarks.use(packs.map { it.rules }) },
                 canType = { KeyboardLanguages(app).canType(it) },
-                prepare = { lexicons(app).prepare(it) },
+                prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
             )
         }.also { store = it }
     }

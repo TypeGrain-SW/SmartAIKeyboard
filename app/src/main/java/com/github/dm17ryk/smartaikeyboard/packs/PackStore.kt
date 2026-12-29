@@ -97,8 +97,11 @@ class PackStore(
     private val readCatalog: (InputStream, InputStream, Long) -> CatalogResult = PackCatalog::read,
     /** Whether the keyboard has keys for the language of a pack. One without them never takes the place of a version that has. */
     private val canType: (PackSource) -> Boolean = { true },
-    /** Compiles the words of a pack just installed ([PackLexicons.prepare]). The pack is installed whether that works or not. */
-    private val prepare: (PackSource) -> Unit = {},
+    /**
+     * Compiles the words of a pack that has its place ([PackLexicons.prepare]), and gives up when the second one says
+     * that the install is cancelled. The pack is installed whether the words could be compiled or not.
+     */
+    private val prepare: (PackSource, cancelled: () -> Boolean) -> Unit = { _, _ -> },
 ) {
     /** Ends the work in progress with [failure]. */
     private class Stop(val failure: PackFailure) : Exception()
@@ -147,8 +150,9 @@ class PackStore(
 
     /**
      * Downloads the pack [entry] of the catalogue and installs it. [progress] gets the bytes done of
-     * [CatalogEntry.size]; [cancelled] is asked between blocks. An older version stays on the disk
-     * until the next start of the app: the keyboard may be reading it.
+     * [CatalogEntry.size]; [cancelled] is asked between blocks and while the words are compiled (#1022), and
+     * nothing of the pack is kept then. An older version stays on the disk until the next start of the app: the
+     * keyboard may be reading it. It is the one [installed] gives until the words of the new one are compiled.
      */
     fun install(entry: CatalogEntry, progress: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }): InstallAnswer {
         if (catalogAddress.isEmpty()) return InstallAnswer.Off
@@ -166,9 +170,13 @@ class PackStore(
                 if (PackSource.load(folder, entry.id).source?.let(canType) != true) throw broken(entry, NO_KEYS)
                 if (cancelled()) throw Stop(PackFailure.CANCELLED)
                 put(folder, entry)
-                val pack = rescan().firstOrNull { it.id == entry.id && it.manifest.version == entry.version }
-                    ?: throw Stop(PackFailure.STORAGE)
-                prepare(pack)
+                val pack = usable(File(dir, entry.id), entry.version) ?: throw Stop(PackFailure.STORAGE)
+                prepare(pack, cancelled)
+                if (cancelled()) {
+                    discard(pack)
+                    throw Stop(PackFailure.CANCELLED)
+                }
+                rescan()
                 InstallAnswer.Installed(pack)
             } catch (e: Stop) {
                 InstallAnswer.Failed(e.failure)
@@ -183,15 +191,27 @@ class PackStore(
     /** Removes every version of the language [id]'s pack. False when something of it could not be deleted. */
     fun remove(id: String): Boolean {
         if (!LanguageManifest.isLanguageId(id)) return false
-        return work.withLock {
-            val folder = File(dir, id)
-            tmp.deleteRecursively()
-            // Out of the way in one step: a killed process does not leave half a pack.
-            if (folder.exists() && !(tmp.mkdirs() && folder.renameTo(File(tmp, id)))) folder.deleteRecursively()
-            tmp.deleteRecursively()
-            rescan()
-            !folder.exists()
-        }
+        return work.withLock { delete(File(dir, id)) }
+    }
+
+    /**
+     * Takes back the install of [pack], cancelled when it had just ended (#1022): the version before it is in use
+     * again, when there was one. False when something of [pack] could not be deleted.
+     */
+    fun undo(pack: PackSource): Boolean = work.withLock { discard(pack) }
+
+    /** Deletes [pack] and no other version of its language. */
+    private fun discard(pack: PackSource): Boolean = delete(pack.dir).also {
+        File(dir, pack.id).delete() // only when it is empty
+    }
+
+    private fun delete(folder: File): Boolean {
+        tmp.deleteRecursively()
+        // Out of the way in one step: a killed process does not leave half a pack.
+        if (folder.exists() && !(tmp.mkdirs() && folder.renameTo(File(tmp, folder.name)))) folder.deleteRecursively()
+        tmp.deleteRecursively()
+        rescan()
+        return !folder.exists()
     }
 
     // --- what is on the phone ---
