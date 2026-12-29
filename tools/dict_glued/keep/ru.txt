@@ -1,5 +1,5 @@
 # Words that stay in ru.txt although they read as two common words (#954), read by hand:
-# words, names and forms ("задень", "туже", "лиона"), "не" written as one with an adjective ("незнаком"),
+# words, names and forms ("задень", "туже", "небыли" of "небыль", "навиду" of the name Навид), "не" written as one with an adjective ("незнаком"),
 # words ../../../app/src/main/assets/misspell/ru.txt puts right already ("незнаю"), words the dash rule
 # puts right already ("чтото"), and slips with more than one reading ("зате": "за те" or "затем").
 безвести
@@ -41,15 +41,18 @@
 лион
 лиона
 мнени
+навиду
 наголову
 надоесть
 назавтра
 напару
 насесть
+нассо
 настрое
 нате
 нато
 натри
+небыли
 небыло
 неженат
 незамужем

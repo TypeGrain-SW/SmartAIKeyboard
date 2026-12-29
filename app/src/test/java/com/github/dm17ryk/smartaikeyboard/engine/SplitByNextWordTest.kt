@@ -37,7 +37,7 @@ class SplitByNextWordTest {
 
     @Test
     fun `the split keeps the case typed`() {
-        assertEquals("Как ты", made(ru, "Какты", BigramModel.START, "думаешь"))
+        assertEquals("Так ты", made(ru, "Такты", BigramModel.START, "думаешь"))
     }
 
     @Test

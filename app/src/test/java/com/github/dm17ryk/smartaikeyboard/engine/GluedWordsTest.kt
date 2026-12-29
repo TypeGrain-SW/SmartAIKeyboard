@@ -19,7 +19,7 @@ class GluedWordsTest {
 
     @Test
     fun `the dropped words are not in the list and the kept ones are`() {
-        for ((lang, count) in listOf("en" to 847, "ru" to 17, "he" to 10)) {
+        for ((lang, count) in listOf("en" to 847, "ru" to 14, "he" to 10)) {
             val lexicon = TestData.lexicon(lang)
             val drop = read("drop", lang)
             assertEquals(lang, count, drop.size)
@@ -41,7 +41,7 @@ class GluedWordsTest {
     @Test
     fun `a lost space is put back in Russian and Hebrew too`() {
         val ru = TestData.corrector("ru")
-        for (pair in listOf("вот так", "вот тебе", "вот ты", "как ты", "как дела", "почему ты", "не были", "будет так")) {
+        for (pair in listOf("вот так", "вот тебе", "вот ты", "как ты", "как дела", "почему ты", "будет так")) {
             for (previous in listOf(null, BigramModel.START)) {
                 assertEquals(pair, ru.correct(pair.replace(" ", ""), previous).autoCorrection)
             }

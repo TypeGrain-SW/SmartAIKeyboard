@@ -47,7 +47,7 @@ json, apk), with counts like those of similar terms already in the list (api, cp
 Words glued by a lost space (#931): 847 more entries of en.txt that are two common words written together
 ("aboutyou", "aboutthe"), at least ten times rarer than the pair, are taken out. They are found by
 tools/dict_glued/drop_glued.py and read by hand (its drop/en.txt and keep/en.txt). In the same way (#954)
-17 entries of ru.txt ("воттак") and 10 of he.txt ("אנילא") are taken out.
+14 entries of ru.txt ("воттак") and 10 of he.txt ("אנילא") are taken out.
 Format: one "word<TAB>count" line per word.
 
 Common misspellings (#205): the lists still hold common misspellings with high counts
