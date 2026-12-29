@@ -68,6 +68,8 @@ class Corrector(
     private val rareSpellingSlipLength: Int = Int.MAX_VALUE,
     /** [LanguageRules.gluedParticles]: letters that are a word of their own when typed onto a word ([gluedParticle]). */
     private val gluedParticles: String = "",
+    /** [LanguageRules.letterMarks]: the marks with which a word is still one of this language to check (#994). */
+    val letterMarks: String = "",
 ) {
     data class Config(
         val alpha: Double = 3.0,

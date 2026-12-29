@@ -53,6 +53,12 @@ data class LanguageRules(
      * "ж", "б": "ктож" is "кто ж", #885): the letter is not dropped as a stray press. "": none.
      */
     val gluedParticles: String = "",
+    /**
+     * Those of [wordMarks] that are written like a letter (Catalan "·": "col·legi", #994): between two letters, such
+     * a mark leaves the word one to check, correct and learn. A word with any other mark (Hebrew "צה״ל") is one word
+     * too, but is kept as typed.
+     */
+    val letterMarks: String = "",
 ) {
     /**
      * Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. A word the
