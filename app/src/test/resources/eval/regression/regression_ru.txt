@@ -97,7 +97,7 @@ ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter
 ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, not a far wrong one
 ru-hyphen-lost-1 | и | чтотто | fix | что-то | pass | #895, a doubled letter in a word with a particle
 ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle with its last letter lost
-ru-rare-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
-ru-rare-2 | из | мома | fix | дома | gap | #924, needs the touches (FarKeyReadingTest)
-ru-rare-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
+ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
+ru-farkey-2 | из | мома | fix | дома | gap | #924, needs the touches (FarKeyReadingTest)
+ru-farkey-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost
