@@ -67,11 +67,12 @@ class PackStoreTest {
     private val withoutKeys = HashSet<Int>()
 
     /** A store as after a start of the app: it knows nothing but the folder. */
-    private fun store(at: String = address) = PackStore(
+    private fun store(at: String = address, spare: String = "") = PackStore(
         dir, client, at, { decision }, { free }, { reports += it },
         readCatalog = { catalog, signature, last -> PackCatalog.read(catalog, signature, last, listOf(TestCatalog.publicKey)) },
         canType = { it.manifest.version !in withoutKeys },
         prepare = { pack, cancelled -> prepared += pack; compiling(cancelled) },
+        spareAddress = spare,
     )
 
     private fun serve(url: String, body: ByteArray, code: Int = 200) {
@@ -126,9 +127,9 @@ class PackStoreTest {
 
     private fun catalog(serial: Int): ByteArray = """{"format": 1, "serial": $serial, "packs": []}""".toByteArray()
 
-    private fun serveCatalog(bytes: ByteArray, signature: ByteArray = TestCatalog.sign(bytes)) {
-        serve(address, bytes)
-        serve("$address.sig", signature)
+    private fun serveCatalog(bytes: ByteArray, signature: ByteArray = TestCatalog.sign(bytes), at: String = address) {
+        serve(at, bytes)
+        serve("$at.sig", signature)
     }
 
     // --- off ---
@@ -145,9 +146,53 @@ class PackStoreTest {
     }
 
     @Test
-    fun `the app has no address yet`() {
-        // Not decided by the owner. Whoever sets it: see the comment there.
-        assertEquals("", LanguagePacks.CATALOG_ADDRESS)
+    fun `the addresses are the ones the privacy policy names`() {
+        // Whoever changes one: see the comment there.
+        assertEquals("https://packs.typegrain-sw.com/catalog.json", LanguagePacks.CATALOG_ADDRESS)
+        assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/language-packs/catalog.json", LanguagePacks.SPARE_CATALOG_ADDRESS)
+    }
+
+    // --- the spare address (#1040) ---
+
+    private val spare = "https://spare.example/catalog.json"
+    private fun asked() = requests.map { it.url }.also { requests.clear() }
+
+    @Test
+    fun `the spare address is asked for both files, only when the main one does not answer`() {
+        serveCatalog(catalog(8), at = spare)
+        val fromSpare = listOf("$spare.sig", spare)
+        assertEquals(8L, (store(spare = spare).fetchCatalog() as CatalogAnswer.Ok).catalog.serial)
+        assertEquals(listOf("$address.sig") + fromSpare, asked())
+
+        serveCatalog(catalog(7)) // the signature comes, the catalogue does not: never one file from each
+        for (down in listOf<() -> HttpResponse>({ throw IOException("lost") }, { HttpResponse(521, emptyMap(), ByteArray(0).inputStream()) })) {
+            server[address] = down
+            assertEquals(8L, (store(spare = spare).fetchCatalog() as CatalogAnswer.Ok).catalog.serial)
+            assertEquals(listOf("$address.sig", address) + fromSpare, asked())
+        }
+
+        serveCatalog(catalog(9))
+        assertEquals(9L, (store(spare = spare).fetchCatalog() as CatalogAnswer.Ok).catalog.serial)
+        serve(address, ByteArray(0), code = 404)
+        assertEquals(CatalogAnswer.Failed(PackFailure.SERVER), store(spare = spare).fetchCatalog())
+        serveCatalog(catalog(10), signature = TestCatalog.sign(catalog(9))) // the moment between the two uploads
+        assertEquals(CatalogAnswer.Refused(CatalogResult.BadSignature), store(spare = spare).fetchCatalog())
+        assertEquals(List(3) { listOf("$address.sig", address) }.flatten(), asked())
+    }
+
+    @Test
+    fun `the spare address passes the same checks`() {
+        serveCatalog(catalog(5))
+        store(spare = spare).fetchCatalog()
+        server.clear()
+        assertEquals(CatalogAnswer.Failed(PackFailure.NETWORK), store(spare = spare).fetchCatalog())
+        serveCatalog(catalog(6), signature = TestCatalog.sign(catalog(5)), at = spare)
+        assertEquals(CatalogAnswer.Refused(CatalogResult.BadSignature), store(spare = spare).fetchCatalog())
+        serveCatalog(catalog(4), at = spare)
+        assertEquals(CatalogAnswer.Refused(CatalogResult.Old(4, 5)), store(spare = spare).fetchCatalog())
+        serveCatalog(catalog(6), at = spare)
+        assertTrue(store(spare = spare).fetchCatalog() is CatalogAnswer.Ok)
+        assertEquals("6", File(dir, "serial").readText().trim())
     }
 
     // --- the catalogue ---

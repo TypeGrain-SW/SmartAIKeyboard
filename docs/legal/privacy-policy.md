@@ -13,7 +13,7 @@ This policy covers the Typegrain app as published on Google Play by **TypeGrain*
 - **What you type stays on your phone.** The keyboard does not send your typing, your words or your messages to us or to anyone else. The one exception is a message you write to us yourself in the app's **feedback form**, with the text of an AI result if you add it, and send after seeing a preview (see [Sending feedback to us](#6-sending-feedback-to-us-the-feedback-form)). Separately, you can choose to send **typing logs** to help the keyboard improve: off by default, and with no words at all unless you also turn on corrected words (see [Typing logs](#typing-logs)).
 - We have **no accounts**, **no ads** and **no analytics of our own**. Our only server is a small **crash relay**, and it gets a crash report only when you send one, or after you turn on automatic crash reports (see [Sending a crash report to us](#5-sending-a-crash-report-to-us-the-crash-relay)), a feedback message only when you send one, and typing logs only after you turn them on. We never sell data.
 - What the keyboard learns from your typing is saved only on your phone, is left out of Android's backups, and can be erased with one button. It leaves the phone only in a backup file you save yourself, where you choose (see [Backups](#backups)).
-- The app goes online only to **download things you ask for**: the AI model, translation packs and fonts. One library, Google ML Kit, also sends Google technical usage data once you have opened Translate or downloaded a translation pack in Settings. After that, opening Settings > On-device AI starts it too. Details are below.
+- The app goes online only to **download things you ask for**: the AI model, translation packs, language packs for the keyboard and fonts. One library, Google ML Kit, also sends Google technical usage data once you have opened Translate or downloaded a translation pack in Settings. After that, opening Settings > On-device AI starts it too. Details are below.
 
 A keyboard sees everything you type, including passwords and private messages. You are right to ask what it does with them. This policy answers that.
 
@@ -47,7 +47,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **Crash reports**: what went wrong in the app's code, the app version, and your phone's maker, model and Android version. Never what you typed. Each one also keeps a small dump: free memory, the phone's temperature level, how long the app and the phone had been running, the keyboard language, the last tool used, and whether Debug mode and incognito were on. Only in Debug mode does the dump also hold the last debug events and the app's own log lines (see [Test builds with Debug mode](#test-builds-with-debug-mode)). | So you can report a crash if you want to | Dismiss it on the crash card. Only the last 3 are kept. (In a test build with Debug mode on, see [Test builds with Debug mode](#test-builds-with-debug-mode).) |
 | **Feedback messages waiting to be sent**: a message from the feedback form that could not go yet (no connection, or the daily limit reached), exactly as its preview showed it; at most 10 | So it goes later by itself instead of being lost | It is deleted once it is sent, or 30 days after you first tapped **Send** if it could not go by then; the form then says that a message was deleted, without showing it. The form lists the waiting messages, each with **Delete**. |
 | **The feedback form's random id**: a random number made the first time you preview a message | The relay's limit on messages per phone per day | Uninstall the app or clear its storage. |
-| **Downloaded files**: the AI models, translation packs, fonts, and the list of models from Hugging Face | So these features work offline | Settings > On-device AI: delete each model (Models or Downloads) and each translation pack. The list of models is replaced each time it is fetched again. |
+| **Downloaded files**: the AI models, translation packs, language packs for the keyboard, fonts, and the list of models from Hugging Face | So these features work offline | Settings > On-device AI: delete each model (Models or Downloads) and each translation pack. The list of models is replaced each time it is fetched again. |
 | **Your Hugging Face token**, only if you save one | To download models whose maker asks you to accept their terms | Downloads > **Delete the token**. It is kept encrypted and never backed up. |
 | **Settings** and recent emoji | Your choices | Change them in Settings. |
 
@@ -151,6 +151,16 @@ Links to help pages, the source code and these documents open in your browser, s
 
 The Google Play version has no Debug mode and does not update itself. It sends no typing logs, except the ones you turn on yourself in [Typing logs](#typing-logs). Test builds are different; see [Test builds with Debug mode](#test-builds-with-debug-mode).
 
+### 9. Language packs for the keyboard (only when you ask for them)
+
+- **What:** the word lists, rules and layouts of a language that did not come with the app, or a newer version of them. They are data, not code.
+- **When:** only when you tap. **Show the languages** in Settings > Languages asks for the list of packs. **Download** or **Update** next to a language asks for its pack; by default that waits for Wi-Fi, unless you turn on **Use mobile data** on the Downloads page. Opening the page asks for nothing.
+- **From whom:** our own file storage at Cloudflare (`packs.typegrain-sw.com`). If the app cannot get a file there, it asks GitHub for the same file (`github.com`, which sends it from `release-assets.githubusercontent.com`).
+- **What is sent:** an ordinary download request. Like any website, Cloudflare, or GitHub when it is asked, can see your IP address and the time. **The address of a pack names its language**, so they can also see which language you download. Nothing you type, no settings and no id are sent.
+- Before the app uses a list or a pack, it checks on your phone that it is the one we published.
+
+Cloudflare's [Privacy Policy](https://www.cloudflare.com/privacypolicy/) and GitHub's [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) cover their own processing.
+
 ## Typing logs
 
 To make its corrections better, and to tune the typing simulator the developer tests the keyboard with, Typegrain can send logs of how you type to the developer. There are three levels. Each is **off** until you turn it on, and each asks first, saying what it sends and who sees it.
@@ -220,7 +230,7 @@ Typegrain is a general keyboard for people aged **13 or older**. It is not made 
 
 ## Who processes data for us, and why we may
 
-When something is sent to us, these companies process it for us: **Cloudflare** (the crash relay and its storage), **GitHub** (issues made from crash reports, and the private repository that holds feedback) and **Anthropic** (the AI agent that looks at typing-log entries around a mistake). They and Google may process data in countries other than yours, including the United States.
+When something is sent to us, these companies process it for us: **Cloudflare** (the crash relay and its storage, and the storage the language packs are downloaded from), **GitHub** (issues made from crash reports, and the private repository that holds feedback) and **Anthropic** (the AI agent that looks at typing-log entries around a mistake). They and Google may process data in countries other than yours, including the United States.
 
 We send or keep data on our side only because you asked: you agreed in the app (crash reports and typing logs, which you can withdraw at any time with the same switches) or you tapped **Send** (the feedback form). Where the law asks for a legal basis, it is your consent. You are not obliged to give us any data: the keyboard works the same without it.
 
