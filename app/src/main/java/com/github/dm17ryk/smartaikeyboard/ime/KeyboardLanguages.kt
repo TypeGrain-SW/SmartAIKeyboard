@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import android.content.Context
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.BundledPacks
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
@@ -30,30 +31,45 @@ data class KeyboardLanguage(
     val layout: String,
     /** The letter page, read once: a pack that goes away meanwhile takes no keys from a keyboard in use. */
     val spec: KeyboardSpec,
+    /** The layout's own name ("QWERTY"), for the settings; null when it has none but the language's. */
+    val layoutName: String? = null,
 ) {
     fun nameOrLabel(): String = name.ifBlank { label }
 
     companion object {
         /** The languages bundled with the app, each with its own compiled layout and that layout's id. */
         private val BUNDLED = listOf(
-            Triple("en", "qwerty", R.xml.layout_en_qwerty),
-            Triple("he", "hebrew", R.xml.layout_he_hebrew),
-            Triple("ru", "jcuken-ru", R.xml.layout_ru_jcuken),
+            Bundled("en", "qwerty", "QWERTY", R.xml.layout_en_qwerty),
+            Bundled("he", "hebrew", null, R.xml.layout_he_hebrew),
+            Bundled("ru", "jcuken-ru", "ЙЦУКЕН", R.xml.layout_ru_jcuken),
         )
 
+        private class Bundled(val id: String, val layout: String, val layoutName: String?, val resId: Int)
+
         /** The ids of the bundled languages, in the order the language key goes through them until the user sets one. */
-        val BUNDLED_IDS: List<String> = BUNDLED.map { it.first }
+        val BUNDLED_IDS: List<String> = BUNDLED.map { it.id }
 
         /** Every bundled language on its own layout, whatever the user turned on ([KeyboardLanguages.enabled]). */
-        fun all(context: Context): List<KeyboardLanguage> = BUNDLED.map { (id, layout, resId) ->
-            val spec = KeyboardLoader.load(context, resId)
-            KeyboardLanguage(label = spec.label, name = spec.name, resId = resId, id = id, layout = layout, spec = spec)
+        fun all(context: Context): List<KeyboardLanguage> = BUNDLED.map {
+            val spec = KeyboardLoader.load(context, it.resId)
+            KeyboardLanguage(spec.label, spec.name, it.resId, it.id, it.layout, spec, it.layoutName)
         }
     }
 }
 
-/** A language this phone can type, for the settings: [layouts] are the ids it can take, [layout] the one it is typed on. */
-data class LanguageChoice(val id: String, val name: String, val on: Boolean, val layout: String, val layouts: List<String>)
+/** A language this phone can type, as the settings list it. */
+data class LanguageChoice(
+    val id: String,
+    /** Its name in itself, and in English. */
+    val name: String,
+    val englishName: String,
+    val on: Boolean,
+    /** The layout it is typed on: its id and its own name ([KeyboardLanguage.layoutName]). */
+    val layout: String,
+    val layoutName: String?,
+    /** Whether it has words, for correction and suggestions; false: only its keys. */
+    val dictionary: Boolean,
+)
 
 /**
  * Which languages are on, their order and the layout of each (#476, #56), kept in [TypingPrefs] by the
@@ -110,8 +126,17 @@ class KeyboardLanguages(
         val off = found.filter { f -> on.none { it.id == f.manifest.id } }.mapNotNull { onLayout(it, layouts[it.manifest.id]) }
         return (on + off).map { language ->
             val f = found.first { it.manifest.id == language.id }
-            LanguageChoice(language.id, language.nameOrLabel(), language in on, language.layout, f.layouts.filter { page(f, it) != null })
+            LanguageChoice(
+                language.id, language.nameOrLabel(), f.manifest.englishName, language in on, language.layout, language.layoutName,
+                dictionary = f.bundled != null || LanguageManifest.fileOf(LanguageEntry.WORDS) in f.manifest.files,
+            )
         }
+    }
+
+    /** The language [id] on each layout it can take, its usual one first; empty for a language that is not on this phone. */
+    fun layouts(id: String): List<KeyboardLanguage> {
+        val language = found().firstOrNull { it.manifest.id == id } ?: return emptyList()
+        return language.layouts.mapNotNull { page(language, it) }
     }
 
     /**
@@ -192,7 +217,9 @@ class KeyboardLanguages(
         }
         val label = manifest.id.substringBefore('-').replaceFirstChar(Char::uppercaseChar)
         val spec = withLongPress(page, manifest.longPress).copy(lang = manifest.id, label = label, name = manifest.name)
-        return KeyboardLanguage(label = label, name = manifest.name, resId = 0, id = manifest.id, layout = layout, spec = spec)
+        // A pack may name its layout file as the language: that says nothing about the layout.
+        val layoutName = page.name.takeIf { it.isNotBlank() && it != manifest.name }
+        return KeyboardLanguage(label, manifest.name, resId = 0, id = manifest.id, layout = layout, spec = spec, layoutName = layoutName)
     }
 
     companion object {

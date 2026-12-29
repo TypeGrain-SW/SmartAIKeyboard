@@ -16,10 +16,11 @@ internal object DictionaryEvalInputs {
     const val TOP_RANKS = 20000
 
     /**
-     * Words taken out of the first [TOP_RANKS] since the frozen split was made: "ifyou" and "ifwe" (#931). The pool is that
-     * much shorter instead of taking in the next words, some of which the frozen split holds.
+     * Words taken out of the first [TOP_RANKS] since the frozen split was made: "ifyou" and "ifwe" (#931), and "dont", "im",
+     * "thats", "whats", "youre", "didnt", "hes", "ive" and "theres" (#921). The pool is that much shorter instead of taking in
+     * the next words, some of which the frozen split holds.
      */
-    private val TAKEN_OUT = mapOf("en" to 2)
+    private val TAKEN_OUT = mapOf("en" to 11)
 
     const val PREFIX_EVAL_SEED = 504
     /** The PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO], [PREFIX_EVAL_MIN_LETTERS] letters or more. */

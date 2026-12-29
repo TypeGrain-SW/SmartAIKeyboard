@@ -17,7 +17,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
  * A function key with a text label ("123", "ABC", "{&="), drawn at [fullPx] or as much smaller as it
  * takes to fit the key (#386): on a big keyboard the larger label stops at a narrow key's edges, and is
  * never cut off. On a round typewriter key it sits in the middle of the face and keeps inside it, off the
- * metal rim (#598). A label that fits is drawn at exactly [fullPx], as before. Given its keycap
+ * metal rim (#598). A label of several letters keeps [MARGIN_DP] of any key's face on each side (#874): where it
+ * would not, it is drawn in the middle of the face and smaller. A label that fits is drawn at exactly [fullPx]. Given its keycap
  * ([followPress]), it sinks with the face while the key is held. The panels' ABC key ([AbcButton], #462) is
  * one too.
  */
@@ -36,6 +37,11 @@ internal open class FittedButton(context: Context) : Button(context) {
      */
     @VisibleForTesting
     internal var onFace = 0f
+        private set
+
+    /** How far across the label is drawn from where its padding centres it, in px (#874). */
+    @VisibleForTesting
+    internal var acrossFace = 0f
         private set
 
     /** How far the label has sunk with the cap's face below where it rests, in px (0 while the key is up). */
@@ -63,7 +69,8 @@ internal open class FittedButton(context: Context) : Button(context) {
             room(heightMeasureSpec, paddingTop + paddingBottom),
             listOf(lineAt(fullPx)),
         )
-        val px = fullPx * minOf(room, faceShare(widthMeasureSpec, heightMeasureSpec)).coerceAtMost(1f)
+        val fits = minOf(room, faceShare(widthMeasureSpec, heightMeasureSpec)).coerceAtMost(1f)
+        val px = fullPx * marginShare(widthMeasureSpec, heightMeasureSpec, fits)
         if (textSize != px) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -87,7 +94,7 @@ internal open class FittedButton(context: Context) : Button(context) {
         val shown = text.toString()
         if (shown.isEmpty()) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
         val r = Rect().also { paint.getTextBounds(shown, 0, shown.length, it) }
-        val x = compoundPaddingLeft + lineLeft(line) - capBox.exactCenterX()
+        val x = compoundPaddingLeft + lineLeft(line) + acrossFace - capBox.exactCenterX()
         val y = baseline + onFace - capBox.exactCenterY() - cap.restingFaceOffset(capBox.width(), capBox.height())
         cap.setLegendInk(x + r.left, y + r.top, x + r.right, y + r.bottom)
     }
@@ -127,9 +134,9 @@ internal open class FittedButton(context: Context) : Button(context) {
     /** The label, on the face's middle ([onFace]) and sunk with it ([labelTravel]); the keycap behind it is drawn before. */
     override fun onDraw(canvas: Canvas) {
         val dy = onFace + labelTravel
-        if (dy == 0f) return super.onDraw(canvas)
+        if (dy == 0f && acrossFace == 0f) return super.onDraw(canvas)
         val saved = canvas.save()
-        canvas.translate(0f, dy)
+        canvas.translate(acrossFace, dy)
         super.onDraw(canvas)
         canvas.restoreToCount(saved)
     }
@@ -178,5 +185,49 @@ internal open class FittedButton(context: Context) : Button(context) {
         val dy = paddingTop + (h - paddingTop - paddingBottom) / 2f - h / 2f - face.centerDy
         if (!cap.movesLegend) onFace = -dy
         return KeyFit.faceShare(face, listOf(ink), dx, dy + onFace, RoundFace.GAP_DP * resources.displayMetrics.density)
+    }
+
+    /**
+     * [share] of [fullPx], or less where a label of several letters would come nearer than [MARGIN_DP] to a side
+     * of its face at it (#874): the label is then moved across ([acrossFace]) to the middle of the face. A label
+     * that keeps the margin, and one letter, are left where and as large as they were.
+     */
+    private fun marginShare(widthSpec: Int, heightSpec: Int, share: Float): Float {
+        acrossFace = 0f
+        val shown = text.toString()
+        if (shown.length < 2) return share
+        if (MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED || MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) return share
+        val cap = background as? KeycapDrawable ?: return share
+        // A skin's picture stands in the label's place (#535).
+        if (cap.showsPicture) return share
+        val face = cap.restingLabelFace(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec)) ?: return share
+        val margin = MARGIN_DP * resources.displayMetrics.density
+        val p = Paint(paint).apply { textSize = fullPx }
+        val m = p.fontMetrics
+        val bounds = Rect().also { p.getTextBounds(shown, 0, shown.length, it) }
+        val baseline = if (includeFontPadding) -(m.top + m.bottom) / 2f else -(m.ascent + m.descent) / 2f
+        val half = p.measureText(shown) / 2f
+        val ink = KeyFit.Ink(bounds.left - half, baseline + bounds.top, bounds.right - half, baseline + bounds.bottom)
+        // Where the line is drawn, from the face's centre. On a honeycomb the padding carries the face's shift.
+        val stagger = cap.interlock != null
+        val dx = (if (stagger) face.movedX else (paddingLeft - paddingRight) / 2f) - face.centerDx
+        val dy = (if (stagger) face.movedY else (paddingTop - paddingBottom) / 2f) + onFace - face.centerDy
+        val sides = object : FaceArea {
+            override fun holds(x: Float, y: Float, gap: Float): Boolean =
+                face.area.holds(x - gap, y, 0f) && face.area.holds(x + gap, y, 0f)
+        }
+        val kept = listOf(ink.left to ink.top, ink.right to ink.top, ink.left to ink.bottom, ink.right to ink.bottom)
+            .all { (x, y) -> sides.holds(dx + share * x, dy + share * y, margin) }
+        if (kept) return share
+        // Off the face even in its middle: nothing to fit it to.
+        if (!sides.holds(0f, dy, margin)) return share
+        acrossFace = -dx
+        // A pixel more than the margin: the letters' box is in whole pixels and need not shrink evenly.
+        return KeyFit.faceShare(sides, listOf(ink), 0f, dy, margin + 1f, upTo = share).coerceAtMost(share)
+    }
+
+    private companion object {
+        /** The least of the face left on each side of a label of several letters (#874), dp. */
+        const val MARGIN_DP = 2f
     }
 }
