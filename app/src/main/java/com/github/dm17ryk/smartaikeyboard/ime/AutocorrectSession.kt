@@ -201,9 +201,9 @@ class AutocorrectSession(
      * a re-check, #495), after both [committed] and [original]: put back with them, never learned.
      * [entriesAfter]: not null for a correction that came back after a stray letter ([strayLetter], #774):
      * how many journal entries came after its own (the letter's, 0 or 1), which an undo kept leaves as they are.
-     * [journaled]: of a late correction, the words of [original] that have a journal entry, when not all have one
-     * (a word never checked for its marks, #994, or typed where nothing is learned): only their entries are taken
-     * back, and none when it is empty. [lastJournaled]: the last word has one (#1003).
+     * [journaled]: of a late correction, the words of [original] that have a journal entry, a space between them and
+     * none of the marks around them. A word never checked for its marks (#994) or typed where nothing is learned has
+     * none. Only these entries are taken back, and none when it is empty. [lastJournaled]: the last word has one (#1003).
      */
     private data class Undo(
         val committed: String,
@@ -1929,10 +1929,9 @@ class AutocorrectSession(
         val last = now.last()
         val tail = gapAfter(now.lastIndex)
         val kept = tail.takeIf { it != " " }.orEmpty()
-        // The words from [start] on with a journal entry, as typed; null when all have one, none when no word with one was corrected.
-        fun journaled(start: Int): String? {
+        // The words from [start] on with a journal entry, as typed; none when no word with one was corrected.
+        fun journaled(start: Int): String {
             val range = start..now.lastIndex
-            if (range.all { entered[it] }) return null
             if (range.none { entered[it] && now[it].committed != words[it].word.committed }) return ""
             return range.filter { entered[it] }.joinToString(" ") { now[it].asTyped }
         }

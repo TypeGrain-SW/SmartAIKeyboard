@@ -170,6 +170,55 @@ class LateLearningTest {
     }
 
     @Test
+    fun `the undo of a late correction leaves the entries of words in quotes as they are`() {
+        val p = Phone("he")
+        repeat(3) {
+            p.corrector = null
+            p.type("שלןם \"עמ.\" ")
+            p.ready()
+            assertEquals("שלום \"עמ.\" ", p.editor.toString())
+            val entries = p.learner.pending
+            p.undo()
+            assertTrue(p.editor.toString().startsWith("שלןם \"עמ.\""))
+            p.send()
+            assertEquals(2, entries)
+            assertTrue(p.learner.rejectedHere("שלןם", "שלום"))
+            p.learner.newField()
+        }
+        assertFalse("still a short form", p.dictionary.isKnown("עמ"))
+        p.type("של עמ ")
+        assertEquals("של עם ", p.editor.toString())
+    }
+
+    @Test
+    fun `the undo of a late correction counts the parts of an abbreviation as they were journaled`() {
+        val p = Phone("he")
+        p.type("של שלןם צה\"ל ")
+        p.ready()
+        assertEquals("של שלום צה\"ל ", p.editor.toString())
+        p.undo()
+        p.send()
+        assertTrue(p.learner.rejectedHere("שלןם", "שלום"))
+        assertEquals(1.0, p.uses("של"), 0.0)
+        assertEquals(0.0, p.uses("שלום"), 0.0)
+    }
+
+    @Test
+    fun `the undo of a corrected word with a mark opened after it is that of the word`() {
+        for (mark in listOf("", "\"")) {
+            val p = Phone("ru")
+            p.type("как привкт $mark")
+            p.ready()
+            assertEquals("как привет $mark", p.editor.toString())
+            p.undo()
+            p.send()
+            assertTrue(mark, p.learner.rejectedHere("привкт", "привет"))
+            assertEquals("kept as typed, $mark", 1.0, p.model.keptOverCorrectionCount("привкт"), 0.0)
+            assertEquals(1.0, p.uses("как"), 0.0)
+        }
+    }
+
+    @Test
     fun `the undo of a correction typed in private takes back no entry of another word`() {
         val p = Phone("ru")
         p.type("как ")
