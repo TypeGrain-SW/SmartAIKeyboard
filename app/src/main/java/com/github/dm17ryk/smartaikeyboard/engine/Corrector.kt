@@ -1491,8 +1491,9 @@ class Corrector(
             else -> null
         }
         // A frequent pair with a far key that leads every other reading by [Config.farSplitLead] may go in (#414):
-        // its cost, the split's and the far key's, is over what any correction may cost.
-        if (farSlipSplitTexts.isNotEmpty()) best.values.maxByOrNull { it.score }?.takeIf { it.text in farSlipSplitTexts }?.let { top ->
+        // its cost, the split's and the far key's, is over what any correction may cost. Never where a hyphen was typed:
+        // that key is no slip, and "может быть" for "может-быть" is only offered (#621).
+        if (farSlipSplitTexts.isNotEmpty() && '-' !in lower) best.values.maxByOrNull { it.score }?.takeIf { it.text in farSlipSplitTexts }?.let { top ->
             if (best.values.all { it.text == top.text || top.score - it.score >= config.farSplitLead }) {
                 best[top.text] = top.copy(cost = minOf(top.cost, config.autoMaxCost))
                 farSlipSplitTexts -= top.text
