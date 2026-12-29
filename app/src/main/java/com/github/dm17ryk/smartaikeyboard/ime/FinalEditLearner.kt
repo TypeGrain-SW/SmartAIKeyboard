@@ -149,6 +149,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      */
     fun onDictated(text: String) = dictated.add(text)
 
+    /** Every part of [word] was dictated in this message, or made from a dictated word by hand (#947). */
+    fun wasDictated(word: String): Boolean = dictated.holds(word)
+
+    /** Whether an undo that puts [restored] back, [after] entries before the journal's end, takes back an entry made from a dictated word. */
+    fun undoneWasDictated(restored: String, after: Int): Boolean =
+        journal.dropLast(after.coerceAtLeast(0)).takeLast(restored.split(' ').count { it.isNotEmpty() }).any { it.dictated }
+
     /** An Undo or Redo changed the field (#947): dictated text that had left it may be in it again. */
     fun onHistoryMoved() = dictated.back()
 
