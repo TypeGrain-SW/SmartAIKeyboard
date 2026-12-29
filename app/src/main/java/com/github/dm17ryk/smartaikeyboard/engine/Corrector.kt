@@ -2700,7 +2700,7 @@ class Corrector(
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
         val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
-        overFarKey(typed, chosen, eligible, farKeyDiscount, touched, truncated)?.let { return Pick(it) }
+        overFarKey(typed, chosen, eligible, touched, truncated, floor = maxOf(typedScore + config.oovMargin, typedFloor))?.let { return it }
         if (pool === eligible) return pick
         if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
         val outscored = eligible.any {
@@ -2716,8 +2716,8 @@ class Corrector(
     }
 
     /**
-     * The word that goes in instead of [chosen], the pick for [typed] one letter exchanged away, where
-     * a far key is one of the two readings; null to leave the pick. [ranked]: the readings, best first,
+     * What goes in instead of [chosen], the pick for [typed] one letter exchanged away, where a far key
+     * is one of the two readings; null to leave the pick. [ranked]: the readings, best first,
      * at the cost the strip shows. Never over a fix the user makes by hand ([trustedFix]).
      *
      * [chosen] one neighbour key away ("сома" for "мома", #924): the best reading, one far key away
@@ -2725,34 +2725,36 @@ class Corrector(
      * [Config.farOverNearNext]. Only with the touches known ([touched]): that is what was counted.
      *
      * [chosen] one far key away ("больше" for "большу", #895): the word with one letter more at the end
-     * ("большую"), when [chosen] leads it by less than [Config.lostLetterBand]. Only for an unknown word
-     * ([truncated]) of [MIN_LOST_LETTER] letters or more.
+     * ("большую"), when [chosen] leads it by less than [Config.lostLetterBand] and it scores [floor], what
+     * any word needs to replace the typed one; below that the typed word stays, both of them offered. Only
+     * for an unknown word ([truncated]) of [MIN_LOST_LETTER] letters or more.
      */
     private fun overFarKey(
         typed: String,
         chosen: Suggestion,
         ranked: List<Suggestion>,
-        farKeyDiscount: (Suggestion) -> Double,
         touched: Boolean,
         truncated: Boolean,
-    ): String? {
+        floor: Double,
+    ): Pick? {
         if (chosen.kind != Kind.CORRECTION || chosen.text.length != typed.length || !isOneEdit(typed, chosen.text)) return null
         if (trustedFix(typed, chosen.text)) return null
         if (!isNeighbourSlips(typed, chosen.text)) {
             if (!truncated || typed.length < MIN_LOST_LETTER || chosen.cost < config.lostLetterFarCost) return null
-            return ranked.firstOrNull { isLostLastLetter(typed, it) }?.takeIf { chosen.score - it.score < config.lostLetterBand }?.text
+            val whole = ranked.firstOrNull { isLostLastLetter(typed, it) }?.takeIf { chosen.score - it.score < config.lostLetterBand } ?: return null
+            return if (whole.score >= floor) Pick(whole.text) else Pick(null, Kept.TYPED)
         }
         if (!touched) return null
         val far = ranked.first()
         val isFarKey = far.kind == Kind.CORRECTION && far.text.length == typed.length && !isNeighbourSlips(typed, far.text) && isOneEdit(typed, far.text)
         if (!isFarKey || far.score - chosen.score < config.farOverNearLead) return null
         val next = ranked.firstOrNull { !isSameWord(it, far, ranked) }
-        return far.text.takeIf { next == null || far.score - next.score >= config.farOverNearNext }
+        return Pick(far.text).takeIf { next == null || far.score - next.score >= config.farOverNearNext }
     }
 
     /** For tests: the pick of [pickAutoCorrection] for a ranked list, as (text, kept tag). */
-    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): Pair<String?, String?> {
-        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore)
+    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double, truncated: Boolean = false): Pair<String?, String?> {
+        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore, truncated)
         return p.text to p.kept?.tag
     }
 

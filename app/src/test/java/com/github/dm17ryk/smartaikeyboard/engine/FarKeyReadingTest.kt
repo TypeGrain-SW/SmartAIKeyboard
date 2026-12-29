@@ -61,6 +61,16 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `the longer word needs the score any word needs to replace the typed one (#895)`() {
+        fun word(text: String, score: Double, cost: Double, kind: Corrector.Kind = Corrector.Kind.CORRECTION) = Corrector.Suggestion(text, score, cost, kind)
+        val far = word("больше", -10.0, 2.5)
+        val longer = word("большую", -12.0, 0.0, Corrector.Kind.COMPLETION)
+        fun pick(typedScore: Double) = ru.pickForTest("большу", listOf(far, longer), 4.6, typedScore, truncated = true)
+        assertEquals("большую" to null, pick(typedScore = -20.0))
+        // Below it the word stays as typed: the far letter was not meant there either.
+        assertEquals(null to "typed", pick(typedScore = -11.5))
+    }
+    @Test
     fun `a far wrong letter is still put right where no longer word is near (#895)`() {
         assertEquals("сегодня", ru.correct("сеьодня", null, centred("сеьодня")).autoCorrection)
         assertEquals("больше", ru.correct("больши", "и").autoCorrection) // a slip of spelling, not "большим"
