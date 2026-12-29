@@ -37,6 +37,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `undo_menu` | RESET | an editing action chosen between keys (#517) |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
+ * | `voice` | RESET | voice typing listened, or ended (#947): dictated text may stand where the word was being typed |
  * | `text_check_apply` | RESET | the spelling and punctuation check's fixes put in between keys (#126) |
  * | `text_check`, `text_check_list`, `text_check_ignore`, `text_check_pack` | IGNORED | the check found something, its list opened, its findings were ignored, or its rules failed to load (#126): the text is not touched |
  * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
@@ -98,7 +99,7 @@ internal object SlipEvents {
         listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         listOf("learn_fix", "address_dropped").forEach { put(it, Use.CHANGE) }
         listOf(
-            "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase", "wrong_letters",
+            "field", "text", "voice", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase", "wrong_letters",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost", "word_moved",
             "text_check_apply",

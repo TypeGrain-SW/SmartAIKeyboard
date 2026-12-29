@@ -277,6 +277,24 @@ class LateLearningTest {
     }
 
     @Test
+    fun `dictated words, and words made from them, are not learned with a message that waited (#947)`() {
+        for (sent in listOf(true, false)) {
+            val p = Phone("ru")
+            p.type("как ")
+            p.moveAway()
+            p.learner.onDictated("дела сегодня")
+            // "дела" of the dictated words, changed by hand.
+            p.learner.onCommitted(CommittedWord("дело", "дело", corrected = false, touches = null, pickedUp = "дела", unread = Unread(" ")))
+            val text = "как дело сегодня"
+            if (sent) p.learner.finish(text)
+            p.ready()
+            if (!sent) p.learner.finish(text)
+            assertEquals("$sent", 1.0, p.uses("как"), 0.0)
+            for (w in listOf("дела", "дело", "сегодня")) assertEquals("$w, $sent", 0.0, p.uses(w), 0.0)
+        }
+    }
+
+    @Test
     fun `a private field forgets the words that wait for the dictionary`() {
         for (sent in listOf(true, false)) {
             val p = Phone("ru")
