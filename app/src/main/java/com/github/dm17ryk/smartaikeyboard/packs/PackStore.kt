@@ -1,0 +1,419 @@
+package com.github.dm17ryk.smartaikeyboard.packs
+
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
+import com.github.dm17ryk.smartaikeyboard.engine.pack.ManifestResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackFile
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackVerifier
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpRequest
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
+import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.concurrent.locks.ReentrantLock
+import java.util.zip.ZipFile
+import kotlin.concurrent.withLock
+
+/** Why the catalogue or a pack could not be had. */
+enum class PackFailure {
+    /** No answer, or the connection was lost. */
+    NETWORK,
+    /** The server's answer is not the file. */
+    SERVER,
+    /** The file is not the one the signed catalogue lists. */
+    WRONG_FILE,
+    /** The right file, but not a pack this app takes. */
+    BROKEN,
+    /** No room on the phone, or it could not be written. */
+    STORAGE,
+    CANCELLED,
+}
+
+/** What [PackStore.fetchCatalog] gave. */
+sealed interface CatalogAnswer {
+    data class Ok(val catalog: PackCatalog) : CatalogAnswer
+
+    /** There is no address to ask ([LanguagePacks.CATALOG_ADDRESS]): nothing was requested. */
+    data object Off : CatalogAnswer
+    data class Failed(val failure: PackFailure) : CatalogAnswer
+
+    /** The files came, but are not believed: [why] is never [CatalogResult.Ok]. */
+    data class Refused(val why: CatalogResult) : CatalogAnswer
+}
+
+/** What [PackStore.install] gave. */
+sealed interface InstallAnswer {
+    data class Installed(val pack: PackSource) : InstallAnswer
+
+    /** This version or a later one is on the phone: nothing was requested. */
+    data class AlreadyThere(val pack: PackSource) : InstallAnswer
+
+    /** There is no address to ask ([LanguagePacks.CATALOG_ADDRESS]): nothing was requested. */
+    data object Off : InstallAnswer
+
+    /** The pack is for a newer app. */
+    data object TooNew : InstallAnswer
+
+    /** The user's network rule says wait (Wi-Fi only), before the download or in it; nothing of it is kept. */
+    data class Waiting(val decision: NetworkRule.Decision) : InstallAnswer
+    data class Failed(val failure: PackFailure) : InstallAnswer
+}
+
+/**
+ * The language packs of this phone (#945): fetches the signed catalogue, downloads, installs and
+ * removes a pack, and finds the installed ones. It does only what it is asked to, never on its own.
+ * Every method but [installed] waits for the network or the disk: never call it on the main thread.
+ *
+ * In [dir]:
+ * - `<id>/<version>/` is an installed pack. It gets this name in one rename, once all of it is
+ *   written and checked, so a killed process leaves the old pack or the new one, never a half one;
+ * - `.tmp/` is work in progress, emptied before the next work and at the first look after a start;
+ * - `serial` is the serial of the last catalogue read ([PackCatalog.serial]).
+ *
+ * A request is the plain address of a file and nothing else.
+ */
+class PackStore(
+    private val dir: File,
+    /** Must take https only, and no redirect to another host. */
+    private val client: HttpClient,
+    /** The catalogue's address; its signature is at the same one with [SIGNATURE_SUFFIX]. Empty: off. */
+    private val catalogAddress: String,
+    private val network: () -> NetworkRule.Decision,
+    private val freeBytes: () -> Long,
+    /** What is wrong with a pack, for the debug log. */
+    private val report: (String) -> Unit = {},
+    private val readCatalog: (InputStream, InputStream, Long) -> CatalogResult = PackCatalog::read,
+    /** Whether the keyboard has keys for the language of a pack. One without them never takes the place of a version that has. */
+    private val canType: (PackSource) -> Boolean = { true },
+) {
+    /** Ends the work in progress with [failure]. */
+    private class Stop(val failure: PackFailure) : Exception()
+
+    /** Ends a download because the network rule now says wait. */
+    private class Wait(val decision: NetworkRule.Decision) : Exception()
+
+    /** Held by the one piece of work that writes in [dir]. */
+    private val work = ReentrantLock()
+    private val tmp = File(dir, ".tmp")
+    private val serialFile = File(dir, "serial")
+
+    @Volatile private var packs: List<PackSource>? = null
+
+    /**
+     * The packs that can be used, by id: of each language the latest version this app reads. A broken
+     * pack, and one for a newer app (this one was downgraded), is left out and stays where it is.
+     * Kept after the first call, which reads the manifests; it never waits for a download.
+     */
+    fun installed(): List<PackSource> = packs ?: synchronized(this) {
+        packs ?: find().also { found ->
+            packs = found
+            // Nothing of an older version is in use yet. Not while another thread installs: it cleans up itself.
+            if (work.tryLock()) try { tidy(found) } finally { work.unlock() }
+        }
+    }
+
+    /** Fetches the catalogue, checks its signature and serial, and keeps the serial. */
+    fun fetchCatalog(): CatalogAnswer {
+        if (catalogAddress.isEmpty()) return CatalogAnswer.Off
+        return try {
+            val signature = fetch(catalogAddress + SIGNATURE_SUFFIX, MAX_SIGNATURE_BYTES)
+            val catalog = fetch(catalogAddress, PackCatalog.MAX_BYTES)
+            work.withLock {
+                val last = lastSerial()
+                val result = readCatalog(catalog.inputStream(), signature.inputStream(), last)
+                if (result !is CatalogResult.Ok) return CatalogAnswer.Refused(result)
+                if (result.catalog.serial != last) saveSerial(result.catalog.serial)
+                CatalogAnswer.Ok(result.catalog)
+            }
+        } catch (e: Stop) {
+            CatalogAnswer.Failed(e.failure)
+        }
+    }
+
+    /**
+     * Downloads the pack [entry] of the catalogue and installs it. [progress] gets the bytes done of
+     * [CatalogEntry.size]; [cancelled] is asked between blocks. An older version stays on the disk
+     * until the next start of the app: the keyboard may be reading it.
+     */
+    fun install(entry: CatalogEntry, progress: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }): InstallAnswer {
+        if (catalogAddress.isEmpty()) return InstallAnswer.Off
+        if (entry.tooNew) return InstallAnswer.TooNew
+        return work.withLock {
+            installed().firstOrNull { it.id == entry.id && it.manifest.version >= entry.version }
+                ?.let { return InstallAnswer.AlreadyThere(it) }
+            try {
+                askNetwork()
+                emptyTmp()
+                val zip = File(tmp, "pack.zip")
+                download(entry, zip, progress, cancelled)
+                val folder = File(tmp, "pack")
+                unpack(zip, entry, folder)
+                if (PackSource.load(folder, entry.id).source?.let(canType) != true) throw broken(entry, NO_KEYS)
+                if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                put(folder, entry)
+                val pack = rescan().firstOrNull { it.id == entry.id && it.manifest.version == entry.version }
+                    ?: throw Stop(PackFailure.STORAGE)
+                InstallAnswer.Installed(pack)
+            } catch (e: Stop) {
+                InstallAnswer.Failed(e.failure)
+            } catch (e: Wait) {
+                InstallAnswer.Waiting(e.decision)
+            } finally {
+                tmp.deleteRecursively()
+            }
+        }
+    }
+
+    /** Removes every version of the language [id]'s pack. False when something of it could not be deleted. */
+    fun remove(id: String): Boolean {
+        if (!LanguageManifest.isLanguageId(id)) return false
+        return work.withLock {
+            val folder = File(dir, id)
+            tmp.deleteRecursively()
+            // Out of the way in one step: a killed process does not leave half a pack.
+            if (folder.exists() && !(tmp.mkdirs() && folder.renameTo(File(tmp, id)))) folder.deleteRecursively()
+            tmp.deleteRecursively()
+            rescan()
+            !folder.exists()
+        }
+    }
+
+    // --- what is on the phone ---
+
+    private fun rescan(): List<PackSource> = synchronized(this) { find().also { packs = it } }
+
+    private fun find(): List<PackSource> = dir.listFiles().orEmpty()
+        .filter { it.isDirectory && LanguageManifest.isLanguageId(it.name) }.sortedBy { it.name }
+        .mapNotNull { folder -> versions(folder).sortedDescending().firstNotNullOfOrNull { usable(folder, it) } }
+
+    private fun versions(folder: File): List<Int> =
+        folder.list().orEmpty().filter(VERSION::matches).mapNotNull(String::toIntOrNull)
+
+    /** The pack in [folder]/[version], or null, reported, when this app cannot use it. */
+    private fun usable(folder: File, version: Int): PackSource? {
+        val place = File(folder, "$version")
+        val loaded = PackSource.load(place, folder.name)
+        val source = loaded.source
+        val problem = when {
+            source == null -> when (val result = loaded.result) {
+                is ManifestResult.TooNew -> "needs format ${result.minFormat}"
+                is ManifestResult.Broken -> result.reason
+                is ManifestResult.Ok -> "no source"
+            }
+            source.manifest.version != version -> "is version ${source.manifest.version}"
+            // Each file's SHA-256 was checked when it was installed; a size shows a file lost or cut since.
+            else -> source.manifest.files.entries.firstOrNull { (name, file) -> File(place, name).length() != file.bytes || !File(place, name).isFile }
+                ?.let { "${it.key} is not whole" } ?: NO_KEYS.takeIf { !canType(source) }
+        }
+        if (problem == null) return source
+        report("${folder.name} $version: $problem")
+        return null
+    }
+
+    /** Deletes what a killed process left, and the versions older than the ones in use. */
+    private fun tidy(used: List<PackSource>) {
+        tmp.deleteRecursively()
+        for (pack in used) {
+            val folder = File(dir, pack.id)
+            versions(folder).filter { it < pack.manifest.version }.forEach { File(folder, "$it").deleteRecursively() }
+        }
+    }
+
+    // --- the catalogue's serial ---
+
+    /** 0 when there is none, or it is damaged: a phone that could never read a catalogue again would be worse. */
+    private fun lastSerial(): Long = storing {
+        if (serialFile.isFile) serialFile.readText().trim().toLongOrNull()?.takeIf { it > 0 } ?: 0 else 0
+    }
+
+    private fun saveSerial(serial: Long) = storing {
+        emptyTmp()
+        val next = File(tmp, "serial")
+        write(next) { it.write("$serial\n".toByteArray()) }
+        if (!next.renameTo(serialFile) && !(serialFile.delete() && next.renameTo(serialFile))) throw IOException("not renamed")
+        tmp.deleteRecursively()
+        Unit
+    }
+
+    // --- download ---
+
+    private fun askNetwork() {
+        network().takeIf { it != NetworkRule.Decision.GO }?.let { throw Wait(it) }
+    }
+
+    private fun fetch(address: String, limit: Int): ByteArray = online {
+        open(address).use { LanguageManifest.readAtMost(it.body, limit) }
+    } ?: throw Stop(PackFailure.SERVER)
+
+    private fun open(address: String): HttpResponse {
+        val response = online { client.open(HttpRequest(address)) }
+        if (response.code == HTTP_OK) return response
+        response.close()
+        throw Stop(PackFailure.SERVER)
+    }
+
+    /** Downloads [entry]'s zip to [zip] from the first of its addresses that gives the right file. */
+    private fun download(entry: CatalogEntry, zip: File, progress: (Long) -> Unit, cancelled: () -> Boolean) {
+        room(entry.size)
+        var failure = PackFailure.NETWORK
+        for (address in entry.urls) {
+            askNetwork() // Wi-Fi may have gone with the connection that failed
+            try {
+                open(address).use { save(it, entry, zip, progress, cancelled) }
+                val result = storing { zip.inputStream().use { PackVerifier.check(it, entry) } }
+                if (result == PackVerifier.Result.OK) return
+                report("${entry.id} ${entry.version}: $result")
+                failure = PackFailure.WRONG_FILE
+            } catch (e: IOException) {
+                failure = PackFailure.NETWORK // closing the connection failed
+            } catch (e: Stop) {
+                if (e.failure == PackFailure.STORAGE || e.failure == PackFailure.CANCELLED) throw e
+                failure = e.failure
+            }
+        }
+        throw Stop(failure)
+    }
+
+    /** Writes at most one byte more than [entry]'s size: [PackVerifier] then refuses the file. */
+    private fun save(response: HttpResponse, entry: CatalogEntry, zip: File, progress: (Long) -> Unit, cancelled: () -> Boolean) {
+        write(zip) { out ->
+            val buffer = ByteArray(BLOCK)
+            var done = 0L
+            while (done <= entry.size) {
+                if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                askNetwork()
+                val n = online { response.body.read(buffer, 0, minOf(buffer.size.toLong(), entry.size + 1 - done).toInt()) }
+                if (n < 0) break
+                out.write(buffer, 0, n)
+                done += n
+                progress(minOf(done, entry.size))
+            }
+            // A connection that ends early is not a wrong file: the same address may give it whole next time.
+            if (done < entry.size) throw Stop(PackFailure.NETWORK)
+        }
+    }
+
+    // --- install ---
+
+    /**
+     * Unpacks [zip], already checked against [entry], into [folder]: the manifest and exactly the files
+     * it lists. Their names are only those the manifest reader takes, so none leads out of [folder],
+     * and none is code.
+     */
+    private fun unpack(zip: File, entry: CatalogEntry, folder: File) {
+        val pack = try {
+            ZipFile(zip)
+        } catch (e: IOException) {
+            throw broken(entry, "not a zip: ${e.message}")
+        }
+        pack.use {
+            val manifestEntry = pack.getEntry(PackSource.MANIFEST) ?: throw broken(entry, "no manifest")
+            val bytes = reading(entry) { pack.getInputStream(manifestEntry).use { LanguageManifest.readAtMost(it, LanguageManifest.MAX_BYTES) } }
+                ?: throw broken(entry, "the manifest is too big")
+            val manifest = when (val result = LanguageManifest.read(bytes, entry.id)) {
+                is ManifestResult.Ok -> result.manifest
+                else -> throw broken(entry, "$result")
+            }
+            if (manifest.version != entry.version) throw broken(entry, "it is version ${manifest.version}")
+            if (pack.size() != manifest.files.size + 1) throw broken(entry, "it holds other files than it lists")
+            room(manifest.files.values.sumOf { it.bytes })
+            for ((name, file) in manifest.files) {
+                val zipped = pack.getEntry(name) ?: throw broken(entry, "$name is missing")
+                val target = File(folder, name)
+                storing { if (!target.parentFile!!.isDirectory && !target.parentFile!!.mkdirs()) throw IOException("no folder") }
+                reading(entry) { pack.getInputStream(zipped) }.use { copy(it, target, file, entry) }
+            }
+            storing { folder.mkdirs() }
+            write(File(folder, PackSource.MANIFEST)) { it.write(bytes) }
+        }
+    }
+
+    private fun copy(from: InputStream, target: File, file: PackFile, entry: CatalogEntry) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var left = file.bytes
+        write(target) { out ->
+            val buffer = ByteArray(BLOCK)
+            while (true) {
+                val n = reading(entry) { from.read(buffer) }
+                if (n < 0) break
+                left -= n
+                if (left < 0) throw broken(entry, "${target.name} is longer than listed")
+                digest.update(buffer, 0, n)
+                out.write(buffer, 0, n)
+            }
+        }
+        if (left != 0L || digest.digest().joinToString("") { "%02x".format(it) } != file.sha256) {
+            throw broken(entry, "${target.name} is not the file listed")
+        }
+    }
+
+    /** Gives the finished [folder] its place. What is there already is no usable pack ([install] asked). */
+    private fun put(folder: File, entry: CatalogEntry) = storing {
+        val place = File(dir, "${entry.id}/${entry.version}")
+        if (place.exists() && !place.renameTo(File(tmp, "old"))) place.deleteRecursively()
+        place.parentFile!!.mkdirs()
+        if (!folder.renameTo(place)) throw IOException("not renamed")
+    }
+
+    // --- failures ---
+
+    private fun broken(entry: CatalogEntry, problem: String): Stop {
+        report("${entry.id} ${entry.version}: $problem")
+        return Stop(PackFailure.BROKEN)
+    }
+
+    private fun room(bytes: Long) {
+        if (freeBytes() < bytes + SPARE_BYTES) throw Stop(PackFailure.STORAGE)
+    }
+
+    private fun emptyTmp() = storing {
+        tmp.deleteRecursively()
+        if (!tmp.mkdirs()) throw IOException("no folder")
+    }
+
+    /** Writes [file] whole, onto the disk itself: a rename that follows never names a file still on its way. */
+    private fun write(file: File, content: (OutputStream) -> Unit) = storing {
+        FileOutputStream(file).use {
+            content(it)
+            it.fd.sync()
+        }
+    }
+
+    private inline fun <T> storing(block: () -> T): T = failing(PackFailure.STORAGE, block)
+
+    private inline fun <T> online(block: () -> T): T = failing(PackFailure.NETWORK, block)
+
+    private inline fun <T> reading(entry: CatalogEntry, block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw broken(entry, "unreadable: ${e.message}")
+    }
+
+    private inline fun <T> failing(failure: PackFailure, block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw Stop(failure)
+    }
+
+    companion object {
+        const val SIGNATURE_SUFFIX = ".sig"
+
+        /** The room that stays free on the phone after a download or an install. */
+        const val SPARE_BYTES = 100L * 1024 * 1024
+
+        /** More than any signature: [PackCatalog.read] has the exact limit. */
+        private const val MAX_SIGNATURE_BYTES = 1024
+        private const val NO_KEYS = "no layout that can be read"
+        private const val BLOCK = 64 * 1024
+        private const val HTTP_OK = 200
+        private val VERSION = Regex("[1-9][0-9]{0,9}")
+    }
+}

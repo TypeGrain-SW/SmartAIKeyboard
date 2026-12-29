@@ -50,6 +50,10 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Voice typing (#53): Android 11+ shows the phone's speech recognizers only when asked for here. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <!-- TypegrainApp keeps crashes for a report (#171), in every process. -->

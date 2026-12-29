@@ -100,4 +100,9 @@ ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle
 ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
 ru-farkey-2 | из | мома | fix | дома | gap | #924, needs the touches (FarKeyReadingTest)
 ru-farkey-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
+ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
+ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
+ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш
+ru-sound-6 | - | цырк | fix | цирк | pass | #906, ы for и after ц
+ru-sound-7 | - | андройде | fix | андроиде | pass | #906, й for и in a word of the misspellings table
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

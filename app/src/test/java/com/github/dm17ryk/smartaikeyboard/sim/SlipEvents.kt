@@ -28,6 +28,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `clip_chip_settings` | IGNORED | when the newest copy leaves the bar above the keys was changed in Settings (#706): the text is not touched |
  * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
+ * | `wrong_letters` | RESET | the word being typed on the wrong letters replaced by the one meant in another language (#908), and the letters changed: not a slip |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
  * | `emoticon` | RESET | an emoticon offered its emoji or an emoji its text form (#288), or one was tapped or undone: emoticons are not words, so the word being typed (the "D" of ":D") is dropped, not judged |
  * | `emoji_after`, `keys_back`, `translate`, `picture_art`, `draw_me` | RESET | text put in or panels used between keys |
@@ -54,6 +55,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
  * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_load`, `llm_fallback`, `mlkit_start`, `translate_download` | IGNORED | app health and tools |
  * | `catalog_refresh`, `model_download` | IGNORED | the models catalogue fetched and model files downloaded (#327): outside typing |
+ * | `language_pack` | IGNORED | what is wrong with a language pack that was downloaded or installed (#945): outside typing |
  * | `style_own` | IGNORED | the Fix & style panel ran the user's own instruction (#328): its answer is only shown; Insert or Add puts it in later, with the panel in place of the keys |
  * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286), with the animator's and the keys' window's state (#331): app health, the keys are in place after it |
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
@@ -95,7 +97,7 @@ internal object SlipEvents {
         listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         listOf("learn_fix", "address_dropped").forEach { put(it, Use.CHANGE) }
         listOf(
-            "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
+            "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase", "wrong_letters",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost", "word_moved",
             "text_check_apply",
@@ -108,7 +110,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
+            "catalog_refresh", "model_download", "language_pack", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
             "name_lowered", "image_clip", "clip_chip_settings", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
             "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }

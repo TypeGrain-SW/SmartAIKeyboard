@@ -1,0 +1,15 @@
+# Characters of books, films, comics, series and games, and of legend, with at least MIN_LINKS sitelinks, their
+# sex and their English and Russian labels (#725). Run by fetch.py on https://query.wikidata.org/, once for
+# each kind on the CLASSES line. Never a person (Q5).
+# fictional human, literary, film, television, animated, comics, video game and mythical characters
+# CLASSES: Q15632617 Q3658341 Q15773347 Q15773317 Q15711870 Q1114461 Q1569167 Q4271324
+SELECT ?item ?links ?sex ?en ?ru WHERE {
+  { SELECT ?item ?links WHERE { ?item wdt:P31 wd:%CLASS% ; wikibase:sitelinks ?links . FILTER(?links >= %MIN_LINKS%) } }
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q5 }
+  OPTIONAL { ?item wdt:P21 ?s }
+  BIND(IF(?s = wd:Q6581072, "f", IF(?s = wd:Q6581097, "m", "")) AS ?sex)
+  OPTIONAL { ?item rdfs:label ?own FILTER(LANG(?own) = "en") }
+  OPTIONAL { ?item rdfs:label ?all FILTER(LANG(?all) = "mul") }
+  BIND(COALESCE(?own, ?all) AS ?en)
+  OPTIONAL { ?item rdfs:label ?ru FILTER(LANG(?ru) = "ru") }
+}

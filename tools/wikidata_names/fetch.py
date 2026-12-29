@@ -27,6 +27,14 @@ Usage (Python 3, standard library only), from the repository root:
       line, "<item>\t<kinds, ,-separated>\t<people>\t<sitelinks>\t<ru label>\t<en label>\t<he label>", by
       item number. A kind is "in:<country>" for a town or region of that country, a class or "city".
 
+  python tools/wikidata_names/fetch.py more_brands | family | characters | given_other | organisations
+      The names of #725, each query's own comment says what it asks for:
+      brands_more.tsv: as brands.tsv, the items that file lacks;
+      family_names_ru.tsv: "<Russian label>\\t<people>\\t<most sitelinks of one of them>", most people first;
+      characters.tsv: "<item>\\t<sitelinks>\\t<f, m or nothing>\\t<en label>\\t<ru label>", by item number;
+      given_names_en.tsv and given_names_he.tsv: as given_names_ru.tsv, in English and Hebrew;
+      organisations_il.tsv: as brands.tsv, Israel's organisations with a Russian label or alias of one word.
+
 A failed or cut-off fetch never replaces the snapshot: the run stops, writing nothing, when a class of
 brands returns no item or when the new file would keep less than KEEP of the rows the old one had (for
 surnames, of the old rows that are still candidates). Each file is written whole to a temporary file
@@ -141,17 +149,20 @@ def record(kind, files):
 
 
 BRAND_QUERIES = ('brands.rq', 'brands_ru.rq')
+MORE_BRAND_QUERIES = ('brands_more.rq',)
 
 
-def brands():
+def brands(queries=BRAND_QUERIES, out='brands.tsv', known=()):
+    """Writes [out] from [queries]: the items not in [known], whose classes may have a least of sitelinks ("Q7889:70")."""
     items = {}
-    for name in BRAND_QUERIES:
+    for name in queries:
         template = read(name)
         for cls in re.search(r'^# CLASSES: (.+)$', template, re.M).group(1).split():
-            if not re.match(r'^Q\d+$', cls):
+            cls, _, least = cls.partition(':')
+            if not re.match(r'^Q\d+$', cls) or least and not least.isdigit():
                 sys.exit('unexpected class: %r' % cls)
             print('querying %s for %s' % (name, cls), file=sys.stderr)  # progress: one class takes up to a minute
-            bindings = query(template.replace('%CLASS%', cls))
+            bindings = query(template.replace('%CLASS%', cls).replace('%MIN_LINKS%', least))
             if not bindings:
                 sys.exit('%s returned no item for %s; stopping, the snapshot is unchanged' % (name, cls))
             for b in bindings:
@@ -171,12 +182,18 @@ def brands():
     rows = []
     for q in sorted(items, key=lambda q: int(q[1:])):
         it = items[q]
+        if q in known:
+            continue
         if any(ONE_WORD.match(w) for w in [it['en'], it['ru']] + sorted(it['aliases'])):
             rows.append('\t'.join([q, it['links'], it['en'], it['ru'], '|'.join(sorted(it['aliases']))]))
-    check_kept('brands.tsv', len(rows), len(old_rows('brands.tsv')))
-    write('brands.tsv', rows)
-    record('brands', list(BRAND_QUERIES) + ['brands.tsv'])
-    print('brands.tsv: %d items of %d' % (len(rows), len(items)))
+    check_kept(out, len(rows), len(old_rows(out)))
+    write(out, rows)
+    record('brands', list(queries) + [out])
+    print('%s: %d items of %d' % (out, len(rows), len(items)))
+
+
+def more_brands():
+    brands(MORE_BRAND_QUERIES, 'brands_more.tsv', {row.split('\t', 1)[0] for row in old_rows('brands.tsv')})
 
 
 GIVEN_QUERIES = ('given_names_ru.rq', 'given_labels_ru.rq')
@@ -216,6 +233,139 @@ def given():
     write('given_names_ru.tsv', rows)
     record('given', list(GIVEN_QUERIES) + ['given_names_ru.tsv'])
     print('given_names_ru.tsv: %d names of %d items' % (len(rows), len(items)))
+
+
+def labels_of(items, lang):
+    """[(item, its label in [lang])] of [items] (given_labels_ru.rq, asked for that language)."""
+    template = read('given_labels_ru.rq').replace('"ru"', '"%s"' % lang)
+    out, items = [], sorted(items, key=lambda q: int(q[1:]))
+    for i in range(0, len(items), BATCH):
+        for b in query(template.replace('%VALUES%', ' '.join('wd:%s' % q for q in items[i:i + BATCH]))):
+            m = ITEM.match(b['name']['value'])
+            if m:
+                out.append((m.group(1), value(b, 'label')))
+        time.sleep(1)
+    return out
+
+
+# A family name is written down when this many people of all the countries have it, or one of them has this many
+# sitelinks; make_proper_nouns.py sets its own limits (FAMILY_MIN_PEOPLE, FAMILY_MIN_TOP).
+FAMILY_MIN_PEOPLE = 20
+FAMILY_MIN_TOP = 100
+
+
+def family():
+    template = read('family_names_ru.rq').replace('%MIN_PEOPLE%', '5').replace('%MIN_TOP%', str(FAMILY_MIN_TOP))
+    people, top = {}, {}
+    for country in re.search(r'^# COUNTRIES: (.+)$', template, re.M).group(1).split():
+        if not re.match(r'^Q\d+$', country):
+            sys.exit('unexpected country: %r' % country)
+        print('querying family_names_ru.rq for %s' % country, file=sys.stderr)
+        bindings = query(template.replace('%COUNTRY%', country))
+        if not bindings:
+            sys.exit('family_names_ru.rq returned no name for %s; stopping, the snapshot is unchanged' % country)
+        for b in bindings:
+            m, count, links = ITEM.match(b['name']['value']), value(b, 'people'), value(b, 'top')
+            if not m or not count.isdigit() or not links.isdigit():
+                sys.exit('unexpected name or count: %r %r' % (b['name']['value'][:80], count))
+            people[m.group(1)] = people.get(m.group(1), 0) + int(count)
+            top[m.group(1)] = max(top.get(m.group(1), 0), int(links))
+        time.sleep(2)
+    by_label = {}
+    for q, label in labels_of([q for q in people if people[q] >= FAMILY_MIN_PEOPLE or top[q] >= FAMILY_MIN_TOP], 'ru'):
+        if RUSSIAN_NAME.match(label):
+            n, t = by_label.get(label, (0, 0))
+            by_label[label] = (n + people[q], max(t, top[q]))
+    rows = ['%s\t%d\t%d' % (label, n, t) for label, (n, t) in sorted(by_label.items(), key=lambda x: (-x[1][0], x[0]))]
+    check_kept('family_names_ru.tsv', len(rows), len(old_rows('family_names_ru.tsv')))
+    write('family_names_ru.tsv', rows)
+    record('family', ['family_names_ru.rq', 'family_names_ru.tsv'])
+    print('family_names_ru.tsv: %d names' % len(rows))
+
+
+# The label of a given name in a language of given_names_other.rq: one word in its letters.
+OTHER_NAME = {'en': re.compile(r'^[A-Z][a-z]+$'), 'he': re.compile(r'^[\u05d0-\u05ea]+$')}
+
+
+def given_other():
+    template = read('given_names_other.rq')
+    people = {}  # language -> {item: people}
+    for entry in re.search(r'^# COUNTRIES: (.+)$', template, re.M).group(1).split():
+        lang, country, least = entry.split(':')
+        if lang not in OTHER_NAME or not re.match(r'^Q\d+$', country) or not least.isdigit():
+            sys.exit('unexpected country: %r' % entry)
+        print('querying given_names_other.rq for %s' % entry, file=sys.stderr)  # the USA take about two minutes
+        bindings = query(template.replace('%COUNTRY%', country).replace('%MIN_PEOPLE%', least))
+        if not bindings:
+            sys.exit('given_names_other.rq returned no name for %s; stopping, the snapshot is unchanged' % entry)
+        for b in bindings:
+            m, count = ITEM.match(b['name']['value']), value(b, 'people')
+            if not m or not count.isdigit():
+                sys.exit('unexpected name or count: %r %r' % (b['name']['value'][:80], count))
+            counts = people.setdefault(lang, {})
+            counts[m.group(1)] = counts.get(m.group(1), 0) + int(count)
+        time.sleep(2)
+    files = ['given_names_other.rq']
+    for lang, counts in people.items():
+        by_label = {}
+        for q, label in labels_of(counts, lang):
+            if OTHER_NAME[lang].match(label):
+                by_label[label] = by_label.get(label, 0) + counts[q]
+        out = 'given_names_%s.tsv' % lang
+        rows = ['%s\t%d' % (label, n) for label, n in sorted(by_label.items(), key=lambda x: (-x[1], x[0]))]
+        check_kept(out, len(rows), len(old_rows(out)))
+        write(out, rows)
+        files.append(out)
+        print('%s: %d names' % (out, len(rows)))
+    record('given_other', files)
+
+
+CHARACTER_MIN_LINKS = 30
+
+
+def characters():
+    template = read('characters.rq').replace('%MIN_LINKS%', str(CHARACTER_MIN_LINKS))
+    items = {}
+    for cls in re.search(r'^# CLASSES: (.+)$', template, re.M).group(1).split():
+        if not re.match(r'^Q\d+$', cls):
+            sys.exit('unexpected class: %r' % cls)
+        print('querying characters.rq for %s' % cls, file=sys.stderr)
+        bindings = query(template.replace('%CLASS%', cls))
+        if not bindings:
+            sys.exit('characters.rq returned no item for %s; stopping, the snapshot is unchanged' % cls)
+        for b in bindings:
+            m, links, sex = ITEM.match(b['item']['value']), value(b, 'links'), value(b, 'sex')
+            if not m or not links.isdigit() or sex not in ('f', 'm', ''):
+                sys.exit('unexpected item, sitelinks or sex: %r' % b['item']['value'][:80])
+            old = items.setdefault(m.group(1), [links, sex, value(b, 'en'), value(b, 'ru')])
+            if old[1] != sex:
+                old[1] = ''  # two of them: not told
+        time.sleep(2)
+    rows = ['\t'.join([q] + it) for q, it in sorted(items.items(), key=lambda x: int(x[0][1:])) if it[2] or it[3]]
+    check_kept('characters.tsv', len(rows), len(old_rows('characters.tsv')))
+    write('characters.tsv', rows)
+    record('characters', ['characters.rq', 'characters.tsv'])
+    print('characters.tsv: %d characters' % len(rows))
+
+
+def organisations():
+    items = {}
+    for b in query(read('organisations_il.rq')):
+        m, links = ITEM.match(b['item']['value']), value(b, 'links')
+        if not m or not links.isdigit():
+            sys.exit('unexpected item or sitelinks: %r' % b['item']['value'][:80])
+        item = items.setdefault(m.group(1), [links, value(b, 'en'), value(b, 'ru'), set()])
+        alias = value(b, 'alias')
+        if alias and '|' not in alias:
+            item[3].add(alias)
+    rows = ['\t'.join([q, it[0], it[1], it[2], '|'.join(sorted(it[3]))]) for q, it in sorted(items.items(), key=lambda x: int(x[0][1:]))
+            if any(ONE_WORD.match(w) for w in [it[2]] + sorted(it[3]))]
+    if not rows:
+        sys.exit('organisations_il.rq returned nothing; stopping, the snapshot is unchanged')
+    check_kept('organisations_il.tsv', len(rows), len(old_rows('organisations_il.tsv')))
+    write('organisations_il.tsv', rows)
+    record('organisations', ['organisations_il.rq', 'organisations_il.tsv'])
+    print('organisations_il.tsv: %d organisations' % len(rows))
 
 
 PLACE_QUERIES = ('places_settlements.rq', 'places_geo.rq', 'places_cities.rq')
@@ -294,7 +444,10 @@ def surnames():
     print('surnames_ru.tsv: %d of %d candidates' % (len(found), len(candidates)))
 
 
+COMMANDS = {'brands': brands, 'more_brands': more_brands, 'surnames': surnames, 'given': given, 'given_other': given_other,
+            'family': family, 'characters': characters, 'organisations': organisations, 'places': places}
+
 if __name__ == '__main__':
-    if len(sys.argv) != 2 or sys.argv[1] not in ('brands', 'surnames', 'given', 'places'):
+    if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
         sys.exit(__doc__)
-    {'brands': brands, 'surnames': surnames, 'given': given, 'places': places}[sys.argv[1]]()
+    COMMANDS[sys.argv[1]]()

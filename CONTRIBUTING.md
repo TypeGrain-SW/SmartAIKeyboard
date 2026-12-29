@@ -5,6 +5,9 @@ Thank you for helping. How to build, test and open a pull request:
 In short: every change starts with an issue that has labels and a milestone, the pull request says
 `Closes #N`, passes CI and a code review, and is squash-merged.
 
+A change of a library's version also needs its checksums:
+[docs/dependency-checksums.md](docs/dependency-checksums.md).
+
 ## License of contributions
 
 Typegrain's code is under the [PolyForm Noncommercial License 1.0.0](LICENSE), and the author also
