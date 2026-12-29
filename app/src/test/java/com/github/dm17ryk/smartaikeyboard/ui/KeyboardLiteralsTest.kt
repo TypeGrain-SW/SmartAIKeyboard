@@ -36,7 +36,9 @@ class KeyboardLiteralsTest {
         assertEquals(listOf("Copy", "Copy the art", "Hide keyboard", "Cleared", "Downloads", "Space"), texts(source))
     }
 
-    private fun texts(source: String) = SettingsLiteralsTest.literalTexts(source, CALLS).filter { WORD.containsMatchIn(it) }
+    /** The texts with words in them; an escape such as \u00AB is a sign, not a word. */
+    private fun texts(source: String) =
+        SettingsLiteralsTest.literalTexts(source.replace(ESCAPE, ""), CALLS).filter { WORD.containsMatchIn(it) }
 
     private fun sources(): List<Pair<String, String>> {
         val main = AppSources.roots.first { it.path.replace('\\', '/').contains("src/main/") }
@@ -50,6 +52,7 @@ class KeyboardLiteralsTest {
     private companion object {
         /** Two letters in a row; "dp" and the like never reach these calls. */
         val WORD = Regex("""\p{L}{2,}""")
+        val ESCAPE = Regex("""\\u[0-9A-Fa-f]{4}""")
 
         /** The calls whose text arguments a person reads or a screen reader says. */
         val CALLS = Regex(

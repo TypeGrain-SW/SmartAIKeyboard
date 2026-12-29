@@ -198,4 +198,5 @@
     <string name="style_own_forget_desc">מחיקת ״%1$s״ מההנחיות האחרונות</string>
     <string name="menu_close">סגירה</string>
     <string name="menu_close_desc">סגירת הרשימה</string>
+    <string name="translate_open_ai_settings">פתיחת ״בינה מלאכותית במכשיר״</string>
 </resources>

@@ -41,7 +41,7 @@ class DownloadService : Service() {
                 stop()
                 return
             }
-            notify(DownloadNotice.of(this, queue.items()))
+            notify(DownloadNotice.of(this@DownloadService, queue.items()))
             main.postDelayed(this, TICK_MS)
         }
     }

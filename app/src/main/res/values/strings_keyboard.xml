@@ -159,4 +159,5 @@
         <item quantity="one">Paste the newest copy, %1$d character</item>
         <item quantity="other">Paste the newest copy, %1$d characters</item>
     </plurals>
+    <string name="translate_open_ai_settings">Open On-device AI settings</string>
 </resources>

@@ -417,7 +417,7 @@ class TranslatePanelController(
         view.showStatus("")
         if (why == Why.AI_MODEL_CHOSEN || why == Why.AI_MODEL_FOR_LANGUAGE) {
             rowAction = RowAction.AI_SETTINGS
-            view.showDownload("Open On-device AI settings", wifiOnly = null, downloading = false)
+            view.showDownload(context.getString(R.string.translate_open_ai_settings), wifiOnly = null, downloading = false)
         }
     }
 
