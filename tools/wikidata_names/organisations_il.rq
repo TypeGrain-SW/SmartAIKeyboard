@@ -1,0 +1,11 @@
+# Israel's parliament, forces, services and parties with at least 25 sitelinks, with their Russian labels and
+# aliases (#725): the short words Russian speakers there use. Run by fetch.py on https://query.wikidata.org/.
+# parliaments (four kinds), armed forces, intelligence and security services, government agencies, parties
+SELECT ?item ?links ?en ?ru ?alias WHERE {
+  { SELECT DISTINCT ?item ?links WHERE {
+      VALUES ?kind { wd:Q35749 wd:Q11204 wd:Q37002670 wd:Q375928 wd:Q772547 wd:Q47913 wd:Q1639780 wd:Q15925165 wd:Q327333 wd:Q7278 wd:Q732717 wd:Q17149090 }
+      ?item wdt:P17 wd:Q801 ; wdt:P31 ?kind ; wikibase:sitelinks ?links . FILTER(?links >= 25) } }
+  OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = "en") }
+  OPTIONAL { ?item rdfs:label ?ru FILTER(LANG(?ru) = "ru") }
+  OPTIONAL { ?item skos:altLabel ?alias FILTER(LANG(?alias) = "ru") }
+}

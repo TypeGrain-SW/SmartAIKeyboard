@@ -1049,9 +1049,9 @@
 Леване	0	0	-	-	sure	name	Леван
 Леваном	0	0	-	-	sure	name	Леван
 Левану	0	0	-	блевану 0.1 / 8.7	sure	name	Леван
-Леве	0	0	hand list GIVEN_OFFER	левее 3.6 / 3.4	?d	offered, a slip close	Лёва
+Леве	0	0	hand list GIVEN_OFFER	-	?d	offered	Лёва
 Левой	1	125	Tatoeba in lower case	-	?o	offered	Лёва
-Леву	0	0	hand list GIVEN_OFFER	левую 3.2 / 3.4	?o	offered, a slip close	Лёва
+Леву	0	0	hand list GIVEN_OFFER	-	?o	offered	Лёва
 Левы	0	0	лев (NOUN) 2088, левый (ADJS) 7790	-	?o	offered	Лёва
 Леле	0	0	-	-	-	listed by another rule	Лёля
 Лелей	0	0	лелеять (VERB) 262	-	?o	offered	Лёля
@@ -1167,7 +1167,7 @@
 Людмилу	0	0	-	-	sure	name	Людмила
 Людмилы	0	0	-	-	sure	name	Людмила
 Людой	0	0	-	любой 10.4 / 0.8	-	left out: a slip of "любой" more often than meant	Люда
-Люду	0	1	Tatoeba in lower case	блюду 0.2 / 1.2	?o	offered	Люда
+Люду	0	1	Tatoeba in lower case	-	?o	offered	Люда
 Люды	0	0	люд (NOUN) 268	-	?o	offered	Люда
 Ляле	0	0	-	-	sure	name	Ляля
 Лялей	0	0	-	-	sure	name	Ляля
@@ -1270,7 +1270,7 @@
 Матвею	0	0	-	-	sure	name	Матвей
 Матвея	1	0	-	-	-	listed by another rule	Матвей
 Маша	119	0	маш (NOUN) 43	-	-	listed by another rule	Маша
-Маше	72	5	маш (NOUN) 43	машет 1.0 / 824.1	sure	name	Маша
+Маше	72	5	маш (NOUN) 43	-	-	listed by another rule	Маша
 Машей	33	0	-	маршей 0.1 / 593.1	sure	name	Маша
 Маши	61	0	махать (VERB) 1167	-	-	listed by another rule	Маша
 Машу	74	2	a frequent word's form (offer_only)	-	-	listed by another rule	Маша
@@ -1806,9 +1806,9 @@
 Степане	0	0	-	-	sure	name	Степан
 Степаном	0	0	-	-	sure	name	Степан
 Степану	0	0	-	-	sure	name	Степан
-Степе	0	0	степ (NOUN) 86	стене 1.9 / 30.9	?d	offered	Стёпа
+Степе	0	0	степ (NOUN) 86	-	?d	offered	Стёпа
 Степой	0	0	-	стеной 0.4 / 22.3	sure	name	Стёпа
-Степу	0	0	степ (NOUN) 86	стену 1.9 / 31.1	?o	offered	Стёпа
+Степу	0	0	степ (NOUN) 86	-	?o	offered	Стёпа
 Степы	0	0	степ (NOUN) 86	стены 2.2 / 36.5	?o	offered	Стёпа
 Стёпа	12	0	-	-	sure	name	Стёпа
 Стёпе	0	0	-	-	sure	name	Стёпа
@@ -2184,7 +2184,7 @@
 Юрис	0	0	-	-	-	not taken: another language's spelling (GIVEN_DENY)	Юрис
 Юрию	3	0	-	-	-	listed by another rule	Юрий
 Юрия	3	0	-	-	-	listed by another rule	Юрий
-Юрой	0	0	юра (NOUN): no other form counted	юной 0.3 / 13.1	sure	name	Юра
+Юрой	0	0	юра (NOUN): no other form counted	-	sure	name	Юра
 Юру	0	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
 Юры	1	0	юр (NOUN), юра (NOUN): no other form counted	-	sure	name	Юра
 Юхан	0	0	-	-	sure	name	Юхан
