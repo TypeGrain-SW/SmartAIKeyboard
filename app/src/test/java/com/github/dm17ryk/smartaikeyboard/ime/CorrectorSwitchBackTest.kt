@@ -88,6 +88,17 @@ class CorrectorSwitchBackTest {
         assertFalse(repository.isLoading("en"))
     }
 
+    /** The suggestions' thread, stopped as the keyboard ends, must not take the app down (#982). */
+    @Test
+    fun `a thread stopped while it waits for the learned words gets none`() {
+        try {
+            Thread.currentThread().interrupt()
+            assertNull(repository.learnedWordsOf("he"))
+        } finally {
+            Thread.interrupted()
+        }
+        assertNotNull(repository.learnedWordsOf("he"))
+    }
     @Test
     fun `back to Russian before English finished loading lets the English load go`() {
         val russian = load("ru")

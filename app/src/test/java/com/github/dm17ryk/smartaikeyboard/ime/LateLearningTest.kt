@@ -252,6 +252,24 @@ class LateLearningTest {
     }
 
     @Test
+    fun `a word with a mark of another language is not learned, checked late or left (#994)`() {
+        val text = "col\u00B7legi"
+        for (left in listOf(true, false)) {
+            val p = Phone("en")
+            // As the session reports it while no dictionary says which marks the language writes.
+            val w = CommittedWord(text, text, corrected = false, touches = null, unread = Unread(" "))
+            if (!left) p.ready()
+            p.learner.onCommitted(w)
+            p.learner.onCommitted(CommittedWord("hello", "hello", corrected = false, touches = null))
+            if (left) p.ready()
+            assertEquals("$left", 1, p.learner.pending)
+            p.learner.finish("$text hello")
+            assertEquals(1.0, p.uses("hello"), 0.0)
+            assertEquals(0.0, p.uses(text), 0.0)
+        }
+    }
+
+    @Test
     fun `a private field forgets the words that wait for the dictionary`() {
         for (sent in listOf(true, false)) {
             val p = Phone("ru")
