@@ -73,14 +73,15 @@ class PackWordMarksTest {
         LanguagePacks.reset()
     }
 
-    /** Puts the pack on the phone, as an install leaves it; [rules] are the fields of its manifest about marks. */
-    private fun install(rules: String = """"wordMarks": "·", "letterMarks": "·",""") {
+    /** Puts the pack on the phone, as an install leaves it; [rules] are the rules of its manifest. */
+    private fun install(rules: String = """"wordMarks": "·", "letterMarks": "·"""") {
         val dir = File(ctx.noBackupFilesDir, "langpacks/ca/1").apply { mkdirs() }
         val words = listOf("de" to 900, "el" to 800, "escola" to 300, "col·legi" to 400, "paral·lel" to 200, "intel·ligent" to 100)
         File(dir, "words.tsv").writeText(words.joinToString("") { (word, count) -> "$word\t$count\n" })
         File(dir, PackSource.MANIFEST).writeText(
             """{"format": 6, "minFormat": 6, "kind": "language", "id": "ca", "version": 1, "name": "Català", "englishName": "Catalan",
-            "script": "Latn", $rules "files": {"words.tsv": {"sha256": "${"0".repeat(64)}", "bytes": 1}}}""",
+            "script": "Latn", "layouts": ["qwerty"], "rules": {$rules},
+            "files": {"words.tsv": {"sha256": "${"0".repeat(64)}", "bytes": ${File(dir, "words.tsv").length()}}}}""",
         )
         LanguagePacks.reset()
         assertEquals(listOf("ca"), LanguagePacks.store(ctx).installed().map { it.id })
@@ -168,10 +169,10 @@ class PackWordMarksTest {
 
     @Test
     fun `the deletion of a word takes the word with its mark`() {
-        assertEquals(4, wordBack("el col·legi"))
+        assertEquals(4, TextUnits.wordBack("el col·legi"))
         install()
-        assertEquals(8, wordBack("el col·legi"))
-        assertEquals(8, wordForward("col·legi de"))
+        assertEquals(8, TextUnits.wordBack("el col·legi"))
+        assertEquals(8, TextUnits.wordForward("col·legi de"))
     }
 
     @Test
@@ -195,7 +196,7 @@ class PackWordMarksTest {
 
     @Test
     fun `a pack that does not say so has its words never checked, as Hebrew has`() {
-        install(""""wordMarks": "·",""")
+        install(""""wordMarks": "·"""")
         corrector = load().also { it.personal = PersonalModel("ca") }
         type("col·lgei ")
         assertEquals("col·lgei ", editor.toString())
@@ -207,7 +208,8 @@ class PackWordMarksTest {
     fun `the pack removed in the middle of a word leaves a keyboard that types`() {
         installed()
         type("el col·le")
-        assertTrue(LanguagePacks.store(ctx).remove("ca"))
+        LanguagePacks.store(ctx).remove("ca") // its answer is not asked: Windows keeps the file of the mapped words
+        assertEquals(emptyList<PackSource>(), LanguagePacks.store(ctx).installed())
         assertFalse('·' in WordMarks)
         type("gi ")
         assertEquals("el col·legi ", editor.toString())
