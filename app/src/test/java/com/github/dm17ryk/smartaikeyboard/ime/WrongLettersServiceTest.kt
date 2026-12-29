@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -114,7 +115,6 @@ class WrongLettersServiceTest {
             InputType.TYPE_CLASS_NUMBER,
         )) {
             open(type)
-            letters("en")
             type("ghbdtn")
             settle()
             assertNull("field $type", shownOffer())
@@ -146,7 +146,6 @@ class WrongLettersServiceTest {
     fun `only a language that is on is offered`() {
         TypingPrefs(service).languages = "en,he"
         open(InputType.TYPE_CLASS_TEXT)
-        letters("en")
         type("ghbdtn")
         settle()
         assertNull(shownOffer())
@@ -166,6 +165,8 @@ class WrongLettersServiceTest {
         start = 0
         end = 0
         idle()
+        // A field opens in the app's own language (#147): each test starts on the English letters.
+        letters("en")
     }
 
     private fun language() = call("currentLangCode") as String

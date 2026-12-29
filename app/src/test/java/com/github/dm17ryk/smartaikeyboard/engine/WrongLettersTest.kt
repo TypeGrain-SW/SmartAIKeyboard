@@ -33,11 +33,6 @@ class WrongLettersTest {
     }
 
     @Test
-    fun `an apostrophe of English is typed with the Russian letter on its key`() {
-        assertEquals("en don't", text("ru", "вщтэе"))
-    }
-
-    @Test
     fun `another layout of the page is read from its keys`() {
         val azerty = LetterPlaces.of("en", TestData.letterRows(File(TestData.moduleDir, "src/main/assets/layouts/azerty.xml")))
         assertEquals("ый", azerty.retype("sa", places("ru")))
@@ -77,8 +72,8 @@ class WrongLettersTest {
     fun `words, names and typos are hardly ever taken for wrong letters`() {
         for (here in LANGS) {
             val corrector = corrector(here)
-            fun wrong(words: Collection<String>) = words.filter { offer(here, it, corrector = corrector) != null }
-            val known = wrong(TestData.lexicon(here).words().filter { places(here).spells(here, it) })
+            fun wrong(words: Collection<String>) = words.filter { places(here).spells(here, it) && offer(here, it, corrector = corrector) != null }
+            val known = wrong(TestData.lexicon(here).words())
             assertEquals("$here: known words offered as others", emptyList<String>(), known)
             val names = names(here)
             val wrongNames = wrong(names)
@@ -106,7 +101,7 @@ class WrongLettersTest {
         }
     }
 
-    /** Whether some other page spells a listed word with these letters: the others need no corrector to know. */
+    /** Whether some other page spells a listed word with these letters: of the rest there is nothing to offer, and no corrector is asked. */
     private fun LetterPlaces.spells(here: String, word: String) =
         pages(here, LANGS).any { p -> retype(word.lowercase(), p.places)?.let(p.lexicon::contains) == true }
 

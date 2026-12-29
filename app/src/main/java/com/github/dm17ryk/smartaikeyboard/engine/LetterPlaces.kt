@@ -19,7 +19,6 @@ class LetterPlaces private constructor(private val places: Map<Char, Int>) {
         /** The place of the first letter of the first row, where a computer has marks before it: Hebrew's "/" and "'" on Q and W. */
         private val FIRST_KEY = mapOf("he" to 2)
         private const val ROW = 100
-        private const val LATIN_MIDDLE_ROW = 9
 
         /** The places of language [lang]'s letter page with these key [rows] (labels); a row without letters does not count. */
         fun of(lang: String, rows: List<List<String>>): LetterPlaces {
@@ -27,10 +26,6 @@ class LetterPlaces private constructor(private val places: Map<Char, Int>) {
             rows.filter { row -> row.any(::isLetter) }.forEachIndexed { r, row ->
                 val first = if (r == 0) FIRST_KEY[lang] ?: 0 else 0
                 row.forEachIndexed { i, key -> if (isLetter(key)) places[key[0].lowercaseChar()] = r * ROW + first + i }
-                // The apostrophe is two keys after L there, where Russian has "э": "вщтэе" is "don't".
-                if (r == 1 && row.size == LATIN_MIDDLE_ROW && row.all { it.length == 1 && it[0].lowercaseChar() in 'a'..'z' }) {
-                    places['\''] = r * ROW + LATIN_MIDDLE_ROW + 1
-                }
             }
             return LetterPlaces(places)
         }
