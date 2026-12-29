@@ -7,7 +7,7 @@
 | `../layouts.py` | Checks all of it; `python -I tools/langpacks/layouts.py de` draws the layouts of one language |
 | `../test_layouts.py` | Tests: `python3 tools/langpacks/test_layouts.py` |
 
-The app does not read these files yet.
+The app has copies of `qwerty`, `qwertz`, `azerty`, `colemak` and `dvorak` in `app/src/main/assets/layouts/`. After a change here copy the file there: `test_layouts.py` fails while they differ. The app does not read the others yet.
 
 ## The table
 
