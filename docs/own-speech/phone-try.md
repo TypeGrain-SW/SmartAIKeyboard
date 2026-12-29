@@ -7,7 +7,19 @@ For #998. Only a debug build has it, and it is off until you choose it. How the 
 
 1. A phone with an arm64 processor. GigaAM (Russian and English) needs about 4 GB of memory or more, Hebrew about
    3 GB.
-2. Install the debug build from the pull request's CI run (artifact `app-debug`) over the test build you have.
+2. Install the debug build from the pull request's CI run (artifact `app-debug`). CI signs it with a key of its
+   own, so sign it again with this PC's debug key first, the one the dev builds have. Then it goes over the dev build
+   and keeps your settings and words (`-d`, because its version number is lower):
+
+   ```
+   & "$env:LOCALAPPDATA\Android\Sdk\build-tools\<version>\apksigner.bat" sign --ks "$env:USERPROFILE\.android\debug.keystore" --ks-pass pass:android app-debug.apk
+   adb -s <serial> install -r -d app-debug.apk
+   ```
+
+   If `adb` says that the signatures differ, stop: uninstalling the app first would delete your settings and words.
+   A phone with a GitHub token saved in the Debug settings puts the newest dev build back by itself when the
+   keyboard hides. Remove the token there for the time of the try. Without one, this build does not update itself;
+   install a dev build by hand afterwards.
 3. Copy the models (305 MB) from the PC. First only a check on the PC, then the copy:
 
    ```
