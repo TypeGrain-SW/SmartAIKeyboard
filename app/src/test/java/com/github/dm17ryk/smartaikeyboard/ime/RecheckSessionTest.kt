@@ -82,6 +82,53 @@ class RecheckSessionTest {
 
     private val en = Setup("en")
 
+    // ------------------------------------------------------------------ the last word, typed on the wrong letters (#982)
+
+    @Test
+    fun `a word typed on the wrong letters is offered after Space, and the tap teaches nothing`() {
+        en.type("so ghbdtn ")
+        assertTrue(en.session.offerOtherLetters("ghbdtn", "привет", "ru"))
+        assertEquals("ghbdtn" to "привет", en.session.recheckOffered)
+        assertEquals("ru", en.session.offeredLetters)
+        assertEquals("the offer changes nothing", "so ghbdtn ", en.editor.toString())
+        assertTrue(en.session.takeRecheckOffer())
+        assertEquals("so привет ", en.editor.toString())
+        assertNull(en.session.recheckOffered)
+        assertNull(en.session.offeredLetters)
+        repeat(3) { en.learner.finish(en.editor.toString()) }
+        assertFalse(en.corrector.isKnown("ghbdtn"))
+        assertFalse(en.corrector.isKnown("привет"))
+        assertTrue(en.rechecks.isEmpty())
+    }
+
+    @Test
+    fun `an answer that comes after the cursor moved is not offered, even after the same word`() {
+        en.type("ghbdtn so ghbdtn ")
+        val moves = en.session.cursorMoves
+        en.editor.text.setLength("ghbdtn ".length) // the editor shows the text up to the cursor
+        en.session.onCursorMoved()
+        assertFalse(en.session.offerOtherLetters("ghbdtn", "привет", "ru", moves))
+        assertNull(en.session.recheckOffered)
+    }
+
+    @Test
+    fun `the next key, a changed text or another word ends the offer after Space`() {
+        en.type("ghbdtn ")
+        assertFalse("another word", en.session.offerOtherLetters("hello", "привет", "ru"))
+        assertTrue(en.session.offerOtherLetters("ghbdtn", "привет", "ru"))
+        en.type("a")
+        assertNull(en.session.recheckOffered)
+        val moved = Setup("en")
+        moved.type("ghbdtn ")
+        assertTrue(moved.session.offerOtherLetters("ghbdtn", "привет", "ru"))
+        moved.editor.text.append("x")
+        assertFalse(moved.session.takeRecheckOffer())
+        assertEquals("ghbdtn x", moved.editor.toString())
+        moved.type("ghbdtn ")
+        moved.editor.text.append("x")
+        assertFalse("not the last word any more", moved.session.offerOtherLetters("ghbdtn", "привет", "ru"))
+    }
+
     // ------------------------------------------------------------------ the change
 
     @Test
