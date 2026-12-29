@@ -2624,6 +2624,7 @@ class LlmKeyboardService : InputMethodService() {
         editOpen = false
         voicePanel = null
         voiceOpen = false
+        voiceIfUsed?.cancel() // the phone turned, or its theme changed: nothing listens without its panel
         // Dropped with the old view: its model client is released too, so no binding is left behind.
         artPanel?.let { it.close(); it.destroy() }
         artPanel = null
