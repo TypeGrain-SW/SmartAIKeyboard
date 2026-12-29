@@ -627,7 +627,8 @@ class MisspellingsTest {
         val table = TestData.misspellings("he")
         val prefixes = LanguageRules.builtIn("he").wordPrefixes
         for (word in lexicon.words()) assertTrue(word, he.isKnown(word))
-        for (word in lexicon.words().take(20_000)) for (prefix in prefixes) {
+        // The prefix rule reads no word of one letter ([Corrector.isKnown]).
+        for (word in lexicon.words().take(20_000).filter { it.length >= 2 }) for (prefix in prefixes) {
             val form = prefix + word
             if (he.isKnown(form)) continue
             assertTrue("$form: no line of the table", prefixes.any { form.startsWith(it) && table.fixOf(form.drop(it.length)) != null } || table.fixOf(form) != null)
