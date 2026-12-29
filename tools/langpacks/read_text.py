@@ -39,8 +39,9 @@ MAX_FOREIGN = 0.25
 # Ethiopic, Canadian, Khmer, Mongolian, Balinese, Santali, Chinese, Lisu, Vai, Bamum, Javanese and Meitei ones.
 END_SIGNS = ('.!?…\u061f\u06d4\u0589\u0700-\u0702\u07f9\u0964\u0965\u0f0d\u0f0e\u104b\u1362\u1367\u1368\u166e\u17d4\u17d5'
              '\u1803\u1809\u1b5e\u1b5f\u1c7e\u1c7f\u3002\uff01\uff1f\ua4ff\ua60e\ua60f\ua6f3\ua6f7\ua9c8\ua9c9\uabeb')
-SENTENCE_END = re.compile(r'[%s]["»”“\')\]]*\s+(?=[^\w\s]*([^\W\d_]))' % END_SIGNS)
-ENDS = re.compile(r'[%s]["»”“\')\]]*$' % END_SIGNS)
+CLOSING = r'(?:\s?["»«”“’‘\'›‹)\]])*'  # French has a space before "»", German closes with "«"
+SENTENCE_END = re.compile(r'[%s]%s\s+(?=[^\w\s]*([^\W\d_]))' % (END_SIGNS, CLOSING))
+ENDS = re.compile(r'[%s]%s$' % (END_SIGNS, CLOSING))
 NO_CAPITALS = re.compile('[\u10d0-\u10ff]')  # Georgian letters are small ones to Unicode, but its sentences start with them
 IN_ITALICS = '\ue000'  # stands for a text in italics: a paragraph may start with it, but not with the "|" of a table
 PARTING = re.compile(r'[:;()\[\]{}"«»„“”‹›—–|/=<>*•‘%s%s]' % (END_SIGNS, IN_ITALICS))
