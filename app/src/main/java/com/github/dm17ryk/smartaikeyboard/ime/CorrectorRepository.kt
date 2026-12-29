@@ -112,6 +112,14 @@ class CorrectorRepository(
         synchronized(cacheLock) { return if (loadedLang == lang) corrector else null }
     }
 
+    /**
+     * The corrector of [lang] as [get] gives it, or while it is the one kept for a switch back (#625): a word
+     * typed before a language switch is checked with it (#964). Null once it was let go. Not to be kept.
+     */
+    fun loaded(lang: String): Corrector? {
+        synchronized(cacheLock) { return if (loadedLang == lang) corrector else spare?.takeIf { spareLang == lang } }
+    }
+
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
     fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true, offerRude: Boolean = false) {
         this.strength = strength
