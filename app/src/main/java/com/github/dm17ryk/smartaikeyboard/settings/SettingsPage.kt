@@ -71,6 +71,8 @@ enum class SettingsPage(
      * ([LogsOffer]); never from a link ([linkable]) or a list. Back goes home ([backFrom]).
      */
     LOGS_STEP("📊", R.string.logs_section, R.string.page_logs_step_desc, false, parent = HELP_US),
+    /** The tutorial (#114): opened once by itself on a fresh install, and from About ([TutorialStep]). */
+    TUTORIAL("🎓", R.string.tutorial_title, R.string.tutorial_desc, false, parent = ABOUT),
     /** The emoticons and their emoji, both ways (#288), opened from Help & feedback. */
     EMOTICONS("🙂", R.string.emoticons_title, R.string.emoticons_row_desc, false, parent = HELP),
     /**
@@ -115,13 +117,13 @@ enum class SettingsPage(
 }
 
 /**
- * Where Back goes from [page]: from the first-run step opened by itself ([stepFromHome]), the home
+ * Where Back goes from [page]: from the tutorial or the first-run step opened by itself ([stepFromHome]), the home
  * list; from the feedback form opened on the first-run step ([feedbackFrom]), back to the step
  * (#278); from the typing logs' step (#455), the home list; else the page's parent (the home list for
  * a page without one).
  */
 internal fun backFrom(page: SettingsPage?, stepFromHome: Boolean, feedbackFrom: SettingsPage?): SettingsPage? = when {
-    page == SettingsPage.HELP_US && stepFromHome -> null
+    (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL) && stepFromHome -> null
     page == SettingsPage.LOGS_STEP -> null
     page == SettingsPage.FEEDBACK && feedbackFrom == SettingsPage.HELP_US -> SettingsPage.HELP_US
     else -> page?.parent
@@ -214,6 +216,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.DOWNLOADS -> downloadsPage(host)
     SettingsPage.HELP_US -> helpUsPage(host)
     SettingsPage.LOGS_STEP -> logsStepPage(host)
+    SettingsPage.TUTORIAL -> tutorialPage(host)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)
     SettingsPage.MY_SOUNDS -> mySoundsPage(host)
