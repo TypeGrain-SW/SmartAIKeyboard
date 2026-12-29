@@ -4,3 +4,8 @@
 # list has no other form of it first ("рорка" and "мелтона" stay: the list has "рорк" and "мелтон", the
 # names Рорк and Мелтон).
 есеис	# no Russian word or name; offered for a mistyped "каким" (#829)
+жытиа	# "жития" misspelt (#1016)
+# KOI8 text read as Windows-1251 in the subtitles (#1016): the word it was follows each.
+анчяэ	# боюсь
+мюдечяэ	# надеюсь
+янахпючяэ	# собираюсь
