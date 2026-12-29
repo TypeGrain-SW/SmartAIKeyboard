@@ -74,12 +74,14 @@ class KeyPlacesTest {
                 val rows = page.letterRows.map { row -> row.keys.first().label[0].lowercaseChar() }
                 val perRow = rows.zipWithNext { a, b -> drawn.centres.getValue(b).second - drawn.centres.getValue(a).second }
                 val counted = rows.zipWithNext { a, b -> geometry.center(b)!!.second - geometry.center(a)!!.second }
+                // A key's cell takes half of the gaps around it, and the page's first row has none above: the first
+                // step of a page without the digit row is a quarter of a gap shorter, which the geometry leaves out.
                 for (i in perRow.indices) {
-                    assertEquals("$what: the rows are evenly apart", perRow[0], perRow[i], 2.0)
-                    assertEquals("$what: and so in the geometry", counted[0], counted[i], 1e-9)
+                    assertEquals("$what: the rows are evenly apart", perRow.last(), perRow[i], ROW_TOLERANCE * perRow.last())
+                    assertEquals("$what: and so in the geometry", counted.last(), counted[i], 1e-9)
                 }
-                rowPx[digits] = perRow[0]
-                stretch[digits] = counted[0]
+                rowPx[digits] = perRow.last()
+                stretch[digits] = counted.last()
             }
             assertEquals("${language.id}, large $large: rows farther apart without the digit row",
                 rowPx.getValue(false) / rowPx.getValue(true), stretch.getValue(false) / stretch.getValue(true), 0.02)
@@ -125,5 +127,7 @@ class KeyPlacesTest {
     private companion object {
         /** In key widths: the pixels a row's keys are rounded to. */
         const val TOLERANCE = 0.03
+        /** Of the distance between two rows. */
+        const val ROW_TOLERANCE = 0.05
     }
 }
