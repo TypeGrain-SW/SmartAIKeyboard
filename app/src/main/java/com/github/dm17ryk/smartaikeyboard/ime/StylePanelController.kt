@@ -190,10 +190,8 @@ class StylePanelController(
         showChoices()
         answer = ""
         applied = null
-        host.limited {
-            host.finishWord()
-            readScope()
-        }
+        // The word being typed stays open: it ends when an answer goes into the field (#940).
+        host.limited { readScope() }
         model = runner.model
         view.showStatus(
             if (runner.modelReady) "Runs on this phone with ${model.displayName}. Nothing leaves it."
