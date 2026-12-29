@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,8 +13,10 @@ class MisspellingsTest {
     private val en = TestData.corrector("en")
     private val ru = TestData.corrector("ru")
 
-    /** Languages with a table; Hebrew has none (see the PR of #205). */
-    private val langs = listOf("en", "ru")
+    private val he = TestData.corrector("he")
+
+    /** Languages with a table: Hebrew too since #984. */
+    private val langs = listOf("en", "ru", "he")
 
     // ------------------------------------------------------------ loading
 
@@ -38,10 +41,10 @@ class MisspellingsTest {
     }
 
     @Test
-    fun `every table loads, and hebrew has none`() {
+    fun `every table loads`() {
         assertTrue(TestData.misspellings("ru").size >= 100)
         assertTrue(TestData.misspellings("en").size >= 50)
-        assertEquals(0, TestData.misspellings("he").size)
+        assertTrue(TestData.misspellings("he").size >= 200)
     }
 
     // ------------------------------------------------------------ the tables themselves
@@ -52,10 +55,17 @@ class MisspellingsTest {
             "дезайнер", "хотяб", "еслиб", "еслибы", "когдаб", "ктоб", "былоб", "какбы", "вродебы", "будтобы", "какбудто",
             "чеж",  // #885
             "севодня",  // #570
+            "андройд", "андройда", "андройду", "андройдом", "андройде", "андройды", "андройдов", "андройдам", "андройдами",  // #906
             "проэкта", "проэкту", "проэктом", "проэкте", "проэкты", "проэктов", "проэктам", "проэктами", "проэктах",  // #803: the forms of "проэкт"
         ),
         "en" to setOf("theyd", "neednt", "mightve", "mustve", "thatll", "itd", "wholl", "whod"),  // #921
     )
+
+    /** The words below a table's line "#not in the word list" (#984): reported ones too, told by the file itself. */
+    private fun belowMark(lang: String): Set<String> = TestData.source(lang).open(LanguageEntry.MISSPELLINGS)!!.use { reader ->
+        reader.readLines().dropWhile { !it.startsWith("#not in the word list") }.drop(1)
+            .map { it.substringBefore('#').trim() }.filter { '\t' in it }.map { it.substringBefore('\t').trim() }.toSet()
+    }
 
     /** The English endings after an apostrophe, and the two words that are no contraction with one (#921): the list has no word with one. */
     private val contractionEndings = setOf("t", "m", "s", "d", "re", "ve", "ll")
@@ -66,7 +76,7 @@ class MisspellingsTest {
         for (lang in langs) {
             val raw = TestData.rawLexicon(lang)
             val lexicon = TestData.lexicon(lang)
-            val reportedHere = reported[lang].orEmpty()
+            val reportedHere = reported[lang].orEmpty() + belowMark(lang)
             for (wrong in TestData.misspellings(lang).words) {
                 if (wrong in reportedHere) {
                     assertFalse("$lang $wrong is in the dictionary file: not a reported word", raw.contains(wrong))
@@ -182,7 +192,7 @@ class MisspellingsTest {
     /** What the user typed while looking for the right form: never offered a table word. */
     @Test
     fun `a misspelling is never suggested`() {
-        for ((c, lang) in listOf(ru to "ru", en to "en")) {
+        for ((c, lang) in listOf(ru to "ru", en to "en", he to "he")) {
             val table = TestData.misspellings(lang)
             for (wrong in table.words) {
                 val inputs = listOf(wrong, wrong.dropLast(1), wrong.drop(1), table.fixOf(wrong)!!.replace(" ", ""))
@@ -561,5 +571,130 @@ class MisspellingsTest {
         val c = Languages.buildCorrector(LanguageRules.builtIn("ru"), lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
         assertTrue(c.isKnown("вобщем"))
         assertNull(c.correct("вобщем").autoCorrection)
+    }
+
+    // ------------------------------------------------------------ Hebrew (#984)
+
+    /** "כלכך" reads as the prefix "כ" and the word "לכך": the table wins over the prefix rule. */
+    @Test
+    fun `a hebrew misspelling is put right although it reads as a prefix and a word`() {
+        for ((typed, right) in listOf("כלכך" to "כל כך", "מישהוא" to "מישהו", "כושב" to "חושב", "החוצא" to "החוצה", "לעזעזל" to "לעזאזל")) {
+            for (previous in listOf(null, BigramModel.START, "זה")) {
+                val r = he.correct(typed, previous)
+                assertEquals("$typed after $previous", right, r.autoCorrection)
+                assertEquals(right, r.suggestions.first().text)
+                assertFalse(typed, r.typedIsKnown)
+            }
+            assertFalse(typed, he.isKnown(typed))
+        }
+    }
+
+    @Test
+    fun `every line of the hebrew and the new russian table is put right after any word`() {
+        for ((c, lang) in listOf(he to "he", ru to "ru")) {
+            val table = TestData.misspellings(lang)
+            for (wrong in table.words) for (previous in listOf(null, BigramModel.START)) {
+                assertEquals("$lang $wrong after $previous", table.written(table.fixOf(wrong)!!), c.correct(wrong, previous).autoCorrection)
+            }
+        }
+    }
+
+    @Test
+    fun `a prefix before a hebrew misspelling stays`() {
+        for ((typed, right) in listOf(
+            "שכלכך" to "שכל כך", "וכלכך" to "וכל כך", "ומישהוא" to "ומישהו", "שמישהוא" to "שמישהו", "כשמישהוא" to "כשמישהו",
+            "ואכשיו" to "ועכשיו", "שאצתרך" to "שאצטרך", "בתלוויזיה" to "בטלוויזיה", "החטונה" to "החתונה", "לאותובוס" to "לאוטובוס",
+        )) {
+            assertEquals(typed, right, he.correct(typed).autoCorrection)
+            assertFalse(typed, he.isKnown(typed))
+        }
+    }
+
+    /** Real words that end like a line of the table or were left out of it, both spellings of a word, and names. */
+    @Test
+    fun `hebrew words, prefix forms and spelling variants stay as typed`() {
+        for (word in listOf(
+            "לכך", "וכך", "לטאות", "מבטאות", "וידאתי", "הולי", "הנחנו", "לעסות", "שליחה", "ערוכה", "מחקה", "דוקא", "דווקא", "היתה", "הייתה",
+            "פטרון", "חנוקה", "השטנית", "סופסוף", "מעוד", "טומאס", "תומאס", "כשמישהו",
+        )) {
+            assertTrue(word, he.isKnown(word))
+            assertNull(word, he.correct(word).autoCorrection)
+        }
+    }
+
+    /**
+     * The table takes no word from the dictionary but its own, and no form of a prefix and a word of the whole list but
+     * those of the lines in [NEVER_WRITTEN], each with the reason its other reading is no Hebrew. A new line that
+     * reads as a prefix and a word fails here until it is judged by hand.
+     */
+    @Test
+    fun `no other hebrew word becomes unknown by the table`() {
+        val lexicon = TestData.lexicon("he")
+        val table = TestData.misspellings("he")
+        val prefixes = LanguageRules.builtIn("he").wordPrefixes
+        for (word in lexicon.words()) assertTrue(word, he.isKnown(word))
+        val taken = HashMap<String, String>()
+        // The prefix rule reads no word of one letter ([Corrector.isKnown]).
+        for (word in lexicon.words().filter { it.length >= 2 }) for (prefix in prefixes) {
+            val form = prefix + word
+            if (he.isKnown(form)) continue
+            val line = (listOf("") + prefixes).filter(form::startsWith).map { form.drop(it.length) }.firstOrNull { table.fixOf(it) != null }
+            taken[line ?: "no line"] = "$prefix+$word"
+        }
+        assertEquals("lines that read as a prefix and a word: $taken", NEVER_WRITTEN, taken.keys.toSet())
+    }
+
+    /** Forms of a prefix and a word the list lacks, and forms with a second reading, found in the review of #990. */
+    @Test
+    fun `forms with another right reading are no lines of the table`() {
+        val table = TestData.misspellings("he")
+        for (form in listOf("שמאתי", "ושמאתי", "כשמאתי", "בטוך", "בתוח", "כבוצה", "בתעות", "העפילו", "והעפילו", "מתורפת", "לאחול", "להצתער")) {
+            for (prefix in listOf("") + LanguageRules.builtIn("he").wordPrefixes) {
+                if (form.startsWith(prefix)) assertNull(form, table.fixOf(form.drop(prefix.length)))
+            }
+        }
+        for (form in listOf("שמאתי", "ושמאתי", "כשמאתי")) {
+            assertTrue(form, he.isKnown(form))
+            for (previous in listOf(null, "השיר")) assertNull("$form after $previous", he.correct(form, previous).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a hebrew misspelling the user kept stays, with a prefix too`() {
+        val c = TestData.corrector("he")
+        assertTrue(c.addUserWord("כלכך", WordSource.UNDO))
+        assertNull(c.correct("כלכך").autoCorrection)
+        assertNull(c.correct("שכלכך").autoCorrection)
+        assertTrue(c.isKnown("כלכך"))
+        assertEquals("מישהו", c.correct("מישהוא").autoCorrection)
+        assertTrue(c.removeUserWord("כלכך"))
+        assertEquals("כל כך", c.correct("כלכך").autoCorrection)
+    }
+
+    /** "שכלכך" above also reads as "שכ" and "לכך": these are kept by the kept word alone. */
+    @Test
+    fun `a kept hebrew misspelling is kept behind a prefix that makes no other word`() {
+        for ((kept, forms) in listOf("אכשיו" to listOf("ואכשיו", "שאכשיו"), "עוהב" to listOf("שעוהב", "ועוהב"), "תלפון" to listOf("התלפון", "בתלפון"))) {
+            val c = TestData.corrector("he")
+            for (form in forms) assertNotNull(form, c.correct(form).autoCorrection)
+            assertTrue(c.addUserWord(kept, WordSource.UNDO))
+            for (form in forms) {
+                assertTrue(form, c.isKnown(form))
+                for (previous in listOf(null, BigramModel.START, "זה")) assertNull("$form after $previous", c.correct(form, previous).autoCorrection)
+            }
+            assertTrue(c.removeUserWord(kept))
+            for (form in forms) assertNotNull(form, c.correct(form).autoCorrection)
+        }
+    }
+
+    private companion object {
+        /**
+         * Lines whose other reading, a prefix and a word of the list, nobody writes: "ו" (and) comes before every other
+         * prefix, never after one ("כ" + "ושב"); "כ" stands before no "ל" ("כ" + "לכך"), "ב" before no "כ" ("ב" + "כיצור")
+         * and before no verb ("ב" + "אמצא", I will find); and "מה" + "שלומך" is the right form itself without its space.
+         */
+        val NEVER_WRITTEN = setOf(
+            "כלכך", "כלמיני", "באמצא", "מהשלומך", "מהשלומכם", "כושב", "כושבת", "כושבים", "לוכח", "כודם", "כולנוע", "בכיצור", "מואדון",
+        )
     }
 }

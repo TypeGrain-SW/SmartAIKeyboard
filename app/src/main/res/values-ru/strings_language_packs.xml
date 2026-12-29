@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language packs in Settings > Languages: download, update, remove (#476) -->
+    <string name="language_packs_updates">Обновления</string>
+    <string name="language_packs_update">Обновить</string>
+    <string name="language_packs_more">Другие языки</string>
+    <string name="language_packs_all_here">Все языки, которые есть, уже на телефоне.</string>
+    <string name="language_packs_ask">Показать языки</string>
+    <string name="language_packs_ask_note">Список загружается из интернета. О вас и о том, что вы печатаете, ничего не отправляется.</string>
+    <string name="language_packs_named">%1$s: %2$s</string>
+    <string name="language_packs_kb">%1$d КБ</string>
+    <string name="language_packs_downloaded">Загрузка</string>
+    <string name="language_packs_takes">Занимает на телефоне %1$s.</string>
+    <string name="language_packs_remove">Удалить</string>
+    <string name="language_packs_remove_title">Удалить %1$s?</string>
+    <string name="language_packs_remove_text">Язык исчезнет с клавиатуры, а его файлы будут удалены. Его можно загрузить снова.</string>
+    <string name="language_packs_remove_update">Загруженная версия будет удалена. Язык останется таким, каким был в приложении.</string>
+    <string name="language_packs_not_removed">Не удалось удалить. Попробуйте ещё раз.</string>
+    <string name="language_packs_network">Соединение прервалось. Попробуйте ещё раз.</string>
+    <string name="language_packs_offline">Сейчас нет соединения. Попробуйте позже.</string>
+    <string name="language_packs_wifi">Загрузка ждёт Wi-Fi. Мобильные данные можно разрешить на странице «Загрузки».</string>
+    <string name="language_packs_server">Сервер не отдал файл. Попробуйте позже.</string>
+    <string name="language_packs_broken">Файл пришёл повреждённым и не используется. Попробуйте ещё раз.</string>
+    <string name="language_packs_space">На телефоне не хватает места, или файл не удалось сохранить.</string>
+    <string name="language_packs_cancelled">Отменено</string>
+    <string name="language_packs_new_app">Нужна более новая версия Typegrain. Сначала обновите приложение.</string>
+    <string name="language_packs_list_refused">Список не прошёл проверку и не используется. Попробуйте позже.</string>
+    <string name="language_packs_card">На телефоне есть язык, которого ещё нет на клавиатуре. Другие языки можно загрузить.</string>
+    <string name="language_packs_card_open">Посмотреть языки</string>
+</resources>

@@ -166,6 +166,7 @@
     <string name="show_full_suggestions">Show full suggestions</string>
     <!-- The strip's offer to fix the word before the last one (#495), read by a screen reader: the word, then the fix -->
     <string name="recheck_offer_description">Change %1$s to %2$s</string>
+    <string name="wrong_letters_description">Write %1$s as %2$s and change the letters</string>
     <string name="undo_menu_more">More editing actions</string>
     <string name="separate_redo">Separate Redo button</string>
     <string name="undo_menu_select_all">Select all</string>
@@ -725,6 +726,7 @@
     <string name="clip_picture_copy">Copy picture</string>
     <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
     <!-- #698: a language's dictionary could not be read (its file in the app is damaged); typing goes on without corrections. %1$s: the language's name -->
+    <string name="corrections_unavailable_pack">%1$s: no corrections or suggestions. Its word list could not be read. Remove the language in Settings and download it again.</string>
     <string name="corrections_unavailable">%1$s: no corrections or suggestions. The dictionary could not be read. Updating or reinstalling Typegrain fixes it.</string>
 
     <!-- Key sounds (#20) on Sound & vibration: Follow the skin or any pack (#529). values-ru and values-iw have them too -->

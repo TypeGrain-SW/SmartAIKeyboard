@@ -286,6 +286,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         } else {
             feedbackFrom = SettingsPage.byName(savedInstanceState?.getString(KEY_FEEDBACK_FROM))
             feedbackFromStepHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_STEP_HOME) == true
+            LanguagesUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
             stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.HELP_US
         }
@@ -297,6 +298,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         outState.putBoolean(KEY_STEP_FROM_HOME, stepFromHome)
         outState.putString(KEY_FEEDBACK_FROM, feedbackFrom?.name)
         outState.putBoolean(KEY_FEEDBACK_FROM_STEP_HOME, feedbackFromStepHome)
+        LanguagesUi.save(outState)
         CatalogUi.save(outState) // a model's page (#327) needs its model after the process was stopped
     }
 

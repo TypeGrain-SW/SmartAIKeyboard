@@ -1,0 +1,121 @@
+name: Dependency checksums
+
+# gradle/verification-metadata.xml holds the SHA-256 of every file Gradle downloads, and every build refuses
+# a file that has another one or is not listed (#872, docs/dependency-checksums.md). When a PR changes a
+# library, a Dependabot one too, this writes the file anew and offers it as the artifact
+# verification-metadata; tools/take_checksums.ps1 commits it to the PR. It needs no secret and no write access.
+# By hand (Actions > Dependency checksums > Run workflow) for a library that is changed in another file.
+on:
+  pull_request:
+    paths:
+      - gradle/**
+      - '*.gradle.kts'
+      - buildSrc/*.gradle.kts
+      - tools/verification_metadata.py
+      - tools/test_verification_metadata.py
+      - .github/workflows/dependency-checksums.yml
+  workflow_dispatch:
+
+concurrency:
+  group: dependency-checksums-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checksums:
+    name: Checksums are complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Self-test of the tool
+        run: python3 tools/test_verification_metadata.py
+
+      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+      - name: Install the Android SDK platform 37
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
+      # Not .github/actions/gradle: here nothing comes from a cache and nothing from the mirror of Maven
+      # Central. The checksums are those of the files the repositories themselves give out; the other jobs
+      # then check the mirror's files with them.
+      - name: An empty Gradle home
+        run: echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+
+      # Gradle writes down all configurations of the build whatever the task is, and what a task asks for only
+      # when it runs (aapt2, the lint tool): so real tasks, one build after the other for the memory.
+      - name: Write the checksums anew
+        run: |
+          cp gradle/verification-metadata.xml "$RUNNER_TEMP/committed.xml"
+          python3 tools/verification_metadata.py empty gradle/verification-metadata.xml
+          for tasks in ":app:assembleDebug" ":app:testDebugUnitTest --test-dry-run" ":app:assemblePlay" \
+              ":app:bundlePlay" ":app:lintDebug"; do
+            # shellcheck disable=SC2086
+            ./gradlew --console=plain --write-verification-metadata sha256 $tasks
+          done
+          python3 tools/verification_metadata.py complete gradle/verification-metadata.xml
+
+      # Only a whole list: when a step above failed there is none, and take_checksums.ps1 has nothing to take.
+      - name: Upload the new file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata
+          path: gradle/verification-metadata.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - name: Compare with the committed file
+        run: |
+          if ! python3 tools/verification_metadata.py compare gradle/verification-metadata.xml "$RUNNER_TEMP/committed.xml"; then
+            echo "::error::gradle/verification-metadata.xml does not fit the libraries. Read the list above; if it is what you expect, run: pwsh tools/take_checksums.ps1 <number of the PR> (docs/dependency-checksums.md)"
+            exit 1
+          fi
+
+  # Windows downloads files of its own (aapt2), and the other jobs run on Linux: a checksum missing for
+  # Windows would show only on a developer's PC.
+  windows:
+    name: Checksums on Windows
+    needs: checksums
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the Android SDK platform 37
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-37.0"'
+
+      - name: An empty Gradle home
+        run: echo "GRADLE_USER_HOME=$RUNNER_TEMP\\gradle-home" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+
+      - name: Build with the committed checksums
+        run: |
+          ./gradlew --console=plain :app:assembleDebug
+          ./gradlew --console=plain :app:testDebugUnitTest --test-dry-run
+          ./gradlew --console=plain :app:lintAnalyzeDebug
+          # The libraries of the tests on a device, without the tests.
+          ./gradlew --console=plain :app:mergeExtDexDebugAndroidTest
+          ./gradlew --console=plain :app:assembleRelease

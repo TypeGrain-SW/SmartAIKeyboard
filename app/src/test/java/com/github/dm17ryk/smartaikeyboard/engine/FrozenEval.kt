@@ -97,12 +97,17 @@ internal object FrozenEval {
     /** The languages the name evals have inputs for. */
     val NAME_EVAL_LANGUAGES = listOf("en", "ru")
 
+    /** The files of the mixed messages (#977), `eval/mixed/<name>.txt`: a language mark after every word. */
+    val MIXED_FILES = listOf("tuning_ru-en", "frozen_ru-en", "tuning_he-en", "frozen_he-en")
+    private val LANGUAGE_MARK = Regex("~(\\p{L}+|-)")
+
     /** Every word, lower case, of [text]. */
     fun wordsOf(text: String): List<String> = WORD.findAll(text.lowercase()).map { it.value }.toList()
 
     /**
      * Every word the other evals of [lang] read: the held-out sentences (all of them: the evals above
-     * type all of them, the simulator the first 150), the held-out rare words, the regression set, and
+     * type all of them, the simulator the first 150), the held-out rare words, the regression set, the
+     * mixed messages (#977: every file, as each has words of two languages), and
      * the words the dictionary-sampled evals draw ([DictionaryEvalInputs.words]).
      */
     fun consumedWords(lang: String): Set<String> {
@@ -113,6 +118,9 @@ internal object FrozenEval {
         for (name in NAME_EVAL_FILES) {
             File(TestData.resourceDir, "eval/names/${name}_$lang.txt").takeIf { it.isFile }
                 ?.forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        }
+        for (name in MIXED_FILES) {
+            File(TestData.resourceDir, "eval/mixed/$name.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it.replace(LANGUAGE_MARK, "")) }
         }
         out += DictionaryEvalInputs.words(lang)
         return out

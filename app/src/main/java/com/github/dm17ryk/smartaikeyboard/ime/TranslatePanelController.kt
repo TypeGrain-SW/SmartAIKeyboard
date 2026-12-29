@@ -80,7 +80,7 @@ class TranslatePanelController(
     private enum class RowAction { PACKS, AI_SETTINGS }
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val mlkit = MlKitTranslator()
+    private val mlkit = MlKitTranslator(context)
     /** Runes, Morse, Braille, leet and upside-down text (#150): plain tables, never the AI model. */
     private val encoders = EncoderTranslator(context.getString(R.string.translate_encoder_note))
 
@@ -146,7 +146,7 @@ class TranslatePanelController(
         v.onType = { startTyping() }
         v.onCopy = { copy() }
         v.onUse = { host.limited { use() } }
-        v.onStop = { stop("Stopped") }
+        v.onStop = { stop(context.getString(R.string.panel_stopped)) }
         v.onDownload = { if (rowAction == RowAction.PACKS) download() else host.openAiSettings() }
         v.onWifiOnly = { toggleWifiOnly() }
         v.onReport = { report() }
@@ -181,10 +181,8 @@ class TranslatePanelController(
         answer = ""
         insertedAnswer = null
         view.hideMenu()
-        host.limited {
-            host.finishWord()
-            readSource()
-        }
+        // The word being typed stays open: it ends when an answer goes into the field (#940).
+        host.limited { readSource() }
         translate()
     }
 
@@ -223,7 +221,7 @@ class TranslatePanelController(
         applied = null
         val field = readField()
         if (field == null) {
-            view.showSource("This field's text cannot be read. Tap Type to type a text.", hint = true)
+            view.showSource(context.getString(R.string.panel_unreadable), hint = true)
             return
         }
         when (val pick = RewriteEdit.pick(field)) {
@@ -231,10 +229,8 @@ class TranslatePanelController(
                 source = Source.FromField(pick.scope)
                 view.showSource(pick.scope.text, hint = false)
             }
-            Pick.Empty -> view.showSource("Select or type some text first, or tap Type.", hint = true)
-            Pick.TooLong -> view.showSource(
-                "The text is too long. Select a part of it, up to ${RewriteEdit.MAX_CHARS} characters.", hint = true,
-            )
+            Pick.Empty -> view.showSource(context.getString(R.string.panel_no_text), hint = true)
+            Pick.TooLong -> view.showSource(context.getString(R.string.panel_too_long, RewriteEdit.MAX_CHARS), hint = true)
         }
     }
 
@@ -262,7 +258,7 @@ class TranslatePanelController(
         // An encoder needs no language: with Detect it runs at once, without asking ML Kit.
         if (!TranslateLogic.needsDetect(pair)) return route(run, src, pair.from.takeIf { it != DETECT })
         view.showAnswer("", hint = true)
-        view.showStatus("Finding the language…")
+        view.showStatus(context.getString(R.string.panel_finding_language))
         detector.detect(src.text) { code ->
             if (run != generation) return@detect
             detected = code
@@ -296,7 +292,7 @@ class TranslatePanelController(
         running = true
         active = translator
         view.showAnswer("", hint = false)
-        view.showStatus("Translating…")
+        view.showStatus(context.getString(R.string.panel_translating))
         refresh()
         translator.translate(from, pair.to, src.text, object : Translator.Listener {
             override fun onStatus(text: String) {
@@ -356,18 +352,17 @@ class TranslatePanelController(
         askingRun = run
         missingPacks = missing
         rowAction = RowAction.PACKS
-        val names = missing.map { englishName(it) }
+        val names = missing.joinToString { languageName(context, it) }
         view.showAnswer(
-            "${englishName(from)} to ${englishName(pair.to)} needs a language pack from Google for " +
-                "${names.joinToString(" and ")}. It is downloaded once, then translation works offline.",
+            context.getString(R.string.panel_needs_pack, languageName(context, from), languageName(context, pair.to), names),
             hint = true,
         )
         showDownloadRow()
-        view.showStatus(if (downloading) downloadingNote() else "Nothing is downloaded until you tap Download.")
+        view.showStatus(if (downloading) downloadingNote() else context.getString(R.string.panel_download_waiting))
     }
 
     private fun showDownloadRow() = view.showDownload(
-        TranslateLogic.downloadLabel(missingPacks.map { englishName(it) }), wifiOnly, downloading,
+        packsLabel(context, missingPacks), wifiOnly, downloading,
     )
 
     private fun download() {
@@ -385,14 +380,15 @@ class TranslatePanelController(
                 AfterDownload.TRANSLATE -> translate()
                 AfterDownload.SHOW_ERROR -> {
                     showDownloadRow()
-                    view.showStatus("The download failed: $error")
+                    DebugLog.event("translate_download_failed", "message" to withoutAddresses(error.orEmpty()))
+                    view.showStatus(context.getString(R.string.panel_download_failed))
                 }
                 AfterDownload.IGNORE -> Unit
             }
         }
     }
 
-    private fun downloadingNote() = if (wifiOnly) "Downloading… It waits for Wi-Fi." else "Downloading…"
+    private fun downloadingNote() = context.getString(if (wifiOnly) R.string.panel_downloading_wifi else R.string.panel_downloading)
 
     private fun toggleWifiOnly() {
         wifiOnly = !wifiOnly
@@ -405,22 +401,20 @@ class TranslatePanelController(
         busy = false
         val text = when (why) {
             Why.SAME_LANGUAGE ->
-                if (pair.from == DETECT) "The text is already in ${englishName(pair.to)}."
-                else "From and To are the same language. Pick another one."
-            Why.UNKNOWN_SOURCE -> "Could not tell the text's language. Pick it in From."
-            Why.AI_MODEL_CHOSEN ->
-                "The AI model is not downloaded yet. Get it in Settings → On-device AI, or tap AI to switch to Fast."
+                if (pair.from == DETECT) context.getString(R.string.panel_already_in, languageName(context, pair.to))
+                else context.getString(R.string.panel_same_language)
+            Why.UNKNOWN_SOURCE -> context.getString(R.string.panel_unknown_language)
+            Why.AI_MODEL_CHOSEN -> context.getString(R.string.panel_get_ai_or_fast)
             Why.AI_MODEL_FOR_LANGUAGE -> {
-                val lacking = listOfNotNull(from, pair.to).filter { it !in fast }.joinToString(" and ") { englishName(it) }
-                "Google's language packs do not cover $lacking. The on-device AI model can translate it: " +
-                    "get it in Settings → On-device AI."
+                val lacking = listOfNotNull(from, pair.to).filter { it !in fast }.joinToString { languageName(context, it) }
+                context.getString(R.string.panel_get_ai_for_language, lacking)
             }
         }
         view.showAnswer(text, hint = true)
         view.showStatus("")
         if (why == Why.AI_MODEL_CHOSEN || why == Why.AI_MODEL_FOR_LANGUAGE) {
             rowAction = RowAction.AI_SETTINGS
-            view.showDownload("Open On-device AI settings", wifiOnly = null, downloading = false)
+            view.showDownload(context.getString(R.string.panel_open_ai), wifiOnly = null, downloading = false)
         }
     }
 
@@ -516,7 +510,7 @@ class TranslatePanelController(
         if (next == null) {
             view.showStatus(
                 if (FunTargets.isExtra(pair.to)) context.getString(R.string.translate_extra_only_to, englishName(pair.to))
-                else "Detect has not found the language yet: pick it in From."
+                else context.getString(R.string.panel_detect_not_found)
             )
             return
         }
@@ -622,7 +616,7 @@ class TranslatePanelController(
         if (text.isEmpty() || running) return
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText("Translation", text))
-        view.showStatus("Copied")
+        view.showStatus(context.getString(R.string.panel_copied))
     }
 
     private fun use() {
@@ -632,30 +626,30 @@ class TranslatePanelController(
         val field = readField(RewriteEdit.windowFor(maxOf(target.text.length, answer.length)))
         when (val result = TranslateLogic.use(target, field, answer)) {
             Use.Empty -> Unit
-            Use.Unchanged -> view.showStatus("Already in the field")
-            Use.Gone -> view.showStatus(REPLACED_NOTHING)
+            Use.Unchanged -> view.showStatus(context.getString(R.string.panel_already_in_field))
+            Use.Gone -> view.showStatus(context.getString(R.string.panel_replaced_nothing))
             is Use.Replace -> {
                 val edit = result.edit
                 val ic = host.inputConnection ?: return
                 // A field read is what made the edit; the editor must show that text there (#842).
                 if (field == null || !write(ic, field, edit)) {
-                    view.showStatus(REPLACED_NOTHING)
+                    view.showStatus(context.getString(R.string.panel_replaced_nothing))
                 } else {
                     // The answer is now the field's text: a second Use finds it there and changes nothing, and
                     // after another pair or engine Use replaces it. What is translated stays the original text.
                     applied = TranslateLogic.applied(edit)
-                    view.showStatus("Put in the field")
+                    view.showStatus(context.getString(R.string.panel_put_in_field))
                 }
             }
             is Use.Insert -> {
                 val ic = host.inputConnection ?: return
                 if (insertedAnswer == result.text) {
-                    view.showStatus("Already in the field")
+                    view.showStatus(context.getString(R.string.panel_already_in_field))
                 } else if (insertAtCursor(ic, result.text, field)) {
                     insertedAnswer = result.text
-                    view.showStatus("Put in at the cursor")
+                    view.showStatus(context.getString(R.string.panel_put_at_cursor))
                 } else {
-                    view.showStatus("The text in the field has changed, so nothing was put in. Copy the translation instead.")
+                    view.showStatus(context.getString(R.string.panel_nothing_put_copy))
                 }
             }
         }
@@ -762,7 +756,5 @@ class TranslatePanelController(
         const val KEY_WIFI_ONLY = TranslatePrefs.KEY_WIFI_ONLY
         /** A magnifying glass: Detect. */
         private const val DETECT_ICON = "🔍"
-        /** Use did not replace the text: the field no longer holds it where it was read. */
-        private const val REPLACED_NOTHING = "The text in the field has changed, so nothing was replaced. Copy the translation instead."
     }
 }

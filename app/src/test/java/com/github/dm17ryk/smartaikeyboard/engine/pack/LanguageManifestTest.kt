@@ -66,7 +66,7 @@ class LanguageManifestTest {
             assertEquals(id, 0, m.version) // the bundled copy is version 0 of its pack
             assertEquals(id, LanguageManifest.FORMAT, m.format)
             // Each uses something newer than format 1 (#852): an app of format 1 gets TooNew, not Broken.
-            assertEquals(id, if (id == "ru") 3 else 2, m.minFormat)
+            assertEquals(id, if (id == "ru") 4 else 2, m.minFormat)
             assertEquals(id, KnownLanguages.byId(id)!!.rules, m.rules)
             assertEquals(id, KnownLanguages.byId(id)!!.nativeName, m.name)
             assertEquals(id, KnownLanguages.byId(id)!!.englishName, m.englishName)
@@ -177,8 +177,8 @@ class LanguageManifestTest {
     @Test
     fun `a manifest for a newer app is too new, read no further`() {
         // Its other fields may be anything: an older app never reads them.
-        assertEquals(ManifestResult.TooNew(4), LanguageManifest.read("""{"format": 4, "kind": "keyboard-theme", "shiny": true}"""))
-        assertEquals(ManifestResult.TooNew(4), LanguageManifest.read(manifest(format = "\"format\": 5, \"minFormat\": 4")))
+        assertEquals(ManifestResult.TooNew(6), LanguageManifest.read("""{"format": 6, "kind": "keyboard-theme", "shiny": true}"""))
+        assertEquals(ManifestResult.TooNew(6), LanguageManifest.read(manifest(format = "\"format\": 7, \"minFormat\": 6")))
         // A newer schema that an older app can still read says so with minFormat.
         val m = ok(manifest(format = "\"format\": 2, \"minFormat\": 1"))
         assertEquals(2, m.format)
@@ -188,7 +188,9 @@ class LanguageManifestTest {
         assertTrue(LanguageManifest.canRead(1))
         assertTrue(LanguageManifest.canRead(2))
         assertTrue(LanguageManifest.canRead(3))
-        assertFalse(LanguageManifest.canRead(4))
+        assertTrue(LanguageManifest.canRead(4))
+        assertTrue(LanguageManifest.canRead(5))
+        assertFalse(LanguageManifest.canRead(6))
         assertFalse(LanguageManifest.canRead(0))
     }
 
@@ -208,6 +210,19 @@ class LanguageManifestTest {
         broken(manifest(""""files": {"words.tsv": {"sha256": "$sha"}}"""))
         val huge = LanguageManifest.MAX_TOTAL_BYTES / 2 + 1
         broken(manifest(""""files": {"words.tsv": {"sha256": "$sha", "bytes": $huge}, "bigrams.tsv": {"sha256": "$sha", "bytes": $huge}}"""))
+    }
+
+    @Test
+    fun `a pack without words on purpose says so, and lists none (#965)`() {
+        assertFalse(ok(manifest()).layoutOnly)
+        assertTrue(ok(manifest("\"layoutOnly\": true")).layoutOnly)
+        // Files that need no word list may be there.
+        ok(manifest(""""layoutOnly": true, "files": {"emoji.tsv": {"sha256": "$sha", "bytes": 1}}"""))
+        for (name in listOf("words.tsv", "bigrams.tsv")) {
+            val reason = broken(manifest(""""layoutOnly": true, "files": {"$name": {"sha256": "$sha", "bytes": 1}}"""))
+            assertTrue(reason, reason.contains("the pack has $name"))
+        }
+        broken(manifest("\"layoutOnly\": false"))
     }
 
     @Test
@@ -231,7 +246,8 @@ class LanguageManifestTest {
         fun fields(type: Class<*>) = type.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
         assertEquals(
             setOf("format", "minFormat", "id", "version", "name", "englishName", "script", "rtl", "layouts",
-                "defaultLayout", "longPress", "rules", "files", "credits", "license"), // all format 1
+                "defaultLayout", "longPress", "rules", "files", "credits", "license") + // format 1
+                "layoutOnly", // format 5
             fields(LanguageManifest::class.java),
         )
         assertEquals(

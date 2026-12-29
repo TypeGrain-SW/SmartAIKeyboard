@@ -39,6 +39,28 @@ class HttpsTest {
     }
 
     @Test
+    fun `a redirect stays on https, and on its host where that is asked (#945)`() {
+        val from = URL("https://packs.example/v1/a.zip")
+        for (sameHost in listOf(true, false)) {
+            assertEquals("https://packs.example/v2/b.zip", Https.redirect(from, "/v2/b.zip", sameHost))
+            assertEquals("https://PACKS.example:443/b.zip", Https.redirect(from, "https://PACKS.example:443/b.zip", sameHost))
+        }
+        assertEquals("https://other.example/b.zip", Https.redirect(from, "https://other.example/b.zip", false))
+        for (to in listOf("https://other.example/b.zip", "//other.example/b.zip", "https://packs.example.evil.example/", "https://packs.example:8443/b.zip")) {
+            assertRefused(from, to, sameHost = true)
+        }
+        for (to in listOf("http://packs.example/b.zip", "ftp://packs.example/b.zip", "file:///b.zip")) {
+            assertRefused(from, to, sameHost = true)
+            assertRefused(from, to, sameHost = false)
+        }
+    }
+
+    private fun assertRefused(from: URL, to: String, sameHost: Boolean) {
+        val answer = runCatching { Https.redirect(from, to, sameHost) }
+        assertTrue("$to gave $answer", answer.exceptionOrNull() is IOException)
+    }
+
+    @Test
     fun `an answer's headers are read in any case and its length when given`() {
         val r = CatalogFixtures.response(200, ByteArray(3), mapOf("Content-Length" to "3", "ETag" to "\"v1\""))
         assertEquals("\"v1\"", r.header("etag"))
