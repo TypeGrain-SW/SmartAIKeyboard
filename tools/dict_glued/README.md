@@ -15,7 +15,7 @@ python -I tools/dict_glued/drop_glued.py he --count    # only count the candidat
 - A candidate in neither file is printed, and the script ends with 1: put it in one of the two after the list is rebuilt.
 
 Taken out: 847 words in English, 13 of 145 candidates in Russian, 9 of 176 in Hebrew. Most Russian candidates are real words, or are
-put right already by the misspellings and the dash rule; most Hebrew ones are words with a prefix. "כלכך" stays: the prefix rule
-reads it as a word with or without the list.
+put right already by the misspellings and the dash rule; most Hebrew ones are words with a prefix. "כלכך" stays in the list:
+`misspell/he.txt` puts it right (#984).
 
 `GluedWordsTest` checks that the three lists agree with both files.

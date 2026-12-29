@@ -603,6 +603,7 @@ object DumpScrubber {
             "the compiled word list of $lang was found damaged before; not read again",
             "copied the compiled word list $lang: $n bytes in $n ms",
             "cannot clear the copied word lists",
+            "cannot read the language pack of $lang",
             "cannot save the learned words of $lang",
             "cannot read what was learned for $lang",
             "cannot replace the saved model of $lang",
