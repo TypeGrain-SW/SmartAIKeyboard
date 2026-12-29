@@ -171,13 +171,13 @@ holds a key for an accent, and what the typist fitted to real typing (#250) gets
 |---|---|---|---|
 | Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
 | Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
-| Words, pairs | 112,910, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Words, pairs | 113,313, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
 | Pack | 3.0 MB | 3.9 MB | 3.8 MB |
 | Held-out words known | 98.8% | 98.8% | 98.0% |
 | Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
-| Right words changed | 0.7% | 0.5% | 0.9% |
+| Right words changed | 0.7% | 0.7% | 0.9% |
 | Words typed without accents that came back | 55% | 61% | has none |
-| Slips put right (two typists) | 91%, 90% | 80%, 81% | 91%, 88% |
+| Slips put right (two typists) | 91%, 90% | 82%, 82% | 91%, 88% |
 
 Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typing slips in the Tatoeba sentences ("завджи").
 
