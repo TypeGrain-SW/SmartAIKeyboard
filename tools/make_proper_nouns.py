@@ -188,6 +188,16 @@ and SNAPSHOT.txt); it is read as data only.
     Israel of ISRAEL_SURE_POP people or more whose whole name is that word, and the hand list, are kept
     all the same, as in #731 ("Lod", "pod"). A word of a longer name is not ("Hod" of "Hod HaSharon", a
     slip of "god"): nobody types it alone. Every word is written to OUT_DIR/places_en.txt with what became of it.
+  - More of #725: the well-known names the rules above miss, each with a row in OUT_DIR/people_<lang>.txt.
+    Russian (known_people): the family names of FAMILY_MIN_PEOPLE people of the countries of the first names, or
+    of one person of FAMILY_MIN_TOP sitelinks (family_names_ru.tsv: "Новиков", "Руденко"), for a man and a woman
+    in every singular case; the words of the names of characters of CHARACTER_MIN_LINKS sitelinks
+    (characters.tsv: "Хагрид", "Уизли"; a woman's name in a consonant does not decline: "Грейнджер"); Israel's
+    parliament, services and parties (organisations_il.tsv: "Кнессет"); and the hand lists HAND_CHARACTERS and
+    HAND_WRITTEN ("ЦАХАЛа"), only for what the logs showed. Decided as the first names, more carefully.
+    English (english_people): the first names of EN_GIVEN_MIN_PEOPLE people (given_names_en.tsv: "Zoe") and
+    the characters; one that is an ordinary word too is left as it is.
+    Brands of more kinds, and those with no English label of their own, are in brands_more.tsv.
   The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
   nothing into the snapshot folder.
 
@@ -208,7 +218,8 @@ lists:
     a geresh (the dictionary has none, #761), nor one known already: a word of the dictionary, or one of
     the language's attached prefixes and a word of HE_MIN_STEM letters or more ("השרון"). Only the base
     form is added: the keyboard reads the prefixes ("בחולון");
-  - the names of HE_HAND_NAMES are sure, those of HE_NAMES taken unless one slip from a frequent word;
+  - the names of HE_HAND_NAMES are sure, those of HE_NAMES and the first names of HE_GIVEN_MIN_PEOPLE people of
+    Israel (given_names_he.tsv, #725) taken unless one slip from a frequent word;
     HE_DENY leaves out words by hand, with the reason.
 The words are added after the HE_MARKER line at the end of dict/he.txt with WIKIDATA_COUNT; the pairs of
 the words of Israel's towns of several words ("פתח תקווה"), each part known as the keyboard knows it
@@ -249,6 +260,7 @@ DENY = {
     'ru': {
         'бах',   # "бах!" (bang), an interjection far more often than Bach
         'тома',  # genitive of "том" (volume): "второго тома"
+        'южно',  # an adverb, in the dictionary since #703; the sentences have it in "Южно-Африканская"
     },
 }
 
@@ -283,6 +295,7 @@ OFFER_ONLY = {
         'нобелевской', 'нобелевскую',  # "нобелевский лауреат" is written in lower case
         'османской', 'саудовской',     # "османский султан", "саудовский принц"
         'парковой',    # "в парковой зоне"
+        'аравийском',  # "на аравийском базаре"; на Аравийском полуострове
         'полярную',    # "полярную ночь"; Полярную звезду
         'востоком', 'западом',  # "между востоком и западом"; Ближним Востоком
         'соединённым', 'соединенным',  # "соединённым проводом"
@@ -383,6 +396,8 @@ LEXICON_DENY = {
         'мэн',     # slang, "man"
         'мон',     # "мон шер"
         'вагине',  # a form of an ordinary noun: OpenCorpora reads only the surname Вагин
+        # A kind of shop, in the dictionary since its paradigms were filled (#703).
+        'военторг', 'военторга', 'военторгу', 'военторгом', 'военторге', 'военторги',
     },
     'en': {
         'hun',      # "love you, hun"
@@ -394,7 +409,7 @@ LEXICON_DENY = {
 }
 # Frequent first names whose only other reading is a rare word ("юля", a gerund of "юлить"): names.
 NAMES_OVER_RARE_WORDS = {
-    'ru': {'Юля', 'Юлю', 'Юле', 'Юлей', 'Катя', 'Вика', 'Вику', 'Вике', 'Викой'},
+    'ru': {'Юля', 'Юлю', 'Юле', 'Юлей', 'Катя', 'Маше', 'Вика', 'Вику', 'Вике', 'Викой'},
 }
 # First names that are also ordinary words, by hand: only offered, and a person after a cue (CUES).
 # Russian: the name in the nominative and its gender (every case form is taken from OpenCorpora).
@@ -515,8 +530,10 @@ TRANSLIT = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъы�
 WIKIDATA_DENY = {
     'en': {
         'bitchute', 'liveleak',  # video sites for hate and gore: not to be offered
+        'nofap',                 # a forum about pornography
     },
     'ru': {
+        'скретч',        # a disc jockey's scratch, and a card's, in lower case
         'московия',      # an old name of Muscovy, used as a slur; the airline is gone
         'алькантара',    # a fabric, written in lower case
         'винершницель',  # the dish ("венский шницель"), not the American chain
@@ -681,6 +698,34 @@ SURE_NAMES = {
                  'Ткаченко', 'Литвиненко', 'Кличко'],
     },
 }
+
+# Family names, characters and Israel's organisations (#725): see the docstring.
+# A family name is well known when this many people of the snapshot's countries have it, or one of them has this
+# many sitelinks (family_names_ru.tsv).
+FAMILY_MIN_PEOPLE = 30
+FAMILY_MIN_TOP = 100
+# The sitelinks a character needs (characters.tsv): "Гермиона" 82, "Уизли" 77, "Хагрид" 64.
+CHARACTER_MIN_LINKS = 40
+# Names of characters the logs showed that the snapshot has in another spelling, checked by hand: none declines.
+HAND_CHARACTERS = {
+    'ru': ['Визли'],  # "Уизли" in the other translation (a log of 2026-12-26)
+}
+# Words written with capitals of their own that the logs showed (#661), with every case form by hand.
+HAND_WRITTEN = {
+    'ru': ['ЦАХАЛ', 'ЦАХАЛа', 'ЦАХАЛу', 'ЦАХАЛом', 'ЦАХАЛе'],  # Israel's army (a log of 2026-12-28)
+}
+# Words of the snapshot's characters and organisations checked by hand that are no name to put in.
+PEOPLE_DENY = {
+    'ru': set(),
+    'en': {
+        'loch', 'punisher', 'bubba',   # a lake; who punishes; a good old boy
+        'masih', 'prester', 'moroz',   # parts of "Masih ad-Dajjal", "Prester John" and "Ded Moroz" nobody types alone
+    },
+}
+# The people of the USA, the United Kingdom, Ireland and Australia an English first name needs (given_names_en.tsv).
+EN_GIVEN_MIN_PEOPLE = 40
+# A character's English name of this many letters or more is taken.
+CHARACTER_WORD = {'ru': re.compile(r'^[А-ЯЁ][а-яё]{3,}$'), 'en': re.compile(r'^[A-Z][a-z]{3,}$')}
 
 # Places (#731): see the docstring.
 # A place's Russian label the step takes: one word, or words joined by hyphens ("Тель-Авив", "Ростов-на-Дону").
@@ -1135,7 +1180,7 @@ def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling, pairs
     hand = {f.lower() for f in hand_forms}
     groups = {}  # English name (english_key) -> the items' sitelinks, English name, labels and spellings
     notes = []  # (form, why) of the spellings left out
-    for row in read_tsv(folder, 'brands.tsv'):
+    for row in read_tsv(folder, 'brands.tsv') + read_tsv(folder, 'brands_more.tsv'):
         links, en, ru, aliases = int(row[1]), row[2], row[3], row[4].split('|') if len(row) > 4 and row[4] else []
         if links < MIN_SITELINKS[lang]:
             continue  # a Russian company few languages write about (brands_ru.rq): for Russian only
@@ -1259,7 +1304,11 @@ def regular_name_forms(lemma):
 
 def declined_by_hand(lang, lemma):
     """The singular case forms of a name of HAND_DECLINED, with the grammemes name_forms gives: [] for another."""
-    how = HAND_DECLINED.get(lang, {}).get(lemma)
+    return declined(lemma, HAND_DECLINED.get(lang, {}).get(lemma))
+
+
+def declined(lemma, how):
+    """The singular case forms of [lemma], declined as [how] says ("f", "m", "-": HAND_DECLINED); [] for None."""
     word = lemma.lower()
     if how == 'f':
         return regular_name_forms(lemma)
@@ -1274,6 +1323,45 @@ def declined_by_hand(lang, lemma):
     endings = [('nomn', word[len(stem):]), ('gent', 'я' if soft else 'а'), ('datv', 'ю' if soft else 'у'),
                ('accs', 'я' if soft else 'а'), ('ablt', 'ем' if soft or stem[-1] in 'жшчщц' else 'ом'), ('loct', 'е')]
     return [(stem + ending, frozenset({case, 'masc', 'Name'})) for case, ending in endings]
+
+
+# Forms no slip of a frequent word types, but one near key from a common slip of it, so the slip has two readings
+# and stays: {form: the word}. "мегала" of a log is "мешала" (#197), not "Сегала". Left out as the slips are, so
+# the form is kept when its capital is typed by hand.
+NEAR_SLIPS = {'ru': {'сегала': 'мешала'}}
+
+# Family names of other languages that only look like a Russian one in -ин: "Рабином", not "Рабиным".
+NOUN_SURNAMES = {'Берлин', 'Рабин'}
+
+
+def surname_forms(lemma):
+    """
+    The singular case forms of a family name OpenCorpora lacks, by the endings of family names, for a man
+    and a woman, with the grammemes name_forms gives (#962 review): "Садовский", "Садовского", "Садовской";
+    "Багиров", "Багировым", "Багировой"; a woman's own row ("Терешкова") her forms only; a name in -о, -е,
+    -и, -у, -э, -ё, -ы not declined ("Руденко", "Депардьё"); any other as a noun ("Кац", "Каца"; a woman's
+    is "Кац"). [] for one in -ых, -их, and for a Ukrainian spelling ("Зеленський").
+    """
+    word = lemma.lower()
+    if word.endswith(('ых', 'их', 'ський', 'цький')):
+        return []
+    man, woman = [], []
+    if word.endswith(('ский', 'цкий', 'ый')):
+        stem = word[:-2]
+        man = [('nomn', word[-2:]), ('gent', 'ого'), ('datv', 'ому'), ('accs', 'ого'),
+               ('ablt', word[-2] + 'м'), ('loct', 'ом')]
+        woman = [('nomn', 'ая'), ('gent', 'ой'), ('datv', 'ой'), ('accs', 'ую'), ('ablt', 'ой'), ('loct', 'ой')]
+    elif re.search('(ов|ев|ёв|ин|ын)а?$', word) and lemma not in NOUN_SURNAMES:
+        stem = word[:-1] if word[-1] == 'а' else word
+        if stem == word:
+            man = [('nomn', ''), ('gent', 'а'), ('datv', 'у'), ('accs', 'а'), ('ablt', 'ым'), ('loct', 'е')]
+        woman = [('nomn', 'а'), ('gent', 'ой'), ('datv', 'ой'), ('accs', 'у'), ('ablt', 'ой'), ('loct', 'ой')]
+    if man or woman:
+        forms = [(stem + ending, frozenset({case, sex, 'Surn'}))
+                 for sex, endings in (('masc', man), ('femn', woman)) for case, ending in endings]
+    else:
+        forms = declined(lemma, '-' if word[-1] in 'оеёиуэюы' else 'f' if word[-1] in 'ая' else 'm')
+    return forms + [(form.replace('ё', 'е'), grammemes) for form, grammemes in forms if 'ё' in form]
 
 
 HAND_CASES = ('nomn', 'gent', 'datv', 'ablt', 'loct')
@@ -1530,17 +1618,18 @@ def near_shares(lang):
     return out
 
 
-def slip_sources(form, common, near, letters):
+def slip_sources(form, common, near, letters, own=()):
     """
     {word of [common]: how many times a slip types [form] for it}: [common] is {word: Tatoeba's lower-case
     count}; one error of the eval's model (SLIP_KINDS), each letter slipping SLIP_PER_LETTER of the times.
+    The words of [own] (the other forms of the same name) are no slip.
     """
     total = sum(w for _, w in SLIP_KINDS)
     share = {kind: w / total for kind, w in SLIP_KINDS}
     out = Counter()
 
     def add(word, p):
-        if word != form and word in common and p > 0:
+        if word != form and word in common and word not in own and p > 0:
             out[word] += common[word] * SLIP_PER_LETTER * p
 
     for i, ch in enumerate(form):
@@ -1579,7 +1668,7 @@ def slip_measure(word, words, anchors, shares, common, near, letters, counts, ca
     of. Meant: the counted forms of it that are no ordinary word ([anchors]), by the share of their cases
     ([shares]); for one with none, its Tatoeba capitals (plus SLIP_PRIOR) at the list's [scale].
     """
-    sources = slip_sources(word, {w: n for w, n in common.items() if w not in words}, near, letters)
+    sources = slip_sources(word, common, near, letters, words)
     if not sources:
         return None
     share = sum(shares.get(c, 0) for c in words[word])
@@ -2127,6 +2216,205 @@ def english_places(folder, rank, entries, capital, lower, spelling, pairs, missp
     return listed, added, proof, table
 
 
+def character_words(lang, folder):
+    """{word: (sitelinks, sex)} of the names of the characters of CHARACTER_MIN_LINKS sitelinks or more: each word of a label."""
+    out = {}
+    for row in read_tsv(folder, 'characters.tsv'):
+        label = (row + [''] * 5)[{'en': 3, 'ru': 4}[lang]]
+        if int(row[1]) < CHARACTER_MIN_LINKS:
+            continue
+        for word in label.split(' '):
+            if CHARACTER_WORD[lang].match(word) and word.lower() not in PEOPLE_DENY[lang]:
+                links, sex = out.get(word, (0, row[2]))
+                # "Уизли" of a man and of a woman: not told, so only the forms both have.
+                out[word] = (max(links, int(row[1])), sex if sex == row[2] else '')
+    return out
+
+
+def known_lemmas(lang, folder, morph):
+    """
+    [(lemma, source, {form: its cases})] of the well-known family names, the characters and Israel's
+    organisations (#725, see the docstring), each lemma once, the family names first.
+    """
+    out = {}
+    for row in read_tsv(folder, 'family_names_ru.tsv'):
+        if int(row[1]) < FAMILY_MIN_PEOPLE and int(row[2]) < FAMILY_MIN_TOP or not RUSSIAN_NAME.match(row[0]):
+            continue
+        forms = name_forms(morph, row[0], 'Surn') or surname_forms(row[0])
+        if forms:
+            out[row[0]] = ('a family name of %s people, the best known in %s Wikipedias' % (row[1], row[2]), forms)
+    for word, (links, sex) in character_words(lang, folder).items():
+        how = '-' if word[-1] in 'оеёиуэюы' else 'f' if word[-1] in 'ая' else 'm' if sex == 'm' and word[-1] != 'ы' else None
+        forms = name_forms(morph, word, 'Name') or word.endswith(('ов', 'ев')) and surname_forms(word) \
+            or declined(word, how) or [(word.lower(), frozenset({'nomn'}))]
+        out.setdefault(word, ('a character in %d Wikipedias' % links, forms))
+    for word in HAND_CHARACTERS.get(lang, ()):
+        out.setdefault(word, ('hand list HAND_CHARACTERS', declined(word, '-')))
+    for row in read_tsv(folder, 'organisations_il.tsv'):
+        for word in [row[3]]:  # the label only: the aliases have misspellings ("Кнесет", "Шаббак")
+            if CHARACTER_WORD['ru'].match(word) and word.lower() not in PEOPLE_DENY[lang]:
+                forms = declined(word, 'm') if word[-1] in CONSONANTS else declined(word, '-')
+                out.setdefault(word, ('an organisation of Israel in %s Wikipedias' % row[1], forms))
+    lemmas = []
+    for lemma, (source, forms) in out.items():
+        words = {}
+        for word, grammemes in forms:
+            words.setdefault(word, set()).update(grammemes & CASES)
+        lemmas.append((lemma, source, words))
+    return lemmas
+
+
+def known_people(lang, folder, rank, entries, capital, lower, counts, spelling, misspelt=frozenset()):
+    """
+    The forms of the well-known family names, characters and organisations of Israel (#725, see the
+    docstring), as given_names decides the first names: {word: (written form, mark)} to list, the words the
+    dictionary lacks, to add to it, {word: proof} and the table's rows. More careful than the first names,
+    since a family name is an ordinary word far more often ("Волков", "Белого"):
+      - a form with an ordinary reading, in use or not, is sure only by its own capitals (NAME_MIN_USE,
+        NAME_SHARE), and never one a rule above only offers ("морозу") or ru_RU has in lower case; else it is
+        offered, and not one of the COMMON_RANK most frequent words;
+      - a form of the dictionary whose name Tatoeba never writes with a capital is only offered (as "вагине");
+      - a character's word with an ordinary reading is not taken at all ("Капитан"), nor any form of it when its
+        nominative has one ("Железный"); an organisation's is offered ("Кнессет", which many write in lower case);
+      - a name none of whose forms is counted gives way to any slip of SLIP_UNCOUNTED or more, and a name
+        whose nominative is left out has no other form either, as the places.
+    """
+    import pymorphy3
+    morph = pymorphy3.MorphAnalyzer()
+    lemmas = known_lemmas(lang, folder, morph)
+    first, readings = {}, {}
+    for lemma, source, words in lemmas:
+        for word in words:
+            if word not in first:
+                first[word] = (lemma, source, words)
+                kind, reading = ordinary_reading(lang, word, rank, capital, lower, morph, set(words), counts, ('', {}))
+                if not kind and spelling is not None and spelling.lookup(word):
+                    kind, reading = 'offer', 'ru_RU has it in lower case'
+                readings[word] = (kind, reading)
+    anchors = {w: c for _, _, words in lemmas for w, c in words.items() if w in counts and not readings[w][0]}
+    shares = case_shares(anchors, counts)
+    scale = sum(counts.values()) / max(1, sum(capital.values()) + sum(lower.values()))
+    common = {w: n for w, n in counts.items() if w in rank and not (w in entries and not entries[w][1])}
+    near, letters = near_shares(lang), ''.join(KEY_ROWS.get(lang, ()))
+    decided = {}
+    for word, (lemma, source, words) in first.items():
+        caps, low = capital[word], lower[word]
+        kind, reading = readings[word]
+        person = source.startswith('a family name')
+        character = source.startswith('a character')
+        hand = source.startswith('hand list')
+        own = kind != 'offer' and caps >= NAME_MIN_USE and caps >= NAME_SHARE * (caps + low)
+        mark, slip = '', ''
+        if kind and not own or person and word in rank and not any(capital[w] for w in words):
+            mark = '?'
+        if word in entries:
+            outcome = 'listed by another rule'
+        elif word in misspelt:
+            outcome = 'not taken: a known misspelling (misspell/)'
+        elif word in LEXICON_DENY.get(lang, ()) or word in DENY.get(lang, ()):
+            outcome = 'not taken: an ordinary word, checked by hand'
+        elif character and (kind or readings[lemma.lower()][0]):
+            outcome = 'not taken: an ordinary word too'
+        elif mark and rank.get(word, COMMON_RANK) < COMMON_RANK:
+            outcome = 'not listed: one of the %d most frequent words' % COMMON_RANK
+        else:
+            outcome = 'offered' if mark else 'name, by hand' if hand else 'name'
+            measure = None if word in rank or hand else \
+                slip_measure(word, words, anchors, shares, common, near, letters, counts, capital, scale)
+            if word in NEAR_SLIPS.get(lang, ()):
+                outcome = 'left out: a slip of "%s" is one near key from it (NEAR_SLIPS)' % NEAR_SLIPS[lang][word]
+            elif measure:
+                by, slips, meant = measure
+                slip = '%s %.1f / %.1f' % (by, slips, meant)
+                if slips >= SLIP_CLEAR * meant:
+                    outcome = 'left out: a slip of "%s" more often than meant' % by
+                elif slips >= SLIP_UNCOUNTED and not any(w in anchors or capital[w] for w in words):
+                    outcome = 'left out: a slip of "%s" types it, and no form of the name is counted' % by
+                elif slips >= SLIP_NAMED * meant:
+                    outcome += ', a slip close'
+        decided[word] = [word[:1].upper() + word[1:], caps, low, reading, slip, mark, outcome, lemma]
+    left = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    listed, added, proof, table = {}, set(), {}, []
+    for word, d in decided.items():
+        if d[7] in left and d[6].startswith(('name', 'offered')) and word not in rank:
+            d[6] = 'left out: its nominative "%s" is' % d[7]
+        written, caps, low, reading, slip, mark, outcome, lemma = d
+        kept = outcome.startswith(('name', 'offered'))
+        table.append((written, caps, low, reading or '-', slip or '-', (mark or 'sure') if kept else '-', outcome, lemma))
+        if not kept:
+            continue
+        listed[word] = (written, mark)
+        if word not in rank:
+            added.add(word)
+        if not mark:
+            source, numbers = first[word][1], 'counts: %d with a capital, %d in lower case' % (caps, low)
+            proof[word] = '%s; also %s' % (numbers, reading) if reading else \
+                source + ', ' + numbers if source.startswith('hand list') else \
+                'OpenCorpora: no reading but a name; Wikidata: %s, %s' % (source, numbers)
+    for written in HAND_WRITTEN.get(lang, ()):
+        key = written.lower()
+        listed[key] = (written, '')
+        if key not in rank:
+            added.add(key)
+        proof[key] = 'hand list HAND_WRITTEN'
+        table.append((written, capital[key], lower[key], '-', '-', 'sure', 'name, by hand', HAND_WRITTEN[lang][0]))
+    return listed, added, proof, table
+
+
+def english_people(folder, rank, entries, capital, lower, spelling, pairs, misspelt=frozenset()):
+    """
+    The English first names of EN_GIVEN_MIN_PEOPLE people or more and the words of the characters' names
+    (#725, see the docstring), as english_places decides the towns, but one that is an ordinary word too
+    ("will", "hazel") is left as it is: the names of the hand list AMBIGUOUS_NAMES are the ones offered.
+    """
+    common = {w for w, r in rank.items() if r < SLIP_RANK and not (w in entries and not entries[w][1])}
+    near = near_keys('en')
+    listed, added, proof, table = {}, set(), {}, []
+    names = [(row[0], 'a first name of %s people' % row[1]) for row in read_tsv(folder, 'given_names_en.tsv')
+             if int(row[1]) >= EN_GIVEN_MIN_PEOPLE]
+    names += [(w, 'a character in %d Wikipedias' % links) for w, (links, _) in sorted(character_words('en', folder).items())]
+    seen = set()
+    for written, source in names:
+        key = written.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        caps, low = capital[key], lower[key]
+        short = len(key) < LEXICON_MIN_LENGTH and (len(key) < LEXICON_MIN_LENGTH - 1 or caps < MIN_CAPITAL_SHORT)
+        if key in entries:
+            outcome = 'listed by another rule'
+        elif key in misspelt or key in LEXICON_DENY['en'] or key in PEOPLE_DENY['en']:
+            outcome = 'not taken: checked by hand'
+        elif short:
+            outcome = 'not taken: short, and too few capitals in the sentences'
+        elif (spelling is not None and spelling.lookup(key)) or low > LEXICON_LOWER_SHARE * (caps + low) \
+                or offer_only('en', key, rank, capital, lower):
+            outcome = 'not listed: an ordinary word too'
+        elif key in rank:
+            outcome = 'name'
+            proof[key] = 'en_US: no lower-case word; Wikidata: %s, counts: %d with a capital, %d in lower case' % (source, caps, low)
+        else:
+            slip = one_slip(written, 'en', common, pairs, near)
+            outcome = 'not taken: ' + slip if slip else 'name, added'
+            if not slip:
+                added.add(key)
+        if outcome.startswith('name'):
+            listed[key] = (written, '')
+        table.append((written, source, caps, low, outcome))
+    return listed, added, proof, table
+
+
+def write_people(lang, table):
+    """Writes OUT_DIR/people_<lang>.txt (#725): every form known_people (ru) or english_people (en) looked at."""
+    lines = ['# Every form of the well-known family names, the characters and the other names of #725 looked at, and what',
+             '# became of it. Written by tools/make_proper_nouns.py; read by PeopleNamesTest. Columns: '
+             + ('form, source, Tatoeba with a capital, in lower case, outcome.' if lang == 'en' else
+                'as first_names_ru.txt.')]
+    lines += ['\t'.join(str(c) for c in row) for row in sorted(table, key=lambda r: (r[0].lower(), r[0]))]
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'people_%s.txt' % lang), lines)
+
+
 def write_places(lang, table):
     """
     Writes OUT_DIR/places_<lang>.txt (#731): every form of every place, with the numbers that decide it,
@@ -2305,14 +2593,30 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
             write_english_places(towns_table)
             print('en: %d words of the towns of Israel listed (%d offered only), %d of them added to the dictionary'
                   % (len(towns), sum(1 for _, m in towns.values() if m), len(towns_added)))
+        # The well-known family names, characters and the rest of #725, last: whatever another rule lists keeps its entry.
+        people_table = []
+        if lang in ('ru', 'en'):
+            if lang == 'ru':
+                people, people_added, people_proof, people_table = known_people(
+                    lang, wikidata, rank, entries, capital, lower, counted_words(dictionary), spelling, misspelt)
+            else:
+                people, people_added, people_proof, people_table = english_people(
+                    wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary), misspelt)
+            entries.update(people)
+            added |= people_added
+            place_proof.update(people_proof)
+            write_people(lang, people_table)
+            print('%s: %d forms of family names and characters (%d offered only), %d of them added to the dictionary'
+                  % (lang, len(people), sum(1 for _, m in people.values() if m), len(people_added)))
         # The first names and places whose proof is written: the words of the list, and the ordinary words too.
         plain = ('OpenCorpora: a name in every reading', 'hand list HAND_NAMES', 'hand list SURE_NAMES',
                  'hand list HAND_DECLINED', 'OpenCorpora: a place in every reading', 'OpenCorpora: no reading of it',
-                 'hand list HAND_PLACES')
+                 'hand list HAND_PLACES', 'OpenCorpora: no reading but a name')
         given_proof.update(place_proof)
         first_names = {k for k, why in given_proof.items() if k in rank or not why.startswith(plain)}
         proof.update(given_proof)
-        capital_only, unmarked = slip_names(lang, table + place_table, counted_words(dictionary), rank, capital, lower)
+        capital_only, unmarked = slip_names(
+            lang, table + place_table + (people_table if lang == 'ru' else []), counted_words(dictionary), rank, capital, lower)
         if lang == 'ru':
             write_first_names(lang, with_unmarked(table, unmarked))
             write_places(lang, with_unmarked(place_table, unmarked))
@@ -2392,6 +2696,8 @@ HE_HAND_PLACES = ['לוד', 'ערד', 'צפת', 'עכו', 'רהט']
 HE_HAND_NAMES = ['אורית', 'רונית', 'אפרת', 'דהן', 'אגבריה', 'סעדה']
 # Common names of the issue's check list the dictionary lacks: taken unless one slip from a frequent word.
 HE_NAMES = ['ראניה', 'דסטה', 'טדסה', 'ברהנו', 'מלקמו', 'אדיסו', 'וורקו']
+# The people of Israel in Wikidata a first name needs (given_names_he.tsv, #725): then as HE_NAMES.
+HE_GIVEN_MIN_PEOPLE = 10
 # One letter more is a slip only of one of this many most frequent words ("דאקה" of "דקה", a minute): an extra
 # letter typed by mistake is much rarer than a wrong key (#748 review).
 HE_EXTRA_LETTER_RANK = 1000
@@ -2457,6 +2763,11 @@ def write_block(path, start, marker, rows):
         lines += [marker] + rows
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(lines) + '\n')
+
+
+def hebrew_given_names(folder):
+    """The first names of HE_GIVEN_MIN_PEOPLE people of Israel or more (given_names_he.tsv, #725), most people first."""
+    return [row[0] for row in read_tsv(folder, 'given_names_he.tsv') if int(row[1]) >= HE_GIVEN_MIN_PEOPLE]
 
 
 def hebrew(dictionary, folder):
@@ -2530,7 +2841,7 @@ def hebrew(dictionary, folder):
         for word in words:
             consider(word, group, pop, links, label, group in ('israel', 'country'),
                      'a town of Israel of %d people or more' % ISRAEL_SURE_POP if group == 'israel' else 'a country')
-    for name in HE_NAMES:
+    for name in HE_NAMES + hebrew_given_names(folder):
         consider(name, 'name', 0, 0, name, False, '')
 
     pairs_path = dictionary[:-len('.txt')] + '.bigrams.txt'
@@ -2624,7 +2935,7 @@ def write_proofs(lang, folder, entries, rank, proof, first_names=()):
     a hand list). Wikidata alone never does: ProperNounsTest and FirstNamesTest check the list against it.
     """
     spellings = set()
-    for row in read_tsv(folder, 'brands.tsv'):
+    for row in read_tsv(folder, 'brands.tsv') + read_tsv(folder, 'brands_more.tsv'):
         spellings.update(c.lower() for c in [row[2], row[3]] + (row[4].split('|') if len(row) > 4 else []) if c)
     lines = ['# Names put in by themselves that are words of dict/%s.txt and spellings of the Wikidata' % lang,
              '# snapshot, or forms of first names that are words of it or ordinary words too, and their proof',

@@ -39,6 +39,7 @@ import com.github.dm17ryk.smartaikeyboard.move.MoveRole
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
+import com.github.dm17ryk.smartaikeyboard.settings.LanguagesUi
 import com.github.dm17ryk.smartaikeyboard.settings.MySounds
 import com.github.dm17ryk.smartaikeyboard.settings.BandsView
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
@@ -91,6 +92,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import java.util.Locale
 
 /**
@@ -137,6 +139,8 @@ enum class SettingsScreen(
     val soundPart: SoundPartShot? = null,
     /** The sounds being cut by hand (#702). */
     val soundCut: SoundCutShot? = null,
+    /** Which languages are on, and which one is open (#476). */
+    val languages: LanguagesShot? = null,
     /** Home keeps its tip and announcement cards (#181); every other image has them closed. */
     val homeCards: Boolean = false,
     /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
@@ -334,6 +338,41 @@ enum class SettingsScreen(
     TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
     /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
     TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
+    /** Languages (#476) as everybody has them: the three bundled ones, all on. */
+    LANGUAGES("languages", SettingsPage.LANGUAGES, languages = LanguagesShot.ALL),
+    LANGUAGES_RU("languages_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.ALL, russian = true),
+    /** Only one language on: its switch cannot be moved, and the page says why; the others are turned off. */
+    LANGUAGES_ONE("languages_one", SettingsPage.LANGUAGES, languages = LanguagesShot.ONE),
+    /** English's own page: its five layouts, AZERTY picked and drawn. */
+    LANGUAGE("language", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS),
+    LANGUAGE_RU("language_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS, russian = true),
+}
+
+/** The languages (#476) as an image shows them. */
+enum class LanguagesShot {
+    ALL, ONE, LAYOUTS;
+
+    fun prepare(app: Context) {
+        clear(app)
+        val languages = KeyboardLanguages(app)
+        if (this == ONE) listOf("he", "ru").forEach { languages.setOn(it, false) }
+        if (this == LAYOUTS) languages.setLayout("en", "azerty")
+    }
+
+    fun show(activity: SettingsActivity) {
+        if (this != LAYOUTS) return
+        LanguagesUi.open = "en"
+        activity.open(SettingsPage.LANGUAGE)
+        idle()
+    }
+
+    companion object {
+        fun clear(app: Context) {
+            LanguagesUi.open = null
+            app.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit()
+                .remove(TypingPrefs.KEY_LANGUAGES).remove(TypingPrefs.KEY_LANGUAGE_LAYOUTS).commit()
+        }
+    }
 }
 
 /** The sounds being cut by hand (#702), as an image shows them. */
@@ -528,6 +567,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         case.screen.mySounds?.prepare(app)
+        case.screen.languages?.prepare(app)
         val nameExecutor = NameWork.executor
         val nameOpen = NameWork.open
         if (case.screen.learnedNames) {
@@ -559,6 +599,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             AppMove.roleForTests = null
             InstallSource.forTests = null
             MySoundsShot.clear(app)
+            if (case.screen.languages != null) LanguagesShot.clear(app)
             if (case.screen.learnedNames) PersonalData.resetForTest()
             NameWork.executor = nameExecutor
             NameWork.open = nameOpen
@@ -589,6 +630,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         }
         case.screen.soundPart?.show(activity)
         case.screen.soundCut?.show(activity)
+        case.screen.languages?.show(activity)
         if (case.screen.crash) {
             // The card is drawn once the kept crashes are read, off the main thread.
             idleUntil("the crash card") {
@@ -860,7 +902,14 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
                 SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
                 SettingsScreen.LEARNED_NAMES, SettingsScreen.LEARNED_NAMES_RU,
-            )
+            ) + SettingsScreen.entries.filter { it.languages != null }
+            // Languages and one language (#476): the phone, light, dark, Hebrew and the largest font, both ways, and a tablet.
+            val looks = listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.LARGEST_FONT, Look.RTL_LARGEST_FONT)
+            val languages = listOf(SettingsScreen.LANGUAGES, SettingsScreen.LANGUAGE).flatMap { s ->
+                looks.map { SettingsCase(s, Device.PHONE, it) } + SettingsCase(s, Device.TABLET10, Look.LIGHT)
+            } + listOf(SettingsScreen.LANGUAGES_RU, SettingsScreen.LANGUAGE_RU).flatMap { s ->
+                listOf(Look.LIGHT, Look.LARGEST_FONT).map { SettingsCase(s, Device.PHONE, it) }
+            } + listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.LANGUAGES_ONE, Device.PHONE, it) }
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
@@ -872,7 +921,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds +
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds + languages +
                 listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU, SettingsScreen.SOUND_CUT_LEFT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
     }

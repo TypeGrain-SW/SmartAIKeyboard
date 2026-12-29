@@ -1,0 +1,11 @@
+# The family names (P734) of the people of one country (P27, in place of the COUNTRY placeholder), how many of
+# the country's people Wikidata gives each, and the most sitelinks one of them has (#725): names at least
+# MIN_PEOPLE people have, or one person of MIN_TOP sitelinks. No person is written down, only the counts.
+# Run by fetch.py on https://query.wikidata.org/ once for each country, as given_names_ru.rq;
+# given_labels_ru.rq then asks for the Russian labels.
+# COUNTRIES: Q159 Q15180 Q34266 Q212 Q184 Q232 Q801
+SELECT ?name (COUNT(?person) AS ?people) (MAX(?links) AS ?top) WHERE {
+  ?person wdt:P27 wd:%COUNTRY% ; wdt:P734 ?name ; wikibase:sitelinks ?links .
+}
+GROUP BY ?name
+HAVING (COUNT(?person) >= %MIN_PEOPLE% || MAX(?links) >= %MIN_TOP%)
