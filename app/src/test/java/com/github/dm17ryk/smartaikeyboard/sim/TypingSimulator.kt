@@ -10,6 +10,8 @@ internal sealed interface Stroke {
     data class Letter(val text: String, val touch: Touch?) : Stroke
     data object Space : Stroke
     data class Mark(val text: String) : Stroke
+    /** The page of the language [lang] comes on the screen, as the language key does it (#977). */
+    data class Page(val lang: String) : Stroke
 }
 
 /**
@@ -37,8 +39,12 @@ internal object TypingSimulator {
      */
     class Typed(val strokes: List<Stroke>, val slips: List<Slip>, val presses: Int)
 
-    /** [strokes], with the slips the typist made on the way. */
-    fun type(sentence: String, keyboard: SimKeyboard, typist: SimTypist): Typed {
+    /**
+     * [strokes], with the slips the typist made on the way. [shown]: the page on the screen, when it is not
+     * the [keyboard] the typist types on by place (#977): each touch gives what [shown] has there. The slips
+     * are still those against [keyboard].
+     */
+    fun type(sentence: String, keyboard: SimKeyboard, typist: SimTypist, shown: SimKeyboard = keyboard): Typed {
         val strokes = ArrayList<Stroke>()
         val slips = ArrayList<Slip>()
         val swaps = HashSet<Int>()
@@ -50,8 +56,8 @@ internal object TypingSimulator {
             // A swap changes two places; it is one slip, noted at the first.
             if (i in swaps) slips += Slip(word, Slip.Kind.TRANSPOSED, sentence[i], c.toString())
             when {
-                c == ' ' -> { presses++; press(typist.pressSpace(), ' ', word, keyboard, strokes, slips) }
-                keyboard.center(c) != null -> { presses++; press(typist.pressKey(c), c, word, keyboard, strokes, slips) }
+                c == ' ' -> { presses++; press(typist.pressSpace(), ' ', word, keyboard, shown, strokes, slips) }
+                keyboard.center(c) != null -> { presses++; press(typist.pressKey(c), c, word, keyboard, shown, strokes, slips) }
                 // Not on the letter layout (digits, punctuation, long-press letters such as ё): typed exactly.
                 isWordPart(c) -> strokes += Stroke.Letter(c.toString(), null)
                 else -> strokes += Stroke.Mark(c.toString())
@@ -99,10 +105,11 @@ internal object TypingSimulator {
      * it, is one slip of its own: doubled when it hits the primary touch's key again, else extra.
      */
     private fun press(
-        touches: Touches, aimed: Char, word: Int, keyboard: SimKeyboard,
+        touches: Touches, aimed: Char, word: Int, keyboard: SimKeyboard, shown: SimKeyboard,
         strokes: MutableList<Stroke>, slips: MutableList<Slip>,
     ) {
-        touches.points.forEach { (x, y) -> stroke(keyboard.hit(x, y), aimed.isUpperCase())?.let(strokes::add) }
+        // Both pages fill the same screen: x goes by the share of the width, y by the rows, which are as high on both.
+        touches.points.forEach { (x, y) -> stroke(shown.hit(x * (shown.width / keyboard.width), y), aimed.isUpperCase())?.let(strokes::add) }
         val primary = touches.primary?.let { (x, y) -> keyboard.hit(x, y) }
         if (primary == null) {
             slips += Slip(word, if (aimed == ' ') Slip.Kind.MISSED_SPACE else Slip.Kind.LOST, aimed, "")
@@ -147,8 +154,13 @@ internal object TypingSimulator {
     class Outcome(val text: String, val finishNanos: List<Long>)
 
     /** The text the editor ends up with, and how long each space or punctuation press took. */
-    fun replay(strokes: List<Stroke>, corrector: Corrector, correct: Boolean): Outcome {
+    fun replay(strokes: List<Stroke>, corrector: Corrector, correct: Boolean): Outcome =
+        replay(strokes, corrector, correct) { error("one language only: no page of '$it'") }
+
+    /** [replay] with several languages (#977): [first] is the corrector of the first page, [correctorOf] gives a [Stroke.Page]'s. */
+    fun replay(strokes: List<Stroke>, first: Corrector, correct: Boolean, correctorOf: (String) -> Corrector): Outcome {
         val editor = SimEditor()
+        var corrector = first
         val session = AutocorrectSession(editor) { corrector }.apply {
             correctionEnabled = correct
             learningEnabled = false
@@ -163,6 +175,8 @@ internal object TypingSimulator {
             is Stroke.Letter -> session.onLetter(s.text, s.touch)
             Stroke.Space -> timed { session.onSpace() }
             is Stroke.Mark -> timed { session.onSeparator(s.text) }
+            // LlmKeyboardService.switchLang: the session forgets the words before, then the other corrector answers.
+            is Stroke.Page -> { session.reset(); corrector = correctorOf(s.lang) }
         }
         return Outcome(editor.toString().trim(), times)
     }
