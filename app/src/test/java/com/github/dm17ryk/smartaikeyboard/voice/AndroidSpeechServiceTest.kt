@@ -131,6 +131,38 @@ class AndroidSpeechServiceTest {
     }
 
     @Test
+    fun `a late answer stays with its own utterance`() {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val recognition = service.open(SpeechSource.ON_DEVICE)!!
+        val first = Heard()
+        recognition.start("en-US", first)
+        ShadowLooper.idleMainLooper()
+        val before = phone
+        val second = Heard()
+        recognition.start("en-US", second)
+        ShadowLooper.idleMainLooper()
+        assertTrue("the first utterance's recognizer is let go", before.isDestroyed)
+        before.triggerOnResults(texts("late"))
+        phone.triggerOnResults(texts("new"))
+        assertEquals(listOf("final late"), first.told)
+        assertEquals(listOf("final new"), second.told)
+        recognition.close()
+        assertTrue(phone.isDestroyed)
+    }
+
+    @Test
+    fun `a recognizer that is gone at the next utterance is an error, not silence`() {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val recognition = service.open(SpeechSource.ON_DEVICE)!!
+        recognition.start("en-US", Heard())
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
+        val next = Heard()
+        recognition.start("en-US", next)
+        assertEquals(listOf("error ${SpeechErrors.CLIENT}"), next.told)
+        recognition.close()
+    }
+
+    @Test
     fun `the numbers of the errors are Android's`() {
         assertEquals(
             listOf(

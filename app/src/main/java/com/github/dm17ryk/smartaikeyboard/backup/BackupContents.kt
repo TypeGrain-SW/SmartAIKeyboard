@@ -102,6 +102,9 @@ object BackupContents {
                 TypingPrefs.KEY_CURRENCY_KEY to STRING,
                 TypingPrefs.KEY_START_LANGUAGE to STRING,
                 TypingPrefs.KEY_FIXED_LANGUAGE to STRING,
+                // A language or layout the other phone does not have is skipped there (KeyboardLanguages).
+                TypingPrefs.KEY_LANGUAGES to STRING,
+                TypingPrefs.KEY_LANGUAGE_LAYOUTS to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
                 TypingPrefs.KEY_ONE_HANDED_SIDE to STRING,
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,

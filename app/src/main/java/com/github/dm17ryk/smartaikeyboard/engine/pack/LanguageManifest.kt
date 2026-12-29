@@ -65,7 +65,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 2
+        const val FORMAT = 3
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -114,6 +114,9 @@ data class LanguageManifest(
          */
         fun isLanguageId(id: String): Boolean = LANGUAGE_ID.matches(id) && id.substringBefore('-') !in OLD_IDS
 
+        /** Whether [text] is a SHA-256 as packs write it: lower-case hex. */
+        internal fun isSha256(text: String): Boolean = SHA256.matches(text)
+
         /** Reads a manifest.json of at most [MAX_BYTES] from [input] ([read]); the caller closes it. */
         fun read(input: InputStream, expectedId: String? = null): ManifestResult {
             val bytes = readAtMost(input, MAX_BYTES) ?: return ManifestResult.Broken("manifest.json is over $MAX_BYTES bytes")
@@ -155,7 +158,7 @@ data class LanguageManifest(
             if (root !is Map<*, *>) return ManifestResult.Broken("manifest.json is not a JSON object")
             return try {
                 @Suppress("UNCHECKED_CAST")
-                ManifestReader(Fields("manifest", root as Map<String, Any?>), expectedId).read()
+                ManifestReader(StrictFields("manifest", root as Map<String, Any?>), expectedId).read()
             } catch (e: Refused) {
                 ManifestResult.Broken(e.message.orEmpty())
             }
@@ -174,97 +177,7 @@ data class LanguageManifest(
         }
     }
 
-    /** Why a manifest is refused; [ManifestReader] throws it, [read] turns it into [ManifestResult.Broken]. */
-    private class Refused(message: String) : Exception(message)
-
-    /**
-     * The fields of one JSON object, read one by one: [finish] then refuses every field no one read,
-     * so a field this schema does not know is an error, never ignored. [path] names the object in errors.
-     */
-    private class Fields(val path: String, private val map: Map<String, Any?>) {
-        private val read = HashSet<String>()
-
-        fun fail(key: String, problem: String): Nothing = throw Refused("$path.$key: $problem")
-
-        fun has(key: String): Boolean = key in map
-
-        /** The raw value of [key] (null for JSON null), marking it read. */
-        fun raw(key: String): Any? {
-            read += key
-            return map[key]
-        }
-
-        fun string(key: String, maxLength: Int): String =
-            optString(key, maxLength) ?: fail(key, "missing")
-
-        /** A non-blank string of at most [maxLength] chars with no control characters; null when absent. */
-        fun optString(key: String, maxLength: Int): String? {
-            if (!has(key)) return null
-            val value = raw(key) as? String ?: fail(key, "not a string")
-            if (value.isBlank()) fail(key, "empty")
-            if (value.length > maxLength) fail(key, "longer than $maxLength")
-            if (value.any { it < ' ' || it == '\u007F' }) fail(key, "has a control character")
-            return value
-        }
-
-        fun int(key: String, range: IntRange): Int = optInt(key, range) ?: fail(key, "missing")
-
-        fun optInt(key: String, range: IntRange): Int? {
-            if (!has(key)) return null
-            val value = raw(key) as? Long ?: fail(key, "not a whole number")
-            if (value !in range.first.toLong()..range.last.toLong()) fail(key, "$value is not in $range")
-            return value.toInt()
-        }
-
-        fun long(key: String, range: LongRange): Long {
-            if (!has(key)) fail(key, "missing")
-            val value = raw(key) as? Long ?: fail(key, "not a whole number")
-            if (value !in range) fail(key, "$value is not in $range")
-            return value
-        }
-
-        fun optBoolean(key: String): Boolean? {
-            if (!has(key)) return null
-            return raw(key) as? Boolean ?: fail(key, "not true or false")
-        }
-
-        /** A list of at most [maxSize] strings, each as [optString] and passing [check] (null: fine, else the problem). */
-        fun stringList(key: String, maxSize: Int, maxLength: Int, check: (String) -> String? = { null }): List<String>? {
-            if (!has(key)) return null
-            val list = raw(key) as? List<*> ?: fail(key, "not a list")
-            if (list.size > maxSize) fail(key, "more than $maxSize entries")
-            if (list.size != list.toSet().size) fail(key, "has an entry twice")
-            return list.mapIndexed { i, item ->
-                val s = item as? String ?: fail("$key[$i]", "not a string")
-                if (s.isBlank()) fail("$key[$i]", "empty")
-                if (s.length > maxLength) fail("$key[$i]", "longer than $maxLength")
-                if (s.any { it.isWhitespace() || it < ' ' }) fail("$key[$i]", "has a space or a control character")
-                check(s)?.let { fail("$key[$i]", it) }
-                s
-            }
-        }
-
-        /** The object at [key] as [Fields]; null when absent. */
-        fun optObject(key: String): Fields? {
-            if (!has(key)) return null
-            val value = raw(key) as? Map<*, *> ?: fail(key, "not an object")
-            @Suppress("UNCHECKED_CAST")
-            return Fields("$path.$key", value as Map<String, Any?>)
-        }
-
-        /** The keys of this object, for objects that are maps (files, longPress); all count as read. */
-        fun entries(): Map<String, Any?> {
-            read += map.keys
-            return map
-        }
-
-        fun finish() {
-            val unknown = map.keys - read
-            if (unknown.isNotEmpty()) throw Refused("$path: unknown field '${unknown.first()}'")
-        }
-    }
-
-    private class ManifestReader(private val root: Fields, private val expectedId: String?) {
+    private class ManifestReader(private val root: StrictFields, private val expectedId: String?) {
 
         fun read(): ManifestResult {
             val format = root.int("format", 1..999)
@@ -318,7 +231,7 @@ data class LanguageManifest(
             }
         }
 
-        private fun rules(obj: Fields): LanguageRules {
+        private fun rules(obj: StrictFields): LanguageRules {
             val nonFinal = letters(obj, "nonFinalLetters", 64)
             val rules = LanguageRules(
                 wordPrefixes = obj.stringList("wordPrefixes", 256, 16).orEmpty(),
@@ -328,6 +241,7 @@ data class LanguageManifest(
                 finalForms = letterMap(obj, "finalForms"),
                 wordMarks = letters(obj, "wordMarks", 16),
                 rareSpellingSlipLength = obj.optInt("rareSpellingSlipLength", 1..64) ?: Int.MAX_VALUE,
+                gluedParticles = letters(obj, "gluedParticles", 16),
             )
             obj.finish()
             // A manifest with no special rules gets the shared DEFAULT, as code did before.
@@ -335,7 +249,7 @@ data class LanguageManifest(
         }
 
         /** A string of single letters or marks, none twice and none a space or a control character; "" when absent. */
-        private fun letters(obj: Fields, key: String, maxLength: Int): String {
+        private fun letters(obj: StrictFields, key: String, maxLength: Int): String {
             if (!obj.has(key)) return ""
             val s = obj.raw(key) as? String ?: obj.fail(key, "not a string")
             if (s.length > maxLength) obj.fail(key, "longer than $maxLength")
@@ -345,7 +259,7 @@ data class LanguageManifest(
         }
 
         /** null in the manifest: hyphens are not put back; absent: [HyphenParticles.NONE]. */
-        private fun hyphenParticles(obj: Fields): HyphenParticles? {
+        private fun hyphenParticles(obj: StrictFields): HyphenParticles? {
             if (!obj.has("hyphenParticles")) return HyphenParticles.NONE
             if (obj.raw("hyphenParticles") == null) return null
             val particles = obj.optObject("hyphenParticles")!!
@@ -358,7 +272,7 @@ data class LanguageManifest(
         }
 
         /** One letter to another ("ё": "е"), in the manifest's order; empty when absent. */
-        private fun letterMap(obj: Fields, key: String): Map<Char, Char> {
+        private fun letterMap(obj: StrictFields, key: String): Map<Char, Char> {
             val map = obj.optObject(key) ?: return emptyMap()
             val entries = map.entries()
             if (entries.size > 128) obj.fail(key, "more than 128 letters")
@@ -384,9 +298,9 @@ data class LanguageManifest(
                 if (name !in ENTRY_FILES && name !in layoutFiles) obj.fail(name, "not a file a pack may hold")
                 val fileMap = value as? Map<*, *> ?: obj.fail(name, "not an object")
                 @Suppress("UNCHECKED_CAST")
-                val file = Fields("${obj.path}.$name", fileMap as Map<String, Any?>)
+                val file = StrictFields("${obj.path}.$name", fileMap as Map<String, Any?>)
                 val sha256 = file.string("sha256", 64)
-                if (!SHA256.matches(sha256)) file.fail("sha256", "not a SHA-256 in lower-case hex")
+                if (!isSha256(sha256)) file.fail("sha256", "not a SHA-256 in lower-case hex")
                 out[name] = PackFile(sha256, file.long("bytes", 0..MAX_TOTAL_BYTES))
                 file.finish()
             }
@@ -401,7 +315,7 @@ data class LanguageManifest(
             return list.mapIndexed { i, item ->
                 val map = item as? Map<*, *> ?: root.fail("credits[$i]", "not an object")
                 @Suppress("UNCHECKED_CAST")
-                val credit = Fields("manifest.credits[$i]", map as Map<String, Any?>)
+                val credit = StrictFields("manifest.credits[$i]", map as Map<String, Any?>)
                 val link = credit.optString("link", 256)
                 if (link != null && !link.startsWith("https://")) credit.fail("link", "not an https:// address")
                 PackCredit(
