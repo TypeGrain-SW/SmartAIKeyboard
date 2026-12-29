@@ -2463,7 +2463,8 @@ class LlmKeyboardService : InputMethodService() {
         if (emojiOpen || clipOpen || styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen) return null
         val ic = connection ?: return null
         val (before, after) = (if (live) liveAroundCursor(ic) else aroundCursor(ic)) ?: return null
-        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script,
+            session.corrector()?.letterMarks.orEmpty())
     }
 
     /** The text before and after the cursor, as a selection report's one read gives it (#345). */

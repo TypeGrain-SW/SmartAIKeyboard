@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first-run tutorial (#114): settings/TutorialPage.kt. -->
+<resources>
+    <string name="tutorial_title">היכרות עם המקלדת</string>
+    <string name="tutorial_desc">הפעלה, הטריקים העיקריים, פרטיות</string>
+    <string name="tutorial_again">לראות שוב את ההיכרות</string>
+    <string name="tutorial_on_section">הפעילו את המקלדת</string>
+    <string name="tutorial_on_text">1. הפעילו את Typegrain ברשימת המקלדות של הטלפון.\n2. בחרו בה כמקלדת שלכם.</string>
+    <string name="tutorial_tricks_section">הטריקים העיקריים</string>
+    <string name="tutorial_trick_language">החליקו לאורך מקש הרווח כדי להחליף שפה.</string>
+    <string name="tutorial_trick_cursor">החזיקו את מקש הרווח והחליקו כדי להזיז את הסמן.</string>
+    <string name="tutorial_trick_hold">געו במקש והחזיקו כדי לקבל תווים נוספים.</string>
+    <string name="tutorial_trick_undo">לחצו על מקש המחיקה מיד אחרי תיקון כדי להחזיר את מה שהקלדתם.</string>
+    <string name="tutorial_trick_tools">הקישו על כפתור הרשת מעל המקשים כדי לראות את כל הכלים.</string>
+    <string name="tutorial_privacy_section">פרטיות</string>
+    <string name="tutorial_privacy_text">ההקלדה, התיקונים והלמידה פועלים בטלפון הזה, ואין צורך בחשבון. מה שאתם מקלידים נשאר כאן, אלא אם תשלחו אותו בעצמכם או תפעילו שליחה בהגדרות.</string>
+</resources>
