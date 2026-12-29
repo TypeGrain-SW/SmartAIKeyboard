@@ -13,6 +13,7 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
@@ -1369,14 +1370,20 @@ class LateReportServiceTest {
 
     @Test
     fun `a password keeps what was typed before an emoji (#940)`() {
-        service.currentInputEditorInfo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        service.onStartInput(service.currentInputEditorInfo, false)
-        service.onStartInputView(service.currentInputEditorInfo, false)
-        typeThenEmoji("fsr", 0)
-        assertEquals("fsr😀", text())
-        press(DELETE)
-        settle()
-        assertTrue(text(), text().startsWith("fsr") && text().length < "fsr😀".length)
+        // A password field pauses the debug log, which every test of the run shares.
+        val paused = DebugLog.paused
+        try {
+            service.currentInputEditorInfo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            service.onStartInput(service.currentInputEditorInfo, false)
+            service.onStartInputView(service.currentInputEditorInfo, false)
+            typeThenEmoji("fsr", 0)
+            assertEquals("fsr😀", text())
+            press(DELETE)
+            settle()
+            assertTrue(text(), text().startsWith("fsr") && text().length < "fsr😀".length)
+        } finally {
+            DebugLog.paused = paused
+        }
     }
 
     @Test
