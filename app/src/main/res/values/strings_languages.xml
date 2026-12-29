@@ -12,6 +12,8 @@
     <string name="languages_state_off">Off</string>
     <string name="languages_switch">%1$s on the keyboard</string>
     <string name="languages_last">One language always stays on. To turn off %1$s, turn on another one first.</string>
+    <string name="languages_shared">One page for languages with the same letters</string>
+    <string name="languages_shared_note">Languages with the same keys share one page, so the space bar does not switch between them. The page works in the first of them, in the order above. Touch and hold a key for the letters of all your languages with this alphabet. Off: each language has its own page.</string>
     <string name="languages_open">Choose the layout</string>
     <string name="languages_full">Correction and suggestions</string>
     <string name="languages_layout_only">Layout only, learns your words</string>

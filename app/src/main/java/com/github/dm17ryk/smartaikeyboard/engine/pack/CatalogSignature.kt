@@ -17,11 +17,16 @@ object CatalogSignature {
      * The public keys a catalogue may be signed with, one line each as `tools/packs/catalog.py public`
      * prints it. Two at once only while one key replaces another.
      *
-     * EMPTY ON PURPOSE: the owner has not made the real key yet, and with no key every catalogue is
-     * refused. Only the public half ever goes here. Never the test key of src/test/resources/catalog:
-     * its private half is in the repository, so anyone could sign with it (a unit test checks).
+     * The one key was made by the owner on 2026-12-29 (#1039); its private half is a file with a password
+     * that only the owner has. Only the public half ever goes here. Never the test key of
+     * src/test/resources/catalog: its private half is in the repository, so anyone could sign with it
+     * (a unit test checks).
      */
-    val KEYS: List<String> = emptyList()
+    val KEYS: List<String> = listOf(
+        "3059301306072a8648ce3d020106082a8648ce3d03010703420004" +
+            "f1415d747a213b6f3343cbb22aeb234973a21b8bb8732b755b77bdb20bbc4bb2" +
+            "1a7399371d569c0e1451b0b80e1b76524e99d6109b9fa8839dff216a0b4983a6",
+    )
 
     /** A P-256 signature is at most 72 bytes in DER: a longer file is refused unread. */
     const val MAX_BYTES = 72

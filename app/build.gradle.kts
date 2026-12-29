@@ -188,6 +188,10 @@ android {
         // The NPU loads its half of the model engine (libggml-htp-v*.so) by file path, so the
         // libraries must be extracted on install rather than read from inside the APK (#131).
         jniLibs.useLegacyPackaging = true
+        // Own speech recognition is for arm64 only (#996): the other processors keep the phone's recognizer.
+        // tools/check_speech_library.py checks it in the APKs and the bundle.
+        jniLibs.excludes += listOf("armeabi-v7a", "x86", "x86_64")
+            .flatMap { listOf("lib/$it/libsherpa-onnx-jni.so", "lib/$it/libonnxruntime.so") }
     }
     lint {
         // Lint fails on errors (CI runs it, #94); app/lint.xml holds the few scoped exceptions, each with its reason.
@@ -501,6 +505,9 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
+    // Own speech recognition (#996), from the maker's GitHub release (settings.gradle.kts). "static-link": ONNX
+    // Runtime is inside the one library. Loaded only by voice/SpeechLibrary.
+    implementation("com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
     testImplementation(libs.junit)
     // The bundled language manifests at their APK paths (assets/langpacks/..., testLangpacks above).
     testImplementation(files(testLangpacks))
