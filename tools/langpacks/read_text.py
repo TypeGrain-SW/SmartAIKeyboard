@@ -35,7 +35,10 @@ MIN_WORDS = 4
 COMMON_WORDS = 200
 MIN_COMMON = 0.2  # of the words of a sentence
 MAX_FOREIGN = 0.25
-END_SIGNS = '.!?…।॥۔؟։።។။'  # also those of the Indian, Arabic, Armenian, Ethiopic, Khmer and Burmese scripts
+# Of every script a language of sources.tsv is written in: Arabic, Armenian, Syriac, N'Ko, Indian, Tibetan, Burmese,
+# Ethiopic, Canadian, Khmer, Mongolian, Balinese, Santali, Chinese, Lisu, Vai, Bamum, Javanese and Meitei ones.
+END_SIGNS = ('.!?…\u061f\u06d4\u0589\u0700-\u0702\u07f9\u0964\u0965\u0f0d\u0f0e\u104b\u1362\u1367\u1368\u166e\u17d4\u17d5'
+             '\u1803\u1809\u1b5e\u1b5f\u1c7e\u1c7f\u3002\uff01\uff1f\ua4ff\ua60e\ua60f\ua6f3\ua6f7\ua9c8\ua9c9\uabeb')
 SENTENCE_END = re.compile(r'[%s]["»”“\')\]]*\s+(?=[^\w\s]*([^\W\d_]))' % END_SIGNS)
 ENDS = re.compile(r'[%s]["»”“\')\]]*$' % END_SIGNS)
 NO_CAPITALS = re.compile('[\u10d0-\u10ff]')  # Georgian letters are small ones to Unicode, but its sentences start with them
@@ -51,7 +54,7 @@ def without_italics(line):
     for match in make_words.QUOTES.finditer(line):
         out.append(line[end:match.start()])
         run, before, end = len(match.group()), line[:match.start()][-1:], match.end()
-        if run == 3 and not bold and before.isalpha() and line[end:end + 1].isalnum():
+        if run == 3 and not bold and before.isalpha():
             out.append("'")
             run = 2
         elif run == 4 or run > 5:

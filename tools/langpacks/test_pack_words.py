@@ -54,7 +54,7 @@ class ReadText(unittest.TestCase):
         self.assertEqual(len(list(read_text.sentences('Це т. зв. слово. Так.'))), 2)
 
     def test_sentences_of_other_scripts_end_at_their_own_signs(self):
-        for text in ('यह राम का घर है। वह घर में है।', 'یہ گھر ہے۔ وہ گھر ہے۔', 'Սա տուն է։ Նա տանն է։', 'ეს სახლია. ის სახლშია.'):
+        for text in ('ᱱᱚᱣᱟ ᱫᱚ ᱚᱲᱟᱜ ᱠᱟᱱᱟ᱾ ᱱᱚᱣᱟ ᱫᱚ ᱚᱲᱟᱜ ᱠᱟᱱᱟ᱾', 'འདི་ནི་ཁང་པ་ཡིན། འདི་ནི་ཁང་པ་ཡིན།', 'यह राम का घर है। वह घर में है।', 'یہ گھر ہے۔ وہ گھر ہے۔', 'Սա տուն է։ Նա տանն է։', 'ეს სახლია. ის სახლშია.'):
             self.assertEqual(len(list(read_text.sentences(text))), 2, text)
         got = read_text.article('यह राम का घर है। वह घर में है अब।', letters('hi'), {'है', 'घर', 'का', 'में'}, {})
         self.assertEqual(len(got), 2)
@@ -69,6 +69,8 @@ class ReadText(unittest.TestCase):
                 ("dell'''Iliade'' e un'''Odissea'' che", "dell' @  e un' @  che"),
                 ("'''Ana''' lee ''Troya'' y '''''Ilión'''''.", 'Ana lee  @  y  @ .'),
                 ("''Troya'''s fin", " @ s fin"),
+                ("lit l''' '' chez. Le film ''Troie'' est", "lit l' @  chez. Le film  @  est"),
+                ("lit l'''« Iliade »'' chez", "lit l' @  chez"),
                 ("una ''casa abierta", 'una casa abierta')):
             self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
         got = read_text.article("Homère est l'auteur de l'''Iliade'' et de poèmes. Il est né en Grèce.<ref>''Vie</ref> Il est de Paris.",
@@ -157,6 +159,15 @@ class Words(unittest.TestCase):
         kept, _ = cleaned('la casa', '\n'.join(['el centro es'] * 50 + ['ella centró todo', 'el papa es', 'mi papá es']))
         self.assertLessEqual({'centro', 'centró', 'papa', 'papá'}, set(kept))
 
+    def test_only_a_letter_behind_a_long_press_loses_its_accent(self):
+        talk, wiki = forms('la casa', 'sv'), forms('\n'.join(['det är för bra'] * 50 + ['han for hem']), 'sv', 30)
+        self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5).clean())
+        self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'ö'}).clean())
+        self.assertIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'é'}).clean())
+
+    def test_a_korean_word_of_one_sign(self):
+        self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
+
     def test_a_slip(self):
         wiki = '\n'.join(['yo cuando voy'] * 2100 + ['yo cuadno voy'])
         self.assertEqual(cleaned('la casa', wiki, pages=12)[1]['cuadno'], 'slip swap: cuando')
@@ -199,6 +210,8 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms("so I go\nso I'm here\n" * 5, 'en'), forms('so I go\nso we go\nwe go there', 'en', 30), 0.5)
         for word in ('i', "i'm"):
             self.assertGreater(cleaner.frequency(word), cleaner.wiki.share(word))
+        cleaner = pack_words.Cleaner(forms('apakah Anda tahu\n' * 5, 'id'), forms('apakah Anda tahu\nini rumah kami', 'id', 30), 0.5)
+        self.assertGreater(cleaner.frequency('anda'), cleaner.wiki.share('anda'))
 
     def test_a_name_with_an_apostrophe_is_a_name(self):
         cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)

@@ -12,11 +12,12 @@ two: the articles a bot wrote about every village ("Монтеро — муні�
 
 What is left out, one rule after another (Cleaner.dropped keeps the reason, for a person to read):
   rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia
-  letter   a single letter that is no word of its own
+  letter   a single letter that is no word of its own (a Korean sign is a syllable, not a letter)
   code     written in capitals nearly always: abbreviations, codes and Roman numbers (the common abbreviations go into
            abbrev.tsv, short_forms)
   foreign  a word that another language uses far more often, and Tatoeba does not have in this one
-  accent   the same word without its accents, far rarer than with them ("tambien")
+  accent   the same word without its accents, far rarer than with them ("tambien"); only of letters behind a long press,
+           since nobody leaves out the dots of one that has its own key (Swedish "för" and "for")
   slip     one slip of the finger away from a word that is far more common (SLIP_RATIO), not in Tatoeba
   glued    two common words that follow each other often, without their space ("delos")
   name     a name that few articles have
@@ -54,7 +55,7 @@ KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
-PRONOUN = {'i', "i'm", "i'll", "i've", "i'd"}  # English, always with a capital, but no name
+PRONOUN = {'i', "i'm", "i'll", "i've", "i'd", 'anda'}  # English "I", Indonesian "Anda": always a capital, but no name
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'lb'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
@@ -161,11 +162,13 @@ class Forms:
         return self.count[word] / self.total if self.total else 0.0
 
 
-def plain_letters(word):
-    """The word without its accents: "también" -> "tambien". The breve of й and the dots of ї stay (Cyrillic)."""
+def plain_letters(word, marked=None):
+    """The word without its accents: "también" -> "tambien"; with [marked], only without those of these letters. The breve
+    of й and the dots of ї stay (Cyrillic)."""
     if any('\u0400' <= c <= '\u052f' for c in word):
         return word
-    return ''.join(c for c in unicodedata.normalize('NFD', word) if not unicodedata.combining(c))
+    return ''.join(c if marked is not None and c not in marked
+                   else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
 
 def deletions(word):
@@ -199,9 +202,10 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), noun_capitals=False):
+    def __init__(self, talk, wiki, weight, foreign=(), noun_capitals=False, marked=None):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
         self.noun_capitals = noun_capitals
+        self.marked = marked  # the letters whose accents people leave out; None for all
         self.dropped = {}
 
     def capital_share(self, word, sources=None):
@@ -227,7 +231,7 @@ class Cleaner:
         """Why the word is left out by itself, without a look at the others."""
         talk, wiki = self.talk, self.wiki
         inside = sum(s.lower[word] + s.capital[word] for s in (talk, wiki))
-        if len(word) == 1:
+        if len(word) == 1 and not '\uac00' <= word <= '\ud7a3':
             # "y", "o" are words; "b", "c" are names of things.
             return None if talk.count[word] - talk.capital[word] >= LETTER_SHARE * talk.total else 'letter'
         upper = talk.upper[word] + wiki.upper[word]
@@ -267,7 +271,7 @@ class Cleaner:
     def accents(self, words):
         groups = collections.defaultdict(list)
         for word in words:
-            groups[plain_letters(word)].append(word)
+            groups[plain_letters(word, self.marked)].append(word)
         out = {}
         for plain, same in groups.items():
             if len(same) > 1:
