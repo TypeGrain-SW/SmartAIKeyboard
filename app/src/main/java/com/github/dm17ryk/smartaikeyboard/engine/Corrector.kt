@@ -2413,6 +2413,7 @@ class Corrector(
         val space = text.indexOf(' ')
         val left = text.substring(0, space)
         val right = text.substring(space + 1)
+        // Of three words ([phraseReadings]), whose pairs the pair data has, [right] is the last two: no word, so only a clear lead counts.
         val leftId = lexicon.rank(left)
         val rightId = lexicon.rank(right)
         if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
