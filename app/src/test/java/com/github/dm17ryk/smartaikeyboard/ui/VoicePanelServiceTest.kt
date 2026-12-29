@@ -75,7 +75,11 @@ class VoicePanelServiceTest {
     }
 
     private fun comma(): View = descendants(keyboard.keysContainer).filterIsInstance<TextView>().first { it.text.toString() == "," }
-        .let { v -> generateSequence(v as View) { it.parent as? View }.first { shadowOf(it).onTouchListener != null } }
+        .let { text ->
+            // The touch is taken by the key's background, next to its text.
+            generateSequence(text.parent as? View) { it.parent as? View }
+                .firstNotNullOf { cell -> descendants(cell).firstOrNull { shadowOf(it).onTouchListener != null } }
+        }
 
     private fun touch(v: View, action: Int) {
         val now = SystemClock.uptimeMillis()
