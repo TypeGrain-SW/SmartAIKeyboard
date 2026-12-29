@@ -201,4 +201,25 @@ class MisspellingSessionTest {
         type(" вобщем ")
         assertEquals("вобщем вобщем вобщем ", editor.toString())
     }
+
+    /** Types [text] with the English corrector: what stands in the editor then. */
+    private fun english(text: String): String {
+        val field = FakeEditor()
+        val typing = AutocorrectSession(field) { TestData.corrector("en") }
+        for (ch in text) when {
+            ch == ' ' -> typing.onSpace()
+            ch.isLetter() -> typing.onLetter(ch.toString())
+            else -> typing.onSeparator(ch.toString())
+        }
+        return field.toString()
+    }
+
+    /** #921: contractions typed without their apostrophe, in a sentence and at its start. */
+    @Test
+    fun `an english contraction gets its apostrophe`() {
+        assertEquals("Usually I'm late. I don't know, it's fine. ", english("Usually im late. I dont know, it's fine. "))
+        assertEquals("I can't. We were well. ", english("I cant. We were well. "))
+        assertEquals("The shell's edge ", english("The shell's edge "))
+        assertEquals("Shell's edge ", english("Shell's edge "))
+    }
 }
