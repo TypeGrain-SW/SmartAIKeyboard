@@ -77,6 +77,12 @@ class ReadText(unittest.TestCase):
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
 
+    def test_a_template_in_italics_behind_an_apostrophe_loses_no_text(self):
+        wiki = "Il lit l'''{{lang|el|Iliade}}'' de son père. Il est à Paris, ''Titre'' est de lui."
+        got = read_text.article(wiki, letters('fr'), {'est', 'de', 'il', 'à'}, {})
+        self.assertEqual(len(got), 2)
+        self.assertIn('Il est à Paris', got[1])
+
     def test_a_sentence_may_end_with_any_closing_quote(self):
         for text in ('Dijo ‘la casa es de Ana.’', 'Dijo «la casa es de Ana. »', 'Dijo »la casa es de Ana.«', 'Dijo “la casa es de Ana.”'):
             self.assertEqual(len(read_text.article(text, letters('es'), {'la', 'es', 'de'}, {})), 1, text)
