@@ -9,6 +9,9 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +69,24 @@ class LexiconCopyTest {
         assertEquals(listOf("en.lex"), made)
         assertArrayEquals(first, File(dir, "en.lex").readBytes())
         assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet()) // no temporary file left
+    }
+
+    @Test
+    fun `the copy of one language does not wait for another's being made (#976)`() {
+        val started = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val slow = LexiconCopies(dir, "1", writeTo = { file -> started.countDown(); go.await(20, TimeUnit.SECONDS); file.outputStream() })
+        val background = thread { slow.map("dict/ru.lex") { ByteArrayInputStream(second) } }
+        try {
+            assertTrue(started.await(20, TimeUnit.SECONDS))
+            val done = CountDownLatch(1)
+            thread { copies().map("dict/en.lex") { ByteArrayInputStream(first) }; done.countDown() }
+            assertTrue("English is copied while Russian still is", done.await(10, TimeUnit.SECONDS))
+        } finally {
+            go.countDown()
+            background.join()
+        }
+        assertEquals(setOf("en.lex", "en.lex.checked", "ru.lex", "ru.lex.checked"), dir.list()!!.toSet())
     }
 
     @Test

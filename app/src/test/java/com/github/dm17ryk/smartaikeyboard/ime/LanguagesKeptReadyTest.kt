@@ -152,6 +152,16 @@ class LanguagesKeptReadyTest {
     }
 
     @Test
+    fun `a language that does not fit leaves the room to the next one`() {
+        room = CorrectorRepository.size("ru") + CorrectorRepository.need("en")
+        use("ru")
+        on("ru", PACK, "en")
+        settle()
+        assertEquals("the pack is guessed too large, English fits", listOf("ru", "en"), repository.kept())
+        assertEquals(listOf("ru", "en"), builds.toList())
+    }
+
+    @Test
     fun `a heap with room for one holds the one in use`() {
         room = CorrectorRepository.need("ru")
         use("ru")

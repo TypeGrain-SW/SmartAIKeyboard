@@ -490,7 +490,7 @@ class CorrectorRepository(
         @Volatile var cancelled = false
         /** When the user switched to it (ns): it is loaded as the one in use. */
         var wantedAt: Long? = null
-        /** It could not be built, for a reason that does not stop the next language. */
+        /** It could not be built, or had no room: the next language is tried. */
         var failed = false
         /** The thread it runs on, once it began. */
         var tid: Int? = null
@@ -513,7 +513,7 @@ class CorrectorRepository(
     @Volatile private var typedAt: Long? = null
     /** Nothing is loaded ahead before this time ([clockMs]): memory was short. */
     @Volatile private var refillFrom: Long = Long.MIN_VALUE
-    /** The languages whose load ahead failed, and when it may be tried again ([clockMs]). Under [cacheLock]. */
+    /** The languages whose load ahead failed or had no room, and when it may be tried again ([clockMs]). Under [cacheLock]. */
     private val aheadAgain = HashMap<String, Long>()
     private val fillTask = Runnable { fill() }
 
@@ -575,7 +575,13 @@ class CorrectorRepository(
             job.tid = Process.myTid()
             priority(Process.myTid(), if (job.wantedAt == null) Process.THREAD_PRIORITY_BACKGROUND else Process.THREAD_PRIORITY_DEFAULT)
         }
-        if (!leavesRoom() || !hasRoom(needed(lang))) return false
+        if (!leavesRoom()) return false
+        if (!hasRoom(needed(lang))) {
+            // A smaller one may fit; this one is asked about again later.
+            synchronized(cacheLock) { aheadAgain[lang] = clockMs() + REFILL_WAIT_MS }
+            job.failed = true
+            return false
+        }
         // Measured once: the heap before and after, without garbage.
         val before = if (measured.containsKey(lang)) null else settledHeap()
         val attempt = runCatching { builder(lang, wanted, job.gen) }
