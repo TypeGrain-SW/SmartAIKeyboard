@@ -785,10 +785,10 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * Memory runs low: the corrector kept for a switch back to the language used before (#625) goes
-     * first. RUNNING_LOW and RUNNING_CRITICAL: the keyboard is in use and the phone is short of memory;
-     * BACKGROUND and above: the keyboard's process went to the background. Not when the keyboard only
-     * hides (UI_HIDDEN): the spare stays for the next field.
+     * Memory runs low: of the correctors kept for the other languages (#625, #976) the one used least goes
+     * at RUNNING_LOW, all of them at RUNNING_CRITICAL (the keyboard is in use and the phone is short of memory)
+     * and from BACKGROUND on (the keyboard's process went to the background). Not when the keyboard only
+     * hides (UI_HIDDEN): they stay for the next field.
      */
     // RUNNING_LOW is marked deprecated in the SDK, yet Android 14 and later still send RUNNING_LOW and
     // RUNNING_CRITICAL; only RUNNING_MODERATE, MODERATE and COMPLETE stopped coming.
@@ -797,7 +797,8 @@ class LlmKeyboardService : InputMethodService() {
         super.onTrimMemory(level)
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-        if (low && ::correctors.isInitialized) correctors.dropSpare()
+        val critical = level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+        if (low && ::correctors.isInitialized) correctors.memoryLow(critical)
         // The process may be killed next: what was learned is saved now (#736).
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && ::correctors.isInitialized) correctors.saveNow()
     }
@@ -836,6 +837,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun timedKey(ev: DynamicKeyboardView.KeyEvent) {
         // A key sent while another is handled is part of that one's time.
         if (keyTiming.active) return handleKeyEvent(ev)
+        correctors.typed()
         val start = SystemClock.uptimeMillis()
         val timed = DebugLog.enabled && !DebugLog.paused
         // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
@@ -3241,6 +3243,7 @@ class LlmKeyboardService : InputMethodService() {
         languages = keyboardLanguages.enabled()
         currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
         if (languages[currentLangIndex] == before) {
+            keepLanguagesReady()
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
             return false
@@ -3316,9 +3319,9 @@ class LlmKeyboardService : InputMethodService() {
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(lang: String, loaded: Corrector?, ms: Long) {
-        // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
+        // spare: another language stays loaded for a quick switch back; ready: how many are loaded now (#976); heapMb: the heap's limit (#625).
         logEvent("corrector_ready", listOf(
-            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
+            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "ready" to correctors.readyCount, "heapMb" to correctors.heapLimitMb,
         ))
         // No corrector (#698) because its dictionary could not be read, as when the APK's own file is
         // damaged: typing goes on without corrections; the user is told once per keyboard start, not at
@@ -3403,8 +3406,17 @@ class LlmKeyboardService : InputMethodService() {
         // A word in another alphabet is not picked up into this one (#245).
         session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
         useLetterKeys(code, standard, letterSpec(standard))
+        keepLanguagesReady()
         // So the main thread never reads the files.
         suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /** The other languages that are on are loaded when typing pauses (#976), the one the next swipe brings first. */
+    private fun keepLanguagesReady() {
+        val order = languages.drop(currentLangIndex) + languages.take(currentLangIndex)
+        correctors.keepReady(order.map { it.id }) { id ->
+            languages.firstOrNull { it.id == id }?.let { letterKeys(it.spec, letterSpec(it.spec)) }
+        }
     }
 
     /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
@@ -3416,14 +3428,18 @@ class LlmKeyboardService : InputMethodService() {
      * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
      */
     private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
-        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
-        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
-        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        val keys = letterKeys(standard, shown)
         correctors.wordLanguage = session.typedInLanguage
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
+        logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
+    }
+
+    /** Where the letter keys of [shown] are, a page drawn from its layout file's [standard] page. */
+    private fun letterKeys(standard: KeyboardSpec, shown: KeyboardSpec): CorrectorRepository.Keys {
+        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
+        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
+        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown))
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)

@@ -196,7 +196,7 @@ object DumpScrubber {
         "address_dropped" to mapOf("n" to N, "how" to ID, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285);
         // whether another language stays loaded for a switch back, and the heap's limit in MB (#625).
-        "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "heapMb" to N, LANG),
+        "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "ready" to N, "heapMb" to N, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),

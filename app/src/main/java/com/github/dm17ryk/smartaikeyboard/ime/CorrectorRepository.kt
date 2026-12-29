@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
@@ -26,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -33,8 +35,8 @@ import kotlin.math.roundToInt
 /**
  * Loads the corrector of the active language in the background (dictionary, word pairs and the other
  * files from the app's assets or its installed pack, [LanguageSources]; letter model trained on the
- * dictionary). The language in use is kept in memory, and, when the heap has room for it, the one used just before it ([spare]) too, so
- * switching back is instant (#625).
+ * dictionary). The language in use is loaded first. The others that are on are loaded one by one in the
+ * background when typing pauses ([keepReady]) and kept as far as the heap has room, so a switch is instant (#625, #976).
  * What the keyboard learned about the user (a [LearnedWords] list and a [PersonalModel] per language)
  * comes from the one owner of it ([PersonalData], #736), which keeps it in the personal store and saves
  * what changed on its own thread; the settings pages change the same objects.
@@ -60,27 +62,30 @@ class CorrectorRepository(
     @Volatile private var corrector: Corrector? = null
     @Volatile private var requestedLang: String? = null
     /**
-     * The corrector of the language used before the one in use ([spareLang]), kept loaded so switching
-     * back (ru -> en -> ru) needs no reload of several seconds, in which words went in unchecked (#625).
-     * At most one: a switch to a third language lets the older one go, and so does [dropSpare]. Kept only
-     * when it is safe ([maySpare]); otherwise the language left goes before the next one is built.
-     * Read and written under [cacheLock].
+     * The correctors kept beside the one in use, so that a switch needs no load of several seconds, in which
+     * words went in unchecked (#625): at most one for each other language that is on ([mostHeld]), and only as
+     * many as the heap has room for ([makeRoom], [leavesRoom]). Under [cacheLock].
      */
-    private var spare: Corrector? = null
-    private var spareLang: String? = null
+    private val held = HeldCorrectors()
+    /** The languages that are on, in the order to load them ([keepReady]); empty until told. Under [cacheLock]. */
+    private var on: List<String> = emptyList()
+    /** Where the keys of a language's page are; asked on the main thread. */
+    private var keysOf: (String) -> Keys? = { null }
+    /** The heap each language took when it was loaded in the background, in bytes: better than the guess of [size]. */
+    private val measured = ConcurrentHashMap<String, Long>()
     /**
-     * The language of a word still open after a language switch (#964), null without one: while it is the spare, a
-     * language only passed on the way (en -> he -> ru) does not take its place. Set before [request].
+     * The language of a word still open after a language switch (#964), null without one: while it is held, a
+     * language only passed on the way (en -> he -> ru) goes before it. Set before [request].
      */
     @Volatile var wordLanguage: String? = null
-    /** A phone Android calls low-RAM keeps no spare (#625). */
+    /** A phone Android calls low-RAM keeps only the language in use (#625). */
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
     }
     /**
      * The copies of the compiled word lists that are mapped (#644, [BuiltInLanguages.source]): made
      * again from the APK at any time, so kept out of backups. Checked again after each update of the
-     * app ([installStamp]). Made on the worker only.
+     * app ([installStamp]). Made off the main thread only.
      */
     private val lexiconCopies by lazy {
         LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context), onCopied = { name, bytes, ms ->
@@ -93,7 +98,7 @@ class CorrectorRepository(
      * The languages whose compiled file is read into the heap (#698): those whose last load had no
      * mapped copy, and, from the first load on, those whose copy is marked failed in this install
      * ([LexiconCopies.notMapped]). Their corrector takes the file's heap ([CORRECTOR_IN_HEAP_MB]), so
-     * [maySpare] counts that. Written on the worker, read on the main thread.
+     * [cost] counts that. Written by the loads, read on the main thread.
      */
     private val inHeap: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -124,11 +129,11 @@ class CorrectorRepository(
     }
 
     /**
-     * The corrector of [lang] as [get] gives it, or while it is the one kept for a switch back (#625): a word
-     * typed before a language switch is checked with it (#964). Null once it was let go. Not to be kept.
+     * The corrector of [lang] whether it is on the screen or only kept ready (#976), with the settings of now: a word
+     * typed before a language switch is checked with it (#964). Null while it is not loaded. Not to be kept.
      */
     fun loaded(lang: String): Corrector? {
-        synchronized(cacheLock) { return if (loadedLang == lang) corrector else spare?.takeIf { spareLang == lang } }
+        synchronized(cacheLock) { return if (loadedLang == lang) corrector else held[lang]?.also(::applySettings) }
     }
 
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
@@ -174,7 +179,7 @@ class CorrectorRepository(
             personalModels.clear()
             learnedWords.clear()
             learnedCapitals.clear()
-            listOfNotNull(corrector, spare).forEach { old ->
+            (listOfNotNull(corrector) + held.all()).forEach { old ->
                 // Words still on their way to it must not bring the removed ones back.
                 old.onWordLearned = { _, _, _ -> }
                 old.onWordUsed = {}
@@ -184,8 +189,8 @@ class CorrectorRepository(
             requestedLang = null
             loadedLang = null
             corrector = null
-            spare = null
-            spareLang = null
+            held.clear()
+            building?.cancelled = true
         }
         return true
     }
@@ -203,11 +208,13 @@ class CorrectorRepository(
      */
     fun packsChanged(): Boolean = synchronized(cacheLock) {
         fun stale(lang: String?) = lang != null && builtFrom[lang].let { it != null && it != packOf(lang) }
-        if (stale(spareLang)) {
-            spare = null
-            spareLang = null
+        held.langs.filter(::stale).forEach { held.remove(it) }
+        measured.clear()
+        if (!stale(requestedLang)) {
+            building?.takeIf { it.wantedAt == null }?.cancelled = true
+            return false
         }
-        if (!stale(requestedLang)) return false
+        building?.cancelled = true
         // A load reading the old files now is not published.
         generation++
         requestedLang = null
@@ -216,23 +223,37 @@ class CorrectorRepository(
         true
     }
 
-    /** Lets the language kept for a switch back go (#625): memory runs low. The one in use stays. */
-    fun dropSpare() {
+    /** Lets every language but the one in use go: memory runs low ([memoryLow]). */
+    fun dropSpare() = memoryLow(critical = true)
+
+    /**
+     * Android asks for memory (#976): the language used least goes, or, when it is [critical], all but the one in use.
+     * None is loaded ahead again for [REFILL_WAIT_MS], and not before the keyboard is used again.
+     */
+    fun memoryLow(critical: Boolean) {
+        main.removeCallbacks(fillTask)
         synchronized(cacheLock) {
-            spare = null
-            spareLang = null
+            if (critical) held.clear() else held.dropLeastUsed(wordLanguage)
+            building?.takeIf { it.wantedAt == null }?.cancelled = true
+            refillFrom = clockMs() + REFILL_WAIT_MS
         }
     }
 
-    /** The languages held in memory: the one in use (when loaded), then the one kept for a switch back. */
+    /** The languages held in memory: the one in use (when loaded), then the others, the one used last first. */
     @androidx.annotation.VisibleForTesting
     internal fun kept(): List<String> =
-        synchronized(cacheLock) { listOfNotNull(loadedLang?.takeIf { corrector != null }, spareLang?.takeIf { spare != null }) }
+        synchronized(cacheLock) { listOfNotNull(loadedLang?.takeIf { corrector != null }) + held.langs }
 
     /** Waits until every load and save queued so far has run. */
     @androidx.annotation.VisibleForTesting
     internal fun awaitWorker() {
         worker.submit {}.get()
+    }
+
+    /** Waits until a language being loaded ahead is there or given up. */
+    @androidx.annotation.VisibleForTesting
+    internal fun awaitBackground() {
+        background.submit {}.get()
     }
 
     fun isLoading(lang: String): Boolean = requestedLang == lang && loadedLang != lang
@@ -332,6 +353,8 @@ class CorrectorRepository(
      * moves its keys there (the large keys layout turned on or off, #387): the language is not read again.
      */
     fun request(lang: String, wanted: Keys) {
+        fillSoon() // the keyboard is used: the others that are on may follow (#976)
+        val requestedAt = System.nanoTime()
         val swappedIn: Corrector?
         synchronized(cacheLock) {
             val (_, geometry) = keysFor(wanted)
@@ -348,13 +371,19 @@ class CorrectorRepository(
                 loadedLang = null // built again: loading meanwhile
             }
             swappedIn = ready
+            // Being loaded ahead just now: that load goes on as this one (#976). A load of another language stops.
+            if (ready == null && building?.wantFor(lang, requestedAt) == true) return
         }
         if (swappedIn != null) {
             // Back to the language kept loaded: ready at once, which the log shows as no wait (#625).
             main.post { if (!closed) onLoaded(lang, swappedIn, 0L) }
             return
         }
-        val requestedAt = System.nanoTime()
+        loadInUse(lang, wanted, requestedAt)
+    }
+
+    /** Loads [lang], asked for at [requestedAt] (ns) to be the one in use. */
+    private fun loadInUse(lang: String, wanted: Keys, requestedAt: Long) {
         worker.executeOrDrop {
             // A newer request superseded this one, or the keyboard is gone: only its saves still run.
             // Ready already: an earlier load of it, queued before a switch away and back, built it (#625).
@@ -362,71 +391,66 @@ class CorrectorRepository(
             val gen = generation
             var attempt = runCatching { builder(lang, wanted, gen) }
             attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
-            // Out of memory with a spare held (a 256 MB heap, #625): let the spare go and build once more.
+            // Out of memory with others held (a 256 MB heap, #625): let them go and build once more.
             if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) {
                 attempt = runCatching { builder(lang, wanted, gen) }
                 attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
             }
-            val result = attempt.getOrNull()
-            val failure = when {
-                result != null -> null
-                attempt.exceptionOrNull() == null -> Failure.UNREADABLE // no word list it could read
-                attempt.exceptionOrNull() is OutOfMemoryError -> Failure.OUT_OF_MEMORY
-                attempt.exceptionOrNull() is PersonalData.Unreadable -> Failure.PERSONAL_UNREADABLE
-                else -> Failure.ERROR
-            }
-            // A layout change either reaches this load here or moves the published corrector in request().
-            synchronized(cacheLock) {
-                if (closed || requestedLang != lang || generation != gen) {
-                    if (Log.isLoggable(TAG, Log.DEBUG)) {
-                        Log.d(TAG, "discard load $lang closed=$closed superseded=${requestedLang != lang} gen=$gen/$generation")
-                    }
-                    return@executeOrDrop
+            publish(lang, attempt, gen, requestedAt)
+        }
+    }
+
+    /** The build of [lang] ended with [attempt]: it is the one in use now, unless another was asked for meanwhile. */
+    private fun publish(lang: String, attempt: Result<Corrector?>, gen: Long, requestedAt: Long) {
+        val result = attempt.getOrNull()
+        val failure = when {
+            result != null -> null
+            attempt.exceptionOrNull() == null -> Failure.UNREADABLE // no word list it could read
+            attempt.exceptionOrNull() is OutOfMemoryError -> Failure.OUT_OF_MEMORY
+            attempt.exceptionOrNull() is PersonalData.Unreadable -> Failure.PERSONAL_UNREADABLE
+            else -> Failure.ERROR
+        }
+        // A layout change either reaches this load here or moves the published corrector in request().
+        synchronized(cacheLock) {
+            if (closed || requestedLang != lang || generation != gen) {
+                if (Log.isLoggable(TAG, Log.DEBUG)) {
+                    Log.d(TAG, "discard load $lang closed=$closed superseded=${requestedLang != lang} gen=$gen/$generation")
                 }
-                // Swapped in or built by another load meanwhile (#625): that one stays, reported once.
-                if (loadedLang == lang && corrector != null) return@executeOrDrop
-                keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
-                if (failure == null) failures.remove(lang) else failed(lang, failure)
-                corrector = result
-                // A concurrent block() reaches the published corrector here or in block() itself.
-                result?.let { if (it.blocked != blocked) it.blocked = blocked }
-                loadedLang = lang
+                return
             }
-            val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
-            main.post { if (!closed) onLoaded(lang, result, ms) }
+            // Swapped in or built by another load meanwhile (#625): that one stays, reported once.
+            if (loadedLang == lang && corrector != null) return
+            keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
+            if (failure == null) failures.remove(lang) else failed(lang, failure)
+            corrector = result
+            // A concurrent block() reaches the published corrector here or in block() itself.
+            result?.let { if (it.blocked != blocked) it.blocked = blocked }
+            loadedLang = lang
+        }
+        val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
+        main.post {
+            if (!closed) onLoaded(lang, result, ms)
+            fillSoon()
         }
     }
 
     /**
-     * [lang] becomes the language asked for (#625; under [cacheLock]). When [lang] is the spare, the two
-     * change places and [lang] is ready at once, with the settings changed while it waited. The corrector
-     * in use becomes the spare, letting the older spare go, so at most two languages are held; when that
-     * is not safe ([maySpare]) both go here, before the next language is built, as when only one was kept.
-     * A switch back builds nothing, so the heap is not asked then: the language left stays the spare.
+     * [lang] becomes the language asked for (#625; under [cacheLock]). When it is held, it is ready at once, with
+     * the settings changed while it waited. The corrector in use joins the held ones as the one used last. When
+     * [lang] has to be built, those used least go first, until the heap has room for the build ([makeRoom]); a
+     * switch to a held one builds nothing, so the heap is not asked then.
      */
     private fun switchTo(lang: String) {
         requestedLang = lang
         if (loadedLang == lang && corrector != null) return // still the one in use
         val left = corrector
         val leftLang = loadedLang
-        val back = spare?.takeIf { spareLang == lang }
-        loadedLang = null // get() never pairs a language with the other one's corrector
-        // The one to keep: the language left, or, when it was still loading, the spare kept before it.
-        // Or the spare that still has a word to check ([wordLanguage]): then the language left goes.
-        val waiting = spare?.takeIf { back == null && left != null && spareLang == wordLanguage }
-        val candidate = when {
-            waiting != null -> spareLang?.let { waiting to it }
-            left != null && leftLang != null -> left to leftLang
-            back == null -> spare?.let { s -> spareLang?.let { s to it } }
-            else -> null
-        }
-        // The spare held now goes anyway when another one takes its place or none is kept, and the language left
-        // when the spare stays instead: the room it frees counts towards the build.
-        val goes = if (waiting != null) leftLang else spareLang?.takeIf { spare != null && spare !== candidate?.first }
-        val freed = goes?.let { size(it, it in inHeap) } ?: 0L
-        val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
-        spare = keep?.first
-        spareLang = keep?.second
+        val back = held.remove(lang)
+        loadedLang = null // get() never pairs a language with another one's corrector
+        if (left != null && leftLang != null) held.addUsed(leftLang, left)
+        var freed = 0L
+        while (held.size > mostHeld()) freed += held.dropLeastUsed(wordLanguage)?.let(::cost) ?: 0L
+        if (back == null) makeRoom(lang, freed)
         corrector = back
         if (back != null) {
             applySettings(back)
@@ -434,39 +458,208 @@ class CorrectorRepository(
         }
     }
 
+    /** How many languages may be held beside the one in use: the others that are on, or one while that is not told; none on a low-RAM phone. */
+    private fun mostHeld(): Int = if (lowRamDevice) 0 else maxOf(1, on.size - 1)
+
     /**
-     * Whether a spare may be kept (#625): never on a low-RAM phone. When the language [building] is built
-     * next, only while the heap can still grow by what that build needs ([need]) with the spare held; on a
-     * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go). [freed]:
-     * the bytes of a spare let go by this switch, still counted as used by the heap. A language whose
-     * file is read into the heap ([inHeap]) needs that file's room too.
+     * Lets the languages used least go until the heap can grow by what building [lang] needs ([needed]). What was let
+     * go counts as free, [freed] bytes to begin with: the heap still counts it as used. Under [cacheLock].
      */
-    private fun maySpare(building: String?, freed: Long = 0L): Boolean =
-        // need - freed, not free + freed: a free heap near Long.MAX_VALUE must not overflow.
-        !lowRamDevice && (building == null || freeHeap() >= need(building, building in inHeap) - freed)
+    private fun makeRoom(lang: String, freed: Long) {
+        // needed - gone, not free + gone: a free heap near Long.MAX_VALUE must not overflow.
+        var gone = freed
+        val free = freeHeap()
+        while (!held.isEmpty && free < needed(lang) - gone) gone += held.dropLeastUsed(wordLanguage)?.let(::cost) ?: 0L
+    }
+
+    /** The heap a corrector of [lang] takes: as measured on this phone, else the guess of [size]. */
+    @androidx.annotation.VisibleForTesting
+    internal fun cost(lang: String): Long = measured[lang] ?: size(lang, lang in inHeap)
+
+    /** The room to build [lang] in and leave the keyboard its share. */
+    private fun needed(lang: String): Long = cost(lang) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
+
+    // ------------------------------------------------------------------ the languages loaded ahead (#976)
+
+    /** Loads one language after another, at a low priority; not on [worker], so the language asked for never waits for it. */
+    private val background: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "corrector-ahead") }
+
+    /** A language being loaded ahead. Changed under [cacheLock]. */
+    private inner class Building(val lang: String, val gen: Long) {
+        /** It is no longer wanted: the build stops at its next step and its result is dropped. */
+        @Volatile var cancelled = false
+        /** When the user switched to it (ns): it is loaded as the one in use. */
+        var wantedAt: Long? = null
+        /** It could not be built, for a reason that does not stop the next language. */
+        var failed = false
+        /** The thread it runs on, once it began. */
+        var tid: Int? = null
+
+        /** The user asks for [asked]: true when this build gives it; otherwise it stops. */
+        fun wantFor(asked: String, at: Long): Boolean {
+            if (asked != lang || cancelled || gen != generation) {
+                cancelled = true
+                return false
+            }
+            if (wantedAt == null) wantedAt = at
+            tid?.let { priority(it, Process.THREAD_PRIORITY_DEFAULT) }
+            return true
+        }
+    }
+
+    /** Changed under [cacheLock]. */
+    @Volatile private var building: Building? = null
+    /** When the last key came ([clockMs]); null before the first. */
+    @Volatile private var typedAt: Long? = null
+    /** Nothing is loaded ahead before this time ([clockMs]): memory was short. */
+    @Volatile private var refillFrom: Long = Long.MIN_VALUE
+    /** The languages whose load ahead failed, and when it may be tried again ([clockMs]). Under [cacheLock]. */
+    private val aheadAgain = HashMap<String, Long>()
+    private val fillTask = Runnable { fill() }
+
+    /**
+     * The languages that are on (#976), in the order to load them: they are loaded one by one when typing pauses
+     * and kept as far as memory allows; any other is let go. [keysOf] gives the keys of a language's page, on the main thread.
+     */
+    fun keepReady(langs: List<String>, keysOf: (String) -> Keys?) {
+        synchronized(cacheLock) {
+            on = langs
+            this.keysOf = keysOf
+            held.langs.filter { it !in langs && it != wordLanguage }.forEach { held.remove(it) }
+            while (held.size > mostHeld()) held.dropLeastUsed(wordLanguage)
+        }
+        fillSoon()
+    }
+
+    /** A key was typed: nothing new is loaded ahead until typing pauses. */
+    fun typed() {
+        typedAt = clockMs()
+    }
+
+    private fun fillSoon(ms: Long = PAUSE_MS) {
+        main.removeCallbacks(fillTask)
+        if (!closed && !lowRamDevice && synchronized(cacheLock) { on.size > 1 }) main.postDelayed(fillTask, ms)
+    }
+
+    /** Loads the next language that is on and not held, once typing pauses. On the main thread. */
+    private fun fill() {
+        if (closed) return
+        val now = clockMs()
+        val from = maxOf(typedAt?.plus(PAUSE_MS) ?: now, refillFrom)
+        if (from > now) return fillSoon(from - now)
+        val job = synchronized(cacheLock) {
+            // The language in use comes first, and one is loaded at a time.
+            if (building != null || corrector == null || requestedLang != loadedLang) return
+            val next = if (held.size >= mostHeld()) null else on.firstOrNull { it != loadedLang && it !in held && (aheadAgain[it] ?: now) <= now }
+            next?.let { Building(it, generation) }
+        }
+        val wanted = job?.let { keysOf(it.lang) }
+        if (job == null || wanted == null) {
+            background.executeOrDrop { leavesRoom() }
+            return
+        }
+        synchronized(cacheLock) { building = job }
+        background.executeOrDrop {
+            val done = try { loadAhead(job, wanted) } finally { synchronized(cacheLock) { building = null } }
+            // Asked for meanwhile and not there: loaded as any other.
+            job.wantedAt?.let { if (!done && !job.cancelled) loadInUse(job.lang, wanted, it) }
+            if (done || job.failed) main.post { fillSoon() }
+        }
+    }
+
+    /** True when [job]'s language is held or in use now. */
+    private fun loadAhead(job: Building, wanted: Keys): Boolean {
+        val lang = job.lang
+        synchronized(cacheLock) {
+            if (closed || job.cancelled) return false
+            job.tid = Process.myTid()
+            priority(Process.myTid(), if (job.wantedAt == null) Process.THREAD_PRIORITY_BACKGROUND else Process.THREAD_PRIORITY_DEFAULT)
+        }
+        if (!leavesRoom() || !hasRoom(needed(lang))) return false
+        // Measured once: the heap before and after, without garbage.
+        val before = if (measured.containsKey(lang)) null else settledHeap()
+        val attempt = runCatching { builder(lang, wanted, job.gen) }
+        val built = attempt.getOrNull()
+        synchronized(cacheLock) {
+            val asked = job.wantedAt
+            if (closed || job.cancelled || job.gen != generation) return false
+            if (built == null) {
+                attempt.exceptionOrNull()?.let { Log.w(TAG, "cannot load $lang ahead", it) }
+                aheadAgain[lang] = clockMs() + FAILED_WAIT_MS
+                if (attempt.exceptionOrNull() is OutOfMemoryError) refillFrom = clockMs() + REFILL_WAIT_MS else job.failed = true
+                return false
+            }
+            if (asked != null) {
+                publish(lang, attempt, job.gen, asked)
+                return true
+            }
+            if (lang !in on || lang in held || lang == loadedLang || held.size >= mostHeld()) return false
+            held.addUnused(lang, built)
+        }
+        if (before != null) measured[lang] = (before - settledHeap()).coerceAtLeast(MB)
+        return leavesRoom()
+    }
+
+    /** Whether the heap can grow by [bytes], its garbage collected first when it is short. Blocking: off the main thread. */
+    private fun hasRoom(bytes: Long): Boolean = freeHeap() >= bytes || settledHeap() >= bytes
+
+    /** Collects the garbage before the heap is read; a test with a heap of its own has none. */
+    @androidx.annotation.VisibleForTesting
+    internal var collectGarbage: () -> Unit = { Runtime.getRuntime().gc() }
+
+    /** [freeHeap] once the garbage is collected. */
+    private fun settledHeap(): Long {
+        collectGarbage()
+        return freeHeap()
+    }
+
+    /** False when the languages held left the keyboard less than its share of the heap: the one used least was let go. */
+    private fun leavesRoom(): Boolean {
+        if (synchronized(cacheLock) { held.isEmpty } || hasRoom(KEYBOARD_ROOM_MB * MB)) return true
+        synchronized(cacheLock) {
+            held.dropLeastUsed(wordLanguage)
+            refillFrom = clockMs() + REFILL_WAIT_MS
+        }
+        return false
+    }
+
+    private fun priority(tid: Int, priority: Int) {
+        // The thread may be gone, or a phone may refuse: the load only runs at the other priority.
+        runCatching { Process.setThreadPriority(tid, priority) }
+    }
+
+    /** Stops a load ahead that is no longer wanted, between two steps of its build. */
+    private fun stopIfCancelled() {
+        val job = building ?: return
+        if (job.cancelled && job.tid == Process.myTid()) throw CancellationException("no longer wanted")
+    }
 
     /**
      * Builds a language's corrector: [load], or a test's own (to make a build run out of memory). Called
-     * on the worker only.
+     * off the main thread only.
      */
     @androidx.annotation.VisibleForTesting
     internal var builder: (lang: String, wanted: Keys, gen: Long) -> Corrector? = ::load
 
     /**
-     * A build of [lang] ran out of memory: lets the spare go so the build can be tried once more (#625).
-     * False when there is no spare (nothing to free: no retry), or [lang] is no longer the one asked for.
+     * A build of [lang] ran out of memory: lets the other languages go so the build can be tried once more (#625).
+     * False when there is none (nothing to free: no retry), or [lang] is no longer the one asked for.
      */
     private fun dropSpareToRetry(lang: String): Boolean {
         synchronized(cacheLock) {
-            if (closed || requestedLang != lang || spare == null) return false
-            spare = null
-            spareLang = null
+            val ahead = building?.takeIf { !it.cancelled }?.also { it.cancelled = true }
+            if (closed || requestedLang != lang || (held.isEmpty && ahead == null)) return false
+            held.clear()
+            refillFrom = clockMs() + REFILL_WAIT_MS
             return true
         }
     }
 
-    /** Whether a language is kept loaded for a switch back now: the debug log's `spare` (#625). */
-    val hasSpare: Boolean get() = synchronized(cacheLock) { spare != null }
+    /** Whether a language is kept loaded beside the one in use now: the debug log's `spare` (#625). */
+    val hasSpare: Boolean get() = synchronized(cacheLock) { !held.isEmpty }
+
+    /** How many languages are loaded now: the debug log's `ready` (#976). */
+    val readyCount: Int get() = kept().size
 
     /** How large this app's heap may grow, in MB: the debug log's `heapMb`, which phones get a spare (#625). */
     val heapLimitMb: Long get() = Runtime.getRuntime().maxMemory() / MB
@@ -479,12 +672,14 @@ class CorrectorRepository(
 
     private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
         val started = System.currentTimeMillis()
-        if (!copiesCleaned) {
-            copiesCleaned = true
-            // Copies cut off, and those of languages an update took out of the app (#644).
-            runCatching { lexiconCopies.clean(BuiltInLanguages.compiledLists(context.assets)) }
-                .onFailure { Log.w(TAG, "cannot clear the copied word lists", it) }
-            inHeap += lexiconCopies.notMapped()
+        synchronized(lexiconCopies) {
+            if (!copiesCleaned) {
+                copiesCleaned = true
+                // Copies cut off, and those of languages an update took out of the app (#644).
+                runCatching { lexiconCopies.clean(BuiltInLanguages.compiledLists(context.assets)) }
+                    .onFailure { Log.w(TAG, "cannot clear the copied word lists", it) }
+                inHeap += lexiconCopies.notMapped()
+            }
         }
         val pack = synchronized(cacheLock) { LanguageSources.pack(packs(), lang).also { builtFrom[lang] = it?.stamp.orEmpty() } }
         if (pack != null) {
@@ -495,6 +690,8 @@ class CorrectorRepository(
                 build(pack, lang, wanted, gen, started)
             } catch (e: PersonalData.Unreadable) {
                 throw e // not the pack's fault
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (!bundled) throw e
                 Log.w(TAG, "cannot read the language pack of $lang", e)
@@ -507,8 +704,6 @@ class CorrectorRepository(
 
     /** The corrector of [lang] from the files of [language] (#476); null when its word list cannot be read. */
     private fun build(language: LanguageSource, lang: String, wanted: Keys, gen: Long, started: Long): Corrector? {
-        // The language left is the spare only when the heap has room for both; otherwise switchTo already
-        // let it go, so it can be collected before this one is built (#625).
         val misspellings = Languages.misspellings(language)
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
@@ -537,17 +732,20 @@ class CorrectorRepository(
             },
             damaged = damagedLexicons,
         ) ?: return null
+        stopIfCancelled()
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
         val properNouns = Languages.properNouns(language)
         val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
+        stopIfCancelled()
         val built = Languages.buildCorrector(
             language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
             misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips,
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
+        stopIfCancelled()
         // The owner's objects, shared with the settings pages (#736): loaded on its thread, this one waits.
         // A store that could not read them throws (PersonalData.Unreadable): the build fails as
         // PERSONAL_UNREADABLE, the language types without corrections and nothing is learned until it is
@@ -656,6 +854,8 @@ class CorrectorRepository(
     fun shutdown() {
         closed = true
         worker.shutdown()
+        main.removeCallbacks(fillTask)
+        background.shutdown()
     }
 
     internal companion object {
@@ -733,10 +933,19 @@ class CorrectorRepository(
          * garbage not yet collected). An estimate, not a measurement: a photo backdrop drawn again can
          * take about 12 MB of Java arrays, and below Android 8 a bitmap's pixels are on the Java heap too.
          */
-        private const val KEYBOARD_ROOM_MB = 24L
+        internal const val KEYBOARD_ROOM_MB = 24L
+
+        /** So long without a key is a pause, in which the next language may be loaded ahead (#976). */
+        const val PAUSE_MS = 1_500L
+
+        /** After memory was short, nothing is loaded ahead for so long: it would only be taken back again. */
+        const val REFILL_WAIT_MS = 60_000L
+
+        /** A language that failed to load ahead is not tried again for so long; a switch to it loads it as ever. */
+        const val FAILED_WAIT_MS = 600_000L
 
         /**
-         * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
+         * The heap left over that others may be held with while [lang] is built (#625): its corrector ([size])
          * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
          * and its pairs mapped; ru 86, en 78, he 58 MB when its file is read into the heap ([inHeap]).
          * A language not measured counts as [PACK_MB].
