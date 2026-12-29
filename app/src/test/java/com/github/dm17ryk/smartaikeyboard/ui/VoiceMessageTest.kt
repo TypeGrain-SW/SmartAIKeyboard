@@ -26,7 +26,7 @@ class VoiceMessageTest {
     @Test
     fun `a download asked for is not said to run, and can be asked for again`() {
         val asked = VoiceMessage.of(State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false, asked = true)), onlyHere = false)
-        assertEquals(VoiceMessage(R.string.voice_download_asked, VoiceHelp.DOWNLOAD), asked)
+        assertEquals(VoiceMessage(R.string.voice_download_asked, VoiceHelp.DOWNLOAD, canListen = false), asked)
     }
 
     @Test
