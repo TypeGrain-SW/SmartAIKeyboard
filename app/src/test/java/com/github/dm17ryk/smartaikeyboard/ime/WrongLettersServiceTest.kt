@@ -5,6 +5,8 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
@@ -16,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.sim.SimKeyboard
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -90,7 +93,51 @@ class WrongLettersServiceTest {
         press(SpecialKey.SPACE)
         assertEquals("ghbdtn ", edit.text.toString())
         assertEquals("en", language())
+        // Still only an offer (#982): the next key ends it.
+        assertEquals("привет", awaitOffer().text)
+        press(text = "a")
+        settle()
+        assertEquals("ghbdtn a", edit.text.toString())
         assertNull(shownOffer())
+    }
+
+    @Test
+    fun `the offer right after Space writes the word and changes the letters`() {
+        type("ghbdtn")
+        press(SpecialKey.SPACE) // before the suggestions' thread was waited for
+        val offer = awaitOffer()
+        assertEquals("ghbdtn ", edit.text.toString())
+        tap(offer)
+        assertEquals("привет ", edit.text.toString())
+        assertEquals("ru", language())
+        settle()
+        assertNull(shownOffer())
+    }
+
+    @Test
+    fun `a word typed by the phone's own places is offered from the touches`() {
+        // "сегодня" by the places of the Russian page, eleven keys in a row where the English one has ten.
+        val ru = SimKeyboard(TestData.letterRows("ru"), TestData.shiftKey("ru"), edgeKeysAsLetters = true)
+        val en = SimKeyboard(TestData.letterRows("en"), TestData.shiftKey("en"), edgeKeysAsLetters = true)
+        for (c in "сегодня") {
+            val (x, y) = ru.center(c)!!
+            val key = en.hit(x * en.width / ru.width, y) as SimKeyboard.Hit.Key
+            press(text = key.ch.toString(), touch = key.touch)
+        }
+        val offer = awaitOffer()
+        assertEquals("сегодня", offer.text)
+        tap(offer)
+        assertEquals("сегодня ", edit.text.toString())
+        assertEquals("ru", language())
+    }
+
+    @Test
+    fun `a learned word of the other language is offered`() {
+        letters("ru")
+        correctors().get("ru")!!.addUserWord("квазоид", WordSource.UNKNOWN)
+        letters("en")
+        type("rdfpjbl")
+        assertEquals("квазоид", awaitOffer().text)
     }
 
     @Test
@@ -191,8 +238,8 @@ class WrongLettersServiceTest {
 
     private fun type(text: String) = text.forEach { press(text = it.toString()) }
 
-    private fun press(special: SpecialKey? = null, text: String? = null) {
-        call("timedKey", if (special != null) DynamicKeyboardView.KeyEvent(special = special) else DynamicKeyboardView.KeyEvent(text = text!!))
+    private fun press(special: SpecialKey? = null, text: String? = null, touch: Touch? = null) {
+        call("timedKey", if (special != null) DynamicKeyboardView.KeyEvent(special = special) else DynamicKeyboardView.KeyEvent(text = text!!, touch = touch))
         report()
     }
 
