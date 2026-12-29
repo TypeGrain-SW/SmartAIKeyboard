@@ -42,10 +42,11 @@ class MisspeltFormsTest {
     @Test
     fun `the form still keeps a farther word out`() {
         // Taken out of the readings, the form let "индустрией" and "репутацией" go in (review of #875).
-        for ((typed, previous) in listOf("инжустрие" to "после", "рнпутпцие" to "после")) {
-            val result = ru.correct(typed, previous)
-            assertNull(typed, result.autoCorrection)
-            assertEquals(typed, before.correct(typed, previous).autoCorrection, result.autoCorrection)
+        // Without the check nothing goes in for the first; for the second the made-up "репутацие" does,
+        // since the paradigms were filled (#703).
+        for ((typed, withoutCheck) in listOf("инжустрие" to null, "рнпутпцие" to "репутацие")) {
+            assertNull(typed, ru.correct(typed, "после").autoCorrection)
+            assertEquals("$typed before", withoutCheck, before.correct(typed, "после").autoCorrection)
         }
         assertEquals("индустрии", ru.correct("инжустрие", "после").suggestions.first().text)
     }

@@ -138,9 +138,20 @@ class CatalogTest(unittest.TestCase):
         self.refused('needs minFormat 2 and says 1', catalog.read_pack, self.pack(files={'abbrev.tsv': 'z.B.\n'}, format=2, minFormat=1))
         self.refused('needs minFormat 2 and says 1', catalog.read_pack, self.pack(rules={'rareSpellingSlipLength': 10}))
         self.assertEqual(2, catalog.read_pack(self.pack(files={'rude.txt': 'x\n'}, format=2))['minFormat'])
-        self.refused('needs minFormat 3', catalog.read_pack, self.pack(files={'names.tsv': 'Anna %\n'}, format=2))
+        self.refused('needs minFormat 3 and says 2', catalog.read_pack, self.pack(rules={'gluedParticles': 'x'}, format=3, minFormat=2))
+        self.refused(f'needs minFormat {catalog.PACK_FORMAT + 1}', catalog.read_pack,
+                     self.pack(files={'names.tsv': 'Anna %\n'}, format=catalog.PACK_FORMAT))
         for name, line, needed in catalog.FORMATS['lineCases']:
-            self.assertEqual(needed, catalog.line_format(name, line), (name, line))
+            self.assertEqual(catalog.PACK_FORMAT + 1 if needed == 'newer' else needed, catalog.line_format(name, line), (name, line))
+
+    def test_the_bundled_languages_could_be_packs(self):
+        folder = os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets', 'langpacks')
+        self.assertIn('ru', os.listdir(folder))
+        for name in os.listdir(folder):
+            with self.subTest(name), open(os.path.join(folder, name, 'manifest.json'), 'rb') as f:
+                manifest = catalog.parse_json(f.read(), name)
+                catalog.check_manifest({**manifest, 'version': 1})  # the bundled copy is version 0
+                self.assertLessEqual(catalog.needed_format(manifest, {}), manifest['minFormat'])
 
     def test_a_manifest_is_taken_exactly_where_the_app_takes_it(self):
         self.assertEqual(set(catalog.FORMATS['manifestFields']), set(catalog.MANIFEST_CHECKS))
@@ -161,7 +172,7 @@ class CatalogTest(unittest.TestCase):
     def test_a_broken_pack_is_refused(self):
         self.refused('unknown field "shiny"', catalog.read_pack, self.pack(shiny=True))
         self.refused('unknown field "shiny"', catalog.read_pack, self.pack(rules={'shiny': 1}))
-        self.refused('manifest.format', catalog.read_pack, self.pack(format=3))
+        self.refused('manifest.format', catalog.read_pack, self.pack(format=catalog.PACK_FORMAT + 1))
         self.refused('manifest.version', catalog.read_pack, self.pack(version=0))
         self.refused('manifest.kind', catalog.read_pack, self.pack(kind='font'))
         for bad in ('../he', 'iw', 'DE', '', None):

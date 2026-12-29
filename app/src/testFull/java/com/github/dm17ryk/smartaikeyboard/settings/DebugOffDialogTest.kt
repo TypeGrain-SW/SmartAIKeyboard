@@ -32,12 +32,12 @@ class DebugOffDialogTest {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
     /** The message of "Turn off Debug mode?" with the stats on and the words on, their consent version [consent]. */
-    private fun debugOffMessage(consent: Int): String {
+    private fun debugOffMessage(consent: Int, statsConsent: Int = LogChoice.STATS_CONSENT_VERSION): String {
         FirstRunHelp.step(app).markShown()
         RelayPrefs(app).apply {
             logsAutoSend = true
             logsWords = true
-            logsStatsConsent = LogChoice.STATS_CONSENT_VERSION
+            logsStatsConsent = statsConsent
             logsWordsConsent = consent
         }
         val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.HELP.name)
@@ -59,6 +59,12 @@ class DebugOffDialogTest {
         val message = debugOffMessage(consent = 0)
         assertEquals(text(R.string.debug_off_stats_go_on, R.string.debug_off_after), message)
         assertFalse(message.contains(app.getString(R.string.debug_off_stats_words_go_on)))
+    }
+
+    @Test
+    fun `while the stats consent waits, nothing is said to be sent (#896)`() {
+        val message = debugOffMessage(consent = LogChoice.WORDS_CONSENT_VERSION, statsConsent = 0)
+        assertEquals(text(R.string.debug_off_stats_wait, R.string.debug_off_after), message)
     }
 
     @Test

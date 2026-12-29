@@ -116,6 +116,14 @@ jobs:
       - name: Pack catalogue tool self-test
         run: python3 tools/packs/test_catalog.py
 
+      # The word sources of the languages and the tool that reads them (#926).
+      - name: Language pack tools self-test
+        run: python3 tools/langpacks/test_make_words.py
+
+      # The letter layouts of the languages: every letter can be typed, none is there twice (#56).
+      - name: Language layouts self-test
+        run: python3 tools/langpacks/test_layouts.py
+
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
 
