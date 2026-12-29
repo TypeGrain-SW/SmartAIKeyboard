@@ -97,7 +97,16 @@ people write to each other. `read_text.py` turns both into sentences:
 `pack_words.py` mixes and cleans them. It is a module without a command of its own: `make_pack.py`
 (below) runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
-out goes to `dropped.tsv` with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
+out goes to `dropped.tsv` with the reason. Three rules came with the second wave of languages:
+
+- **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, with the pairs of
+  what stands before it ("il s"). The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est".
+- **A word another language has as well** ("lire", French "to read" and the money of Italy) is not foreign when it is
+  written small and mostly stands between words of the language.
+- **Another ending** (Polish "realista", "realistą"): a word that differs only in the hook of its last letter is a form of
+  its own, unless it is 110 times rarer.
+
+Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
 (bits, the lower the better) with Spanish's 150,000 words at most:
@@ -132,7 +141,7 @@ The downloads folder holds, under the names they have at their source:
   eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
 - `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
-  line. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
+  line; `pt` for both kinds of Portuguese. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,

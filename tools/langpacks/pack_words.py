@@ -63,6 +63,7 @@ NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, s
 FRAME, MAX_FRAME = 4, 1000
 # What a language writes with an apostrophe onto the next word (with_elided). It is a list, since names have one, too: "O'Brien".
 ELIDED = {
+    'pt': ['d'],  # "copo d'água"
     'fr': 'c d j l m n s t qu jusqu lorsqu puisqu quoiqu quelqu presqu aujourd'.split(),
     'it': 'c d l m n s t v un all dell nell dall sull coll quell quest cos dov com quand anch dev gl gliel qualcos nient bell sant grand '
           'mezz senz quant tutt nessun ch sott trent vent quarant cinquant sessant settant ottant novant cent'.split(),
