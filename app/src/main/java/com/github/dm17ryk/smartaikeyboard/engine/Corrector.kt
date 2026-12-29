@@ -1166,6 +1166,22 @@ class Corrector(
         return lexicon.contains(w) || userWords.holds(w)
     }
 
+    /**
+     * The right spelling of [word] (lower case), a known misspelling ([misspellings]) or one behind an attached prefix
+     * ([wordPrefixes]), which stays: "כלכך" is "כל כך", "שכלכך" is "שכל כך" (#984). Null for any other word, for a word the
+     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without.
+     */
+    private fun misspellingFix(word: String): String? {
+        if (keepsMisspelling(word)) return null
+        misspellings.fixOf(word)?.let { return it }
+        if (wordPrefixes.isEmpty() || misspellings.size == 0 || lexicon.contains(word)) return null
+        return wordPrefixes.firstNotNullOfOrNull { prefix ->
+            if (!word.startsWith(prefix)) return@firstNotNullOfOrNull null
+            val stem = word.substring(prefix.length)
+            misspellings.fixOf(stem)?.takeIf { !keepsMisspelling(stem) }?.let { prefix + it }
+        }
+    }
+
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (userWords.holds(w)) return true
@@ -1175,6 +1191,8 @@ class Corrector(
         // words that are not listed.
         // A prefix and a listed word end in the same letter, so they follow the same way.
         if (lexicon.contains(w)) return true
+        // A known misspelling can read as a prefix and a word ("כלכך" as "כ" and "לכך"): the list wins (#984).
+        if (misspellingFix(w) != null) return false
         return wordPrefixes.any { pre ->
             w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
         }
@@ -1375,7 +1393,7 @@ class Corrector(
         // A word of its own is one only where the word before says so ("think were" -> "we're", #921), and never typed in
         // capitals ("ID").
         val misspelled = if (keepsMisspelling(lower)) null
-        else misspellings.fixOf(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
+        else misspellingFix(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
