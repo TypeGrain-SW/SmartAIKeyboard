@@ -94,10 +94,10 @@ people write to each other. `read_text.py` turns both into sentences:
   same sentence counts once, and of the sentences with the same four words at their start or behind the first two only
   the first 1,000 count (bots wrote an article for every village).
 
-`pack_words.py` mixes and cleans them. It is a module without a command of its own: the pack builder, the next step of
-#989, runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
+`pack_words.py` mixes and cleans them. It is a module without a command of its own: `make_pack.py`
+(below) runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
-out is kept with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
+out goes to `dropped.tsv` with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
 (bits, the lower the better) with Spanish's 150,000 words at most:
@@ -137,7 +137,8 @@ What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs; one of Tatoeba c
 long-press letters of `layouts/`, and the credits of every source. The lists are shared under CC BY-SA 4.0.
 
 One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of memory. Reading a dump takes about as many
-minutes as it has 30 MB; `--jobs 2` reads two at once.
+minutes as it has 30 MB; `--jobs 2` reads two at once. Do not run two builds with one work folder at the same time:
+they would write the same sentences.
 
 ### Measuring a pack
 
