@@ -838,6 +838,8 @@ class CorrectorRepository(
         personalData().getBlocking(lang).words
     } catch (_: java.io.IOException) {
         null
+    } catch (_: InterruptedException) {
+        null // the keyboard ends and stops the thread that waits: nobody asks any more
     }
 
     /** One set of learned capitals per language, like [learnedWords] (#679). */
