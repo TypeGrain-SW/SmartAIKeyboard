@@ -159,7 +159,7 @@ private fun feedbackPart(host: SettingsHost): View {
 }
 
 /** A row's description on the step shows in full, never cut short with an ellipsis (#275). */
-private const val IN_FULL = Int.MAX_VALUE
+internal const val IN_FULL = Int.MAX_VALUE
 
 /**
  * What the feedback rows do, from the same [FeedbackTarget] the rows follow ([feedbackRows]): with the
@@ -170,14 +170,14 @@ private fun feedbackNote(ctx: Context): String =
     ctx.getString(FeedbackTarget.of(FeedbackRelay.available).rowsNote)
 
 /** Plain text at reading size. */
-private fun Context.bodyText(text: String) = TextView(this).apply {
+internal fun Context.bodyText(text: String) = TextView(this).apply {
     this.text = text
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     setPadding(0, dp(4), 0, dp(8))
 }
 
 /** A button without a frame, for Skip. */
-private fun Context.textButton(text: String, onClick: () -> Unit) =
+internal fun Context.textButton(text: String, onClick: () -> Unit) =
     MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
         this.text = text
         setOnClickListener { onClick() }

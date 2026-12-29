@@ -92,6 +92,8 @@ class PackStore(
     private val freeBytes: () -> Long,
     /** What is wrong with a pack, for the debug log. */
     private val report: (String) -> Unit = {},
+    /** Told of the packs that can be used when they are first read and each time they change, under this store's lock. */
+    private val changed: (List<PackSource>) -> Unit = {},
     private val readCatalog: (InputStream, InputStream, Long) -> CatalogResult = PackCatalog::read,
     /** Whether the keyboard has keys for the language of a pack. One without them never takes the place of a version that has. */
     private val canType: (PackSource) -> Boolean = { true },
@@ -124,6 +126,7 @@ class PackStore(
     fun installed(): List<PackSource> = packs ?: synchronized(this) {
         packs ?: find().also { found ->
             packs = found
+            changed(found)
             // Nothing of an older version is in use yet. Not while another thread installs: it cleans up itself.
             if (work.tryLock()) try { tidy(found) } finally { work.unlock() }
         }
@@ -222,7 +225,7 @@ class PackStore(
 
     // --- what is on the phone ---
 
-    private fun rescan(): List<PackSource> = synchronized(this) { find().also { packs = it } }
+    private fun rescan(): List<PackSource> = synchronized(this) { find().also { packs = it; changed(it) } }
 
     private fun find(): List<PackSource> = dir.listFiles().orEmpty()
         .filter { it.isDirectory && LanguageManifest.isLanguageId(it.name) }.sortedBy { it.name }
