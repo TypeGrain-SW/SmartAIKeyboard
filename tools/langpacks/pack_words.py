@@ -56,7 +56,7 @@ GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
 PRONOUN = {'i', "i'm", "i'll", "i've", "i'd", 'anda'}  # English "I", Indonesian "Anda": always a capital, but no name
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
-NOUN_CAPITALS = {'de', 'lb'}  # every noun has a capital, so a capital makes no name
+NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
 MANY = 1200000  # forms held at once; above it those seen once are forgotten
 
@@ -201,9 +201,9 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), noun_capitals=False, marked=None):
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
-        self.noun_capitals = noun_capitals
+        self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
         self.dropped = {}
 
@@ -215,8 +215,8 @@ class Cleaner:
 
     def is_name(self, word, sources=None):
         """Where nouns have capitals, a name is a word that has one in another language, too."""
-        return self.capital_share(word, sources) >= NAME_SHARE and (not self.noun_capitals or any(
-            o.capital[word] >= MIN_CAPITALS and o.capital[word] >= NAME_SHARE * (o.capital[word] + o.lower[word]) for o in self.foreign))
+        return self.capital_share(word, sources) >= NAME_SHARE and (self.name_witnesses is None or any(
+            o.capital[word] >= MIN_CAPITALS and o.capital[word] >= NAME_SHARE * (o.capital[word] + o.lower[word]) for o in self.name_witnesses))
 
     def is_talked_name(self, word):
         """Whether Tatoeba has the word as a name, whatever else it is: its "Том" is nearly never the volume of a book."""

@@ -29,7 +29,7 @@ def forms(text, lang='es', pages=1):
 
 def cleaned(talk, wiki, foreign=(), pages=30, lang='es'):
     """(words kept, dropped) for a talk text and a wiki text of [pages] equal articles."""
-    cleaner = pack_words.Cleaner(forms(talk, lang), forms(wiki, lang, pages), 0.5, foreign, lang in pack_words.NOUN_CAPITALS)
+    cleaner = pack_words.Cleaner(forms(talk, lang), forms(wiki, lang, pages), 0.5, foreign, foreign if lang in pack_words.NOUN_CAPITALS else None)
     return cleaner.clean(), cleaner.dropped
 
 
@@ -228,10 +228,13 @@ class Words(unittest.TestCase):
 
     def test_a_german_noun_is_no_name(self):
         english = forms('we saw Berlin and a house', 'en', 30)
-        cleaner = pack_words.Cleaner(forms('das Haus', 'de'), forms('das Haus in Berlin', 'de', 30), 0.5, [english], True)
+        cleaner = pack_words.Cleaner(forms('das Haus', 'de'), forms('das Haus in Berlin', 'de', 30), 0.5, [english], [english])
         self.assertFalse(cleaner.is_name('haus'))
         self.assertTrue(cleaner.is_name('berlin'))
         self.assertEqual(cleaner.names(['haus', 'berlin']), ['Haus', 'Berlin'])
+
+    def test_a_noun_of_low_german_with_few_articles_stays(self):
+        self.assertIn('lepel', cleaned('de Lepel\nde Lepel', 'dat is de Lepel hier', pages=20, lang='nds')[0])
 
     def test_a_capital_at_the_start_says_nothing(self):
         self.assertEqual(forms('Casa grande').capital['casa'], 0)
