@@ -143,6 +143,15 @@ class WrongLettersTest {
         assertNull(touchOffer("en", typed, touches, pages = listOf(page("ru"), taught)))
     }
 
+    @Test
+    fun `a language with the letters on the screen is not guessed at`() {
+        val touches = listOf(0f, -0.4f, 0f, 0f).map { Touch(it, 0f) } // the finger was near the "o"
+        val spanish = WrongLetters.Page("es", places("en"), Lexicon.load("hola\t50\n".reader().buffered()), touched = touched("en"))
+        assertNull(touchOffer("en", "hpla", touches, pages = listOf(spanish)))
+        assertTrue(places("en").hasLettersOf(places("en")))
+        for (a in LANGS) for (b in LANGS) if (a != b) assertFalse("$a $b", places(a).hasLettersOf(places(b)))
+    }
+
     /**
      * The words that are meant, on their own page: every word of the list, every name and the typo lists. The
      * counts are printed; the limits hold what was measured (#908).

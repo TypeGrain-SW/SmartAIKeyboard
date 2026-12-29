@@ -11,6 +11,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import com.github.dm17ryk.smartaikeyboard.engine.RudeWords
 import com.github.dm17ryk.smartaikeyboard.engine.TouchedPage
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -18,12 +20,10 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The word lists of the languages that are on but not on the screen, for the offer of a word typed on the
  * wrong letters ([WrongLetters], #908). Only the keyboard's own checked copy of a list is mapped, off the
- * heap: a language not used yet in this install, or whose list had to be read into memory, takes no part,
- * so no list is copied or loaded for an offer. The words the user taught the keyboard in that language count
- * too ([learned], #982). All calls but [asked] and [redrawn] are blocking: off the main thread.
- *
- * Words of downloaded languages take no part yet: a pack (#965) brings its list as text, which is read into the
- * heap whole, too much to hold for an offer. Once such a list can be mapped as well, [open] is the place for it.
+ * heap, or that of an installed pack once it is compiled (#993): a language not used yet in this install, or
+ * whose list had to be read into memory, takes no part, so no list is copied, compiled or loaded for an offer.
+ * The words the user taught the keyboard in that language count too ([learned], #982). All calls but [asked] and
+ * [redrawn] are blocking: off the main thread.
  *
  * [keysOf]: a language's letter keys as drawn now, asked on the main thread.
  */
@@ -31,8 +31,11 @@ internal class WrongLetterLists(
     private val context: Context,
     private val keysOf: (KeyboardLanguage) -> CorrectorRepository.Keys,
     private val learned: (String) -> LearnedWords?,
+    /** The installed language packs. */
+    private val packs: () -> List<PackSource> = { LanguagePacks.store(context).installed() },
 ) {
-    private class Words(val lexicon: Lexicon, val rude: RudeWords)
+    /** [stamp]: of the pack the words are from ([PackSource.stamp]), "" for the app's own. */
+    private class Words(val stamp: String, val lexicon: Lexicon, val rude: RudeWords)
     private val words = ConcurrentHashMap<String, Words>()
     /** When a language without a list was last looked for: its copy is made once the user switches to it. */
     private val missed = ConcurrentHashMap<String, Long>()
@@ -49,19 +52,26 @@ internal class WrongLetterLists(
     }
 
     /** The pages of [asked] whose word lists can be looked in now. */
-    fun pages(asked: Asked): List<WrongLetters.Page> = asked.others.mapNotNull { (lang, letters) ->
-        (words[lang] ?: open(lang))?.let { WrongLetters.Page(lang, letters.places, it.lexicon, it.rude, letters.touched, learned(lang)) }
+    fun pages(asked: Asked): List<WrongLetters.Page> = packs().let { packs ->
+        asked.others.mapNotNull { (lang, letters) ->
+            val pack = LanguageSources.pack(packs, lang)
+            (words[lang]?.takeIf { it.stamp == pack?.stamp.orEmpty() } ?: open(lang, pack))
+                ?.let { WrongLetters.Page(lang, letters.places, it.lexicon, it.rude, letters.touched, learned(lang)) }
+        }
     }
 
-    private fun open(lang: String): Words? {
+    private val packLexicons by lazy { LanguagePacks.lexicons(context) }
+
+    private fun open(lang: String, pack: PackSource?): Words? {
         val now = SystemClock.elapsedRealtime()
         missed[lang]?.let { if (now - it < RETRY_MS) return null }
         val found = try {
-            LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context)).checkedCopy(lang)?.let { file ->
+            if (pack != null) packLexicons.ready(pack)?.let { Words(pack.stamp, it, Languages.rudeWords(pack)) }
+            else LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context)).checkedCopy(lang)?.let { file ->
                 val source = BuiltInLanguages.source(context.assets, lang)
                 // Checked whole by the keyboard before it was marked so ([LexiconCopies.checkedCopy]).
                 val lexicon = LexiconFile.open(LexiconFile.map(file), Languages.misspellings(source).words, checkBody = false)
-                Words(lexicon, Languages.rudeWords(source))
+                Words("", lexicon, Languages.rudeWords(source))
             }
         } catch (e: IOException) {
             Log.w(TAG, "no word list of $lang for words on the wrong letters", e)
@@ -70,7 +80,7 @@ internal class WrongLetterLists(
             Log.w(TAG, "no word list of $lang for words on the wrong letters", e)
             null
         }
-        if (found == null) missed[lang] = now else words[lang] = found
+        if (found == null) { missed[lang] = now; words.remove(lang) } else words[lang] = found
         return found
     }
 

@@ -35,6 +35,9 @@ object WrongLetters {
      * Two guesses, for two kinds of finger (#982). One that goes by the phone's own places: the [touches] of the
      * letters on the page [drawn] on the screen, read against the other page as the phone draws it. If they spell
      * nothing there, one that goes by the places of a computer keyboard ([LetterPlaces]).
+     *
+     * A language with mostly the letters on the screen is not guessed at: a typo of the one is often near a word of the
+     * other, and nobody measured how often. Its words are only left alone.
      */
     fun offer(
         typed: String, here: LetterPlaces, others: List<Page>, corrector: Corrector, result: Corrector.Result,
@@ -44,9 +47,10 @@ object WrongLetters {
         if (typed.length < MIN_LENGTH || writtenLikeCode(typed)) return null
         // Right in a language that is on, with the same letters: left alone.
         if (others.any { it.has(lower) }) return null
+        val pages = others.filterNot { it.places.hasLettersOf(here) }
         val corrected = result.autoCorrection != null
-        val found = (if (drawn != null) byTouch(lower, touches, drawn, others, corrected, corrector) else null)
-            ?: byPlace(lower, here, others, corrected, corrector) ?: return null
+        val found = (if (drawn != null) byTouch(lower, touches, drawn, pages, corrected, corrector) else null)
+            ?: byPlace(lower, here, pages, corrected, corrector) ?: return null
         if (meansSomething(typed, lower, corrector, result)) return null
         return Offer(found.lang, withCapitals(typed, found.text))
     }
