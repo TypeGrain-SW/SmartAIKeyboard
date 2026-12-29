@@ -3615,7 +3615,7 @@ class LlmKeyboardService : InputMethodService() {
         noteSwapOffer(offer)
         // The toolbar shows the suggestions only while there is a word to suggest for, or an emoticon
         // or emoji to swap (#288), also over the emoji and clipboard panels it was put in from.
-        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen ||
+        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen ||
             (offer == null && (emojiOpen || clipOpen))
         // Or once candidates come for the word the cursor was put in (#385): see [renderCursorWord].
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
@@ -3628,10 +3628,13 @@ class LlmKeyboardService : InputMethodService() {
         val corrector = if (session.correctionEnabled) currentCorrector() else null
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
-        val code = if (session.correctionEnabled && word.isNotEmpty()) session.emojiCode else null
+        val code = if (session.correctionEnabled && word.isNotEmpty() && !panelOpen) session.emojiCode else null
         when {
             !session.correctionEnabled -> { s.show(emptyList()); loggedStrip = null }
             offer != null -> renderSwapOffer(word, offer)
+            // A word left open under a panel (#940): the toolbar covers the strip, so nothing is read or worked
+            // out for it. Closing the panel asks again.
+            panelOpen && word.isNotEmpty() -> { s.show(emptyList()); loggedStrip = null }
             code != null -> showEmojiCode(code, generation)
             corrector == null && correctors.isLoading(currentLangCode()) -> {
                 s.showStatus(getString(R.string.dictionary_loading))

@@ -1220,6 +1220,13 @@ class LateReportServiceTest {
         note()
     }
 
+    /** The toolbar gives its place to the suggestions of the word being typed. */
+    private fun toolbarTyping(): Boolean {
+        val toolbar = field("toolbar")!!
+        val state = toolbar.javaClass.getDeclaredField("state").apply { isAccessible = true }.get(toolbar)!!
+        return state.javaClass.getDeclaredField("typing").apply { isAccessible = true }.get(state) as Boolean
+    }
+
     /** The panels that open over the keys: how each is opened and closed. */
     private val panels = mapOf<String, Pair<() -> Unit, () -> Unit>>(
         "emoji" to ({ tapPanel("openEmoji") } to { tapPanel("closeEmoji") }),
@@ -1256,7 +1263,10 @@ class LateReportServiceTest {
             fresh()
             typeLate("a fs", lag)
             panel.first()
+            val letters = name == "numbers" || name == "symbols"
+            assertEquals("$name: the word's suggestions shown", letters, toolbarTyping())
             panel.second()
+            assertTrue("$name closed: the word's suggestions are back", toolbarTyping())
             typeLate("r ", lag)
             settle()
             assertEquals("$name, lag $lag", "a far ", text())
