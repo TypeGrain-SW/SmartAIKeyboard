@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.view.inputmethod.EditorInfo
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 
 /**
  * Incognito (#36): what the keyboard may learn and keep while the user types. Incognito, switched on
@@ -36,10 +38,6 @@ object Incognito {
         !incognito && copiedAt > incognitoEndedAt
 
     /** The short line shown when incognito is switched [on] or off. */
-    fun note(on: Boolean): String =
-        if (on) "Incognito is on: nothing you type is learned and new copies are not kept."
-        else "Incognito is off."
-
-    /** The clipboard panel's line while incognito is on: the cards already kept still paste. */
-    const val CLIPBOARD_NOTE = "Incognito is on: new copies are not kept. Tap a card to paste it."
+    @StringRes
+    fun note(on: Boolean): Int = if (on) R.string.incognito_on_note else R.string.incognito_off_note
 }
