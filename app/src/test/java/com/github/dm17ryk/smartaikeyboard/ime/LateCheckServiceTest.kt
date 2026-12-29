@@ -102,9 +102,25 @@ class LateCheckServiceTest {
         report()
         assertEquals("a far ", field.text.toString())
         assertEquals(2, lateEvents().size)
-        // And it is undone like any correction.
+        // And it is undone like any correction, once the user can have seen it (#1056).
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
         press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
         assertEquals("a fsr", field.text.toString())
+    }
+
+    @Test
+    fun `Delete a third of a second after a late correction only deletes (#1056)`() {
+        for ((after, left) in listOf(300L to "a far", 1500L to "a fsr")) {
+            field.setText("")
+            report()
+            loadedLang(null)
+            type("a fsr ")
+            loaded()
+            assertEquals("a far ", field.text.toString())
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(after))
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+            assertEquals("$after ms", left, field.text.toString())
+        }
     }
 
     @Test
