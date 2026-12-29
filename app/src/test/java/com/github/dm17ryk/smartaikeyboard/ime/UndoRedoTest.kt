@@ -611,7 +611,7 @@ class UndoRedoTest {
         assertEquals("put back as typed", "שלומ\"א", text())
         openField(InputType.TYPE_CLASS_TEXT, editor = { DeleteIgnoringEditor(it) })
         type("שלומ\"א")
-        assertEquals("the delete was ignored", "שלום\"א", text())
+        assertEquals("the same where deletes are ignored", "שלומ\"א", text())
     }
 
     @Test

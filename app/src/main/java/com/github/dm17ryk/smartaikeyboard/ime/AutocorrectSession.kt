@@ -617,11 +617,9 @@ class AutocorrectSession(
         val wrong = cut.corrected + cut.apostrophe
         if (!inQuoted || target.textBefore(wrong.length)?.toString() != wrong) return
         if (cut.corrected != cut.asTyped) {
-            val before = target.textBefore(CONTEXT_CHARS + wrong.length)?.toString()
-            target.deleteBefore(wrong.length)
-            // An editor that ignores deletes keeps the correction: put back too, the word would be there twice.
-            if (before != null && target.textBefore(CONTEXT_CHARS + wrong.length)?.toString() == before) return
-            target.commit(cut.asTyped + cut.apostrophe)
+            // Replaced where it stands, not deleted and typed again: in an editor that ignores deletes the word would be there twice.
+            target.composeBefore(wrong.length, cut.asTyped + cut.apostrophe)
+            target.finishComposing()
         }
         onCommitted(CommittedWord(cut.typed, cut.typed, corrected = false, touches = null, replaces = 1, id = takeWordId(),
             startOfSentence = cut.startOfSentence, shortForm = true))
