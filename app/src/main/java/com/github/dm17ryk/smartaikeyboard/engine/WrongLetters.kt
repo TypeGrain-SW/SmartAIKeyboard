@@ -44,7 +44,7 @@ object WrongLetters {
     }
 
     /** Whether [typed] is something in the language on the screen, or on the way to it. */
-    private fun meansSomething(typed: String, lower: String, corrector: Corrector, result: Corrector.Result): Boolean =
+    internal fun meansSomething(typed: String, lower: String, corrector: Corrector, result: Corrector.Result): Boolean =
         result.typedIsKnown || corrector.isKnown(typed) || corrector.spellsAbbreviation(typed) ||
             result.suggestions.any { it.text.lowercase(Locale.ROOT).startsWith(lower) }
 
