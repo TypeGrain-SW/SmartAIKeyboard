@@ -77,6 +77,10 @@ class VoiceTyping(
 
     private val onlineAllowed: Boolean get() = host.onlineConsent && !host.incognito && host.privacy.remembers
 
+    /** Whether [source] may listen as things are now: they may have changed since the mic was tapped. */
+    private fun mayListen(source: SpeechSource): Boolean =
+        offered && host.microphoneAllowed && (source != SpeechSource.DEFAULT || onlineAllowed)
+
     /** The mic was tapped: listens in the keyboard's language, or says what is missing. */
     fun start() {
         drop()
@@ -103,7 +107,8 @@ class VoiceTyping(
                 if (mine != run || session != null) return@ask
                 answers[source] = support
                 if (support is SpeechSupport.Known) known[source] = support
-                decide(language, answers, online)
+                // What was allowed at the tap may not be any more (incognito was switched on meanwhile).
+                decide(language, answers, online && onlineAllowed)
             }
             if (mine == run && session == null) questions += end else end()
         }
@@ -125,6 +130,7 @@ class VoiceTyping(
 
     private fun listen(route: VoiceRoute.Listen) {
         endQuestions()
+        if (!mayListen(route.source)) return cancel()
         val mine = run
         source = route.source
         val started = VoiceSession(service, timer, route.source, route.language, object : VoiceSession.Listener {
@@ -151,7 +157,7 @@ class VoiceTyping(
                 if (error == SpeechError.LANGUAGE_NOT_SUPPORTED || error == SpeechError.LANGUAGE_NOT_DOWNLOADED) known.clear()
                 tell(if (error == null) State.Off else State.Failed(error))
             }
-        }, log)
+        }, mayListen = { mayListen(route.source) }, log = log)
         session = started
         started.start()
     }
@@ -187,10 +193,13 @@ class VoiceTyping(
     /** The field closed, changed, or the keyboard went out of sight: the microphone is off from here on. */
     fun fieldGone() = cancel()
 
-    /** Incognito, the consent or the field's privacy changed: listening that is no longer allowed ends. */
+    /**
+     * Incognito, the consent or the field's privacy changed: listening that is no longer allowed ends. While
+     * the phone is still asked, the answers are judged by what is allowed when they come ([decide]).
+     */
     fun privacyChanged() {
         if (state == State.Off) return
-        if (!offered || !host.microphoneAllowed || (source == SpeechSource.DEFAULT && !onlineAllowed)) cancel()
+        if (!mayListen(source ?: SpeechSource.ON_DEVICE)) cancel()
     }
 
     private fun drop() {

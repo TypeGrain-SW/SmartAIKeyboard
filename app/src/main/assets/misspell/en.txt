@@ -15,9 +15,7 @@
 # - spellings a major dictionary lists as a variant: surprize (Merriam-Webster), publically
 #   (Collins);
 # - proper names: wellcome ("Wellcome Trust"), grammer (a surname, as in Kelsey Grammer);
-# - spellings whose right form depends on the writer: realise, judgement, jewelery, allright;
-# - contractions typed without the apostrophe (dont, youre, im): the dictionary has no
-#   apostrophe forms to put in.
+# - spellings whose right form depends on the writer: realise, judgement, jewelery, allright.
 
 # Glued words
 alot	a lot
@@ -144,3 +142,76 @@ tatoos	tattoos
 tomatos	tomatoes
 whereever	wherever
 youself	yourself
+
+# Contractions typed without their apostrophe (#921) that are no word of their own. The capital of "I'm" is kept.
+im	I'm
+ive	I've
+dont	don't
+didnt	didn't
+doesnt	doesn't
+isnt	isn't
+arent	aren't
+wasnt	wasn't
+werent	weren't
+havent	haven't
+hasnt	hasn't
+hadnt	hadn't
+couldnt	couldn't
+wouldnt	wouldn't
+shouldnt	shouldn't
+mustnt	mustn't
+neednt	needn't
+shant	shan't
+aint	ain't
+youre	you're
+youve	you've
+youll	you'll
+youd	you'd
+theyre	they're
+theyve	they've
+theyll	they'll
+theyd	they'd
+weve	we've
+hes	he's
+shes	she's
+itll	it'll
+itd	it'd
+thats	that's
+thatll	that'll
+whats	what's
+whatre	what're
+wheres	where's
+theres	there's
+heres	here's
+whos	who's
+wholl	who'll
+whod	who'd
+hows	how's
+couldve	could've
+wouldve	would've
+shouldve	should've
+mightve	might've
+mustve	must've
+maam	ma'am
+oclock	o'clock
+# The same with a dash, from subtitles: left in the dictionary, they would go in for "don t".
+don-t	don't
+i-m	I'm
+that-s	that's
+what-s	what's
+you-re	you're
+
+# Contractions that are a word of their own without the apostrophe ("were", "its"): they change only right after the words
+# of the third field, "<s>" for a sentence start, and never typed in capitals ("ID"). Those words were counted in half of the
+# Tatoeba sentences (https://tatoeba.org/, CC BY 2.0 FR): the contraction comes at least 30 times as often after them as
+# the word. Then read by hand (out: names, "if id", "that shell", "Hell", "think well"), and checked on the other half.
+were	we're	think if like while because knows hope glad believe maybe
+well	we'll	if hope sure maybe hoping guess
+ill	I'll	<s> think but maybe promise sure whether if guess know then hope when
+shell	she'll	<s> says said think sure
+wed	we'd	<s> that if think thought wish hoping said
+id	I'd	<s> think thought wish know said knew guess so but maybe promised
+its	it's	<s> think if know when thinks sure maybe so whether how sometimes believe guess though afraid suppose glad mean
+cant	can't	<s> i you we he she they it who why that and but still just really probably simply
+wont	won't	<s> i you we he she they it who why that and but there still just probably definitely certainly
+lets	let's	<s> so now

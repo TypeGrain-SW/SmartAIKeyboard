@@ -56,6 +56,42 @@ class DictatedWordsTest {
         assertEquals(1.0, model.wordCount("today"), 0.0)
     }
 
+    /** [from], a word in the text, made into [typed] by hand and put in as [committed]. */
+    private fun edit(from: String, typed: String, committed: String = typed, replaces: Int = 0, picked: Boolean = false) = learner.onCommitted(
+        CommittedWord(typed, committed, corrected = !picked && typed != committed, touches = null, picked = picked, replaces = replaces, pickedUp = from),
+    )
+
+    @Test
+    fun `a dictated word edited by hand teaches nothing, a typed one does`() {
+        type("cat")
+        edit("cat", "car")
+        learner.finish("car")
+        assertEquals(1.0, model.wordCount("car"), 0.0)
+
+        learner.onDictated("the dog")
+        edit("dog", "dig")
+        edit("dig", "digs") // and once more
+        type("today")
+        learner.finish("the digs today")
+        assertEquals(0.0, model.wordCount("dig") + model.wordCount("digs"), 0.0)
+        assertEquals(1.0, model.wordCount("today"), 0.0)
+    }
+
+    @Test
+    fun `nor does it corrected, picked over, undone or merged`() {
+        learner.onDictated("the weather")
+        edit("weather", "weathr", "weather")
+        learner.onUndone("weathr", learned = null)
+        assertTrue(learner.rejectedHere("weathr", "weather"))
+        edit("weathr", "weath", "wealth", picked = true)
+        type("to")
+        edit("wealth", "to day", "today", replaces = 1)
+        learner.finish("the wealth today")
+        for (word in listOf("weathr", "weather", "weath", "wealth", "to", "day", "today")) assertEquals(word, 0.0, model.wordCount(word), 0.0)
+        assertEquals(0.0, model.fixCount("weathr", "weather") + model.fixCount("weath", "wealth"), 0.0)
+        assertEquals(0.0, model.keptOverCorrectionCount("weathr"), 0.0)
+    }
+
     @Test
     fun `the message after is a new one`() {
         learner.onDictated("morning")
