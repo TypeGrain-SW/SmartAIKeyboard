@@ -70,6 +70,8 @@ class KeyboardLiteralsTest {
         )
 
         /** "File.kt: the literal": allowed to stay, each with its reason. */
-        val ALLOWED = setOf<String>()
+        val ALLOWED = setOf(
+            "DynamicKeyboardView.kt: ABC", // the legend of the key back to the letters: the same in every language
+        )
     }
 }
