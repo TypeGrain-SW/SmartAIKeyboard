@@ -85,6 +85,91 @@ class SpellingSlipTest {
     }
 
     @Test
+    fun `a slip after one letter is made only there (#906)`() {
+        val slips = SpellingSlips.load(
+            """
+            ци	цы	0.3	keys
+            Жы	жи	0.4
+            жи	цы	0.3
+            ши	шы
+            """.trimIndent().reader().buffered(),
+        )
+        assertFalse(slips.isEmpty)
+        assertEquals(0.3, slips.cost(meant = 'ы', typed = 'и', before = 'ц')!!, 1e-9)
+        assertNull(slips.cost(meant = 'ы', typed = 'и', before = 'т'))
+        assertNull(slips.cost(meant = 'ы', typed = 'и'))
+        assertNull("one direction is not the other", slips.cost(meant = 'и', typed = 'ы', before = 'ц'))
+        assertEquals(listOf('и' to 0.4), slips.meantFor('ы', 'ж'))
+        assertTrue(slips.meantFor('ы', 'ц').isEmpty())
+        // Both fields begin with the same letter, and the line has a cost.
+        assertNull(slips.cost(meant = 'ы', typed = 'и', before = 'ж'))
+        assertNull(slips.cost(meant = 'ы', typed = 'и', before = 'ш'))
+        assertEquals(0.3, slips.forKeys.cost(meant = 'ы', typed = 'и', before = 'ц')!!, 1e-9)
+        assertNull(slips.forKeys.cost(meant = 'и', typed = 'ы', before = 'ж'))
+    }
+
+    @Test
+    fun `и and ы are mixed up after ц, ж and ш (#906)`() {
+        for (previous in listOf(null, BigramModel.START, "и")) {
+            for ((typed, right) in listOf(
+                "улици" to "улицы", "огурци" to "огурцы", "жызнь" to "жизнь", "машына" to "машина",
+                "цырк" to "цирк", "ошыбка" to "ошибка",
+            )) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+            for (word in listOf("цифра", "цитата", "акции", "цыган", "цыпленок", "жить", "шина")) {
+                assertNull("$previous $word", ru.correct(word, previous).autoCorrection)
+            }
+        }
+        assertEquals("Жизнь", ru.correct("Жызнь", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `и for ы at the end is not a word and a glued и, whatever the word before (#1019)`() {
+        for (previous in listOf(null, BigramModel.START, "и", "на", "для", "из")) {
+            assertEquals("$previous", "птицы", ru.correct("птици", previous).autoCorrection)
+        }
+        for (previous in listOf(null, "и", "на", "для", "в")) assertEquals("$previous", "месяцы", ru.correct("месяци", previous).autoCorrection)
+        // No word in "-ы" there, so the space was lost.
+        for (previous in listOf(null, "и", "на")) assertEquals("$previous", "американец и", ru.correct("американеци", previous).autoCorrection)
+    }
+
+    @Test
+    fun `я and ю after ч and щ are а and у (#1025)`() {
+        for (previous in listOf(null, BigramModel.START, "и")) {
+            for ((typed, right) in listOf(
+                "чясто" to "часто", "чюдо" to "чудо", "щюка" to "щука", "ищю" to "ищу", "встречя" to "встреча",
+                "тысячя" to "тысяча", "хочю" to "хочу", "площядь" to "площадь", "чювство" to "чувство",
+            )) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+        }
+        assertEquals("Часто", ru.correct("Чясто", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `two keys swapped after ч and щ are read by the keys (#1025)`() {
+        for (previous in listOf(null, "на")) {
+            for ((typed, right) in listOf("чюь" to "чью", "ничюь" to "ничью", "тысячюь" to "тысячью")) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+        }
+    }
+
+    @Test
+    fun `names and foreign words with я or ю after ч, щ, ж and ш stay (#1025)`() {
+        for (previous in listOf(null, BigramModel.START, "и", "на")) {
+            for (word in listOf("Чюмина", "Чюрлёнис", "Шымкент", "жюри", "брошюра", "парашют", "амбушюр")) {
+                val r = ru.correct(word, previous)
+                assertNull("$previous $word: $r", r.autoCorrection)
+            }
+        }
+    }
+
+    @Test
     fun `the bundled slips load, are letters of their language, and hebrew has none`() {
         for (lang in listOf("en", "ru")) {
             val slips = TestData.spellingSlips(lang)

@@ -17,10 +17,10 @@ internal object DictionaryEvalInputs {
 
     /**
      * Words taken out of the first [TOP_RANKS] since the frozen split was made: "ifyou" and "ifwe" (#931), and "dont", "im",
-     * "thats", "whats", "youre", "didnt", "hes", "ive" and "theres" (#921). The pool is that much shorter instead of taking in
-     * the next words, some of which the frozen split holds.
+     * "thats", "whats", "youre", "didnt", "hes", "ive" and "theres" (#921); in Hebrew "לעזעזל", "כלכך" and
+     * "לעזאזאל" (#984); in Russian "ёто" (#1016). The pool is that much shorter instead of taking in the next words, some of which the frozen split holds.
      */
-    private val TAKEN_OUT = mapOf("en" to 11)
+    private val TAKEN_OUT = mapOf("en" to 11, "he" to 3, "ru" to 1)
 
     const val PREFIX_EVAL_SEED = 504
     /** The PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO], [PREFIX_EVAL_MIN_LETTERS] letters or more. */
@@ -58,7 +58,10 @@ internal object DictionaryEvalInputs {
 
     fun hebrewPrefixEval(rnd: Random): PrefixEvalWords {
         val prefixes = TestData.source("he").rules.wordPrefixes
-        val full = TestData.lexicon("he")
+        // Drawn from the list as the file has it, so the words misspell/he.txt takes out of it (#984) move no draw. They are
+        // skipped at the end: no known words any more.
+        val full = TestData.rawLexicon("he")
+        val misspelled = TestData.misspellings("he").words
         // Drawn as from the corpus words: a stem that is only a generated name (#748) moves no word in or out.
         val generated = generatedWords("he")
         val added = addedWords("he")
@@ -69,7 +72,7 @@ internal object DictionaryEvalInputs {
         val heldOut = band.filter { w -> corpusPrefixOf(w, corpus, prefixes) != null }.shuffled(rnd).take(PREFIX_EVAL_WORDS).toSet()
         val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && corpus(w.substring(it.length)) } }
             .shuffled(rnd).take(PREFIX_EVAL_WORDS)
-        return PrefixEvalWords(heldOut, plain)
+        return PrefixEvalWords(heldOut - misspelled, plain - misspelled)
     }
 
     private fun corpusPrefixOf(word: String, known: (String) -> Boolean, prefixes: List<String>): String? =

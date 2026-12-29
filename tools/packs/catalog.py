@@ -49,6 +49,8 @@ P256_HEADER = '3059301306072a8648ce3d020106082a8648ce3d03010703420004'
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'format.json'), encoding='utf-8') as _f:
     FORMATS = json.load(_f)
 PACK_FORMAT = FORMATS['format']
+# The costs a line of spelling.tsv may have: MIN_COST and MAX_COST of SpellingSlips.kt.
+MIN_SLIP_COST, MAX_SLIP_COST = 0.0, 2.5
 
 
 class Refused(Exception):
@@ -113,6 +115,20 @@ def is_https(url):
 
 # --- packs ---
 
+def is_slip_after_letter(fields):
+    """SpellingSlips.isAfterLetter: "ци", "цы", the cost, perhaps "keys": a slip made only after one letter (#906)."""
+    fields = [f.strip().lower() for f in fields]
+    if len(fields) != 3 and not (len(fields) == 4 and fields[3] == 'keys'):
+        return False
+    typed, meant = fields[:2]
+    if len(typed) != 2 or len(meant) != 2 or not (typed + meant).isalpha() or typed[0] != meant[0] or typed[1] == meant[1]:
+        return False
+    try:
+        return MIN_SLIP_COST < float(fields[2]) <= MAX_SLIP_COST
+    except ValueError:
+        return False
+
+
 def line_format(name, line):
     """The manifest format one line of the pack file [name] needs: PackFormat.kt, line by line."""
     if name == 'words.tsv':
@@ -134,6 +150,8 @@ def line_format(name, line):
         return 2 if re.fullmatch(r'[?!][fmdop*]?|\^', parts[1]) else PACK_FORMAT + 1
     if name == 'spelling.tsv':
         fields = text.split('\t')
+        if is_slip_after_letter(fields):
+            return 4
         return 2 if len(fields) != 3 or fields[0].strip() == '-' else 1
     return 1
 
@@ -190,6 +208,7 @@ MANIFEST_CHECKS = {
     'files': lambda v: isinstance(v, dict),
     'credits': lambda v: isinstance(v, list) and len(v) <= 32 and all(map(is_credit, v)),
     'license': lambda v: is_text(v, 64),
+    'layoutOnly': lambda v: v is True,
 }
 RULE_CHECKS = {
     'wordPrefixes': lambda v: is_word_list(v, 256, 16),
@@ -200,6 +219,7 @@ RULE_CHECKS = {
     'wordMarks': lambda v: is_letters(v, 16),
     'rareSpellingSlipLength': lambda v: whole(v, 1, 64),
     'gluedParticles': lambda v: is_letters(v, 16),
+    'letterMarks': lambda v: is_letters(v, 16),
 }
 
 
@@ -216,6 +236,9 @@ def check_manifest(manifest):
                 raise Refused(f'{path}: unknown field "{field}"')
             if not checks[field](value):
                 raise Refused(f'{path}.{field}: a bad value')
+    rules = manifest.get('rules', {})
+    if set(rules.get('letterMarks', '')) - set(rules.get('wordMarks', '')):
+        raise Refused('manifest.rules.letterMarks: has a mark that is not in wordMarks')
     if manifest.get('minFormat', 1) > manifest['format']:
         raise Refused('manifest.minFormat: above format')
     if 'defaultLayout' in manifest and manifest['defaultLayout'] not in manifest.get('layouts', []):
@@ -267,8 +290,11 @@ def read_pack(path):
     layouts, listed = manifest.get('layouts', []), manifest.get('files', {})
     if set(listed) != set(files):
         raise Refused(f'the zip and manifest.files differ: {", ".join(sorted(set(listed) ^ set(files)))}')
-    if 'words.tsv' not in files:
-        raise Refused('no words.tsv')
+    word_lists = [name for name in ('words.tsv', 'bigrams.tsv') if name in files]
+    if 'layoutOnly' in manifest and word_lists:
+        raise Refused(f'manifest.layoutOnly: the pack has {word_lists[0]}')
+    if 'layoutOnly' not in manifest and 'words.tsv' not in files:
+        raise Refused('no words.tsv, and the manifest does not say "layoutOnly": true')
     for name, content in files.items():
         layout = LAYOUT_FILE.fullmatch(name)
         if name not in FORMATS['files'] and not (layout and layout.group(1) in layouts):

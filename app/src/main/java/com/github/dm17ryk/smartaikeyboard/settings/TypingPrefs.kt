@@ -145,6 +145,11 @@ class TypingPrefs(context: Context) {
         get() = prefs.getString(KEY_LANGUAGE_LAYOUTS, null)
         set(v) = prefs.edit().putString(KEY_LANGUAGE_LAYOUTS, v).apply()
 
+    /** One letter page for languages with the same letters, with the long-press letters of all of them (#981). */
+    var sharedPage: Boolean
+        get() = prefs.getBoolean(KEY_SHARED_PAGE, true)
+        set(v) = prefs.edit().putBoolean(KEY_SHARED_PAGE, v).apply()
+
     var clipChip: Boolean
         get() = prefs.getBoolean(KEY_CLIP_CHIP, true)
         set(value) = prefs.edit().putBoolean(KEY_CLIP_CHIP, value).apply()
@@ -257,6 +262,7 @@ class TypingPrefs(context: Context) {
         const val KEY_FIXED_LANGUAGE = "fixed_language"
         const val KEY_LANGUAGES = "languages"
         const val KEY_LANGUAGE_LAYOUTS = "language_layouts"
+        const val KEY_SHARED_PAGE = "shared_letter_page"
         const val KEY_ONE_HANDED = "one_handed"
         const val KEY_ONE_HANDED_SIDE = "one_handed_side"
         const val KEY_CLIP_CHIP = "clip_chip"

@@ -32,3 +32,5 @@ en-rare-2 | - | activewear | keep | - | pass | heldout_en, a rare word split in 
 en-rare-3 | - | addendums | keep | - | pass | heldout_en
 en-rare-4 | - | adrenochrome | keep | - | pass | heldout_en
 en-rare-5 | - | agronomists | keep | - | pass | heldout_en
+en-glued-1 | offer | thanksforthe | fix | thanks for the | pass | #414, two missed spaces
+en-glued-2 | - | pupusas | keep | - | pass | #414, a long unknown word is not read as three words

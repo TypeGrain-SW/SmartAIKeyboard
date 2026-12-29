@@ -23,7 +23,7 @@ jobs:
   # ends after its first steps. Otherwise it has Gradle fetch what the other jobs need, by the shortest tasks
   # that ask for it: one plain test of each build for the test libraries, lint's analysis for the lint tool.
   # It starts from nothing, so that no library of old stays in the entry. The jobs that build wait for it, so
-  # that one job downloads and not five; they run also when it failed, and in a PR, where it is skipped.
+  # that one job downloads and not all of them; they run also when it failed, and in a PR, where it is skipped.
   gradle-cache:
     name: Gradle cache
     if: github.event_name != 'pull_request'
@@ -53,6 +53,7 @@ jobs:
         run: |
           ./gradlew --console=plain :app:assembleDebug
           ./gradlew --console=plain :app:testDebugUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:compileDebugAndroidTestSources
           ./gradlew --console=plain :app:assemblePlay
           ./gradlew --console=plain :app:testPlayUnitTest --tests '*.AbbreviationsTest'
           ./gradlew --console=plain :app:lintAnalyzeDebug
@@ -65,13 +66,34 @@ jobs:
         if: always()
         run: bash tools/ci_downloads.sh
 
-  build:
-    name: Unit tests and debug APK
+  # The unit tests of the full build, in parts on machines of their own: in one job they ran into its 60
+  # minutes (#966). app/build.gradle.kts (testPart) gives every test class to exactly one part, and the job
+  # "Unit tests and debug APK" checks that together they ran every test once.
+  unit-tests:
+    name: Unit tests (part ${{ matrix.part }})
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/unit-tests
+        with:
+          build: Debug
+          part: ${{ matrix.part }}
+          parts: ${{ strategy.job-total }}
+
+  debug-apk:
+    name: Debug APK and tools
     needs: gradle-cache
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    # 60, not 40: a slow runner took 39 minutes for the Play build (#606, #668).
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -86,28 +108,6 @@ jobs:
 
       - uses: ./.github/actions/gradle
 
-      # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of Gradle's
-      # cache: one failed download failed a whole run (#668). Kept here, keyed on Robolectric's version
-      # and the SDK levels this job's tests ask for (robolectric.properties and @Config(sdk = [...]) in
-      # the test sources of the full build). A key of its own: the Play job's tests are other ones, and
-      # a cache saved by one job under the other's key could lack jars this one needs.
-      - name: Robolectric cache key
-        id: robolectric
-        run: |
-          version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test app/src/testFull; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
-          echo "prefix=robolectric-full-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-full-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric.outputs.key }}
-          restore-keys: ${{ steps.robolectric.outputs.prefix }}
-
-      - name: Unit tests
-        run: ./gradlew --console=plain :app:testDebugUnitTest
-
       # The guard that emulator tests run on our keyboard (#800): its self-test needs no device.
       - name: Emulator keyboard guard self-test
         run: python3 tools/emulator/test_ourkbd.py
@@ -116,9 +116,17 @@ jobs:
       - name: Pack catalogue tool self-test
         run: python3 tools/packs/test_catalog.py
 
+      # The script the owner publishes the packs with (#1040); it reaches no network here.
+      - name: Pack publishing self-test
+        run: python3 tools/packs/test_publish.py
+
       # The word sources of the languages and the tool that reads them (#926).
       - name: Language pack tools self-test
         run: python3 tools/langpacks/test_make_words.py
+
+      # The words of a language pack, chosen from Wikipedia and Tatoeba (#989).
+      - name: Language pack words self-test
+        run: python3 tools/langpacks/test_pack_words.py
 
       # The letter layouts of the languages: every letter can be typed, none is there twice (#56).
       - name: Language layouts self-test
@@ -126,6 +134,10 @@ jobs:
 
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
+
+      # They need a device to run, so here they are only compiled: for five days they did not, unseen (#991).
+      - name: Device tests compile
+        run: ./gradlew --console=plain :app:compileDebugAndroidTestSources
 
       # The release and the bridge check who signed their APK with this script. It broke unseen when the
       # runner image got a new apksigner (#904): here it must find the one signer of the debug APK.
@@ -143,19 +155,63 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+      # Every test a whole run would take, without running it: the last job compares the parts with it.
+      - name: List all unit tests
+        run: ./gradlew --console=plain :app:testDebugUnitTest --test-dry-run
+
+      - name: Upload the list of unit tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-tests-Debug-list
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
       - name: Libraries downloaded
         if: always()
         run: bash tools/ci_downloads.sh
+
+  # The result of the jobs above under one name: green only when all of them are.
+  build:
+    name: Unit tests and debug APK
+    needs: [unit-tests, debug-apk]
+    # always(), not !cancelled(): a skipped job counts as green, so this one runs and says what is missing.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'length == 2 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::A part failed, was cancelled or did not run"; exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the test reports
+        if: always()
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unit-tests-Debug-*
+          path: unit-tests
+
+      - name: Every unit test ran exactly once
+        run: |
+          python3 tools/test_check_test_parts.py
+          python3 tools/check_test_parts.py unit-tests/unit-tests-Debug-list unit-tests/unit-tests-Debug-part-*
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
-          path: |
-            app/build/reports/tests/
-            app/build/test-results/
+          path: unit-tests/unit-tests-Debug-part-*
           if-no-files-found: ignore
+          overwrite: true
 
   # A job of its own: with the unit tests before it, the build job came close to its 60 minutes (#769).
   screenshots:
@@ -221,13 +277,31 @@ jobs:
   # release updater. Its unit tests run against its own code, and the APK is checked for the two
   # install permissions and for any class of app/src/full (tools/check_play_build.py). Unsigned here,
   # and without the crash relay's address (release.yml passes it).
-  play:
-    name: Play build
+  play-tests:
+    name: Unit tests, Play build (part ${{ matrix.part }})
+    needs: gradle-cache
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/unit-tests
+        with:
+          build: Play
+          part: ${{ matrix.part }}
+          parts: ${{ strategy.job-total }}
+
+  play-apk:
+    name: Play APK
     needs: gradle-cache
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    # 60, not 40: a slow runner took 39 minutes for this build (#606, #668).
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -242,27 +316,12 @@ jobs:
 
       - uses: ./.github/actions/gradle
 
-      # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: the
-      # Play build's tests (app/src/test and app/src/testPlay) may need other SDK levels.
-      - name: Robolectric cache key
-        id: robolectric
+      # One build after the other: two compilations at once ran out of memory.
+      - name: Play APK, Play bundle and debug APK
         run: |
-          version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test app/src/testPlay; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
-          echo "prefix=robolectric-play-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-play-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric.outputs.key }}
-          restore-keys: ${{ steps.robolectric.outputs.prefix }}
-
-      - name: Unit tests (Play build)
-        run: ./gradlew --console=plain :app:testPlayUnitTest
-
-      - name: Play APK and debug APK
-        run: ./gradlew --console=plain :app:assemblePlay :app:assembleDebug
+          ./gradlew --console=plain :app:assemblePlay
+          ./gradlew --console=plain :app:bundlePlay
+          ./gradlew --console=plain :app:assembleDebug
 
       # The check finds what it looks for: the debug APK has all of it. Its own self-test runs first (#695).
       - name: Check the Play APK
@@ -275,19 +334,82 @@ jobs:
             echo "::error::check_play_build.py --relay passes a build without the relay address"; exit 1
           fi
 
+      # The speech library is for arm64 only, on 16 KB pages, and no processor lost its other libraries (#996).
+      - name: Check the speech library
+        run: |
+          python3 tools/test_check_speech_library.py
+          python3 tools/check_speech_library.py app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/play/app-play-unsigned.apk app/build/outputs/bundle/play/app-play.aab
+
+      # The sizes before and after a change of a native library (#996) are read from these two.
+      - name: Upload the Play APK and bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-play
+          path: |
+            app/build/outputs/apk/play/app-play-unsigned.apk
+            app/build/outputs/bundle/play/app-play.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+      # Every test a whole run would take, without running it: the last job compares the parts with it.
+      - name: List all unit tests
+        run: ./gradlew --console=plain :app:testPlayUnitTest --test-dry-run
+
+      - name: Upload the list of unit tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-tests-Play-list
+          path: app/build/test-results/testPlayUnitTest/*.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
       - name: Libraries downloaded
         if: always()
         run: bash tools/ci_downloads.sh
+
+  # The result of the Play build's jobs under one name, as for the full build.
+  play:
+    name: Play build
+    needs: [play-tests, play-apk]
+    # always(), not !cancelled(): a skipped job counts as green, so this one runs and says what is missing.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'length == 2 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::A part failed, was cancelled or did not run"; exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the test reports
+        if: always()
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unit-tests-Play-*
+          path: unit-tests
+
+      - name: Every unit test ran exactly once
+        run: |
+          python3 tools/test_check_test_parts.py
+          python3 tools/check_test_parts.py unit-tests/unit-tests-Play-list unit-tests/unit-tests-Play-part-*
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-test-reports
-          path: |
-            app/build/reports/tests/testPlayUnitTest/
-            app/build/test-results/testPlayUnitTest/
+          path: unit-tests/unit-tests-Play-part-*
           if-no-files-found: ignore
+          overwrite: true
 
   # Android lint of both builds: an error fails the job, warnings only show in the report (#94,
   # app/lint.xml). A job of its own: after the tests it pushed the build job past its 60 minutes (#758).

@@ -88,6 +88,17 @@ class CorrectorSwitchBackTest {
         assertFalse(repository.isLoading("en"))
     }
 
+    /** The suggestions' thread, stopped as the keyboard ends, must not take the app down (#982). */
+    @Test
+    fun `a thread stopped while it waits for the learned words gets none`() {
+        try {
+            Thread.currentThread().interrupt()
+            assertNull(repository.learnedWordsOf("he"))
+        } finally {
+            Thread.interrupted()
+        }
+        assertNotNull(repository.learnedWordsOf("he"))
+    }
     @Test
     fun `back to Russian before English finished loading lets the English load go`() {
         val russian = load("ru")
@@ -144,6 +155,36 @@ class CorrectorSwitchBackTest {
                 if (sizes.last() > 0) break
             }
             assertTrue("$lang takes some heap in one of ${sizes.size} tries: $sizes", sizes.last() > 0)
+        }
+    }
+
+    @Test
+    fun `the language of a word still open is kept rather than one passed on the way (#964)`() {
+        val english = load("en")
+        repository.wordLanguage = "en"
+        load("he")
+        load("ru")
+        assertEquals("two are held, as ever", listOf("ru", "en"), repository.kept())
+        assertSame(english, repository.loaded("en"))
+        repository.wordLanguage = null
+        load("he")
+        assertEquals("no word open: the language left is kept", listOf("he", "ru"), repository.kept())
+    }
+
+    @Test
+    fun `the language passed on the way gives its room to the one built next (#964)`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free })
+        try {
+            load("en", own)
+            own.wordLanguage = "en"
+            load("he", own)
+            free = CorrectorRepository.need("ru") - CorrectorRepository.size("he")
+            own.request("ru", keys("ru"))
+            assertEquals("Hebrew goes, English stays", listOf("en"), own.kept())
+            own.awaitWorker()
+        } finally {
+            own.shutdown()
         }
     }
 

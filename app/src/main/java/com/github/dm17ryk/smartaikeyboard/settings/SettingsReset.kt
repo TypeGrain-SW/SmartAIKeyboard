@@ -88,6 +88,7 @@ object SettingsReset {
                 // The languages: which are on, on which layouts, and which one a field opens in.
                 TypingPrefs.KEY_LANGUAGES,
                 TypingPrefs.KEY_LANGUAGE_LAYOUTS,
+                TypingPrefs.KEY_SHARED_PAGE,
                 TypingPrefs.KEY_START_LANGUAGE,
                 TypingPrefs.KEY_FIXED_LANGUAGE,
                 // Privacy choices: a reset never makes the keyboard keep more about the user than they allowed.

@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 
 /** A word the keyboard put into the editor. */
@@ -60,7 +61,8 @@ data class CommittedWord(
     /**
      * The word stayed only because a period followed it, as a short form ("עמ.", "обл.", #795): no use of
      * the word without its period, so it teaches no word ("של עמ " is still "של עם" after three "עמ.").
-     * Its uses of words already learned still count.
+     * Its uses of words already learned still count. So is a word kept for its geresh ("עמ'") and the letters
+     * before the quote inside an abbreviation ("צה" of "צה"ל", #873).
      */
     val shortForm: Boolean = false,
     /**
@@ -866,18 +868,30 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         fun pickSkipped(typed: String, picked: String): String? =
             SKIP_COMPLETION.takeIf { PersonalModel.isCompletion(typed.lowercase(), picked.lowercase()) }
 
-        /** The marks written inside a word ([AutocorrectSession.WORD_MARKS]), escaped for a regex character class. */
-        private val MARKS = AutocorrectSession.WORD_MARKS.map { "\\x{" + Integer.toHexString(it.code) + "}" }.joinToString("")
+        /** What a word looks like with [marks] inside it ([WordMarks]); made again when they change (#994). */
+        private class Patterns(val marks: String) {
+            private val part = "[\\p{L}\\p{M}" + marks.map { "\\x{" + Integer.toHexString(it.code) + "}" }.joinToString("") + "]+"
 
-        /**
-         * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits
-         * words, as it does while typing ("it's" = "it" + "s").
-         */
-        private val WORD = Regex("[\\p{L}\\p{M}$MARKS]+")
-        /** A word of several parts joined by hyphens or apostrophes ("кто-то", "don't"). */
-        private val COMPOUND = Regex("[\\p{L}\\p{M}$MARKS]+(?:[-'’][\\p{L}\\p{M}$MARKS]+)+")
-        /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
-        private val JOURNALED = Regex("([\\p{L}\\p{M}$MARKS]+)(?:['’][\\p{L}\\p{M}$MARKS]+)*")
+            /**
+             * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits
+             * words, as it does while typing ("it's" = "it" + "s").
+             */
+            val word = Regex(part)
+            /** A word of several parts joined by hyphens or apostrophes ("кто-то", "don't"). */
+            val compound = Regex("$part(?:[-'’]$part)+")
+            /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
+            val journaled = Regex("($part)(?:['’]$part)*")
+        }
+
+        @Volatile private var made = Patterns(WordMarks.all)
+        private val patterns: Patterns
+            get() {
+                val marks = WordMarks.all
+                return made.takeIf { it.marks == marks } ?: Patterns(marks).also { made = it }
+            }
+        private val WORD: Regex get() = patterns.word
+        private val COMPOUND: Regex get() = patterns.compound
+        private val JOURNALED: Regex get() = patterns.journaled
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
 

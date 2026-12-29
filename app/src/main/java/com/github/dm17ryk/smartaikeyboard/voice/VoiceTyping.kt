@@ -168,12 +168,25 @@ class VoiceTyping(
     /** Whether going online is ruled out here whatever the consent: in incognito and in private fields. */
     val onlyHere: Boolean get() = host.incognito || !host.privacy.remembers
 
-    /** The user wants the language the panel offers: the phone's recognizer downloads it, by itself from here on. */
+    /** The user wants the language the panel offers. It is said to download only once the phone says so ([DownloadReport]). */
     fun download() {
         val route = (state as? State.Unavailable)?.route as? VoiceRoute.Download ?: return
         if (route.running) return
-        if (service.download(route.source, route.language)) tell(State.Unavailable(route.copy(running = true)))
-        else tell(State.Failed(SpeechError.SERVICE))
+        val mine = run
+        tell(State.Unavailable(route.copy(asked = true)))
+        val asked = service.download(route.source, route.language) { if (mine == run) downloadReported(route, it) }
+        if (!asked) tell(State.Failed(SpeechError.SERVICE))
+    }
+
+    private fun downloadReported(route: VoiceRoute.Download, report: DownloadReport) {
+        when (report) {
+            DownloadReport.RUNNING -> tell(State.Unavailable(route.copy(running = true, asked = false)))
+            DownloadReport.FAILED -> tell(State.Unavailable(route.copy(running = false, asked = false)))
+            DownloadReport.DONE -> {
+                known.clear()
+                tell(State.Off) // it listens at a tap, never by itself
+            }
+        }
     }
 
     /** The user is done: the last words still come. */

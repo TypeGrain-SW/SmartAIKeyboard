@@ -186,6 +186,8 @@ internal data class VoiceMessage(@StringRes val text: Int, val help: VoiceHelp? 
             is VoiceRoute.Listen -> VoiceMessage(R.string.voice_starting)
             is VoiceRoute.Download ->
                 if (route.running) VoiceMessage(R.string.voice_downloading)
+                // The microphone tries whether it has come; Download asks again, after a Cancel too.
+                else if (route.asked) VoiceMessage(R.string.voice_download_asked, VoiceHelp.DOWNLOAD)
                 else VoiceMessage(R.string.voice_download_offer, VoiceHelp.DOWNLOAD, canListen = false)
             VoiceRoute.NeedsOnline ->
                 if (onlyHere) VoiceMessage(R.string.voice_private_only_phone, canListen = false)

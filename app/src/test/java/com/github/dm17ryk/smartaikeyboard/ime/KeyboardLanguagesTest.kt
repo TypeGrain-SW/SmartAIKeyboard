@@ -65,7 +65,7 @@ class KeyboardLanguagesTest {
         assertEquals(listOf("en", "he", "ru"), ids())
         assertEquals(listOf("English", "עברית", "Русский"), languages.enabled().map { it.nameOrLabel() })
         // Reading stores nothing.
-        assertEquals(null to null, languages.stored())
+        assertEquals(listOf(null, null, emptyList<Any>(), true), languages.stored())
     }
 
     // ------------------------------------------------------------------ on, off and in order
@@ -125,13 +125,16 @@ class KeyboardLanguagesTest {
         }
         assertTrue(languages.setLayout("en", "qwerty"))
         assertEquals("QWERTY is the app's own page, as before", KeyboardLanguage.all(ctx).first(), languages.enabled().first())
+        assertEquals(listOf("QWERTY", "QWERTZ", "AZERTY", "Colemak", "Dvorak"), languages.layouts("en").map { it.layoutName })
+        assertEquals(listOf(null, "ЙЦУКЕН"), listOf("he", "ru").map { languages.layouts(it).single().layoutName })
+        assertEquals(emptyList<KeyboardLanguage>(), languages.layouts("de"))
         assertFalse(languages.setLayout("ru", "azerty"))
         assertFalse(languages.setLayout("he", "qwerty"))
         assertFalse(languages.setLayout("en", "jcuken-ru"))
         assertFalse(languages.setLayout("de", "qwertz"))
         assertEquals(
             listOf("en" to KeyboardLanguages.LATIN_LAYOUTS, "he" to listOf("hebrew"), "ru" to listOf("jcuken-ru")),
-            languages.available().map { it.id to it.layouts },
+            languages.available().map { l -> l.id to languages.layouts(l.id).map { it.layout } },
         )
     }
 
@@ -187,7 +190,10 @@ class KeyboardLanguagesTest {
         prefs.languages = "uk,ru"
         val good = "<keyboard><row><key l=\"1\"/></row><row><key l=\"б\"/></row></keyboard>"
         assertEquals(listOf("uk", "ru"), ids(KeyboardLanguages(ctx) { listOf(ukrainian(good)) }))
+        assertTrue(languages.canType(ukrainian(good)))
+        assertTrue("a Latin language has the app's layouts", languages.canType(german))
         for (xml in broken + listOf(null)) {
+            assertFalse("$xml", languages.canType(ukrainian(xml)))
             val here = KeyboardLanguages(ctx) { listOf(ukrainian(xml)) }
             assertEquals("$xml", listOf("ru"), ids(here))
             assertFalse("$xml", here.available().any { it.id == "uk" })
@@ -215,11 +221,13 @@ class KeyboardLanguagesTest {
         withGerman.setLayout("en", "colemak")
         withGerman.setOrder(listOf("de", "ru", "en"))
         withGerman.setOn("he", false)
+        withGerman.sharedPage = false
         val backup = AppBackupStore.collect(ctx)
         wipe()
         AppBackupStore.restore(ctx, BackupContents.plan(backup))
         assertEquals(listOf("de" to "azerty", "ru" to "jcuken-ru", "en" to "colemak"), withGerman.enabled().map { it.id to it.layout })
         assertEquals(listOf("ru" to "jcuken-ru", "en" to "colemak"), languages.enabled().map { it.id to it.layout })
+        assertFalse(languages.sharedPage)
     }
 
     // ------------------------------------------------------------------ autocorrect

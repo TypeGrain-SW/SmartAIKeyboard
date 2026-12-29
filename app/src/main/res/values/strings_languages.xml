@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Languages (#476) -->
+    <string name="page_languages">Languages</string>
+    <string name="page_languages_desc">Which languages are on the keyboard, their order and layouts</string>
+    <string name="page_language">Language</string>
+    <string name="page_language_desc">Its layout, on or off</string>
+    <string name="languages_intro">Swipe along the space bar to change the language. The languages come in this order.</string>
+    <string name="languages_on">On the keyboard</string>
+    <string name="languages_off">Turned off</string>
+    <string name="languages_state_on">On, %1$d of %2$d</string>
+    <string name="languages_state_off">Off</string>
+    <string name="languages_switch">%1$s on the keyboard</string>
+    <string name="languages_last">One language always stays on. To turn off %1$s, turn on another one first.</string>
+    <string name="languages_shared">One page for languages with the same letters</string>
+    <string name="languages_shared_note">Languages with the same keys share one page, so the space bar does not switch between them. The page works in the first of them, in the order above. Touch and hold a key for the letters of all your languages with this alphabet. Off: each language has its own page.</string>
+    <string name="languages_open">Choose the layout</string>
+    <string name="languages_full">Correction and suggestions</string>
+    <string name="languages_layout_only">Layout only, learns your words</string>
+    <string name="language_full_note">The keyboard corrects mistakes and suggests words in this language.</string>
+    <string name="language_layout_only_note">There is no word list for this language. The keyboard learns the words you type.</string>
+    <string name="language_layout_section">Layout</string>
+    <string name="language_layout_standard">Standard</string>
+    <string name="language_layout_one">This language has one layout.</string>
+    <string name="language_words_section">Words</string>
+    <string name="language_preview_desc">The keys: %1$s</string>
+</resources>

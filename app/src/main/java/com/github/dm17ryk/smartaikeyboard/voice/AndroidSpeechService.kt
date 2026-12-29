@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
@@ -93,10 +94,17 @@ class AndroidSpeechService(context: Context) : SpeechService {
 
     override fun open(source: SpeechSource): SpeechRecognition? = create(source)?.let { Recognition(it) { create(source) } }
 
-    override fun download(source: SpeechSource, language: String): Boolean {
+    override fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val recognizer = create(source) ?: return false
         return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val relay = DownloadRelay(recognizer, report)
+                recognizer.triggerModelDownload(intent(language), { main.post(it) }, relay)
+                // Kept to hear of the download; one that never ends must not keep it for good.
+                main.postDelayed(relay::close, DOWNLOAD_WATCH_MS)
+                return true
+            }
             recognizer.triggerModelDownload(intent(language))
             // The wish is on its way to the service: letting go at once could overtake it.
             main.postDelayed({ recognizer.destroy() }, DOWNLOAD_HOLD_MS)
@@ -104,6 +112,31 @@ class AndroidSpeechService(context: Context) : SpeechService {
         } catch (e: SecurityException) {
             recognizer.destroy()
             false
+        }
+    }
+
+    /** Hands on how a download goes, and lets its [recognizer] go at the end. Only scheduled is not running: it may wait for a network. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private class DownloadRelay(private val recognizer: SpeechRecognizer, private val report: (DownloadReport) -> Unit) : ModelDownloadListener {
+        private var open = true
+
+        /** Nothing has come yet at 0: Android may still be asking, or waiting. */
+        override fun onProgress(completedPercent: Int) {
+            if (completedPercent > 0) report(DownloadReport.RUNNING)
+        }
+
+        override fun onScheduled() = Unit
+        override fun onSuccess() = end(DownloadReport.DONE)
+        override fun onError(error: Int) = end(DownloadReport.FAILED)
+
+        fun close() {
+            if (open) recognizer.destroy()
+            open = false
+        }
+
+        private fun end(how: DownloadReport) {
+            close()
+            report(how)
         }
     }
 
@@ -159,6 +192,7 @@ class AndroidSpeechService(context: Context) : SpeechService {
 
     companion object {
         private const val DOWNLOAD_HOLD_MS = 10_000L
+        private const val DOWNLOAD_WATCH_MS = 10 * 60_000L
 
         /** The first of [results] with a text in it, which is the likeliest one, formatted where the service can. */
         internal fun bestText(results: Bundle?): String =

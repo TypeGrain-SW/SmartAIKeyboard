@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.voice.DownloadReport
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
@@ -196,7 +197,36 @@ class VoicePanelServiceTest {
         assertEquals(emptyList<Any>(), speech.downloads)
         descendants(panel!!).filterIsInstance<TextView>().first { it.text == app.getString(R.string.voice_download) }.performClick()
         assertEquals(listOf(SpeechSource.ON_DEVICE to "en-US"), speech.downloads)
-        assertTrue(app.getString(R.string.voice_downloading, "English") in shown())
+        // Android asks first, and the user may say no: nothing downloads yet, and Download is still there.
+        assertFalse(shown().toString(), app.getString(R.string.voice_downloading, "English") in shown())
+        assertTrue(shown().toString(), app.getString(R.string.voice_download) in shown())
+        assertTrue(shown().toString(), app.getString(R.string.voice_download_asked, "English") in shown())
+        speech.downloadReport(DownloadReport.RUNNING)
+        assertTrue(shown().toString(), app.getString(R.string.voice_downloading, "English") in shown())
+        assertFalse(app.getString(R.string.voice_download) in shown())
+        // Cancel: offered again as at first.
+        speech.downloadReport(DownloadReport.FAILED)
+        assertTrue(app.getString(R.string.voice_download_offer, "English") in shown())
+        assertTrue(app.getString(R.string.voice_download) in shown())
+        // There: it waits for the tap on the microphone.
+        speech.downloadReport(DownloadReport.DONE)
+        assertTrue(app.getString(R.string.voice_tap_to_speak) in shown())
+        assertEquals(0, speech.opened.size)
+    }
+
+    @Test
+    fun `what an old download still tells does not touch the panel opened since`() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(downloadable = listOf("en-US")))
+        keyboard.service.voice.download()
+        val old = speech.downloadReport
+        keyboard.useTool(Tool.VOICE)
+        keyboard.useTool(Tool.VOICE)
+        val before = shown()
+        old(DownloadReport.RUNNING)
+        old(DownloadReport.DONE)
+        assertEquals(before, shown())
     }
 
     @Test

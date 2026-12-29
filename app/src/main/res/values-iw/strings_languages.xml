@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Languages (#476) -->
+    <string name="page_languages">שפות</string>
+    <string name="page_languages_desc">אילו שפות יש במקלדת, הסדר שלהן ופריסות המקשים</string>
+    <string name="page_language">שפה</string>
+    <string name="page_language_desc">הפריסה שלה, פעילה או כבויה</string>
+    <string name="languages_intro">כדי להחליף שפה, החליקו לאורך מקש הרווח. השפות מופיעות בסדר הזה.</string>
+    <string name="languages_on">במקלדת</string>
+    <string name="languages_off">כבויות</string>
+    <string name="languages_state_on">פעילה, %1$d מתוך %2$d</string>
+    <string name="languages_state_off">כבויה</string>
+    <string name="languages_switch">%1$s במקלדת</string>
+    <string name="languages_last">שפה אחת תמיד נשארת פעילה. כדי לכבות את %1$s, הפעילו קודם שפה אחרת.</string>
+    <string name="languages_shared">עמוד אחד לשפות עם אותן אותיות</string>
+    <string name="languages_shared_note">שפות עם אותם מקשים חולקות עמוד אחד, ומקש הרווח לא מחליף ביניהן. העמוד פועל בשפה הראשונה מביניהן, לפי הסדר שלמעלה. לחיצה ארוכה על מקש מציגה את האותיות של כל השפות שלכם באלפבית הזה. כבוי: לכל שפה עמוד משלה.</string>
+    <string name="languages_open">בחירת פריסה</string>
+    <string name="languages_full">תיקונים והצעות</string>
+    <string name="languages_layout_only">פריסה בלבד, לומדת את המילים שלכם</string>
+    <string name="language_full_note">המקלדת מתקנת שגיאות ומציעה מילים בשפה הזאת.</string>
+    <string name="language_layout_only_note">אין מילון לשפה הזאת. המקלדת לומדת את המילים שאתם מקלידים.</string>
+    <string name="language_layout_section">פריסת מקשים</string>
+    <string name="language_layout_standard">רגילה</string>
+    <string name="language_layout_one">לשפה הזאת יש פריסה אחת.</string>
+    <string name="language_words_section">מילים</string>
+    <string name="language_preview_desc">המקשים: %1$s</string>
+</resources>

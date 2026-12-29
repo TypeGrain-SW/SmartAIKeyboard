@@ -6,6 +6,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.text.InputType
 import android.text.Selection
+import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -14,6 +15,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -23,6 +25,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.voice.FakeRecognition
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
@@ -306,6 +309,67 @@ class DictationServiceTest {
 
     // ------------------------------------------------------------------ helpers
 
+    /** As with a paste (#1006): dictated letters are not the ones touched where a word stood before. */
+    @Test
+    fun `dictated where a deleted word stood it gets no touches of that word`() {
+        type("go ") // a field left empty forgets the word by itself
+        for (c in "cat") {
+            call("timedKey", DynamicKeyboardView.KeyEvent(text = c.toString(), touch = Touch(0.2f, 0f)))
+            pause(100)
+        }
+        key(' ')
+        repeat(4) { delete() }
+        assertEquals("go ", text().lowercase())
+        listen()
+        say("cart")
+        voice().cancel()
+        assertEquals("go cart", text().lowercase())
+        key('s')
+        val session = field("session") as AutocorrectSession
+        assertEquals("carts", session.currentWord.lowercase())
+        assertEquals(List<Touch?>(5) { null }, session.currentTouches())
+    }
+
+    /** What a word would be on another language's keys (#982) is asked only of typed letters. */
+    @Test
+    fun `a dictated word is not read as typed on the wrong letters`() {
+        letters("ru") // its list is used once: an offer looks in it
+        letters("en")
+        type("ghbdtn")
+        assertEquals("typed", "привет", otherLetters()?.lowercase())
+        open(TEXT)
+        letters("en")
+        listen()
+        say("ghbdtn")
+        voice().cancel()
+        delete()
+        type("n")
+        assertEquals("ghbdtn", (field("session") as AutocorrectSession).currentWord.lowercase())
+        assertEquals("dictated", null, otherLetters())
+        key(' ')
+        assertEquals("dictated, after Space", null, otherLetters())
+    }
+
+    private fun delete() {
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        pause(1000)
+    }
+
+    private fun letters(lang: String) {
+        repeat(3) { if (call("currentLangCode") != lang) call("switchLang", 1) }
+        assertEquals(lang, call("currentLangCode"))
+        idleUntil("the $lang dictionary") { (field("correctors") as CorrectorRepository).get(lang) != null }
+        idle()
+    }
+
+    /** The word of another language's letters that the strip offers, once its thread has answered. */
+    private fun otherLetters(): String? {
+        (field("suggestionWorker") as java.util.concurrent.ExecutorService).submit {}.get()
+        idle()
+        val items = SuggestionStripView::class.java.getDeclaredField("lastItems").apply { isAccessible = true }.get(keyboard.strip) as List<*>
+        return items.map { it as SuggestionStripView.Item }.firstOrNull { it.letters != null }?.text
+    }
+
     private fun voice() = service.voice
 
     private fun text() = field.text.toString()
@@ -407,6 +471,14 @@ class DictationServiceTest {
         override fun finishComposingText() = edit { super.finishComposingText() }
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = edit { super.deleteSurroundingText(beforeLength, afterLength) }
         override fun setSelection(start: Int, end: Int) = edit { super.setSelection(start, end) }
+
+        /** Delete outside a word goes in as a key, as an EditText on screen takes it. */
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+            val end = Selection.getSelectionStart(field.text)
+            if (event.action == KeyEvent.ACTION_DOWN && end > 0) edit { field.text.delete(end - 1, end) }
+            return true
+        }
     }
 
     private fun serviceField(name: String, value: Any) {

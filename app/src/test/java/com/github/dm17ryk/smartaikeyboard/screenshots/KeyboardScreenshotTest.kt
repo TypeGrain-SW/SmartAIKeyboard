@@ -3,7 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.screenshots
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -56,6 +58,8 @@ enum class KeyboardScreen(
     val lensOver: String? = null,
     /** With [lensOver], that key's extra characters open and the finger on this one of them (#401); -1 for none. */
     val lensExtra: Int = -1,
+    /** Downloaded languages (#981) that are on after the bundled ones: a page has the letters of all of its alphabet. */
+    val packs: List<String> = emptyList(),
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -87,6 +91,10 @@ enum class KeyboardScreen(
     EMOTICON_OFFER_HE("emoticon_offer_he", language = "he"),
     /** The Fix & style panel with "Your own" chosen (#328): the field and the recent instructions. */
     STYLE_OWN("style_own", keys = false),
+    /** The same panel in Russian after a model that did not load (#883): the message on as many lines as it needs. */
+    STYLE_FAILED_RU("style_failed_ru", language = "ru", keys = false),
+    /** The Translate panel in Hebrew asking for a language pack (#883): the message, its button and the Wi-Fi switch. */
+    TRANSLATE_PACK_HE("translate_pack_he", language = "he", keys = false),
     /** Picture to art in Telegram (#300): its defaults, 24 columns in a code block, and the width slider. */
     PICTURE_ART("picture_art", keys = false, app = "org.telegram.messenger"),
     /** Picture to art 128 columns wide without a code block (#300): the status line warns the lines may wrap. */
@@ -163,6 +171,10 @@ enum class KeyboardScreen(
     LENS_TOP_EN("lens_top_en", lensMode = true, lensOver = "t"),
     /** A hold on "c" opened its extra characters, the finger on the second, enlarged in the lens. */
     LENS_EXTRAS_EN("lens_extras_en", lensMode = true, lensOver = "c", lensExtra = 1),
+    /** The English page with Spanish, French, Polish and Swedish on (#981): what a long press of "a" offers, the finger on "à". */
+    SHARED_EN("shared_en", lensMode = true, lensOver = "a", lensExtra = 2, packs = listOf("es", "fr", "pl", "sv")),
+    /** The Russian page with Ukrainian on: "і" and "ї" on "и". */
+    SHARED_RU("shared_ru", language = "ru", lensMode = true, lensOver = "и", lensExtra = 1, packs = listOf("uk")),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -187,7 +199,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     fun keyboard() {
         applyScreen(case.device, case.look)
         // The strings follow the phone's language; the other Russian screens only need its layout.
-        if (case.screen == KeyboardScreen.TOOLS_RU) {
+        if (case.screen == KeyboardScreen.TOOLS_RU || case.screen == KeyboardScreen.STYLE_FAILED_RU) {
             RuntimeEnvironment.setQualifiers("+ru")
             Locale.setDefault(Locale.forLanguageTag("ru-RU"))
         }
@@ -202,8 +214,17 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         if (screen.lensMode) TypingPrefs(ApplicationProvider.getApplicationContext()).lensMode = true
-        // Closed after the image, also when it or a check fails: the service's threads stop.
-        KeyboardHarness(case.look).use { draw(it) }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (screen.packs.isNotEmpty()) {
+            TestPacks.install(context, *screen.packs.toTypedArray())
+            for (id in screen.packs) check(KeyboardLanguages(context).setOn(id, true)) { "no $id" }
+        }
+        try {
+            // Closed after the image, also when it or a check fails: the service's threads stop.
+            KeyboardHarness(case.look).use { draw(it) }
+        } finally {
+            if (screen.packs.isNotEmpty()) TestPacks.clear(context)
+        }
     }
 
     private fun draw(keyboard: KeyboardHarness) {
@@ -231,6 +252,8 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 if (case.look == Look.RTL) listOf("תקצר ותהיה מנומס", "turn into a haiku", "explain like to a child")
                 else listOf("make it shorter and polite", "turn into a haiku", "explain like to a child", "write a reply that says no"),
             )
+            KeyboardScreen.STYLE_FAILED_RU -> keyboard.openStyleFailed()
+            KeyboardScreen.TRANSLATE_PACK_HE -> keyboard.openTranslateNeedsPack()
             KeyboardScreen.PICTURE_ART -> keyboard.openPictureArt(smiley())
             KeyboardScreen.PICTURE_ART_WIDE -> {
                 ArtChoices.of(keyboard.service).rememberForApp(case.screen.app, ArtChoices.PerApp(WIDE_ART, codeBlock = false))
@@ -369,9 +392,13 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // on the top row, and over the extra characters picked with it, light.
             val lens = listOf(KeyboardScreen.LENS_EN, KeyboardScreen.LENS_TOP_EN, KeyboardScreen.LENS_EXTRAS_EN)
                 .map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
-                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL)
+                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL) +
+                // The letters of several languages on one page (#981).
+                listOf(Look.LIGHT, Look.LARGEST_FONT, Look.RTL).map { KeyboardCase(KeyboardScreen.SHARED_EN, Device.PHONE, it) } +
+                KeyboardCase(KeyboardScreen.SHARED_RU, Device.PHONE, Look.DARK)
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
+                KeyboardScreen.STYLE_FAILED_RU, KeyboardScreen.TRANSLATE_PACK_HE,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
                 KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU,
             ) +
@@ -410,7 +437,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + largeLayout + currency + lens
+            // The panels' longer messages (#883): Russian, also in a large font, and Hebrew, right to left.
+            val messages = listOf(Look.LIGHT, Look.LARGE_FONT).map { KeyboardCase(KeyboardScreen.STYLE_FAILED_RU, Device.PHONE, it) } +
+                KeyboardCase(KeyboardScreen.TRANSLATE_PACK_HE, Device.PHONE, Look.RTL)
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + messages + spaceKeys + height + large + largeLayout + currency + lens
         }
     }
 }

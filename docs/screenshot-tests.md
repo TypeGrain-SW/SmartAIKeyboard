@@ -119,6 +119,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: the spelling and punctuation check's chip on the bar and its open list (English, Russian, Hebrew), and the "Checking…" sign (#126), `keyboard/text_check/` | phone | light (English), dark (Russian), right to left (Hebrew) |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
 | Keyboard: lens mode for low vision, the finger on a letter of the lowest letter row and the lens above it, the key outlined, the emoji key in its place, `keyboard/lens_en/`; in Hebrew, `lens_he/` (#401) | phone | light; right to left |
+| Keyboard: the panels' longer messages (#883): the Fix & style panel in Russian after a model that did not load, `keyboard/style_failed_ru/`; the Translate panel in Hebrew asking for a language pack, `keyboard/translate_pack_he/` | phone | light, large font; right to left |
 | Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
 | Settings: Keys & look's lens mode settings, the lens's offset above the finger, its hold time (#682) and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings in Russian (#604): the home list, Keys & look (top, Realism and fonts) and Typing, every label and theme enum name from the strings, `settings/home_ru/`, `settings/keys_ru/`, `settings/keys_realism_ru/`, `settings/keys_fonts_ru/`, `settings/typing_ru/`, `settings/typing_lang_ru/` | phone | light |
@@ -135,6 +136,8 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: Themes in Light mode on a dark phone, Dark mode on a light phone, AMOLED (#311) | phone | dark; light; light and right to left |
 | Settings rows that lead somewhere, with descriptions that fill two lines or are cut short (#271), `settings/nav_row/` | phone | light, dark, right to left, large font |
 | Settings: Toolbar buttons (#24), the default bar full with each tool's arrows and switch, then its end with the tools only in the tools panel and Reset to default, `settings/toolbar_buttons/`, `settings/toolbar_buttons_end/` | phone | light, dark, right to left |
+| Settings: Languages (#476) and the page of one language with its layouts and the keys drawn, `settings/languages/`, `settings/language/`; in Russian, `settings/languages_ru/`, `settings/language_ru/`; with only one language on, `settings/languages_one/` | phone, large tablet (light) | light, dark, right to left, 200 % font in both directions; light, 200 % font; light, right to left |
+| Settings: the languages to download (#955): the list with an update, a download on its way and one that failed, `settings/language_packs/`; before the list was asked for, `settings/language_packs_ask/` | phone | light, dark, right to left, 200 % font in both directions; light, right to left |
 
 The screenshots show the app as released, with a crash relay: each test sets an address that never
 resolves in place of the build's (`RelayShown`, through `CrashRelay.urlForTests`) and clears it after,

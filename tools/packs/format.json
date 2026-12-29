@@ -1,12 +1,13 @@
 {
-  "format": 3,
+  "format": 6,
   "manifestFields": {
     "format": 1, "minFormat": 1, "kind": 1, "id": 1, "version": 1, "name": 1, "englishName": 1, "script": 1,
-    "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1
+    "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1,
+    "layoutOnly": 5
   },
   "ruleFields": {
     "wordPrefixes": 1, "nonFinalLetters": 1, "hyphenParticles": 1, "equivalentLetters": 1, "finalForms": 1,
-    "wordMarks": 1, "rareSpellingSlipLength": 2, "gluedParticles": 3
+    "wordMarks": 1, "rareSpellingSlipLength": 2, "gluedParticles": 3, "letterMarks": 6
   },
   "files": {
     "words.tsv": 1, "bigrams.tsv": 1, "misspell.tsv": 1, "misspell_endings.tsv": 2, "spelling.tsv": 1,
@@ -19,9 +20,17 @@
     ["\"layouts\": [\"qwertz\", \"de-neo\"], \"defaultLayout\": \"de-neo\"", true],
     ["\"longPress\": {\"a\": \"ä à\"}", true],
     ["\"credits\": [{\"name\": \"n\", \"by\": \"b\", \"license\": \"l\", \"link\": \"https://x.example\", \"note\": \"t\"}]", true],
+    ["\"layoutOnly\": true", true],
     ["\"rules\": {}", true],
     ["\"rules\": {\"hyphenParticles\": null}", true],
     ["\"rules\": {\"wordPrefixes\": [\"l'\"], \"nonFinalLetters\": \"σ\", \"hyphenParticles\": {\"suffixes\": [\"то\"]}, \"equivalentLetters\": {\"ё\": \"е\"}, \"finalForms\": {\"ς\": \"σ\"}, \"wordMarks\": \"'\", \"rareSpellingSlipLength\": 64, \"gluedParticles\": \"жб\"}", true],
+    ["\"rules\": {\"wordMarks\": \"·'\", \"letterMarks\": \"·\"}", true],
+    ["\"rules\": {\"letterMarks\": \"·\"}", false],
+    ["\"rules\": {\"wordMarks\": \"·\", \"letterMarks\": \"·'\"}", false],
+    ["\"rules\": {\"wordMarks\": \"·\", \"letterMarks\": 1}", false],
+    ["\"layoutOnly\": false", false],
+    ["\"layoutOnly\": 1", false],
+    ["\"layoutOnly\": \"yes\"", false],
     ["\"rtl\": \"yes\"", false],
     ["\"rtl\": 1", false],
     ["\"rtl\": null", false],
@@ -97,6 +106,10 @@
     ["spelling.tsv", "a\tb\t1.0", 1],
     ["spelling.tsv", "a\tb\t1.0\tkeys", 2],
     ["spelling.tsv", "-\tb\t1.0", 2],
-    ["spelling.tsv", "word", 2]
+    ["spelling.tsv", "word", 2],
+    ["spelling.tsv", "ци\tцы\t0.3\tkeys", 4],
+    ["spelling.tsv", "Жы\tжи\t0.3", 4],
+    ["spelling.tsv", "ци\tжи\t0.3", 1],
+    ["spelling.tsv", "ци\tцы\tno", 1]
   ]
 }

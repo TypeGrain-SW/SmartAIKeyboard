@@ -13,7 +13,9 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -26,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -302,6 +305,61 @@ class LateReportServiceTest {
         typeLate(" ", lag = 0)
         assertTrue("the word left is not corrected", events.none { it == "word fsr>far" })
     }
+
+    /** The field's own selection from before the word, told only after its first letters (#971). */
+    @Test
+    fun `a report from before the word, told after its first letter, does not end it`() {
+        for (lag in 1..3) {
+            fresh()
+            typeLate("a ", lag = 0)
+            reportAll()
+            val moved = movedCount()
+            due.addLast(Report(0, 0, -1, -1))
+            typeLate("fsr", lag = lag)
+            typeLate(" ", lag = lag)
+            settle()
+            assertEquals("lag $lag", "a far ", text())
+            assertEquals("lag $lag: nothing ended the word", moved, movedCount())
+            assertTrue("lag $lag: $events", events.none { it.startsWith("pick_up") })
+        }
+    }
+
+    /** [word] typed with a touch for each letter, every report in. */
+    private fun typeTouched(word: String) {
+        for (c in word) press(if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString(), touch = Touch(0.2f, 0f)))
+        settle()
+    }
+
+    /** Text the user did not type where a word was typed before gets no touches of that word (#1006). */
+    @Test
+    fun `text pasted where a sent or deleted word stood gets no touches of it`() {
+        val pasted = { text: String -> field.append(text); Selection.setSelection(field.text, field.length()); note(); settle() }
+        val byKeyboard = { text: String -> call("pasteToolbarText", text, false); note(); settle() }
+        val delete = { repeat(4) { press(DELETE) }; settle() }
+        for ((name, typed, gone, paste) in listOf(
+            Case("sent after a space", "cat ", { send() }, pasted),
+            Case("sent with the word open", "cat", { send() }, pasted),
+            Case("sent, pasted by the keyboard", "cat ", { send() }, byKeyboard),
+            Case("deleted, pasted by the keyboard", "cat ", delete, byKeyboard),
+        )) {
+            fresh()
+            typeTouched(typed)
+            gone()
+            assertEquals(name, "", text())
+            paste("cart")
+            press(DynamicKeyboardView.KeyEvent(text = "s"))
+            val session = field("session") as AutocorrectSession
+            assertEquals(name, "carts", session.currentWord)
+            assertEquals(name, List<Touch?>(5) { null }, session.currentTouches())
+        }
+        // Still there, the word gets them back (#971).
+        fresh()
+        typeTouched("cat ")
+        repeat(2) { press(DELETE) }
+        assertEquals(List(2) { Touch(0.2f, 0f) }, (field("session") as AutocorrectSession).currentTouches())
+    }
+
+    private data class Case(val name: String, val typed: String, val gone: () -> Unit, val paste: (String) -> Unit)
 
     @Test
     fun `a tap inside the word while reports are late ends the word and the letter goes there`() {
@@ -1213,6 +1271,178 @@ class LateReportServiceTest {
         return text()
     }
 
+    /** [name] and [args] called as a tap on the toolbar or in a panel does; its reports join [due]. */
+    private fun tapPanel(name: String, vararg args: Any) {
+        call(name, *args)
+        idle()
+        note()
+    }
+
+    /** The toolbar gives its place to the suggestions of the word being typed. */
+    private fun toolbarTyping(): Boolean {
+        val toolbar = field("toolbar")!!
+        val state = toolbar.javaClass.getDeclaredField("state").apply { isAccessible = true }.get(toolbar)!!
+        return state.javaClass.getDeclaredField("typing").apply { isAccessible = true }.get(state) as Boolean
+    }
+
+    /** The panels that open over the keys: how each is opened and closed. */
+    private val panels = mapOf<String, Pair<() -> Unit, () -> Unit>>(
+        "emoji" to ({ tapPanel("openEmoji") } to { tapPanel("closeEmoji") }),
+        "clipboard" to ({ tapPanel("openClipboard") } to { tapPanel("closeClipboard") }),
+        "tools" to ({ tapPanel("openTools") } to { tapPanel("closeTools") }),
+        "editing" to ({ tapPanel("openEdit") } to { tapPanel("closeEdit") }),
+        "style" to ({ tapPanel("openStyle") } to { tapPanel("closeStyle") }),
+        "translate" to ({ tapPanel("openTranslate") } to { tapPanel("closeTranslate") }),
+        "draw me" to ({ tapPanel("drawMe") } to { tapPanel("closeArt") }),
+        "numbers" to ({ press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_NUM)) } to { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_ALPHA)) }),
+        "symbols" to ({ press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_SYM)) } to { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_ALPHA)) }),
+    )
+
+    @Test
+    fun `a panel opened and closed leaves the word open, and the next key corrects it (#940)`() {
+        val wrong = ArrayList<String>()
+        for ((name, panel) in panels) for (lag in listOf(0, 99)) for (end in listOf(' ', ',', '\n')) {
+            fresh()
+            typeLate("a fsr", lag)
+            panel.first()
+            if (lag == 0) settle()
+            panel.second()
+            if (lag == 0) settle()
+            key(end)
+            settle()
+            if (text() != "a far$end" || events.none { it == "word fsr>far" }) wrong.add("$name, lag $lag, '$end': \"${text()}\", $events")
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test
+    fun `a word goes on after a panel, with its next letter (#940)`() {
+        for ((name, panel) in panels) for (lag in listOf(0, 99)) {
+            fresh()
+            typeLate("a fs", lag)
+            panel.first()
+            val letters = name == "numbers" || name == "symbols"
+            assertEquals("$name: the word's suggestions shown", letters, toolbarTyping())
+            panel.second()
+            assertTrue("$name closed: the word's suggestions are back", toolbarTyping())
+            typeLate("r ", lag)
+            settle()
+            assertEquals("$name, lag $lag", "a far ", text())
+        }
+    }
+
+    /** [typed], the emoji panel opened, and an emoji put in from it, the reports [lag] keys late. */
+    private fun typeThenEmoji(typed: String, lag: Int) {
+        fresh()
+        typeLate(typed, lag)
+        tapPanel("openEmoji")
+        tapPanel("commitEmoji", "😀")
+        if (lag == 0) settle()
+    }
+
+    // One case a test: a word put back by hand is learned, and would stay as typed in the next case.
+
+    private fun emojiThenDelete(lag: Int) {
+        typeThenEmoji("a fsr", lag)
+        assertEquals("a far😀", text())
+        press(DELETE)
+        settle()
+        assertEquals("Delete takes the emoji and the fix", "a fsr", text())
+        tapPanel("commitEmoji", "🦄")
+        settle()
+        assertEquals("the word put back stays", "a fsr🦄", text())
+    }
+
+    @Test
+    fun `an emoji right after a word puts its fix in first, and Delete takes both back (#940)`() = emojiThenDelete(lag = 0)
+
+    @Test
+    fun `an emoji right after a word, reports late, puts its fix in first, and Delete takes both back (#940)`() = emojiThenDelete(lag = 99)
+
+    private fun emojiThenUndo(lag: Int) {
+        typeThenEmoji("a fsr", lag)
+        assertEquals("a far😀", text())
+        assertEquals("a fsr", undone())
+    }
+
+    @Test
+    fun `the toolbar's Undo takes back an emoji and the fix it put in (#940)`() = emojiThenUndo(lag = 0)
+
+    @Test
+    fun `the toolbar's Undo, reports late, takes back an emoji and the fix it put in (#940)`() = emojiThenUndo(lag = 99)
+
+    @Test
+    fun `an emoji after a right word leaves it as it is (#940)`() {
+        for (lag in listOf(0, 99)) {
+            typeThenEmoji("a far", lag)
+            assertEquals("lag $lag", "a far😀", text())
+            assertEquals("Undo takes the emoji only, lag $lag", "a far", undone())
+        }
+    }
+
+    private fun emojiAfterUndone(lag: Int) {
+        typeLate("a fsr ", lag)
+        assertEquals("a far ", text())
+        press(DELETE)
+        tapPanel("openEmoji")
+        tapPanel("commitEmoji", "🦄")
+        settle()
+        assertEquals("a fsr🦄", text())
+    }
+
+    @Test
+    fun `an emoji after a word the user put back leaves it as it is (#940)`() = emojiAfterUndone(lag = 0)
+
+    @Test
+    fun `an emoji after a word the user put back, reports late, leaves it as it is (#940)`() = emojiAfterUndone(lag = 99)
+    @Test
+    fun `an emoji inside a word changes none of its letters (#940)`() {
+        for (typed in listOf("", "q")) {
+            fresh()
+            field.setText("hello")
+            Selection.setSelection(field.text, 2)
+            note()
+            settle()
+            typeLate(typed, 0)
+            tapPanel("openEmoji")
+            tapPanel("commitEmoji", "😀")
+            settle()
+            assertEquals("he${typed}😀llo", text())
+        }
+    }
+
+    @Test
+    fun `an emoji after a tap elsewhere goes where the cursor is and leaves the word (#940)`() {
+        for (late in listOf(false, true)) for (dropComposing in listOf(false, true)) {
+            fresh()
+            typeLate("a fsr", if (late) 99 else 0)
+            tapPanel("openEmoji")
+            tap(1, dropComposing)
+            if (!late) settle()
+            tapPanel("commitEmoji", "😀")
+            settle()
+            assertEquals("late $late, composing dropped $dropComposing", "a😀 fsr", text())
+        }
+    }
+
+    @Test
+    fun `a password keeps what was typed before an emoji (#940)`() {
+        // A password field pauses the debug log, which every test of the run shares.
+        val paused = DebugLog.paused
+        try {
+            service.currentInputEditorInfo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            service.onStartInput(service.currentInputEditorInfo, false)
+            service.onStartInputView(service.currentInputEditorInfo, false)
+            typeThenEmoji("fsr", 0)
+            assertEquals("fsr😀", text())
+            press(DELETE)
+            settle()
+            assertTrue(text(), text().startsWith("fsr") && text().length < "fsr😀".length)
+        } finally {
+            DebugLog.paused = paused
+        }
+    }
+
     @Test
     fun `Enter in a search field does not correct a letter typed at the start of a word (#898)`() {
         reopen("ru")
@@ -1229,6 +1459,143 @@ class LateReportServiceTest {
         settle()
         assertEquals("тумба", text())
         assertEquals(emptyList<String>(), events.filter { it.startsWith("word ") })
+    }
+
+    // ------------------------------------------------ a word ended by a language switch or a paste (#964)
+
+    /** The language key until the keyboard is in [language]; its reports join [due]. [loaded]: each one passed gets its dictionary first. */
+    private fun switchTo(language: String, loaded: Boolean = false) {
+        repeat(4) {
+            if (languageNow() == language) return
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.LANG_NEXT))
+            if (loaded) idleUntil("the ${languageNow()} dictionary") { (field("correctors") as CorrectorRepository).get(languageNow()) != null }
+        }
+        assertEquals(language, languageNow())
+    }
+
+    private fun languageNow(): String {
+        val method = LlmKeyboardService::class.java.getDeclaredMethod("currentLangCode").apply { isAccessible = true }
+        return method.invoke(service) as String
+    }
+
+    /** The heap the keyboard counts on for a second language ([CorrectorRepository], #625), whatever this process uses. */
+    private fun freeHeap(bytes: Long) {
+        CorrectorRepository::class.java.getDeclaredField("freeHeap").apply { isAccessible = true }.set(field("correctors"), { bytes })
+    }
+
+    /** "a fsr" typed in English, a switch to Russian, then [end]: once before its dictionary is there, once after. */
+    private fun switchThenEnd(lag: Int, loaded: Boolean, end: Char) {
+        fresh()
+        freeHeap(Long.MAX_VALUE)
+        switchTo("en")
+        val correctors = field("correctors") as CorrectorRepository
+        idleUntil("the en dictionary") { correctors.get("en") != null }
+        typeLate("a fsr", lag)
+        switchTo("ru", loaded)
+        key(end)
+        settle()
+        assertEquals("lag $lag, loaded $loaded", "a far$end", text())
+        assertTrue("$events", "word fsr>far" in events)
+    }
+
+    @Test
+    fun `a word typed before a language switch is checked in its own language when it ends (#964)`() {
+        for (lag in listOf(0, 99)) for (loaded in listOf(false, true)) for (end in listOf(' ', ',', '\n')) switchThenEnd(lag, loaded, end)
+    }
+
+    @Test
+    fun `with no memory for a second language, the word typed before the switch stays as typed (#964)`() {
+        fresh()
+        freeHeap(0)
+        switchTo("en")
+        idleUntil("the en dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        typeLate("a fsr", 0)
+        switchTo("ru")
+        idleUntil("the ru dictionary") { (field("correctors") as CorrectorRepository).get("ru") != null }
+        typeLate(" превет ", 0)
+        settle()
+        assertEquals("a fsr привет ", text())
+    }
+
+    @Test
+    fun `after a language switch, Delete puts the word back and the next words are checked in the new language (#964)`() {
+        switchThenEnd(lag = 0, loaded = true, end = ' ')
+        press(DELETE)
+        settle()
+        assertEquals("a fsr", text())
+        typeLate(" превет ", 0)
+        settle()
+        assertEquals("a fsr привет ", text())
+    }
+
+    @Test
+    fun `after a language switch, a tap elsewhere leaves nothing of the ended word's language (#964)`() {
+        switchThenEnd(lag = 0, loaded = true, end = ' ')
+        val session = field("session") as AutocorrectSession
+        assertEquals("Backspace may still bring the word back", "en", session.typedInLanguage)
+        tap(1, dropComposing = false)
+        settle()
+        // The learner asks the session: a word picked at the cursor teaches the language on screen.
+        assertSame((field("correctors") as CorrectorRepository).get("ru"), session.corrector())
+    }
+
+    @Test
+    fun `letters typed after a language switch go on with the word, and nothing is changed at the switch (#964)`() {
+        for (lag in listOf(0, 99)) {
+            fresh()
+            switchTo("en")
+            typeLate("fsr", lag)
+            switchTo("ru")
+            assertEquals("fsr", text())
+            typeLate("ж ", lag)
+            settle()
+            assertEquals("lag $lag", "fsrж ", text())
+        }
+    }
+
+    @Test
+    fun `switched away and back, the word goes on (#964)`() {
+        for (lag in listOf(0, 99)) {
+            fresh()
+            switchTo("en")
+            typeLate("a fs", lag)
+            switchTo("ru")
+            switchTo("en")
+            idleUntil("the en dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+            typeLate("r ", lag)
+            settle()
+            assertEquals("lag $lag", "a far ", text())
+        }
+    }
+
+    private fun pasteAfterTypo(lag: Int, pasted: String): String {
+        fresh()
+        typeLate("a fsr", lag)
+        call("pasteToolbarText", pasted, false)
+        idle()
+        note()
+        settle()
+        return text()
+    }
+
+    @Test
+    fun `a paste that ends the word puts its fix in first (#964)`() {
+        for (lag in listOf(0, 99)) for (pasted in listOf(" and more", "\nmore", ", more", "! x", ". More", "."))
+            assertEquals("lag $lag", "a far$pasted", pasteAfterTypo(lag, pasted))
+    }
+
+    @Test
+    fun `the toolbar's Undo takes a paste and the fix it put in back in one step (#964)`() {
+        assertEquals("a far and more", pasteAfterTypo(0, " and more"))
+        // One tap is one step of the history: the field is as it was before the paste.
+        assertEquals("a fsr", undone())
+    }
+
+    @Test
+    fun `a paste that goes on with the word leaves it as typed (#964)`() {
+        // Each case ends in text the user keeps as it is, so only the first may count on a word not yet learned.
+        for (pasted in listOf("more", "2", ".com", "@x.com", "-x", "'s", "/a", ":8080", "\u0301"))
+            assertEquals("a fsr$pasted", pasteAfterTypo(0, pasted))
     }
 
     private fun press(key: DynamicKeyboardView.KeyEvent) {

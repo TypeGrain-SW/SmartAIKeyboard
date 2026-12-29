@@ -19,8 +19,11 @@ interface SpeechService {
     /** A recognizer of [source], or null when this phone has none. Must be [SpeechRecognition.close]d. */
     fun open(source: SpeechSource): SpeechRecognition?
 
-    /** Has [source] download [language] to this phone, by itself from here on; false when it cannot be asked to. */
-    fun download(source: SpeechSource, language: String): Boolean
+    /**
+     * Asks [source] to download [language] to this phone; false when it cannot be asked to. Android may ask the user
+     * first, and wait for a network: only [report] tells that it runs, and an Android before 14 never tells.
+     */
+    fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit): Boolean
 }
 
 /** Which of the phone's recognizers. */
@@ -82,4 +85,16 @@ interface SpeechRecognition {
         /** The utterance ended with an error, by Android's number ([SpeechErrors]). */
         fun onError(code: Int)
     }
+}
+
+/** What is heard of a language asked for ([SpeechService.download]). */
+enum class DownloadReport {
+    /** It is coming in. */
+    RUNNING,
+
+    /** It is on the phone. */
+    DONE,
+
+    /** It did not come: the user said no, or it went wrong. */
+    FAILED,
 }
