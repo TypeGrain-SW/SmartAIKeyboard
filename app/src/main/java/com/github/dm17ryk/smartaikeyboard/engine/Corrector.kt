@@ -822,6 +822,10 @@ class Corrector(
         return learnedCapitals?.takeIf { usePersonal }?.apply(listed, previous, { isOrdinaryWord(it) || !mayLearn(it) }, ::isCapitalOnly) ?: listed
     }
 
+    /** The name [word] is after [previous] ([ProperNouns.nameOf]), with "Capitalize names" on; the word itself is never corrected (#947). */
+    fun nameOf(word: String, previous: String?): String? =
+        if (capitalizeNames) properNouns.nameOf(word, previous) { w -> keptWords.holds(w) || userWords.holds(w) } else null
+
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it (#679).

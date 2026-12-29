@@ -44,4 +44,8 @@
     <string name="page_help_us_desc">דוחות קריסה ומשוב</string>
     <string name="page_logs_step_desc">סטטיסטיקות הקלדה אנונימיות ומילים מתוקנות, מוצעות פעם אחת</string>
     <string name="page_feedback_desc">באג, תכונה, רעיון או שאלה, נשלחים באופן פרטי</string>
+    <!-- The home list's rows under Help & feedback (#116). -->
+    <string name="home_guides">מדריכים לתכונות</string>
+    <string name="home_guides_desc">דף קצר על כל תכונה, בדפדפן</string>
+    <string name="home_feedback_github_desc">ב-GitHub, דורש חשבון</string>
 </resources>

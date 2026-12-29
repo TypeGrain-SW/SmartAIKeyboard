@@ -131,6 +131,12 @@ class ProperNouns(
     private fun named(word: String, previous: String?, kept: (String) -> Boolean): String? =
         named(word, previous)?.takeIf { !kept(word.lowercase()) }
 
+    /**
+     * The name [word], written after [previous], is put in as by itself, for text no correction runs on
+     * (dictated text, #947); null when it is none, is written so already, or the user keeps it in lower case ([kept]).
+     */
+    fun nameOf(word: String, previous: String?, kept: (String) -> Boolean): String? = named(word, previous, kept)
+
     /** [suggestions] with [form] second ([OFFERED_AT]), unless it is among the first two already. */
     private fun offered(suggestions: List<Corrector.Suggestion>, form: String): List<Corrector.Suggestion> {
         if (suggestions.take(OFFERED_AT + 1).any { it.text == form }) return suggestions
