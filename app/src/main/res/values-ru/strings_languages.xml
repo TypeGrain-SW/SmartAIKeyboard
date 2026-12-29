@@ -12,6 +12,8 @@
     <string name="languages_state_off">Выключен</string>
     <string name="languages_switch">%1$s на клавиатуре</string>
     <string name="languages_last">Один язык всегда остаётся включённым. Чтобы выключить %1$s, сначала включите другой.</string>
+    <string name="languages_shared">Одна страница для языков с одинаковыми буквами</string>
+    <string name="languages_shared_note">Языки с одинаковыми клавишами делят одну страницу, и пробел не переключает между ними. Страница работает на первом из них по порядку выше. Удерживайте клавишу, чтобы увидеть буквы всех ваших языков с этим алфавитом. Выключено: у каждого языка своя страница.</string>
     <string name="languages_open">Выбрать раскладку</string>
     <string name="languages_full">Исправления и подсказки</string>
     <string name="languages_layout_only">Только раскладка, запоминает ваши слова</string>

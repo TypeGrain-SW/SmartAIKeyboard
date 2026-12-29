@@ -65,7 +65,7 @@ class KeyboardLanguagesTest {
         assertEquals(listOf("en", "he", "ru"), ids())
         assertEquals(listOf("English", "עברית", "Русский"), languages.enabled().map { it.nameOrLabel() })
         // Reading stores nothing.
-        assertEquals(listOf(null, null, emptyList<Any>()), languages.stored())
+        assertEquals(listOf(null, null, emptyList<Any>(), true), languages.stored())
     }
 
     // ------------------------------------------------------------------ on, off and in order
@@ -221,11 +221,13 @@ class KeyboardLanguagesTest {
         withGerman.setLayout("en", "colemak")
         withGerman.setOrder(listOf("de", "ru", "en"))
         withGerman.setOn("he", false)
+        withGerman.sharedPage = false
         val backup = AppBackupStore.collect(ctx)
         wipe()
         AppBackupStore.restore(ctx, BackupContents.plan(backup))
         assertEquals(listOf("de" to "azerty", "ru" to "jcuken-ru", "en" to "colemak"), withGerman.enabled().map { it.id to it.layout })
         assertEquals(listOf("ru" to "jcuken-ru", "en" to "colemak"), languages.enabled().map { it.id to it.layout })
+        assertFalse(languages.sharedPage)
     }
 
     // ------------------------------------------------------------------ autocorrect

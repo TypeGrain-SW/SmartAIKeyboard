@@ -97,6 +97,8 @@ import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
@@ -352,6 +354,9 @@ enum class SettingsScreen(
     LANGUAGES_RU("languages_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.ALL, russian = true),
     /** Only one language on: its switch cannot be moved, and the page says why; the others are turned off. */
     LANGUAGES_ONE("languages_one", SettingsPage.LANGUAGES, languages = LanguagesShot.ONE),
+    /** English and Spanish on (#981): the switch for one page of languages with the same letters. */
+    LANGUAGES_SHARED("languages_shared", SettingsPage.LANGUAGES, languages = LanguagesShot.SHARED),
+    LANGUAGES_SHARED_RU("languages_shared_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.SHARED, russian = true),
     /** English's own page: its five layouts, AZERTY picked and drawn. */
     LANGUAGE("language", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS),
     LANGUAGE_RU("language_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS, russian = true),
@@ -363,10 +368,19 @@ enum class SettingsScreen(
 
 /** The languages (#476) as an image shows them. */
 enum class LanguagesShot {
-    ALL, ONE, LAYOUTS, PACKS, PACKS_ASK;
+    ALL, ONE, LAYOUTS, SHARED, PACKS, PACKS_ASK;
 
     fun prepare(app: Context) {
         clear(app)
+        if (this == SHARED) {
+            val spanish = LanguageManifest(1, 1, "es", 1, "Español", "Spanish", script = "Latn")
+            LanguagesUi.packs = { listOf(PackSource(File("none"), spanish)) }
+            LanguagesUi.languages(app).run {
+                setOn("es", true)
+                setOn("he", false)
+                setOrder(listOf("en", "es", "ru"))
+            }
+        }
         val languages = KeyboardLanguages(app)
         if (this == ONE) listOf("he", "ru").forEach { languages.setOn(it, false) }
         if (this == LAYOUTS) languages.setLayout("en", "azerty")
@@ -414,6 +428,7 @@ enum class LanguagesShot {
     companion object {
         fun clear(app: Context) {
             LanguagesUi.open = null
+            LanguagesUi.packs = null
             LanguagesUi.work = null
             app.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit()
                 .remove(TypingPrefs.KEY_LANGUAGES).remove(TypingPrefs.KEY_LANGUAGE_LAYOUTS).commit()
@@ -955,9 +970,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 looks.map { SettingsCase(s, Device.PHONE, it) } + SettingsCase(s, Device.TABLET10, Look.LIGHT)
             } + listOf(SettingsScreen.LANGUAGES_RU, SettingsScreen.LANGUAGE_RU).flatMap { s ->
                 listOf(Look.LIGHT, Look.LARGEST_FONT).map { SettingsCase(s, Device.PHONE, it) }
-            } + listOf(SettingsScreen.LANGUAGES_ONE, SettingsScreen.LANGUAGE_PACKS_ASK).flatMap { s ->
+            } + listOf(SettingsScreen.LANGUAGES_ONE, SettingsScreen.LANGUAGES_SHARED, SettingsScreen.LANGUAGE_PACKS_ASK).flatMap { s ->
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(s, Device.PHONE, it) }
-            } + looks.map { SettingsCase(SettingsScreen.LANGUAGE_PACKS, Device.PHONE, it) }
+            } + SettingsCase(SettingsScreen.LANGUAGES_SHARED_RU, Device.PHONE, Look.LIGHT) + looks.map { SettingsCase(SettingsScreen.LANGUAGE_PACKS, Device.PHONE, it) }
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
