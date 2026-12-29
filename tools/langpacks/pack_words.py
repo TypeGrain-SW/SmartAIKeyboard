@@ -53,7 +53,7 @@ KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
-PRONOUN = re.compile(r"[^\W\d_](?:'.*)?")  # English "I", "I'm": a capital, but no name
+PRONOUN = {'i', "i'm", "i'll", "i've", "i'd"}  # English, always with a capital, but no name
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'lb'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
@@ -86,7 +86,8 @@ def lines_of(paths):
 
 
 class Counts:
-    """The words of one source: by the form they are written in inside a sentence, and at its start in lower case."""
+    """The words of one source: by the form they are written in inside a sentence, and at its start in lower case; one
+    that is all capitals counts by its form there, too."""
 
     def __init__(self):
         self.inside = collections.Counter()
@@ -113,10 +114,11 @@ class Counts:
                 elif word == FOREIGN:
                     start = False
                 else:
-                    if start:
+                    if start and not (len(word) > 1 and word.isupper()):  # "| PSOE |" is as telling as inside
                         first[lowered(word)] += 1
                         start = False
                     else:
+                        start = False
                         inside[word] += 1
                     page.add(word)
                     self.total += 1
@@ -214,7 +216,7 @@ class Cleaner:
 
     def is_talked_name(self, word):
         """Whether Tatoeba has the word as a name, whatever else it is: its "Том" is nearly never the volume of a book."""
-        return not PRONOUN.fullmatch(word) and (self.is_name(word) or self.is_name(word, (self.talk,)))
+        return word not in PRONOUN and (self.is_name(word) or self.is_name(word, (self.talk,)))
 
     def frequency(self, word):
         wiki = self.wiki.share(word)

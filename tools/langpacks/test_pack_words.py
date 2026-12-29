@@ -43,6 +43,9 @@ class ReadText(unittest.TestCase):
     def test_an_apostrophe_at_the_end_of_a_word_does_not_part(self):
         self.assertEqual(line("un po' di pane", 'it'), 'un po di pane')
 
+    def test_a_quote_that_closes_after_a_stop_is_closed(self):
+        self.assertEqual(line("'Sì.' disse, un po' di pane", 'it'), 'Sì | disse un po di pane')
+
     def test_a_comma_does_not_part(self):
         self.assertEqual(line('sí, claro'), 'sí claro')
 
@@ -59,6 +62,18 @@ class ReadText(unittest.TestCase):
     def test_a_paragraph_that_starts_with_italics_is_read(self):
         got = read_text.article("''La casa'' es una novela de Ana. La casa es de Ana en Madrid.", letters('es'), {'la', 'es', 'de'}, {})
         self.assertEqual(got, ['es una novela de Ana', 'La casa es de Ana en Madrid'])
+
+    def test_italics_behind_an_apostrophe_and_bold(self):
+        for wiki, want in (
+                ("l'auteur de l'''Iliade'' et de poèmes. Le film ''Troie'' est", "l'auteur de l' @  et de poèmes. Le film  @  est"),
+                ("dell'''Iliade'' e un'''Odissea'' che", "dell' @  e un' @  che"),
+                ("'''Ana''' lee ''Troya'' y '''''Ilión'''''.", 'Ana lee  @  y  @ .'),
+                ("''Troya'''s fin", " @ s fin"),
+                ("una ''casa abierta", 'una casa abierta')):
+            self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
+        got = read_text.article("Homère est l'auteur de l'''Iliade'' et de poèmes. Il est né en Grèce.<ref>''Vie</ref> Il est de Paris.",
+                                letters('fr'), {'est', 'de', 'il', 'en'}, {})
+        self.assertEqual(len(got), 3)
 
     def test_the_part_does_not_depend_on_signs_or_capitals(self):
         es = letters('es')
@@ -114,6 +129,12 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms('bir ev', 'tr'), forms('bir İTÜ\nbir ev', 'tr', 300), 0.5)
         cleaner.clean()
         self.assertEqual(cleaner.short_forms(), ['İTÜ'])
+
+    def test_an_abbreviation_in_brackets_is_a_code(self):
+        cleaner = pack_words.Cleaner(forms('la casa'), forms('la casa | PSOE | es\nla otra casa | PSOE\nla del PSOE es', pages=300), 0.5)
+        words = cleaner.clean()
+        self.assertEqual((cleaner.dropped['psoe'], cleaner.short_forms()), ('code', ['PSOE']))
+        self.assertNotIn('psoe', words)
 
     def test_common_codes_become_abbreviations_but_roman_numbers_do_not(self):
         cleaner = pack_words.Cleaner(forms('la casa'), forms('la XVII\nla OTAN\nla UE', pages=300), 0.5)
@@ -178,6 +199,10 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms("so I go\nso I'm here\n" * 5, 'en'), forms('so I go\nso we go\nwe go there', 'en', 30), 0.5)
         for word in ('i', "i'm"):
             self.assertGreater(cleaner.frequency(word), cleaner.wiki.share(word))
+
+    def test_a_name_with_an_apostrophe_is_a_name(self):
+        cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)
+        self.assertAlmostEqual(cleaner.frequency("в'єтнам"), cleaner.wiki.share("в'єтнам"))
 
     def test_sentences_of_a_bot_count_only_so_often(self):
         with tempfile.TemporaryDirectory() as folder:

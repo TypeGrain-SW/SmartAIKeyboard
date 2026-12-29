@@ -41,8 +41,31 @@ ENDS = re.compile(r'[%s]["»”“\')\]]*$' % END_SIGNS)
 NO_CAPITALS = re.compile('[\u10d0-\u10ff]')  # Georgian letters are small ones to Unicode, but its sentences start with them
 IN_ITALICS = '\ue000'  # stands for a text in italics: a paragraph may start with it, but not with the "|" of a table
 PARTING = re.compile(r'[:;()\[\]{}"«»„“”‹›—–|/=<>*•‘%s%s]' % (END_SIGNS, IN_ITALICS))
-ITALICS = re.compile(r"(?<!')''(?!')[^\n]*?(?<!')''(?!')")
 NOT_PROSE = re.compile(r'[=*#:;|!{]')
+
+
+def without_italics(line):
+    """The line without the marks of bold, and with IN_ITALICS for every text in italics. An apostrophe right before or
+    behind italics is told from bold: "l'''Iliade''" is "l'" and a title."""
+    out, bold, opened, end = [], False, None, 0
+    for match in make_words.QUOTES.finditer(line):
+        out.append(line[end:match.start()])
+        run, before, end = len(match.group()), line[:match.start()][-1:], match.end()
+        if run == 3 and not bold and before.isalpha() and line[end:end + 1].isalnum():
+            out.append("'")
+            run = 2
+        elif run == 4 or run > 5:
+            out.append("'")
+            run = min(run - 1, 5)
+        if run != 2:
+            bold = not bold
+        if run != 3:
+            if opened is None:
+                opened = len(out)
+            else:
+                out[opened:] = [' %s ' % IN_ITALICS]
+                opened = None
+    return ''.join(out) + line[end:]
 
 
 def sentence(text, letters, cache):
@@ -72,7 +95,7 @@ def sentence(text, letters, cache):
             out.append(word)
         if closes:
             out.append(PART)
-        quoted = (quoted or opens) and not closes
+        quoted = (quoted or opens) and not closes and (bool(word) or "'" not in raw)
     while out and out[-1] == PART:
         out.pop()
     return ' '.join(out)
@@ -136,7 +159,7 @@ def is_prose(line, letters, common):
 def article(wikitext, letters, common, cache):
     """The sentences of one article."""
     out = []
-    for paragraph in make_words.plain(ITALICS.sub(' %s ' % IN_ITALICS, wikitext)).split('\n'):
+    for paragraph in make_words.plain(wikitext, without_italics).split('\n'):
         paragraph = paragraph.strip()
         if not paragraph or NOT_PROSE.match(paragraph):
             continue
