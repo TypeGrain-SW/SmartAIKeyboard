@@ -19,7 +19,7 @@ class GluedWordsTest {
 
     @Test
     fun `the dropped words are not in the list and the kept ones are`() {
-        for ((lang, count) in listOf("en" to 847, "ru" to 14, "he" to 10)) {
+        for ((lang, count) in listOf("en" to 847, "ru" to 13, "he" to 10)) {
             val lexicon = TestData.lexicon(lang)
             val drop = read("drop", lang)
             assertEquals(lang, count, drop.size)
