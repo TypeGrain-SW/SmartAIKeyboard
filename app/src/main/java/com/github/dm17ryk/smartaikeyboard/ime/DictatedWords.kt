@@ -8,14 +8,39 @@ internal class DictatedWords {
     /** The words of each segment, in lower case, as [FinalEditLearner.tokens] splits them. */
     private val segments = ArrayList<List<String>>()
 
+    /** Those of texts that left this field, sent or undone: an Undo or Redo may bring them back ([back]). */
+    private val gone = ArrayList<List<String>>()
+
     fun add(text: String) {
         val words = FinalEditLearner.tokens(text)
         if (words.isEmpty()) return
         segments += words
-        if (segments.size > MAX_SEGMENTS) segments.removeAt(0)
+        trim(segments)
     }
 
-    fun clear() = segments.clear()
+    /** Another field: nothing of this one is remembered. */
+    fun clear() {
+        segments.clear()
+        gone.clear()
+    }
+
+    /** The text left the field: what is typed next is a new message. */
+    fun leave() {
+        gone += segments
+        trim(gone)
+        segments.clear()
+    }
+
+    /** An Undo or Redo changed the field: any text that left it may be in it again. */
+    fun back() {
+        segments.addAll(0, gone)
+        trim(segments)
+        gone.clear()
+    }
+
+    private fun trim(list: ArrayList<List<String>>) {
+        while (list.size > MAX_SEGMENTS) list.removeAt(0)
+    }
 
     /** Every word of [word] was dictated in this message. */
     fun holds(word: String): Boolean {

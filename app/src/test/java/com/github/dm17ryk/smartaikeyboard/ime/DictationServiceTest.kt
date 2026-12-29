@@ -179,6 +179,43 @@ class DictationServiceTest {
     }
 
     @Test
+    fun `nor when Undo and Redo came between`() {
+        listen()
+        say("we saw the cat")
+        voice().cancel()
+        call("undoTap")
+        pause(1000)
+        assertEquals("", text())
+        call("redoTap")
+        pause(1000)
+        assertEquals("We saw the cat", text())
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        pause(1000)
+        type("r today ")
+        assertEquals("We saw the car today ", text())
+        val model = (field("correctors") as CorrectorRepository).get("en")!!.personal!!
+        val before = model.wordCount("car") to model.wordCount("today")
+        service.onFinishInput()
+        idle()
+        assertEquals(before.first, model.wordCount("car"), 0.0)
+        assertEquals(before.second + 1, model.wordCount("today"), 0.0) // typed
+    }
+
+    @Test
+    fun `the same field restarted as a private one ends listening that may go online`() {
+        VoicePrefs(app).onlyOnPhone = false
+        voice().start()
+        speech.questions.toList().forEach { it(SupportAnswer.Languages(SpeechLanguages())) }
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        phone.listener.onReady()
+        open(TEXT, restarting = true)
+        assertTrue(voice().state is VoiceTyping.State.Listening)
+        open(TEXT, restarting = true, imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        assertEquals("close", phone.calls.last())
+        assertEquals(VoiceTyping.State.Off, voice().state)
+    }
+
+    @Test
     fun `another field ends it, and its words go nowhere`() {
         listen()
         phone.listener.onPartial("for the first field")
@@ -290,7 +327,7 @@ class DictationServiceTest {
     }
 
     /** Input starts in the field, a new and empty one unless [restarting]. */
-    private fun open(type: Int, id: Int = 1, restarting: Boolean = false) {
+    private fun open(type: Int, id: Int = 1, restarting: Boolean = false, imeOptions: Int = 0) {
         if (!restarting) {
             reportAll()
             service.onFinishInput()
@@ -300,6 +337,7 @@ class DictationServiceTest {
         }
         val info = EditorInfo().apply {
             inputType = type
+            this.imeOptions = imeOptions
             fieldId = id
             packageName = "com.example.notes"
             initialSelStart = Selection.getSelectionStart(field.text)

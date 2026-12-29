@@ -930,7 +930,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         logFieldText("hidden")
-        learner.finish(fieldText)
+        learner.finish(fieldText, stays = true)
         // What was learned is saved now, on the personal data's thread (#736): the app may be killed hidden.
         if (::correctors.isInitialized) correctors.saveNow()
         RelayLogs.onKeyboardHidden(this)
@@ -1569,6 +1569,7 @@ class LlmKeyboardService : InputMethodService() {
             fieldDictated = false
         }
         applyLearning(attribute)
+        if (sameField) voiceIfUsed?.privacyChanged() // the app may have made it a private one (#947)
         startHistory(attribute, restarting)
         DebugLog.event(
             "field", "app" to attribute?.packageName, "inputType" to attribute?.inputType,
@@ -2118,6 +2119,7 @@ class LlmKeyboardService : InputMethodService() {
      * text comes back selected is not empty.
      */
     private fun learnerFollows(state: FieldState?) {
+        if (state?.text?.isNotBlank() == true) learner.onHistoryMoved()
         if (state == null || !session.learningEnabled || fieldHadIncognito) return
         if (state.text.isBlank()) learner.finish(null)
         fieldWindow = learnerWindow(state)
@@ -3360,7 +3362,7 @@ class LlmKeyboardService : InputMethodService() {
     /** The settings changed the saved words: drop what the keyboard holds and read them again. */
     private fun reloadDictionaryIfChanged() {
         if (correctors.reloadIfChanged(typingPrefs.dictionaryChangedAt)) {
-            learner.finish(null) // the words journaled so far belong to what was just removed
+            learner.finish(null, stays = true) // the words journaled so far belong to what was just removed
             requestCorrector()
         }
     }
