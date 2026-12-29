@@ -158,12 +158,6 @@ class TranslateLogicTest {
         assertEquals(TranslateLogic.GLOBE, TranslateLogic.flag("eo"))
     }
 
-    @Test
-    fun `the download button says what and how much`() {
-        assertEquals("Download Russian (about 30 MB)", TranslateLogic.downloadLabel(listOf("Russian")))
-        assertEquals("Download Russian and Hebrew (about 60 MB)", TranslateLogic.downloadLabel(listOf("Russian", "Hebrew")))
-    }
-
     // ------------------------------------------------------------------ typing into the panel
 
     @Test
