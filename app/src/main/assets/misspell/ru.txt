@@ -380,6 +380,16 @@
 попращаться	попрощаться
 извенения	извинения
 
+# In the word list from the subtitles (#1016): "ы" after "ш", and "э" read as "ё"
+делаешы	делаешь
+ёто	это
+ётот	этот
+ёта	эта
+ёти	эти
+ёту	эту
+ётим	этим
+ётого	этого
+
 #not in the word list (#984)
 
 # Lost spaces and wrong particles (#984)
