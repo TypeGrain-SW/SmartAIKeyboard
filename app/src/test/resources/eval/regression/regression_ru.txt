@@ -93,4 +93,9 @@ ru-abbrev-9 | что | ТВ | keep | - | pass | #615, after a learned fix an abb
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
+ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
+ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш
+ru-sound-6 | - | цырк | fix | цирк | pass | #906, ы for и after ц
+ru-sound-7 | - | андройде | fix | андроиде | pass | #906, й for и in a word of the misspellings table
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

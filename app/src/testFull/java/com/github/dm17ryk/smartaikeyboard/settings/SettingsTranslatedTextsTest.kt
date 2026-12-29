@@ -105,6 +105,7 @@ class SettingsTranslatedTextsTest(private val case: Case) {
     fun tearDown() {
         CatalogScreens.clear()
         LanguagesUi.open = null
+        LanguagesUi.work = null
         InstallSource.forTests = null
         PersonalData.resetForTest()
         NameWork.executor = NAME_EXECUTOR
@@ -217,6 +218,9 @@ class SettingsTranslatedTextsTest(private val case: Case) {
             Scene("dictionary", SettingsPage.DICTIONARY, prepare = ::learnWords, act = ::awaitWords),
             // One language's page, which only the list opens: its layouts, the keys drawn, its words.
             Scene("language_english", SettingsPage.LANGUAGES, act = { LanguagesShot.LAYOUTS.show(it) }),
+            // The languages to download: an update, one to take, one on its way, one that failed; and before the list came.
+            Scene("language_packs", SettingsPage.LANGUAGES, prepare = { LanguagesShot.PACKS.prepare(it) }),
+            Scene("language_packs_ask", SettingsPage.LANGUAGES, prepare = { LanguagesShot.PACKS_ASK.prepare(it) }),
             Scene("sound_part", SettingsPage.MY_SOUNDS, act = { SoundPartShot.OPENED.show(it) }),
             Scene("sound_cut", SettingsPage.MY_SOUNDS, act = { SoundCutShot.FOUND.show(it) }),
         )

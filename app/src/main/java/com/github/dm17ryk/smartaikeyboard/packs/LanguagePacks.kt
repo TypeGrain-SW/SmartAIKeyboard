@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpsClient
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
 import java.io.File
@@ -36,6 +37,7 @@ object LanguagePacks {
                 freeBytes = { app.noBackupFilesDir.usableSpace },
                 // Not a field LogMask leaves whole: the text may quote what a broken pack says.
                 report = { DebugLog.event("language_pack", "detail" to it) },
+                canType = { KeyboardLanguages(app).canType(it) },
             )
         }.also { store = it }
     }

@@ -470,6 +470,8 @@ class AutocorrectSession(
      * the word is known, so it is neither corrected nor merged.
      */
     private var attached = false
+    /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
+    val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
      * The word being typed went in right before letters already in the editor, the cursor put in front
      * of a word ("|ривет" + "п"): only part of a word, so it is not journaled when the cursor leaves it

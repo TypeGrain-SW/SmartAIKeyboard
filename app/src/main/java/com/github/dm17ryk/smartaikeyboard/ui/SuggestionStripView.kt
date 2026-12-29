@@ -28,6 +28,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
      * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
      * [fixes]: [text] takes the place of this word, the one before the last word typed (#495).
+     * [letters]: [text] is the typed word meant in this language, typed on the wrong letters (#908).
      * [description]: what a screen reader says for the slot, when not its label.
      */
     data class Item(
@@ -39,6 +40,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val replaces: String? = null,
         val atCursor: Boolean = false,
         val fixes: String? = null,
+        val letters: String? = null,
         val description: String? = null,
     )
 
