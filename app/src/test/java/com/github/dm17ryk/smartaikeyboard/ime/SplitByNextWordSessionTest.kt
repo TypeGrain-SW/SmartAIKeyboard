@@ -163,12 +163,12 @@ class SplitByNextWordSessionTest {
         val s = AutocorrectSession(editor) { en }
         val journal = ArrayList<CommittedWord>()
         s.onCommitted = { w -> repeat(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }; journal += w }
-        for (ch in "itis inthe sea ") if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
-        assertEquals("it is in the sea ", editor.toString())
+        for (ch in "itis howwe do ") if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
+        assertEquals("it is how we do ", editor.toString())
         // Every word typed and every word put in, in order: the learner learns each word and pair.
-        assertEquals("itis inthe sea", journal.joinToString(" ") { it.typed })
-        assertEquals("it is in the sea", journal.joinToString(" ") { it.committed })
+        assertEquals("itis howwe do", journal.joinToString(" ") { it.typed })
+        assertEquals("it is how we do", journal.joinToString(" ") { it.committed })
         s.onBackspace { editor.deleteBefore(1) }
-        assertEquals("it is inthe sea", editor.toString())
+        assertEquals("it is howwe do", editor.toString())
     }
 }
