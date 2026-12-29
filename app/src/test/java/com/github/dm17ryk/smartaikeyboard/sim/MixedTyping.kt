@@ -117,8 +117,8 @@ internal object MixedRun {
             val typists = pair.languages.associateWith { SimTypists.fitted(SimLanguage.load(it))(keyboards.getValue(it), rnd) }
             for (message in messages) {
                 val typed = type(message, pair, habit, keyboards, typists)
-                val raw = TypingSimulator.replay(typed.strokes, correctorOf(pair.main), correct = false, correctorOf)
-                val fixed = TypingSimulator.replay(typed.strokes, correctorOf(pair.main), correct = true, correctorOf)
+                val raw = TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf)
+                val fixed = TypingSimulator.replay(typed.strokes, pair.main, correct = true, correctorOf)
                 count(tallies, pair, message, typed, raw.text, fixed.text, guess, correctorOf)
             }
         }
@@ -130,7 +130,7 @@ internal object MixedRun {
         val keyboards = pair.languages.associateWith { SimLanguage.load(it).keyboard() }
         val typed = type(message, pair, habit, keyboards, keyboards.mapValues { Typist(it.value, EXACT, Random(0)) })
         val correctorOf = { lang: String -> SimLanguage.load(lang).corrector }
-        return TypingSimulator.replay(typed.strokes, correctorOf(pair.main), correct = false, correctorOf).text
+        return TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf).text
     }
 
     /** Hits every key at its centre and never loses or doubles a press, as HyphenSimTest's. */

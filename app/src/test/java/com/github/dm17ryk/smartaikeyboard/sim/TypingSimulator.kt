@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ime.AutocorrectSession
 import com.github.dm17ryk.smartaikeyboard.ime.TextTarget
@@ -154,14 +155,17 @@ internal object TypingSimulator {
     class Outcome(val text: String, val finishNanos: List<Long>)
 
     /** The text the editor ends up with, and how long each space or punctuation press took. */
-    fun replay(strokes: List<Stroke>, corrector: Corrector, correct: Boolean): Outcome =
-        replay(strokes, corrector, correct) { error("one language only: no page of '$it'") }
+    fun replay(strokes: List<Stroke>, corrector: Corrector, correct: Boolean): Outcome = replay(strokes, null, correct) { corrector }
 
-    /** [replay] with several languages (#977): [first] is the corrector of the first page, [correctorOf] gives a [Stroke.Page]'s. */
-    fun replay(strokes: List<Stroke>, first: Corrector, correct: Boolean, correctorOf: (String) -> Corrector): Outcome {
+    /**
+     * [replay] with several languages (#977): the page of [first] is on the screen until a [Stroke.Page], and
+     * [correctorOf] gives the corrector of a page's language. A null [first]: one language, its page unknown.
+     */
+    fun replay(strokes: List<Stroke>, first: String?, correct: Boolean, correctorOf: (String) -> Corrector): Outcome {
         val editor = SimEditor()
-        var corrector = first
-        val session = AutocorrectSession(editor) { corrector }.apply {
+        var page = first
+        val session = AutocorrectSession(editor) { correctorOf(page.orEmpty()) }.apply {
+            script = first?.let(::scriptOf)
             correctionEnabled = correct
             learningEnabled = false
         }
@@ -175,11 +179,18 @@ internal object TypingSimulator {
             is Stroke.Letter -> session.onLetter(s.text, s.touch)
             Stroke.Space -> timed { session.onSpace() }
             is Stroke.Mark -> timed { session.onSeparator(s.text) }
-            // LlmKeyboardService.switchLang: the session forgets the words before, then the other corrector answers.
-            is Stroke.Page -> { session.reset(); corrector = correctorOf(s.lang) }
+            // As LlmKeyboardService.switchLang does it, every language loaded.
+            is Stroke.Page -> {
+                session.languageSwitched(page.orEmpty(), s.lang, correctorOf)
+                page = s.lang
+                session.script = scriptOf(s.lang)
+            }
         }
         return Outcome(editor.toString().trim(), times)
     }
+
+    /** The alphabet of a language's page, as the keyboard service tells it to the session (#245). */
+    private fun scriptOf(lang: String) = ScriptNormalizer.mainScript(SimLanguage.load(lang).letterRows.flatten())
 
     /**
      * For each word of [reference], what [output] has in its place in a word-level edit-distance

@@ -210,7 +210,34 @@ class MixedMessagesEvalTest {
         const val BOLD_OOV = -6.0
         const val TIMID_OOV = 10.0
 
+        /**
+         * The keyboard on 2026-12-29, percent, with the margins from 16 groups of [SEEDS] (`MIXED_GROUPS=16`). A row is
+         * the set, the pair, the [PageHabit] and the language of the words; "page" is the words typed on the wrong page.
+         */
         val TODAY = """
+            alone en | fixed 90.64 ±1.93 | broken 0.04 ±0.10
+            alone he | fixed 72.31 ±3.21 | broken 0.28 ±0.20
+            alone ru | fixed 89.15 ±1.43 | broken 0.13 ±0.16
+            tuning ru-en at once ru | fixed 87.20 ±1.84 | broken 0.00 ±0.16 | other 0.00 ±0.07 | guess 100.00 ±0.07
+            tuning ru-en at once en | fixed 48.02 ±7.82 | broken 1.81 ±1.08 | other 0.20 ±0.20 | guess 100.00 ±0.20
+            tuning ru-en late ru | fixed 88.63 ±1.70 | broken 0.00 ±0.15 | other 0.00 ±0.06 | guess 82.65 ±0.05
+            tuning ru-en late en | fixed 48.03 ±7.69 | broken 3.64 ±1.43 | other 0.20 ±0.29 | guess 100.00 ±0.20
+            tuning ru-en late page | page-other 14.17 ±2.64
+            tuning he-en at once he | fixed 63.03 ±3.92 | broken 0.32 ±0.16 | other 0.11 ±0.05 | guess 100.00 ±0.05
+            tuning he-en at once en | fixed 64.35 ±6.09 | broken 1.46 ±0.99 | other 0.00 ±0.49 | guess 100.00 ±0.20
+            tuning he-en late he | fixed 64.15 ±3.76 | broken 0.40 ±0.21 | other 0.00 ±0.07 | guess 80.23 ±0.05
+            tuning he-en late en | fixed 64.66 ±5.94 | broken 1.47 ±1.06 | other 0.20 ±0.47 | guess 100.00 ±0.20
+            tuning he-en late page | page-other 16.42 ±3.17
+            frozen ru-en at once ru | fixed 86.17 ±2.43 | broken 0.81 ±0.40 | other 0.00 ±0.05 | guess 100.00 ±0.07
+            frozen ru-en at once en | fixed 45.03 ±4.89 | broken 0.00 ±0.34 | other 0.00 ±0.21 | guess 100.00 ±0.21
+            frozen ru-en late ru | fixed 86.46 ±3.52 | broken 0.28 ±0.27 | other 0.00 ±0.13 | guess 81.12 ±0.05
+            frozen ru-en late en | fixed 43.81 ±5.34 | broken 5.19 ±1.63 | other 0.21 ±0.26 | guess 100.00 ±0.21
+            frozen ru-en late page | page-other 14.57 ±2.77
+            frozen he-en at once he | fixed 70.24 ±3.47 | broken 0.00 ±0.26 | other 0.00 ±0.07 | guess 99.95 ±0.08
+            frozen he-en at once en | fixed 54.67 ±6.51 | broken 0.00 ±0.38 | other 0.00 ±0.37 | guess 100.00 ±0.21
+            frozen he-en late he | fixed 71.23 ±3.77 | broken 0.00 ±0.30 | other 0.00 ±0.07 | guess 80.43 ±0.08
+            frozen he-en late en | fixed 54.67 ±6.31 | broken 0.00 ±0.38 | other 0.00 ±0.50 | guess 100.00 ±0.21
+            frozen he-en late page | page-other 14.87 ±2.14
         """
     }
 }
