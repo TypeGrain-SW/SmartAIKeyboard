@@ -60,7 +60,8 @@ data class CommittedWord(
     /**
      * The word stayed only because a period followed it, as a short form ("עמ.", "обл.", #795): no use of
      * the word without its period, so it teaches no word ("של עמ " is still "של עם" after three "עמ.").
-     * Its uses of words already learned still count.
+     * Its uses of words already learned still count. So is a word kept for its geresh ("עמ'") and the letters
+     * before the quote inside an abbreviation ("צה" of "צה"ל", #873).
      */
     val shortForm: Boolean = false,
 )
