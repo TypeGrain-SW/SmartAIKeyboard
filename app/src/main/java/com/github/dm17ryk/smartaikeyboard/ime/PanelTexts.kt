@@ -26,11 +26,37 @@ internal fun LlmFailure.panelText(context: Context): String {
     )
 }
 
+/**
+ * The same for Draw me, which always runs the keyboard's own model: another one chosen in Settings would
+ * not help there, but an emoji typed in its place draws without a model.
+ */
+internal fun LlmFailure.drawMeText(context: Context): String {
+    val own = when (kind) {
+        LlmFailure.Kind.NOT_LOADED -> R.string.panel_draw_not_loaded
+        LlmFailure.Kind.FAILED, LlmFailure.Kind.OTHER -> R.string.panel_draw_failed
+        else -> return panelText(context)
+    }
+    logForPanel(detail.ifEmpty { english })
+    return context.getString(own)
+}
+
+/** "Download Russian (about 30 MB)": the button for the language packs [codes], still needed. */
+internal fun packsLabel(context: Context, codes: List<String>): String {
+    val names = codes.map { languageName(context, it) }
+        .reduceOrNull { all, name -> context.getString(R.string.panel_two_languages, all, name) }.orEmpty()
+    return context.getString(R.string.panel_download_packs, names, TranslateLogic.PACK_MB * codes.size)
+}
+
 /** [failed] could not run and the keyboard is back on the default model (#327). */
 internal fun fallbackText(context: Context, failed: ModelEntry, why: LlmFailure): String {
     why.logForPanel(why.detail.ifEmpty { why.english })
-    return context.getString(R.string.panel_fallback, failed.displayName, ModelEntry.DEFAULT.name)
+    return context.getString(R.string.panel_fallback, shortName(failed.displayName), ModelEntry.DEFAULT.name)
 }
+
+/** A model's name in a message: a very long one is cut, so what follows it stays in sight. */
+private fun shortName(name: String): String = if (name.length <= MAX_NAME) name else name.take(MAX_NAME - 1).trimEnd() + "…"
+
+private const val MAX_NAME = 30
 
 private fun LlmFailure.logForPanel(words: String) =
     DebugLog.event("llm_error", "kind" to kind.code, "message" to withoutAddresses(words))

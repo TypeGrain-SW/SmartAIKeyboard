@@ -250,9 +250,10 @@ class QuickFixController(
 
     private fun show(tool: Tool?, outcome: Outcome, message: String? = null) {
         val notice = QuickFix.notice(tool ?: Tool.FIX_ERRORS, outcome)
-        val text = if (notice.text != 0) context.getString(notice.text, RewriteEdit.MAX_CHARS) else message.orEmpty()
+        val text = context.getString(notice.text, RewriteEdit.MAX_CHARS)
         // The same argument: "Too long: select up to 1500 characters" is read out with its number too.
-        val description = if (notice.description != 0) context.getString(notice.description, RewriteEdit.MAX_CHARS) else text
+        // A failed run's whole message is read out: the toolbar's one line has only its short form (#883).
+        val description = if (notice.description != 0) context.getString(notice.description, RewriteEdit.MAX_CHARS) else message ?: text
         main.removeCallbacks(hideNotice)
         noticeAction = notice.action
         host.showNotice(text, description)

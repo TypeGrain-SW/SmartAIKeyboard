@@ -31,7 +31,7 @@
     <string name="panel_finding_language">Определяю язык…</string>
     <string name="panel_translating">Перевожу…</string>
     <string name="panel_needs_pack">Для перевода %1$s → %2$s нужен языковой пакет Google (%3$s). Он скачивается один раз, потом перевод работает без интернета.</string>
-    <string name="panel_download_waiting">Ничего не скачивается, пока вы не нажмёте Download.</string>
+    <string name="panel_download_waiting">Ничего не скачивается, пока вы не нажмёте «Скачать».</string>
     <string name="panel_downloading">Скачиваю…</string>
     <string name="panel_downloading_wifi">Скачиваю… Жду Wi-Fi.</string>
     <string name="panel_download_failed">Не удалось скачать. Проверьте подключение и попробуйте ещё раз.</string>
@@ -66,4 +66,11 @@
     <string name="panel_style_unreadable">Текст этого поля нельзя прочитать. Попробуйте в другом поле ввода.</string>
     <string name="panel_style_empty">Сначала напишите или выделите текст.</string>
     <string name="panel_stopped">Остановлено</string>
+    <string name="panel_draw_not_loaded">ИИ-модель для картинок не загрузилась. Закройте другие приложения и попробуйте ещё раз или введите эмодзи.</string>
+    <string name="panel_draw_failed">ИИ-модель для картинок не справилась. Попробуйте ещё раз или введите эмодзи.</string>
+    <string name="panel_open_ai">Открыть настройки ИИ на телефоне</string>
+    <string name="panel_download_packs">Скачать: %1$s (около %2$d МБ)</string>
+    <string name="panel_two_languages">%1$s и %2$s</string>
+    <string name="quick_fix_failed">Сбой. Повторите</string>
+    <string name="quick_fix_hot">Телефон перегрет</string>
 </resources>

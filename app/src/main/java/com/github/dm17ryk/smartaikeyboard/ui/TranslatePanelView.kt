@@ -92,6 +92,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         addView(answer, ViewGroup.LayoutParams(MATCH, WRAP))
     }
     private val download = barButton("Download", "Download the language pack") { onDownload() }
+        .apply { maxLines = 2 } // a longer language's label, next to the Wi-Fi switch
     /** On: downloads wait for Wi-Fi; off: they may use mobile data (#236: a switch, not a "✓" chip). */
     private val wifiOnly = PanelSwitch(context, "Wi-Fi only", "Download only on Wi-Fi").also { s ->
         s.onChange = { onWifiOnly() }
@@ -154,8 +155,6 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
     private val status = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }

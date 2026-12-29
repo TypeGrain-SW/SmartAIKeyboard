@@ -95,7 +95,7 @@ class DrawMeModel(private val context: Context) : EmojiPicker {
                     if (run == generation) listener.onError(message)
                 }
 
-                override fun onError(failure: LlmFailure) = onError(failure.panelText(context))
+                override fun onError(failure: LlmFailure) = onError(failure.drawMeText(context))
 
                 override fun onModelFailed(failure: LlmFailure) = onError(failure)
 
