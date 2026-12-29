@@ -145,8 +145,8 @@ object StylePanelLogic {
     }
 
     /** "On this phone · NPU · Qwen2.5 1.5B": where the answer was made and by which model (#327). */
-    fun onPhone(device: String, modelName: String): String =
-        (listOf("On this phone", engineName(device), modelName)).filter { it.isNotBlank() }.joinToString(" · ")
+    fun onPhone(device: String, modelName: String, where: String = "On this phone"): String =
+        (listOf(where, engineName(device), modelName)).filter { it.isNotBlank() }.joinToString(" · ")
 
     private const val MIN_TOKENS = 96
     /**

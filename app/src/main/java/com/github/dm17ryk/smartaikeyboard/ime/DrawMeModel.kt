@@ -2,7 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
@@ -59,24 +61,24 @@ class DrawMeModel(private val context: Context) : EmojiPicker {
         )
         if (!limits.allowed) {
             logEnd(RunEnds.HOT)
-            listener.onError(ThermalPolicy.HOT_MESSAGE)
+            listener.onError(context.getString(R.string.ai_error_hot))
             return
         }
         val run = ++generation
         ends.started(run)
         val c = client ?: LlmClient(context).also { client = it }
         var answer = ""
-        listener.onStatus("Starting the AI model…")
+        listener.onStatus(context.getString(R.string.panel_ai_starting))
         requestId = c.generate(
             store.file(model).path, NativeLlm.Device.AUTO, DrawMe.modelPrompt(model.format, query),
             DrawMe.MODEL_MAX_TOKENS, TEMPERATURE,
             object : LlmClient.Listener {
                 override fun onLoading() {
-                    if (run == generation) listener.onStatus("Loading the AI model…")
+                    if (run == generation) listener.onStatus(context.getString(R.string.panel_ai_loading))
                 }
 
                 override fun onLoaded(device: String, millis: Long) {
-                    if (run == generation) listener.onStatus("The AI model is picking an emoji…")
+                    if (run == generation) listener.onStatus(context.getString(R.string.panel_ai_picking))
                 }
 
                 override fun onPiece(text: String) {
@@ -93,9 +95,13 @@ class DrawMeModel(private val context: Context) : EmojiPicker {
                     if (run == generation) listener.onError(message)
                 }
 
+                override fun onError(failure: LlmFailure) = onError(failure.panelText(context))
+
+                override fun onModelFailed(failure: LlmFailure) = onError(failure)
+
                 override fun onHot() {
                     if (ends.end(run)) logEnd(RunEnds.HOT)
-                    if (run == generation) listener.onError(ThermalPolicy.HOT_MESSAGE)
+                    if (run == generation) listener.onError(context.getString(R.string.ai_error_hot))
                 }
             },
         )
