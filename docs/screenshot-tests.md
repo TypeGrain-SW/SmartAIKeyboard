@@ -136,6 +136,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings rows that lead somewhere, with descriptions that fill two lines or are cut short (#271), `settings/nav_row/` | phone | light, dark, right to left, large font |
 | Settings: Toolbar buttons (#24), the default bar full with each tool's arrows and switch, then its end with the tools only in the tools panel and Reset to default, `settings/toolbar_buttons/`, `settings/toolbar_buttons_end/` | phone | light, dark, right to left |
 | Settings: Languages (#476) and the page of one language with its layouts and the keys drawn, `settings/languages/`, `settings/language/`; in Russian, `settings/languages_ru/`, `settings/language_ru/`; with only one language on, `settings/languages_one/` | phone, large tablet (light) | light, dark, right to left, 200 % font in both directions; light, 200 % font; light, right to left |
+| Settings: the languages to download (#955): the list with an update, a download on its way and one that failed, `settings/language_packs/`; before the list was asked for, `settings/language_packs_ask/` | phone | light, dark, right to left, 200 % font in both directions; light, right to left |
 
 The screenshots show the app as released, with a crash relay: each test sets an address that never
 resolves in place of the build's (`RelayShown`, through `CrashRelay.urlForTests`) and clears it after,

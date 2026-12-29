@@ -31,6 +31,8 @@ import com.github.dm17ryk.smartaikeyboard.llm.LlmProtocol
 import com.github.dm17ryk.smartaikeyboard.llm.LlmService
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
+import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
@@ -92,7 +94,14 @@ import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
+import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import com.github.dm17ryk.smartaikeyboard.packs.PackStore
+import com.github.dm17ryk.smartaikeyboard.settings.LanguagePackWork
 import java.util.Locale
 
 /**
@@ -346,17 +355,53 @@ enum class SettingsScreen(
     /** English's own page: its five layouts, AZERTY picked and drawn. */
     LANGUAGE("language", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS),
     LANGUAGE_RU("language_ru", SettingsPage.LANGUAGES, languages = LanguagesShot.LAYOUTS, russian = true),
+    /** The end of Languages with a catalogue (#955): an update, a language to download, one on its way, one that failed. */
+    LANGUAGE_PACKS("language_packs", SettingsPage.LANGUAGES, languages = LanguagesShot.PACKS, atEnd = true),
+    /** The same page before the list was asked for. */
+    LANGUAGE_PACKS_ASK("language_packs_ask", SettingsPage.LANGUAGES, languages = LanguagesShot.PACKS_ASK, atEnd = true),
 }
 
 /** The languages (#476) as an image shows them. */
 enum class LanguagesShot {
-    ALL, ONE, LAYOUTS;
+    ALL, ONE, LAYOUTS, PACKS, PACKS_ASK;
 
     fun prepare(app: Context) {
         clear(app)
         val languages = KeyboardLanguages(app)
         if (this == ONE) listOf("he", "ru").forEach { languages.setOn(it, false) }
         if (this == LAYOUTS) languages.setLayout("en", "azerty")
+        if (this == PACKS || this == PACKS_ASK) LanguagesUi.work = packs(app)
+    }
+
+    /** The app's own work over a network that gives the list and no pack; its thread is the caller's. */
+    private fun packs(app: Context): LanguagePackWork {
+        fun entry(id: String, name: String, english: String, size: Long) =
+            CatalogEntry(id, 1, 1, name, english, size, "0".repeat(64), listOf("https://packs.example/$id.zip"))
+        val list = listOf(
+            entry("ru", "Русский", "Russian", 3_400_000), entry("de", "Deutsch", "German", 2_900_000),
+            entry("uk", "Українська", "Ukrainian", 3_100_000), entry("fr", "Français", "French", 640_000),
+        )
+        val tasks = ArrayDeque<Runnable>()
+        val store = PackStore(
+            File(app.cacheDir, "packs-shot"),
+            { request ->
+                if (request.url.endsWith(".zip")) throw IOException("no answer")
+                HttpResponse(200, emptyMap(), ByteArray(1).inputStream())
+            },
+            "https://packs.example/catalog.json", { NetworkRule.Decision.GO }, { 1L shl 40 },
+            readCatalog = { _, _, _ -> CatalogResult.Ok(PackCatalog(1, list)) },
+        )
+        val work = LanguagePackWork(app, store, on = true) { tasks += it }
+        if (this == PACKS_ASK) return work
+        work.check()
+        tasks.removeFirst().run()
+        idle()
+        work.download(list[3])
+        tasks.removeFirst().run()
+        idle()
+        work.download(list[2])
+        work.job("uk")!!.done = 1_300_000
+        return work
     }
 
     fun show(activity: SettingsActivity) {
@@ -369,6 +414,7 @@ enum class LanguagesShot {
     companion object {
         fun clear(app: Context) {
             LanguagesUi.open = null
+            LanguagesUi.work = null
             app.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit()
                 .remove(TypingPrefs.KEY_LANGUAGES).remove(TypingPrefs.KEY_LANGUAGE_LAYOUTS).commit()
         }
@@ -909,7 +955,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 looks.map { SettingsCase(s, Device.PHONE, it) } + SettingsCase(s, Device.TABLET10, Look.LIGHT)
             } + listOf(SettingsScreen.LANGUAGES_RU, SettingsScreen.LANGUAGE_RU).flatMap { s ->
                 listOf(Look.LIGHT, Look.LARGEST_FONT).map { SettingsCase(s, Device.PHONE, it) }
-            } + listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.LANGUAGES_ONE, Device.PHONE, it) }
+            } + listOf(SettingsScreen.LANGUAGES_ONE, SettingsScreen.LANGUAGE_PACKS_ASK).flatMap { s ->
+                listOf(Look.LIGHT, Look.RTL).map { SettingsCase(s, Device.PHONE, it) }
+            } + looks.map { SettingsCase(SettingsScreen.LANGUAGE_PACKS, Device.PHONE, it) }
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }

@@ -1982,7 +1982,7 @@ class Corrector(
         val byText = ranked.associateBy { it.text }
         val out = LinkedHashMap<String, Suggestion>()
         for (i in typed.indices) {
-            for ((meant, _) in spellingSlips.meantFor(typed[i])) {
+            for ((meant, _) in spellingSlips.meantFor(typed[i], typed.getOrNull(i - 1))) {
                 val word = typed.substring(0, i) + meant + typed.substring(i + 1)
                 if (word in out) continue
                 val id = lexicon.rank(word) ?: continue
@@ -2679,7 +2679,7 @@ class Corrector(
     private fun isSpellingSlipOf(word: String, meant: String): Boolean {
         if (word.length != meant.length) return false
         val at = word.indices.filter { word[it] != meant[it] }
-        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]]) != null
+        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]], word.getOrNull(at[0] - 1)) != null
     }
 
     /** For tests: the near word [pickAutoCorrection] offers first on the strip for a ranked list (#803). */
@@ -2884,7 +2884,7 @@ class Corrector(
             typed.indices.none { i ->
                 val meant = s.text[i].lowercaseChar()
                 val typedCh = typed[i].lowercaseChar()
-                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh) != null)
+                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh, typed.getOrNull(i - 1)?.lowercaseChar()) != null)
             }
 
     /**
@@ -3810,7 +3810,7 @@ class Corrector(
     private fun misspeltWordsOf(form: String): Set<String> {
         if (!config.formSpellingSlipCheck) return emptySet()
         val out = HashSet<String>()
-        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i])) {
+        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i], form.getOrNull(i - 1))) {
             val word = form.substring(0, i) + meant + form.substring(i + 1)
             if (isCommon(word)) out += word
         }
@@ -3951,7 +3951,7 @@ class Corrector(
             if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
             val byKeys = if (me == null) base else base * me.confusionFactor(intended, typedCh)
-            val bySound = slips?.cost(intended, typedCh) ?: return byKeys
+            val bySound = slips?.cost(intended, typedCh, t.getOrNull(j - 2)) ?: return byKeys
             return minOf(byKeys, bySound)
         }
 
