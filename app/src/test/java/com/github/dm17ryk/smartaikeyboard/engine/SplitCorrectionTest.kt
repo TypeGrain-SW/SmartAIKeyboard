@@ -99,6 +99,15 @@ class SplitCorrectionTest {
     }
 
     @Test
+    fun `a hyphen typed in a frequent pair is no far key, the two words are only offered (#414, #621)`() {
+        for (typed in listOf("может-быть", "так-себе")) {
+            val r = ru.correct(typed, BigramModel.START)
+            assertEquals(r.toString(), typed.replace('-', ' '), r.suggestions.first().text)
+            assertNull(r.toString(), r.autoCorrection)
+        }
+    }
+
+    @Test
     fun `a near key in each word of a frequent glued pair is read (#414)`() {
         // Too many errors to go in without the touches, but the pair leads the strip.
         for ((c, typed, meant) in listOf(Triple(ru, "вскде", "все же"), Triple(ru, "Жтоде", "Это же"), Triple(en, "woththw", "with the"))) {
