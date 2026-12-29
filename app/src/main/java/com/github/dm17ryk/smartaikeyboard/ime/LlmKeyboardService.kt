@@ -1597,6 +1597,7 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
     }
 
@@ -1787,6 +1788,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
+        session.fieldStarted()
         fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
@@ -2502,9 +2504,12 @@ class LlmKeyboardService : InputMethodService() {
      * the next one, so what an earlier read found says nothing about it. A read that finds the cursor
      * elsewhere, where the report says, tells a tap that landed on a place the keyboard's edits left
      * ([readCursor], #791).
+     *
+     * Asked too for a report the keyboard's edits do not explain, with a word open and the newest of them still to be
+     * reported (#971): a selection from before the word (the app's own, the field just started) told late.
      */
     private fun ownCursorConfirmed(): Boolean {
-        if (!session.hasPendingEdit && !lateCheckDue) return false
+        if (session.currentWord.isEmpty() && !session.hasPendingEdit && !lateCheckDue) return false
         val known = expected.state?.takeIf { it.selStart == it.selEnd } ?: return false
         val ic = connection ?: return false
         val cursor = reportedCursor(ic) ?: return false
@@ -3700,7 +3705,7 @@ class LlmKeyboardService : InputMethodService() {
         noteSwapOffer(offer)
         // The toolbar shows the suggestions only while there is a word to suggest for, or an emoticon
         // or emoji to swap (#288), also over the emoji and clipboard panels it was put in from.
-        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen ||
+        val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen ||
             (offer == null && (emojiOpen || clipOpen))
         // Or once candidates come for the word the cursor was put in (#385): see [renderCursorWord].
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
@@ -3715,10 +3720,13 @@ class LlmKeyboardService : InputMethodService() {
         val corrector = if (!session.correctionEnabled) null else if (typedIn != null) session.corrector() else currentCorrector()
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
-        val code = if (session.correctionEnabled && word.isNotEmpty()) session.emojiCode else null
+        val code = if (session.correctionEnabled && word.isNotEmpty() && !panelOpen) session.emojiCode else null
         when {
             !session.correctionEnabled -> { s.show(emptyList()); loggedStrip = null }
             offer != null -> renderSwapOffer(word, offer)
+            // A word left open under a panel (#940): the toolbar covers the strip, so nothing is read or worked
+            // out for it. Closing the panel asks again.
+            panelOpen && word.isNotEmpty() -> { s.show(emptyList()); loggedStrip = null }
             code != null -> showEmojiCode(code, generation)
             corrector == null && correctors.isLoading(currentLangCode()) -> {
                 s.showStatus(getString(R.string.dictionary_loading))
@@ -4031,9 +4039,8 @@ class LlmKeyboardService : InputMethodService() {
     /** Shows the emoji panel in place of the keys, at the same height. */
     private fun openEmoji() {
         if (inputRoot == null) return
+        // The word being typed stays open, as under every panel (#940): closed again, it goes on.
         leavePanels()
-        connection?.finishComposingText()
-        session.reset()
         val panel = emojiPanel ?: EmojiPanelView(this, emojiPrefs).also { p ->
             p.onEmoji = { text -> commitEmoji(text) }
             p.onBackspace = { handleKeyEvent(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
@@ -4387,7 +4394,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun drawMe() {
         val info = currentInputEditorInfo ?: return
         if (inputRoot == null || !FieldPrivacy.of(info).aiTools) return
-        StyleHost().finishWord()
+        // The word being typed stays open until the art goes in (#940).
         val ic = connection ?: return
         val selected = ic.getSelectedText(0)?.toString().orEmpty()
         val typed = selected.isBlank()
@@ -4937,10 +4944,15 @@ class LlmKeyboardService : InputMethodService() {
     /** An emoji from the panel, or the toolbar's after a word: one key, waiting no longer than [readLimit] lets it (#782). */
     private fun commitEmoji(text: String) = readLimit.during(EMOJI_KIND) {
         val ic = connection ?: return@during
-        ic.finishComposingText()
-        session.reset()
         lastSpaceAt = 0L
-        ic.commitText(text, 1)
+        // The word being typed ends here: checked first, as before Space (#940), if it is still before the cursor.
+        if (session.correctionEnabled && !readLimit.plain && session.currentWord.isNotEmpty()) {
+            sessionEdit(ic) { dropLostWord(ic); session.onEmoji(text) }
+        } else {
+            ic.finishComposingText()
+            session.reset()
+            ic.commitText(text, 1)
+        }
         emojiInserted()
     }
 
@@ -4978,6 +4990,17 @@ class LlmKeyboardService : InputMethodService() {
             readFirst = reported
             readTaken = true
             return false
+        }
+
+        override fun cursorKept(): Int? = expected.cursor
+
+        override fun cursorNow(): Int? {
+            val ic = connection ?: return null
+            if (!readTaken) {
+                readFirst = reportedCursor(ic)
+                readTaken = true
+            }
+            return readFirst?.takeIf { it >= 0 }
         }
 
         /**
