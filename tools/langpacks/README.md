@@ -141,13 +141,17 @@ One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of m
 minutes as it has 30 MB; `--jobs 2` reads two at once. Do not run two builds with one work folder at the same time:
 they would write the same sentences.
 
-**The weight of Tatoeba's pairs:** counted together they weigh 0.7 of all Wikipedia pairs, so one of Tatoeba counts as some
-20 to 50. Bits per word on the tuning part, by that share:
+**The weight of Tatoeba's pairs:** counted together they weigh 0.3 of all Wikipedia pairs, so one of Tatoeba counts as some
+7 to 23. On the tuning part, by that share (bits per word; then what `PackEval.kt` measures, with two typists):
 
-| | about 0.2 | 0.3 | 0.5 to 0.7 | 1 |
+| | 0.13 to 0.2 | **0.3** | 0.5 to 0.7 | 1 |
 |---|---|---|---|---|
-| Spanish | 9.50 | 9.33 | 9.18 | 9.17 |
-| Ukrainian | 10.17 | 9.80 | 9.79 | 9.85 |
+| Bits, Spanish | 9.50 | 9.33 | 9.18 | 9.17 |
+| Bits, Ukrainian | 10.17 | 9.80 | 9.79 | 9.85 |
+| Slips put right, Ukrainian | 89.0%, 90.1% | 89.2%, 89.9% | 88.0%, 88.8% | |
+| Right words changed, Ukrainian | 0.5% | 0.7% | 0.7% | |
+
+More weight makes Tatoeba's own sentences cheaper, but the engine then puts fewer slips right.
 
 ### Measuring a pack
 

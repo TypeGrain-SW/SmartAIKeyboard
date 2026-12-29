@@ -4,8 +4,8 @@ The word pairs of a language pack (#989, part of #476). make_pack.py runs it.
 
 A pair is two words of the pack that stand side by side in one sentence; "<s>" is the start of a sentence. No pair goes
 across a sign, a foreign word or a word the pack does not have. A pair's count is its count in Wikipedia plus a factor
-times its count in Tatoeba. The factor makes the two texts nearly equal in size: TALK_SHARE times the words of Wikipedia
-for each word of Tatoeba (factor). A pair with a name counts by Wikipedia alone (Tatoeba's "Tom").
+times its count in Tatoeba. The factor gives the small text a part in the whole: TALK_SHARE times the words of Wikipedia
+for each word of Tatoeba (factor_of). A pair with a name counts by Wikipedia alone (Tatoeba's "Tom").
 """
 import collections
 import math
@@ -17,7 +17,7 @@ from pack_words import forget_rare, lines_of  # noqa: E402
 from read_text import FOREIGN, PART  # noqa: E402
 
 START = '<s>'
-TALK_SHARE = 0.7  # of all the pairs of Wikipedia, those of Tatoeba together; chosen on the tuning part (README.md)
+TALK_SHARE = 0.3  # of all the pairs of Wikipedia, those of Tatoeba together; chosen on the tuning part (README.md)
 MAX_PAIRS = 400000
 MIN_PAIR = 3
 MANY = 2800000  # pairs held at once
