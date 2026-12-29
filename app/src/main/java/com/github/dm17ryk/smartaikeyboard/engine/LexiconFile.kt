@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -79,7 +80,11 @@ object LexiconFile {
     /** "TGLX" read as a little-endian int. */
     const val MAGIC = 0x584C4754
 
-    /** The format version this code writes and reads. A change to the layout or to [CompactWordIndex]'s rules needs a new one. */
+    /**
+     * The format version this code writes and reads. A change to the layout or to [CompactWordIndex]'s rules needs
+     * a new one, and so does one to what the same text is read as ([Lexicon.load], [BigramModel.load], [Endings]):
+     * the files compiled on the phone from the packs' text (#993) are made again only then.
+     */
     const val VERSION = 2
 
     /** The file extension of a compiled word list: assets/dict/<lang>.lex. */
@@ -286,69 +291,219 @@ object LexiconFile {
 
     private fun align(n: Long): Long = (n + ALIGN - 1) / ALIGN * ALIGN
 
-    /**
-     * The compiled file of [lexicon], a word list built from its text ([Lexicon.load]) with
-     * [exclude] left out, and of [pairs], its word pairs read from their text ([BigramModel.load])
-     * when the language has them: the bytes to write as assets/dict/<lang>.lex.
-     */
-    fun write(lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null): ByteArray {
-        val s = lexicon.store as? HeapLexiconStore
-            ?: throw IllegalArgumentException("only a word list built from its text is compiled")
-        val index = s.index
-        val leftOut = s.leftOut.sorted()
-        val tables = pairs?.let { HeapPairTables(it, lexicon) }
-        val counts = Counts(
-            s.size, checkedSize(s.wordArray.sumOf { it.length.toLong() }), s.nodeCount, index.bits,
-            leftOut.size, checkedSize(leftOut.sumOf { it.length.toLong() }),
-            tables?.counts() ?: PairCounts.NONE,
-        )
-        val offsets = LongArray(Section.entries.size)
-        var end = HEADER_SIZE.toLong()
-        for (section in Section.entries) {
-            offsets[section.ordinal] = align(end)
-            end = offsets[section.ordinal] + counts.bytes(section)
-        }
-        val b = ByteBuffer.allocate(checkedSize(end)).order(ByteOrder.LITTLE_ENDIAN)
-        b.putInt(MAGIC_AT, MAGIC)
-        b.putInt(VERSION_AT, VERSION)
-        b.putInt(HEADER_SIZE_AT, HEADER_SIZE)
-        b.putInt(FILE_SIZE_AT, b.capacity())
-        b.putInt(WORDS_AT, counts.words)
-        b.putInt(WORD_CHARS_AT, counts.wordChars)
-        b.putInt(NODES_AT, counts.nodes)
-        b.putInt(SLOT_BITS_AT, index.bits)
-        b.putInt(ID_BITS_AT, index.idBits)
-        b.putInt(TOP_AT, Lexicon.TOP_PER_NODE)
-        b.putInt(LEFT_OUT_AT, counts.leftOut)
-        b.putInt(LEFT_OUT_CHARS_AT, counts.leftOutChars)
-        b.putInt(EXCLUDED_AT, excludedHash(exclude))
-        b.putDouble(FLOOR_AT, s.floorLogProb)
-        b.putInt(SECTIONS_AT, Section.entries.size)
-        putPairCounts(b, counts.pairs)
-        for (section in Section.entries) {
-            b.putInt(TABLE_AT + 8 * section.ordinal, offsets[section.ordinal].toInt())
-            b.putInt(TABLE_AT + 8 * section.ordinal + 4, counts.bytes(section).toInt())
-        }
-        fun at(section: Section) = offsets[section.ordinal].toInt()
-        putStrings(b, at(Section.WORD_STARTS), at(Section.WORD_CHARS), s.wordArray.asList())
-        for (id in 0 until counts.words) b.putDouble(at(Section.LOG_PROBS) + 8 * id, s.logProbs[id])
-        val generated = s.generated.toLongArray()
-        for (k in generated.indices) b.putLong(at(Section.GENERATED) + 8 * k, generated[k])
-        for (node in 0 until counts.nodes) {
-            b.putChar(at(Section.NODE_CHARS) + 2 * node, s.nodeChars[node])
-            b.putInt(at(Section.FIRST_CHILD) + 4 * node, s.firstChildren[node])
-            b.putInt(at(Section.NEXT_SIBLING) + 4 * node, s.nextSiblings[node])
-            b.putInt(at(Section.WORD_AT) + 4 * node, s.wordsAt[node])
-        }
-        for (k in s.tops.indices) b.putInt(at(Section.TOP) + 4 * k, s.tops[k])
-        for (k in index.table.indices) b.putInt(at(Section.INDEX) + 4 * k, index.table[k])
-        putStrings(b, at(Section.LEFT_OUT_STARTS), at(Section.LEFT_OUT_CHARS), leftOut)
-        // Without pairs every count is 0 and every pair section empty but the ending offsets' single 0.
-        if (tables != null) putPairs(b, tables, ::at)
-        b.putInt(CRC_AT, bodyCrc(b, b.capacity()))
-        return b.array()
+    /** The words and trie of a file: what goes into the sections up to [Section.LEFT_OUT_CHARS]. */
+    private abstract class WordPart(
+        val words: Int, val wordChars: Int, val nodes: Int, val leftOut: Int, val leftOutChars: Int, val floor: Double,
+    ) {
+        abstract fun write(section: Section, out: Body)
     }
 
+    /** A word list built from its text ([Lexicon.load]). */
+    private class HeapWords(private val s: HeapLexiconStore, private val left: List<String> = s.leftOut.sorted()) : WordPart(
+        s.size, checkedSize(s.wordArray.sumOf { it.length.toLong() }), s.nodeCount,
+        left.size, checkedSize(left.sumOf { it.length.toLong() }), s.floorLogProb,
+    ) {
+        override fun write(section: Section, out: Body) = when (section) {
+            Section.WORD_STARTS -> out.starts(s.wordArray.asList())
+            Section.WORD_CHARS -> out.chars(s.wordArray.asList())
+            Section.LOG_PROBS -> s.logProbs.forEach(out::double)
+            Section.GENERATED -> {
+                val generated = s.generated.toLongArray() // up to its last bit set only
+                for (k in 0 until (words + 63) / 64) out.long(if (k < generated.size) generated[k] else 0L)
+            }
+            Section.NODE_CHARS -> s.nodeChars.forEach(out::char)
+            Section.FIRST_CHILD -> out.ints(s.firstChildren)
+            Section.NEXT_SIBLING -> out.ints(s.nextSiblings)
+            Section.WORD_AT -> out.ints(s.wordsAt)
+            Section.TOP -> out.ints(s.tops)
+            Section.INDEX -> out.ints(s.index.table)
+            Section.LEFT_OUT_STARTS -> out.starts(left)
+            Section.LEFT_OUT_CHARS -> out.chars(left)
+            else -> throw IllegalStateException("section $section is no part of the words")
+        }
+    }
+
+    /** A word list of another compiled file, taken over byte by byte. */
+    private class CompiledWords(private val s: MappedLexiconStore) : WordPart(
+        s.size, s.bytes(Section.WORD_CHARS).limit() / 2, s.nodeCount,
+        s.leftOut.size, s.bytes(Section.LEFT_OUT_CHARS).limit() / 2, s.floorLogProb,
+    ) {
+        override fun write(section: Section, out: Body) = out.bytes(s.bytes(section))
+    }
+
+    /** Takes the bytes after the header one after the other, a chunk at a time, and their CRC. */
+    private class Body(private val sink: (chunk: ByteArray, size: Int) -> Unit) {
+        private val chunk = ByteArray(CRC_CHUNK)
+        private val b = ByteBuffer.wrap(chunk).order(ByteOrder.LITTLE_ENDIAN)
+        private val crc = CRC32()
+        private var passed = HEADER_SIZE.toLong()
+
+        private fun room(bytes: Int): ByteBuffer {
+            if (b.remaining() < bytes) flush()
+            return b
+        }
+
+        private fun flush() {
+            crc.update(chunk, 0, b.position())
+            sink(chunk, b.position())
+            passed += b.position()
+            bounds(b, 0, chunk.size)
+        }
+
+        fun char(v: Char) { room(2).putChar(v) }
+        fun int(v: Int) { room(4).putInt(v) }
+        fun long(v: Long) { room(8).putLong(v) }
+        fun double(v: Double) { room(8).putDouble(v) }
+        fun ints(values: IntArray) = values.forEach(::int)
+
+        /** Where each of [strings] starts, and where the last one ends. */
+        fun starts(strings: List<String>) {
+            var pos = 0
+            for (w in strings) { int(pos); pos += w.length }
+            int(pos)
+        }
+
+        fun chars(strings: List<String>) { for (w in strings) for (c in w) char(c) }
+
+        fun bytes(from: ByteBuffer) {
+            val view = from.duplicate()
+            bounds(view, 0, view.limit())
+            while (view.hasRemaining()) {
+                val n = minOf(room(1).remaining(), view.remaining())
+                view.get(chunk, b.position(), n)
+                bounds(b, b.position() + n, chunk.size)
+            }
+        }
+
+        /** Zeros up to [offset] of the file. */
+        fun padTo(offset: Long) { while (passed + b.position() < offset) room(1).put(0) }
+
+        /** The CRC of everything, all of it given to [sink]. */
+        fun finish(): Int {
+            flush()
+            return crc.value.toInt()
+        }
+    }
+
+    /** A compiled file about to be written: its [size] is known before a byte of it is. */
+    private class Plan(lexicon: Lexicon, private val exclude: Set<String>, pairs: BigramModel?) {
+        private val words: WordPart = when (val s = lexicon.store) {
+            is HeapLexiconStore -> HeapWords(s)
+            is MappedLexiconStore -> CompiledWords(s)
+            else -> throw IllegalArgumentException("not a word list that can be compiled")
+        }
+        private val tables = pairs?.let { HeapPairTables(it, lexicon) }
+        private val counts = Counts(
+            words.words, words.wordChars, words.nodes, CompactWordIndex.slotBits(words.words),
+            words.leftOut, words.leftOutChars, tables?.counts() ?: PairCounts.NONE,
+        )
+        private val offsets = LongArray(Section.entries.size)
+        val size: Int
+
+        init {
+            var end = HEADER_SIZE.toLong()
+            for (section in Section.entries) {
+                offsets[section.ordinal] = align(end)
+                end = offsets[section.ordinal] + counts.bytes(section)
+            }
+            size = checkedSize(end)
+        }
+
+        /** Gives every byte after the header to [sink], in order; the header that goes before them. */
+        fun write(sink: (chunk: ByteArray, size: Int) -> Unit): ByteArray {
+            val body = Body(sink)
+            for (section in Section.entries) {
+                body.padTo(offsets[section.ordinal])
+                // Without pairs every count is 0 and every pair section empty but the ending offsets' single 0.
+                when {
+                    section < Section.PAIR_TOTALS -> words.write(section, body)
+                    tables != null -> writePairs(section, tables, body)
+                }
+            }
+            body.padTo(size.toLong())
+            return header(body.finish())
+        }
+
+        private fun header(crc: Int): ByteArray {
+            val b = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+            b.putInt(MAGIC_AT, MAGIC)
+            b.putInt(VERSION_AT, VERSION)
+            b.putInt(HEADER_SIZE_AT, HEADER_SIZE)
+            b.putInt(FILE_SIZE_AT, size)
+            b.putInt(CRC_AT, crc)
+            b.putInt(WORDS_AT, counts.words)
+            b.putInt(WORD_CHARS_AT, counts.wordChars)
+            b.putInt(NODES_AT, counts.nodes)
+            b.putInt(SLOT_BITS_AT, counts.slotBits)
+            b.putInt(ID_BITS_AT, CompactWordIndex.idBitsFor(counts.words))
+            b.putInt(TOP_AT, Lexicon.TOP_PER_NODE)
+            b.putInt(LEFT_OUT_AT, counts.leftOut)
+            b.putInt(LEFT_OUT_CHARS_AT, counts.leftOutChars)
+            b.putInt(EXCLUDED_AT, excludedHash(exclude))
+            b.putDouble(FLOOR_AT, words.floor)
+            b.putInt(SECTIONS_AT, Section.entries.size)
+            putPairCounts(b, counts.pairs)
+            for (section in Section.entries) {
+                b.putInt(TABLE_AT + 8 * section.ordinal, offsets[section.ordinal].toInt())
+                b.putInt(TABLE_AT + 8 * section.ordinal + 4, counts.bytes(section).toInt())
+            }
+            return b.array()
+        }
+    }
+
+    /**
+     * The compiled file of [lexicon], a word list built from its text ([Lexicon.load]) with
+     * [exclude] left out, or one of a compiled file without pairs, and of [pairs], its word pairs read
+     * from their text ([BigramModel.load]) when the language has them: the bytes to write as
+     * assets/dict/<lang>.lex.
+     */
+    fun write(lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null): ByteArray {
+        val plan = Plan(lexicon, exclude, pairs)
+        val bytes = ByteArray(plan.size)
+        var at = HEADER_SIZE
+        plan.write { chunk, n ->
+            chunk.copyInto(bytes, at, 0, n)
+            at += n
+        }.copyInto(bytes)
+        return bytes
+    }
+
+    /**
+     * [write] into [file], a chunk at a time, so that it takes no memory of the file's size. [begin] is
+     * told the size before a byte is written, and may throw when there is no room for it. The header goes
+     * in last, once the rest is on the disk: a file cut off is not one [open] or [check] takes.
+     */
+    fun write(file: File, lexicon: Lexicon, exclude: Set<String>, pairs: BigramModel? = null, begin: (bytes: Long) -> Unit = {}) {
+        val plan = Plan(lexicon, exclude, pairs)
+        begin(plan.size.toLong())
+        RandomAccessFile(file, "rw").use { out ->
+            out.setLength(0)
+            out.seek(HEADER_SIZE.toLong())
+            val header = plan.write { chunk, n -> out.write(chunk, 0, n) }
+            out.fd.sync()
+            out.seek(0)
+            out.write(header)
+            out.fd.sync()
+        }
+    }
+
+    /**
+     * Compiles a word list on the phone (#993) from the text of its [words] and of its word [pairs] (null
+     * without any) into [target], the same bytes as [write] gives. In two steps, as the words and the pairs
+     * on the heap together, with the file, take twice the memory: the words go into [part] first, and
+     * the pairs are read over that file, mapped. [begin] is told the size of each file before it is written.
+     * The caller deletes [part].
+     */
+    fun compile(
+        words: () -> BufferedReader, pairs: (() -> BufferedReader)?, exclude: Set<String>,
+        part: File, target: File, begin: (bytes: Long) -> Unit = {},
+    ) {
+        // The list on the heap is let go when this call ends.
+        write(if (pairs == null) target else part, words().use { Lexicon.load(it, exclude) }, exclude, begin = begin)
+        if (pairs == null) return
+        val lexicon = open(map(part), exclude, checkBody = false)
+        write(target, lexicon, exclude, pairs().use { BigramModel.load(it, lexicon) }, begin)
+    }
     private fun putPairCounts(b: ByteBuffer, p: PairCounts) {
         b.putInt(FLAGS_AT, if (p.hasPairs) HAS_PAIRS else 0)
         b.putInt(CONTEXTS_AT, p.contexts)
@@ -366,36 +521,26 @@ object LexiconFile {
         Table.entries.map { b.getInt(PROBES_AT + 4 * it.ordinal) },
     )
 
-    /** Writes the word pairs and endings of [t] into their sections ([at]), each map slot by slot. */
-    private fun putPairs(b: ByteBuffer, t: HeapPairTables, at: (Section) -> Int) {
-        fun ints(section: Section, values: IntArray) { for ((k, v) in values.withIndex()) b.putInt(at(section) + 4 * k, v) }
-        ints(Section.PAIR_TOTALS, t.pairs.totals)
-        ints(Section.PAIR_TYPES, t.pairs.typeCounts)
-        ints(Section.ENDING_OF_WORD, t.endings.endingOfWord)
-        putStrings(b, at(Section.ENDING_KEY_STARTS), at(Section.ENDING_KEY_CHARS), t.endingKeys)
-        for ((k, share) in t.endings.shares.withIndex()) b.putDouble(at(Section.ENDING_SHARES) + 8 * k, share)
-        ints(Section.CLASS_OF_CONTEXT, t.endings.classOfContext)
-        ints(Section.CLASS_TOTALS, t.endings.classTotals)
-        ints(Section.WORD_TOTALS, t.endings.wordTotals)
-        for ((table, map) in Table.entries.zip(t.maps())) {
-            MappedLongIntMap.put(
-                b, map, at(sectionOf(table, Part.KEYS)), at(sectionOf(table, Part.COUNTS)), at(sectionOf(table, Part.USED)),
-            )
+    /** Writes the word pairs and endings of [t] that belong into [section], each map slot by slot. */
+    private fun writePairs(section: Section, t: HeapPairTables, out: Body) {
+        val table = section.table
+        if (table != null) return MappedLongIntMap.write(t.maps()[table.ordinal], section.part!!, out::long, out::int)
+        when (section) {
+            Section.PAIR_TOTALS -> out.ints(t.pairs.totals)
+            Section.PAIR_TYPES -> out.ints(t.pairs.typeCounts)
+            Section.ENDING_OF_WORD -> out.ints(t.endings.endingOfWord)
+            Section.ENDING_KEY_STARTS -> out.starts(t.endingKeys)
+            Section.ENDING_KEY_CHARS -> out.chars(t.endingKeys)
+            Section.ENDING_SHARES -> t.endings.shares.forEach(out::double)
+            Section.CLASS_OF_CONTEXT -> out.ints(t.endings.classOfContext)
+            Section.CLASS_TOTALS -> out.ints(t.endings.classTotals)
+            Section.WORD_TOTALS -> out.ints(t.endings.wordTotals)
+            else -> throw IllegalStateException("section $section is no part of the pairs")
         }
     }
-
     private fun checkedSize(n: Long): Int {
         require(n <= Int.MAX_VALUE) { "a compiled word list holds at most ${Int.MAX_VALUE} bytes, not $n" }
         return n.toInt()
-    }
-
-    private fun putStrings(b: ByteBuffer, startsAt: Int, charsAt: Int, strings: List<String>) {
-        var pos = 0
-        for ((k, w) in strings.withIndex()) {
-            b.putInt(startsAt + 4 * k, pos)
-            for (c in w) b.putChar(charsAt + 2 * pos++, c)
-        }
-        b.putInt(startsAt + 4 * strings.size, pos)
     }
 
     /** CRC-32 of bytes [HEADER_SIZE] up to [size] of [buffer], read through a copy of its position. */
@@ -507,9 +652,11 @@ object LexiconFile {
      * version, the header size, the length its header gives and the CRC of its body. A bad block of
      * the storage shows here as an [IOException] (where a read through a map would stop the app).
      *
+     * With [exclude], it must have left out these words too, as [open] asks.
+     *
      * @throws LexiconFormatException when it is not a whole, undamaged file of this version.
      */
-    fun check(input: InputStream) {
+    fun check(input: InputStream, exclude: Set<String>? = null) {
         val header = ByteArray(HEADER_SIZE)
         val got = readFully(input, header, 0)
         checkHeader(header, got)
@@ -517,6 +664,7 @@ object LexiconFile {
         fun expect(ok: Boolean, problem: () -> String) {
             if (!ok) throw LexiconFormatException("compiled word list: ${problem()}")
         }
+        expect(exclude == null || h.getInt(EXCLUDED_AT) == excludedHash(exclude)) { "compiled with other misspellings left out" }
         val crc = CRC32()
         val chunk = ByteArray(CRC_CHUNK)
         var size = HEADER_SIZE.toLong()
@@ -622,6 +770,9 @@ internal class MappedLexiconStore(
     val onHeap: Boolean get() = sections.firstOrNull()?.isDirect == false
 
     private fun view(section: LexiconFile.Section): ByteBuffer = sections[section.ordinal]
+
+    /** The bytes of [section], as the file has them. */
+    fun bytes(section: LexiconFile.Section): ByteBuffer = view(section)
 
     private fun ints(section: LexiconFile.Section): IntBuffer = view(section).asIntBuffer()
 

@@ -69,9 +69,9 @@ internal class LanguagePackWork(
     @StringRes
     fun problem(id: String): Int? = failed[id]
 
-    /** The version and the bytes of the installed pack of the language [id]; null without one. */
+    /** The version of the installed pack of the language [id] and the bytes it takes, its compiled words included; null without one. */
     fun installed(id: String): Pair<Int, Long>? = store.installed().firstOrNull { it.id == id }
-        ?.let { pack -> pack.manifest.version to pack.manifest.files.values.sumOf { it.bytes } }
+        ?.let { pack -> pack.manifest.version to pack.manifest.files.values.sumOf { it.bytes } + pack.compiled.length() }
 
     /** Fetches the list. */
     fun check() {
