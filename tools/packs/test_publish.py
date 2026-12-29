@@ -294,6 +294,22 @@ class PublishTest(unittest.TestCase):
         self.good(self.publish('--take-back', 'de'))
         self.assertEqual((3, {}), self.listed(self.world.main))
 
+    def test_a_take_back_cut_short_is_mended_by_the_same_command(self):
+        path = self.pack('de')
+        self.good(self.publish('--first'))
+        os.remove(path)
+        before = dict(self.world.main), dict(self.world.spare)
+        for cut in range(4):  # the last pack goes: two files GitHub, two files R2
+            with self.subTest(cut):
+                self.world.main, self.world.spare = map(dict, before)
+                self.world.log.clear()
+                self.world.fail_at = cut
+                self.refused('NOT FINISHED', self.publish('--take-back', 'de'))
+                self.world.fail_at = None
+                self.good(self.publish('--take-back', 'de'))
+                self.assertEqual({}, self.listed(self.world.main)[1])
+                self.assertEqual(self.world.main[publish.CATALOG], self.world.spare[publish.CATALOG])
+
     def test_nothing_is_published_blindly(self):
         self.pack()
         self.world.down = {publish.SPARE}

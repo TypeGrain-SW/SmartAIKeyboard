@@ -198,9 +198,9 @@ def check_changes(old, new, take_back):
     """Refuses a pack that is gone, older or other than the published one, unless its language is in [take_back]."""
     before = {p['id']: p for p in old['packs']} if old else {}
     after = {p['id']: p for p in new['packs']}
-    for lang in take_back:
+    for lang in take_back:  # not refused: a run cut short may have taken it back at one address already
         if lang not in before or lang in after and after[lang]['version'] >= before[lang]['version']:
-            raise Refused(f'--take-back {lang}: the published pack is not newer than the one in the folder')
+            print(f'note: --take-back {lang} changes nothing in the newest published catalogue')
     for lang, pack in before.items():
         now = after.get(lang)
         if now and now['version'] == pack['version'] and now['sha256'] != pack['sha256']:
