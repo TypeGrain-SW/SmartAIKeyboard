@@ -5,15 +5,15 @@
     <string name="panel_error_stopped">ИИ-модель остановилась. Попробуйте ещё раз.</string>
     <string name="panel_error_process_stopped">ИИ-модель остановилась, возможно, не хватило памяти. Закройте другие приложения и попробуйте ещё раз.</string>
     <string name="panel_error_unsupported">Этот телефон не может запускать ИИ-модель: нужны Android 14 и 64-битный процессор ARM.</string>
-    <string name="panel_error_not_loaded">ИИ-модель не загрузилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на телефоне.</string>
-    <string name="panel_error_failed">ИИ-модель не справилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на телефоне.</string>
+    <string name="panel_error_not_loaded">ИИ-модель не загрузилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на устройстве.</string>
+    <string name="panel_error_failed">ИИ-модель не справилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на устройстве.</string>
     <string name="panel_fallback">Модель %1$s не запустилась, поэтому клавиатура вернулась к %2$s. Попробуйте ещё раз.</string>
     <string name="panel_ai_starting">Запускаю ИИ-модель…</string>
     <string name="panel_ai_loading">Загружаю ИИ-модель…</string>
     <string name="panel_ai_picking">ИИ-модель выбирает эмодзи…</string>
     <string name="panel_on_phone">На этом телефоне</string>
     <string name="panel_style_runs">Работает на этом телефоне с моделью %1$s. Ничего не уходит с телефона.</string>
-    <string name="panel_style_get_model">Сначала скачайте модель: Настройки → ИИ на телефоне. Кнопка %1$s открывает эти настройки.</string>
+    <string name="panel_style_get_model">Сначала скачайте модель: Настройки → ИИ на устройстве. Кнопка %1$s открывает эти настройки.</string>
     <string name="panel_starting">Запускаю…</string>
     <string name="panel_loading_model">Загружаю модель…</string>
     <string name="panel_warm">медленнее: телефон нагрелся</string>
@@ -38,8 +38,8 @@
     <string name="panel_already_in">Текст уже на нужном языке: %1$s.</string>
     <string name="panel_same_language">Язык текста и язык перевода совпадают. Выберите другой.</string>
     <string name="panel_unknown_language">Не удалось определить язык текста. Выберите его в первом списке.</string>
-    <string name="panel_get_ai_or_fast">ИИ-модель ещё не скачана. Скачайте её: Настройки → ИИ на телефоне, или нажмите «ИИ», чтобы перейти на «Быстро».</string>
-    <string name="panel_get_ai_for_language">Языковых пакетов Google нет для: %1$s. Это может перевести ИИ-модель: скачайте её в Настройки → ИИ на телефоне.</string>
+    <string name="panel_get_ai_or_fast">ИИ-модель ещё не скачана. Скачайте её: Настройки → ИИ на устройстве, или нажмите «ИИ», чтобы перейти на «Быстро».</string>
+    <string name="panel_get_ai_for_language">Языковых пакетов Google нет для: %1$s. Это может перевести ИИ-модель: скачайте её: Настройки → ИИ на устройстве.</string>
     <string name="panel_detect_not_found">Язык ещё не определён: выберите его в первом списке.</string>
     <string name="panel_copied">Скопировано</string>
     <string name="panel_already_in_field">Уже в поле</string>
@@ -58,12 +58,24 @@
     <string name="art_this_app">это приложение</string>
     <string name="art_code_block">в блоке кода</string>
     <string name="art_over_editor">Слишком длинно для %1$s: %2$d из %3$d символов · %4$s</string>
-    <string name="art_use_editor">Больше %2$d символов (%1$s): отправьте из расширенного редактора · %3$d символов · %4$s</string>
-    <string name="art_may_wrap">Строки могут переноситься: %1$d колонок без блока кода · %2$d символов</string>
-    <string name="art_whole_in_editor">Строки не переносятся, если отправить из расширенного редактора (%1$s) · %2$s · %3$d символов</string>
-    <string name="art_size">%1$s · %2$d символов · %3$s</string>
+    <string name="art_use_editor">Больше %2$d символов (%1$s): отправьте из расширенного редактора · %3$s · %4$s</string>
+    <string name="art_may_wrap">Строки могут переноситься: %1$s без блока кода · %2$s</string>
+    <string name="art_whole_in_editor">Строки не переносятся, если отправить из расширенного редактора (%1$s) · %2$s · %3$s</string>
+    <string name="art_size">%1$s · %2$s · %3$s</string>
     <string name="panel_ai_on_phone">ИИ-модель на этом телефоне</string>
     <string name="panel_style_unreadable">Текст этого поля нельзя прочитать. Попробуйте в другом поле ввода.</string>
     <string name="panel_style_empty">Сначала напишите или выделите текст.</string>
     <string name="panel_stopped">Остановлено</string>
+    <plurals name="art_characters">
+        <item quantity="one">%1$d символ</item>
+        <item quantity="few">%1$d символа</item>
+        <item quantity="many">%1$d символов</item>
+        <item quantity="other">%1$d символа</item>
+    </plurals>
+    <plurals name="art_columns">
+        <item quantity="one">%1$d колонка</item>
+        <item quantity="few">%1$d колонки</item>
+        <item quantity="many">%1$d колонок</item>
+        <item quantity="other">%1$d колонки</item>
+    </plurals>
 </resources>

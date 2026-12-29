@@ -54,7 +54,7 @@ internal class ResultArea(context: Context, result: View, private val status: Te
     private val badge = ImageView(context).apply {
         setImageResource(R.drawable.google_translate_white)
         scaleType = ImageView.ScaleType.CENTER
-        contentDescription = GOOGLE
+        contentDescription = context.getString(R.string.translate_google_badge)
         visibility = GONE
     }
 
@@ -95,6 +95,18 @@ internal class ResultArea(context: Context, result: View, private val status: Te
         return taken
     }
 
+    /**
+     * Shows [text] in the status line. [whole]: a problem that says what to do next takes the lines it needs,
+     * up to [WHOLE_LINES], from the result above; anything else keeps to one line.
+     */
+    fun setStatus(text: String, whole: Boolean = false) {
+        status.text = text
+        status.maxLines = if (whole) WHOLE_LINES else 1
+        val height = if (whole) ViewGroup.LayoutParams.WRAP_CONTENT else dp(STATUS_DP)
+        status.minHeight = dp(STATUS_DP)
+        if (status.layoutParams.height != height) status.layoutParams = status.layoutParams.apply { this.height = height }
+    }
+
     /** Shows or hides Report; the status line ends before it. */
     fun setReportable(on: Boolean) {
         report.visibility = if (on) VISIBLE else GONE
@@ -129,11 +141,10 @@ internal class ResultArea(context: Context, result: View, private val status: Te
 
     companion object {
         private const val STATUS_DP = 20
+        private const val WHOLE_LINES = 4
         private const val TOUCH_DP = PanelControl.TOUCH_DP
         private const val SIDE_DP = 12
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        /** What the badge says, for TalkBack. */
-        const val GOOGLE = "Powered by Google Translate"
         private const val WHITE = 0xFFFFFFFF.toInt()
         /** The gray of the words on Google's color and grayscale badges. */
         private const val BADGE_GRAY = 0xFF757575.toInt()

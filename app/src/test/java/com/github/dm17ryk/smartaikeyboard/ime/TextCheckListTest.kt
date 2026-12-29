@@ -129,4 +129,12 @@ class TextCheckListTest {
     private companion object {
         const val OFFSET = 6
     }
+
+    @Test
+    fun `an arrow points the way the text before it runs`() {
+        assertEquals("→", TextCheckList.arrowAfter("EN"))
+        assertEquals("→", TextCheckList.arrowAfter("🇷🇺 Русский"))
+        assertEquals("←", TextCheckList.arrowAfter("🔍 זיהוי"))
+        assertEquals("←", TextCheckList.arrowAfter("🇮🇱 עברית"))
+    }
 }

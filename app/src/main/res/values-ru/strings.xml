@@ -93,7 +93,7 @@
     <string name="quick_fix_empty">Сначала напишите или выделите текст</string>
     <string name="quick_fix_too_long">Слишком длинно: выделите до %1$d символов</string>
     <string name="quick_fix_no_model">Скачайте ИИ-модель · Открыть</string>
-    <string name="quick_fix_no_model_desc">ИИ-модель не скачана. Нажмите, чтобы открыть Настройки, ИИ на телефоне</string>
+    <string name="quick_fix_no_model_desc">ИИ-модель не скачана. Нажмите, чтобы открыть Настройки, ИИ на устройстве</string>
     <string name="quick_fix_unreadable">Текст этого поля нельзя прочитать</string>
     <string name="quick_fix_changed">Текст изменился за это время: оставлен как был</string>
     <string name="quick_fix_no_answer">Ответа нет. Попробуйте ещё раз</string>

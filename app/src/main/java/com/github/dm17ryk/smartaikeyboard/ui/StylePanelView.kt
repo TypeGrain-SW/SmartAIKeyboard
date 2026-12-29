@@ -184,9 +184,8 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         if (hint) answerScroll.scrollTo(0, 0) else answerScroll.post { answerScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    fun showStatus(text: String) {
-        status.text = text
-    }
+    /** [whole]: a problem, shown to its end over more than one line. */
+    fun showStatus(text: String, whole: Boolean = false) = resultArea.setStatus(text, whole)
 
     /**
      * The own instruction (#328): [instruction] in its field (blank: the question "What should I do with

@@ -229,9 +229,8 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         if (hint) answerScroll.scrollTo(0, 0) else answerScroll.post { answerScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    fun showStatus(text: String) {
-        status.text = text
-    }
+    /** [whole]: a problem, shown to its end over more than one line. */
+    fun showStatus(text: String, whole: Boolean = false) = resultArea.setStatus(text, whole)
 
     /**
      * The row under the answer: [label] ("Download Russian (about 30 MB)"), or null to hide it. [wifiOnly]

@@ -324,7 +324,7 @@ class TranslatePanelController(
                 if (run != generation) return
                 running = false
                 busy = false
-                view.showStatus(message)
+                view.showStatus(message, whole = true)
                 refresh()
             }
         })
@@ -717,7 +717,7 @@ class TranslatePanelController(
     }
 
     private fun menuLabel(item: MenuItem): String = when (item) {
-        is MenuItem.Recent -> "${side(item.pair.from)}  →  ${side(item.pair.to)}"
+        is MenuItem.Recent -> side(item.pair.from).let { from -> "$from  ${TextCheckList.arrowAfter(from)}  ${side(item.pair.to)}" }
         MenuItem.Detect -> "$DETECT_ICON ${context.getString(R.string.translate_detect_menu)}"
         is MenuItem.Language -> {
             val native = name(item.code)
@@ -740,7 +740,7 @@ class TranslatePanelController(
     /** "EN → RU" for the typing line. */
     private fun pairShort(): String {
         val from = if (pair.from == DETECT) (detected ?: context.getString(R.string.translate_auto)) else pair.from
-        return "${from.uppercase(Locale.ROOT)} → ${extraName(context, pair.to) ?: TranslateLogic.shortName(pair.to)}"
+        return "${from.uppercase(Locale.ROOT)} ${TextCheckList.arrowAfter(from)} ${extraName(context, pair.to) ?: TranslateLogic.shortName(pair.to)}"
     }
 
     /** The language's name in that language ("Русский"). */

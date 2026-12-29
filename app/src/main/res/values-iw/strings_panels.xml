@@ -5,15 +5,15 @@
     <string name="panel_error_stopped">מודל ה-AI נעצר. נסו שוב.</string>
     <string name="panel_error_process_stopped">מודל ה-AI נעצר, אולי בגלל חוסר זיכרון. סגרו אפליקציות אחרות ונסו שוב.</string>
     <string name="panel_error_unsupported">הטלפון הזה לא יכול להריץ את מודל ה-AI: נדרשים Android 14 ומעבד ARM של 64 ביט.</string>
-    <string name="panel_error_not_loaded">מודל ה-AI לא נטען. נסו שוב, או בחרו מודל אחר: הגדרות ← AI במכשיר.</string>
-    <string name="panel_error_failed">מודל ה-AI נכשל. נסו שוב, או בחרו מודל אחר: הגדרות ← AI במכשיר.</string>
+    <string name="panel_error_not_loaded">מודל ה-AI לא נטען. נסו שוב, או בחרו מודל אחר: הגדרות ← בינה מלאכותית במכשיר.</string>
+    <string name="panel_error_failed">מודל ה-AI נכשל. נסו שוב, או בחרו מודל אחר: הגדרות ← בינה מלאכותית במכשיר.</string>
     <string name="panel_fallback">המודל %1$s לא הצליח לרוץ, ולכן המקלדת חזרה אל %2$s. נסו שוב.</string>
     <string name="panel_ai_starting">מפעיל את מודל ה-AI…</string>
     <string name="panel_ai_loading">טוען את מודל ה-AI…</string>
     <string name="panel_ai_picking">מודל ה-AI בוחר אמוג\'י…</string>
     <string name="panel_on_phone">בטלפון הזה</string>
     <string name="panel_style_runs">פועל בטלפון הזה עם %1$s. שום דבר לא יוצא ממנו.</string>
-    <string name="panel_style_get_model">קודם הורידו את המודל: הגדרות ← AI במכשיר. הכפתור %1$s פותח אותן.</string>
+    <string name="panel_style_get_model">קודם הורידו את המודל: הגדרות ← בינה מלאכותית במכשיר. הכפתור %1$s פותח אותן.</string>
     <string name="panel_starting">מתחיל…</string>
     <string name="panel_loading_model">טוען את המודל…</string>
     <string name="panel_warm">לאט יותר: הטלפון התחמם</string>
@@ -30,7 +30,7 @@
     <string name="panel_too_long">הטקסט ארוך מדי. סמנו חלק ממנו, עד %1$d תווים.</string>
     <string name="panel_finding_language">מזהה את השפה…</string>
     <string name="panel_translating">מתרגם…</string>
-    <string name="panel_needs_pack">לתרגום %1$s → %2$s נדרשת חבילת שפה של Google ‏(%3$s). היא יורדת פעם אחת, ואחר כך התרגום עובד בלי אינטרנט.</string>
+    <string name="panel_needs_pack">לתרגום %1$s ← %2$s נדרשת חבילת שפה של Google ‏(%3$s). היא יורדת פעם אחת, ואחר כך התרגום עובד בלי אינטרנט.</string>
     <string name="panel_download_waiting">שום דבר לא יורד עד שתקישו על ״הורדה״.</string>
     <string name="panel_downloading">מוריד…</string>
     <string name="panel_downloading_wifi">מוריד… ממתין ל-Wi-Fi.</string>
@@ -38,8 +38,8 @@
     <string name="panel_already_in">הטקסט כבר בשפה הזאת: %1$s.</string>
     <string name="panel_same_language">שפת הטקסט ושפת התרגום זהות. בחרו שפה אחרת.</string>
     <string name="panel_unknown_language">לא הצלחתי לזהות את שפת הטקסט. בחרו אותה ברשימה הראשונה.</string>
-    <string name="panel_get_ai_or_fast">מודל ה-AI עדיין לא הורד. הורידו אותו: הגדרות ← AI במכשיר, או הקישו על AI כדי לעבור ל״מהיר״.</string>
-    <string name="panel_get_ai_for_language">אין חבילות שפה של Google עבור %1$s. מודל ה-AI במכשיר יכול לתרגם: הורידו אותו בהגדרות ← AI במכשיר.</string>
+    <string name="panel_get_ai_or_fast">מודל ה-AI עדיין לא הורד. הורידו אותו: הגדרות ← בינה מלאכותית במכשיר, או הקישו על AI כדי לעבור ל״מהיר״.</string>
+    <string name="panel_get_ai_for_language">אין חבילות שפה של Google עבור %1$s. מודל ה-AI במכשיר יכול לתרגם: הורידו אותו בהגדרות ← בינה מלאכותית במכשיר.</string>
     <string name="panel_detect_not_found">השפה עוד לא זוהתה: בחרו אותה ברשימה הראשונה.</string>
     <string name="panel_copied">הועתק</string>
     <string name="panel_already_in_field">כבר בשדה</string>
@@ -58,12 +58,22 @@
     <string name="art_this_app">האפליקציה הזאת</string>
     <string name="art_code_block">בבלוק קוד</string>
     <string name="art_over_editor">ארוך מדי ל%1$s:‏ %2$d מתוך %3$d תווים · %4$s</string>
-    <string name="art_use_editor">מעל %2$d תווים (%1$s): שלחו מהעורך המורחב · %3$d תווים · %4$s</string>
-    <string name="art_may_wrap">השורות עלולות להישבר: %1$d עמודות בלי בלוק קוד · %2$d תווים</string>
-    <string name="art_whole_in_editor">השורות נשארות שלמות בשליחה מהעורך המורחב (%1$s)‏ · %2$s · %3$d תווים</string>
-    <string name="art_size">%1$s · %2$d תווים · %3$s</string>
+    <string name="art_use_editor">מעל %2$d תווים (%1$s): שלחו מהעורך המורחב · %3$s · %4$s</string>
+    <string name="art_may_wrap">השורות עלולות להישבר: %1$s בלי בלוק קוד · %2$s</string>
+    <string name="art_whole_in_editor">השורות נשארות שלמות בשליחה מהעורך המורחב (%1$s)‏ · %2$s · %3$s</string>
+    <string name="art_size">%1$s · %2$s · %3$s</string>
     <string name="panel_ai_on_phone">מודל AI בטלפון הזה</string>
     <string name="panel_style_unreadable">אי אפשר לקרוא את הטקסט בשדה הזה. נסו בשדה טקסט אחר.</string>
     <string name="panel_style_empty">קודם הקלידו או סמנו טקסט.</string>
     <string name="panel_stopped">נעצר</string>
+    <plurals name="art_characters">
+        <item quantity="one">תו אחד</item>
+        <item quantity="two">שני תווים</item>
+        <item quantity="other">%1$d תווים</item>
+    </plurals>
+    <plurals name="art_columns">
+        <item quantity="one">עמודה אחת</item>
+        <item quantity="two">שתי עמודות</item>
+        <item quantity="other">%1$d עמודות</item>
+    </plurals>
 </resources>

@@ -202,4 +202,5 @@
     <string name="menu_close">Закрыть</string>
     <string name="menu_close_desc">Закрыть список</string>
     <string name="translate_open_ai_settings">Открыть «ИИ на устройстве»</string>
+    <string name="translate_google_badge">Перевод выполнен Google Translate</string>
 </resources>

@@ -199,4 +199,5 @@
     <string name="menu_close">סגירה</string>
     <string name="menu_close_desc">סגירת הרשימה</string>
     <string name="translate_open_ai_settings">פתיחת ״בינה מלאכותית במכשיר״</string>
+    <string name="translate_google_badge">התרגום מופעל על ידי Google Translate</string>
 </resources>

@@ -39,7 +39,10 @@ object TextCheckList {
 
     /** "before → after", the arrow pointing the way the text runs (← in Hebrew). */
     fun arrow(shown: Shown): String =
-        if (rightToLeft(shown.before)) "${shown.before} ← ${shown.after}" else "${shown.before} → ${shown.after}"
+        "${shown.before} ${arrowAfter(shown.before)} ${shown.after}"
+
+    /** The arrow to what follows [text], pointing the way the text runs. */
+    fun arrowAfter(text: String): String = if (rightToLeft(text)) "←" else "→"
 
     /** Whether [text]'s first letter of a strong direction is right to left (Hebrew, Arabic). */
     fun rightToLeft(text: String): Boolean {

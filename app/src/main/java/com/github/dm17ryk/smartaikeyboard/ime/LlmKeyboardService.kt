@@ -131,6 +131,9 @@ class LlmKeyboardService : InputMethodService() {
     private var styleOpen = false
     /** The Translate panel (#149); made the first time it opens. */
     private var translatePanel: TranslatePanelController? = null
+
+    /** The phone's languages [stylePanel] and [translatePanel] were built in: their labels are read once (#185). */
+    private var panelLocales: android.os.LocaleList? = null
     private var translateOpen = false
     /** Type for Translate: the keys are shown, and what they type goes into the panel, not the field. */
     private var translateTyping = false
@@ -2604,6 +2607,15 @@ class LlmKeyboardService : InputMethodService() {
         translatePanel?.let { p -> p.close(); (p.inputBar.parent as? android.view.ViewGroup)?.removeView(p.inputBar) }
         translateOpen = false
         translateTyping = false
+        // These two outlive the input view, but not the phone's language: the next opening builds them anew (#185).
+        val locales = resources.configuration.locales
+        if (locales != panelLocales) {
+            stylePanel?.destroy()
+            stylePanel = null
+            translatePanel?.destroy()
+            translatePanel = null
+            panelLocales = locales
+        }
         toolsPanel = null
         toolsOpen = false
         clipPanel = null
