@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language packs in Settings > Languages: download, update, remove (#476) -->
+    <string name="language_packs_updates">Updates</string>
+    <string name="language_packs_update">Update</string>
+    <string name="language_packs_more">More languages</string>
+    <string name="language_packs_all_here">Every language there is can be typed on this phone.</string>
+    <string name="language_packs_ask">Show the languages</string>
+    <string name="language_packs_ask_note">The list comes from the internet. Nothing about you or your typing is sent.</string>
+    <string name="language_packs_named">%1$s: %2$s</string>
+    <string name="language_packs_kb">%1$d KB</string>
+    <string name="language_packs_downloaded">Download</string>
+    <string name="language_packs_takes">It takes %1$s on this phone.</string>
+    <string name="language_packs_remove">Remove</string>
+    <string name="language_packs_remove_title">Remove %1$s?</string>
+    <string name="language_packs_remove_text">It leaves the keyboard and its files are deleted. You can download it again.</string>
+    <string name="language_packs_remove_update">The downloaded version is deleted. The language stays, as it came with the app.</string>
+    <string name="language_packs_not_removed">It could not be removed. Try again.</string>
+    <string name="language_packs_network">The connection was lost. Try again.</string>
+    <string name="language_packs_offline">There is no connection now. Try again later.</string>
+    <string name="language_packs_wifi">Downloads wait for Wi-Fi. To use mobile data, allow it on the Downloads page.</string>
+    <string name="language_packs_server">The server did not give the file. Try again later.</string>
+    <string name="language_packs_broken">The file that came is damaged, so it was not used. Try again.</string>
+    <string name="language_packs_space">There is not enough room on the phone, or the file could not be saved.</string>
+    <string name="language_packs_cancelled">Cancelled</string>
+    <string name="language_packs_new_app">This needs a newer Typegrain. Update the app first.</string>
+    <string name="language_packs_list_refused">The list could not be checked, so it was not used. Try again later.</string>
+    <string name="language_packs_card">Your phone uses a language that is not on the keyboard yet. More languages can be downloaded.</string>
+    <string name="language_packs_card_open">See languages</string>
+</resources>
