@@ -122,6 +122,23 @@ class Pack(unittest.TestCase):
             make_pack.main(['--lang', 'hi', '--downloads', root, '--work', root, '--out', root])
         self.assertIn('no layout', str(stop.exception))
 
+    def test_a_language_of_the_app_keeps_its_rules(self):
+        manifest = make_pack.manifest_of('ru', 1, {}, [])
+        with open(os.path.join(make_pack.BUNDLED, 'ru', 'manifest.json'), encoding='utf-8') as f:
+            self.assertEqual(manifest['rules'], json.load(f)['rules'])
+        self.assertEqual(manifest['rules']['equivalentLetters'], {'ё': 'е'})
+        self.assertGreaterEqual(manifest['minFormat'], 3)  # what its particles need
+        self.assertIn('wordPrefixes', make_pack.rules_of('he'))
+        self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
+
+    def test_the_index_of_a_dump_is_not_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            names = ['eswiki-20260101-pages-articles-multistream-index.txt.bz2', 'eswiki-20260101-pages-articles-multistream.xml.bz2',
+                     'eswiki-20260101-pages-articles-multistream-index1.txt-p1p9.bz2', 'eswiki-20260101-pages-articles1.xml-p1p9.bz2']
+            for name in names:
+                open(os.path.join(root, name), 'w').close()
+            self.assertEqual([os.path.basename(p) for p in make_pack.wiki_dumps(root, 'es')], [names[1], names[3]])
+
     def test_a_letter_with_a_key_of_its_own_is_not_hidden(self):
         self.assertEqual(make_pack.hidden_letters('es'), set('áéíóúü'))  # "ñ" has a key
         self.assertEqual(make_pack.hidden_letters('sv') & set('åäöé'), {'é'})

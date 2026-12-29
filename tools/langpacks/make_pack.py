@@ -44,6 +44,7 @@ RUDE_LISTS = {
                     'https://github.com/censor-text/profanity-list'),
 }
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
+BUNDLED = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets', 'langpacks'))
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
@@ -74,7 +75,7 @@ def wiki_dumps(downloads, lang):
     wiki = re.search(r'dumps\.wikimedia\.org/(\w+)/', make_words.table_row(lang)['source_url'])
     if not wiki:
         raise Missing('%s has no Wikipedia in sources.tsv' % lang)
-    pattern = os.path.join(downloads, wiki.group(1) + '-*-pages-articles*.bz2')
+    pattern = os.path.join(downloads, wiki.group(1) + '-*-pages-articles*.xml*.bz2')  # not "...-multistream-index.txt.bz2"
     paths = sorted(glob.glob(pattern))
     if not paths:
         raise Missing('no ' + pattern)
@@ -205,6 +206,17 @@ def spelling(lang, cost=PLAIN_COST):
             if len(plain) == len(letter) == 1]
 
 
+def rules_of(lang):
+    """The rules of a language the app already has: its pack replaces the bundled one, so it must carry them, too."""
+    if not os.path.isdir(BUNDLED):
+        raise Missing('no %s: run the tool in a whole copy of the repository' % BUNDLED)
+    path = os.path.join(BUNDLED, lang, 'manifest.json')
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return json.load(f).get('rules', {})
+
+
 def manifest_of(lang, version, files, credits):
     row = make_words.table_row(lang)
     own = row['own_name']
@@ -214,7 +226,7 @@ def manifest_of(lang, version, files, credits):
         'name': own[0].upper() + own[1:], 'englishName': row['name'], 'script': row['script'], 'rtl': row['direction'] == 'rtl',
         'layouts': names, 'defaultLayout': names[0],
         'longPress': {letter: ' '.join(more) for letter, more in long_press_of(lang).items()},
-        'rules': {},
+        'rules': rules_of(lang),
         'files': {}, 'credits': credits, 'license': LICENSE,
     }
     for name in names:
@@ -307,6 +319,7 @@ def main(argv=None):
     others = [x for x in (OTHERS if args.others is None else args.others) if x != args.lang]
     try:
         layout_row(args.lang)
+        rules_of(args.lang)
         train, wiki, foreign = read_all(args.lang, others, args.downloads, args.work, args.jobs)
     except Missing as e:
         sys.exit('missing: %s' % e)
