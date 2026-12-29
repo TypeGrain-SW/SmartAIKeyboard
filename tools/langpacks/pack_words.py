@@ -60,6 +60,12 @@ PRONOUN = {'i', "i'm", "i'll", "i've", "i'd", 'anda'}  # English "I", Indonesian
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
+# What a language writes with an apostrophe onto the next word (with_elided). It is a list, since names have one, too: "O'Brien".
+ELIDED = {
+    'fr': 'c d j l m n s t qu jusqu lorsqu puisqu quoiqu quelqu presqu aujourd'.split(),
+    'it': 'c d l m n s t v un all dell nell dall sull coll quell quest cos dov com quand anch dev gl gliel qualcos nient bell sant grand '
+          'mezz senz quant tutt nessun ch sott trent vent quarant cinquant sessant settant ottant novant cent'.split(),
+}
 MANY = 1200000  # forms held at once; above it those seen once are forgotten
 
 
@@ -369,6 +375,26 @@ def ranked(words, limit):
     total = sum(words.values())
     order = sorted(words, key=lambda w: (-words[w], w))[:limit]
     return [(w, max(1, round(words[w] / total * SCALE))) for w in order]
+
+
+def with_elided(rows, pairs, heads):
+    """(rows, pairs) with the [heads] as words of their own, too: "l" of "l'eau", "s" of "s'est". The app takes a word as
+    finished at its apostrophe, and a part that is no word is glued to the word before it ("il s'est" -> "ils'est")."""
+    heads = set(heads)
+    counts, follow = collections.Counter(), collections.Counter()
+    for word, n in rows:
+        head, sign, _ = word.partition("'")
+        if sign and head in heads:
+            counts[head] += n
+    for a, b, n in pairs:
+        head, sign, _ = b.partition("'")
+        if sign and head in heads:
+            follow[a, head] += n
+    if not counts:
+        return rows, pairs
+    counts.update(dict(rows))
+    follow.update({(a, b): n for a, b, n in pairs})
+    return (sorted(counts.items(), key=lambda x: (-x[1], x[0])), sorted(((a, b, n) for (a, b), n in follow.items()), key=lambda x: (-x[2], x[0], x[1])))
 
 
 def read_counts(paths, lowered):

@@ -131,6 +131,19 @@ class Pack(unittest.TestCase):
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
 
+    def test_the_elided_letter_is_a_word_but_no_name(self):
+        with tempfile.TemporaryDirectory() as root:
+            talk, wiki = os.path.join(root, 'talk.txt'), os.path.join(root, 'wiki.txt')
+            with open(talk, 'w', encoding='utf-8') as f:
+                f.write("il voit l'eau et le point L ici\n" * 40)
+            with open(wiki, 'w', encoding='utf-8') as f:
+                f.write("elle voit l'eau et le point L ici\n#\n" * 40)
+            options = argparse.Namespace(weight=.7, max_words=100, max_pairs=100, pair_share=.3)
+            files, dropped, words, pairs = make_pack.word_files('fr', talk, [wiki], [], options, say=lambda text: None)
+        self.assertEqual((words['l'], [p for p in pairs if p[1] == 'l'][0][:2]), (words["l'eau"], ('voit', 'l')))
+        self.assertNotIn('L', files['names.tsv'].decode('utf-8').split())
+        self.assertNotIn('l\t', dropped.decode('utf-8'))
+
     def test_the_index_of_a_dump_is_not_read(self):
         with tempfile.TemporaryDirectory() as root:
             names = ['eswiki-20260101-pages-articles-multistream-index.txt.bz2', 'eswiki-20260101-pages-articles-multistream.xml.bz2',

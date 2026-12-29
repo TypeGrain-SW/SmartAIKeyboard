@@ -73,9 +73,6 @@ RUDE_ENDINGS = {
            ('yć', 'yła'), ('yć', 'ę'), ('yć', 'ą'), ('ać', 'a'), ('ać', 'ał'), ('ać', 'ała'), ('ać', 'ali'), ('ać', 'am'), ('ać', 'ają'),
            ('ać', 'ie'), ('ać', 'ią'), ('ać', 'ię'), ('ąć', 'ął'), ('ąć', 'ęła')],
 }
-# What stands before a word that starts with a vowel or "h", written as one word with it.
-ELIDED = {'fr': ("l'", "d'", "qu'", "j'", "n'", "s'", "m'", "t'", "c'"),
-          'it': ("l'", "un'", "d'", "all'", "dell'", "nell'", "dall'", "sull'", "quell'", "quest'")}
 
 
 class Missing(Exception):
@@ -180,7 +177,7 @@ def rude_words(paths, words, lang):
     if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     forms = {w for w in forms - fine if w in words}
-    return sorted(entries | forms | {e + w for w in entries | forms for e in ELIDED.get(lang, ()) if e + w in words})
+    return sorted(entries | forms | {e + "'" + w for w in entries | forms for e in pack_words.ELIDED.get(lang, ()) if e + "'" + w in words})
 
 
 def rude_files(downloads, lang):
@@ -301,10 +298,15 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     names = {w for w in order if cleaner.is_talked_name(w)}
     pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
                            options.max_pairs)
+    written = cleaner.names([w for w, _ in rows])  # before the elided parts come in: a lone "L" is a letter's name
+    rows, pairs = pack_words.with_elided(rows, pairs, pack_words.ELIDED.get(lang, ()))
+    rows, pairs = rows[:options.max_words], pairs[:options.max_pairs]
+    for w, _ in rows:
+        cleaner.dropped.pop(w, None)  # "l" was left out as a letter
     files = {
         'words.tsv': lines('%s\t%d' % row for row in rows),
         'bigrams.tsv': lines('%s %s\t%d' % pair for pair in pairs),
-        'names.tsv': lines(cleaner.names([w for w, _ in rows])),
+        'names.tsv': lines(written),
         'abbrev.tsv': lines(cleaner.short_forms()),
     }
     whole = talk.count + wiki.count
