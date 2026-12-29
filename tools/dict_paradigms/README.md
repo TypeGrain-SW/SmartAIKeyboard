@@ -86,7 +86,8 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - `drop/<lang>.txt`: corpus words that are no word and stand for no one word ("есеис"), one per line
   with the reason, left out of the list. The tool stops on a word the second dictionary has; check
   the morphology and the capitals of the corpus by hand before adding one: a name's form ("мелтона"
-  of "Мелтон") is not junk. Most lines are KOI8 text read as Windows-1251 ("анчяэ" was "боюсь", #1016).
+  of "Мелтон") is not junk. Some are KOI8 text read as Windows-1251 ("анчяэ" was "боюсь", #1016); the list
+  has about 900 more of these. They teach the letter model, so taking many out moves other answers: measure first.
 - `letter_pairs/<lang>.txt`: letter pairs the spelling does not have ("жы", "чя"), and the real names that
   have one ("шымкент"). The tool stops when any other word of the list has such a pair (#1016).
 - `yo/<lang>.txt`: words the list has only with "е" where "ё" is right ("чёрно", #1017), read by hand, one per

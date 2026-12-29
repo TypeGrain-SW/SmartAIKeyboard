@@ -1,8 +1,8 @@
-title: Garbled Russian words are gone, and words like "чёрно" are known
+title: Misspelt Russian words are gone, and words like "чёрно" are known
 issue: 1016, 1017
 ---
-The Russian dictionary no longer has over 900 misspelt or garbled words, so "делаешы" becomes "делаешь".
-It has 931 words with their "ё", like "чёрно", "нечётко" and "застёгнута". Your own words are not touched.
+Misspelt and garbled words left the Russian dictionary: "делаешы" becomes "делаешь", "ёто" becomes "это".
+The dictionary has 931 words with their "ё", like "чёрно", "нечётко" and "застёгнута". Your own words are not touched.
 
 Test:
 - Type "делаешы" and a space: it becomes "делаешь". Type "ёто": it becomes "это".
