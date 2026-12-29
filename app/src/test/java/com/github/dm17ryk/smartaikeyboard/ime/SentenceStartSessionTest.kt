@@ -90,14 +90,14 @@ class SentenceStartSessionTest {
     @Test
     fun `a split at the start of the field says so, after a word it does not`() {
         val ru = Setup("ru")
-        ru.type("какты думаешь ")
-        assertEquals("как ты думаешь ", ru.editor.toString())
-        assertTrue(ru.committed.first { it.typed == "какты думаешь" }.startOfSentence)
+        ru.type("такты думаешь ")
+        assertEquals("так ты думаешь ", ru.editor.toString())
+        assertTrue(ru.committed.first { it.typed == "такты думаешь" }.startOfSentence)
 
         val later = Setup("ru")
-        later.type("ну какты думаешь ")
-        assertEquals("ну как ты думаешь ", later.editor.toString())
-        assertEquals(false, later.committed.first { it.typed == "какты думаешь" }.startOfSentence)
+        later.type("ну такты думаешь ")
+        assertEquals("ну так ты думаешь ", later.editor.toString())
+        assertEquals(false, later.committed.first { it.typed == "такты думаешь" }.startOfSentence)
     }
 
     @Test

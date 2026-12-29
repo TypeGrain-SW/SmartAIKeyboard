@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A dictionary word that should have been two ("какты" for "как ты"), told by the word after it
+ * A dictionary word that should have been two ("такты" for "так ты"), told by the word after it
  * ([Corrector.splitBack], #190): split only when the two words, read with the words on both sides,
  * are far more likely than the word as typed.
  */
@@ -23,14 +23,16 @@ class SplitByNextWordTest {
     @Test
     fun `a known word is split when the next word shows it was two (#190)`() {
         // Glued pairs the dictionary has as words of their own, in every language alike.
-        assertEquals("как ты", made(ru, "какты", BigramModel.START, "думаешь"))
-        assertEquals("как ты", made(ru, "какты", null, "думаешь"))
+        assertEquals("так ты", made(ru, "такты", BigramModel.START, "думаешь"))
+        assertEquals("так ты", made(ru, "такты", null, "думаешь"))
         assertEquals("я с", made(ru, "яс", "отношении", "вами"))
         assertEquals("how we", made(en, "howwe", "is", "do"))
-        // "inthe" is no word of the list since #931: it is split at its own space, without the next word.
+        // No words of the lists since #931 and #954: they are split at their own space, without the next word.
         assertEquals("in the", en.correct("inthe", "creatures").autoCorrection)
+        assertEquals("как ты", ru.correct("какты", BigramModel.START).autoCorrection)
+        assertEquals("אני לא", he.correct("אנילא", BigramModel.START).autoCorrection)
         assertEquals("it is", made(en, "itis", BigramModel.START, "wrong"))
-        assertEquals("אני לא", made(he, "אנילא", BigramModel.START, "רוצה"))
+        assertEquals("הוא שם", made(he, "הואשם", BigramModel.START, "לב"))
     }
 
     @Test
@@ -68,7 +70,7 @@ class SplitByNextWordTest {
 
     @Test
     fun `nothing is split without the word after it known, nor into a half that never stands alone`() {
-        assertNull(ru.splitBack("какты", null, "вобщеее"))
+        assertNull(ru.splitBack("такты", null, "вобщеее"))
         // Hebrew prefixes are written onto the next word, never apart (Languages: wordPrefixes).
         val prefixed = he.splitBack("והבית", BigramModel.START, "שלנו")
         assertTrue(prefixed == null || prefixed.split.split(' ').none { it.length == 1 })
@@ -77,14 +79,14 @@ class SplitByNextWordTest {
     @Test
     fun `a word the user kept is never split`() {
         val c = TestData.corrector("ru")
-        assertEquals("как ты", made(c, "какты", null, "думаешь"))
-        c.addUserWord("какты")
-        assertNull(c.splitBack("какты", null, "думаешь"))
+        assertEquals("так ты", made(c, "такты", null, "думаешь"))
+        c.addUserWord("такты")
+        assertNull(c.splitBack("такты", null, "думаешь"))
     }
 
     @Test
     fun `the lead says how far the split is ahead of the word`() {
-        val s = ru.splitBack("какты", null, "думаешь")!!
+        val s = ru.splitBack("такты", null, "думаешь")!!
         assertTrue(s.made)
         assertTrue(s.lead > Corrector.Config().splitBackMargin)
         // The issue's own "атак вообще" reads better as "а так вообще", but not by the margin: the word
