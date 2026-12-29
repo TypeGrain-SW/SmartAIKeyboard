@@ -123,7 +123,11 @@ class TutorialStep(private val store: Store) {
         store.tutorial = if (step == HelpStep.State.PENDING) State.PENDING else State.DONE
     }
 
-    fun shouldOpen(): Boolean = store.tutorial == State.PENDING
+    /**
+     * Whether to open it by itself now: still waiting, and so is the help step ([step]). Someone whose help step
+     * was shown has the keyboard set up, as one who moved here from the old application id with its answers (#456).
+     */
+    fun shouldOpen(step: HelpStep.State?): Boolean = store.tutorial == State.PENDING && step == HelpStep.State.PENDING
 
     /** It was opened: it never opens by itself again. */
     fun markShown() {
@@ -217,6 +221,9 @@ object FirstRunHelp {
         LogsOffer(prefs).noteStart(prefs.state)
         TutorialStep(prefs).noteStart(prefs.state)
     }
+
+    /** Opens the tutorial by itself now (#114)? */
+    fun shouldOpenTutorial(context: Context): Boolean = tutorial(context).shouldOpen(FirstRunPrefs(context).state)
 
     /** Opens the step by itself now? Pending, with the keyboard turned on and chosen. */
     fun shouldOpen(context: Context): Boolean {

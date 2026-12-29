@@ -195,6 +195,7 @@ class PlayBuildTest {
         FirstRunPrefs(app).apply {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
+            tutorial = TutorialStep.State.DONE // seen before the keyboard was turned on (#114)
         }
         FirstRunHelp.keyboardReadyForTests = true
         try {

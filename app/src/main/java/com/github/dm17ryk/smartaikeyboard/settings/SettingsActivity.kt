@@ -150,7 +150,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     /** With the home list on screen: the tutorial (#114), or the first-run step whose turn it is. */
     private fun openFirstRun() {
-        if (FirstRunHelp.tutorial(this).shouldOpen()) {
+        if (FirstRunHelp.shouldOpenTutorial(this)) {
             show(SettingsPage.TUTORIAL)
             stepFromHome = true
         } else if (FirstRunHelp.shouldOpen(this)) {

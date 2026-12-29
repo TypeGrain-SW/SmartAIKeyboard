@@ -46,6 +46,7 @@ class LogsStepScreenshotTest(private val look: Look) {
         FirstRunPrefs(app).apply {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
+            tutorial = TutorialStep.State.DONE // seen before the keyboard was turned on (#114)
         }
         Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
             val activity = controller.setup().get()
