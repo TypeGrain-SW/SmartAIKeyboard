@@ -87,6 +87,8 @@ class CorrectorRepository(
             Log.i(TAG, "copied the compiled word list ${name.substringBefore('.')}: $bytes bytes in $ms ms")
         })
     }
+    /** The compiled word lists of the packs (#993). */
+    private val packLexicons by lazy { LanguagePacks.lexicons(context, freeHeap) }
     /** Whether [load] cleared the copies' folder of leftovers yet: once per keyboard. */
     private var copiesCleaned = false
     /**
@@ -499,6 +501,11 @@ class CorrectorRepository(
                 if (!bundled) throw e
                 Log.w(TAG, "cannot read the language pack of $lang", e)
                 null
+            } catch (e: OutOfMemoryError) {
+                // With a spare held the build is tried once more without it ([dropSpareToRetry]).
+                if (!bundled || hasSpare) throw e
+                Log.w(TAG, "cannot read the language pack of $lang", e)
+                null
             }
             if (!bundled || built?.hasDictionary == true) return built
         }
@@ -513,8 +520,7 @@ class CorrectorRepository(
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
-        // A pack without a word list gives an empty one: the keyboard then knows the user's own words (#965).
-        val lexicon = if (language is PackSource && !LanguageSources.hasWords(language)) Lexicon.build(emptyMap()) else Languages.lexicon(
+        val lexicon = if (language is PackSource) packLexicon(language, misspellings.words, lang, gen) else Languages.lexicon(
             language, misspellings,
             fallBack = { _, error ->
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
@@ -536,7 +542,8 @@ class CorrectorRepository(
                 }
             },
             damaged = damagedLexicons,
-        ) ?: return null
+        )
+        if (lexicon == null) return null
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
@@ -581,6 +588,15 @@ class CorrectorRepository(
         )
         return built
     }
+
+    /**
+     * The words of [pack], mapped from the file compiled on this phone (#993), made now when it is missing, old or
+     * damaged; given up when another language is asked for meanwhile. A pack without a word list gives an empty
+     * one: the keyboard then knows the user's own words (#965). Null when the list is not there.
+     */
+    private fun packLexicon(pack: PackSource, exclude: Set<String>, lang: String, gen: Long): Lexicon? =
+        if (!LanguageSources.hasWords(pack)) Lexicon.build(emptyMap())
+        else packLexicons.open(pack, exclude, stopped = { closed || requestedLang != lang || generation != gen })
 
     /**
      * One list of learned words per language for the life of the keyboard, like [personalModels];
@@ -711,12 +727,12 @@ class CorrectorRepository(
          * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
          * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
          * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
-         * the APK no longer carries. A language pack is read from its text ([PACK_MB]).
+         * the APK no longer carries. The words of a language pack are never read into the heap (#993).
          */
         private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
 
-        /** The same for a language only a pack has (#965): the most a bundled language took when it read its text (ru). */
-        private const val PACK_MB = 88L
+        /** The same for a language only a pack has, its words mapped (#993): a list as large as the Russian one, and some more. */
+        private const val PACK_MB = 16L
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -783,4 +799,4 @@ internal fun installStamp(context: Context): String = try {
 }
 
 /** How many bytes the heap can still grow by: its limit less what is in use, garbage included. */
-private fun heapHeadroom(): Long = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) }
+internal fun heapHeadroom(): Long = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) }

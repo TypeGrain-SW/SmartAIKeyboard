@@ -31,12 +31,17 @@ class PackWordsTest {
 
     private val app: Context = ApplicationProvider.getApplicationContext()
     private var installed: List<PackSource> = emptyList()
-    private val repository = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }, packs = { installed })
+    private var heap = Long.MAX_VALUE
+    private val repository = CorrectorRepository(app, freeHeap = { heap }, packs = { installed })
 
     @After
     fun tearDown() = repository.shutdown()
 
-    private val german = PackSource.load(File(TestData.resourceDir, "langpacks/de"), "de").source!!
+    /** A copy: the keyboard puts the compiled words beside the pack's files. */
+    private val german by lazy {
+        val dir = File(temp.root, "german").also { File(TestData.resourceDir, "langpacks/de").copyRecursively(it) }
+        PackSource.load(dir, "de").source!!
+    }
 
     /** A pack in a folder of its own, as each installed version is; a file of [missing] is listed and not there. */
     private fun pack(id: String, version: Int, files: Map<String, String>, missing: String? = null, fields: String = ""): PackSource {
@@ -125,6 +130,34 @@ class PackWordsTest {
         installed = listOf(pack("en", 2, mapOf("words.tsv" to "no words at all\n")))
         assertTrue(repository.packsChanged())
         assertTrue(load("en")!!.isKnown("keyboard"))
+    }
+
+    @Test
+    fun `the words of a pack are mapped, not on the heap`() {
+        installed = listOf(german)
+        load("de")!!
+        assertTrue(german.compiled.isFile)
+        val before = german.compiled.lastModified()
+        load("en")
+        repository.dropSpare()
+        load("de")!!
+        assertEquals("made once", before, german.compiled.lastModified())
+    }
+
+    @Test
+    fun `without memory to compile the words the language types on its layout and gets them later`() {
+        installed = listOf(pack("de", 1, mapOf("words.tsv" to "der\t5\n")), pack("en", 1, mapOf("words.tsv" to "zorblax\t5\n")))
+        heap = 1_000_000
+        var now = 0L
+        repository.clockMs = { now }
+        assertNull(load("de"))
+        assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, repository.failure("de"))
+        assertTrue("a bundled language has the app's words", load("en")!!.isKnown("keyboard"))
+        assertNull(load("de"))
+        heap = Long.MAX_VALUE
+        assertNull("not at once", load("de"))
+        now = 121_000 // the second failure in a row
+        assertTrue(load("de")!!.isKnown("der"))
     }
 
     @Test
