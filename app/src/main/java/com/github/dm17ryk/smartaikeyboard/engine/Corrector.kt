@@ -2415,35 +2415,6 @@ class Corrector(
     /** [gluedParticle]'s answer: what goes in, and the two words, which lead the strip. */
     private class GluedParticle(val pick: Pick, val split: Suggestion)
 
-    /** What [particleWord] found: the hyphenated [word], and whether it is [sure] enough to go in. */
-    private class ParticleWord(val word: Suggestion, val sure: Boolean)
-
-    /**
-     * The hyphenated word with a particle ([Hyphens]) that [typed], no dictionary word, means with a
-     * letter lost or doubled (#895), where [picked] is about to go in. [scored]: the word as a candidate,
-     * for one that is not among the [ranked]. Null when there is none, or another word goes in.
-     *
-     * "чтотто": the keys read two words, "что то", which typed apart are "что-то" as well. "какт" with
-     * its last letter lost: the keys read "как" and drop the "т", but in the dictionary's counts "как-то"
-     * is meant 30 times for one of any other word (#895: "гдет" 44, "когдат" and "кудат" over 700). Not
-     * where the letter left over is a neighbour of the one before it: "чтот" is "что" with a key
-     * brushed 6 times for one "что-то", "ктот" about as often either. There the word is only offered.
-     */
-    private fun particleWord(typed: String, picked: String?, ranked: List<Suggestion>, scored: (String) -> Suggestion): ParticleWord? {
-        fun found(word: String) = ranked.firstOrNull { it.text == word } ?: scored(word)
-        val lower = typed.lowercase()
-        if (picked != null && ' ' in picked) {
-            val parts = picked.split(' ')
-            val word = hyphens.ofParts(parts)?.takeIf { hyphens.isParticleForm(parts) && !withheld(it, typed) } ?: return null
-            return ParticleWord(found(word), sure = true)
-        }
-        val word = hyphens.ofJoinedCut(lower)?.takeUnless { withheld(it, typed) } ?: return null
-        val base = word.substringBefore('-')
-        if (picked != null && picked != base) return null
-        val brushed = (geometry.neighbourDistance(base.last(), lower[base.length]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
-        return ParticleWord(found(word), sure = !brushed)
-    }
-
     /**
      * The one word that goes in for [picked], a split of [typed] at its last letter, where that letter is only a
      * slip of spelling the keys take ([SpellingSlips.forKeys]): "птици" after "на" is "птицы", not "птиц и" (#1019).
