@@ -1,0 +1,25 @@
+# The slowest unit test classes and the part of a split run (-PtestPart=1/3, CI) each one belongs to, so
+# that the parts take about the same time. Only for the balance: a class that is not here gets its part
+# from a hash of its name (app/build.gradle.kts), so a new test class needs no line, and a line whose
+# class is gone does no harm. CI's jobs "Unit tests and debug APK" and "Play build" print each part's
+# minutes and slowest classes (tools/check_test_parts.py). Measured on 2026-12-29, slowest first.
+1 com.github.dm17ryk.smartaikeyboard.engine.CorrectorEvalTest
+2 com.github.dm17ryk.smartaikeyboard.engine.ContextEvalTest
+3 com.github.dm17ryk.smartaikeyboard.ui.SkinGlowTest
+3 com.github.dm17ryk.smartaikeyboard.engine.ProperNounsEvalTest
+2 com.github.dm17ryk.smartaikeyboard.engine.MessageRecheckEvalTest
+3 com.github.dm17ryk.smartaikeyboard.engine.RegressionSetTest
+3 com.github.dm17ryk.smartaikeyboard.engine.RudeWordsCorrectorTest
+2 com.github.dm17ryk.smartaikeyboard.engine.FormNearWordTest
+3 com.github.dm17ryk.smartaikeyboard.engine.CorrectorTest
+2 com.github.dm17ryk.smartaikeyboard.ime.LearnedCapitalsRealNamesSimTest
+3 com.github.dm17ryk.smartaikeyboard.ime.LateReportServiceTest
+2 com.github.dm17ryk.smartaikeyboard.ime.ReadLimitServiceTest
+2 com.github.dm17ryk.smartaikeyboard.engine.GereshWordsTest
+3 com.github.dm17ryk.smartaikeyboard.ime.UndoRedoTest
+2 com.github.dm17ryk.smartaikeyboard.ime.AddressDroppedServiceTest
+3 com.github.dm17ryk.smartaikeyboard.sim.TypingSimulatorTest
+2 com.github.dm17ryk.smartaikeyboard.ime.LogMaskSessionTest
+3 com.github.dm17ryk.smartaikeyboard.engine.FrozenEvalTest
+3 com.github.dm17ryk.smartaikeyboard.ui.BottomRowRoomTest
+2 com.github.dm17ryk.smartaikeyboard.engine.MisspellingsTest
