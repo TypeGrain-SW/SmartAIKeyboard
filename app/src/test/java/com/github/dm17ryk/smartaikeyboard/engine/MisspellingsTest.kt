@@ -644,6 +644,46 @@ class MisspellingsTest {
         assertEquals("lines that read as a prefix and a word: $taken", NEVER_WRITTEN, taken.keys.toSet())
     }
 
+    /**
+     * The same for a word with a common ending that the word list lacks (#1010): "בלוקך" (your block) is "בלוק" and "ך",
+     * and the line "לוקך" made it "בלוקח". Each line of the table, bare and behind every prefix, is read as a prefix, a word of
+     * the list and an ending; only the lines of [NEVER_WRITTEN_WITH_ENDING] may read so.
+     */
+    @Test
+    fun `no hebrew word with an ending is a line of the table behind a prefix`() {
+        val table = TestData.misspellings("he")
+        val words = TestData.source("he").open(LanguageEntry.WORDS)!!.useLines { lines ->
+            lines.takeWhile { !it.startsWith("#") }.map { it.substringBefore('\t') }.filter { it.length >= 3 && table.fixOf(it) == null }.toSet()
+        }
+        val finals = mapOf('כ' to 'ך', 'מ' to 'ם', 'נ' to 'ן', 'פ' to 'ף', 'צ' to 'ץ')
+        val prefixes = listOf("") + LanguageRules.builtIn("he").wordPrefixes
+        val read = HashMap<String, String>()
+        for (line in table.words) for (before in prefixes) {
+            val form = before + line
+            for (ending in ENDINGS) for (prefix in prefixes) {
+                if (!form.endsWith(ending) || !form.startsWith(prefix) || form.length - ending.length - prefix.length < 3) continue
+                val stem = form.substring(prefix.length, form.length - ending.length)
+                // The line must hold letters of the word, not only its ending.
+                if (prefix.length + stem.length <= before.length) continue
+                val word = listOf(stem, stem.dropLast(1) + (finals[stem.last()] ?: stem.last())).firstOrNull { it in words } ?: continue
+                read[line] = "$form = $prefix+$word+$ending"
+            }
+        }
+        assertEquals("lines that read as a word with an ending: $read", NEVER_WRITTEN_WITH_ENDING, read.keys.toSet())
+        for (form in listOf("בלוקך", "שלוקך")) for (previous in listOf(null, BigramModel.START, "את")) {
+            assertNull("$form after $previous", he.correct(form, previous).autoCorrection)
+        }
+    }
+
+    /** "נוהבת" (meant "נוהגת") became "אוהבת" through the line "עוהבת", one key away (#1010). */
+    @Test
+    fun `a typo one key from a line of the table is put right as its own word`() {
+        for (previous in listOf(null, BigramModel.START, "היא")) {
+            assertEquals("after $previous", "נוהגת", he.correct("נוהבת", previous).autoCorrection)
+            assertEquals("after $previous", "אוהבת", he.correct("עוהבת", previous).autoCorrection)
+        }
+    }
+
     /** Forms of a prefix and a word the list lacks, and forms with a second reading, found in the review of #990. */
     @Test
     fun `forms with another right reading are no lines of the table`() {
@@ -688,6 +728,18 @@ class MisspellingsTest {
     }
 
     private companion object {
+        /** Endings of Hebrew nouns and verbs, tried after every word of the list (#1010). */
+        val ENDINGS = listOf("ך", "י", "ו", "ה", "ת", "ם", "ן", "נו", "כם", "ים", "ות")
+
+        /**
+         * Lines that read as a word with an ending, in a form nobody writes, read by hand (#1010): the word takes no such ending
+         * ("פאם" + "ים", "השטן" + "ות"), or the split cuts another word ("שמעתי" + "ים", "מה" + "שלום" + "ך" without its space).
+         */
+        val NEVER_WRITTEN_WITH_ENDING = setOf(
+            "כלכך", "מגוכך", "כלמיני", "מהשלומך", "מהשלומכם", "בעמת", "כושבת", "כושבים", "באזרת", "לכחת", "לוכחת", "לפאמים", "כודם", "מטוקה",
+            "אמיטית", "מוכדם", "ברסינות", "מטחת", "מעתיים", "שוקולת", "להטחתן", "להשטנות",
+        )
+
         /**
          * Lines whose other reading, a prefix and a word of the list, nobody writes: "ו" (and) comes before every other
          * prefix, never after one ("כ" + "ושב"); "כ" stands before no "ל" ("כ" + "לכך"), "ב" before no "כ" ("ב" + "כיצור")

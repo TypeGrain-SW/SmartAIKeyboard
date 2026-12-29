@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Tests of read_text.py and pack_words.py (#989), each rule on a small made-up text. Run: python3 tools/langpacks/test_pack_words.py"""
+import collections
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_words  # noqa: E402
+import pack_words  # noqa: E402
+import read_text  # noqa: E402
+
+def letters(lang):
+    return make_words.Letters(lang, make_words.table_letters(lang))
+
+
+def line(text, lang='es'):
+    return read_text.sentence(text, letters(lang), {})
+
+
+def forms(text, lang='es', pages=1):
+    """The Forms of [text], one sentence a line; every page is the same text again."""
+    counts = pack_words.Counts()
+    lowered = pack_words.lowering(lang)
+    counts.add([row + '\n' for _ in range(pages) for row in [*text.strip().split('\n'), '#']], lowered)
+    return pack_words.Forms(counts, lowered)
+
+
+def cleaned(talk, wiki, foreign=(), pages=30, lang='es'):
+    """(words kept, dropped) for a talk text and a wiki text of [pages] equal articles."""
+    cleaner = pack_words.Cleaner(forms(talk, lang), forms(wiki, lang, pages), 0.5, foreign, foreign if lang in pack_words.NOUN_CAPITALS else None)
+    return cleaner.clean(), cleaner.dropped
+
+
+class ReadText(unittest.TestCase):
+    def test_a_sentence_keeps_its_capitals_and_marks_foreign_words_and_signs(self):
+        self.assertEqual(line('Vivo en Madrid, (creo) con Борис.'), 'Vivo en Madrid | creo | con ·')
+
+    def test_a_lone_hyphen_and_single_quotes_part(self):
+        self.assertEqual(line("Vive en casa - Perro dijo 'Hola Ana' y (Gato)"), 'Vive en casa | Perro dijo | Hola Ana | y | Gato')
+
+    def test_an_apostrophe_at_the_end_of_a_word_does_not_part(self):
+        self.assertEqual(line("un po' di pane", 'it'), 'un po di pane')
+
+    def test_a_quote_that_closes_after_a_stop_is_closed(self):
+        self.assertEqual(line("'Sì.' disse, un po' di pane", 'it'), 'Sì | disse un po di pane')
+
+    def test_a_comma_does_not_part(self):
+        self.assertEqual(line('sí, claro'), 'sí claro')
+
+    def test_sentences_end_at_a_sign_before_a_capital_only(self):
+        self.assertEqual([s.strip() for s in read_text.sentences('Es p. ej. así. Ya está. ¿Qué?')], ['Es p. ej. así.', 'Ya está.', '¿Qué?'])
+        self.assertEqual(len(list(read_text.sentences('Це т. зв. слово. Так.'))), 2)
+
+    def test_sentences_of_other_scripts_end_at_their_own_signs(self):
+        for text in ('ᱱᱚᱣᱟ ᱫᱚ ᱚᱲᱟᱜ ᱠᱟᱱᱟ᱾ ᱱᱚᱣᱟ ᱫᱚ ᱚᱲᱟᱜ ᱠᱟᱱᱟ᱾', 'འདི་ནི་ཁང་པ་ཡིན། འདི་ནི་ཁང་པ་ཡིན།', 'यह राम का घर है। वह घर में है।', 'یہ گھر ہے۔ وہ گھر ہے۔', 'Սա տուն է։ Նա տանն է։', 'ეს სახლია. ის სახლშია.'):
+            self.assertEqual(len(list(read_text.sentences(text))), 2, text)
+        got = read_text.article('यह राम का घर है। वह घर में है अब।', letters('hi'), {'है', 'घर', 'का', 'में'}, {})
+        self.assertEqual(len(got), 2)
+
+    def test_a_paragraph_that_starts_with_italics_is_read(self):
+        got = read_text.article("''La casa'' es una novela de Ana. La casa es de Ana en Madrid.", letters('es'), {'la', 'es', 'de'}, {})
+        self.assertEqual(got, ['es una novela de Ana', 'La casa es de Ana en Madrid'])
+
+    def test_italics_behind_an_apostrophe_and_bold(self):
+        for wiki, want in (
+                ("l'auteur de l'''Iliade'' et de poèmes. Le film ''Troie'' est", "l'auteur de l' @  et de poèmes. Le film  @  est"),
+                ("dell'''Iliade'' e un'''Odissea'' che", "dell' @  e un' @  che"),
+                ("'''Ana''' lee ''Troya'' y '''''Ilión'''''.", 'Ana lee  @  y  @ .'),
+                ("''Troya'''s fin", " @ s fin"),
+                ("lit l''' '' chez. Le film ''Troie'' est", "lit l' @  chez. Le film  @  est"),
+                ("lit l'''« Iliade »'' chez", "lit l' @  chez"),
+                ("una ''casa abierta", 'una casa abierta')):
+            self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
+        got = read_text.article("Homère est l'auteur de l'''Iliade'' et de poèmes. Il est né en Grèce.<ref>''Vie</ref> Il est de Paris.",
+                                letters('fr'), {'est', 'de', 'il', 'en'}, {})
+        self.assertEqual(len(got), 3)
+
+    def test_a_sentence_may_end_with_any_closing_quote(self):
+        for text in ('Dijo ‘la casa es de Ana.’', 'Dijo «la casa es de Ana. »', 'Dijo »la casa es de Ana.«', 'Dijo “la casa es de Ana.”'):
+            self.assertEqual(len(read_text.article(text, letters('es'), {'la', 'es', 'de'}, {})), 1, text)
+        self.assertEqual(len(list(read_text.sentences('« La casa. » Ana es de aquí. «Sí», dijo.'))), 3)
+
+    def test_the_part_does_not_depend_on_signs_or_capitals(self):
+        es = letters('es')
+        self.assertEqual(read_text.part_of('Hola | Tom', es), read_text.part_of('hola tom', es))
+
+    def test_the_parts_share_no_sentence(self):
+        rows = ['%d\tspa\tla casa número %s es mía' % (i, 'a' * (i % 200 + 1)) for i in range(400)]
+        parts = collections.defaultdict(set)
+        for part, text in read_text.tatoeba(rows, letters('es'), {'spa'}):
+            parts[text].add(part)
+        self.assertTrue(all(len(p) == 1 for p in parts.values()))
+        self.assertEqual({p for s in parts.values() for p in s}, {'train', 'tune', 'test'})
+
+    def test_tatoeba_of_another_language_is_refused(self):
+        with self.assertRaises(ValueError):
+            list(read_text.tatoeba(['1\tdeu\tJa'], letters('es'), {'spa'}))
+
+    def test_prose_only(self):
+        es, common = letters('es'), {'la', 'es', 'de'}
+        self.assertTrue(read_text.is_prose('La casa es de Ana', es, common))
+        self.assertFalse(read_text.is_prose('La casa es', es, common))  # too short
+        self.assertFalse(read_text.is_prose('Pérez Gómez Ruiz Soto Vega', es, common))  # a list
+        self.assertFalse(read_text.is_prose('la · · es de', es, common))  # another language
+        self.assertFalse(read_text.is_prose('LA CASA ES DE ANA', es, common))
+
+    def test_an_article_gives_sentences_without_titles_in_italics(self):
+        wiki = "== La lista ==\n* La casa es de Ana.\nLa casa de ''The Wall'' es de Ana. La casa es de"
+        self.assertEqual(read_text.article(wiki, letters('es'), {'la', 'es', 'de'}, {}), ['La casa de | es de Ana'])
+
+
+class Words(unittest.TestCase):
+    def test_a_rare_word_is_left_out(self):
+        kept, dropped = cleaned('la casa\nla casa', 'la casa')
+        self.assertIn('casa', kept)
+        self.assertEqual(cleaned('la casa\nla casa', 'la casa\nuna choza', pages=4)[1]['choza'], 'rare')
+        self.assertIn('choza', cleaned('la casa\nla casa', 'la casa\nuna choza')[0])
+        self.assertEqual(dropped, {})
+
+    def test_a_single_letter_that_is_no_word(self):
+        kept, dropped = cleaned('sol y mar\nel plan B', 'sol y mar')
+        self.assertIn('y', kept)
+        self.assertEqual(dropped['b'], 'letter')
+
+    def test_codes(self):
+        kept, dropped = cleaned('la casa', 'la casa XVII\nla casa OTAN')
+        self.assertEqual((dropped['xvii'], dropped['otan']), ('code', 'code'))
+        self.assertIn('casa', kept)
+
+    def test_a_word_shouted_once_is_no_code(self):
+        self.assertIn('traedme', cleaned('Traedme la casa\n' * 50 + 'la casa TRAEDME', 'la casa')[0])
+
+    def test_turkish_abbreviations_keep_their_dotted_i(self):
+        cleaner = pack_words.Cleaner(forms('bir ev', 'tr'), forms('bir İTÜ\nbir ev', 'tr', 300), 0.5)
+        cleaner.clean()
+        self.assertEqual(cleaner.short_forms(), ['İTÜ'])
+
+    def test_an_abbreviation_in_brackets_is_a_code(self):
+        cleaner = pack_words.Cleaner(forms('la casa'), forms('la casa | PSOE | es\nla otra casa | PSOE\nla del PSOE es', pages=300), 0.5)
+        words = cleaner.clean()
+        self.assertEqual((cleaner.dropped['psoe'], cleaner.short_forms()), ('code', ['PSOE']))
+        self.assertNotIn('psoe', words)
+
+    def test_common_codes_become_abbreviations_but_roman_numbers_do_not(self):
+        cleaner = pack_words.Cleaner(forms('la casa'), forms('la XVII\nla OTAN\nla UE', pages=300), 0.5)
+        cleaner.clean()
+        self.assertEqual(cleaner.short_forms(), ['OTAN', 'UE ?'])
+
+    def test_a_foreign_word(self):
+        english = forms('the music is on', 'en', 30)
+        kept, dropped = cleaned('la casa', '\n'.join(['la casa es'] * 40 + ['la music']), [english])
+        self.assertEqual(dropped['music'], 'foreign')
+        self.assertIn('music', cleaned('la music\nla music', '\n'.join(['la casa es'] * 40 + ['la music']), [english])[0])
+        self.assertIn('casa', kept)
+
+    def test_a_word_without_its_accent(self):
+        kept, dropped = cleaned('la casa', '\n'.join(['yo también voy'] * 50 + ['yo tambien voy']))
+        self.assertEqual(dropped['tambien'], 'accent también')
+        self.assertIn('también', kept)
+
+    def test_two_words_that_differ_by_an_accent_both_stay(self):
+        kept, _ = cleaned('la casa', '\n'.join(['el centro es'] * 50 + ['ella centró todo', 'el papa es', 'mi papá es']))
+        self.assertLessEqual({'centro', 'centró', 'papa', 'papá'}, set(kept))
+
+    def test_only_a_letter_behind_a_long_press_loses_its_accent(self):
+        talk, wiki = forms('la casa', 'sv'), forms('\n'.join(['det är för bra'] * 50 + ['han for hem']), 'sv', 30)
+        self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5).clean())
+        self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'ö'}).clean())
+        self.assertIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'é'}).clean())
+
+    def test_a_korean_word_of_one_sign(self):
+        self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
+
+    def test_a_slip(self):
+        wiki = '\n'.join(['yo cuando voy'] * 2100 + ['yo cuadno voy'])
+        self.assertEqual(cleaned('la casa', wiki, pages=12)[1]['cuadno'], 'slip swap: cuando')
+        self.assertIn('cuadno', cleaned('yo cuadno\nyo cuadno\nyo cuadno', wiki, pages=12)[0])
+
+    def test_what_a_slip_is(self):
+        self.assertEqual(pack_words.slip_kind('cuadno', 'cuando'), 'swap')
+        self.assertEqual(pack_words.slip_kind('passar', 'pasar'), 'double')
+        self.assertEqual(pack_words.slip_kind('progama', 'programa'), 'left out')
+        self.assertIsNone(pack_words.slip_kind('casas', 'casa'))  # another form
+        self.assertIsNone(pack_words.slip_kind('masa', 'casa'))
+
+    def test_glued_words(self):
+        cleaner = pack_words.Cleaner(forms('la casa'), forms('de los delos'), 0.5)
+        words = {'de': .1, 'los': .1, 'delos': .001}
+        self.assertEqual(cleaner.glued(words, {('de', 'los'): 5000}), {'delos': 'glued de los'})
+        self.assertEqual(cleaner.glued(words, {('de', 'los'): 500}), {})
+
+    def test_a_name_few_articles_have(self):
+        kept, dropped = cleaned('la casa', 'la casa de Zutano', pages=20)
+        self.assertEqual(dropped['zutano'], 'name')
+        self.assertIn('zutano', cleaned('la casa', 'la casa de Zutano', pages=30)[0])
+
+    def test_names_keep_their_capitals(self):
+        cleaner = pack_words.Cleaner(forms('la casa'), forms('voy a Madrid\nel Sol sale\nel Sol sale\nel sol sale\nla casa', pages=30), 0.5)
+        words = cleaner.clean()
+        self.assertEqual(cleaner.names(sorted(words)), ['Madrid', 'Sol ?'])
+
+    def test_a_name_counts_by_wikipedia_alone(self):
+        cleaner = pack_words.Cleaner(forms('es Tomás\nes Tomás\nes casa'), forms('es Tomás\nes de casa y sol', pages=30), 0.5)
+        self.assertAlmostEqual(cleaner.frequency('tomás'), cleaner.wiki.share('tomás'))
+        self.assertGreater(cleaner.frequency('casa'), cleaner.wiki.share('casa'))
+
+    def test_a_name_of_tatoeba_that_is_a_word_counts_by_wikipedia_too(self):
+        cleaner = pack_words.Cleaner(forms('це Том\n' * 9, 'uk'), forms('це том\nце книга', 'uk', 30), 0.5)
+        self.assertFalse(cleaner.is_name('том'))
+        self.assertAlmostEqual(cleaner.frequency('том'), cleaner.wiki.share('том'))
+
+    def test_a_pronoun_with_a_capital_is_no_name(self):
+        cleaner = pack_words.Cleaner(forms("so I go\nso I'm here\n" * 5, 'en'), forms('so I go\nso we go\nwe go there', 'en', 30), 0.5)
+        for word in ('i', "i'm"):
+            self.assertGreater(cleaner.frequency(word), cleaner.wiki.share(word))
+        cleaner = pack_words.Cleaner(forms('apakah Anda tahu\n' * 5, 'id'), forms('apakah Anda tahu\nini rumah kami', 'id', 30), 0.5)
+        self.assertGreater(cleaner.frequency('anda'), cleaner.wiki.share('anda'))
+
+    def test_a_pronoun_few_articles_have_is_not_dropped_as_a_name(self):
+        self.assertIn("i'm", cleaned("he says I'm here\n" * 10, 'he is here', lang='en')[0])
+
+    def test_the_pages_of_a_word_with_and_without_a_capital(self):
+        counts, lowered = pack_words.Counts(), pack_words.lowering('es')
+        counts.add(['Casa grande\n', 'es Casa de casa\n', '#\n', 'la casa\n', '#\n'], lowered)
+        self.assertEqual(pack_words.Forms(counts, lowered).pages['casa'], 2)
+
+    def test_a_sentence_of_two_parts_of_a_dump_counts_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [os.path.join(folder, name) for name in ('a.txt', 'b.txt')]
+            for path, own in zip(paths, ('una mesa', 'un perro')):
+                with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                    f.write('La casa es de Ana\n%s\n#\n' % own)
+            found = pack_words.forms_of(paths, pack_words.lowering('es'))
+        self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
+
+    def test_a_name_with_an_apostrophe_is_a_name(self):
+        cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)
+        self.assertAlmostEqual(cleaner.frequency("в'єтнам"), cleaner.wiki.share("в'єтнам"))
+
+    def test_sentences_of_a_bot_count_only_so_often(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                f.writelines('%s | es un municipio de ella\n#\nla casa\n' % ('a' * (i % 50 + 1)) for i in range(pack_words.MAX_FRAME + 500))
+            counts = pack_words.read_counts([path], pack_words.lowering('es'))
+        self.assertEqual(counts.inside['municipio'], pack_words.MAX_FRAME)
+        self.assertEqual(counts.inside['casa'], pack_words.MAX_FRAME + 500)
+
+    def test_a_german_noun_is_no_name(self):
+        english = forms('we saw Berlin and a house', 'en', 30)
+        cleaner = pack_words.Cleaner(forms('das Haus', 'de'), forms('das Haus in Berlin', 'de', 30), 0.5, [english], [english])
+        self.assertFalse(cleaner.is_name('haus'))
+        self.assertTrue(cleaner.is_name('berlin'))
+        self.assertEqual(cleaner.names(['haus', 'berlin']), ['Haus', 'Berlin'])
+
+    def test_a_noun_of_low_german_with_few_articles_stays(self):
+        self.assertIn('lepel', cleaned('de Lepel\nde Lepel', 'dat is de Lepel hier', pages=20, lang='nds')[0])
+
+    def test_a_capital_at_the_start_says_nothing(self):
+        self.assertEqual(forms('Casa grande').capital['casa'], 0)
+        self.assertEqual(forms('es | Casa grande').capital['casa'], 0)
+
+    def test_forgetting_what_is_rare_keeps_the_rest(self):
+        counts = collections.Counter({'a': 9, 'b': 5, 'c': 1, 'd': 1})
+        self.assertFalse(pack_words.forget_rare(counts, 4))
+        self.assertTrue(pack_words.forget_rare(counts, 2))
+        self.assertEqual(counts, {'a': 9, 'b': 5})
+
+    def test_ranking_breaks_ties_by_the_word(self):
+        self.assertEqual([w for w, _ in pack_words.ranked({'b': .1, 'a': .1, 'c': .2}, 9)], ['c', 'a', 'b'])
+        self.assertEqual(len(pack_words.ranked({'b': .1, 'a': .1, 'c': .2}, 2)), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
