@@ -114,13 +114,15 @@ out goes to `dropped.tsv` with the reason. Names keep their capitals for `names.
 
 (Measured before the cleaning rules had their last values.) Above 0.7 little is won, and the tuning part is itself Tatoeba,
 so it flatters Tatoeba. Ukrainian gives the same picture: 11.20 bits at 0.5, 11.00 at 0.7, 10.86 at 0.95.
+
 ## Building a pack (#989)
 
     python -I tools/langpacks/make_pack.py --lang es --downloads <folder> --work <folder> --out <folder>
 
 It reads the sources (kept in the work folder for the next run), chooses the words, counts the pairs and writes
 `lang-es-1.zip`, checked by `tools/packs/catalog.py`. The same downloads give the same bytes. The work folder also has the
-pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`; the many `rare` words are only counted). **None of it is committed.**
+pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`;
+the many `rare` words are only counted). **None of it is committed.**
 
 The downloads folder holds, under the names they have at their source:
 
@@ -167,13 +169,21 @@ holds a key for an accent, and what the typist fitted to real typing (#250) gets
 
 | | Spanish | German | Ukrainian |
 |---|---|---|---|
-| Words, pairs | 113,061, 400,000 | 149,997, 400,000 | 115,907, 400,000 |
-| Pack | 3.0 MB | 3.9 MB | 3.4 MB |
-| Held-out words known | 98.8% | 98.8% | 97.6% |
-| Bits per word, with the pairs | 10.4, 9.3 | 10.5, 9.9 | 10.9, 9.5 |
-| Right words changed | 0.5% | 0.7% | 0.6% |
-| Words typed without accents that came back | 54% | 59% | has none |
-| Slips put right (two typists) | 91%, 91% | 83%, 82% | 91%, 90% |
+| Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
+| Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
+| Words, pairs | 112,910, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Pack | 3.0 MB | 3.9 MB | 3.8 MB |
+| Held-out words known | 98.8% | 98.8% | 98.0% |
+| Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
+| Right words changed | 0.7% | 0.5% | 0.9% |
+| Words typed without accents that came back | 55% | 61% | has none |
+| Slips put right (two typists) | 91%, 90% | 80%, 81% | 91%, 88% |
+
+Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typing slips in the Tatoeba sentences ("завджи").
+
+**Is it enough text?** Ukrainian with one numbered part (15 million words) and with two (29 million): 96% of the 10,000
+commonest words are the same, 95% of the 30,000 commonest and 82% of the 100,000 commonest. The tuning part's words known
+go from 96.8% to 97.5%, and with four parts (64 million) to 97.8%. More text only adds rare words.
 
 ## Building the table again
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
