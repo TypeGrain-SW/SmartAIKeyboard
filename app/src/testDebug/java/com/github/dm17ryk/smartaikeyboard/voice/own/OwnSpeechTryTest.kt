@@ -93,7 +93,7 @@ class OwnSpeechTryTest {
                 Thread.sleep(5)
                 idle()
             }
-            assertTrue(OwnSpeechReport.TITLE in texts())
+            assertTrue(OwnSpeechReport.TITLE.uppercase() in texts())
             for (choice in OwnSpeechTry.Choice.entries) assertTrue(choice.label in texts())
             val status = texts().single { "Files missing" in it }
             assertTrue(status, "encoder.int8.onnx" in status && "It cannot run" in status)

@@ -46,7 +46,7 @@ class LogMaskFieldsTest {
             "app" to setOf("DebugLog.kt", "LlmKeyboardService.kt"), // the app's version; the package of the field's app
             "lang" to setOf("LlmKeyboardService.kt", "QuickFixController.kt", "TextCheckController.kt", "VoiceSession.kt"), // VoiceSession: the language tag asked for
             "mode" to setOf("LlmKeyboardService.kt", "PictureArtPanelController.kt"),
-            "model" to setOf("DebugLog.kt", "FeedbackPayload.kt", "LlmTranslator.kt", "RelayPayload.kt", "StylePanelController.kt", "StyleRunner.kt"),
+            "model" to setOf("DebugLog.kt", "FeedbackPayload.kt", "LlmTranslator.kt", "OwnSpeechReport.kt", "RelayPayload.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "sha" to setOf("LlmTranslator.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "quant" to setOf("LlmTranslator.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "font" to setOf("FontDownloads.kt", "FontPreviews.kt", "LegendTypefaces.kt", "SkinGallery.kt"),
@@ -60,7 +60,7 @@ class LogMaskFieldsTest {
                 "LlmKeyboardService.kt", "PicturePickActivity.kt", "TextCheckController.kt", "VoiceSession.kt",
             ), // exception class names; VoiceSession: a SpeechError
             "why" to setOf("AutocorrectSession.kt", "LlmClient.kt", "LlmKeyboardService.kt"),
-            "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt", "VoiceSession.kt"), // GithubLinks: a field of a GitHub issue form, no log event
+            "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt", "OwnSpeechReport.kt", "OwnSpeechTry.kt", "VoiceSession.kt"), // GithubLinks: a field of a GitHub issue form, no log event
             "action" to setOf("DownloadService.kt", "LlmKeyboardService.kt", "ModelDownloads.kt", "PictureArtPanelController.kt", "StylePanelController.kt"),
             "outcome" to setOf("DrawMeModel.kt", "LensController.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt", "TextCheckController.kt"),
             "finish" to setOf("DynamicKeyboardView.kt"),
