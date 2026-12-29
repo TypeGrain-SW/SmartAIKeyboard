@@ -2,9 +2,12 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.text.BidiFormatter
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
@@ -85,7 +88,9 @@ internal class LanguageOffers(private val ctx: Context, private val work: Langua
         if (entries.isEmpty()) return
         shown += entries.size
         root.addView(ctx.section(title))
-        entries.forEach { root.addView(card(it, action)) }
+        entries.forEach {
+            root.addView(card(it, action), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
+        }
     }
 
     private fun card(entry: CatalogEntry, action: Int): View = ctx.card {
@@ -123,9 +128,10 @@ internal class LanguageOffers(private val ctx: Context, private val work: Langua
     }
 }
 
-/** "640 KB", or "3 MB": packs are much smaller than models. */
-private fun Context.packSize(bytes: Long): String =
-    if (bytes >= MB) size(bytes) else getString(R.string.language_packs_kb, (bytes + KB - 1) / KB)
+/** "640 KB", or "3 MB": packs are much smaller than models. Wrapped, so that "3 MB" stays so in a Hebrew line. */
+private fun Context.packSize(bytes: Long): String = BidiFormatter.getInstance(resources.configuration.locales[0]).unicodeWrap(
+    if (bytes >= MB) size(bytes) else getString(R.string.language_packs_kb, (bytes + KB - 1) / KB),
+)
 
 /** The downloaded pack of the language [id] on its page: its size and Remove; nothing when it has none. */
 internal fun LinearLayout.addPack(work: LanguagePackWork, id: String, last: Boolean) {

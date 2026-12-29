@@ -142,6 +142,18 @@ class LanguagePacksPageTest {
     }
 
     @Test
+    fun `in a Hebrew line a size keeps its order`() {
+        applyScreen(Device.PHONE, Look.RTL)
+        offers = listOf(offer("de", "Deutsch", "German"))
+        LanguagesUi.work!!.check()
+        run()
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            // Marked as left to right: without the marks it is drawn as "KB 1".
+            assertTrue("${texts(activity)}", texts(activity).any { Regex("\u202a\\d+ KB\u202c") in it })
+        }
+    }
+
+    @Test
     fun `a cancelled download leaves nothing`() {
         offers = listOf(offer("de", "Deutsch", "German"))
         withPage(SettingsPage.LANGUAGES) { activity ->
