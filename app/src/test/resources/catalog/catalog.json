@@ -1,0 +1,16 @@
+{
+ "format": 1,
+ "serial": 7,
+ "packs": [
+  {
+   "kind": "language", "id": "de", "version": 3, "minFormat": 1, "name": "Deutsch", "englishName": "German",
+   "size": 3100000, "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+   "urls": ["https://packs.example/v1/lang-de-3.zip", "https://mirror.example/lang-de-3.zip"]
+  },
+  {
+   "kind": "language", "id": "pt-BR", "version": 1, "minFormat": 999, "name": "Português (Brasil)", "englishName": "Portuguese (Brazil)",
+   "size": 2900000, "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+   "urls": ["https://packs.example/v1/lang-pt-BR-1.zip"]
+  }
+ ]
+}
