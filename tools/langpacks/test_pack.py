@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Tests of pack_pairs.py and make_pack.py (#989). Run: python3 tools/langpacks/test_pack.py"""
+import bz2
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_pack  # noqa: E402
+import pack_pairs  # noqa: E402
+import pack_words  # noqa: E402
+
+class Pairs(unittest.TestCase):
+    words = ['la', 'casa', 'es', 'tom']
+
+    def count(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+            return pack_pairs.count_pairs([path], self.words, pack_words.lowering('es'))
+
+    def mixed(self, talk, wiki, **options):
+        return pack_pairs.mix(self.count(talk), self.count(wiki), self.words, options.pop('names', set()), **options)
+
+    def test_pairs_stop_at_signs_and_unknown_words(self):
+        got = self.mixed('', 'La casa | es la · casa blanca es\n#\n' * 3)
+        self.assertEqual(got, [('la', 'casa', 3), ('es', 'la', 3), ('<s>', 'la', 3)])
+
+    def test_tatoeba_counts_more(self):
+        self.assertEqual(self.mixed('la casa\n', 'la casa\n', factor=10), [('la', 'casa', 11), ('<s>', 'la', 11)])
+
+    def test_a_name_has_no_pairs_from_tatoeba(self):
+        self.assertEqual(self.mixed('es tom\n', '', names={'tom'}), [('<s>', 'es', 10)])
+
+    def test_a_dropped_word_has_no_pairs(self):
+        self.assertEqual(self.mixed('la casa\n', '', gone={'casa'}), [('<s>', 'la', 10)])
+
+    def test_the_most_frequent_stay(self):
+        self.assertEqual(self.mixed('la casa es\nla casa\n', '', most=2), [('la', 'casa', 20), ('<s>', 'la', 20)])
+
+    def test_pairs_lower_the_cost_of_a_word(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('la casa\n')
+            shares, low = {'la': .5, 'casa': .1, 'es': .4}, pack_words.lowering('es')
+            self.assertLess(pack_pairs.bits([('la', 'casa', 20)], shares, [path], low), pack_pairs.bits([], shares, [path], low))
+
+
+class Pack(unittest.TestCase):
+    """The one command, on a made-up Wikipedia and Tatoeba."""
+
+    def downloads(self, folder):
+        texts = {'spa': ['la casa es de mi madre', 'el perro no es de la casa', 'también voy a la casa'], 'eng': ['the house is mine']}
+        for code, rows in texts.items():
+            with bz2.open(os.path.join(folder, code + '_sentences.tsv.bz2'), 'wt', encoding='utf-8') as f:
+                for i in range(300):
+                    f.write('%d\t%s\t%s %s\n' % (i, code, rows[i % len(rows)], ' '.join(rows[(i // 7) % len(rows)].split()[:i % 5])))
+        page = '<page>\n<ns>0</ns>\n<text>La casa %s es de la madre en Madrid. El perro también es de la casa %s.</text>\n</page>\n'
+        with bz2.open(os.path.join(folder, 'eswiki-20260101-pages-articles.xml.bz2'), 'wt', encoding='utf-8') as f:
+            f.write('<mediawiki>\n<dbname>eswiki</dbname>\n')
+            for i in range(60):
+                f.write(page % ('a' * (i % 30 + 2), 'e' * (i % 29 + 2)))
+            f.write('</mediawiki>\n')
+        os.mkdir(os.path.join(folder, 'rude'))
+        with open(os.path.join(folder, 'rude', 'ldnoobw_es.txt'), 'w', encoding='utf-8') as f:
+            f.write('Perro\ntwo words\n')
+
+    def build(self, root, name):
+        out = os.path.join(root, name)
+        with contextlib.redirect_stdout(io.StringIO()):
+            make_pack.main(['--lang', 'es', '--downloads', os.path.join(root, 'dl'), '--work', out, '--out', out, '--others', 'en'])
+        with open(os.path.join(out, 'lang-es-1.zip'), 'rb') as f:
+            return f.read()
+
+    def test_the_same_downloads_give_the_same_pack(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'dl'))
+            self.downloads(os.path.join(root, 'dl'))
+            first = self.build(root, 'one')
+            self.assertEqual(first, self.build(root, 'two'))
+            self.assertEqual(first, self.build(root, 'one'))  # with the sentences kept from the first run
+            with zipfile.ZipFile(io.BytesIO(first)) as z:
+                manifest = json.loads(z.read('manifest.json'))
+                words = z.read('words.tsv').decode('utf-8')
+                self.assertIn('la casa\t', z.read('bigrams.tsv').decode('utf-8'))
+                self.assertEqual(z.read('rude.txt').decode('utf-8'), 'perro\n')
+                self.assertEqual(z.read('names.tsv').decode('utf-8'), 'Madrid\n')
+                self.assertIn('n\tñ\t0.3\tkeys\n', z.read('spelling.tsv').decode('utf-8'))
+                self.assertNotIn(b'\r', z.read('layouts/qwerty-es.xml'))
+            self.assertIn('también\t', words)
+            self.assertEqual((manifest['id'], manifest['name'], manifest['defaultLayout']), ('es', 'Español', 'qwerty-es'))
+            self.assertEqual(manifest['longPress']['n'], 'ñ')
+            self.assertEqual({c['name'] for c in manifest['credits']} & {'Wikipedia', 'Tatoeba'}, {'Wikipedia', 'Tatoeba'})
+
+    def test_a_missing_download_is_said(self):
+        with tempfile.TemporaryDirectory() as root, self.assertRaises(SystemExit) as stop:
+            make_pack.main(['--lang', 'es', '--downloads', root, '--work', root, '--out', root])
+        self.assertIn('spa_sentences.tsv.bz2', str(stop.exception))
+
+    def test_a_dump_without_a_sentence_is_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.downloads(root)
+            with bz2.open(os.path.join(root, 'eswiki-20260101-pages-articles.xml.bz2'), 'wt', encoding='utf-8') as f:
+                f.write('<dbname>eswiki</dbname>\n</mediawiki>\n')
+            with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
+                make_pack.main(['--lang', 'es', '--downloads', root, '--work', root, '--out', root, '--others', 'en'])
+            self.assertIn('no sentence', str(stop.exception))
+
+    def test_forms_of_a_rude_word_only_when_the_pack_has_them(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('gato\nun gato\n#\n')
+            self.assertEqual(make_pack.rude_words([path], {'gatos': 1, 'gatas': 1, 'gatera': 1}, 'es'), ['gatas', 'gato', 'gatos'])
+
+
+if __name__ == '__main__':
+    unittest.main()

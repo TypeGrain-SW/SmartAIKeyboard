@@ -9,6 +9,10 @@
 | `read_text.py` | Turns a Wikipedia dump or a Tatoeba file into plain sentences, and holds a part of Tatoeba out |
 | `pack_words.py` | Chooses the words, names and abbreviations of a language pack from those sentences |
 | `test_pack_words.py` | Tests of these two, each rule on a small made-up text |
+| `make_pack.py` | **The one command:** builds a language's pack from the downloads |
+| `pack_pairs.py` | Its word pairs |
+| `test_pack.py` | Tests of these two, with a whole pack built twice from a made-up Wikipedia and Tatoeba |
+| `eval/PackEval.kt` | Types held-out sentences on a pack with the app's own engine |
 
 Word lists and downloads are never committed here.
 
@@ -109,8 +113,43 @@ out can be read afterwards. Names keep their capitals for `names.tsv`; common ab
 
 (Measured before the cleaning rules had their last values.) Above 0.7 little is won, and the tuning part is itself Tatoeba,
 so it flatters Tatoeba. Ukrainian gives the same picture: 11.20 bits at 0.5, 11.00 at 0.7, 10.86 at 0.95.
-## Building the table again
+## Building a pack (#989)
 
+    python -I tools/langpacks/make_pack.py --lang es --downloads <folder> --work <folder> --out <folder>
+
+It reads the sources (kept in the work folder for the next run), chooses the words, counts the pairs and writes
+`lang-es-1.zip`, checked by `tools/packs/catalog.py`. The same downloads give the same bytes. The work folder also has the
+pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`). **None of it is committed.**
+
+The downloads folder holds, under the names they have at their source:
+
+- `eswiki-<date>-pages-articles-multistream*.bz2` from `https://dumps.wikimedia.org/eswiki/<date>/`: the whole dump or some
+  numbered parts. Take one file at a time, with a neutral client name, and compare the SHA-1 with the dump's `dumpstatus.json`.
+- `<code>_sentences.tsv.bz2` from `https://downloads.tatoeba.org/exports/per_language/<code>/`: the language's own, and
+  eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
+- `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
+  and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
+  line. Single words are taken, with their forms among the pack's words. Without a list the pack has no `rude.txt`.
+
+What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs; one of Tatoeba counts as 10 of Wikipedia), `names.tsv`,
+`abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
+long-press letters of `layouts/`, and the credits of every source. The lists are shared under CC BY-SA 4.0.
+
+One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of memory. Reading a dump takes about as many
+minutes as it has 30 MB; `--jobs 2` reads two at once.
+
+### Measuring a pack
+
+`make_pack.py` prints the share of the held-out words the pack knows. `eval/PackEval.kt` types held-out sentences with the
+app's own engine and typing path. It is no part of the app or of CI. Compile it together with the app's test sources (it uses
+the simulator in `app/src/test/.../sim`), then run it with the working directory `app`:
+
+    java -cp <test classes and libraries> com.github.dm17ryk.smartaikeyboard.sim.PackEvalKt \
+        <work>/pack/es tools/langpacks/layouts/qwerty-es.xml <work>/text/es/tatoeba.test.txt 800
+
+RESULTS
+
+## Building the table again
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
 
 - `dec_aosp_locale_config.xml`: frameworks/base `core/res/res/values/locale_config.xml`; `dec_aosp_method.xml`:
