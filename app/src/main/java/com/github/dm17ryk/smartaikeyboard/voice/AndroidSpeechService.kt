@@ -91,10 +91,23 @@ class AndroidSpeechService(context: Context) : SpeechService {
         online = onlineLanguages.toList(),
     )
 
-    override fun open(source: SpeechSource): SpeechRecognition? = create(source)?.let(::Recognition)
+    override fun open(source: SpeechSource): SpeechRecognition? = create(source)?.let { Recognition(it) { create(source) } }
 
-    private class Recognition(private val recognizer: SpeechRecognizer) : SpeechRecognition {
+    /**
+     * A recognizer of its own for each utterance, [again] after the [first]: Android's hands an answer still on its
+     * way to the listener set last, so a late one of the utterance before would pass for the next one's.
+     */
+    private class Recognition(first: SpeechRecognizer, private val again: () -> SpeechRecognizer?) : SpeechRecognition {
+        private var recognizer: SpeechRecognizer? = first
+        private var used = false
+
         override fun start(language: String, listener: SpeechRecognition.Listener) {
+            if (used) {
+                close()
+                recognizer = again()
+            }
+            used = true
+            val recognizer = recognizer ?: return listener.onError(SpeechErrors.CLIENT) // gone meanwhile
             recognizer.setRecognitionListener(Relay(listener))
             try {
                 recognizer.startListening(intent(language))
@@ -103,9 +116,18 @@ class AndroidSpeechService(context: Context) : SpeechService {
             }
         }
 
-        override fun stop() = recognizer.stopListening()
-        override fun cancel() = recognizer.cancel()
-        override fun close() = recognizer.destroy()
+        override fun stop() {
+            recognizer?.stopListening()
+        }
+
+        override fun cancel() {
+            recognizer?.cancel()
+        }
+
+        override fun close() {
+            recognizer?.destroy()
+            recognizer = null
+        }
     }
 
     /** Hands on what matters of an utterance; the audio ([onBufferReceived]) is not looked at. */
