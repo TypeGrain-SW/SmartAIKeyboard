@@ -32,5 +32,7 @@ class WordsApartTest {
         assertEquals("ночью", ru.tryMerge("но", "чью", "вчера"))
         assertEquals("чтобы", ru.tryMerge("что", "бы", "хочу"))
         assertEquals("country", en.tryMerge("coun", "try", "the"))
+        assertEquals("downtown", en.tryMerge("down", "town", "traffic"))
+        assertEquals("телепорт", ru.tryMerge("теле", "порт"))
     }
 }
