@@ -20,6 +20,15 @@ ru-first-4 | - | ятоже | fix | я тоже | pass | #1002, right before the
 ru-first-5 | ^ | ылучше | fix | лучше | pass | #1002, a stray first letter that is no word goes
 ru-first-6 | ^ | имне | fix | мне | pass | #1002, a stray first letter next to the word's first key goes
 ru-first-7 | ^ | авот | fix | а вот | gap | #1002, а is next to в, so it is read as a stray press
+ru-glued-1 | ^ | хотабы | fix | хотя бы | pass | #414, a far key in a frequent glued pair
+ru-glued-2 | ^auto | Жтоде | suggest | Это же | pass | #414, a near key in each of two glued words
+ru-glued-3 | ^ | вскде | suggest | все же | pass | #414, a near key in each of two glued words
+ru-glued-4 | ^auto | Конечножкдумал | suggest | Конечно же думал | pass | #414, two missed spaces and a near key
+ru-glued-5 | ^ | яговооил | fix | я говорил | pass | #414, a one-letter word glued to a word with a slip
+ru-glued-6 | ^ | чтотыпредлагаешь | fix | что ты предлагаешь | pass | #414, two missed spaces
+ru-glued-7 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
+ru-glued-8 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
+ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08

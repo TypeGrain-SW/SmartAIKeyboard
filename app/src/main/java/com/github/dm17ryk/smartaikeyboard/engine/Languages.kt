@@ -141,5 +141,6 @@ object Languages {
         wordMarks = rules.wordMarks,
         rareSpellingSlipLength = rules.rareSpellingSlipLength,
         gluedParticles = rules.gluedParticles,
+        letterMarks = rules.letterMarks,
     )
 }

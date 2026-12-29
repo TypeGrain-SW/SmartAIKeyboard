@@ -84,22 +84,74 @@ class SplitCorrectionTest {
     }
 
     @Test
-    fun `a far key in a frequent glued pair is offered first, not put in (#414)`() {
-        // а for я is no neighbour key: "хотя бы" was not even offered, "охота бы" was.
-        val r = ru.correct("хотабы", BigramModel.START)
+    fun `a far key in a frequent glued pair is offered first where it does not lead clearly (#414)`() {
+        // а for я is no neighbour key. With no word before it "хотя бы" hardly leads keeping the typed word.
+        val r = ru.correct("хотабы")
         assertEquals(r.toString(), "хотя бы", r.suggestions.first().text)
         assertNull(r.toString(), r.autoCorrection)
     }
 
-    @Ignore(
-        "Open (#414): the far key and the split together cost 4.1, more than any correction of a " +
-            "6-letter word may cost (Config.autoMaxCost 3.0), and \"хотя бы\" leads keeping the typed " +
-            "word by 2.7 at the start of a sentence and 0.4 with no word before, far from the 7.5 a " +
-            "far key needs on its own (Config.farSubLead). It is offered first instead.",
-    )
     @Test
     fun `a far key in a frequent glued pair is put right (#414)`() {
         assertAuto(ru, "хотя бы", "хотабы", BigramModel.START)
+        assertAuto(en, "know that", "knxwthat", "to") // x for o
+        assertAuto(he, "אני רוצה", "אנירשצה", BigramModel.START) // ש for ו
+    }
+
+    @Test
+    fun `a hyphen typed in a frequent pair is no far key, the two words are only offered (#414, #621)`() {
+        for (typed in listOf("может-быть", "так-себе")) {
+            val r = ru.correct(typed, BigramModel.START)
+            assertEquals(r.toString(), typed.replace('-', ' '), r.suggestions.first().text)
+            assertNull(r.toString(), r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a near key in each word of a frequent glued pair is read (#414)`() {
+        // Too many errors to go in without the touches, but the pair leads the strip.
+        for ((c, typed, meant) in listOf(Triple(ru, "вскде", "все же"), Triple(ru, "Жтоде", "Это же"), Triple(en, "woththw", "with the"))) {
+            val r = c.correct(typed, BigramModel.START)
+            assertEquals(r.toString(), meant, r.suggestions.first().text)
+            assertNull(r.toString(), r.autoCorrection)
+        }
+        assertAuto(ru, "мне нравится", "мнкеравится", BigramModel.START)
+    }
+
+    @Test
+    fun `a letter for the space and a near key are both put right in a frequent pair (#414)`() {
+        assertAuto(ru, "может быть", "можеттбытб", "не")
+        assertAuto(en, "our school", "ourvschopl", BigramModel.START)
+        assertAuto(he, "צריך ללכת", "צריךמללכצ", "היה")
+    }
+
+    @Test
+    fun `two missed spaces around a frequent pair are put back (#414)`() {
+        assertAuto(ru, "что ты предлагаешь", "чтотыпредлагаешь", BigramModel.START)
+        assertAuto(ru, "ты был там", "тыюылтам", "зачем") // ю for б
+        assertAuto(en, "thanks for the", "thanksforthe", "offer")
+        assertAuto(he, "על הכפתור הזה", "עלהכפתורהזה", "פעם")
+    }
+
+    @Test
+    fun `two missed spaces where the third word was never seen beside the pair are only offered (#414)`() {
+        val r = ru.correct("Конечножкдумал", BigramModel.START) // к for е
+        assertEquals(r.toString(), "Конечно же думал", r.suggestions.first().text)
+        assertNull(r.toString(), r.autoCorrection)
+    }
+
+    @Test
+    fun `a word of one letter glued to a word with a slip is not dropped (#414)`() {
+        assertAuto(ru, "я говорил", "яговооил", BigramModel.START) // "говорил" was all there was
+        assertAuto(ru, "к делу", "клелу", "относящихся")
+        assertAuto(en, "i must", "imist", BigramModel.START)
+    }
+
+    @Test
+    fun `one long unknown word is not read as three (#414)`() {
+        assertAuto(ru, null, "автоинспекция")
+        assertAuto(en, null, "pupusas")
+        assertAuto(en, null, "agronomists")
     }
 
     @Ignore(

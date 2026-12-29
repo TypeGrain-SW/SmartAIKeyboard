@@ -111,7 +111,7 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
                 yield(whole.first + start..whole.first + end)
                 continue
             }
-            for (word in WORD.findAll(chunk.value)) {
+            for (word in word().findAll(chunk.value)) {
                 if (key(word.value) in keys) {
                     yield(whole.first + word.range.first..whole.first + word.range.last)
                 } else if (parts) {
@@ -153,10 +153,17 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
         private const val MIN_START = 2
         private val CHUNK = Regex("""\S+""")
         /**
-         * A word inside a chunk: letters, marks and digits, joined by hyphens, apostrophes or Hebrew's
-         * geresh and gershayim ("צה״ל", "ג׳ירפה").
+         * A word inside a chunk: letters, marks and digits, joined by hyphens, apostrophes or the marks of the
+         * languages ([WordMarks]: Hebrew "צה״ל", "ג׳ירפה", Catalan "cel·la"), which come and go with the packs.
          */
-        private val WORD = Regex("""[\p{L}\p{M}\p{N}]+(?:['’\-־׳״][\p{L}\p{M}\p{N}]+)*""")
+        private class Word(val marks: String) {
+            val regex = Regex("""[\p{L}\p{M}\p{N}]+(?:['’\-־${marks.map { "\\x{" + Integer.toHexString(it.code) + "}" }.joinToString("")}][\p{L}\p{M}\p{N}]+)*""")
+        }
+        @Volatile private var made = Word(WordMarks.all)
+        private fun word(): Regex {
+            val marks = WordMarks.all
+            return (made.takeIf { it.marks == marks } ?: Word(marks).also { made = it }).regex
+        }
         /** A part of a compound, for [mask]: split also at hyphens, apostrophes and underscores. */
         private val PART = Regex("""[\p{L}\p{M}\p{N}]+""")
         /** What [key] drops at either end of a word: anything but a letter, a mark or a digit. */
