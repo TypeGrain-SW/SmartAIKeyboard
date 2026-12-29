@@ -20,8 +20,10 @@ import java.util.concurrent.ConcurrentHashMap
  * wrong letters ([WrongLetters], #908). Only the keyboard's own checked copy of a list is mapped, off the
  * heap: a language not used yet in this install, or whose list had to be read into memory, takes no part,
  * so no list is copied or loaded for an offer. The words the user taught the keyboard in that language count
- * too ([learned], #982). Words of downloaded languages take no part until the keyboard reads them (#968):
- * [open] then has to open their list as well. All calls but [asked] and [redrawn] are blocking: off the main thread.
+ * too ([learned], #982). All calls but [asked] and [redrawn] are blocking: off the main thread.
+ *
+ * Words of downloaded languages take no part yet: a pack (#965) brings its list as text, which is read into the
+ * heap whole, too much to hold for an offer. Once such a list can be mapped as well, [open] is the place for it.
  *
  * [keysOf]: a language's letter keys as drawn now, asked on the main thread.
  */
