@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
+import com.github.dm17ryk.smartaikeyboard.packs.PackLexicons
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -362,13 +363,14 @@ class CorrectorRepository(
             // Ready already: an earlier load of it, queued before a switch away and back, built it (#625).
             if (closed || requestedLang != lang || get(lang) != null) return@executeOrDrop
             val gen = generation
-            var attempt = runCatching { builder(lang, wanted, gen) }
-            attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            fun build() = runCatching { builder(lang, wanted, gen) }
+                .onFailure { if (it !is PackLexicons.Stopped) Log.e(TAG, "cannot load corrector for $lang", it) }
+            var attempt = build()
             // Out of memory with a spare held (a 256 MB heap, #625): let the spare go and build once more.
-            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) {
-                attempt = runCatching { builder(lang, wanted, gen) }
-                attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
-            }
+            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) attempt = build()
+            // Another language was asked for while the words of this one were compiled (#993): whoever comes back to
+            // it asked again, and that load is in the queue.
+            if (attempt.exceptionOrNull() is PackLexicons.Stopped) return@executeOrDrop
             val result = attempt.getOrNull()
             val failure = when {
                 result != null -> null
@@ -425,7 +427,9 @@ class CorrectorRepository(
         // The spare held now goes anyway when another one takes its place or none is kept, and the language left
         // when the spare stays instead: the room it frees counts towards the build.
         val goes = if (waiting != null) leftLang else spareLang?.takeIf { spare != null && spare !== candidate?.first }
-        val freed = goes?.let { size(it, it in inHeap) } ?: 0L
+        // One without a word list (a pack with only a layout) gives next to nothing back.
+        val words = (if (waiting != null) left else spare)?.hasDictionary == true
+        val freed = goes?.takeIf { words }?.let { size(it, it in inHeap) } ?: 0L
         val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
         spare = keep?.first
         spareLang = keep?.second
@@ -497,6 +501,8 @@ class CorrectorRepository(
                 build(pack, lang, wanted, gen, started)
             } catch (e: PersonalData.Unreadable) {
                 throw e // not the pack's fault
+            } catch (e: PackLexicons.Stopped) {
+                throw e // nobody waits for this language: not for the app's own words of it either
             } catch (e: Exception) {
                 if (!bundled) throw e
                 Log.w(TAG, "cannot read the language pack of $lang", e)
