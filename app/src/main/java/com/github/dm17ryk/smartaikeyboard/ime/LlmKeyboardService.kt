@@ -1271,6 +1271,7 @@ class LlmKeyboardService : InputMethodService() {
         }
         ic.finishComposingText()
         session.reset()
+        session.forgetLeftWord()
     }
 
     /** The action the Enter key performs in this editor, or IME_ACTION_NONE for a plain new line. */
@@ -2308,6 +2309,8 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             handlingReport = false
         }
+        // Read only with the cursor at the very start and a word to forget (#1006): a late report may tell that place too.
+        if (newSelStart == 0 && newSelEnd == 0 && session.hasLeftWord && (emptied || fieldEmpty())) session.forgetLeftWord()
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
@@ -4612,6 +4615,7 @@ class LlmKeyboardService : InputMethodService() {
         tokenInAddress = false
         val menu = EditKeys.menuFor(action)
         if (menu != null) {
+            if (menu == EditMenu.PASTE) session.forgetLeftWord()
             ic.performContextMenuAction(
                 when (menu) {
                     EditMenu.SELECT_ALL -> android.R.id.selectAll
