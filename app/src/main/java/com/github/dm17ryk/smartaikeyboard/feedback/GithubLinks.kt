@@ -46,6 +46,15 @@ object GithubLinks {
     /** [page] of the wiki; Home is the wiki's front page. */
     fun wikiPage(page: String): String = if (page == "Home") "$REPO/wiki" else "$REPO/wiki/${encode(page)}"
 
+    /** The wiki's front page in [language] (a Locale's code): it is written in Russian and Hebrew too, else English. */
+    fun wikiHome(language: String): String = wikiPage(
+        when (language) {
+            "ru" -> "Home-ru"
+            "iw", "he" -> "Home-he" // Android and Java use the old code too
+            else -> "Home"
+        },
+    )
+
     /** The bug form with only the [build] and the phone ([device]) filled in: never typed text or settings. */
     fun bugReport(build: String, device: String): String = issueForm("bug.yml", listOf("build" to build, "device" to device))
 

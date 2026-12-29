@@ -129,4 +129,14 @@ class TextCheckListTest {
     private companion object {
         const val OFFSET = 6
     }
+
+    @Test
+    fun `an arrow points the way the text before it runs`() {
+        assertEquals("→", TextCheckList.arrowAfter("EN"))
+        assertEquals("→", TextCheckList.arrowAfter("🇷🇺 Русский"))
+        assertEquals("←", TextCheckList.arrowAfter("🔍 זיהוי"))
+        // A flag is made of two left-to-right letters, and a line that starts with it runs that way.
+        assertEquals("→", TextCheckList.arrowAfter("🇮🇱 עברית"))
+        assertEquals("←", TextCheckList.arrowAfter("עברית"))
+    }
 }

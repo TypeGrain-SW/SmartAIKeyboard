@@ -44,4 +44,8 @@
     <string name="page_help_us_desc">Crash reports and feedback</string>
     <string name="page_logs_step_desc">Anonymous typing stats and corrected words, offered once</string>
     <string name="page_feedback_desc">A bug, a feature, an idea or a question, sent privately</string>
+    <!-- The home list's rows under Help & feedback (#116). -->
+    <string name="home_guides">Feature guides</string>
+    <string name="home_guides_desc">A short page for each feature, in the browser</string>
+    <string name="home_feedback_github_desc">On GitHub, needs an account there</string>
 </resources>

@@ -115,10 +115,17 @@ enum class SettingsPage(
 /**
  * Where Back goes from [page]: from the tutorial or the first-run step opened by itself ([stepFromHome]), the home
  * list; from the feedback form opened on the first-run step ([feedbackFrom]), back to the step
- * (#278); from the typing logs' step (#455), the home list; else the page's parent (the home list for
+ * (#278), or opened from the home list itself ([feedbackFromHome], #116), back to that list; from the
+ * typing logs' step (#455), the home list; else the page's parent (the home list for
  * a page without one).
  */
-internal fun backFrom(page: SettingsPage?, stepFromHome: Boolean, feedbackFrom: SettingsPage?): SettingsPage? = when {
+internal fun backFrom(
+    page: SettingsPage?,
+    stepFromHome: Boolean,
+    feedbackFrom: SettingsPage?,
+    feedbackFromHome: Boolean = false,
+): SettingsPage? = when {
+    page == SettingsPage.FEEDBACK && feedbackFromHome -> null
     (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL) && stepFromHome -> null
     page == SettingsPage.LOGS_STEP -> null
     page == SettingsPage.FEEDBACK && feedbackFrom == SettingsPage.HELP_US -> SettingsPage.HELP_US

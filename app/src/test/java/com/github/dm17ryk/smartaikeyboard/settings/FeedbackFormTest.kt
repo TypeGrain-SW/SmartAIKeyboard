@@ -189,7 +189,7 @@ class FeedbackFormTest {
     }
 
     @Test
-    fun `the form opens from Help and feedback, not from the home list`() {
+    fun `the form is a page of Help and feedback, not a category of the home list`() {
         assertEquals(SettingsPage.HELP, SettingsPage.FEEDBACK.parent)
         assertFalse(SettingsPage.FEEDBACK in SettingsPage.home)
         assertEquals(SettingsPage.FEEDBACK, SettingsPage.byName("FEEDBACK"))
@@ -201,6 +201,8 @@ class FeedbackFormTest {
         assertEquals(SettingsPage.HELP, backFrom(SettingsPage.FEEDBACK, stepFromHome = false, feedbackFrom = null))
         assertEquals(SettingsPage.HELP_US, backFrom(SettingsPage.FEEDBACK, stepFromHome = true, feedbackFrom = SettingsPage.HELP_US))
         assertEquals(SettingsPage.HELP_US, backFrom(SettingsPage.FEEDBACK, stepFromHome = false, feedbackFrom = SettingsPage.HELP_US))
+        // From the home list's own Feedback row (#116).
+        assertNull(backFrom(SettingsPage.FEEDBACK, stepFromHome = false, feedbackFrom = null, feedbackFromHome = true))
         // The first-run step itself is unchanged.
         assertNull(backFrom(SettingsPage.HELP_US, stepFromHome = true, feedbackFrom = null))
         assertEquals(SettingsPage.HELP, backFrom(SettingsPage.HELP_US, stepFromHome = false, feedbackFrom = null))

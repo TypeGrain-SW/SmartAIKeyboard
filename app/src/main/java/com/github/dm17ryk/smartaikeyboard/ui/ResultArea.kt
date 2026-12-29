@@ -56,7 +56,7 @@ internal class ResultArea(context: Context, result: View, private val status: Te
     private val badge = ImageView(context).apply {
         setImageResource(R.drawable.google_translate_white)
         scaleType = ImageView.ScaleType.CENTER
-        contentDescription = GOOGLE
+        contentDescription = context.getString(R.string.translate_google_badge)
         visibility = GONE
     }
 
@@ -139,8 +139,6 @@ internal class ResultArea(context: Context, result: View, private val status: Te
         private const val TOUCH_DP = PanelControl.TOUCH_DP
         private const val SIDE_DP = 12
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        /** What the badge says, for TalkBack. */
-        const val GOOGLE = "Powered by Google Translate"
         private const val WHITE = 0xFFFFFFFF.toInt()
         /** The gray of the words on Google's color and grayscale badges. */
         private const val BADGE_GRAY = 0xFF757575.toInt()

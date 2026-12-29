@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.res.Resources
+import com.github.dm17ryk.smartaikeyboard.R
+
 enum class ClipPastes(val count: Int?) {
     ONE(1), TWO(2), THREE(3), FIVE(5), NEVER(null),
 }
@@ -93,13 +96,11 @@ object ClipChip {
      * private and would reach every accessibility service. Not even the length when it is [sensitive].
      * The length counts characters as the clipboard cards do, an emoji as one; one pass, no copy.
      */
-    fun describe(text: CharSequence, sensitive: Boolean): String {
-        if (sensitive) return "$DESCRIPTION, hidden"
+    fun describe(text: CharSequence, sensitive: Boolean, words: Resources): String {
+        if (sensitive) return words.getString(R.string.clip_chip_hidden_desc)
         val chars = Character.codePointCount(text, 0, text.length)
-        return "$DESCRIPTION, $chars ${if (chars == 1) "character" else "characters"}"
+        return words.getQuantityString(R.plurals.clip_chip_desc, chars, chars)
     }
-
-    private const val DESCRIPTION = "Paste the newest copy"
 
     /**
      * The first [max] chars of [text] at most, one fewer when the last would be the first half of a
