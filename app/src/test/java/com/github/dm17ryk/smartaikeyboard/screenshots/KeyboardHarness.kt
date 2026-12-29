@@ -23,6 +23,11 @@ import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.PictureInbox
 import com.github.dm17ryk.smartaikeyboard.ime.RecentInstructions
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
+import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
+import com.github.dm17ryk.smartaikeyboard.ime.languageName
+import com.github.dm17ryk.smartaikeyboard.ime.packsLabel
+import com.github.dm17ryk.smartaikeyboard.ime.panelText
+import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -323,6 +328,27 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         panel.showStatus(status)
         panel.setActions(running = false, actionLabel = "Rewrite", canApply = true, canUndo = true)
         panel.setReportable(true)
+        idle()
+    }
+
+    /** The Fix & style panel after a model that did not load (#883): why and what to do, on its status lines. */
+    fun openStyleFailed() {
+        setEditorInfo()
+        call("openStyle")
+        val panel = (field("stylePanel") as StylePanelController).view
+        panel.showStatus(LlmFailure.notLoaded("").panelText(service))
+        idle()
+    }
+
+    /** The Translate panel (#149) asking for the language packs of English to Russian (#883). */
+    fun openTranslateNeedsPack() {
+        setEditorInfo()
+        call("openTranslate")
+        val panel = (field("translatePanel") as TranslatePanelController).view
+        val russian = languageName(service, "ru")
+        panel.showAnswer(service.getString(R.string.panel_needs_pack, languageName(service, "en"), russian, russian), hint = true)
+        panel.showDownload(packsLabel(service, listOf("ru")), wifiOnly = true, downloading = false)
+        panel.showStatus(service.getString(R.string.panel_download_waiting))
         idle()
     }
 

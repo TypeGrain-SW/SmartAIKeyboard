@@ -162,9 +162,10 @@ class QuickFixTest {
         assertEquals(QuickFix.UNDO_MS, fixed.millis)
         // Every notice that is not a running tool's goes away by itself.
         Outcome.entries.filter { it != Outcome.RUNNING }.forEach { assertTrue(it.name, QuickFix.notice(Tool.FIX_ERRORS, it).millis > 0) }
-        // The heat and the model's own errors bring their message: no text of their own.
-        assertEquals(0, QuickFix.notice(Tool.FIX_ERRORS, Outcome.HOT).text)
-        assertEquals(0, QuickFix.notice(Tool.FIX_ERRORS, Outcome.ERROR).text)
+        // The heat and the model's own errors have a short text; their whole message is the description (#883).
+        assertEquals(R.string.quick_fix_hot, QuickFix.notice(Tool.FIX_ERRORS, Outcome.HOT).text)
+        assertEquals(R.string.quick_fix_failed, QuickFix.notice(Tool.FIX_ERRORS, Outcome.ERROR).text)
+        for (o in listOf(Outcome.HOT, Outcome.ERROR)) assertEquals(0, QuickFix.notice(Tool.FIX_ERRORS, o).description)
     }
 
     @Test(expected = IllegalArgumentException::class)

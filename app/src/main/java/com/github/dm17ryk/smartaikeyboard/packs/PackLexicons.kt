@@ -73,6 +73,9 @@ internal class PackLexicons(
         }
     }
 
+    /** The words of [pack] when they are compiled and checked already: nothing is made and nobody waited for. Null otherwise. */
+    fun ready(pack: PackSource): Lexicon? = if (isChecked(pack)) mapped(pack, Languages.misspellings(pack).words) else null
+
     private fun mapped(pack: PackSource, exclude: Set<String>): Lexicon? = try {
         LexiconFile.open(LexiconFile.map(pack.compiled), exclude, checkBody = false)
     } catch (e: IOException) {
