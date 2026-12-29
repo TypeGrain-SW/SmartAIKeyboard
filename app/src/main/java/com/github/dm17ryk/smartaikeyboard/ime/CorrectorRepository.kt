@@ -536,6 +536,16 @@ class CorrectorRepository(
      */
     private val learnedWords = ConcurrentHashMap<String, LearnedWords>()
 
+    /**
+     * The words learned in [lang], also when its corrector was not built yet (#982); null when they cannot be
+     * read. Blocking: they may have to be read from the store first.
+     */
+    fun learnedWordsOf(lang: String): LearnedWords? = learnedWords[lang] ?: try {
+        personalData().getBlocking(lang).words
+    } catch (_: java.io.IOException) {
+        null
+    }
+
     /** One set of learned capitals per language, like [learnedWords] (#679). */
     private val learnedCapitals = ConcurrentHashMap<String, LearnedCapitals>()
 
