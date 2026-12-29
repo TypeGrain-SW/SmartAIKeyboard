@@ -39,6 +39,13 @@ interface TextTarget {
      * makes anyway (#838); null when it is not known so: no read is added for it.
      */
     fun selectionShown(): Boolean? = null
+    /** Where the keyboard's own edits left the cursor, no read made for it; null when that is not known. */
+    fun cursorKept(): Int? = null
+    /**
+     * Where the editor says its cursor is right now; null when it does not say or text is selected. Read only once a
+     * word was found to pick up, as [selectedNow]: the [composeBefore] that follows uses the same read.
+     */
+    fun cursorNow(): Int? = null
     /**
      * Replace the [count] characters before the cursor with [text] shown as the word being typed:
      * a word already in the field becomes composing text again. Nothing is composing when called.
@@ -282,6 +289,54 @@ class AutocorrectSession(
      * of it or the start of it, it keeps that capital (#743). Any other word, pick or move forgets it.
      */
     private var ownCapitalWord: String? = null
+
+    /** Where the word being typed starts in the field, as the keyboard's edits left it; null when that is not known. */
+    private var wordStart: Int? = null
+
+    /**
+     * The last word left or finished: its letters as [typed], [start] of it in the field and where each letter was
+     * [touches]d. Picked up again there, the letters that did not change get their touches back ([touchesBack], #971).
+     * A word [dropped] as typed (a report, a tap) also gets back who typed its capital ([autoCapital], [ownCapital]).
+     */
+    private class LeftWord(
+        val typed: String, val start: Int, val touches: List<Touch?>, val dropped: Boolean, val autoCapital: Boolean, val ownCapital: Boolean,
+    )
+    private var leftWord: LeftWord? = null
+
+    /** The word being typed ends here, before its letters are cleared ([leftWord]). */
+    private fun noteLeft(dropped: Boolean) {
+        val start = wordStart
+        wordStart = null
+        leftWord = if (start == null || touches.size != word.length) null
+            else LeftWord(currentWord, start, touches.toList(), dropped, autoCapital, ownCapital)
+    }
+
+    /**
+     * The touches of the letters of [existing], picked up right before the cursor (#971): those of [leftWord] when it
+     * starts at the same place, for the letters from its start and from its end that are still the ones typed. Null for
+     * every other letter: nothing is guessed.
+     */
+    private fun touchesBack(existing: String): List<Touch?> {
+        val back = arrayOfNulls<Touch>(existing.length)
+        val left = leftWord ?: return back.asList()
+        val same = existing.commonPrefixWith(left.typed, ignoreCase = true).length
+        val fromEnd = minOf(existing.commonSuffixWith(left.typed, ignoreCase = true).length, minOf(existing.length, left.typed.length) - same)
+        // The place is asked for only where there is something to give back.
+        if (same + fromEnd == 0 || target.cursorNow()?.minus(existing.length) != left.start) return back.asList()
+        for (i in 0 until same) back[i] = left.touches[i]
+        for (i in 1..fromEnd) back[existing.length - i] = left.touches[left.typed.length - i]
+        if (left.dropped && same > 0) {
+            autoCapital = left.autoCapital
+            ownCapital = left.ownCapital
+        }
+        return back.asList()
+    }
+
+    /** Another field: a word at the same place there is another word. */
+    fun fieldStarted() {
+        leftWord = null
+        wordStart = null
+    }
 
     /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
@@ -614,6 +669,7 @@ class AutocorrectSession(
         word.append(text)
         repeat(text.length) { touches.add(if (text.length == 1) touch else null) }
         if (picked > 0) target.composeBefore(picked, word) else target.setComposing(word)
+        wordStart = target.cursorKept()?.minus(word.length)
         noteWordKind()
         onWordChanged(currentWord)
     }
@@ -703,7 +759,7 @@ class AutocorrectSession(
 
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
-     * have no touches. Returns how many characters of the editor it took, 0 when there is none.
+     * have no touches but those known from typing them there ([touchesBack]). Returns how many characters of the editor it took, 0 when there is none.
      * The caller turns them into composing text. Every word starts here, typed or picked up
      * (Backspace into a word), so this also sets [inIdentifier] and [inAddress] from the text before it.
      * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
@@ -733,7 +789,7 @@ class AutocorrectSession(
         pickedUp = existing != null
         if (existing == null) return 0
         word.append(existing)
-        repeat(existing.length) { touches.add(null) }
+        touches.addAll(touchesBack(existing))
         attached = false
         replacesUndone = restored != null
         restored = null
@@ -1046,6 +1102,7 @@ class AutocorrectSession(
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
+        wordStart = target.cursorKept()?.minus(word.length)
         noteWordKind()
         onWordChanged(currentWord)
         return true
@@ -1063,6 +1120,7 @@ class AutocorrectSession(
         val touched = touches.toList()
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
+        noteLeft(dropped = false)
         word.setLength(0)
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
@@ -1183,6 +1241,7 @@ class AutocorrectSession(
         spaceDue = false
         colonTook = 0
         if (word.isNotEmpty()) {
+            noteLeft(dropped = true)
             // The cursor has usually moved already: use what was seen while typing.
             val code = typingCode || typingSmiley
             target.finishComposing()
@@ -1280,6 +1339,7 @@ class AutocorrectSession(
         val capital = autoCapital
         val own = ownCapital
         val replaces = takeReplaces()
+        noteLeft(dropped = false)
         word.setLength(0)
         touches.clear()
         onWordChanged("")
