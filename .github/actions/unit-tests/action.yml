@@ -1,0 +1,95 @@
+name: One part of the unit tests
+description: >
+  Runs one part of a build's unit tests and uploads its reports as unit-tests-<build>-part-<part>. Which
+  class belongs to which part: app/build.gradle.kts, testPart. After actions/checkout.
+
+inputs:
+  build:
+    description: Debug or Play.
+    required: true
+  part:
+    description: The part to run, from 1.
+    required: true
+  parts:
+    description: How many parts there are.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 17
+
+    # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+    - name: Install the Android SDK platform 37
+      shell: bash
+      run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
+    - uses: ./.github/actions/gradle
+
+    # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of Gradle's cache: one
+    # failed download failed a whole run (#668). Kept here, keyed on the build and Robolectric's version. No
+    # part needs all the jars, so an entry's key ends in a hash of the jars in it: the newest entry is
+    # restored, and a part that had to download more saves a new one with those too. When nothing was
+    # missing, nothing is saved.
+    - name: Robolectric cache key
+      id: robolectric
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+      run: |
+        version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+        if [[ "$BUILD" == Debug ]]; then name=full; else name=play; fi
+        echo "prefix=robolectric-${name}-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ steps.robolectric.outputs.prefix }}newest
+        restore-keys: ${{ steps.robolectric.outputs.prefix }}
+
+    - name: Robolectric jars restored
+      id: before
+      shell: bash
+      run: |
+        mkdir -p ~/.m2/repository/org/robolectric
+        echo "jars=$(cd ~/.m2/repository/org/robolectric && find . -name '*.jar' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Unit tests
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+        PART: ${{ inputs.part }}/${{ inputs.parts }}
+      run: ./gradlew --console=plain ":app:test${BUILD}UnitTest" "-PtestPart=$PART"
+
+    - name: Robolectric jars now
+      id: after
+      shell: bash
+      run: |
+        echo "jars=$(cd ~/.m2/repository/org/robolectric && find . -name '*.jar' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: steps.after.outputs.jars != steps.before.outputs.jars
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ steps.robolectric.outputs.prefix }}jars-${{ steps.after.outputs.jars }}
+
+    - name: Libraries downloaded
+      if: always()
+      shell: bash
+      run: bash tools/ci_downloads.sh
+
+    # overwrite: a part that is run again replaces its reports.
+    - name: Upload test reports
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: unit-tests-${{ inputs.build }}-part-${{ inputs.part }}
+        path: |
+          app/build/reports/tests/
+          app/build/test-results/
+        if-no-files-found: ignore
+        overwrite: true
+        retention-days: 14
