@@ -1,0 +1,25 @@
+# Brands of kinds brands.rq does not ask for (#725), with their labels as there (its rows go to
+# brands_more.tsv, so the pinned brands.tsv stays as it is). Run by fetch.py on
+# https://query.wikidata.org/, once for each "class:least sitelinks" on the CLASSES line. The English label,
+# or the label for all languages ("mul"), which Wikidata now gives many brands instead. Never a person, and
+# nothing pornographic, erotic or of gambling.
+#
+# messengers, messaging apps, VoIP software, online services, online marketplaces, e-commerce platforms,
+# very large online platforms, chatbots (two kinds), large language models, AI models, AI websites,
+# startups, proprietary software, web applications, patronage websites, online communities, streaming
+# services; from 40 sitelinks: open-source and free software; from 70: video games. Then the
+# kinds of brands.rq again, for the items it leaves without a name: those with only the label for all languages.
+# CLASSES: Q2462003:25 Q18922759:25 Q15614021:25 Q19967801:25 Q3390477:25 Q18450215:25 Q118140435:25 Q870780:25 Q133284163:25 Q115305900:25 Q117349473:25 Q119018971:25 Q129238:25 Q218616:25 Q189210:25 Q42337018:25 Q6576792:25 Q59152282:25 Q506883:40 Q341:40 Q7889:70 Q431289:25 Q167270:25 Q2424752:25 Q4830453:25 Q783794:25 Q891723:25 Q1589009:25 Q6881511:25 Q219577:25 Q18388277:25 Q1058914:25 Q210167:25 Q786820:25 Q1194970:25 Q2401749:25 Q1941618:25 Q507619:25 Q18043413:25 Q18509232:25 Q4382945:25 Q22687:25 Q46970:25 Q620615:25 Q166142:25 Q7397:25 Q35127:25 Q193424:25 Q1668024:25 Q3220391:25 Q4182287:25 Q6368:25 Q9135:25 Q920890:25 Q19723451:25
+SELECT ?item ?links ?en ?ru ?alias WHERE {
+  { SELECT ?item ?links WHERE { ?item wdt:P31 wd:%CLASS% ; wikibase:sitelinks ?links . FILTER(?links >= %MIN_LINKS%) } }
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q5 }
+  FILTER NOT EXISTS {
+    VALUES ?adult { wd:Q291 wd:Q104650176 wd:Q185529 wd:Q3244962 wd:Q221618 wd:Q30941437 wd:Q181001 wd:Q11416 wd:Q3550859 }
+    ?item (wdt:P31|wdt:P136|wdt:P452|wdt:P921|wdt:P1269) ?adult .
+  }
+  OPTIONAL { ?item rdfs:label ?own FILTER(LANG(?own) = "en") }
+  OPTIONAL { ?item rdfs:label ?all FILTER(LANG(?all) = "mul") }
+  BIND(COALESCE(?own, ?all) AS ?en)
+  OPTIONAL { ?item rdfs:label ?ru FILTER(LANG(?ru) = "ru") }
+  OPTIONAL { ?item skos:altLabel ?alias FILTER(LANG(?alias) = "ru") }
+}

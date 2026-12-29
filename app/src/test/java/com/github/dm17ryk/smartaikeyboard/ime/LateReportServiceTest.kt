@@ -27,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -1402,6 +1403,143 @@ class LateReportServiceTest {
         settle()
         assertEquals("тумба", text())
         assertEquals(emptyList<String>(), events.filter { it.startsWith("word ") })
+    }
+
+    // ------------------------------------------------ a word ended by a language switch or a paste (#964)
+
+    /** The language key until the keyboard is in [language]; its reports join [due]. [loaded]: each one passed gets its dictionary first. */
+    private fun switchTo(language: String, loaded: Boolean = false) {
+        repeat(4) {
+            if (languageNow() == language) return
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.LANG_NEXT))
+            if (loaded) idleUntil("the ${languageNow()} dictionary") { (field("correctors") as CorrectorRepository).get(languageNow()) != null }
+        }
+        assertEquals(language, languageNow())
+    }
+
+    private fun languageNow(): String {
+        val method = LlmKeyboardService::class.java.getDeclaredMethod("currentLangCode").apply { isAccessible = true }
+        return method.invoke(service) as String
+    }
+
+    /** The heap the keyboard counts on for a second language ([CorrectorRepository], #625), whatever this process uses. */
+    private fun freeHeap(bytes: Long) {
+        CorrectorRepository::class.java.getDeclaredField("freeHeap").apply { isAccessible = true }.set(field("correctors"), { bytes })
+    }
+
+    /** "a fsr" typed in English, a switch to Russian, then [end]: once before its dictionary is there, once after. */
+    private fun switchThenEnd(lag: Int, loaded: Boolean, end: Char) {
+        fresh()
+        freeHeap(Long.MAX_VALUE)
+        switchTo("en")
+        val correctors = field("correctors") as CorrectorRepository
+        idleUntil("the en dictionary") { correctors.get("en") != null }
+        typeLate("a fsr", lag)
+        switchTo("ru", loaded)
+        key(end)
+        settle()
+        assertEquals("lag $lag, loaded $loaded", "a far$end", text())
+        assertTrue("$events", "word fsr>far" in events)
+    }
+
+    @Test
+    fun `a word typed before a language switch is checked in its own language when it ends (#964)`() {
+        for (lag in listOf(0, 99)) for (loaded in listOf(false, true)) for (end in listOf(' ', ',', '\n')) switchThenEnd(lag, loaded, end)
+    }
+
+    @Test
+    fun `with no memory for a second language, the word typed before the switch stays as typed (#964)`() {
+        fresh()
+        freeHeap(0)
+        switchTo("en")
+        idleUntil("the en dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        typeLate("a fsr", 0)
+        switchTo("ru")
+        idleUntil("the ru dictionary") { (field("correctors") as CorrectorRepository).get("ru") != null }
+        typeLate(" превет ", 0)
+        settle()
+        assertEquals("a fsr привет ", text())
+    }
+
+    @Test
+    fun `after a language switch, Delete puts the word back and the next words are checked in the new language (#964)`() {
+        switchThenEnd(lag = 0, loaded = true, end = ' ')
+        press(DELETE)
+        settle()
+        assertEquals("a fsr", text())
+        typeLate(" превет ", 0)
+        settle()
+        assertEquals("a fsr привет ", text())
+    }
+
+    @Test
+    fun `after a language switch, a tap elsewhere leaves nothing of the ended word's language (#964)`() {
+        switchThenEnd(lag = 0, loaded = true, end = ' ')
+        val session = field("session") as AutocorrectSession
+        assertEquals("Backspace may still bring the word back", "en", session.typedInLanguage)
+        tap(1, dropComposing = false)
+        settle()
+        // The learner asks the session: a word picked at the cursor teaches the language on screen.
+        assertSame((field("correctors") as CorrectorRepository).get("ru"), session.corrector())
+    }
+
+    @Test
+    fun `letters typed after a language switch go on with the word, and nothing is changed at the switch (#964)`() {
+        for (lag in listOf(0, 99)) {
+            fresh()
+            switchTo("en")
+            typeLate("fsr", lag)
+            switchTo("ru")
+            assertEquals("fsr", text())
+            typeLate("ж ", lag)
+            settle()
+            assertEquals("lag $lag", "fsrж ", text())
+        }
+    }
+
+    @Test
+    fun `switched away and back, the word goes on (#964)`() {
+        for (lag in listOf(0, 99)) {
+            fresh()
+            switchTo("en")
+            typeLate("a fs", lag)
+            switchTo("ru")
+            switchTo("en")
+            idleUntil("the en dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+            typeLate("r ", lag)
+            settle()
+            assertEquals("lag $lag", "a far ", text())
+        }
+    }
+
+    private fun pasteAfterTypo(lag: Int, pasted: String): String {
+        fresh()
+        typeLate("a fsr", lag)
+        call("pasteToolbarText", pasted, false)
+        idle()
+        note()
+        settle()
+        return text()
+    }
+
+    @Test
+    fun `a paste that ends the word puts its fix in first (#964)`() {
+        for (lag in listOf(0, 99)) for (pasted in listOf(" and more", "\nmore", ", more", "! x", ". More", "."))
+            assertEquals("lag $lag", "a far$pasted", pasteAfterTypo(lag, pasted))
+    }
+
+    @Test
+    fun `the toolbar's Undo takes a paste and the fix it put in back in one step (#964)`() {
+        assertEquals("a far and more", pasteAfterTypo(0, " and more"))
+        // One tap is one step of the history: the field is as it was before the paste.
+        assertEquals("a fsr", undone())
+    }
+
+    @Test
+    fun `a paste that goes on with the word leaves it as typed (#964)`() {
+        // Each case ends in text the user keeps as it is, so only the first may count on a word not yet learned.
+        for (pasted in listOf("more", "2", ".com", "@x.com", "-x", "'s", "/a", ":8080", "\u0301"))
+            assertEquals("a fsr$pasted", pasteAfterTypo(0, pasted))
     }
 
     private fun press(key: DynamicKeyboardView.KeyEvent) {

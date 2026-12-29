@@ -91,6 +91,9 @@ class LlmKeyboardService : InputMethodService() {
 
 
     private lateinit var dyn: DynamicKeyboardView
+    private val keyboardLanguages by lazy { KeyboardLanguages(this) }
+    /** What the settings held when [languages] was read ([reloadLanguages]). */
+    private var languagesStored: List<Any?>? = null
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {
@@ -618,7 +621,8 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        languages = KeyboardLanguage.all(this)
+        languagesStored = keyboardLanguages.stored()
+        languages = keyboardLanguages.enabled()
         val sysLang = resources.configuration.locales[0].language
         currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
@@ -653,7 +657,8 @@ class LlmKeyboardService : InputMethodService() {
         // ...and the feedback messages that could not go when written (#278).
         FeedbackRelay.sendAtStart(this)
         session.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
-        learner = FinalEditLearner { currentCorrector() }
+        // A word ended after a language switch teaches the language it was typed in (#964).
+        learner = FinalEditLearner { session.corrector() }
         // "Also send corrected words" (#336): a word is kept only when the loaded dictionary calls it common.
         DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
         // Whether the token at the cursor is an address, for the flag of every event of typed text (#662): from the keyboard's own copy of
@@ -972,7 +977,9 @@ class LlmKeyboardService : InputMethodService() {
         val saved = StylePrefs.loadShown(this)
         val action = info?.let { enterActionOf(it) } ?: EditorInfo.IME_ACTION_UNSPECIFIED
         // A new field (not a restart of the same one) opens in its own language (#147).
-        val langChanged = !restarting && info != null && applyStartLanguage(info)
+        // The languages themselves first: the settings may have turned one off or changed its layout (#476).
+        val languagesChanged = reloadLanguages()
+        val langChanged = (!restarting && info != null && applyStartLanguage(info)) || languagesChanged
         // A number, phone or date field opens with its digit pad; a text field leaves the pad.
         val pad = info?.let { PadKind.forInputType(it.inputType) }
         val newMode = when {
@@ -1244,12 +1251,25 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun pasteToolbarText(text: CharSequence, fromChip: Boolean = false) {
         val ic = connection ?: return
-        session.reset()
+        endWordBeforePaste(ic, text)
         noteAddressText(text)
         if (ic.commitText(text, 1) && fromChip) countClipPaste()
         lastSpaceAt = 0L
         updateAutoCaps()
         emojiInserted() // a pasted emoji offers its text form (#288)
+    }
+
+    /**
+     * [text] is about to be pasted after the word being typed. Text that ends the word ([PasteAfterWord]) puts
+     * its fix in first, as that space or mark typed would (#964); text that goes on with it leaves it as typed.
+     */
+    private fun endWordBeforePaste(ic: InputConnection, text: CharSequence) {
+        val mark = PasteAfterWord.endingMark(text)
+        if (mark != null && session.correctionEnabled && !readLimit.plain && session.currentWord.isNotEmpty()) {
+            sessionEdit(ic) { dropLostWord(ic); session.endedByPaste(mark) }
+        }
+        ic.finishComposingText()
+        session.reset()
     }
 
     /** The action the Enter key performs in this editor, or IME_ACTION_NONE for a plain new line. */
@@ -2626,7 +2646,7 @@ class LlmKeyboardService : InputMethodService() {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
                 val lang = languages[currentLangIndex]
-                val standard = KeyboardLoader.load(this, lang.resId)
+                val standard = lang.spec
                 // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
                 val spec = letterSpec(standard)
                 useLetterKeys(currentLangCode(), standard, spec)
@@ -2681,7 +2701,7 @@ class LlmKeyboardService : InputMethodService() {
         // Only large keys with digits can exceed the standard page height. A wide window may still fall back.
         if (!dyn.style.largeKeysLayout || !dyn.style.largeNumberRow) return KeyboardSize.LETTER_PAGE_KEY_ROWS
         val lang = languages.getOrNull(currentLangIndex) ?: return KeyboardSize.LETTER_PAGE_KEY_ROWS
-        return letterSpec(KeyboardLoader.load(this, lang.resId)).rows.size
+        return letterSpec(lang.spec).rows.size
     }
 
     /**
@@ -3197,14 +3217,36 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
+    /**
+     * The languages as the settings have them now (#476). The one on screen stays when it is still on;
+     * else the first one comes. True when the keys on screen are another language's or layout's, so they
+     * need building again.
+     */
+    private fun reloadLanguages(): Boolean {
+        val stored = keyboardLanguages.stored()
+        if (stored == languagesStored) return false
+        languagesStored = stored
+        val before = languages.getOrNull(currentLangIndex)
+        languages = keyboardLanguages.enabled()
+        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        if (languages[currentLangIndex] == before) return false
+        session.reset()
+        requestCorrector()
+        return true
+    }
+
     private fun switchLang(step: Int) {
         if (languages.isEmpty()) return
-        session.reset()
-        currentLangIndex = wrapIndex(currentLangIndex + step)
+        val before = currentLangCode()
+        val next = wrapIndex(currentLangIndex + step)
+        // The word being typed stays open and is checked in its own language when it ends (#964).
+        session.languageSwitched(before, languages[next].id, correctors::loaded)
+        currentLangIndex = next
         rememberLanguage()
         // При смене языка остаёмся в текущем режиме ALPHA/NUM/SYM; если ALPHA — меняется язык.
         rerender()
         requestCorrector()
+        if (session.currentWord.isNotEmpty()) showSuggestions(session.currentWord)
     }
 
     // ------------------------------------------------------------------ language per app (#147)
@@ -3331,7 +3373,7 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun requestCorrector() {
         val lang = languages.getOrNull(currentLangIndex) ?: return
-        val standard = KeyboardLoader.load(this, lang.resId)
+        val standard = lang.spec
         val code = currentLangCode()
         // A word in another alphabet is not picked up into this one (#245).
         session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
@@ -3353,6 +3395,7 @@ class LlmKeyboardService : InputMethodService() {
         val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
         val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        correctors.wordLanguage = session.typedInLanguage
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
@@ -3625,7 +3668,9 @@ class LlmKeyboardService : InputMethodService() {
         val recheck = session.recheckOffered?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
         recheckShown = false
         toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord && recheck == null)))
-        val corrector = if (session.correctionEnabled) currentCorrector() else null
+        // A word typed before a language switch gets the suggestions of its own language (#964).
+        val typedIn = session.typedInLanguage?.takeIf { word.isNotEmpty() }
+        val corrector = if (!session.correctionEnabled) null else if (typedIn != null) session.corrector() else currentCorrector()
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
         val code = if (session.correctionEnabled && word.isNotEmpty() && !panelOpen) session.emojiCode else null
@@ -3652,7 +3697,7 @@ class LlmKeyboardService : InputMethodService() {
                 val touches = session.currentTouches()
                 val autoCapital = session.autoCapital
                 val ownCapital = session.ownCapital
-                val lang = currentLangCode()
+                val lang = typedIn ?: currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 suggestionWorker.executeOrDrop {
@@ -4471,8 +4516,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun pasteFromHistory(item: ClipItem) {
         item.image?.let { return pastePicture(it) }
         val ic = connection ?: return
-        ic.finishComposingText()
-        session.reset()
+        endWordBeforePaste(ic, item.text)
         noteAddressText(item.text)
         if (ic.commitText(item.text, 1) && clipProgress?.matches(item) == true) countClipPaste()
         lastSpaceAt = 0L

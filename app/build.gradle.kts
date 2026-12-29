@@ -392,6 +392,16 @@ roborazzi {
     }
 }
 
+// One part of the unit tests, for CI (#966): -PtestPart=2/3 runs the second of three. Every class belongs to
+// exactly one part, a new one too: the slowest classes to the part that test-parts.txt names, for the
+// balance, every other one by the hash of its name (String.hashCode is the same on every machine).
+// CI checks that its parts ran every test once (tools/check_test_parts.py).
+val testPart: Pair<Int, Int>? = providers.gradleProperty("testPart").orNull?.let { text ->
+    val (part, parts) = text.split("/").map { it.toIntOrNull() ?: 0 }.takeIf { it.size == 2 } ?: listOf(0, 0)
+    if (part !in 1..parts) throw GradleException("-PtestPart=$text: not a part like 2/3")
+    part to parts
+}
+
 // ChangeNotesTest checks every note: a changed note must run the unit tests again.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("changes")).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -428,6 +438,17 @@ tasks.withType<Test>().configureEach {
         // 100 test classes so Robolectric's per-class state does not pile up in one heap.
         maxHeapSize = "2g"
         forkEvery = 100
+        testPart?.let { (part, parts) ->
+            val pinned = file("test-parts.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+                .associate { line -> line.substringAfter(" ").trim() to line.substringBefore(" ").toInt() }
+            inputs.property("testPart", "$part/$parts")
+            inputs.property("testPartsPinned", pinned)
+            // Class files, not a name filter: a class goes with its nested ones.
+            exclude(Spec<FileTreeElement> { element ->
+                val name = element.path.removeSuffix(".class").substringBefore('$').replace('/', '.')
+                !element.isDirectory && Math.floorMod(pinned[name]?.minus(1) ?: name.hashCode(), parts) != part - 1
+            })
+        }
     }
 }
 // The bundled language manifests (assets/langpacks, #476) are read through the class loader, which on a

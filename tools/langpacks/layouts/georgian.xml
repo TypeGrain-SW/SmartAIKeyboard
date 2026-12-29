@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="ღჯუკენ" cased="false">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="ღ" lp="%"/>
+        <key l="ჯ" lp="^"/>
+        <key l="უ" lp="~"/>
+        <key l="კ" lp="|"/>
+        <key l="ე" lp="["/>
+        <key l="ნ" lp="]"/>
+        <key l="გ" lp="&lt;"/>
+        <key l="შ" lp="&gt;"/>
+        <key l="წ" lp="{"/>
+        <key l="ზ" lp="}"/>
+        <key l="ხ" lp="№"/>
+        <key l="ც" lp="§"/>
+    </row>
+    <row>
+        <key l="ფ" lp="@"/>
+        <key l="ძ" lp="#"/>
+        <key l="ვ" lp="&amp;"/>
+        <key l="თ" lp="*"/>
+        <key l="ა" lp="-"/>
+        <key l="პ" lp="+"/>
+        <key l="რ" lp="="/>
+        <key l="ო" lp="("/>
+        <key l="ლ" lp=")"/>
+        <key l="დ" lp="×"/>
+        <key l="ჟ" lp="÷"/>
+    </row>
+    <row>
+        <key l="ჭ" lp="_"/>
+        <key l="ჩ" lp="$"/>
+        <key l="ყ" lp="&quot;'’«»„“”"/>
+        <key l="ს" lp=":"/>
+        <key l="მ" lp=";"/>
+        <key l="ი" lp="/"/>
+        <key l="ტ" lp="?"/>
+        <key l="ქ" lp="€£¥"/>
+        <key l="ბ" lp="…"/>
+        <key l="ჰ" lp="!"/>
+    </row>
+</keyboard>

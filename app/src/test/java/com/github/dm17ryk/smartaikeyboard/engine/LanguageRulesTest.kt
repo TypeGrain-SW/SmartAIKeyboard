@@ -54,7 +54,7 @@ class LanguageRulesTest {
         )
 
         /** LanguageRules.builtIn("ru") as code held it before its manifest, and the rule added since (#803). */
-        val RUSSIAN = LanguageRules(hyphenParticles = russianParticles, equivalentLetters = mapOf('ё' to 'е'), rareSpellingSlipLength = 10)
+        val RUSSIAN = LanguageRules(hyphenParticles = russianParticles, equivalentLetters = mapOf('ё' to 'е'), rareSpellingSlipLength = 10, gluedParticles = "жб")
     }
 
     @Test
@@ -101,6 +101,7 @@ class LanguageRulesTest {
         assertEquals(emptyMap<Char, Char>(), ru.finalForms)
         assertEquals("", ru.wordMarks)
         assertEquals(10, ru.rareSpellingSlipLength)
+        assertEquals("жб", ru.gluedParticles)
     }
 
     @Test

@@ -61,11 +61,13 @@ data class CursorWord(
      */
     fun offer(result: Corrector.Result, autoCorrect: Boolean): Offer? {
         fun whole(text: String) = text + ending
-        val correction = result.autoCorrection?.takeIf { autoCorrect }?.let(::whole)?.takeIf { it != word }
+        // A word that has its own apostrophe ("she'll" for "shell") takes no second one: "shell's" is no "she'll's" (#921).
+        fun fits(text: String) = ending.isEmpty() || text.none { it in APOSTROPHES }
+        val correction = result.autoCorrection?.takeIf { autoCorrect && fits(it) }?.let(::whole)?.takeIf { it != word }
         // The word in one alphabet, when it was typed in two: what Space would put in.
         val kept = whole(result.typed)
         // A short form ("кв.") where the word already has its period would write a second one (#795).
-        val others = result.suggestions.map { whole(it.text) }
+        val others = result.suggestions.filter { fits(it.text) }.map { whole(it.text) }
             .filter { it != word && it != correction && it != kept && !(periodAfter && it.endsWith('.')) }.distinct()
         return when {
             correction != null -> Offer(word, correction, others.firstOrNull(), corrected = true, extra = others.drop(1))

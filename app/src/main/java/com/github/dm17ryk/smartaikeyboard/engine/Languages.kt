@@ -140,5 +140,6 @@ object Languages {
         finalForms = rules.finalForms,
         wordMarks = rules.wordMarks,
         rareSpellingSlipLength = rules.rareSpellingSlipLength,
+        gluedParticles = rules.gluedParticles,
     )
 }

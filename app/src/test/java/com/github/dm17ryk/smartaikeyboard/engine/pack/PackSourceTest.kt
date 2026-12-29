@@ -113,7 +113,7 @@ class PackSourceTest {
             assertTrue("${manifest.id} needs minFormat $needed, says ${manifest.minFormat}", needed <= manifest.minFormat)
         }
         // The check sees the bundled packs' files: without them it would pass for every pack.
-        for ((manifest, pack) in bundled) assertEquals(manifest.id, 2, PackFormat.needed(pack))
+        for ((manifest, pack) in bundled) assertEquals(manifest.id, if (manifest.id == "ru") 3 else 2, PackFormat.needed(pack))
     }
 
     @Test
@@ -143,9 +143,32 @@ class PackSourceTest {
     }
 
     @Test
+    fun `glued particles need format 3 (#885)`() {
+        assertEquals(3, PackFormat.needed(source(emptyMap(), LanguageRules(gluedParticles = "жб"))))
+        // A file of format 2 beside them does not lower it.
+        assertEquals(3, PackFormat.needed(source(mapOf(LanguageEntry.RUDE to ""), LanguageRules(gluedParticles = "жб"))))
+    }
+
+    @Test
     fun `a mark no format has yet asks for more than this app reads`() {
         assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.ABBREVIATIONS, "USA %"))
         assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.NAMES, "Anna %"))
+    }
+
+    /** The tool that makes the catalogue (#936) asks each pack the same as [PackFormat]: its table is held to the code. */
+    @Test
+    fun `the catalogue tool knows the same formats of files and lines`() {
+        val table = StrictJson.parse(File(TestData.moduleDir, "../tools/packs/format.json").readText()) as Map<*, *>
+        assertEquals(LanguageManifest.FORMAT.toLong(), table["format"])
+        assertEquals(LanguageEntry.entries.associate { LanguageManifest.fileOf(it) to needed(it, "").toLong() }, table["files"])
+        val cases = table["lineCases"] as List<*>
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            val (file, line, expected) = case as List<*>
+            val entry = LanguageEntry.entries.single { LanguageManifest.fileOf(it) == file }
+            val format = if (expected == "newer") LanguageManifest.FORMAT + 1L else expected
+            assertEquals("$case", format, needed(entry, line as String).toLong())
+        }
     }
 
     @Test

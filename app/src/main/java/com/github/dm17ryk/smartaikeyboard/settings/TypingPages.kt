@@ -9,7 +9,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
-import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
@@ -141,7 +141,7 @@ private fun LinearLayout.addCurrencyKey(ctx: Context) {
     // Each keyboard language with the sign Automatic gives it on this phone. Each name is wrapped for the
     // page's direction, so the sign after it stays after it (a Hebrew name in an English note too).
     val bidi = BidiFormatter.getInstance()
-    val bySign = KeyboardLanguage.all(ctx).joinToString(" · ") { lang ->
+    val bySign = KeyboardLanguages(ctx).enabled().joinToString(" · ") { lang ->
         bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.id)
     }
     val automaticNote = ctx.getString(R.string.currency_key_automatic_note, bySign)
@@ -265,7 +265,7 @@ private fun Context.clipChoices(labels: List<String>, selected: Int, pick: (Int)
 private fun LinearLayout.addStartLanguage(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = StartLanguage.entries
-    val languages = KeyboardLanguage.all(ctx)
+    val languages = KeyboardLanguages(ctx).enabled()
     val explain = ctx.note(prefs.startLanguage.description(ctx))
     val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->

@@ -102,6 +102,29 @@ class MissingFormsTest {
     }
 
     @Test
+    fun `the words found missing in 703 are known and their typos put right`() {
+        // The lexemes the list shows have their paradigms filled; words no dictionary of the tool has are seeded by hand.
+        val lexicon = TestData.lexicon("ru")
+        val missing = listOf(
+            "докачиваться", "техпаспортом", "порубленные", "заговорщица", "рябой", "знахари", "отмазывался", "ямках",
+            "иммигрировало", "задолбаюсь", "пупырышках", "платно", "багажники", "материй", "печеньке", "бизнесам",
+        ).filterNot(lexicon::contains)
+        assertTrue("not in ru.txt: $missing", missing.isEmpty())
+        val ru = TestData.corrector("ru")
+        // typed, the word meant: the table of #703
+        val wrong = listOf(
+            "докачивпться" to "докачиваться", "техрампортом" to "техпаспортом", "порубленые" to "порубленные",
+            "щаговорщица" to "заговорщица", "рябрй" to "рябой", "зназари" to "знахари", "отмащывался" to "отмазывался",
+            "ямказ" to "ямках", "имигрировало" to "иммигрировало",
+        ).map { (typed, meant) -> Triple(typed, meant, ru.correct(typed, null).autoCorrection) }.filter { it.second != it.third }
+        assertTrue("not put right: $wrong", wrong.isEmpty())
+        // Two slips: too costly to go in, but the only reading, so it is offered.
+        val far = ru.correct("санкционерованые", null)
+        assertEquals(null, far.autoCorrection)
+        assertEquals("санкционированные", far.suggestions.first().text)
+    }
+
+    @Test
     fun `the words the 595 forms were mistaken for stay as typed`() {
         val ru = TestData.corrector("ru")
         val changed = KEPT_595.mapNotNull { word -> ru.correct(word, null).autoCorrection?.let { "$word -> $it" } }
