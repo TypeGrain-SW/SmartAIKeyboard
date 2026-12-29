@@ -41,6 +41,7 @@ BUCKET = 'typegrain-packs'
 REPO = 'TypeGrain-SW/SmartAIKeyboard'
 TAG = 'language-packs'
 SPARE = f'https://github.com/{REPO}/releases/download/{TAG}'
+SPARE_STORAGE = 'release-assets.githubusercontent.com'  # where GitHub keeps the files of its releases
 
 CATALOG, SIGNATURE = 'catalog.json', 'catalog.json.sig'
 KEYS_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'src', 'main', 'java',
@@ -66,10 +67,14 @@ class Answer(typing.NamedTuple):
     cache_control: str
 
 
-class HttpsOnly(urllib.request.HTTPRedirectHandler):
+class AsTheApp(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only where the app does: on https, to the same host or from the release to GitHub's storage."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not newurl.startswith('https://'):
-            raise Unreachable('a redirect away from https')
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        stays = new.netloc == old.netloc or new.netloc == SPARE_STORAGE and req.full_url.startswith(SPARE + '/')
+        if new.scheme != 'https' or not stays:
+            raise Unreachable(f'{req.full_url}: a redirect to {new.scheme}://{new.netloc}, which the app does not follow')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -77,13 +82,15 @@ def download(url, limit):
     """What is at [url], or None when nothing is there."""
     request = urllib.request.Request(url, headers={'User-Agent': 'pack-check/1'})
     try:
-        with urllib.request.build_opener(HttpsOnly).open(request, timeout=30) as response:
+        with urllib.request.build_opener(AsTheApp).open(request, timeout=30) as response:
             data = response.read(limit + 1)
             cache_control = response.headers.get('Cache-Control', '')
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
         raise Unreachable(f'{url}: answer {e.code}') from None
+    except Unreachable:
+        raise
     except (OSError, ValueError) as e:
         raise Unreachable(f'{url}: no answer ({type(e).__name__})') from None
     if len(data) > limit:

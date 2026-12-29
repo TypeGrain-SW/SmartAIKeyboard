@@ -336,11 +336,19 @@ class ToolTest(unittest.TestCase):
                     with self.assertRaises(publish.Unreachable):
                         publish.download('https://x.example/a', 9)
 
-    def test_a_redirect_stays_on_https(self):
-        request = publish.urllib.request.Request('https://x.example/a')
-        with self.assertRaises(publish.Unreachable):
-            publish.HttpsOnly().redirect_request(request, None, 302, '', Message(), 'http://x.example/a')
-        self.assertIsNotNone(publish.HttpsOnly().redirect_request(request, None, 302, '', Message(), 'https://y.example/a'))
+    def test_a_redirect_goes_only_where_the_app_follows_it(self):
+        def follow(start, to):
+            request = publish.urllib.request.Request(start)
+            return publish.AsTheApp().redirect_request(request, None, 302, '', Message(), to)
+        storage = 'https://release-assets.githubusercontent.com/x?y=z'
+        self.assertIsNotNone(follow(publish.SPARE + '/catalog.json', storage))
+        self.assertIsNotNone(follow(publish.MAIN + '/a', publish.MAIN + '/b'))
+        for start, to in ((publish.MAIN + '/a', storage), (publish.MAIN + '/a', 'http://packs.typegrain-sw.com/a'),
+                          (publish.SPARE + '/a', storage.replace('https', 'http')), (publish.SPARE + '/a', 'https://x.example/a'),
+                          ('https://github.com/other/repo/releases/download/x/a', storage)):
+            with self.subTest(start + ' ' + to), self.assertRaises(publish.Unreachable):
+                follow(start, to)
+
 
 if __name__ == '__main__':
     unittest.main()
