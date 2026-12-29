@@ -155,6 +155,22 @@ class PackSourceTest {
         assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.NAMES, "Anna %"))
     }
 
+    /** The tool that makes the catalogue (#936) asks each pack the same as [PackFormat]: its table is held to the code. */
+    @Test
+    fun `the catalogue tool knows the same formats of files and lines`() {
+        val table = StrictJson.parse(File(TestData.moduleDir, "../tools/packs/format.json").readText()) as Map<*, *>
+        assertEquals(LanguageManifest.FORMAT.toLong(), table["format"])
+        assertEquals(LanguageEntry.entries.associate { LanguageManifest.fileOf(it) to needed(it, "").toLong() }, table["files"])
+        val cases = table["lineCases"] as List<*>
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            val (file, line, expected) = case as List<*>
+            val entry = LanguageEntry.entries.single { LanguageManifest.fileOf(it) == file }
+            val format = if (expected == "newer") LanguageManifest.FORMAT + 1L else expected
+            assertEquals("$case", format, needed(entry, line as String).toLong())
+        }
+    }
+
     @Test
     fun `a corrector is built from the pack alone`() {
         val pack = loadFixture()
