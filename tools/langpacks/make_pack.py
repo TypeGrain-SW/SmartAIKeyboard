@@ -262,7 +262,8 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     cleaner.drop(words, glued)
     rows = [(w, n) for w, n in rows if w not in glued]
     names = {w for w in order if cleaner.is_talked_name(w)}
-    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, options.talk_factor, options.max_pairs)
+    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
+                           options.max_pairs)
     files = {
         'words.tsv': lines('%s\t%d' % row for row in rows),
         'bigrams.tsv': lines('%s %s\t%d' % pair for pair in pairs),
@@ -299,7 +300,7 @@ def main(argv=None):
     parser.add_argument('--others', nargs='*', default=None, help='languages whose words are looked for (default: %s)' % ' '.join(OTHERS))
     parser.add_argument('--jobs', type=int, default=1, help='dumps read at once')
     parser.add_argument('--weight', type=float, default=pack_words.WEIGHT, help='of Tatoeba in the words')
-    parser.add_argument('--talk-factor', type=int, default=pack_pairs.TALK_FACTOR, help='of Tatoeba in the pairs')
+    parser.add_argument('--pair-share', type=float, default=pack_pairs.TALK_SHARE, help='of Tatoeba in the pairs')
     parser.add_argument('--max-words', type=int, default=pack_words.MAX_WORDS)
     parser.add_argument('--max-pairs', type=int, default=pack_pairs.MAX_PAIRS)
     args = parser.parse_args(argv)

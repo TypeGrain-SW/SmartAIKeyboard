@@ -36,14 +36,17 @@ class Pairs(unittest.TestCase):
     def test_tatoeba_counts_more(self):
         self.assertEqual(self.mixed('la casa\n', 'la casa\n', factor=10), [('la', 'casa', 11), ('<s>', 'la', 11)])
 
+    def test_the_factor_follows_the_size_of_the_two_texts(self):
+        self.assertEqual([pack_pairs.factor_of(100, 1000, .7), pack_pairs.factor_of(100, 50, .7), pack_pairs.factor_of(0, 50, .7)], [7, 1, 1])
+
     def test_a_name_has_no_pairs_from_tatoeba(self):
-        self.assertEqual(self.mixed('es tom\n', '', names={'tom'}), [('<s>', 'es', 10)])
+        self.assertEqual(self.mixed('es tom\n', '', names={'tom'}, factor=10), [('<s>', 'es', 10)])
 
     def test_a_dropped_word_has_no_pairs(self):
-        self.assertEqual(self.mixed('la casa\n', '', gone={'casa'}), [('<s>', 'la', 10)])
+        self.assertEqual(self.mixed('la casa\n', '', gone={'casa'}, factor=10), [('<s>', 'la', 10)])
 
     def test_the_most_frequent_stay(self):
-        self.assertEqual(self.mixed('la casa es\nla casa\n', '', most=2), [('la', 'casa', 20), ('<s>', 'la', 20)])
+        self.assertEqual(self.mixed('la casa es\nla casa\n', '', most=2, factor=10), [('la', 'casa', 20), ('<s>', 'la', 20)])
 
     def test_pairs_lower_the_cost_of_a_word(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -136,7 +139,7 @@ class Pack(unittest.TestCase):
             path = os.path.join(root, 'x.txt')
             with open(path, 'w', encoding='utf-8') as f:
                 f.write('la casa\nla casa\nla mesa\nla mesa\nla casa\n')
-            options = argparse.Namespace(weight=.5, max_words=2, talk_factor=10, max_pairs=9)
+            options = argparse.Namespace(weight=.5, max_words=2, pair_share=.7, max_pairs=9)
             files, dropped, words, _ = make_pack.word_files('es', path, [path], [], options, say=lambda text: None)
         self.assertEqual(sorted(words), ['casa', 'la'])
         self.assertIn('mesa\t2\tcut\n', dropped.decode('utf-8'))

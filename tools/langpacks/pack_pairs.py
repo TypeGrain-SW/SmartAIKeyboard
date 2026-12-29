@@ -3,9 +3,9 @@
 The word pairs of a language pack (#989, part of #476). make_pack.py runs it.
 
 A pair is two words of the pack that stand side by side in one sentence; "<s>" is the start of a sentence. No pair goes
-across a sign, a foreign word or a word the pack does not have. A pair's count is TALK_FACTOR times its count in Tatoeba
-plus its count in Wikipedia: Tatoeba is some fifty times smaller, and the engine reads the counts as a measure of how
-sure they are, so they stay near real counts. A pair with a name counts by Wikipedia alone (Tatoeba's "Tom").
+across a sign, a foreign word or a word the pack does not have. A pair's count is its count in Wikipedia plus a factor
+times its count in Tatoeba. The factor makes the two texts nearly equal in size: TALK_SHARE times the words of Wikipedia
+for each word of Tatoeba (factor). A pair with a name counts by Wikipedia alone (Tatoeba's "Tom").
 """
 import collections
 import math
@@ -17,7 +17,7 @@ from pack_words import forget_rare, lines_of  # noqa: E402
 from read_text import FOREIGN, PART  # noqa: E402
 
 START = '<s>'
-TALK_FACTOR = 10
+TALK_SHARE = 0.7  # of all the pairs of Wikipedia, those of Tatoeba together; chosen on the tuning part (README.md)
 MAX_PAIRS = 400000
 MIN_PAIR = 3
 MANY = 2800000  # pairs held at once
@@ -64,7 +64,12 @@ def by_words(counts, words, rank):
     return {(words[k // size], words[k % size]): n for k, n in counts.items() if k // size < rank and k % size < rank}
 
 
-def mix(talk, wiki, words, names, gone=(), factor=TALK_FACTOR, most=MAX_PAIRS):
+def factor_of(talk_words, wiki_words, share=TALK_SHARE):
+    """How often a pair of Tatoeba counts."""
+    return max(1, round(share * wiki_words / talk_words)) if talk_words else 1
+
+
+def mix(talk, wiki, words, names, gone=(), factor=1, most=MAX_PAIRS):
     """[(first, second, count)], the most frequent first. [names] count by Wikipedia alone, [gone] not at all."""
     size = len(words) + 1
     plain = [w not in names for w in words] + [True]

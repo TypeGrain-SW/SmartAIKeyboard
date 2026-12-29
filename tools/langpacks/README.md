@@ -133,13 +133,21 @@ The downloads folder holds, under the names they have at their source:
   line. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
 
-What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs; one of Tatoeba counts as 10 of Wikipedia), `names.tsv`,
+What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
 `abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
 long-press letters of `layouts/`, and the credits of every source. The lists are shared under CC BY-SA 4.0.
 
 One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of memory. Reading a dump takes about as many
 minutes as it has 30 MB; `--jobs 2` reads two at once. Do not run two builds with one work folder at the same time:
 they would write the same sentences.
+
+**The weight of Tatoeba's pairs:** counted together they weigh 0.7 of all Wikipedia pairs, so one of Tatoeba counts as some
+20 to 50. Bits per word on the tuning part, by that share:
+
+| | about 0.2 | 0.3 | 0.5 to 0.7 | 1 |
+|---|---|---|---|---|
+| Spanish | 9.50 | 9.33 | 9.18 | 9.17 |
+| Ukrainian | 10.17 | 9.80 | 9.79 | 9.85 |
 
 ### Measuring a pack
 
