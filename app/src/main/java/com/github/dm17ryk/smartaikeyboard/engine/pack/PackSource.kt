@@ -20,6 +20,12 @@ class PackSource(val dir: File, val manifest: LanguageManifest) : LanguageSource
 
     override val rules: LanguageRules get() = manifest.rules
 
+    /**
+     * Tells these files from any others (#965): another version is in another folder, and the same version
+     * downloaded again after it was removed has a newer manifest.
+     */
+    val stamp: String = "${dir.path} ${File(dir, MANIFEST).lastModified()}"
+
     override fun open(entry: LanguageEntry): BufferedReader? =
         listed(LanguageManifest.fileOf(entry))?.bufferedReader(Charsets.UTF_8)
 
