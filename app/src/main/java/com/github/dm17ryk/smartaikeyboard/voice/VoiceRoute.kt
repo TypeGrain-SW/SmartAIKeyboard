@@ -10,8 +10,11 @@ sealed interface VoiceRoute {
      */
     data class Listen(val source: SpeechSource, val language: String, val sure: Boolean) : VoiceRoute
 
-    /** [source] can download [language] to this phone; [running]: it is doing so already. */
-    data class Download(val source: SpeechSource, val language: String, val running: Boolean) : VoiceRoute
+    /**
+     * [source] can download [language] to this phone; [running]: it is doing so already. [asked]: the user wants it,
+     * but nothing says yet that it runs: Android may still ask, have been told no, or wait for a network.
+     */
+    data class Download(val source: SpeechSource, val language: String, val running: Boolean, val asked: Boolean = false) : VoiceRoute
 
     /** Not on this phone; the default service, which may go online, could be tried once the user allows that. */
     data object NeedsOnline : VoiceRoute

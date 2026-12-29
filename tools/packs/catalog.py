@@ -219,6 +219,7 @@ RULE_CHECKS = {
     'wordMarks': lambda v: is_letters(v, 16),
     'rareSpellingSlipLength': lambda v: whole(v, 1, 64),
     'gluedParticles': lambda v: is_letters(v, 16),
+    'letterMarks': lambda v: is_letters(v, 16),
 }
 
 
@@ -235,6 +236,9 @@ def check_manifest(manifest):
                 raise Refused(f'{path}: unknown field "{field}"')
             if not checks[field](value):
                 raise Refused(f'{path}.{field}: a bad value')
+    rules = manifest.get('rules', {})
+    if set(rules.get('letterMarks', '')) - set(rules.get('wordMarks', '')):
+        raise Refused('manifest.rules.letterMarks: has a mark that is not in wordMarks')
     if manifest.get('minFormat', 1) > manifest['format']:
         raise Refused('manifest.minFormat: above format')
     if 'defaultLayout' in manifest and manifest['defaultLayout'] not in manifest.get('layouts', []):

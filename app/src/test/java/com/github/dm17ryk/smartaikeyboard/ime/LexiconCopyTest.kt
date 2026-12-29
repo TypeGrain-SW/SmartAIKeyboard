@@ -9,6 +9,9 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +69,42 @@ class LexiconCopyTest {
         assertEquals(listOf("en.lex"), made)
         assertArrayEquals(first, File(dir, "en.lex").readBytes())
         assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet()) // no temporary file left
+    }
+
+    @Test
+    fun `the copy of one language does not wait for another's being made (#976)`() {
+        val started = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val slow = LexiconCopies(dir, "1", writeTo = { file -> started.countDown(); go.await(20, TimeUnit.SECONDS); file.outputStream() })
+        val background = thread { slow.map("dict/ru.lex") { ByteArrayInputStream(second) } }
+        try {
+            assertTrue(started.await(20, TimeUnit.SECONDS))
+            val done = CountDownLatch(1)
+            thread { copies().map("dict/en.lex") { ByteArrayInputStream(first) }; done.countDown() }
+            assertTrue("English is copied while Russian still is", done.await(10, TimeUnit.SECONDS))
+        } finally {
+            go.countDown()
+            background.join()
+        }
+        assertEquals(setOf("en.lex", "en.lex.checked", "ru.lex", "ru.lex.checked"), dir.list()!!.toSet())
+    }
+
+    @Test
+    fun `two copies made at once do not both take the last room of the disk (#976)`() {
+        val asked = CountDownLatch(2)
+        val ended = CountDownLatch(1)
+        val room = LexiconCopies(dir, "1", totalSpace = { 0L }).reserve(dir) + first.size + second.size - 1 // for either one, not for both
+        val nearlyFull = LexiconCopies(
+            dir, "1",
+            // Both ask before either goes on, when that is possible at all.
+            usableSpace = { asked.countDown(); asked.await(1, TimeUnit.SECONDS); room }, totalSpace = { 0L },
+            // Still being written when the other one is refused.
+            writeTo = { file -> ended.await(3, TimeUnit.SECONDS); file.outputStream() },
+        )
+        listOf("en" to first, "ru" to second).map { (lang, file) ->
+            thread { runCatching { nearlyFull.map("dict/$lang.lex") { ByteArrayInputStream(file) } }; ended.countDown() }
+        }.forEach { it.join() }
+        assertEquals(1, dir.list()!!.count { it.endsWith(".lex") })
     }
 
     @Test

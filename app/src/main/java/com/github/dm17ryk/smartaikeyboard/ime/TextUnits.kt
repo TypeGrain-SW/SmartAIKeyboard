@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import java.text.BreakIterator
 
 /**
@@ -267,7 +268,7 @@ object TextUnits {
         else -> cp == ZWJ || cp == ZWNJ || cp in SKIN_TONES || cp in EMOJI_TAGS
     }
 
-    private fun isWordChar(cp: Int) = Character.isLetterOrDigit(cp) || cp < 0x10000 && cp.toChar() in WORD_MARKS
+    private fun isWordChar(cp: Int) = Character.isLetterOrDigit(cp) || cp < 0x10000 && cp.toChar().let { it in WORD_JOINERS || it in WordMarks }
 
     /** Closing quotes and brackets: the ones listed, and any Unicode closing (Pe) or final quote (Pf) mark. */
     private fun isCloser(c: Char): Boolean {
@@ -284,8 +285,8 @@ object TextUnits {
     private val SKIN_TONES = 0x1F3FB..0x1F3FF
     private val EMOJI_TAGS = 0xE0020..0xE007F
 
-    /** Characters that belong to a word: apostrophes, hyphens and the marks inside words ([AutocorrectSession.WORD_MARKS]: Hebrew geresh/gershayim). */
-    private val WORD_MARKS = setOf('\'', '\u2019', '-') + AutocorrectSession.WORD_MARKS.toSet()
+    /** Characters that belong to a word beside the marks inside words ([WordMarks]): apostrophes and hyphens. */
+    private const val WORD_JOINERS = "'\u2019-"
 
     /** The longest word of an unspaced script taken at once when [BreakIterator] does not split its run, in characters. */
     private const val MAX_UNSPACED_WORD = 6

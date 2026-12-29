@@ -71,9 +71,9 @@ class KeyPopup(private val context: Context) {
 
     /**
      * Long press: the [options] in a grid of up to [maxColumns] per row ([popupColumns]). Option 0 starts picked
-     * and sits over the key, so releasing without moving types it.
+     * and sits over the key, so releasing without moving types it. With an [icon], option 0 is drawn as it (#948).
      */
-    fun showMulti(anchor: View, options: List<String>, maxColumns: Int = popupColumns(options.size)) {
+    fun showMulti(anchor: View, options: List<String>, maxColumns: Int = popupColumns(options.size), icon: Int? = null) {
         hideAll()
         val opts = options.ifEmpty { listOf("") }
         val columns = minOf(maxColumns, opts.size)
@@ -118,6 +118,7 @@ class KeyPopup(private val context: Context) {
             layout.addView(rowView, 0) // later rows go above the earlier ones
         }
         cells = opts.indices.map { i -> built[i / columns][(i % columns + firstColumn) % columns] }
+        if (icon != null) cells.firstOrNull()?.let { drawIcon(it, icon, cellW, cellH) }
         rows = built
         grid = layout
         show(layout, anchor, gridW, rowCount * cellH + 2 * pad, xOff = left - loc[0])
@@ -192,6 +193,17 @@ class KeyPopup(private val context: Context) {
         if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share)
     }
 
+    /** Draws [icon] in the middle of the option [v], as large as the options' letters. */
+    private fun drawIcon(v: TextView, icon: Int, cellW: Int, cellH: Int) {
+        val size = minOf((dp(ICON_DP) * textScale).toInt(), cellW, cellH)
+        val drawing = context.getDrawable(icon)?.mutate() ?: return
+        drawing.setTint(textColor)
+        drawing.setBounds(0, 0, size, size)
+        v.setCompoundDrawablesRelative(drawing, null, null, null)
+        v.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        v.setPaddingRelative((cellW - size) / 2, 0, 0, 0)
+    }
+
     private fun show(content: View, anchor: View, w: Int, h: Int, xOff: Int) {
         val pw = PopupWindow(content, w, h, false).apply {
             isClippingEnabled = false
@@ -206,6 +218,7 @@ class KeyPopup(private val context: Context) {
     companion object {
         private const val MIN_CELL_DP = 36
         private const val PAD_DP = 6
+        private const val ICON_DP = 24
         /** An option shrunk to fit keeps this much room at each side of its cell. */
         private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */

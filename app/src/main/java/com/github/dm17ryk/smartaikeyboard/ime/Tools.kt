@@ -53,7 +53,12 @@ enum class Tool(
      */
     DRAW_ME("Draw me", R.drawable.ic_tb_draw, ai = true, labelRes = R.string.tool_draw_me),
     /** Incognito (#36): a switch, highlighted while on; nothing typed is learned or kept ([Incognito]). */
-    INCOGNITO("Incognito", R.drawable.ic_tb_incognito, labelRes = R.string.tool_incognito);
+    INCOGNITO("Incognito", R.drawable.ic_tb_incognito, labelRes = R.string.tool_incognito),
+    /** Voice typing (#53): the listening panel. Last, so that nobody's tools move; never in password fields ([FieldPrivacy.offers]). */
+    VOICE("Voice typing", R.drawable.ic_mic_24, labelRes = R.string.tool_voice);
+
+    /** Not offered in password fields: it reads the field's text, or speaks into it (#948). */
+    val notForPasswords: Boolean get() = ai || this == VOICE
 
     /** Runs at once in one tap, without a panel (#289). */
     val oneTap: Boolean get() = style != null

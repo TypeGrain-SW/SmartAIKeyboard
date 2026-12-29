@@ -1,0 +1,237 @@
+package com.github.dm17ryk.smartaikeyboard.ui
+
+import android.Manifest
+import android.app.Application
+import android.os.SystemClock
+import android.text.InputType
+import android.view.MotionEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.voice.DownloadReport
+import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
+import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
+
+/** The ways into voice typing and its panel in the real keyboard (#948); the recognizer is a fake. */
+@RunWith(RobolectricTestRunner::class)
+class VoicePanelServiceTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val speech = FakeSpeechService(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT)
+    private lateinit var keyboard: KeyboardHarness
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        keyboard.service.speechService = { speech }
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    private val panel: VoicePanelView? get() = descendants(keyboard.keysContainer).filterIsInstance<VoicePanelView>().firstOrNull()
+
+    private fun shown(): List<String> = descendants(panel!!).filterIsInstance<TextView>()
+        .filter { it.isShown && it.text.isNotEmpty() }.map { it.text.toString() }.toList()
+
+    private fun tap(description: Int) = descendants(panel!!).first { it.contentDescription == app.getString(description) }.performClick()
+
+    private fun allow() {
+        VoicePrefs(app).disclosureAccepted = true
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun answer(languages: SpeechLanguages) {
+        speech.questions.last()(SupportAnswer.Languages(languages))
+        idle()
+    }
+
+    private fun comma(): View = descendants(keyboard.keysContainer).filterIsInstance<TextView>().first { it.text.toString() == "," }
+        .let { text ->
+            // The touch is taken by the key's background, next to its text.
+            generateSequence(text.parent as? View) { it.parent as? View }
+                .firstNotNullOf { cell -> descendants(cell).firstOrNull { shadowOf(it).onTouchListener != null } }
+        }
+
+    private fun touch(v: View, action: Int) {
+        val now = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(now, now, action, v.width / 2f, v.height / 2f, 0)
+        v.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private fun holdComma() {
+        val key = comma()
+        touch(key, MotionEvent.ACTION_DOWN)
+        ShadowLooper.idleMainLooper(Duration.ofMillis(1500).toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
+        touch(key, MotionEvent.ACTION_UP)
+        idle()
+    }
+
+    @Test
+    fun `holding the comma and letting go on the microphone opens the panel and listens`() {
+        allow()
+        holdComma()
+        assertNotNull(panel)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        speech.recognition.listener.onReady()
+        assertTrue(shown().toString(), app.getString(R.string.voice_listening, "English") in shown())
+        speech.recognition.listener.onPartial("hello wor")
+        assertTrue("hello wor" in shown())
+    }
+
+    @Test
+    fun `a password field has no microphone anywhere`() {
+        val field = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mInputEditorInfo")
+            .apply { isAccessible = true }.set(keyboard.service, field)
+        keyboard.service.onStartInput(field, false)
+        keyboard.service.onStartInputView(field, false)
+        idle()
+        assertNull(keyboard.keyboardView.onVoice)
+        holdComma()
+        assertNull(panel)
+        keyboard.useTool(Tool.VOICE)
+        assertNull(panel)
+        assertEquals(0, speech.opened.size)
+    }
+
+    @Test
+    fun `without the consent nothing listens, and the panel leads to the page that asks`() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO) // for My sounds: not enough
+        keyboard.useTool(Tool.VOICE)
+        assertTrue(app.getString(R.string.voice_needs_permission) in shown())
+        assertEquals(0, speech.opened.size)
+        assertEquals(0, speech.questions.size)
+        descendants(panel!!).filterIsInstance<TextView>().first { it.text == app.getString(R.string.voice_allow) }.performClick()
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(SettingsPage.VOICE_CONSENT.name, opened.getStringExtra(SettingsActivity.EXTRA_PAGE))
+        assertTrue(opened.getBooleanExtra(SettingsActivity.EXTRA_BACK_TO_APP, false))
+    }
+
+    @Test
+    fun `leaving the panel in any way turns the microphone off`() {
+        allow()
+        for (leave in listOf<() -> Unit>(
+            { descendants(panel!!).first { it.id == R.id.abc }.performClick() },
+            { keyboard.useTool(Tool.VOICE) },
+            { keyboard.useTool(Tool.EDIT) },
+            { keyboard.service.onWindowHidden() },
+        )) {
+            keyboard.useTool(Tool.VOICE)
+            if (speech.opened.isEmpty()) answer(SpeechLanguages(installed = listOf("en-US")))
+            speech.recognition.listener.onReady()
+            leave()
+            idle()
+            assertEquals("close", speech.recognition.calls.last())
+            if (panel != null) keyboard.useTool(Tool.VOICE)
+        }
+    }
+
+    @Test
+    fun `a new input view, as when the phone is turned, turns the microphone off`() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        speech.recognition.listener.onReady()
+        keyboard.service.onCreateInputView()
+        idle()
+        assertEquals("close", speech.recognition.calls.last())
+        assertEquals(com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State.Off, keyboard.service.voice.state)
+        // What the recognizer still says goes nowhere.
+        speech.recognition.listener.onFinal("too late")
+        idle()
+        assertEquals(1, speech.opened.size)
+    }
+
+    @Test
+    fun `the button stops, and starts again`() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        speech.recognition.listener.onReady()
+        tap(R.string.voice_stop)
+        assertTrue("stop" in speech.recognition.calls)
+        speech.recognition.listener.onFinal("")
+        idle()
+        assertTrue(app.getString(R.string.voice_tap_to_speak) in shown())
+        tap(R.string.voice_start)
+        assertEquals(2, speech.opened.size)
+    }
+
+    @Test
+    fun `a language to download is offered, and downloaded only on the tap`() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(downloadable = listOf("en-US")))
+        assertTrue(app.getString(R.string.voice_download_offer, "English") in shown())
+        assertEquals(emptyList<Any>(), speech.downloads)
+        descendants(panel!!).filterIsInstance<TextView>().first { it.text == app.getString(R.string.voice_download) }.performClick()
+        assertEquals(listOf(SpeechSource.ON_DEVICE to "en-US"), speech.downloads)
+        // Android asks first, and the user may say no: nothing downloads yet, and Download is still there.
+        assertFalse(shown().toString(), app.getString(R.string.voice_downloading, "English") in shown())
+        assertTrue(shown().toString(), app.getString(R.string.voice_download) in shown())
+        assertTrue(shown().toString(), app.getString(R.string.voice_download_asked, "English") in shown())
+        speech.downloadReport(DownloadReport.RUNNING)
+        assertTrue(shown().toString(), app.getString(R.string.voice_downloading, "English") in shown())
+        assertFalse(app.getString(R.string.voice_download) in shown())
+        // Cancel: offered again as at first.
+        speech.downloadReport(DownloadReport.FAILED)
+        assertTrue(app.getString(R.string.voice_download_offer, "English") in shown())
+        assertTrue(app.getString(R.string.voice_download) in shown())
+        // There: it waits for the tap on the microphone.
+        speech.downloadReport(DownloadReport.DONE)
+        assertTrue(app.getString(R.string.voice_tap_to_speak) in shown())
+        assertEquals(0, speech.opened.size)
+    }
+
+    @Test
+    fun `what an old download still tells does not touch the panel opened since`() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(downloadable = listOf("en-US")))
+        keyboard.service.voice.download()
+        val old = speech.downloadReport
+        keyboard.useTool(Tool.VOICE)
+        keyboard.useTool(Tool.VOICE)
+        val before = shown()
+        old(DownloadReport.RUNNING)
+        old(DownloadReport.DONE)
+        assertEquals(before, shown())
+    }
+
+    @Test
+    fun `nobody's toolbar changes`() {
+        assertFalse(Tool.VOICE in Tools.DEFAULT_PINNED)
+        assertEquals(Tool.VOICE, Tool.entries.last())
+    }
+}
