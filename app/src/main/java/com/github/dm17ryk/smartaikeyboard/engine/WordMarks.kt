@@ -8,6 +8,8 @@ package com.github.dm17ryk.smartaikeyboard.engine
  * Asked for each typed letter: a read is one volatile field, without a lock or an allocation.
  */
 object WordMarks {
+    private const val FIRST_AFTER_ASCII = 0x80
+
     private class Marks(val all: String, val letters: String)
 
     @Volatile private var now = Marks(KnownLanguages.wordMarks, "")
@@ -20,9 +22,12 @@ object WordMarks {
 
     operator fun contains(c: Char): Boolean = now.all.indexOf(c) >= 0
 
-    /** The packs on the phone have these [rules] now. */
+    /**
+     * The packs on the phone have these [rules] now. A mark that every language types as a key of its own, an
+     * apostrophe or any other ASCII character, is left out: as a letter it would end the contractions of English.
+     */
     fun use(rules: List<LanguageRules>) {
-        fun distinct(marks: String) = marks.toSet().joinToString("")
+        fun distinct(marks: String) = marks.filter { it.code >= FIRST_AFTER_ASCII && it != '\u2019' }.toSet().joinToString("")
         now = Marks(
             distinct(KnownLanguages.wordMarks + rules.joinToString("") { it.wordMarks }),
             distinct(rules.joinToString("") { it.letterMarks }),

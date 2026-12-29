@@ -1795,6 +1795,15 @@ class AutocorrectSession(
                 checked += p
                 continue
             }
+            // A mark this language does not write like a letter: neither checked nor learned, as on the spot (#994).
+            if (hasUncheckedMark(p.typed, c.letterMarks)) {
+                trace("word", listOf(
+                    "n" to late.id, "len" to p.typed.length, "corrected" to false,
+                    "why" to "marks", "checked" to false, "late" to "kept",
+                ))
+                checked += p.copy(late = null)
+                continue
+            }
             // The word before it as it is now, corrected or not.
             val context = if (i == 0) late.context else checked[i - 1].committed
             val cue = if (i == 0) late.cue else context

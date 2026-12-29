@@ -186,6 +186,28 @@ class PackWordMarksTest {
     }
 
     @Test
+    fun `typed while a language loads that does not write the mark it is not learned there`() {
+        install()
+        type("col·legi teh ")
+        corrector = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        session.onCorrectorReady()
+        assertEquals("col·legi the ", editor.toString())
+        assertEquals(listOf("teh"), committed.map { it.typed })
+        send()
+        assertEquals(0.0, corrector!!.personal!!.wordCount("col·legi"), 0.0)
+    }
+
+    @Test
+    fun `an apostrophe among the marks of a pack changes no contraction`() {
+        install(""""wordMarks": "'’·", "letterMarks": "'·"""")
+        assertEquals(KnownLanguages.wordMarks + "·", WordMarks.all)
+        assertEquals("·", WordMarks.letters)
+        assertFalse(AutocorrectSession.isWordChar('\''))
+        assertFalse(AutocorrectSession.isWordChar('’'))
+        assertEquals(listOf("don", "t"), FinalEditLearner.tokens("don't"))
+    }
+
+    @Test
     fun `under a language that does not write the mark the word stays as typed`() {
         install()
         corrector = TestData.corrector("en")
