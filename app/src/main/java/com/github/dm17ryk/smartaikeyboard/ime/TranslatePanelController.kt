@@ -324,7 +324,7 @@ class TranslatePanelController(
                 if (run != generation) return
                 running = false
                 busy = false
-                view.showStatus(message, whole = true)
+                view.showStatus(message)
                 refresh()
             }
         })
@@ -362,10 +362,7 @@ class TranslatePanelController(
     }
 
     private fun showDownloadRow() = view.showDownload(
-        context.getString(
-            R.string.translate_download_packs, listed(context, missingPacks.map { languageName(context, it) }), TranslateLogic.packsMb(missingPacks.size),
-        ),
-        wifiOnly, downloading,
+        packsLabel(context, missingPacks), wifiOnly, downloading,
     )
 
     private fun download() {
@@ -417,7 +414,7 @@ class TranslatePanelController(
         view.showStatus("")
         if (why == Why.AI_MODEL_CHOSEN || why == Why.AI_MODEL_FOR_LANGUAGE) {
             rowAction = RowAction.AI_SETTINGS
-            view.showDownload(context.getString(R.string.translate_open_ai_settings), wifiOnly = null, downloading = false)
+            view.showDownload(context.getString(R.string.panel_open_ai), wifiOnly = null, downloading = false)
         }
     }
 

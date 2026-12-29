@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.text.Layout
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -19,7 +20,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * A tool's [result] over its one-line [status], shared by the AI panels, with a small Report at the end of
+ * A tool's [result] over its [status], shared by the AI panels: one line, or up to [STATUS_LINES] for a
+ * message that needs them (#883), which the result gives up. With a small Report at the end of
  * the status line while there is an AI result to report (#676). The line is too low for a finger, so a tap
  * just above it, on the result's last corner, counts too; a finger that moves there scrolls the result.
  * A translation by Google has Google's badge in the same place ([setGoogle], #917).
@@ -59,10 +61,13 @@ internal class ResultArea(context: Context, result: View, private val status: Te
     }
 
     init {
+        status.minHeight = dp(STATUS_DP)
+        status.maxLines = STATUS_LINES
+        status.ellipsize = TextUtils.TruncateAt.END
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(result, LinearLayout.LayoutParams(MATCH, 0, 1f))
-            addView(status, LinearLayout.LayoutParams(MATCH, dp(STATUS_DP)))
+            addView(status, LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT))
         }, LayoutParams(MATCH, MATCH))
         addView(report, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TOUCH_DP), Gravity.BOTTOM or Gravity.END))
         addView(badge, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(STATUS_DP), Gravity.BOTTOM or Gravity.END).apply { marginEnd = dp(SIDE_DP) })
@@ -93,18 +98,6 @@ internal class ResultArea(context: Context, result: View, private val status: Te
             else -> tapAbove = false
         }
         return taken
-    }
-
-    /**
-     * Shows [text] in the status line. [whole]: a problem that says what to do next takes the lines it needs,
-     * up to [WHOLE_LINES], from the result above; anything else keeps to one line.
-     */
-    fun setStatus(text: String, whole: Boolean = false) {
-        status.text = text
-        status.maxLines = if (whole) WHOLE_LINES else 1
-        val height = if (whole) ViewGroup.LayoutParams.WRAP_CONTENT else dp(STATUS_DP)
-        status.minHeight = dp(STATUS_DP)
-        if (status.layoutParams.height != height) status.layoutParams = status.layoutParams.apply { this.height = height }
     }
 
     /** Shows or hides Report; the status line ends before it. */
@@ -140,8 +133,9 @@ internal class ResultArea(context: Context, result: View, private val status: Te
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     companion object {
+        /** The status line's height; more lines grow up from it. */
         private const val STATUS_DP = 20
-        private const val WHOLE_LINES = 4
+        private const val STATUS_LINES = 3
         private const val TOUCH_DP = PanelControl.TOUCH_DP
         private const val SIDE_DP = 12
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

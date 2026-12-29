@@ -66,6 +66,13 @@
     <string name="panel_style_unreadable">Текст этого поля нельзя прочитать. Попробуйте в другом поле ввода.</string>
     <string name="panel_style_empty">Сначала напишите или выделите текст.</string>
     <string name="panel_stopped">Остановлено</string>
+    <string name="panel_draw_not_loaded">ИИ-модель для картинок не загрузилась. Закройте другие приложения и попробуйте ещё раз или введите эмодзи.</string>
+    <string name="panel_draw_failed">ИИ-модель для картинок не справилась. Попробуйте ещё раз или введите эмодзи.</string>
+    <string name="panel_open_ai">Открыть «ИИ на устройстве»</string>
+    <string name="panel_download_packs">Скачать: %1$s (около %2$d МБ)</string>
+    <string name="panel_two_languages">%1$s и %2$s</string>
+    <string name="quick_fix_failed">Сбой. Повторите</string>
+    <string name="quick_fix_hot">Телефон перегрет</string>
     <plurals name="art_characters">
         <item quantity="one">%1$d символ</item>
         <item quantity="few">%1$d символа</item>

@@ -493,7 +493,7 @@ class StylePanelController(
 
             private fun failed(message: String) {
                 running = false
-                view.showStatus(message, whole = true)
+                view.showStatus(message)
                 refresh()
             }
         }
@@ -513,7 +513,7 @@ class StylePanelController(
             answerStyle = previousStyle
             answerRun = previousRun
             if (previous.isEmpty()) view.showAnswer(text, hint = true) else view.showAnswer(model.format.clean(previous))
-            view.showStatus(context.getString(R.string.ai_error_hot), whole = true)
+            view.showStatus(context.getString(R.string.ai_error_hot))
             refresh()
             return
         }

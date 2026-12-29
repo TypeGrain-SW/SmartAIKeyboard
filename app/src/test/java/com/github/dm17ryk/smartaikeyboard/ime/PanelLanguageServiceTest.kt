@@ -1,6 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.app.Application
+import android.inputmethodservice.InputMethodService
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
@@ -39,6 +42,9 @@ class PanelLanguageServiceTest {
         applyScreen(Device.PHONE, Look.LIGHT)
         val harness = KeyboardHarness(Look.LIGHT).also { keyboard = it }
         harness.start("en")
+        // What InputMethodService.doStartInput sets: the harness has no system to do it.
+        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        InputMethodService::class.java.getDeclaredField("mInputEditorInfo").apply { isAccessible = true }.set(harness.service, info)
         for ((open, panel) in listOf("openTranslate" to "translatePanel", "openStyle" to "stylePanel")) {
             val english = opened(harness, open, panel)
             assertTrue(labels(english).contains(insertLabel(panel)))

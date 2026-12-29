@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -92,6 +93,13 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         addView(answer, ViewGroup.LayoutParams(MATCH, WRAP))
     }
     private val download = barButton(context.getString(R.string.translate_download), context.getString(R.string.translate_download_desc)) { onDownload() }
+        .apply {
+            // Two languages' label is whole next to the Wi-Fi switch: on two lines, smaller in a large font (#883).
+            maxLines = 2
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setAutoSizeTextTypeUniformWithConfiguration(DOWNLOAD_MIN_SP, DOWNLOAD_SP, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
+        }
     /** On: downloads wait for Wi-Fi; off: they may use mobile data (#236: a switch, not a "✓" chip). */
     private val wifiOnly = PanelSwitch(context, context.getString(R.string.translate_wifi_only), context.getString(R.string.translate_wifi_only_desc)).also { s ->
         s.onChange = { onWifiOnly() }
@@ -154,8 +162,6 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
     private val status = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }
@@ -229,8 +235,9 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         if (hint) answerScroll.scrollTo(0, 0) else answerScroll.post { answerScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    /** [whole]: a problem, shown to its end over more than one line. */
-    fun showStatus(text: String, whole: Boolean = false) = resultArea.setStatus(text, whole)
+    fun showStatus(text: String) {
+        status.text = text
+    }
 
     /**
      * The row under the answer: [label] ("Download Russian (about 30 MB)"), or null to hide it. [wifiOnly]
@@ -416,6 +423,9 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private companion object {
         const val ROW_DP = PanelControl.TOUCH_DP
         const val BAR_DP = 44
+        /** The download button's text, as the other buttons', and the smallest it gets to be whole. */
+        const val DOWNLOAD_SP = 15
+        const val DOWNLOAD_MIN_SP = 11
         const val MENU_ROW_DP = 44
         const val MENU_HEADER_DP = 40
         const val DISABLED_ALPHA = 0.35f

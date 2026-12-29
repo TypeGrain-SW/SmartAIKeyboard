@@ -77,7 +77,6 @@
     <string name="translate_swap_desc">Поменять языки местами</string>
     <string name="translate_download">Скачать</string>
     <string name="translate_download_desc">Скачать языковой пакет</string>
-    <string name="translate_download_packs">Скачать: %1$s (около %2$d МБ)</string>
     <string name="translate_wifi_only">Только Wi-Fi</string>
     <string name="translate_wifi_only_desc">Скачивать только по Wi-Fi</string>
     <string name="translate_stop_desc">Остановить перевод</string>
@@ -94,7 +93,6 @@
     <string name="translate_detect">Определить</string>
     <string name="translate_detect_menu">Определить язык</string>
     <string name="translate_auto">авто</string>
-    <string name="list_and">%1$s и %2$s</string>
     <!-- The languages for fun and the exact encoders -->
     <string name="extra_klingon">Клингонский</string>
     <string name="extra_quenya">Эльфийский (квенья)</string>
@@ -201,6 +199,5 @@
     <string name="style_own_forget_desc">Удалить «%1$s» из недавних указаний</string>
     <string name="menu_close">Закрыть</string>
     <string name="menu_close_desc">Закрыть список</string>
-    <string name="translate_open_ai_settings">Открыть «ИИ на устройстве»</string>
     <string name="translate_google_badge">Перевод выполнен Google Translate</string>
 </resources>

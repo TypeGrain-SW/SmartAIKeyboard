@@ -78,8 +78,6 @@ class StylePanelView(context: Context) : LinearLayout(context) {
     }
     private val status = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }
@@ -184,8 +182,9 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         if (hint) answerScroll.scrollTo(0, 0) else answerScroll.post { answerScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    /** [whole]: a problem, shown to its end over more than one line. */
-    fun showStatus(text: String, whole: Boolean = false) = resultArea.setStatus(text, whole)
+    fun showStatus(text: String) {
+        status.text = text
+    }
 
     /**
      * The own instruction (#328): [instruction] in its field (blank: the question "What should I do with

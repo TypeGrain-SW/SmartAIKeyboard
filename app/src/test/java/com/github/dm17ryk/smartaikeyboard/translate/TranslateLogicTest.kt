@@ -158,12 +158,6 @@ class TranslateLogicTest {
         assertEquals(TranslateLogic.GLOBE, TranslateLogic.flag("eo"))
     }
 
-    @Test
-    fun `the download button says how much`() {
-        assertEquals(30, TranslateLogic.packsMb(1))
-        assertEquals(60, TranslateLogic.packsMb(2))
-    }
-
     // ------------------------------------------------------------------ typing into the panel
 
     @Test

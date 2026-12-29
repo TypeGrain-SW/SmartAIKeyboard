@@ -66,6 +66,14 @@
     <string name="panel_style_unreadable">This field\'s text cannot be read. Try it in another text field.</string>
     <string name="panel_style_empty">Type or select some text first.</string>
     <string name="panel_stopped">Stopped</string>
+    <string name="panel_draw_not_loaded">The AI model for pictures did not load. Close other apps and try again, or type an emoji.</string>
+    <string name="panel_draw_failed">The AI model for pictures failed. Try again, or type an emoji.</string>
+    <string name="panel_open_ai">Open On-device AI settings</string>
+    <string name="panel_download_packs">Download %1$s (about %2$d MB)</string>
+    <string name="panel_two_languages">%1$s and %2$s</string>
+    <!-- The toolbar's notice after Quick fix: one short line, up to about 18 letters. -->
+    <string name="quick_fix_failed">Failed. Try again</string>
+    <string name="quick_fix_hot">Too hot. Try later</string>
     <plurals name="art_characters">
         <item quantity="one">%1$d character</item>
         <item quantity="other">%1$d characters</item>

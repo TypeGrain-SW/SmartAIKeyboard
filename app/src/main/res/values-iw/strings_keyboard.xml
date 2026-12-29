@@ -77,7 +77,6 @@
     <string name="translate_swap_desc">החלפה בין השפות</string>
     <string name="translate_download">הורדה</string>
     <string name="translate_download_desc">הורדת חבילת השפה</string>
-    <string name="translate_download_packs">הורדה: %1$s (בערך %2$d MB)</string>
     <string name="translate_wifi_only">רק Wi-Fi</string>
     <string name="translate_wifi_only_desc">הורדה רק ב-Wi-Fi</string>
     <string name="translate_stop_desc">עצירת התרגום</string>
@@ -94,7 +93,6 @@
     <string name="translate_detect">זיהוי</string>
     <string name="translate_detect_menu">זיהוי השפה</string>
     <string name="translate_auto">אוטו׳</string>
-    <string name="list_and">%1$s ו%2$s</string>
     <!-- The languages for fun and the exact encoders -->
     <string name="extra_klingon">קלינגונית</string>
     <string name="extra_quenya">אלפית (קווניה)</string>
@@ -198,6 +196,5 @@
     <string name="style_own_forget_desc">מחיקת ״%1$s״ מההנחיות האחרונות</string>
     <string name="menu_close">סגירה</string>
     <string name="menu_close_desc">סגירת הרשימה</string>
-    <string name="translate_open_ai_settings">פתיחת ״בינה מלאכותית במכשיר״</string>
     <string name="translate_google_badge">התרגום מופעל על ידי Google Translate</string>
 </resources>

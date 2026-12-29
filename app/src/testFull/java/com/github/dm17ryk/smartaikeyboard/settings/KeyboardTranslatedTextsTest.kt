@@ -126,32 +126,6 @@ class KeyboardTranslatedTextsTest {
         }
     }
 
-    @Test
-    @org.robolectric.annotation.Config(qualifiers = "w360dp-h740dp")
-    fun `a failure is shown to its end, and the next status takes one line again`() {
-        for (language in listOf("en") + LANGUAGES) {
-            setLanguage(language)
-            val problems = listOf(
-                app.getString(R.string.panel_error_process_stopped), app.getString(R.string.panel_error_not_loaded),
-                app.getString(R.string.panel_error_failed), app.getString(R.string.ai_error_hot),
-                app.getString(R.string.panel_fallback, "Qwen3 0.6B Instruct", "Gemma 3 1B"),
-            )
-            for (problem in problems) {
-                val style = StylePanelView(app).also { it.showStatus(problem, whole = true) }
-                val translate = TranslatePanelView(app).also { it.showStatus(problem, whole = true) }
-                for (panel in listOf(style, translate)) {
-                    lay(panel)
-                    val line = descendants(panel).filterIsInstance<TextView>().single { it.text.toString() == problem }
-                    assertEquals("$language: cut: $problem", 0, (0 until line.layout.lineCount).sumOf { line.layout.getEllipsisCount(it) })
-                    assertTrue("$language: lower than its text: $problem", line.height >= line.layout.height)
-                }
-                style.showStatus(problem)
-                lay(style)
-                assertEquals(1, descendants(style).filterIsInstance<TextView>().single { it.text.toString() == problem }.layout.lineCount)
-            }
-        }
-    }
-
     private fun lay(panel: View) {
         val density = app.resources.displayMetrics.density
         val width = (360 * density).toInt()

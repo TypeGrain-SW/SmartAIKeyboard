@@ -135,6 +135,8 @@ class TextCheckListTest {
         assertEquals("→", TextCheckList.arrowAfter("EN"))
         assertEquals("→", TextCheckList.arrowAfter("🇷🇺 Русский"))
         assertEquals("←", TextCheckList.arrowAfter("🔍 זיהוי"))
-        assertEquals("←", TextCheckList.arrowAfter("🇮🇱 עברית"))
+        // A flag is made of two left-to-right letters, and a line that starts with it runs that way.
+        assertEquals("→", TextCheckList.arrowAfter("🇮🇱 עברית"))
+        assertEquals("←", TextCheckList.arrowAfter("עברית"))
     }
 }

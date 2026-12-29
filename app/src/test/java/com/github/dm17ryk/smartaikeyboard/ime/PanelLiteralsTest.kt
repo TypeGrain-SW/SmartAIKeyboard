@@ -25,11 +25,13 @@ class PanelLiteralsTest {
         val FILES = listOf(
             "ime/StylePanelController.kt", "ime/QuickFixController.kt", "ime/StyleRunner.kt",
             "ime/TranslatePanelController.kt", "ime/PictureArtPanelController.kt", "ime/DrawMeModel.kt",
-            "ime/ArtStatus.kt", "translate/LlmTranslator.kt", "translate/MlKitTranslator.kt",
+            "ime/ArtStatus.kt", "ime/PanelTexts.kt", "translate/LlmTranslator.kt", "translate/MlKitTranslator.kt",
         )
         val PATTERNS = listOf(
             // A message call with words between quotes on its line, or on the next.
             Regex("""(showStatus|showNote|showSource|showArt|showAnswer|onStatus|onError|stop|Line)\(\s*"[^"\n]*\p{L}{2,}[^"\n]*""""),
+            // A button's label that is neither from the resources nor hidden (null): words here, or made elsewhere.
+            Regex("""showDownload\((?!\s*(null|context\.getString\(|packsLabel\())[^\n]*"""),
             Regex("""ThermalPolicy\.HOT_MESSAGE|failure\.english|REPLACED_NOTHING = """"),
         )
     }

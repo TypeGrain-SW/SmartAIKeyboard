@@ -30,7 +30,7 @@
     <string name="panel_too_long">הטקסט ארוך מדי. סמנו חלק ממנו, עד %1$d תווים.</string>
     <string name="panel_finding_language">מזהה את השפה…</string>
     <string name="panel_translating">מתרגם…</string>
-    <string name="panel_needs_pack">לתרגום %1$s ← %2$s נדרשת חבילת שפה של Google ‏(%3$s). היא יורדת פעם אחת, ואחר כך התרגום עובד בלי אינטרנט.</string>
+    <string name="panel_needs_pack">לתרגום מ%1$s ל%2$s נדרשת חבילת שפה של Google ‏(%3$s). היא יורדת פעם אחת, ואחר כך התרגום עובד בלי אינטרנט.</string>
     <string name="panel_download_waiting">שום דבר לא יורד עד שתקישו על ״הורדה״.</string>
     <string name="panel_downloading">מוריד…</string>
     <string name="panel_downloading_wifi">מוריד… ממתין ל-Wi-Fi.</string>
@@ -45,7 +45,7 @@
     <string name="panel_already_in_field">כבר בשדה</string>
     <string name="panel_replaced_nothing">הטקסט בשדה השתנה, ולכן לא הוחלף כלום. העתיקו את התרגום.</string>
     <string name="panel_put_in_field">הוכנס לשדה</string>
-    <string name="panel_put_at_cursor">הוכנס במקום הסמן</string>
+    <string name="panel_put_at_cursor">נוסף ליד הסמן</string>
     <string name="panel_nothing_put_copy">הטקסט בשדה השתנה, ולכן לא נוסף כלום. העתיקו את התרגום.</string>
     <string name="panel_no_pack">אין חבילת שפה לצמד הזה. בחרו ב-AI או בשפה אחרת.</string>
     <string name="panel_translate_failed">התרגום נכשל. נסו שוב.</string>
@@ -66,6 +66,13 @@
     <string name="panel_style_unreadable">אי אפשר לקרוא את הטקסט בשדה הזה. נסו בשדה טקסט אחר.</string>
     <string name="panel_style_empty">קודם הקלידו או סמנו טקסט.</string>
     <string name="panel_stopped">נעצר</string>
+    <string name="panel_draw_not_loaded">מודל ה-AI לציורים לא נטען. סגרו אפליקציות אחרות ונסו שוב, או הקלידו אמוג\'י.</string>
+    <string name="panel_draw_failed">מודל ה-AI לציורים נכשל. נסו שוב, או הקלידו אמוג\'י.</string>
+    <string name="panel_open_ai">פתיחת ״בינה מלאכותית במכשיר״</string>
+    <string name="panel_download_packs">הורדה: %1$s (בערך %2$d MB)</string>
+    <string name="panel_two_languages">%1$s ו%2$s</string>
+    <string name="quick_fix_failed">נכשל. נסו שוב</string>
+    <string name="quick_fix_hot">הטלפון חם מדי</string>
     <plurals name="art_characters">
         <item quantity="one">תו אחד</item>
         <item quantity="two">שני תווים</item>

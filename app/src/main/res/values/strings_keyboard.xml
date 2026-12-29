@@ -77,7 +77,6 @@
     <string name="translate_swap_desc">Swap the languages</string>
     <string name="translate_download">Download</string>
     <string name="translate_download_desc">Download the language pack</string>
-    <string name="translate_download_packs">Download %1$s (about %2$d MB)</string>
     <string name="translate_wifi_only">Wi-Fi only</string>
     <string name="translate_wifi_only_desc">Download only on Wi-Fi</string>
     <string name="translate_stop_desc">Stop translating</string>
@@ -94,7 +93,6 @@
     <string name="translate_detect">Detect</string>
     <string name="translate_detect_menu">Detect the language</string>
     <string name="translate_auto">auto</string>
-    <string name="list_and">%1$s and %2$s</string>
     <!-- The languages for fun and the exact encoders -->
     <string name="extra_klingon">Klingon</string>
     <string name="extra_quenya">Elvish (Quenya)</string>
@@ -159,6 +157,5 @@
         <item quantity="one">Paste the newest copy, %1$d character</item>
         <item quantity="other">Paste the newest copy, %1$d characters</item>
     </plurals>
-    <string name="translate_open_ai_settings">Open On-device AI settings</string>
     <string name="translate_google_badge">Powered by Google Translate</string>
 </resources>
