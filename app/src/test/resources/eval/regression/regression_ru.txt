@@ -110,6 +110,15 @@ ru-abbrev-9 | что | ТВ | keep | - | pass | #615, after a learned fix an abb
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
+ru-farkey-5 | - | благодатя | fix | благодаря | pass | #895, no rare longer word
+ru-farkey-6 | - | прято | fix | прямо | pass | #895, no rare longer word
+ru-hyphen-lost-1 | и | чтотто | fix | что-то | pass | #895, a doubled letter in a word with a particle
+ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle with its last letter lost
+ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
+ru-farkey-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
 ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
 ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
 ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш
