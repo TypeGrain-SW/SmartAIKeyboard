@@ -26,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -1296,6 +1297,17 @@ class LateReportServiceTest {
         typeLate(" превет ", 0)
         settle()
         assertEquals("a fsr привет ", text())
+    }
+
+    @Test
+    fun `after a language switch, a tap elsewhere leaves nothing of the ended word's language (#964)`() {
+        switchThenEnd(lag = 0, loaded = true, end = ' ')
+        val session = field("session") as AutocorrectSession
+        assertEquals("Backspace may still bring the word back", "en", session.typedInLanguage)
+        tap(1, dropComposing = false)
+        settle()
+        // The learner asks the session: a word picked at the cursor teaches the language on screen.
+        assertSame((field("correctors") as CorrectorRepository).get("ru"), session.corrector())
     }
 
     @Test

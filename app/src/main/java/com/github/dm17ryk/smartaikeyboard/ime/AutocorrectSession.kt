@@ -540,6 +540,8 @@ class AutocorrectSession(
         recheckOffer = null
         // A word picked up after the move may be another one written the same way (#743 review).
         ownCapitalWord = null
+        // Backspace no longer brings the ended word back: a word picked at the cursor is in the keys' language (#964).
+        if (word.isEmpty()) typedIn = null
     }
 
     /**
