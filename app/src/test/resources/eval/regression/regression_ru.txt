@@ -13,6 +13,13 @@
 ru-basic-1 | - | привкт | fix | привет | pass | synthetic
 ru-basic-2 | - | пожлуйста | fix | пожалуйста | pass | synthetic
 ru-basic-3 | - | спассибо | fix | спасибо | pass | synthetic
+ru-first-1 | ^auto | Алучше | fix | А лучше | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-2 | ^ | ивсе | fix | и все | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-3 | что | аесли | fix | а если | pass | #1002, a one-letter word glued to the next is not dropped
+ru-first-4 | - | ятоже | fix | я тоже | pass | #1002, right before the fix too
+ru-first-5 | ^ | ылучше | fix | лучше | pass | #1002, a stray first letter that is no word goes
+ru-first-6 | ^ | имне | fix | мне | pass | #1002, a stray first letter next to the word's first key goes
+ru-first-7 | ^ | авот | fix | а вот | gap | #1002, а is next to в, so it is read as a stray press
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
@@ -95,6 +102,15 @@ ru-abbrev-9 | что | ТВ | keep | - | pass | #615, after a learned fix an abb
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
+ru-farkey-5 | - | благодатя | fix | благодаря | pass | #895, no rare longer word
+ru-farkey-6 | - | прято | fix | прямо | pass | #895, no rare longer word
+ru-hyphen-lost-1 | и | чтотто | fix | что-то | pass | #895, a doubled letter in a word with a particle
+ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle with its last letter lost
+ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
+ru-farkey-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
 ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
 ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
 ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш

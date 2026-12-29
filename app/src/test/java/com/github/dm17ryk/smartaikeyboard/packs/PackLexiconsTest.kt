@@ -7,7 +7,12 @@ import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -155,12 +160,75 @@ class PackLexiconsTest {
     }
 
     @Test
-    fun `a file cut off before its end has no header`() {
-        val file = temp.newFile()
+    fun `a new pack no longer wanted stops being compiled`() {
+        val pack = pack()
+        var asked = 0
+        assertFalse(lexicons.prepare(pack) { ++asked > 2 })
+        assertEquals("asked no more once it said so", 3, asked)
+        assertFalse(pack.compiled.exists())
+        assertEquals(emptyList<String>(), pack.leftovers())
+        assertEquals("the user's Cancel is no fault to report", emptyList<String>(), told)
+    }
+
+    @Test
+    fun `stopping one pack leaves the words of another that are compiled at the same time`() {
+        val kept = pack()
+        val cancelled = pack()
+        val begun = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        var made = false
+        val other = thread {
+            made = lexicons("1").prepare(kept) {
+                begun.countDown()
+                goOn.await(WAIT_S, TimeUnit.SECONDS)
+                false
+            }
+        }
+        try {
+            assertTrue(begun.await(WAIT_S, TimeUnit.SECONDS))
+            // It waits for its turn, and is stopped there.
+            assertFalse(lexicons("1").prepare(cancelled) { true })
+        } finally {
+            goOn.countDown()
+            other.join()
+        }
+        assertTrue(made)
+        assertArrayEquals(built(words, pairs), kept.compiled.readBytes())
+        assertFalse(cancelled.compiled.exists())
+    }
+
+    /** A disk that takes [room] bytes more and then fails in the middle of a write, as a full one does. */
+    private class Filling(file: File, private var room: Int) : RandomAccessFile(file, "rw") {
+        override fun write(b: ByteArray) = write(b, 0, b.size)
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            val n = minOf(len, room)
+            super.write(b, off, n)
+            room -= n
+            if (n < len) throw IOException("full")
+        }
+    }
+
+    @Test
+    fun `a file whose writing was interrupted is not accepted`() {
         val lexicon = Lexicon.load(words.reader().buffered())
-        assertThrows(IOException::class.java) { LexiconFile.write(file, lexicon, emptySet()) { throw IOException("full") } }
-        file.writeBytes(ByteArray(LexiconFile.HEADER_SIZE) + built(words, null).drop(LexiconFile.HEADER_SIZE))
-        assertThrows(IOException::class.java) { file.inputStream().use { LexiconFile.check(it) } }
+        val good = built(words, null)
+        val body = good.size - LexiconFile.HEADER_SIZE
+        // In the body, right before the header, and in the header.
+        val header = LexiconFile.HEADER_SIZE
+        for (room in listOf(0, 1, body / 2, body - 1, body, body + 1, body + header / 2, body + header - 8)) {
+            val pack = pack(mapOf("words.tsv" to words))
+            val file = pack.compiled
+            file.writeBytes(good) // what was there before does not make it whole
+            assertThrows("$room", IOException::class.java) { LexiconFile.write(file, lexicon, emptySet(), access = { Filling(it, room) }) }
+            assertThrows("$room", IOException::class.java) { file.inputStream().use { LexiconFile.check(it) } }
+            assertThrows("$room", IOException::class.java) { LexiconFile.open(ByteBuffer.wrap(file.readBytes()), emptySet(), checkBody = false) }
+            assertTrue("$room", lexicons.open(pack, emptySet())!!.contains("hund"))
+            assertArrayEquals("$room", good, file.readBytes())
+        }
+        val whole = temp.newFile()
+        LexiconFile.write(whole, lexicon, emptySet(), access = { Filling(it, good.size) })
+        assertArrayEquals(good, whole.readBytes())
     }
 
     @Test
@@ -193,6 +261,7 @@ class PackLexiconsTest {
 
     private companion object {
         const val VERSION = 2
+        const val WAIT_S = 30L
         const val CONTENT = 2430321292L
     }
 }

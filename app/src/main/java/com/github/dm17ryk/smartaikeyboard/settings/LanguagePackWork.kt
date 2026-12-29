@@ -109,9 +109,11 @@ internal class LanguagePackWork(
                 }
             }, cancelled = { job.cancelled })
         }) { answer ->
+            // Cancel may have come once the store had asked for the last time (#1022).
+            if (job.cancelled && answer is InstallAnswer.Installed) return@work undo(job, answer.pack)
             running -= entry.id
             when (answer) {
-                is InstallAnswer.Installed, is InstallAnswer.AlreadyThere -> if (!job.update) languages().setOn(entry.id, true)
+                is InstallAnswer.Installed, is InstallAnswer.AlreadyThere -> if (!job.update && !job.cancelled) languages().setOn(entry.id, true)
                 InstallAnswer.TooNew -> failed[entry.id] = R.string.language_packs_new_app
                 is InstallAnswer.Waiting -> failed[entry.id] =
                     if (answer.decision == NetworkRule.Decision.WAIT_FOR_WIFI) R.string.language_packs_wifi else R.string.language_packs_offline
@@ -121,7 +123,13 @@ internal class LanguagePackWork(
         }
     }
 
-    /** Stops the download of the language [id]; nothing of it is kept. */
+    /** Takes [pack] off the phone again. Its [job] stays until that is done, so that nothing else begins with the language. */
+    private fun undo(job: Job, pack: PackSource) = work({ store.undo(pack) }) { undone ->
+        running -= job.entry.id
+        if (!undone) failed[job.entry.id] = R.string.language_packs_not_removed
+    }
+
+    /** Stops the download of the language [id], or the compiling of its words after it; nothing of it is kept. */
     fun cancel(id: String) {
         running[id]?.cancelled = true
         tell()

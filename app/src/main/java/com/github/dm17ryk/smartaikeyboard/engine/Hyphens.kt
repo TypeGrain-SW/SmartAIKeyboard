@@ -104,15 +104,33 @@ internal class Hyphens(
     }
 
     /**
+     * The hyphenated word [typed] (lower case, no hyphen, no dictionary word) stands for with the last
+     * letter of its particle lost: "какт" -> "как-то" (#895). Only a word the dictionary has.
+     */
+    fun ofJoinedCut(typed: String): String? {
+        if (typed.length < MIN_LETTERS || lexicon.contains(typed)) return null
+        for (suffix in particles.suffixes) {
+            val cut = suffix.dropLast(1)
+            val base = typed.removeSuffix(cut)
+            if (cut.isEmpty() || base.length == typed.length || base !in bases) continue
+            "$base-$suffix".takeIf { lexicon.contains(it) && isPreferred(it) }?.let { return it }
+        }
+        return null
+    }
+
+    /** [parts] are a base and a particle that goes on it with a hyphen: "что", "то" or "кое", "что". */
+    fun isParticleForm(parts: List<String>): Boolean {
+        val (first, second) = parts.takeIf { it.size == 2 } ?: return false
+        return second in particles.suffixes && first in bases || first in particles.prefixes && second in bases
+    }
+
+    /**
      * [parts] typed apart can only be the hyphenated [word]: a particle written apart ("кто то",
      * "кое что"), or a part the dictionary has on its own [BOUND_RATIO] times less often than
      * inside [word] ("русски" 61 against "по-русски" 478).
      */
     fun isSpaceMisspelling(parts: List<String>, word: String): Boolean {
-        if (parts.size == 2) {
-            val (first, second) = parts
-            if (second in particles.suffixes && first in bases || first in particles.prefixes && second in bases) return true
-        }
+        if (isParticleForm(parts)) return true
         val wordLogProb = lexicon.logProb(word) ?: return false
         return parts.any { part -> (lexicon.logProb(part) ?: return true) + BOUND_RATIO < wordLogProb }
     }
