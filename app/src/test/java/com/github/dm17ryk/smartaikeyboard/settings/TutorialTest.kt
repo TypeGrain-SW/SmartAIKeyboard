@@ -71,7 +71,8 @@ class TutorialTest {
     private fun texts(activity: SettingsActivity) =
         descendants(activity.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
 
-    private fun shows(activity: SettingsActivity, text: Int) = app.getString(text) in texts(activity)
+    /** Section titles are drawn in capitals, so the case does not count. */
+    private fun shows(activity: SettingsActivity, text: Int) = texts(activity).any { it.equals(app.getString(text), ignoreCase = true) }
     private fun onTutorial(activity: SettingsActivity) = shows(activity, R.string.tutorial_tricks_section)
     private fun onHome(activity: SettingsActivity) = shows(activity, R.string.home_settings_section)
 
