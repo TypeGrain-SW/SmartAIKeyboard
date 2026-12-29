@@ -141,7 +141,7 @@ class ProperNounsTest {
     @Test
     fun `a brand of the snapshot that is a word of the dictionary is a name only with a proof`() {
         val root = TestData.moduleDir.canonicalFile.parentFile
-        val spellings = File(root, "tools/wikidata_names/brands.tsv").readLines(Charsets.UTF_8)
+        val spellings = listOf("brands.tsv", "brands_more.tsv").flatMap { File(root, "tools/wikidata_names/$it").readLines(Charsets.UTF_8) }
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .flatMap { line ->
                 val cells = line.split('\t')

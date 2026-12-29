@@ -1,0 +1,1854 @@
+# Every form of the well-known family names, the characters and the other names of #725 looked at, and what
+# became of it. Written by tools/make_proper_nouns.py; read by PeopleNamesTest. Columns: form, source, Tatoeba with a capital, in lower case, outcome.
+Aaron	a first name of 1617 people	54	0	listed by another rule
+Abbie	a first name of 45 people	0	0	name
+Abby	a first name of 148 people	0	0	listed by another rule
+Abe	a first name of 83 people	12	0	listed by another rule
+Abel	a first name of 87 people	18	0	listed by another rule
+Abigail	a first name of 246 people	1	0	listed by another rule
+Abner	a first name of 90 people	0	0	listed by another rule
+Abraham	a first name of 554 people	126	0	listed by another rule
+Abram	a first name of 123 people	27	0	listed by another rule
+Ada	a first name of 165 people	4	0	listed by another rule
+Adam	a first name of 2551 people	91	0	listed by another rule
+Adams	a first name of 47 people	27	0	listed by another rule
+Addison	a first name of 153 people	2	0	listed by another rule
+Adelaide	a first name of 109 people	2	0	listed by another rule
+Adele	a first name of 164 people	3	0	listed by another rule
+Adeline	a first name of 55 people	1	0	listed by another rule
+Adolf	a first name of 55 people	12	0	listed by another rule
+Adolph	a first name of 187 people	0	0	listed by another rule
+Adolphus	a first name of 45 people	0	0	name
+Adrian	a first name of 981 people	3	0	listed by another rule
+Adriana	a first name of 51 people	1	0	listed by another rule
+Adrien	a first name of 46 people	0	0	name
+Adrienne	a first name of 115 people	0	0	listed by another rule
+Aeneas	a character in 88 Wikipedias	36	0	listed by another rule
+Agnes	a first name of 359 people	8	0	listed by another rule
+Aidan	a first name of 119 people	1	0	name
+Aimee	a first name of 74 people	0	0	listed by another rule
+Al	a first name of 1054 people	83	136	not taken: short, and too few capitals in the sentences
+Alain	a first name of 295 people	3	0	name
+Alan	a first name of 3918 people	17	0	listed by another rule
+Alasdair	a first name of 77 people	0	0	name
+Alastair	a first name of 250 people	0	0	name
+Albert	a first name of 3653 people	36	0	listed by another rule
+Alberta	a first name of 56 people	11	0	listed by another rule
+Alberto	a first name of 93 people	38	0	listed by another rule
+Albus	a character in 83 Wikipedias	0	0	name
+Alden	a first name of 97 people	1	0	listed by another rule
+Alec	a first name of 381 people	4	0	listed by another rule
+Alejandro	a first name of 94 people	2	0	listed by another rule
+Aleksandr	a first name of 141 people	0	0	name
+Alex	a first name of 2547 people	46	0	listed by another rule
+Alexa	a first name of 86 people	2	0	name
+Alexander	a first name of 3992 people	44	0	listed by another rule
+Alexandra	a first name of 706 people	5	0	listed by another rule
+Alexandre	a first name of 258 people	2	0	name
+Alexis	a first name of 408 people	1	0	listed by another rule
+Alf	a first name of 149 people	1	0	not taken: short, and too few capitals in the sentences
+Alfie	a first name of 51 people	0	0	name
+Alfonso	a first name of 71 people	0	0	listed by another rule
+Alfred	a first name of 2917 people	18	0	listed by another rule
+Alfredo	a first name of 55 people	4	1	listed by another rule
+Algernon	a first name of 56 people	0	0	name
+Ali	a first name of 237 people	49	1	listed by another rule
+Alice	a first name of 1561 people	1048	0	listed by another rule
+Alicia	a first name of 211 people	5	0	listed by another rule
+Alison	a first name of 728 people	1	0	listed by another rule
+Alistair	a first name of 167 people	0	0	listed by another rule
+Allan	a first name of 1260 people	3	0	listed by another rule
+Allen	a first name of 1237 people	13	0	listed by another rule
+Allie	a first name of 79 people	0	0	listed by another rule
+Allison	a first name of 345 people	2	0	listed by another rule
+Ally	a first name of 62 people	1	58	not listed: an ordinary word too
+Alma	a first name of 133 people	4	5	not listed: an ordinary word too
+Alonzo	a first name of 231 people	0	0	listed by another rule
+Aloysius	a first name of 104 people	0	0	name
+Alpheus	a first name of 46 people	0	0	name, added
+Alphonse	a first name of 158 people	1	0	listed by another rule
+Alphonso	a first name of 42 people	2	0	listed by another rule
+Alton	a first name of 92 people	0	0	listed by another rule
+Alun	a first name of 52 people	0	0	name
+Alva	a first name of 50 people	0	0	listed by another rule
+Alvin	a first name of 454 people	3	0	listed by another rule
+Alyssa	a first name of 111 people	2	0	listed by another rule
+Amanda	a first name of 911 people	962	0	listed by another rule
+Amber	a first name of 238 people	8	28	listed by another rule
+Ambrose	a first name of 137 people	0	0	name
+Amelia	a first name of 213 people	1012	0	listed by another rule
+Amidala	a character in 51 Wikipedias	0	0	name
+Amir	a first name of 56 people	0	0	name
+Amos	a first name of 236 people	0	0	listed by another rule
+Amy	a first name of 1156 people	8	0	listed by another rule
+Ana	a first name of 114 people	25	0	listed by another rule
+Anastasia	a first name of 43 people	2	0	listed by another rule
+Anders	a first name of 40 people	6	0	listed by another rule
+Anderson	a first name of 101 people	55	0	listed by another rule
+Andre	a first name of 356 people	2	0	listed by another rule
+Andrea	a first name of 629 people	15	0	listed by another rule
+Andreas	a first name of 64 people	0	0	name
+Andrew	a first name of 6408 people	30	0	listed by another rule
+Andy	a first name of 1747 people	16	0	listed by another rule
+Angel	a first name of 138 people	7	220	listed by another rule
+Angela	a first name of 758 people	32	0	listed by another rule
+Angelina	a first name of 42 people	3	0	listed by another rule
+Angelo	a first name of 148 people	0	0	listed by another rule
+Angie	a first name of 60 people	2	0	listed by another rule
+Angus	a first name of 472 people	1	0	listed by another rule
+Anita	a first name of 342 people	2	0	listed by another rule
+Ann	a first name of 2187 people	52	0	listed by another rule
+Anna	a first name of 1691 people	994	1	listed by another rule
+Annabel	a first name of 74 people	0	0	listed by another rule
+Anne	a first name of 2306 people	172	0	listed by another rule
+Annette	a first name of 194 people	1	0	listed by another rule
+Annie	a first name of 758 people	9	0	listed by another rule
+Anthony	a first name of 4226 people	30	0	listed by another rule
+Antichrist	a character in 72 Wikipedias	5	0	listed by another rule
+Antoine	a first name of 257 people	3	0	listed by another rule
+Antoinette	a first name of 94 people	7	0	listed by another rule
+Anton	a first name of 216 people	4	0	listed by another rule
+Antonia	a first name of 93 people	0	0	listed by another rule
+Antonio	a first name of 450 people	73	0	listed by another rule
+Antony	a first name of 176 people	5	0	listed by another rule
+April	a first name of 150 people	436	0	listed by another rule
+Aquaman	a character in 48 Wikipedias	0	0	name
+Arabella	a first name of 43 people	0	0	name
+Aragorn	a character in 54 Wikipedias	0	0	name
+Archibald	a first name of 563 people	0	0	listed by another rule
+Archie	a first name of 339 people	0	0	listed by another rule
+Ari	a first name of 63 people	0	0	not taken: short, and too few capitals in the sentences
+Ariane	a first name of 63 people	2	0	name
+Ariel	a first name of 92 people	5	1	listed by another rule
+Arjuna	a character in 79 Wikipedias	0	0	listed by another rule
+Arlene	a first name of 100 people	0	0	listed by another rule
+Armand	a first name of 153 people	0	0	listed by another rule
+Armando	a first name of 63 people	2	0	listed by another rule
+Arnie	a first name of 40 people	3	0	name
+Arnold	a first name of 710 people	13	0	listed by another rule
+Arrow	a character in 45 Wikipedias	1	115	not listed: an ordinary word too
+Art	a first name of 509 people	31	1342	listed by another rule
+Arthur	a first name of 5773 people	40	0	listed by another rule
+Artie	a first name of 44 people	0	0	listed by another rule
+Arturo	a first name of 51 people	2	0	listed by another rule
+Arwen	a character in 45 Wikipedias	0	0	name, added
+Asa	a first name of 159 people	1	0	not taken: short, and too few capitals in the sentences
+Asher	a first name of 56 people	1	0	name
+Ashley	a first name of 792 people	0	0	listed by another rule
+Ashton	a first name of 74 people	51	0	listed by another rule
+Aubrey	a first name of 187 people	0	0	listed by another rule
+Audrey	a first name of 377 people	2	0	listed by another rule
+August	a first name of 297 people	212	2	listed by another rule
+Augusta	a first name of 104 people	3	0	listed by another rule
+Augustine	a first name of 75 people	6	0	listed by another rule
+Augustus	a first name of 549 people	9	0	listed by another rule
+Austin	a first name of 737 people	8	0	listed by another rule
+Ava	a first name of 73 people	2	0	listed by another rule
+Avery	a first name of 135 people	0	0	listed by another rule
+Axel	a first name of 62 people	3	1	not listed: an ordinary word too
+Baggins	a character in 62 Wikipedias	0	0	name
+Bailey	a first name of 81 people	1	1	not listed: an ordinary word too
+Barbara	a first name of 1986 people	41	0	listed by another rule
+Barbarian	a character in 50 Wikipedias	0	12	not listed: an ordinary word too
+Barney	a first name of 176 people	2	0	not listed: an ordinary word too
+Barrett	a first name of 56 people	3	0	listed by another rule
+Barrie	a first name of 62 people	1	0	listed by another rule
+Barry	a first name of 1424 people	11	0	listed by another rule
+Bart	a first name of 105 people	4	0	listed by another rule
+Barton	a first name of 66 people	2	0	listed by another rule
+Basil	a first name of 291 people	2	21	not listed: an ordinary word too
+Batgirl	a character in 42 Wikipedias	0	0	name
+Batman	a character in 115 Wikipedias	17	0	listed by another rule
+Beatrice	a first name of 344 people	3	0	listed by another rule
+Beau	a first name of 81 people	0	4	not listed: an ordinary word too
+Becky	a first name of 149 people	0	0	listed by another rule
+Belinda	a first name of 129 people	0	0	listed by another rule
+Bella	a first name of 59 people	16	0	listed by another rule
+Bellatrix	a character in 42 Wikipedias	1	0	listed by another rule
+Belle	a first name of 111 people	5	3	not listed: an ordinary word too
+Ben	a first name of 2395 people	37	1	listed by another rule
+Benedict	a first name of 147 people	6	0	listed by another rule
+Benjamin	a first name of 2803 people	34	0	listed by another rule
+Bennett	a first name of 90 people	4	0	listed by another rule
+Bennie	a first name of 53 people	1	0	listed by another rule
+Benny	a first name of 127 people	1	0	listed by another rule
+Benoit	a first name of 73 people	1	0	name
+Bernadette	a first name of 40 people	4	0	listed by another rule
+Bernard	a first name of 1793 people	4	0	listed by another rule
+Bernhard	a first name of 50 people	0	0	name
+Bernie	a first name of 190 people	6	0	listed by another rule
+Bert	a first name of 570 people	3	0	listed by another rule
+Bertha	a first name of 159 people	1	0	listed by another rule
+Bertie	a first name of 44 people	0	0	listed by another rule
+Bertram	a first name of 150 people	0	0	listed by another rule
+Bertrand	a first name of 86 people	0	0	listed by another rule
+Beryl	a first name of 83 people	1	1	not listed: an ordinary word too
+Bessie	a first name of 84 people	1	0	listed by another rule
+Beth	a first name of 446 people	27	0	listed by another rule
+Bethan	a first name of 40 people	0	0	name
+Bethany	a first name of 58 people	1	0	listed by another rule
+Betsy	a first name of 136 people	1	0	listed by another rule
+Betty	a character in 51 Wikipedias	32	0	listed by another rule
+Beverley	a first name of 65 people	0	0	listed by another rule
+Beverly	a first name of 260 people	5	0	listed by another rule
+Bianca	a first name of 72 people	3	0	listed by another rule
+Bilbo	a character in 62 Wikipedias	0	0	listed by another rule
+Bill	a first name of 4870 people	149	758	listed by another rule
+Billie	a first name of 64 people	2	0	listed by another rule
+Billy	a first name of 1678 people	21	70	listed by another rule
+Bing	a character in 41 Wikipedias	2	0	name
+Black	a character in 51 Wikipedias	138	2631	not listed: an ordinary word too
+Blaine	a first name of 79 people	0	0	listed by another rule
+Blair	a first name of 195 people	7	0	listed by another rule
+Blake	a first name of 405 people	5	0	listed by another rule
+Blanche	a first name of 153 people	0	3	not listed: an ordinary word too
+Bob	a first name of 3980 people	120	6	listed by another rule
+Bobby	a first name of 1270 people	5	3	listed by another rule
+Bond	a character in 45 Wikipedias	15	146	not listed: an ordinary word too
+Bonnie	a first name of 276 people	1	0	listed by another rule
+Boop	a character in 51 Wikipedias	0	2	not listed: an ordinary word too
+Borat	a character in 45 Wikipedias	1	0	name
+Boris	a first name of 145 people	72	0	listed by another rule
+Boromir	a character in 41 Wikipedias	0	0	name
+Bourbaki	a character in 54 Wikipedias	0	0	name, added
+Bowser	a character in 46 Wikipedias	1	0	name
+Boyd	a first name of 119 people	1	0	listed by another rule
+Brad	a first name of 951 people	11	0	listed by another rule
+Bradford	a first name of 101 people	0	0	listed by another rule
+Bradley	a first name of 408 people	1	0	listed by another rule
+Brady	a first name of 93 people	5	0	listed by another rule
+Brandi	a first name of 43 people	0	0	listed by another rule
+Brandon	a first name of 1051 people	1	0	listed by another rule
+Brenda	a first name of 363 people	5	0	listed by another rule
+Brendan	a first name of 449 people	1	0	listed by another rule
+Brent	a first name of 463 people	0	0	listed by another rule
+Bret	a first name of 67 people	0	0	listed by another rule
+Brett	a first name of 658 people	0	0	listed by another rule
+Brian	a first name of 4289 people	34	0	listed by another rule
+Brianna	a first name of 76 people	1	0	listed by another rule
+Bridget	a first name of 150 people	0	0	listed by another rule
+Brigitte	a first name of 72 people	2	0	listed by another rule
+Brittany	a first name of 232 people	12	0	listed by another rule
+Brock	a first name of 124 people	0	0	listed by another rule
+Brooke	a first name of 248 people	2	0	listed by another rule
+Brooks	a first name of 111 people	5	2	not listed: an ordinary word too
+Brother	a character in 44 Wikipedias	16	4089	not listed: an ordinary word too
+Brown	a first name of 64 people	112	614	not listed: an ordinary word too
+Bruce	a first name of 2350 people	15	0	listed by another rule
+Bruno	a first name of 203 people	43	0	listed by another rule
+Bryan	a first name of 930 people	4	0	listed by another rule
+Bryant	a first name of 90 people	5	0	listed by another rule
+Bryce	a first name of 154 people	0	0	listed by another rule
+Bubba	a first name of 47 people	1	0	not taken: checked by hand
+Buck	a first name of 100 people	2	81	listed by another rule
+Bud	a first name of 216 people	7	49	not listed: an ordinary word too
+Buddy	a first name of 206 people	1	108	not listed: an ordinary word too
+Buffay	a character in 41 Wikipedias	0	0	name
+Bugs	a character in 69 Wikipedias	1	147	not listed: an ordinary word too
+Bunny	a character in 69 Wikipedias	16	39	not listed: an ordinary word too
+Burt	a first name of 107 people	1	0	listed by another rule
+Burton	a first name of 166 people	3	0	listed by another rule
+Buster	a first name of 54 people	1	2	not listed: an ordinary word too
+Butch	a first name of 88 people	0	2	not listed: an ordinary word too
+Byron	a first name of 421 people	3	0	listed by another rule
+Caitlin	a first name of 156 people	1	0	listed by another rule
+Cal	a first name of 91 people	2	0	not taken: short, and too few capitals in the sentences
+Caleb	a first name of 281 people	8	0	listed by another rule
+Callum	a first name of 121 people	0	0	name
+Calum	a first name of 67 people	0	0	name
+Calvin	a first name of 485 people	4	0	listed by another rule
+Cam	a first name of 100 people	0	8	not taken: short, and too few capitals in the sentences
+Cameron	a first name of 776 people	6	0	listed by another rule
+Camilla	a first name of 60 people	2	0	listed by another rule
+Camille	a first name of 261 people	1	0	listed by another rule
+Campbell	a first name of 214 people	2	0	listed by another rule
+Candace	a first name of 64 people	0	0	listed by another rule
+Candice	a first name of 62 people	0	0	listed by another rule
+Candy	a first name of 43 people	6	488	not listed: an ordinary word too
+Captain	a character in 72 Wikipedias	33	380	not listed: an ordinary word too
+Cara	a first name of 107 people	1	0	listed by another rule
+Carey	a first name of 84 people	11	0	listed by another rule
+Carla	a first name of 185 people	2	0	listed by another rule
+Carleton	a first name of 64 people	0	0	name
+Carlo	a first name of 50 people	11	0	listed by another rule
+Carlos	a first name of 522 people	188	0	listed by another rule
+Carlton	a first name of 139 people	3	0	listed by another rule
+Carly	a first name of 54 people	1	0	listed by another rule
+Carmen	a first name of 272 people	16	0	listed by another rule
+Carol	a first name of 1084 people	17	5	listed by another rule
+Carole	a first name of 283 people	1	0	listed by another rule
+Caroline	a first name of 1275 people	16	0	listed by another rule
+Carolyn	a first name of 620 people	2	0	listed by another rule
+Carrie	a first name of 255 people	3	0	not listed: an ordinary word too
+Carroll	a first name of 212 people	2	0	listed by another rule
+Carson	a first name of 102 people	5	0	listed by another rule
+Carter	a first name of 163 people	9	4	not listed: an ordinary word too
+Cartman	a character in 41 Wikipedias	0	0	name
+Cary	a first name of 105 people	1	0	listed by another rule
+Casey	a first name of 327 people	7	0	listed by another rule
+Cassandra	a first name of 79 people	7	0	listed by another rule
+Cassius	a first name of 43 people	1	0	listed by another rule
+Catharine	a first name of 56 people	1	0	name
+Catherine	a first name of 1635 people	10	0	listed by another rule
+Cathy	a first name of 289 people	8	0	listed by another rule
+Catwoman	a character in 56 Wikipedias	0	0	name
+Cecil	a first name of 696 people	5	0	listed by another rule
+Cecilia	a first name of 142 people	0	0	listed by another rule
+Cedric	a character in 42 Wikipedias	1	0	listed by another rule
+Celeste	a first name of 70 people	1	0	listed by another rule
+Chad	a first name of 481 people	22	0	listed by another rule
+Chance	a first name of 51 people	3	3895	not listed: an ordinary word too
+Chandler	a first name of 98 people	1	2	not listed: an ordinary word too
+Chantal	a first name of 144 people	4	0	name
+Charlene	a first name of 56 people	0	0	listed by another rule
+Charley	a first name of 112 people	2	0	listed by another rule
+Charlie	a first name of 1596 people	27	0	listed by another rule
+Charlotte	a first name of 977 people	7	1	listed by another rule
+Chase	a first name of 200 people	3	150	listed by another rule
+Chauncey	a first name of 145 people	0	0	listed by another rule
+Cheburashka	a character in 46 Wikipedias	0	0	name
+Chelsea	a first name of 129 people	8	0	listed by another rule
+Cheryl	a first name of 323 people	1	0	listed by another rule
+Chester	a first name of 401 people	2	0	listed by another rule
+Chet	a first name of 97 people	0	0	name
+Chewbacca	a character in 49 Wikipedias	4	0	name
+Chick	a first name of 51 people	0	66	not listed: an ordinary word too
+Chip	a first name of 127 people	0	159	not listed: an ordinary word too
+Chloe	a first name of 248 people	109	0	listed by another rule
+Chris	a first name of 4703 people	44	0	listed by another rule
+Christian	a first name of 1183 people	417	1	listed by another rule
+Christina	a first name of 463 people	7	0	listed by another rule
+Christine	a first name of 1048 people	17	0	listed by another rule
+Christopher	a first name of 4182 people	46	0	listed by another rule
+Christy	a first name of 75 people	0	0	name
+Chuck	a first name of 728 people	117	14	listed by another rule
+Cindy	a first name of 276 people	5	0	listed by another rule
+Clair	a first name of 42 people	0	0	listed by another rule
+Claire	a first name of 840 people	6	0	listed by another rule
+Clara	a first name of 419 people	16	0	listed by another rule
+Clare	a first name of 432 people	1	0	listed by another rule
+Clarence	a first name of 1121 people	3	0	listed by another rule
+Clark	a first name of 352 people	3	0	listed by another rule
+Clarke	a first name of 60 people	2	0	listed by another rule
+Claude	a first name of 1099 people	14	0	listed by another rule
+Claudette	a first name of 43 people	0	0	listed by another rule
+Claudia	a first name of 257 people	8	0	listed by another rule
+Claus	a character in 132 Wikipedias	127	0	listed by another rule
+Clay	a first name of 250 people	3	83	not listed: an ordinary word too
+Clayton	a first name of 312 people	1	0	listed by another rule
+Clement	a first name of 196 people	2	1	not listed: an ordinary word too
+Cleveland	a first name of 67 people	12	0	listed by another rule
+Cliff	a first name of 365 people	0	176	listed by another rule
+Clifford	a first name of 609 people	2	0	listed by another rule
+Clifton	a first name of 147 people	0	0	listed by another rule
+Clint	a first name of 129 people	2	0	listed by another rule
+Clinton	a first name of 229 people	30	0	listed by another rule
+Clive	a first name of 372 people	2	0	listed by another rule
+Clyde	a first name of 387 people	9	0	listed by another rule
+Cody	a first name of 254 people	1	0	listed by another rule
+Colby	a first name of 61 people	0	0	listed by another rule
+Cole	a first name of 183 people	10	5	not listed: an ordinary word too
+Coleman	a first name of 79 people	0	0	listed by another rule
+Colette	a first name of 91 people	0	0	listed by another rule
+Colin	a first name of 1604 people	1	0	listed by another rule
+Colleen	a first name of 208 people	0	0	not listed: an ordinary word too
+Collin	a first name of 72 people	0	0	listed by another rule
+Colton	a first name of 42 people	0	0	name
+Conan	a character in 50 Wikipedias	1	0	listed by another rule
+Connie	a first name of 197 people	6	0	listed by another rule
+Connor	a first name of 279 people	6	0	listed by another rule
+Conor	a first name of 96 people	0	0	name
+Conrad	a first name of 336 people	3	0	listed by another rule
+Constance	a first name of 348 people	4	0	listed by another rule
+Constantine	a first name of 49 people	9	0	listed by another rule
+Cooper	a first name of 97 people	9	3	not listed: an ordinary word too
+Cora	a first name of 108 people	0	0	listed by another rule
+Corey	a first name of 393 people	1	0	listed by another rule
+Corinne	a first name of 76 people	1	0	listed by another rule
+Corleone	a character in 46 Wikipedias	2	0	listed by another rule
+Cornelia	a first name of 133 people	0	0	listed by another rule
+Cornelius	a first name of 319 people	3	0	listed by another rule
+Cory	a first name of 250 people	2	0	listed by another rule
+Count	a character in 61 Wikipedias	11	809	not listed: an ordinary word too
+Courtney	a first name of 322 people	0	0	listed by another rule
+Craig	a first name of 1586 people	2	0	listed by another rule
+Crawford	a first name of 72 people	5	0	listed by another rule
+Cristina	a first name of 69 people	6	0	listed by another rule
+Croft	a character in 50 Wikipedias	1	0	not listed: an ordinary word too
+Crystal	a first name of 122 people	4	104	listed by another rule
+Cullen	a character in 42 Wikipedias	0	0	listed by another rule
+Curt	a first name of 156 people	0	5	not listed: an ordinary word too
+Curtis	a first name of 614 people	3	0	listed by another rule
+Cuthbert	a first name of 44 people	8	0	listed by another rule
+Cy	a first name of 58 people	0	0	not taken: short, and too few capitals in the sentences
+Cynthia	a first name of 535 people	8	0	listed by another rule
+Cyril	a first name of 491 people	6	0	listed by another rule
+Cyrus	a first name of 226 people	18	0	listed by another rule
+Daenerys	a character in 43 Wikipedias	0	0	name
+Daffy	a character in 55 Wikipedias	0	0	not listed: an ordinary word too
+Dafydd	a first name of 46 people	0	0	name
+Daisy	a first name of 192 people	1	20	listed by another rule
+Dakota	a first name of 45 people	14	0	listed by another rule
+Dale	a first name of 782 people	4	6	not listed: an ordinary word too
+Dallas	a first name of 114 people	15	0	listed by another rule
+Dalton	a first name of 57 people	3	0	listed by another rule
+Damian	a first name of 179 people	0	0	listed by another rule
+Damien	a first name of 157 people	0	0	listed by another rule
+Damon	a first name of 144 people	4	0	listed by another rule
+Dan	a first name of 2293 people	297	3	listed by another rule
+Dana	a first name of 450 people	4	0	listed by another rule
+Dane	a first name of 72 people	32	0	listed by another rule
+Daniel	a first name of 5682 people	117	0	listed by another rule
+Danielle	a first name of 631 people	1	0	listed by another rule
+Danny	a first name of 1180 people	12	0	listed by another rule
+Dante	a first name of 97 people	8	0	listed by another rule
+Dany	a first name of 48 people	0	0	name
+Daphne	a first name of 104 people	0	0	listed by another rule
+Daredevil	a character in 56 Wikipedias	0	6	not listed: an ordinary word too
+Darius	a first name of 165 people	7	0	listed by another rule
+Darlene	a first name of 60 people	0	0	listed by another rule
+Darnell	a first name of 94 people	0	0	listed by another rule
+Darrell	a first name of 241 people	0	0	listed by another rule
+Darren	a first name of 694 people	1	0	listed by another rule
+Darrin	a first name of 42 people	0	0	listed by another rule
+Darryl	a first name of 241 people	1	0	listed by another rule
+Darth	a character in 85 Wikipedias	2	0	listed by another rule
+Darwin	a first name of 59 people	31	0	listed by another rule
+Daryl	a first name of 167 people	0	0	listed by another rule
+Dave	a first name of 2570 people	16	0	listed by another rule
+David	a first name of 18996 people	208	0	listed by another rule
+Davis	a first name of 153 people	17	0	listed by another rule
+Dawn	a first name of 306 people	17	348	listed by another rule
+Deadpool	a character in 56 Wikipedias	0	0	name
+Dean	a first name of 1042 people	3	13	listed by another rule
+Deanna	a first name of 58 people	0	0	listed by another rule
+Deb	a first name of 45 people	1	0	not taken: short, and too few capitals in the sentences
+Debbie	a first name of 260 people	2	0	listed by another rule
+Deborah	a first name of 757 people	2	0	listed by another rule
+Debra	a first name of 193 people	1	0	listed by another rule
+Declan	a first name of 40 people	0	0	name
+Dee	a first name of 104 people	1	0	not taken: short, and too few capitals in the sentences
+Del	a first name of 82 people	2	10	not taken: short, and too few capitals in the sentences
+Delbert	a first name of 54 people	1	0	listed by another rule
+Delia	a first name of 43 people	2	0	listed by another rule
+Demetrius	a first name of 71 people	0	0	listed by another rule
+Denis	a first name of 680 people	2	0	listed by another rule
+Denise	a first name of 480 people	2	0	listed by another rule
+Dennis	a first name of 1673 people	9	0	listed by another rule
+Denny	a first name of 105 people	2	0	listed by another rule
+Denys	a first name of 46 people	0	0	not listed: an ordinary word too
+Deon	a first name of 41 people	0	0	listed by another rule
+Derek	a first name of 1222 people	12	0	listed by another rule
+Derrick	a first name of 339 people	0	0	not listed: an ordinary word too
+Des	a first name of 70 people	4	9	not listed: an ordinary word too
+Desmond	a first name of 250 people	1	0	listed by another rule
+Devin	a first name of 184 people	0	0	listed by another rule
+Devon	a first name of 118 people	5	0	listed by another rule
+Dewey	a first name of 97 people	0	0	listed by another rule
+Dexter	a first name of 116 people	1	0	listed by another rule
+Diana	a first name of 622 people	52	0	listed by another rule
+Diane	a first name of 807 people	2	0	listed by another rule
+Dianne	a first name of 110 people	0	0	listed by another rule
+Dick	a first name of 1292 people	21	88	not listed: an ordinary word too
+Diego	a first name of 72 people	61	0	listed by another rule
+Diggory	a character in 42 Wikipedias	0	0	name
+Dillon	a first name of 58 people	2	0	listed by another rule
+Dino	a first name of 40 people	0	0	listed by another rule
+Dion	a first name of 51 people	5	0	listed by another rule
+Dirk	a first name of 65 people	3	0	not listed: an ordinary word too
+Dixie	a first name of 49 people	1	0	listed by another rule
+Doc	a first name of 115 people	3	4	not listed: an ordinary word too
+Doctor	a character in 50 Wikipedias	57	3424	not listed: an ordinary word too
+Dolores	a first name of 93 people	1	0	listed by another rule
+Dominic	a first name of 580 people	4	0	listed by another rule
+Dominick	a first name of 54 people	0	0	listed by another rule
+Dominique	a first name of 307 people	0	0	listed by another rule
+Don	a first name of 2315 people	49	64679	not listed: an ordinary word too
+Donald	a first name of 3481 people	218	0	listed by another rule
+Donkey	a character in 45 Wikipedias	1	169	not listed: an ordinary word too
+Donna	a first name of 462 people	6	3	listed by another rule
+Donnie	a first name of 108 people	0	0	listed by another rule
+Donovan	a first name of 85 people	0	0	listed by another rule
+Dooku	a character in 41 Wikipedias	0	0	name
+Doom	a character in 41 Wikipedias	1	24	not listed: an ordinary word too
+Dora	a first name of 118 people	8	0	listed by another rule
+Dorado	a character in 62 Wikipedias	1	1	not listed: an ordinary word too
+Doreen	a first name of 88 people	1	0	listed by another rule
+Dorian	a first name of 45 people	2	0	listed by another rule
+Doris	a first name of 397 people	0	0	listed by another rule
+Dorothea	a first name of 94 people	5	0	listed by another rule
+Dorothy	a first name of 1273 people	4	0	listed by another rule
+Doug	a first name of 1343 people	1	0	listed by another rule
+Douglas	a first name of 2052 people	11	0	listed by another rule
+Doyle	a first name of 45 people	3	0	listed by another rule
+Draco	a character in 60 Wikipedias	3	0	listed by another rule
+Dracula	a character in 61 Wikipedias	13	0	listed by another rule
+Drake	a first name of 57 people	7	2	not listed: an ordinary word too
+Duane	a first name of 251 people	0	0	listed by another rule
+Duck	a character in 108 Wikipedias	10	184	not listed: an ordinary word too
+Dudley	a first name of 271 people	0	0	listed by another rule
+Duke	a first name of 84 people	34	13	listed by another rule
+Dumbledore	a character in 83 Wikipedias	1	0	listed by another rule
+Duncan	a first name of 672 people	3	0	listed by another rule
+Duryodhana	a character in 41 Wikipedias	0	0	name
+Dustin	a first name of 191 people	1	0	listed by another rule
+Dusty	a first name of 49 people	0	63	not listed: an ordinary word too
+Dutch	a first name of 54 people	274	1	listed by another rule
+Dwayne	a first name of 143 people	0	0	listed by another rule
+Dwight	a first name of 344 people	1	0	listed by another rule
+Dylan	a first name of 416 people	7	0	listed by another rule
+Earle	a first name of 124 people	0	0	listed by another rule
+Easter	a character in 54 Wikipedias	133	2	listed by another rule
+Eben	a first name of 57 people	0	0	listed by another rule
+Ebenezer	a first name of 113 people	1	0	name
+Ed	a first name of 1692 people	5	13	not taken: short, and too few capitals in the sentences
+Eddie	a first name of 1109 people	1	0	listed by another rule
+Eddy	a first name of 53 people	0	2	not listed: an ordinary word too
+Edgar	a first name of 968 people	12	0	listed by another rule
+Edith	a first name of 747 people	2	0	listed by another rule
+Edmond	a first name of 156 people	4	0	listed by another rule
+Edmund	a first name of 997 people	4	0	listed by another rule
+Edna	a first name of 247 people	2	0	listed by another rule
+Eduardo	a first name of 90 people	4	0	listed by another rule
+Edward	a first name of 9270 people	32	0	listed by another rule
+Edwin	a first name of 1908 people	8	0	listed by another rule
+Effie	a first name of 43 people	3	0	listed by another rule
+Eileen	a first name of 408 people	2	0	listed by another rule
+Eirwyn	a first name of 51 people	0	0	name, added
+Elaine	a first name of 468 people	0	0	listed by another rule
+Elbert	a first name of 99 people	1	0	listed by another rule
+Elbridge	a first name of 44 people	0	0	name, added
+Eldon	a first name of 61 people	0	0	listed by another rule
+Eleanor	a first name of 688 people	1	0	listed by another rule
+Elena	a first name of 115 people	15	0	listed by another rule
+Eli	a first name of 275 people	3	0	listed by another rule
+Elias	a first name of 211 people	99	0	listed by another rule
+Elijah	a first name of 328 people	9	0	listed by another rule
+Elinor	a first name of 61 people	0	0	listed by another rule
+Eliot	a first name of 91 people	6	0	listed by another rule
+Elisa	a first name of 47 people	2	0	listed by another rule
+Elisabeth	a first name of 302 people	3	0	listed by another rule
+Elise	a first name of 99 people	3	0	listed by another rule
+Elisha	a first name of 179 people	0	0	listed by another rule
+Eliza	a first name of 343 people	8	0	listed by another rule
+Elizabeth	a first name of 4313 people	43	0	listed by another rule
+Ella	a first name of 367 people	4	0	listed by another rule
+Ellen	a first name of 971 people	12	0	listed by another rule
+Ellie	a first name of 111 people	6	0	listed by another rule
+Elliot	a first name of 268 people	1	0	listed by another rule
+Elliott	a first name of 238 people	0	0	listed by another rule
+Ellis	a first name of 272 people	4	0	listed by another rule
+Ellsworth	a first name of 96 people	0	0	name
+Elmer	a first name of 504 people	0	0	listed by another rule
+Eloise	a first name of 56 people	0	0	listed by another rule
+Elrond	a character in 44 Wikipedias	0	0	name
+Elsa	a first name of 52 people	17	0	listed by another rule
+Elsie	a first name of 177 people	0	0	listed by another rule
+Elton	a first name of 47 people	2	0	listed by another rule
+Elwood	a first name of 64 people	0	0	listed by another rule
+Emanuel	a first name of 181 people	0	0	listed by another rule
+Emerson	a first name of 116 people	2	0	listed by another rule
+Emery	a first name of 76 people	0	2	not listed: an ordinary word too
+Emil	a first name of 279 people	0	0	listed by another rule
+Emile	a first name of 69 people	2	0	listed by another rule
+Emilie	a first name of 103 people	0	0	name
+Emilio	a first name of 57 people	0	0	listed by another rule
+Emily	a first name of 1477 people	45	0	listed by another rule
+Emma	a first name of 1251 people	117	0	listed by another rule
+Emmanuel	a first name of 154 people	14	0	listed by another rule
+Emmet	a first name of 52 people	28	0	listed by another rule
+Emmett	a first name of 149 people	1	0	listed by another rule
+Enkidu	a character in 50 Wikipedias	0	0	listed by another rule
+Enoch	a first name of 90 people	1	0	listed by another rule
+Enrique	a first name of 65 people	1	0	listed by another rule
+Ephraim	a first name of 130 people	9	0	listed by another rule
+Erastus	a first name of 65 people	0	0	name, added
+Eric	a character in 41 Wikipedias	16	0	listed by another rule
+Erica	a first name of 244 people	2	0	listed by another rule
+Erich	a first name of 76 people	6	0	listed by another rule
+Erick	a first name of 59 people	2	0	listed by another rule
+Erik	a first name of 455 people	3	0	listed by another rule
+Erika	a first name of 185 people	8	0	listed by another rule
+Erin	a first name of 454 people	5	0	listed by another rule
+Ernest	a first name of 2106 people	1	0	listed by another rule
+Ernestine	a first name of 47 people	0	0	listed by another rule
+Ernesto	a first name of 40 people	3	0	listed by another rule
+Ernie	a first name of 464 people	0	0	listed by another rule
+Ernst	a first name of 155 people	1	0	listed by another rule
+Ervin	a first name of 51 people	0	0	listed by another rule
+Erwin	a first name of 125 people	2	0	listed by another rule
+Estelle	a first name of 97 people	4	0	listed by another rule
+Esther	a first name of 404 people	29	0	listed by another rule
+Ethan	a first name of 299 people	3	0	listed by another rule
+Ethel	a first name of 470 people	6	0	listed by another rule
+Euan	a first name of 59 people	0	0	name
+Eugene	a first name of 1557 people	6	0	listed by another rule
+Eugenia	a first name of 72 people	0	0	listed by another rule
+Eulenspiegel	a character in 48 Wikipedias	0	0	name
+Eunice	a first name of 86 people	0	0	listed by another rule
+Europa	a character in 80 Wikipedias	23	0	listed by another rule
+Eustace	a first name of 40 people	0	0	name
+Eva	a first name of 438 people	13	0	listed by another rule
+Evan	a first name of 624 people	1	0	listed by another rule
+Evans	a first name of 42 people	10	0	listed by another rule
+Eve	a first name of 127 people	216	23	listed by another rule
+Evelyn	a first name of 54 people	0	0	listed by another rule
+Everett	a first name of 316 people	2	0	listed by another rule
+Ewan	a first name of 55 people	1	0	name
+Ezekiel	a first name of 58 people	0	0	listed by another rule
+Ezra	a first name of 191 people	1	0	listed by another rule
+Faith	a first name of 74 people	10	546	listed by another rule
+Fannie	a first name of 79 people	0	0	listed by another rule
+Fanny	a first name of 105 people	0	5	not listed: an ordinary word too
+Faust	a character in 51 Wikipedias	2	0	listed by another rule
+Fay	a first name of 79 people	1	0	not taken: short, and too few capitals in the sentences
+Felicia	a first name of 75 people	1	0	listed by another rule
+Felicity	a first name of 93 people	2	2	not listed: an ordinary word too
+Felipe	a first name of 44 people	4	0	listed by another rule
+Felix	a first name of 333 people	73	0	listed by another rule
+Ferdinand	a first name of 177 people	9	0	listed by another rule
+Fergus	a first name of 50 people	0	0	listed by another rule
+Fernand	a first name of 121 people	0	0	name
+Fernando	a first name of 108 people	10	0	listed by another rule
+Fiona	a first name of 347 people	12	0	listed by another rule
+Fletcher	a first name of 86 people	2	0	listed by another rule
+Flora	a first name of 157 people	2	27	not listed: an ordinary word too
+Florence	a first name of 791 people	39	0	listed by another rule
+Floyd	a first name of 334 people	19	0	listed by another rule
+Ford	a first name of 47 people	80	8	listed by another rule
+Forrest	a first name of 162 people	1	0	listed by another rule
+Foster	a first name of 90 people	5	107	not listed: an ordinary word too
+Fran	a first name of 88 people	1	0	listed by another rule
+France	a first name of 74 people	1130	1	listed by another rule
+Frances	a first name of 1259 people	0	0	listed by another rule
+Francesca	a first name of 147 people	6	0	listed by another rule
+Francesco	a first name of 40 people	3	0	name
+Francine	a first name of 165 people	0	0	listed by another rule
+Francis	a first name of 3894 people	58	0	listed by another rule
+Francisco	a first name of 143 people	85	0	listed by another rule
+Frank	a first name of 7236 people	41	117	listed by another rule
+Frankie	a first name of 163 people	0	0	listed by another rule
+Franz	a first name of 101 people	9	0	listed by another rule
+Fraser	a first name of 115 people	6	0	listed by another rule
+Fred	a first name of 2914 people	30	0	listed by another rule
+Freddie	a first name of 212 people	3	0	listed by another rule
+Freddy	a first name of 56 people	3	0	listed by another rule
+Frederic	a first name of 433 people	2	0	listed by another rule
+Frederick	a first name of 4050 people	7	0	listed by another rule
+Fredrick	a first name of 47 people	0	0	listed by another rule
+Freeman	a first name of 87 people	6	0	listed by another rule
+Friedrich	a first name of 83 people	8	0	listed by another rule
+Fritz	a first name of 165 people	4	4	not listed: an ordinary word too
+Frodo	a character in 59 Wikipedias	2	0	listed by another rule
+Frog	a character in 41 Wikipedias	3	187	not listed: an ordinary word too
+Gabe	a first name of 97 people	0	0	name
+Gabriel	a first name of 539 people	102	0	listed by another rule
+Gabriela	a first name of 43 people	1	0	listed by another rule
+Gabrielle	a first name of 247 people	0	0	listed by another rule
+Gail	a first name of 352 people	0	0	listed by another rule
+Galadriel	a character in 48 Wikipedias	0	0	name
+Gale	a first name of 67 people	3	20	not listed: an ordinary word too
+Galen	a first name of 57 people	2	0	listed by another rule
+Gamgee	a character in 44 Wikipedias	0	0	name
+Gandalf	a character in 70 Wikipedias	1	0	listed by another rule
+Gardner	a first name of 86 people	4	0	listed by another rule
+Gareth	a first name of 315 people	0	0	listed by another rule
+Garland	a first name of 60 people	2	17	not listed: an ordinary word too
+Garrett	a first name of 203 people	0	0	listed by another rule
+Garry	a first name of 270 people	4	0	listed by another rule
+Garth	a first name of 69 people	0	0	listed by another rule
+Gary	a first name of 2797 people	14	0	listed by another rule
+Gaston	a first name of 98 people	1	0	name
+Gavin	a first name of 425 people	4	0	listed by another rule
+Gawain	a character in 40 Wikipedias	1	0	listed by another rule
+Gayle	a first name of 78 people	0	0	listed by another rule
+Gemma	a first name of 99 people	0	0	name
+Gene	a first name of 792 people	2	32	listed by another rule
+Genevieve	a first name of 126 people	0	0	listed by another rule
+Geoff	a first name of 573 people	0	0	name
+Geoffrey	a first name of 1205 people	0	0	listed by another rule
+Georg	a first name of 79 people	6	0	listed by another rule
+George	a first name of 16184 people	165	0	listed by another rule
+Georges	a first name of 238 people	2	0	name
+Georgia	a first name of 285 people	71	0	listed by another rule
+Georgina	a first name of 153 people	2	0	listed by another rule
+Geraint	a first name of 48 people	0	0	name
+Gerald	a first name of 1502 people	4	0	listed by another rule
+Geraldine	a first name of 163 people	1	0	listed by another rule
+Gerard	a first name of 470 people	3	0	listed by another rule
+Gerhard	a first name of 58 people	0	0	name
+Germain	a first name of 45 people	3	0	name
+Gerry	a first name of 425 people	1	0	listed by another rule
+Gertrude	a first name of 387 people	1	0	listed by another rule
+Gideon	a first name of 82 people	0	0	listed by another rule
+Gil	a first name of 131 people	2	0	not taken: short, and too few capitals in the sentences
+Gilbert	a first name of 713 people	20	0	listed by another rule
+Giles	a first name of 175 people	1	0	listed by another rule
+Gilgamesh	a character in 99 Wikipedias	1	0	listed by another rule
+Gilles	a first name of 361 people	6	0	listed by another rule
+Gillian	a first name of 254 people	0	0	listed by another rule
+Gimli	a character in 43 Wikipedias	0	0	name
+Gina	a first name of 162 people	4	0	listed by another rule
+Ginette	a first name of 61 people	0	0	name
+Ginny	a character in 47 Wikipedias	1	0	listed by another rule
+Gino	a first name of 48 people	0	0	listed by another rule
+Giovanni	a first name of 69 people	3	0	listed by another rule
+Giuseppe	a first name of 42 people	9	0	listed by another rule
+Gladys	a first name of 246 people	5	0	listed by another rule
+Glen	a first name of 521 people	6	3	not listed: an ordinary word too
+Glenn	a first name of 902 people	9	0	listed by another rule
+Gloria	a first name of 307 people	5	0	listed by another rule
+Glyn	a first name of 79 people	0	0	name
+Godfrey	a first name of 141 people	0	0	name
+Godzilla	a character in 59 Wikipedias	8	0	listed by another rule
+Goku	a character in 56 Wikipedias	0	0	name
+Gollum	a character in 53 Wikipedias	0	0	name
+Goofy	a character in 62 Wikipedias	1	22	not listed: an ordinary word too
+Gord	a first name of 82 people	0	0	name
+Gordon	a first name of 2154 people	7	0	listed by another rule
+Grace	a first name of 885 people	28	158	listed by another rule
+Grady	a first name of 68 people	0	0	listed by another rule
+Graeme	a first name of 332 people	3	0	name
+Graham	a first name of 1236 people	5	1	not listed: an ordinary word too
+Granger	a character in 82 Wikipedias	0	0	name
+Grant	a first name of 689 people	14	108	listed by another rule
+Granville	a first name of 52 people	0	0	name
+Gray	a first name of 63 people	8	285	not listed: an ordinary word too
+Green	a character in 45 Wikipedias	116	1375	not listed: an ordinary word too
+Greg	a first name of 1733 people	31	0	listed by another rule
+Gregory	a first name of 1094 people	14	0	listed by another rule
+Grendel	a character in 46 Wikipedias	2	0	listed by another rule
+Greta	a first name of 50 people	7	0	listed by another rule
+Gretchen	a first name of 103 people	2	0	listed by another rule
+Grey	a character in 44 Wikipedias	44	305	not listed: an ordinary word too
+Griffin	a first name of 53 people	1	1	not listed: an ordinary word too
+Grover	a first name of 85 people	1	0	listed by another rule
+Guan	a character in 41 Wikipedias	2	1	not listed: an ordinary word too
+Guillaume	a first name of 152 people	4	0	name
+Guillermo	a first name of 41 people	3	0	listed by another rule
+Gus	a first name of 175 people	1	0	not taken: short, and too few capitals in the sentences
+Gustav	a first name of 131 people	2	0	listed by another rule
+Gustave	a first name of 112 people	0	0	name
+Gustavus	a first name of 58 people	2	0	listed by another rule
+Guy	a first name of 1320 people	10	2983	listed by another rule
+Gwen	a first name of 80 people	1	0	listed by another rule
+Gwendolyn	a first name of 66 people	1	0	listed by another rule
+Gwyn	a first name of 46 people	0	0	listed by another rule
+Hagar	a character in 64 Wikipedias	1	0	listed by another rule
+Hagrid	a character in 64 Wikipedias	0	0	name
+Hal	a first name of 380 people	1	1	not taken: short, and too few capitals in the sentences
+Hale	a first name of 42 people	2	4	not listed: an ordinary word too
+Haley	a first name of 85 people	1	0	listed by another rule
+Hall	a first name of 66 people	51	606	not listed: an ordinary word too
+Hamilton	a first name of 289 people	12	0	listed by another rule
+Hamish	a first name of 93 people	0	0	name
+Hank	a first name of 231 people	2	0	not listed: an ordinary word too
+Hannah	a first name of 784 people	5	0	listed by another rule
+Hannibal	a character in 53 Wikipedias	8	0	listed by another rule
+Hans	a first name of 400 people	36	2	listed by another rule
+Harlan	a first name of 107 people	0	0	listed by another rule
+Harlequin	a character in 45 Wikipedias	0	6	not listed: an ordinary word too
+Harley	a first name of 94 people	4	0	listed by another rule
+Harmon	a first name of 41 people	2	0	listed by another rule
+Harold	a first name of 2974 people	4	0	listed by another rule
+Harriet	a first name of 502 people	3	0	listed by another rule
+Harris	a first name of 151 people	15	0	listed by another rule
+Harrison	a first name of 372 people	13	0	listed by another rule
+Harry	a first name of 4477 people	69	0	listed by another rule
+Haruno	a character in 46 Wikipedias	0	0	name
+Harvey	a first name of 767 people	5	0	listed by another rule
+Hatake	a character in 43 Wikipedias	0	0	name
+Hattie	a first name of 42 people	0	0	listed by another rule
+Hawkeye	a character in 42 Wikipedias	0	0	name
+Hayden	a first name of 75 people	0	0	listed by another rule
+Hayley	a first name of 100 people	0	0	name
+Hazel	a first name of 178 people	0	21	not listed: an ordinary word too
+Heath	a first name of 53 people	3	10	not listed: an ordinary word too
+Heather	a first name of 765 people	3	112	listed by another rule
+Hector	a first name of 259 people	24	0	listed by another rule
+Hedgehog	a character in 63 Wikipedias	1	108	not listed: an ordinary word too
+Heinrich	a first name of 63 people	4	0	listed by another rule
+Helen	a first name of 2155 people	24	0	listed by another rule
+Helena	a first name of 167 people	9	0	listed by another rule
+Helene	a first name of 91 people	1	0	listed by another rule
+Henri	a first name of 261 people	8	0	listed by another rule
+Henrietta	a first name of 190 people	0	0	listed by another rule
+Henry	a first name of 9314 people	54	0	listed by another rule
+Herb	a first name of 268 people	2	21	not listed: an ordinary word too
+Herbert	a first name of 2268 people	10	0	listed by another rule
+Hercule	a character in 68 Wikipedias	0	0	name
+Herman	a first name of 698 people	5	0	listed by another rule
+Hermann	a first name of 102 people	2	0	name
+Hermione	a character in 82 Wikipedias	2	0	name
+Herschel	a first name of 72 people	8	0	listed by another rule
+Hezekiah	a first name of 49 people	3	0	listed by another rule
+Hilary	a first name of 188 people	1	0	listed by another rule
+Hilda	a first name of 162 people	1	0	listed by another rule
+Hillary	a first name of 60 people	10	0	listed by another rule
+Hiram	a first name of 274 people	1	0	listed by another rule
+Hobart	a first name of 51 people	3	0	listed by another rule
+Hollis	a first name of 51 people	1	0	listed by another rule
+Holly	a first name of 312 people	5	7	listed by another rule
+Holmes	a character in 134 Wikipedias	169	0	listed by another rule
+Homer	a first name of 297 people	14	1	not listed: an ordinary word too
+Hood	a character in 97 Wikipedias	43	106	not listed: an ordinary word too
+Hope	a first name of 149 people	21	8263	listed by another rule
+Horace	a first name of 749 people	5	0	listed by another rule
+Horatio	a first name of 129 people	4	0	listed by another rule
+House	a character in 41 Wikipedias	181	14338	not listed: an ordinary word too
+Houston	a first name of 58 people	25	0	listed by another rule
+Howard	a first name of 2198 people	4	0	listed by another rule
+Howell	a first name of 47 people	2	0	listed by another rule
+Howie	a first name of 76 people	0	0	name
+Hoyt	a first name of 52 people	0	0	name
+Hubert	a first name of 435 people	1	0	listed by another rule
+Hudson	a first name of 44 people	12	0	listed by another rule
+Hugh	a first name of 2085 people	2	0	listed by another rule
+Hugo	a first name of 359 people	20	0	listed by another rule
+Hulk	a character in 95 Wikipedias	5	3	not listed: an ordinary word too
+Humphrey	a first name of 85 people	0	0	listed by another rule
+Hunter	a first name of 214 people	15	160	listed by another rule
+Huw	a first name of 81 people	0	0	not taken: short, and too few capitals in the sentences
+Hyman	a first name of 52 people	2	0	name
+Iain	a first name of 255 people	4	0	name
+Ida	a first name of 273 people	9	0	listed by another rule
+Ignatius	a first name of 44 people	0	0	listed by another rule
+Igor	a first name of 44 people	62	0	listed by another rule
+Imogen	a first name of 47 people	6	0	listed by another rule
+Indiana	a character in 62 Wikipedias	17	0	listed by another rule
+Inez	a first name of 60 people	0	0	listed by another rule
+Ingrid	a first name of 68 people	1	0	listed by another rule
+Ira	a first name of 356 people	0	0	not taken: short, and too few capitals in the sentences
+Irene	a first name of 493 people	4	0	listed by another rule
+Iris	a first name of 118 people	1	6	listed by another rule
+Irma	a first name of 63 people	3	0	listed by another rule
+Iron	a character in 84 Wikipedias	14	404	not listed: an ordinary word too
+Irv	a first name of 45 people	0	0	not taken: short, and too few capitals in the sentences
+Irvin	a first name of 95 people	0	0	listed by another rule
+Irving	a first name of 459 people	0	0	listed by another rule
+Irwin	a first name of 152 people	2	0	listed by another rule
+Isaac	a first name of 993 people	90	0	listed by another rule
+Isabel	a first name of 370 people	2	0	listed by another rule
+Isabella	a first name of 246 people	1069	0	listed by another rule
+Isabelle	a first name of 377 people	1	0	listed by another rule
+Isadore	a first name of 43 people	0	0	name
+Islam	a character in 43 Wikipedias	2172	0	listed by another rule
+Isobel	a first name of 64 people	0	0	name
+Israel	a first name of 172 people	435	0	listed by another rule
+Itachi	a character in 40 Wikipedias	0	0	name
+Ivan	a first name of 475 people	59	0	listed by another rule
+Ivor	a first name of 120 people	0	0	name
+Ivy	a first name of 51 people	12	761	listed by another rule
+Jack	a first name of 5080 people	171	52	listed by another rule
+Jackie	a first name of 460 people	9	0	listed by another rule
+Jackson	a first name of 343 people	953	0	listed by another rule
+Jacob	a first name of 1580 people	130	0	listed by another rule
+Jacqueline	a first name of 501 people	2	0	listed by another rule
+Jacques	a first name of 688 people	17	0	listed by another rule
+Jade	a first name of 190 people	2	17	listed by another rule
+Jaime	a first name of 110 people	1	0	listed by another rule
+Jake	a first name of 915 people	12	0	listed by another rule
+Jakob	a first name of 54 people	1	0	name
+Jalen	a first name of 207 people	0	0	name
+Jamaal	a first name of 44 people	0	0	listed by another rule
+Jamal	a first name of 101 people	90	0	listed by another rule
+Jamar	a first name of 44 people	0	0	listed by another rule
+James	a first name of 21768 people	182	0	listed by another rule
+Jamie	a first name of 1174 people	3	0	listed by another rule
+Jan	a first name of 568 people	18	0	listed by another rule
+Jana	a first name of 48 people	1	0	listed by another rule
+Jane	a first name of 2180 people	207	0	listed by another rule
+Janelle	a first name of 40 people	2	0	listed by another rule
+Janet	a first name of 928 people	10	0	listed by another rule
+Janice	a first name of 327 people	0	0	listed by another rule
+Janine	a first name of 81 people	1	0	listed by another rule
+Janis	a first name of 41 people	1	0	listed by another rule
+Jared	a first name of 376 people	5	0	listed by another rule
+Jarvis	a first name of 72 people	2	0	listed by another rule
+Jasmine	a first name of 180 people	3	12	not listed: an ordinary word too
+Jason	a first name of 2420 people	16	0	listed by another rule
+Jasper	a first name of 140 people	19	0	listed by another rule
+Javier	a first name of 88 people	0	0	listed by another rule
+Jay	a first name of 1434 people	9	15	listed by another rule
+Jayden	a first name of 45 people	1	0	name
+Jaylen	a first name of 47 people	0	0	name, added
+Jayne	a first name of 86 people	0	0	listed by another rule
+Jean	a first name of 2031 people	38	3	listed by another rule
+Jeanette	a first name of 97 people	3	0	listed by another rule
+Jeanne	a first name of 351 people	10	1	listed by another rule
+Jeannette	a first name of 79 people	1	0	listed by another rule
+Jeannie	a first name of 48 people	0	0	listed by another rule
+Jed	a first name of 54 people	1	0	not taken: short, and too few capitals in the sentences
+Jeff	a first name of 2324 people	16	0	listed by another rule
+Jefferson	a first name of 157 people	30	0	listed by another rule
+Jeffery	a first name of 79 people	0	0	listed by another rule
+Jen	a first name of 89 people	4	0	listed by another rule
+Jenna	a first name of 176 people	0	0	listed by another rule
+Jennie	a first name of 151 people	0	0	listed by another rule
+Jenny	a first name of 495 people	14	0	listed by another rule
+Jeremiah	a first name of 368 people	3	0	listed by another rule
+Jeremy	a first name of 1334 people	8	0	listed by another rule
+Jermaine	a first name of 102 people	0	0	listed by another rule
+Jerome	a first name of 663 people	1	0	listed by another rule
+Jerry	a first name of 1520 people	24	1	listed by another rule
+Jess	a first name of 113 people	3	0	listed by another rule
+Jesse	a first name of 1125 people	5	0	listed by another rule
+Jessica	a first name of 1275 people	1002	0	listed by another rule
+Jessie	a first name of 402 people	8	0	listed by another rule
+Jillian	a first name of 77 people	0	0	listed by another rule
+Jim	a first name of 4469 people	148	0	listed by another rule
+Jimmie	a first name of 102 people	0	0	listed by another rule
+Jimmy	a first name of 1565 people	15	2	listed by another rule
+Jinn	a character in 48 Wikipedias	0	4	not listed: an ordinary word too
+Jo	a first name of 263 people	4	0	not taken: short, and too few capitals in the sentences
+Joan	a first name of 1117 people	15	0	listed by another rule
+Joann	a first name of 43 people	0	0	listed by another rule
+Joanna	a first name of 362 people	7	0	listed by another rule
+Joanne	a first name of 443 people	8	0	listed by another rule
+Jocelyn	a first name of 177 people	6	0	listed by another rule
+Jocelyne	a first name of 82 people	0	0	name
+Jock	a first name of 74 people	2	6	not listed: an ordinary word too
+Jodi	a first name of 58 people	0	0	listed by another rule
+Jodie	a first name of 45 people	0	0	listed by another rule
+Jody	a first name of 111 people	1	0	listed by another rule
+Joe	a first name of 4403 people	95	5	listed by another rule
+Joel	a first name of 1088 people	4	0	listed by another rule
+Joey	a first name of 352 people	3	1	not listed: an ordinary word too
+Johan	a first name of 45 people	2	0	name
+Johann	a first name of 67 people	7	0	listed by another rule
+Johanna	a first name of 69 people	1	0	listed by another rule
+Johanne	a first name of 84 people	0	0	name
+Johannes	a first name of 86 people	10	0	listed by another rule
+John	a first name of 42557 people	9508	4	listed by another rule
+Johnnie	a first name of 83 people	1	0	listed by another rule
+Johnny	a first name of 1220 people	40	1	listed by another rule
+Johnson	a first name of 63 people	111	0	listed by another rule
+Joker	a character in 68 Wikipedias	6	12	not listed: an ordinary word too
+Jon	a first name of 1459 people	11	0	listed by another rule
+Jonah	a first name of 74 people	1	0	listed by another rule
+Jonas	a first name of 107 people	23	0	listed by another rule
+Jonathan	a first name of 2950 people	13	0	listed by another rule
+Jonathon	a first name of 42 people	0	0	listed by another rule
+Jones	a first name of 49 people	83	0	listed by another rule
+Jonny	a first name of 60 people	0	0	name
+Jordan	a first name of 1246 people	62	0	listed by another rule
+Jorge	a first name of 169 people	10	0	listed by another rule
+Jose	a first name of 132 people	8	0	listed by another rule
+Josef	a first name of 111 people	1	0	listed by another rule
+Joseph	a first name of 9929 people	123	0	listed by another rule
+Josephine	a first name of 444 people	2	0	listed by another rule
+Josh	a first name of 1331 people	1	1	not listed: an ordinary word too
+Joshua	a first name of 1261 people	3	0	listed by another rule
+Josiah	a first name of 244 people	0	0	listed by another rule
+Josie	a first name of 40 people	2	0	listed by another rule
+Joy	a first name of 358 people	6	651	listed by another rule
+Joyce	a first name of 496 people	4	0	listed by another rule
+Juan	a first name of 285 people	29	0	listed by another rule
+Juanita	a first name of 94 people	0	0	listed by another rule
+Judd	a first name of 46 people	0	0	listed by another rule
+Jude	a first name of 42 people	9	0	listed by another rule
+Judith	a first name of 866 people	4	0	listed by another rule
+Judson	a first name of 96 people	0	0	listed by another rule
+Judy	a first name of 472 people	26	0	listed by another rule
+Jules	a first name of 243 people	7	0	listed by another rule
+Julian	a first name of 1020 people	21	0	listed by another rule
+Juliana	a first name of 48 people	3	0	listed by another rule
+Julie	a first name of 1211 people	22	0	listed by another rule
+Julien	a first name of 149 people	0	0	name
+Juliet	a first name of 172 people	30	0	listed by another rule
+Juliette	a first name of 46 people	1	0	listed by another rule
+Julio	a first name of 70 people	3	0	listed by another rule
+Julius	a first name of 564 people	26	0	listed by another rule
+June	a first name of 333 people	398	1	listed by another rule
+Junior	a first name of 60 people	17	195	not listed: an ordinary word too
+Junius	a first name of 53 people	0	0	name
+Justin	a first name of 1458 people	40	0	listed by another rule
+Justine	a first name of 92 people	1	0	listed by another rule
+Justus	a first name of 49 people	0	0	name
+Kai	a first name of 56 people	3	0	name
+Kaitlyn	a first name of 43 people	1	0	name
+Kakashi	a character in 43 Wikipedias	0	0	name
+Kara	a first name of 90 people	0	0	listed by another rule
+Karen	a first name of 1351 people	17	0	listed by another rule
+Karine	a first name of 94 people	0	0	name
+Karl	a first name of 867 people	38	0	listed by another rule
+Karla	a first name of 53 people	1	0	listed by another rule
+Kat	a first name of 52 people	3	0	name
+Kate	a first name of 1195 people	101	0	listed by another rule
+Katharine	a first name of 312 people	3	0	listed by another rule
+Katherine	a first name of 1097 people	6	0	listed by another rule
+Kathleen	a first name of 917 people	1	0	listed by another rule
+Kathryn	a first name of 606 people	2	0	listed by another rule
+Kathy	a first name of 355 people	11	0	listed by another rule
+Katie	a first name of 636 people	2	0	listed by another rule
+Katrina	a first name of 166 people	7	0	listed by another rule
+Katy	a first name of 122 people	1	0	listed by another rule
+Kay	a first name of 325 people	12	0	listed by another rule
+Kayla	a first name of 96 people	1	0	listed by another rule
+Keith	a first name of 2267 people	2	0	listed by another rule
+Kelley	a first name of 59 people	1	0	listed by another rule
+Kelli	a first name of 50 people	0	0	listed by another rule
+Kelly	a first name of 804 people	11	0	listed by another rule
+Kelsey	a first name of 105 people	0	0	listed by another rule
+Kelvin	a first name of 118 people	1	1	not listed: an ordinary word too
+Ken	a first name of 1932 people	165	4	listed by another rule
+Kendall	a first name of 136 people	1	0	listed by another rule
+Kendra	a first name of 53 people	0	0	listed by another rule
+Kendrick	a first name of 47 people	0	0	listed by another rule
+Kennedy	a first name of 70 people	26	0	listed by another rule
+Kenneth	a first name of 2506 people	4	0	listed by another rule
+Kenny	a first name of 478 people	5	0	listed by another rule
+Kenobi	a character in 62 Wikipedias	0	0	name
+Kent	a first name of 364 people	8	0	listed by another rule
+Kermit	a first name of 63 people	1	0	listed by another rule
+Ketchum	a character in 47 Wikipedias	0	0	name
+Kevin	a first name of 3445 people	21	0	listed by another rule
+Kieran	a first name of 91 people	0	0	name
+Kim	a first name of 778 people	29	0	listed by another rule
+Kimberly	a first name of 323 people	2	0	listed by another rule
+King	a first name of 100 people	356	978	not listed: an ordinary word too
+Kip	a first name of 53 people	0	20	not taken: short, and too few capitals in the sentences
+Kirby	a first name of 81 people	7	0	listed by another rule
+Kirk	a first name of 243 people	6	0	listed by another rule
+Kirsten	a first name of 83 people	3	0	listed by another rule
+Kirsty	a first name of 80 people	0	0	name
+Kit	a first name of 70 people	4	94	not listed: an ordinary word too
+Kitty	a first name of 68 people	2	48	listed by another rule
+Kong	a character in 55 Wikipedias	104	1	listed by another rule
+Krampus	a character in 53 Wikipedias	0	0	name
+Kris	a first name of 200 people	2	0	listed by another rule
+Krista	a first name of 79 people	0	0	listed by another rule
+Kristen	a first name of 190 people	1	0	listed by another rule
+Kristi	a first name of 54 people	0	0	listed by another rule
+Kristian	a first name of 74 people	0	0	name
+Kristin	a first name of 178 people	1	0	listed by another rule
+Kristina	a first name of 93 people	0	0	listed by another rule
+Kristine	a first name of 68 people	0	0	listed by another rule
+Krueger	a character in 47 Wikipedias	2	0	name
+Kurt	a first name of 388 people	4	0	listed by another rule
+Kyle	a first name of 1035 people	4	0	listed by another rule
+Kylie	a first name of 88 people	14	0	listed by another rule
+Kylo	a character in 40 Wikipedias	0	0	name
+Lacey	a first name of 42 people	1	0	listed by another rule
+Lachlan	a first name of 78 people	0	0	name
+Lafayette	a first name of 60 people	1	0	listed by another rule
+Lamar	a first name of 151 people	0	0	listed by another rule
+Lamont	a first name of 76 people	0	0	listed by another rule
+Lana	a first name of 47 people	0	0	listed by another rule
+Lance	a first name of 279 people	7	8	listed by another rule
+Lancelot	a character in 47 Wikipedias	2	0	listed by another rule
+Landon	a first name of 70 people	0	0	listed by another rule
+Lane	a first name of 103 people	2	96	not listed: an ordinary word too
+Langdon	a character in 44 Wikipedias	0	0	name
+Lara	a first name of 94 people	1	0	listed by another rule
+Larry	a first name of 1976 people	15	0	listed by another rule
+Lars	a first name of 70 people	1	0	listed by another rule
+Laura	a first name of 1569 people	22	0	listed by another rule
+Laurel	a first name of 77 people	3	5	not listed: an ordinary word too
+Lauren	a first name of 830 people	2	0	listed by another rule
+Laurence	a first name of 588 people	0	0	listed by another rule
+Laurent	a first name of 117 people	1	0	listed by another rule
+Laurie	a first name of 405 people	31	0	listed by another rule
+Lawrence	a first name of 1884 people	7	0	listed by another rule
+Lawson	a first name of 41 people	1	0	listed by another rule
+Lea	a first name of 56 people	0	0	not taken: short, and too few capitals in the sentences
+Leah	a first name of 285 people	6	0	listed by another rule
+Leander	a first name of 49 people	1	0	listed by another rule
+Lecter	a character in 53 Wikipedias	4	0	name
+Lee	a first name of 2449 people	54	3	listed by another rule
+Legolas	a character in 51 Wikipedias	0	0	name
+Leia	a character in 63 Wikipedias	0	0	name
+Leigh	a first name of 305 people	0	0	listed by another rule
+Leila	a first name of 79 people	2	0	listed by another rule
+Leland	a first name of 149 people	0	0	listed by another rule
+Lemuel	a first name of 115 people	0	0	listed by another rule
+Len	a first name of 392 people	0	0	not taken: short, and too few capitals in the sentences
+Lena	a first name of 86 people	4	0	listed by another rule
+Lenny	a first name of 86 people	2	0	listed by another rule
+Lenore	a first name of 42 people	0	0	listed by another rule
+Leo	a first name of 1024 people	28	0	listed by another rule
+Leon	a first name of 814 people	55	0	listed by another rule
+Leona	a first name of 45 people	0	0	listed by another rule
+Leonard	a first name of 1472 people	5	0	listed by another rule
+Leopold	a first name of 110 people	0	0	listed by another rule
+Leroy	a first name of 339 people	0	0	listed by another rule
+Les	a first name of 501 people	7	0	listed by another rule
+Lesley	a first name of 250 people	0	0	listed by another rule
+Leslie	a first name of 1484 people	3	0	listed by another rule
+Lester	a first name of 371 people	2	0	listed by another rule
+Lestrange	a character in 42 Wikipedias	0	0	name
+Levi	a first name of 237 people	11	0	listed by another rule
+Lew	a first name of 113 people	0	0	not taken: short, and too few capitals in the sentences
+Lewis	a first name of 1534 people	15	0	listed by another rule
+Liam	a first name of 446 people	1	0	listed by another rule
+Lila	a first name of 49 people	1	0	listed by another rule
+Lilian	a first name of 113 people	1	0	listed by another rule
+Lilith	a character in 80 Wikipedias	1	0	listed by another rule
+Lillian	a first name of 351 people	1	0	listed by another rule
+Lily	a first name of 262 people	12	35	listed by another rule
+Lincoln	a first name of 172 people	66	0	listed by another rule
+Linda	a first name of 1326 people	1278	0	listed by another rule
+Lindsay	a first name of 445 people	3	0	listed by another rule
+Lindsey	a first name of 157 people	0	0	listed by another rule
+Line	a first name of 40 people	17	1461	not listed: an ordinary word too
+Lionel	a first name of 456 people	6	0	listed by another rule
+Lisa	a character in 56 Wikipedias	64	0	listed by another rule
+Lise	a first name of 136 people	1	0	name
+Liz	a first name of 396 people	10	0	listed by another rule
+Liza	a first name of 47 people	3	0	listed by another rule
+Lizzie	a first name of 89 people	1	0	listed by another rule
+Lloyd	a first name of 853 people	9	0	listed by another rule
+Logan	a first name of 217 people	2	0	listed by another rule
+Lois	a first name of 317 people	0	0	listed by another rule
+Lola	a first name of 67 people	4	0	listed by another rule
+Lon	a first name of 42 people	0	0	not taken: short, and too few capitals in the sentences
+Longbottom	a character in 44 Wikipedias	0	0	name
+Longstocking	a character in 61 Wikipedias	2	0	name
+Lord	a character in 76 Wikipedias	644	102	not listed: an ordinary word too
+Loren	a first name of 149 people	4	0	listed by another rule
+Lorenzo	a first name of 209 people	76	0	listed by another rule
+Loretta	a first name of 75 people	2	0	listed by another rule
+Lori	a first name of 268 people	6	0	listed by another rule
+Lorna	a first name of 150 people	1	0	listed by another rule
+Lorne	a first name of 139 people	0	0	name
+Lorraine	a first name of 259 people	0	0	listed by another rule
+Lou	a first name of 462 people	5	0	listed by another rule
+Louie	a first name of 63 people	2	0	listed by another rule
+Louis	a first name of 2983 people	44	0	listed by another rule
+Louisa	a first name of 279 people	2	0	listed by another rule
+Louise	a first name of 1754 people	2	0	listed by another rule
+Lovegood	a character in 46 Wikipedias	0	0	not taken: the pair "love good" without its space
+Lowell	a first name of 119 people	1	0	listed by another rule
+Luc	a first name of 238 people	9	0	listed by another rule
+Lucas	a first name of 189 people	9	0	listed by another rule
+Lucia	a first name of 64 people	14	0	listed by another rule
+Lucian	a first name of 45 people	1	0	listed by another rule
+Lucie	a first name of 121 people	0	0	name
+Lucien	a first name of 206 people	0	0	listed by another rule
+Lucile	a first name of 56 people	0	0	listed by another rule
+Lucille	a first name of 161 people	0	0	listed by another rule
+Lucinda	a first name of 93 people	0	0	listed by another rule
+Lucius	a first name of 131 people	2	0	listed by another rule
+Lucy	a first name of 968 people	92	0	listed by another rule
+Ludwig	a first name of 66 people	9	0	listed by another rule
+Luffy	a character in 46 Wikipedias	0	0	name
+Luigi	a character in 53 Wikipedias	13	0	listed by another rule
+Luis	a first name of 334 people	32	0	listed by another rule
+Luke	a first name of 1123 people	11	0	listed by another rule
+Luna	a character in 46 Wikipedias	19	0	listed by another rule
+Lupin	a character in 45 Wikipedias	1	0	name
+Luther	a first name of 304 people	28	0	listed by another rule
+Luthor	a character in 42 Wikipedias	2	0	name
+Lydia	a first name of 257 people	1	0	listed by another rule
+Lyle	a first name of 145 people	3	0	listed by another rule
+Lyman	a first name of 194 people	0	0	listed by another rule
+Lyn	a first name of 88 people	1	0	not taken: short, and too few capitals in the sentences
+Lynda	a first name of 77 people	0	0	listed by another rule
+Lynette	a first name of 63 people	1	0	listed by another rule
+Lynn	a first name of 883 people	1	0	listed by another rule
+Lynne	a first name of 260 people	0	0	listed by another rule
+Mabel	a first name of 300 people	2	0	listed by another rule
+Mac	a first name of 79 people	30	5	listed by another rule
+Mace	a character in 46 Wikipedias	0	2	not listed: an ordinary word too
+Mack	a first name of 112 people	0	1	not listed: an ordinary word too
+Mackenzie	a first name of 84 people	3	0	listed by another rule
+Madeleine	a first name of 290 people	1	1	not listed: an ordinary word too
+Madeline	a first name of 126 people	0	0	listed by another rule
+Madison	a first name of 174 people	10	0	listed by another rule
+Mae	a first name of 162 people	8	0	listed by another rule
+Maggie	a first name of 295 people	1	0	listed by another rule
+Mahlon	a first name of 45 people	3	0	name
+Maitreya	a character in 69 Wikipedias	8	0	listed by another rule
+Malcolm	a first name of 1133 people	10	0	listed by another rule
+Malfoy	a character in 60 Wikipedias	2	0	name
+Malik	a first name of 118 people	0	0	name
+Mallory	a first name of 51 people	0	0	listed by another rule
+Mandy	a first name of 62 people	0	0	listed by another rule
+Manny	a first name of 81 people	1	0	name
+Manon	a first name of 83 people	6	0	listed by another rule
+Manu	a character in 54 Wikipedias	1	0	name
+Manuel	a first name of 203 people	6	0	listed by another rule
+Mara	a first name of 51 people	6	0	listed by another rule
+Marc	a first name of 1328 people	5	0	listed by another rule
+Marcel	a first name of 362 people	2	0	listed by another rule
+Marcellus	a first name of 52 people	0	0	name
+Marcia	a first name of 182 people	1	0	listed by another rule
+Marco	a first name of 155 people	27	0	listed by another rule
+Marcus	a first name of 983 people	27	0	listed by another rule
+Margaret	a first name of 2917 people	8	0	listed by another rule
+Marge	a character in 59 Wikipedias	1	1	not listed: an ordinary word too
+Margie	a first name of 41 people	0	0	listed by another rule
+Margo	a first name of 71 people	0	0	listed by another rule
+Margot	a first name of 93 people	0	0	listed by another rule
+Marguerite	a first name of 247 people	0	0	listed by another rule
+Mari	a first name of 41 people	11	0	listed by another rule
+Maria	a first name of 975 people	323	1	listed by another rule
+Mariah	a first name of 46 people	8	0	listed by another rule
+Marian	a first name of 219 people	3	0	listed by another rule
+Marianne	a first name of 188 people	0	0	listed by another rule
+Marie	a first name of 1617 people	106	0	listed by another rule
+Marilyn	a first name of 370 people	13	0	listed by another rule
+Marina	a first name of 107 people	28	8	listed by another rule
+Mario	a first name of 426 people	52	0	listed by another rule
+Marion	a first name of 750 people	1	0	listed by another rule
+Marisa	a first name of 64 people	0	0	listed by another rule
+Marissa	a first name of 66 people	2	0	listed by another rule
+Marjorie	a first name of 475 people	0	0	listed by another rule
+Mark	a first name of 6920 people	187	308	listed by another rule
+Marla	a first name of 49 people	1	0	listed by another rule
+Marlene	a first name of 98 people	0	0	listed by another rule
+Marlon	a first name of 76 people	2	0	listed by another rule
+Marple	a character in 51 Wikipedias	0	0	listed by another rule
+Marquis	a first name of 49 people	4	2	not listed: an ordinary word too
+Marsha	a first name of 70 people	2	0	listed by another rule
+Marshall	a first name of 452 people	7	4	not listed: an ordinary word too
+Marta	a first name of 54 people	6	0	listed by another rule
+Martha	a first name of 849 people	1107	0	listed by another rule
+Martin	a first name of 3166 people	41	1	listed by another rule
+Martine	a first name of 104 people	4	0	name
+Marty	a first name of 309 people	2	0	listed by another rule
+Martyn	a first name of 136 people	0	0	name
+Marv	a first name of 47 people	0	0	name
+Marvin	a first name of 527 people	3	0	listed by another rule
+Mary	a first name of 5764 people	121793	0	listed by another rule
+Maryse	a first name of 46 people	1	0	name
+Mason	a first name of 190 people	10	12	not listed: an ordinary word too
+Mathew	a first name of 122 people	0	0	listed by another rule
+Mathieu	a first name of 208 people	2	0	name
+Matt	a first name of 2398 people	67	0	listed by another rule
+Matthias	a first name of 48 people	2	0	listed by another rule
+Mattie	a first name of 47 people	0	0	listed by another rule
+Maud	a first name of 155 people	0	0	listed by another rule
+Maude	a first name of 150 people	0	0	listed by another rule
+Maul	a character in 43 Wikipedias	0	4	not listed: an ordinary word too
+Maura	a first name of 43 people	1	0	listed by another rule
+Maureen	a first name of 324 people	0	0	listed by another rule
+Maurice	a first name of 1380 people	2	0	listed by another rule
+Maury	a first name of 47 people	1	0	name
+Max	a first name of 1316 people	20	7	listed by another rule
+Maxime	a first name of 142 people	0	0	name
+Maximilian	a first name of 41 people	1	0	listed by another rule
+Maxine	a first name of 108 people	0	0	listed by another rule
+Maxwell	a first name of 267 people	6	0	listed by another rule
+May	a first name of 408 people	299	7193	not listed: an ordinary word too
+Maya	a first name of 92 people	29	0	listed by another rule
+Maynard	a first name of 56 people	0	0	listed by another rule
+Meg	a first name of 83 people	27	1	listed by another rule
+Megan	a first name of 556 people	2	0	listed by another rule
+Meghan	a first name of 78 people	6	0	listed by another rule
+Melanie	a first name of 376 people	10	0	listed by another rule
+Melinda	a first name of 96 people	1	0	listed by another rule
+Melissa	a first name of 673 people	997	0	listed by another rule
+Melody	a first name of 43 people	2	89	listed by another rule
+Melville	a first name of 70 people	3	0	listed by another rule
+Melvin	a first name of 412 people	0	0	listed by another rule
+Mephistopheles	a character in 48 Wikipedias	0	0	listed by another rule
+Mercedes	a first name of 62 people	21	0	listed by another rule
+Meredith	a first name of 168 people	1	0	listed by another rule
+Merlin	a character in 58 Wikipedias	1	2	not listed: an ordinary word too
+Merrill	a first name of 105 people	5	0	listed by another rule
+Merritt	a first name of 55 people	0	0	listed by another rule
+Mervyn	a first name of 131 people	0	0	name
+Meyer	a first name of 57 people	3	0	listed by another rule
+Mia	a first name of 165 people	12	0	listed by another rule
+Micah	a first name of 127 people	1	0	listed by another rule
+Michaela	a first name of 49 people	4	0	name
+Michel	a first name of 811 people	12	0	listed by another rule
+Michele	a first name of 182 people	2	0	listed by another rule
+Micheline	a first name of 65 people	0	0	name
+Michelle	a first name of 1126 people	7	0	listed by another rule
+Mick	a first name of 403 people	0	1	not listed: an ordinary word too
+Mickey	a first name of 242 people	10	5	listed by another rule
+Micky	a first name of 40 people	0	0	listed by another rule
+Miguel	a first name of 159 people	6	0	listed by another rule
+Mike	a first name of 5036 people	106	13	listed by another rule
+Mikhail	a first name of 78 people	8	0	listed by another rule
+Milan	a first name of 55 people	56	0	listed by another rule
+Mildred	a first name of 263 people	2	0	listed by another rule
+Miles	a first name of 333 people	4	541	listed by another rule
+Millard	a first name of 59 people	0	0	listed by another rule
+Miller	a first name of 74 people	74	15	listed by another rule
+Milo	a first name of 82 people	2	0	listed by another rule
+Milt	a first name of 72 people	0	0	not listed: an ordinary word too
+Milton	a first name of 601 people	16	0	listed by another rule
+Mimi	a first name of 86 people	4	1	listed by another rule
+Mindy	a first name of 41 people	0	0	listed by another rule
+Minerva	a character in 55 Wikipedias	6	0	listed by another rule
+Minnie	a first name of 101 people	1	0	listed by another rule
+Miranda	a first name of 116 people	1	0	listed by another rule
+Mireille	a first name of 52 people	2	0	name
+Miriam	a first name of 295 people	5	0	listed by another rule
+Miss	a character in 51 Wikipedias	107	1806	not listed: an ordinary word too
+Mitch	a first name of 274 people	7	0	listed by another rule
+Mitchell	a first name of 383 people	5	0	listed by another rule
+Moira	a first name of 75 people	0	0	listed by another rule
+Molly	a first name of 360 people	7	2	listed by another rule
+Mona	a first name of 64 people	21	0	listed by another rule
+Monique	a first name of 255 people	0	0	listed by another rule
+Monkey	a character in 46 Wikipedias	6	215	not listed: an ordinary word too
+Monroe	a first name of 117 people	18	0	listed by another rule
+Monster	a character in 76 Wikipedias	11	401	not listed: an ordinary word too
+Montague	a first name of 45 people	3	0	listed by another rule
+Monte	a first name of 79 people	13	1	listed by another rule
+Montgomery	a first name of 68 people	8	0	listed by another rule
+Monty	a first name of 48 people	1	0	listed by another rule
+Moore	a first name of 45 people	7	0	listed by another rule
+Mordecai	a first name of 52 people	0	0	name
+Morgan	a first name of 486 people	6	0	listed by another rule
+Moriarty	a character in 45 Wikipedias	10	0	listed by another rule
+Morris	a first name of 476 people	2	0	listed by another rule
+Mortimer	a first name of 86 people	5	0	listed by another rule
+Morton	a first name of 183 people	0	0	listed by another rule
+Moses	a first name of 335 people	179	0	listed by another rule
+Moshe	a first name of 45 people	0	0	name
+Mouse	a character in 180 Wikipedias	15	429	not listed: an ordinary word too
+Muriel	a first name of 206 people	5	0	listed by another rule
+Murray	a first name of 553 people	5	0	listed by another rule
+Myles	a first name of 134 people	0	0	listed by another rule
+Myra	a first name of 76 people	1	0	listed by another rule
+Myriam	a first name of 73 people	0	0	name
+Myron	a first name of 211 people	0	0	listed by another rule
+Myrtle	a first name of 60 people	1	9	not listed: an ordinary word too
+Nadia	a first name of 126 people	2	0	listed by another rule
+Nadine	a first name of 123 people	0	0	listed by another rule
+Nan	a first name of 52 people	32	28	not listed: an ordinary word too
+Nancy	a first name of 1439 people	64	0	listed by another rule
+Naomi	a first name of 332 people	19	0	listed by another rule
+Napoleon	a first name of 53 people	35	0	listed by another rule
+Naruto	a character in 62 Wikipedias	2	0	name
+Nat	a first name of 83 people	1	0	not taken: short, and too few capitals in the sentences
+Natalia	a first name of 66 people	4	0	listed by another rule
+Natalie	a first name of 622 people	0	0	listed by another rule
+Natasha	a first name of 298 people	6	0	listed by another rule
+Nate	a first name of 346 people	0	0	listed by another rule
+Nathalie	a first name of 166 people	1	0	name
+Nathan	a first name of 1353 people	5	0	listed by another rule
+Nathaniel	a first name of 655 people	1	0	listed by another rule
+Neal	a first name of 242 people	2	0	listed by another rule
+Ned	a first name of 149 people	7	0	listed by another rule
+Neil	a first name of 1565 people	9	0	listed by another rule
+Nell	a first name of 60 people	0	0	listed by another rule
+Nellie	a first name of 151 people	0	0	listed by another rule
+Nels	a first name of 42 people	0	0	name
+Nelson	a first name of 476 people	22	0	listed by another rule
+Ness	a character in 76 Wikipedias	12	1	listed by another rule
+Neville	a first name of 198 people	0	0	name
+Newell	a first name of 50 people	0	0	name
+Newton	a first name of 156 people	58	1	listed by another rule
+Niall	a first name of 75 people	0	0	name
+Nicholas	a first name of 2199 people	16	0	listed by another rule
+Nick	a first name of 1969 people	20	29	listed by another rule
+Nicky	a first name of 156 people	0	0	name
+Nico	a first name of 42 people	1	0	name
+Nicolas	a first name of 341 people	8	0	listed by another rule
+Nicole	a first name of 938 people	7	0	listed by another rule
+Nigel	a first name of 764 people	3	0	listed by another rule
+Nikki	a first name of 150 people	6	0	listed by another rule
+Noah	a first name of 398 people	53	0	listed by another rule
+Noble	a first name of 67 people	2	140	not listed: an ordinary word too
+Noel	a first name of 450 people	2	0	not listed: an ordinary word too
+Nolan	a first name of 92 people	1	0	listed by another rule
+Nora	a first name of 167 people	4	0	listed by another rule
+Norbert	a first name of 45 people	0	0	listed by another rule
+Norm	a first name of 254 people	0	32	not listed: an ordinary word too
+Norma	a first name of 171 people	0	0	listed by another rule
+Norman	a first name of 1910 people	17	0	listed by another rule
+Normand	a first name of 123 people	0	0	listed by another rule
+Norris	a first name of 64 people	56	0	listed by another rule
+Norton	a first name of 68 people	6	0	listed by another rule
+Obelix	a character in 45 Wikipedias	0	0	name
+Ogden	a first name of 48 people	0	0	listed by another rule
+Olaf	a first name of 43 people	12	0	listed by another rule
+Ole	a first name of 104 people	1	1	not taken: short, and too few capitals in the sentences
+Olga	a first name of 153 people	5	0	listed by another rule
+Olin	a first name of 42 people	0	0	listed by another rule
+Olive	a first name of 149 people	5	227	listed by another rule
+Olivia	a first name of 520 people	371	0	listed by another rule
+Olivier	a first name of 160 people	2	0	listed by another rule
+Ollie	a first name of 118 people	0	2	not listed: an ordinary word too
+Omar	a first name of 141 people	7	0	listed by another rule
+Optimus	a character in 40 Wikipedias	0	0	name
+Oren	a first name of 43 people	0	0	name
+Orlando	a first name of 223 people	7	0	listed by another rule
+Orrin	a first name of 73 people	0	0	name
+Orville	a first name of 115 people	1	0	listed by another rule
+Oscar	a first name of 752 people	35	3	listed by another rule
+Oswald	a first name of 98 people	2	0	listed by another rule
+Otis	a first name of 201 people	0	0	listed by another rule
+Otto	a first name of 437 people	8	0	listed by another rule
+Owen	a first name of 624 people	1	0	listed by another rule
+Pablo	a first name of 67 people	16	0	listed by another rule
+Paddy	a first name of 78 people	3	7	not listed: an ordinary word too
+Paige	a first name of 125 people	1	0	listed by another rule
+Palmer	a first name of 55 people	2	0	listed by another rule
+Palpatine	a character in 53 Wikipedias	0	0	name
+Pam	a first name of 108 people	2	0	not taken: short, and too few capitals in the sentences
+Pamela	a first name of 603 people	0	0	listed by another rule
+Pandora	a character in 76 Wikipedias	9	0	listed by another rule
+Panther	a character in 46 Wikipedias	3	16	not listed: an ordinary word too
+Parker	a first name of 173 people	25	1	listed by another rule
+Pascal	a first name of 107 people	4	0	not listed: an ordinary word too
+Pascale	a first name of 72 people	0	0	name
+Pat	a first name of 1205 people	4	47	listed by another rule
+Patrice	a first name of 144 people	1	0	listed by another rule
+Patricia	a first name of 1394 people	5	0	listed by another rule
+Patrick	a first name of 3339 people	13	0	listed by another rule
+Patsy	a first name of 44 people	0	7	not listed: an ordinary word too
+Patti	a first name of 65 people	0	0	listed by another rule
+Patty	a first name of 112 people	2	15	not listed: an ordinary word too
+Paul	a first name of 10042 people	152	0	listed by another rule
+Paula	a first name of 363 people	10	0	listed by another rule
+Pauline	a first name of 396 people	1	0	listed by another rule
+Peach	a character in 49 Wikipedias	2	90	not listed: an ordinary word too
+Pearl	a first name of 93 people	16	66	listed by another rule
+Pedro	a first name of 133 people	28	0	listed by another rule
+Peggy	a first name of 336 people	2	0	listed by another rule
+Penelope	a first name of 152 people	4	0	listed by another rule
+Penny	a first name of 189 people	4	127	listed by another rule
+Percival	a first name of 132 people	1	0	listed by another rule
+Percy	a first name of 683 people	4	0	listed by another rule
+Perry	a first name of 344 people	6	0	listed by another rule
+Pete	a first name of 763 people	16	0	listed by another rule
+Peter	a first name of 9435 people	136	1	listed by another rule
+Peyton	a first name of 62 people	0	0	name
+Phil	a first name of 1353 people	9	0	listed by another rule
+Philip	a first name of 2999 people	22	0	listed by another rule
+Philippa	a first name of 73 people	0	0	name
+Phillip	a first name of 663 people	1	0	listed by another rule
+Phillips	a first name of 44 people	11	0	listed by another rule
+Phineas	a first name of 53 people	0	0	name
+Phoebe	a first name of 124 people	1	0	not listed: an ordinary word too
+Phyllis	a first name of 367 people	0	0	listed by another rule
+Picard	a character in 41 Wikipedias	3	0	name
+Pierre	a first name of 1186 people	23	0	listed by another rule
+Piers	a first name of 84 people	3	1	not listed: an ordinary word too
+Pinocchio	a character in 66 Wikipedias	28	0	listed by another rule
+Pippi	a character in 61 Wikipedias	2	0	name
+Pluto	a character in 59 Wikipedias	72	0	listed by another rule
+Poirot	a character in 68 Wikipedias	1	0	listed by another rule
+Polly	a first name of 151 people	0	0	listed by another rule
+Pooh	a character in 92 Wikipedias	11	2	not listed: an ordinary word too
+Popeye	a character in 68 Wikipedias	4	0	listed by another rule
+Porter	a first name of 79 people	0	25	not listed: an ordinary word too
+Potter	a character in 90 Wikipedias	46	16	listed by another rule
+Preston	a first name of 225 people	0	0	listed by another rule
+Prime	a character in 40 Wikipedias	138	278	not listed: an ordinary word too
+Prince	a first name of 53 people	85	259	not listed: an ordinary word too
+Princess	a character in 63 Wikipedias	69	291	not listed: an ordinary word too
+Priscilla	a first name of 143 people	3	0	listed by another rule
+Professor	a character in 47 Wikipedias	61	457	not listed: an ordinary word too
+Quentin	a first name of 132 people	3	0	listed by another rule
+Quincy	a first name of 95 people	2	0	listed by another rule
+Quinn	a first name of 85 people	0	0	listed by another rule
+Quinton	a first name of 52 people	0	0	listed by another rule
+Rachael	a first name of 145 people	0	0	listed by another rule
+Rachel	a first name of 1245 people	40	0	listed by another rule
+Rae	a first name of 108 people	0	0	not taken: short, and too few capitals in the sentences
+Rafael	a first name of 167 people	11	0	listed by another rule
+Ralph	a first name of 2100 people	4	0	listed by another rule
+Rambo	a character in 40 Wikipedias	3	0	listed by another rule
+Ramon	a first name of 65 people	1	0	listed by another rule
+Ramona	a first name of 52 people	0	0	listed by another rule
+Randal	a first name of 51 people	0	0	listed by another rule
+Randall	a first name of 290 people	0	0	listed by another rule
+Randolph	a first name of 183 people	3	0	listed by another rule
+Randy	a first name of 809 people	1	0	listed by another rule
+Ransom	a first name of 40 people	1	45	not listed: an ordinary word too
+Raoul	a first name of 44 people	1	0	listed by another rule
+Raphael	a first name of 102 people	8	0	listed by another rule
+Raquel	a first name of 43 people	0	0	listed by another rule
+Rashad	a first name of 48 people	0	0	name
+Raul	a first name of 43 people	2	0	listed by another rule
+Ray	a first name of 2069 people	9	89	listed by another rule
+Raymond	a first name of 1980 people	3	0	listed by another rule
+Rebecca	a first name of 1225 people	19	0	listed by another rule
+Rebekah	a first name of 43 people	0	0	listed by another rule
+Red	a first name of 197 people	156	2670	not listed: an ordinary word too
+Reece	a first name of 52 people	0	0	name
+Reed	a first name of 165 people	5	18	not listed: an ordinary word too
+Reese	a first name of 50 people	0	0	listed by another rule
+Reg	a first name of 210 people	0	0	not taken: short, and too few capitals in the sentences
+Regina	a first name of 121 people	3	0	listed by another rule
+Reginald	a first name of 850 people	1	0	listed by another rule
+Reid	a first name of 92 people	2	0	listed by another rule
+Remus	a character in 45 Wikipedias	8	0	listed by another rule
+Rene	a first name of 66 people	1	0	listed by another rule
+Renee	a first name of 138 people	0	0	listed by another rule
+Reuben	a first name of 270 people	0	0	listed by another rule
+Rex	a first name of 290 people	36	8	listed by another rule
+Rhoda	a first name of 45 people	1	0	listed by another rule
+Rhonda	a first name of 59 people	0	0	listed by another rule
+Rhys	a first name of 151 people	0	0	name
+Ric	a first name of 40 people	0	0	not taken: short, and too few capitals in the sentences
+Ricardo	a first name of 135 people	20	0	listed by another rule
+Rich	a first name of 337 people	5	2586	listed by another rule
+Richard	a first name of 11707 people	46	0	listed by another rule
+Richie	a first name of 161 people	1	0	listed by another rule
+Richmond	a first name of 48 people	8	0	listed by another rule
+Rick	a first name of 1194 people	8	1	not listed: an ordinary word too
+Rickey	a first name of 46 people	0	1	not listed: an ordinary word too
+Ricky	a first name of 298 people	0	0	listed by another rule
+Rico	a first name of 51 people	24	0	listed by another rule
+Riley	a first name of 202 people	4	0	listed by another rule
+Rip	a first name of 40 people	1	72	not taken: short, and too few capitals in the sentences
+Rita	a first name of 285 people	14	0	listed by another rule
+Riveter	a character in 40 Wikipedias	0	0	not listed: an ordinary word too
+Rob	a first name of 1251 people	7	107	listed by another rule
+Robb	a first name of 43 people	0	0	name
+Robbie	a first name of 224 people	0	0	listed by another rule
+Robby	a first name of 49 people	2	0	listed by another rule
+Robert	a first name of 18635 people	215	0	listed by another rule
+Roberta	a first name of 152 people	0	0	listed by another rule
+Roberto	a first name of 145 people	9	0	listed by another rule
+Robin	a first name of 1269 people	38	13	listed by another rule
+Robinson	a first name of 47 people	21	0	listed by another rule
+Robyn	a first name of 176 people	0	0	listed by another rule
+Rocco	a first name of 45 people	1	0	listed by another rule
+Rochelle	a first name of 49 people	3	0	listed by another rule
+Rocky	a first name of 88 people	20	95	listed by another rule
+Rod	a first name of 476 people	15	70	not listed: an ordinary word too
+Roderick	a first name of 285 people	0	0	listed by another rule
+Rodney	a first name of 591 people	2	0	listed by another rule
+Roger	a first name of 2444 people	25	0	listed by another rule
+Rogers	a first name of 60 people	4	0	not listed: an ordinary word too
+Roland	a first name of 554 people	6	0	listed by another rule
+Rolf	a first name of 47 people	0	0	name
+Rollin	a first name of 46 people	0	0	name
+Roman	a first name of 139 people	356	3	listed by another rule
+Ron	a first name of 1891 people	7	0	listed by another rule
+Ronald	a first name of 1960 people	15	0	listed by another rule
+Ronnie	a first name of 373 people	4	0	listed by another rule
+Roosevelt	a first name of 70 people	35	0	listed by another rule
+Rory	a first name of 213 people	1	0	listed by another rule
+Rosa	a first name of 87 people	14	2	listed by another rule
+Rosalie	a first name of 58 people	1	0	listed by another rule
+Rosalind	a first name of 140 people	1	0	listed by another rule
+Roscoe	a first name of 104 people	0	0	listed by another rule
+Rose	a first name of 808 people	24	635	listed by another rule
+Rosemary	a first name of 365 people	2	21	not listed: an ordinary word too
+Rosie	a first name of 124 people	9	0	listed by another rule
+Ross	a first name of 1003 people	8	0	listed by another rule
+Rostam	a character in 44 Wikipedias	0	0	name
+Roswell	a first name of 64 people	0	0	listed by another rule
+Rowland	a first name of 118 people	0	0	listed by another rule
+Roxanne	a first name of 82 people	0	0	listed by another rule
+Roy	a first name of 1908 people	7	0	listed by another rule
+Royal	a first name of 81 people	48	130	not listed: an ordinary word too
+Royce	a first name of 66 people	11	0	listed by another rule
+Ruben	a first name of 76 people	11	0	listed by another rule
+Rubeus	a character in 64 Wikipedias	0	0	name, added
+Ruby	a first name of 210 people	5	13	listed by another rule
+Rudolf	a first name of 97 people	3	0	listed by another rule
+Rudy	a first name of 239 people	0	0	listed by another rule
+Rufus	a first name of 238 people	0	0	listed by another rule
+Rupert	a first name of 379 people	1	0	listed by another rule
+Russ	a first name of 266 people	0	0	listed by another rule
+Russell	a first name of 1313 people	9	0	listed by another rule
+Rusty	a first name of 101 people	0	90	listed by another rule
+Ruth	a first name of 1497 people	23	0	listed by another rule
+Ryan	a first name of 2232 people	10	0	listed by another rule
+Sabrina	a first name of 117 people	0	0	listed by another rule
+Sadie	a first name of 59 people	2	0	listed by another rule
+Sagdiyev	a character in 45 Wikipedias	0	0	name, added
+Sailor	a character in 55 Wikipedias	2	92	not listed: an ordinary word too
+Sakura	a character in 46 Wikipedias	7	2	not listed: an ordinary word too
+Sal	a first name of 74 people	2	0	not taken: short, and too few capitals in the sentences
+Sallie	a first name of 49 people	2	0	listed by another rule
+Sally	a first name of 706 people	14	1	listed by another rule
+Salvatore	a first name of 105 people	1	0	listed by another rule
+Sam	a first name of 2130 people	45	0	listed by another rule
+Samantha	a first name of 541 people	2	0	listed by another rule
+Sammy	a first name of 192 people	5	0	listed by another rule
+Samuel	a first name of 4242 people	25	0	listed by another rule
+Samwise	a character in 44 Wikipedias	0	0	name
+Sandra	a first name of 681 people	1008	0	listed by another rule
+Sandy	a first name of 404 people	11	45	listed by another rule
+Sanford	a first name of 116 people	0	0	listed by another rule
+Santa	a character in 132 Wikipedias	155	0	listed by another rule
+Santiago	a first name of 40 people	53	0	listed by another rule
+Sara	a first name of 713 people	46	0	listed by another rule
+Sarah	a first name of 2870 people	80	0	listed by another rule
+Saruman	a character in 46 Wikipedias	0	0	name
+Sasuke	a character in 51 Wikipedias	0	0	name
+Saul	a first name of 77 people	5	0	listed by another rule
+Sauron	a character in 61 Wikipedias	1	0	name
+Savannah	a first name of 58 people	1	20	not listed: an ordinary word too
+Scheherazade	a character in 56 Wikipedias	1	0	listed by another rule
+Scott	a first name of 3419 people	22	1	listed by another rule
+Scotty	a first name of 56 people	1	0	name
+Scrooge	a character in 55 Wikipedias	18	2	not listed: an ordinary word too
+Sean	a first name of 1504 people	13	0	listed by another rule
+Sebastian	a first name of 245 people	9	0	listed by another rule
+Serena	a first name of 46 people	2	0	listed by another rule
+Serge	a first name of 261 people	2	0	not listed: an ordinary word too
+Sergey	a first name of 51 people	9	0	listed by another rule
+Sergio	a first name of 73 people	4	0	listed by another rule
+Seth	a first name of 407 people	12	0	listed by another rule
+Severus	a character in 70 Wikipedias	0	0	listed by another rule
+Seymour	a first name of 245 people	0	0	listed by another rule
+Shane	a first name of 596 people	4	0	listed by another rule
+Shannon	a first name of 398 people	0	0	listed by another rule
+Shaquille	a first name of 64 people	1	0	name
+Sharon	a first name of 606 people	6	0	listed by another rule
+Shaun	a first name of 388 people	0	0	listed by another rule
+Shawn	a first name of 481 people	2	0	listed by another rule
+Sheila	a first name of 419 people	2	0	not listed: an ordinary word too
+Shelby	a first name of 99 people	0	0	listed by another rule
+Sheldon	a first name of 211 people	2	0	listed by another rule
+Shelley	a first name of 155 people	4	0	listed by another rule
+Shelly	a first name of 55 people	0	0	listed by another rule
+Sherlock	a character in 134 Wikipedias	55	0	listed by another rule
+Sherman	a first name of 168 people	3	0	listed by another rule
+Sherry	a first name of 85 people	0	4	not listed: an ordinary word too
+Sherwood	a first name of 50 people	7	0	listed by another rule
+Sheryl	a first name of 42 people	0	0	listed by another rule
+Shirley	a first name of 491 people	18	0	listed by another rule
+Sian	a first name of 42 people	0	0	name
+Sid	a first name of 166 people	0	0	not taken: short, and too few capitals in the sentences
+Sidney	a first name of 792 people	3	0	listed by another rule
+Sierra	a first name of 49 people	21	0	listed by another rule
+Silas	a first name of 174 people	0	0	listed by another rule
+Simeon	a first name of 86 people	9	0	listed by another rule
+Simon	a first name of 2188 people	30	1	listed by another rule
+Simone	a first name of 105 people	4	0	listed by another rule
+Simpson	a character in 89 Wikipedias	2	0	listed by another rule
+Sinbad	a character in 55 Wikipedias	1	0	listed by another rule
+Sirius	a character in 51 Wikipedias	16	0	listed by another rule
+Skip	a first name of 90 people	1	170	not listed: an ordinary word too
+Skywalker	a character in 65 Wikipedias	5	0	listed by another rule
+Slender	a character in 40 Wikipedias	1	57	not listed: an ordinary word too
+Smaug	a character in 50 Wikipedias	0	0	name
+Smith	a first name of 152 people	202	7	listed by another rule
+Snape	a character in 70 Wikipedias	1	0	name
+Snegurochka	a character in 42 Wikipedias	0	0	name, added
+Snoopy	a character in 48 Wikipedias	2	0	not listed: an ordinary word too
+Snow	a character in 44 Wikipedias	25	1949	not listed: an ordinary word too
+Sofia	a first name of 52 people	18	0	listed by another rule
+Sol	a first name of 71 people	0	6	not taken: short, and too few capitals in the sentences
+Solo	a character in 55 Wikipedias	1	60	not listed: an ordinary word too
+Solomon	a first name of 232 people	16	0	listed by another rule
+Sonia	a first name of 207 people	3	0	listed by another rule
+Sonic	a character in 63 Wikipedias	3	3	not listed: an ordinary word too
+Sonny	a first name of 145 people	2	5	listed by another rule
+Sonya	a first name of 46 people	3	0	listed by another rule
+Sophia	a first name of 267 people	14	0	listed by another rule
+Sophie	a first name of 710 people	19	0	listed by another rule
+Sparrow	a character in 72 Wikipedias	4	39	not listed: an ordinary word too
+Spencer	a first name of 492 people	6	0	listed by another rule
+Spock	a character in 42 Wikipedias	1	0	listed by another rule
+Squidward	a character in 40 Wikipedias	1	0	name
+Stacey	a first name of 142 people	0	0	listed by another rule
+Stacy	a first name of 154 people	3	0	listed by another rule
+Stan	a first name of 524 people	5	0	listed by another rule
+Stanford	a first name of 46 people	18	0	listed by another rule
+Stanton	a first name of 50 people	0	0	listed by another rule
+Star	a character in 42 Wikipedias	120	752	not listed: an ordinary word too
+Stefan	a first name of 231 people	47	0	listed by another rule
+Stella	a first name of 173 people	8	0	listed by another rule
+Stephan	a first name of 65 people	2	0	listed by another rule
+Stephanie	a first name of 868 people	2	0	listed by another rule
+Stephen	a first name of 4725 people	23	0	listed by another rule
+Sterling	a first name of 116 people	1	12	not listed: an ordinary word too
+Steve	a first name of 4090 people	29	0	listed by another rule
+Stevie	a first name of 71 people	2	0	listed by another rule
+Stewart	a first name of 506 people	9	0	listed by another rule
+Strange	a character in 50 Wikipedias	2	2040	not listed: an ordinary word too
+Stu	a first name of 43 people	0	0	not taken: short, and too few capitals in the sentences
+Stuart	a first name of 1438 people	0	0	listed by another rule
+Sue	a first name of 593 people	25	103	listed by another rule
+Summer	a first name of 47 people	30	3110	listed by another rule
+Sumner	a first name of 75 people	0	0	listed by another rule
+Superman	a character in 109 Wikipedias	25	1	listed by another rule
+Susan	a first name of 2323 people	44	0	listed by another rule
+Susanna	a first name of 99 people	4	0	listed by another rule
+Susannah	a first name of 70 people	0	0	name
+Susanne	a first name of 50 people	0	0	listed by another rule
+Susie	a first name of 97 people	7	0	listed by another rule
+Swan	a character in 41 Wikipedias	5	23	not listed: an ordinary word too
+Sybil	a first name of 72 people	0	0	listed by another rule
+Sydney	a first name of 592 people	52	0	listed by another rule
+Sylvain	a first name of 178 people	0	0	name
+Sylvester	a first name of 160 people	1	0	listed by another rule
+Sylvia	a first name of 377 people	1	0	listed by another rule
+Sylvie	a first name of 222 people	0	0	listed by another rule
+Tamara	a first name of 193 people	4	0	listed by another rule
+Tammy	a first name of 81 people	2	0	listed by another rule
+Tanner	a first name of 118 people	0	1	not listed: an ordinary word too
+Tara	a first name of 273 people	1	0	listed by another rule
+Targaryen	a character in 43 Wikipedias	0	0	name
+Tarzan	a character in 77 Wikipedias	5	0	listed by another rule
+Taylor	a first name of 659 people	25	1	listed by another rule
+Ted	a first name of 1199 people	13	0	listed by another rule
+Teddy	a first name of 124 people	6	106	listed by another rule
+Tell	a character in 70 Wikipedias	7	19373	not listed: an ordinary word too
+Tentacles	a character in 40 Wikipedias	0	18	not listed: an ordinary word too
+Terence	a first name of 401 people	3	0	listed by another rule
+Teresa	a first name of 288 people	27	0	listed by another rule
+Teri	a first name of 45 people	1	0	listed by another rule
+Terrance	a first name of 85 people	0	0	listed by another rule
+Terri	a first name of 88 people	0	0	listed by another rule
+Tess	a first name of 40 people	1	0	listed by another rule
+Tessa	a first name of 97 people	0	0	listed by another rule
+Tex	a first name of 57 people	0	0	not taken: short, and too few capitals in the sentences
+Thad	a first name of 40 people	0	0	listed by another rule
+Thaddeus	a first name of 111 people	0	0	listed by another rule
+Thanos	a character in 57 Wikipedias	0	0	name
+Thelma	a first name of 97 people	0	0	listed by another rule
+Theo	a first name of 116 people	0	0	name
+Theodor	a first name of 49 people	0	0	name
+Theodore	a first name of 1203 people	7	0	listed by another rule
+Theophilus	a first name of 53 people	0	0	name
+Theresa	a first name of 251 people	4	0	listed by another rule
+Therese	a first name of 44 people	0	0	listed by another rule
+Thierry	a first name of 40 people	1	0	name
+Thom	a first name of 66 people	1	0	name
+Thomas	a first name of 11801 people	115	0	listed by another rule
+Thompson	a first name of 74 people	8	0	listed by another rule
+Thor	a character in 63 Wikipedias	2	1	not listed: an ordinary word too
+Thornton	a first name of 54 people	0	0	listed by another rule
+Tiffany	a first name of 192 people	2	0	listed by another rule
+Till	a character in 48 Wikipedias	1	796	not listed: an ordinary word too
+Tim	a first name of 2314 people	125	0	listed by another rule
+Timothy	a first name of 1777 people	6	0	listed by another rule
+Tina	a first name of 288 people	12	1	listed by another rule
+Tintin	a character in 43 Wikipedias	7	0	listed by another rule
+Titus	a first name of 41 people	6	0	listed by another rule
+Tobias	a first name of 98 people	49	0	listed by another rule
+Toby	a first name of 312 people	0	0	listed by another rule
+Tod	a first name of 58 people	1	0	not taken: short, and too few capitals in the sentences
+Todd	a first name of 942 people	4	0	listed by another rule
+Tom	a first name of 4840 people	171475	15	listed by another rule
+Tomas	a first name of 44 people	8	0	listed by another rule
+Tommy	a first name of 1206 people	9	0	listed by another rule
+Toni	a first name of 86 people	2	0	listed by another rule
+Tony	a first name of 2696 people	111	2	listed by another rule
+Tracey	a first name of 190 people	0	0	listed by another rule
+Tracy	a first name of 401 people	3	0	listed by another rule
+Travis	a first name of 507 people	0	0	listed by another rule
+Tre	a first name of 46 people	0	0	not taken: short, and too few capitals in the sentences
+Trent	a first name of 154 people	2	0	listed by another rule
+Trevor	a first name of 876 people	5	0	listed by another rule
+Trey	a first name of 135 people	0	0	not listed: an ordinary word too
+Tricia	a first name of 47 people	0	0	listed by another rule
+Tristan	a first name of 192 people	1	0	listed by another rule
+Troy	a first name of 396 people	74	3	listed by another rule
+Truman	a first name of 72 people	9	0	listed by another rule
+Tucker	a first name of 67 people	3	1	not listed: an ordinary word too
+Ty	a first name of 141 people	0	0	not taken: short, and too few capitals in the sentences
+Tyler	a first name of 880 people	1	0	listed by another rule
+Tyree	a first name of 46 people	0	0	listed by another rule
+Tyrone	a first name of 159 people	0	0	listed by another rule
+Tyson	a first name of 92 people	4	0	listed by another rule
+Uchiha	a character in 51 Wikipedias	0	0	name
+Ulysses	a first name of 82 people	15	0	listed by another rule
+Umbridge	a character in 42 Wikipedias	0	0	name
+Uncle	a character in 62 Wikipedias	31	979	not listed: an ordinary word too
+Ursula	a first name of 94 people	12	0	listed by another rule
+Uzumaki	a character in 62 Wikipedias	0	0	name
+Vader	a character in 85 Wikipedias	3	0	listed by another rule
+Val	a first name of 69 people	0	0	not taken: short, and too few capitals in the sentences
+Valentine	a first name of 118 people	146	3	listed by another rule
+Valerie	a first name of 387 people	1	0	listed by another rule
+Van	a first name of 132 people	34	358	not listed: an ordinary word too
+Vanessa	a first name of 376 people	0	0	listed by another rule
+Vaughn	a first name of 58 people	1	0	listed by another rule
+Venom	a character in 44 Wikipedias	0	25	not listed: an ordinary word too
+Vera	a first name of 181 people	12	2	listed by another rule
+Vern	a first name of 84 people	0	1	not listed: an ordinary word too
+Verne	a first name of 41 people	6	0	listed by another rule
+Vernon	a first name of 471 people	3	0	listed by another rule
+Veronica	a first name of 179 people	6	0	listed by another rule
+Vic	a first name of 274 people	0	0	not taken: short, and too few capitals in the sentences
+Vicki	a first name of 146 people	0	0	listed by another rule
+Vicky	a first name of 84 people	6	0	listed by another rule
+Victor	a first name of 1485 people	10	25	not listed: an ordinary word too
+Victoria	a first name of 840 people	34	0	listed by another rule
+Vince	a first name of 273 people	2	0	listed by another rule
+Vincent	a first name of 1166 people	9	0	listed by another rule
+Viola	a first name of 76 people	1	26	not listed: an ordinary word too
+Violet	a first name of 185 people	4	68	listed by another rule
+Virgil	a first name of 163 people	7	0	listed by another rule
+Virginia	a first name of 619 people	70	0	listed by another rule
+Vito	a first name of 44 people	0	0	listed by another rule
+Vivian	a first name of 286 people	2	0	listed by another rule
+Vladimir	a first name of 97 people	209	0	listed by another rule
+Voldemort	a character in 76 Wikipedias	0	0	listed by another rule
+Wade	a first name of 197 people	5	6	listed by another rule
+Waldo	a first name of 76 people	4	0	not listed: an ordinary word too
+Walker	a first name of 127 people	8	57	not listed: an ordinary word too
+Wallace	a first name of 481 people	4	0	listed by another rule
+Wally	a first name of 284 people	1	1	not listed: an ordinary word too
+Walt	a first name of 221 people	6	0	listed by another rule
+Walter	a first name of 4195 people	10	0	listed by another rule
+Walton	a first name of 40 people	4	0	listed by another rule
+Wanda	a first name of 75 people	0	0	listed by another rule
+Ward	a first name of 166 people	5	73	not listed: an ordinary word too
+Wario	a character in 41 Wikipedias	0	0	name, added
+Warner	a first name of 73 people	3	0	listed by another rule
+Warren	a first name of 1088 people	2	3	not listed: an ordinary word too
+Washington	a first name of 191 people	296	0	listed by another rule
+Watson	a first name of 57 people	63	0	listed by another rule
+Wayland	a first name of 52 people	0	0	name
+Wayne	a first name of 1392 people	4	0	listed by another rule
+Weasley	a character in 77 Wikipedias	0	0	name
+Webster	a first name of 82 people	7	0	listed by another rule
+Weldon	a first name of 47 people	0	0	listed by another rule
+Wendell	a first name of 205 people	0	0	listed by another rule
+Wendy	a first name of 672 people	5	0	listed by another rule
+Werner	a first name of 76 people	2	0	name
+Wes	a first name of 152 people	1	0	not taken: short, and too few capitals in the sentences
+Wesley	a first name of 524 people	3	0	listed by another rule
+Weston	a first name of 51 people	0	0	listed by another rule
+Whitney	a first name of 174 people	4	0	listed by another rule
+Widow	a character in 43 Wikipedias	2	97	not listed: an ordinary word too
+Wilbert	a first name of 63 people	0	0	listed by another rule
+Wilbur	a first name of 232 people	3	0	listed by another rule
+Wiley	a first name of 56 people	1	0	listed by another rule
+Wilf	a first name of 41 people	0	0	name
+Wilfred	a first name of 359 people	0	0	listed by another rule
+Wilfrid	a first name of 148 people	0	0	name
+Wilhelm	a first name of 92 people	4	0	listed by another rule
+Will	a first name of 972 people	15	41856	not listed: an ordinary word too
+Willard	a first name of 360 people	1	0	listed by another rule
+William	a first name of 26557 people	241	0	listed by another rule
+Williams	a first name of 53 people	20	0	listed by another rule
+Willie	a first name of 845 people	5	0	listed by another rule
+Willis	a first name of 262 people	3	0	listed by another rule
+Willy	a first name of 49 people	2	11	listed by another rule
+Wilma	a first name of 54 people	2	0	listed by another rule
+Wilson	a first name of 365 people	30	0	listed by another rule
+Windu	a character in 46 Wikipedias	0	0	name
+Winfield	a first name of 80 people	0	0	name
+Winifred	a first name of 217 people	0	0	listed by another rule
+Winnie	a character in 92 Wikipedias	5	0	listed by another rule
+Winslow	a first name of 48 people	2	0	name
+Winston	a first name of 155 people	10	0	listed by another rule
+Winthrop	a first name of 57 people	0	0	listed by another rule
+Wolfgang	a first name of 53 people	6	0	listed by another rule
+Wolverine	a character in 62 Wikipedias	2	16	not listed: an ordinary word too
+Woman	a character in 106 Wikipedias	13	4225	not listed: an ordinary word too
+Wonder	a character in 106 Wikipedias	6	6546	not listed: an ordinary word too
+Woodpecker	a character in 41 Wikipedias	3	29	not listed: an ordinary word too
+Woodrow	a first name of 55 people	2	0	listed by another rule
+Woody	a first name of 81 people	6	7	not listed: an ordinary word too
+Wright	a first name of 60 people	24	0	listed by another rule
+Wukong	a character in 48 Wikipedias	0	0	name
+Wyatt	a first name of 86 people	1	0	listed by another rule
+Xavier	a first name of 229 people	1	0	listed by another rule
+Yannick	a first name of 41 people	0	0	name
+Yoda	a character in 68 Wikipedias	1	0	listed by another rule
+Yolanda	a first name of 47 people	2	0	listed by another rule
+Young	a first name of 43 people	14	4436	not listed: an ordinary word too
+Yury	a first name of 41 people	0	0	name
+Yvan	a first name of 73 people	0	0	name
+Yves	a first name of 296 people	1	0	listed by another rule
+Yvette	a first name of 101 people	0	0	listed by another rule
+Yvon	a first name of 138 people	0	0	name
+Yvonne	a first name of 336 people	0	0	listed by another rule
+Zac	a first name of 55 people	1	0	not taken: short, and too few capitals in the sentences
+Zach	a first name of 314 people	0	0	name
+Zachary	a first name of 309 people	4	0	listed by another rule
+Zack	a first name of 127 people	1	0	name
+Zane	a first name of 45 people	0	0	listed by another rule
+Zoe	a first name of 234 people	1	0	not taken: short, and too few capitals in the sentences
+Zorro	a character in 47 Wikipedias	6	0	listed by another rule
