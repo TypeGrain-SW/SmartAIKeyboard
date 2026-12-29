@@ -62,6 +62,11 @@ class CorrectorRepository(
      */
     private var spare: Corrector? = null
     private var spareLang: String? = null
+    /**
+     * The language of a word still open after a language switch (#964), null without one: while it is the spare, a
+     * language only passed on the way (en -> he -> ru) does not take its place. Set before [request].
+     */
+    @Volatile var wordLanguage: String? = null
     /** A phone Android calls low-RAM keeps no spare (#625). */
     private val lowRamDevice: Boolean by lazy {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
@@ -375,14 +380,18 @@ class CorrectorRepository(
         val back = spare?.takeIf { spareLang == lang }
         loadedLang = null // get() never pairs a language with the other one's corrector
         // The one to keep: the language left, or, when it was still loading, the spare kept before it.
+        // Or the spare that still has a word to check ([wordLanguage]): then the language left goes.
+        val waiting = spare?.takeIf { back == null && left != null && spareLang == wordLanguage }
         val candidate = when {
+            waiting != null -> spareLang?.let { waiting to it }
             left != null && leftLang != null -> left to leftLang
             back == null -> spare?.let { s -> spareLang?.let { s to it } }
             else -> null
         }
-        // The spare held now goes anyway when another one takes its place or none is kept: the room it
-        // frees counts towards the build.
-        val freed = spareLang?.takeIf { spare != null && spare !== candidate?.first }?.let { size(it, it in inHeap) } ?: 0L
+        // The spare held now goes anyway when another one takes its place or none is kept, and the language left
+        // when the spare stays instead: the room it frees counts towards the build.
+        val goes = if (waiting != null) leftLang else spareLang?.takeIf { spare != null && spare !== candidate?.first }
+        val freed = goes?.let { size(it, it in inHeap) } ?: 0L
         val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
         spare = keep?.first
         spareLang = keep?.second
