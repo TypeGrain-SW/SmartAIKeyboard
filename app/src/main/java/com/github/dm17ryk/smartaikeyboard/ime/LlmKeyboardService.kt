@@ -3756,7 +3756,7 @@ class LlmKeyboardService : InputMethodService() {
      * Middle slot = what space will commit; highlighted when that is a correction. A [phrase] the
      * word starts takes the right slot, or the word [meant] when it was typed on the wrong letters (#908).
      */
-    private fun renderSuggestions(word: String, result: Corrector.Result, emoji: String?, phrase: String?, meant: WrongLetters.Offer? = null) {
+    private fun renderSuggestions(word: String, result: Corrector.Result, emoji: String?, phrase: String?, meant: WrongLetters.Offer?) {
         strip?.showEmoji(emoji)
         // What Space commits, so tapping the middle slot does too: "user_paris" stays without capitals (#370).
         val auto = session.correctionOnSpace(result)
