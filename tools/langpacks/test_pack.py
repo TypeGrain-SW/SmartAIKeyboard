@@ -153,7 +153,7 @@ class Pack(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'x.txt')
             for lang, entry, there in (('de', 'schatz\nloch\nbaum', ['baum', 'bäume', 'loch', 'löcher', 'schatz', 'schätze']),
-                                       ('uk', 'тінь\nгай\nвікно', ['вікна', 'вікно', 'гай', 'гаї', 'тіні', 'тінь'])):
+                                       ('uk', 'тінь\nгай\nвікно', ['вікна', 'вікно', 'гай', 'гаї', 'тінь', 'тіні'])):
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(entry + '\n')
                 self.assertEqual(make_pack.rude_words([path], dict.fromkeys(there, 1), lang), there)
