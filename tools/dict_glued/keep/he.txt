@@ -3,6 +3,7 @@
 # "כלכך" and "כולכך" stay too: the prefix rule reads them as words with or without the list.
 אוקטן
 אזרק
+אחריכן
 אחשלי
 אלאבמה
 אמאלה
