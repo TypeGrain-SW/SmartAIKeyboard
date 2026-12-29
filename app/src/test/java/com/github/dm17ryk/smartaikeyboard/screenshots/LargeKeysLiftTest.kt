@@ -85,8 +85,13 @@ class LargeKeysLiftTest(
             if (hints) keepClearOfHints(letters, density)
             if (page.shift) oneBaselinePerRow(letters)
             // What #669 changes, which master fails: on the faces, the hints raised, room under the tails.
-            if (!hints || skinId !in PAST_FACE_WITH_HINTS) {
-                assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
+            assertTrue("$this: the letters reach past their faces ($above above, $below below): $shown", above > 0f && below > 0f)
+            // With no skin the capitals under their hints stood on the face's lower edge, Q's tail past it (#729).
+            if (skinId == "none" && page.shift) {
+                letters.forEach { l ->
+                    val room = l.face.bottom - l.ink.bottom
+                    assertTrue("$this: $room px under '${l.text}' at ${l.size} px", room >= CAPITAL_ROOM * l.size - ONE_PX)
+                }
             }
             // A honeycomb's hints sit at their hexagons' top points (#778), where the slanted edges hold them, not raised
             // with the page: one line in each row instead.
@@ -312,11 +317,11 @@ class LargeKeysLiftTest(
         /** DynamicKeyboardView.LARGE_TAIL_MARGIN_MECHANICAL: the same on a mechanical key's face. */
         private const val TAIL_MARGIN_MECHANICAL = 0.05f
 
+        /** The room under a capital that keeps it off the face's lower edge (#729), as a share of its size. */
+        private const val CAPITAL_ROOM = 0.05f
+
         /** Any letter page has at least this many letters. */
         private const val MIN_LETTERS = 20
-
-        /** The look with no skin, whose capitals with hints and Shift still reach its face's lower edge (#729). */
-        private val PAST_FACE_WITH_HINTS = setOf("none")
 
         /** The look with no skin and every skin but those of ring glyphs (laid out by their faces): the seven of #669 among them. */
         private val SKINS = listOf("none") + Skins.ALL.filter { it.letterStyle != LetterStyle.RINGS }.map { it.id }
