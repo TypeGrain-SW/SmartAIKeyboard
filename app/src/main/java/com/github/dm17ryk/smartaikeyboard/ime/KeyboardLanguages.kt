@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 
 /**
@@ -80,8 +81,8 @@ data class LanguageChoice(
  */
 class KeyboardLanguages(
     private val context: Context,
-    /** The installed language packs (#476 step 4); none yet. */
-    private val packs: () -> List<PackSource> = { emptyList() },
+    /** The installed language packs (#945). */
+    private val packs: () -> List<PackSource> = { LanguagePacks.store(context).installed() },
 ) {
     private val prefs = TypingPrefs(context)
 
@@ -104,8 +105,8 @@ class KeyboardLanguages(
             installed.values.filter { pack -> bundled.none { it.id == pack.id } }.map { Found(it.manifest, null, it) }
     }
 
-    /** What is stored now: when it is equal to what it was, [enabled] gives the same languages. */
-    fun stored(): Pair<String?, String?> = prefs.languages to prefs.languageLayouts
+    /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] gives the same languages. */
+    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.manifest.version })
 
     /** The languages the keyboard types, in the order of the language key. Never empty. */
     fun enabled(): List<KeyboardLanguage> = enabled(found())

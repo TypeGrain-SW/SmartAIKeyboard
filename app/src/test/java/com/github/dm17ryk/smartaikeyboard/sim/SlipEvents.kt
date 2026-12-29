@@ -54,6 +54,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
  * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_load`, `llm_fallback`, `mlkit_start`, `translate_download` | IGNORED | app health and tools |
  * | `catalog_refresh`, `model_download` | IGNORED | the models catalogue fetched and model files downloaded (#327): outside typing |
+ * | `language_pack` | IGNORED | what is wrong with a language pack that was downloaded or installed (#945): outside typing |
  * | `style_own` | IGNORED | the Fix & style panel ran the user's own instruction (#328): its answer is only shown; Insert or Add puts it in later, with the panel in place of the keys |
  * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286), with the animator's and the keys' window's state (#331): app health, the keys are in place after it |
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
@@ -108,7 +109,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
+            "catalog_refresh", "model_download", "language_pack", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
             "name_lowered", "image_clip", "clip_chip_settings", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
             "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }
