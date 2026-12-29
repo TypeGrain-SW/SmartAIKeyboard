@@ -4389,8 +4389,11 @@ class Corrector(
         private const val MAX_SHORT_WORD_COST = 1.2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */
         private const val OFFERED_AT = 1
-        /** Bottom-row letters sit about 1.45 key widths above the space bar. */
-        private const val NEAR_SPACE = 2.0
+        /**
+         * Bottom-row letters sit about 1.45 key widths above the space bar. The outermost ones that count, the
+         * Russian "я" and "ю", are 2.06 from its ends on the keys as drawn (#1026); the next row begins at 2.6.
+         */
+        private const val NEAR_SPACE = 2.1
         /**
          * Most two candidates' typing costs ([distanceOf]) may differ for them to count as equally close
          * to what was typed, so that the word before decides between them ([byWordBefore], #416): well

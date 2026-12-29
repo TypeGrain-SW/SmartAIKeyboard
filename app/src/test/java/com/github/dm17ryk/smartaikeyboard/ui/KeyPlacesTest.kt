@@ -35,18 +35,18 @@ class KeyPlacesTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-port-xxhdpi")
-    fun `the letters are where the corrector has them on a narrow phone`() = compareAll(largeKeys = true)
+    fun `the letters are where the corrector has them on a narrow phone`() = compareAll(upright = true)
 
     @Test
     @Config(qualifiers = "w480dp-h960dp-port-xxhdpi")
-    fun `the letters are where the corrector has them on a wide phone`() = compareAll(largeKeys = true)
+    fun `the letters are where the corrector has them on a wide phone`() = compareAll(upright = true)
 
-    /** Too wide for the large keys layout: the standard page is drawn, and measured, instead. */
+    /** Mostly too wide for the large keys layout: the standard page is drawn, and measured, instead. */
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
-    fun `the letters are where the corrector has them on a phone turned sideways`() = compareAll(largeKeys = false)
+    fun `the letters are where the corrector has them on a phone turned sideways`() = compareAll(upright = false)
 
-    private fun compareAll(largeKeys: Boolean) {
+    private fun compareAll(upright: Boolean) {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val languages = KeyboardLanguage.all(activity)
         assertEquals(setOf("en", "ru", "he"), languages.map { it.id }.toSet())
@@ -54,13 +54,18 @@ class KeyPlacesTest {
             // How far apart the rows are drawn: with the digit row first, the page the others are measured against.
             val rowPx = HashMap<Boolean, Double>()
             val stretch = HashMap<Boolean, Double>()
+            var standardOnly = true
             for (digits in listOf(true, false)) {
                 val what = "${language.id}, large $large, digit row $digits"
-                val style = KeyboardStyle().let { if (large) it.withLargeKeys() else it }.withNumberRow(digits).copy(entrance = false)
+                val style = KeyboardStyle().let { if (large) it.withLargeKeys() else it }
+                    // Both layouts' settings: turned sideways, the standard page with its own stands in for the large keys.
+                    .copy(numberRow = digits, largeNumberRow = digits, entrance = false)
                 val keyboard = DynamicKeyboardView(activity) { }.also { it.style = style }
                 val standard = KeyboardLoader.load(activity, language.resId)
                 val page = keyboard.letterPage(standard)
-                assertEquals(what, large && largeKeys, page.largeKeys)
+                // Upright the large keys always fit; sideways only some languages' do.
+                if (upright || !large) assertEquals(what, large, page.largeKeys)
+                if (page.largeKeys) standardOnly = false
                 val geometry = keysOf(standard, page, keyboard).geometry()
                 val drawn = draw(activity, keyboard, page)
                 val letters = page.letterRows.flatMap { row -> row.keys.map { it.label } }.filter { it.length == 1 }.map { it[0].lowercaseChar() }
@@ -83,9 +88,10 @@ class KeyPlacesTest {
                 rowPx[digits] = perRow.last()
                 stretch[digits] = counted.last()
             }
-            assertEquals("${language.id}, large $large: rows farther apart without the digit row",
+            assertEquals("${language.id}, large $large: as much farther apart without the digit row",
                 rowPx.getValue(false) / rowPx.getValue(true), stretch.getValue(false) / stretch.getValue(true), 0.02)
-            assertTrue(rowPx.getValue(false) > rowPx.getValue(true))
+            // Only there: the large keys layout has as many rows of letters as the standard page has with its digits.
+            if (standardOnly) assertTrue("${language.id}: $rowPx", rowPx.getValue(false) > rowPx.getValue(true))
         }
     }
 
