@@ -322,6 +322,39 @@ class SplitCorrectionTest {
         assertAuto(c, "кто", "ктож")
     }
 
+    private fun firstTouch(typed: String, dx: Float): List<Touch?> = List(typed.length) { Touch(if (it == 0) dx else 0f, 0f) }
+
+    @Test
+    fun `a one-letter word glued onto the next word is not dropped (#1002)`() {
+        for ((typed, right, previous) in listOf(
+            Triple("Алучше", "А лучше", BigramModel.START), Triple("алучше", "а лучше", BigramModel.START), Triple("алучше", "а лучше", "что"),
+            Triple("ивсе", "и все", BigramModel.START), Triple("аесли", "а если", "что"),
+        )) {
+            assertAuto(ru, right, typed, previous)
+            val r = ru.correct(typed, previous, firstTouch(typed, 0.1f))
+            assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            assertEquals("$previous $typed: $r", right, r.suggestions.first().text)
+        }
+    }
+
+    @Test
+    fun `a stray letter before a word is still taken out (#1002)`() {
+        // "ы" and "п" are no words of their own; "и" is next to "м", and "а" typed twice is one key.
+        for ((typed, right) in listOf("ылучше" to "лучше", "плучше" to "лучше", "имне" to "мне")) assertAuto(ru, right, typed, BigramModel.START)
+        // A first key hit near its edge is a slip.
+        for (dx in listOf(-0.45f, 0.45f)) {
+            val r = ru.correct("алучше", BigramModel.START, firstTouch("алучше", dx))
+            assertEquals("$dx: $r", "лучше", r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a word fixed by hand to the word without its first letter stays so (#1002)`() {
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { repeat(2) { learnFix("алучше", "лучше") } }
+        assertAuto(c, "лучше", "алучше", BigramModel.START)
+    }
+
     @Test
     fun `a short word is measured in letters (#384)`() {
         assertEquals(2, Corrector.letterCount("он"))

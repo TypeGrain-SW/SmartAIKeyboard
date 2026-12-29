@@ -66,7 +66,10 @@ class Corrector(
     wordMarks: String = "",
     /** [LanguageRules.rareSpellingSlipLength]: where [Config.spellingSlipRareLength] leaves it to the language. */
     private val rareSpellingSlipLength: Int = Int.MAX_VALUE,
-    /** [LanguageRules.gluedParticles]: letters that are a word of their own when typed onto a word ([gluedParticle]). */
+    /**
+     * [LanguageRules.gluedParticles]: letters that are a word of their own when typed onto a word ([gluedParticle]). A
+     * language that has them also keeps a one-letter word glued onto the next one ([gluedFirstWord]).
+     */
     private val gluedParticles: String = "",
 ) {
     data class Config(
@@ -1603,7 +1606,10 @@ class Corrector(
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
                 farKeyDiscount, veryRare, typedWordScore))
         }
-        val judged = gereshForSplit(judgedByKeys, lower)
+        val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
+            ?.let { gluedFirstWord(lower, it, touches?.takeIf { t -> t.size == lower.length }?.first(), context) }
+        glued?.let { particleSplit = it.split }
+        val judged = gereshForSplit(glued?.pick ?: judgedByKeys, lower)
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
             ?: judged
@@ -2372,6 +2378,31 @@ class Corrector(
             dropped && picked.cost >= config.extraCost && id < GLUED_WORDS -> GluedParticle(Pick(null, Kept.OFFERED), split)
             else -> null
         }
+    }
+
+    /**
+     * [typed] is a word of one letter glued onto the next word ("алучше" is "а лучше"), and [picked], the word about
+     * to go in, drops that letter ("лучше"): the front twin of [gluedParticle] (#1002). Where the word pair data has
+     * the two words, they go in; where it does not, the typed word stays, with the two words first on the strip.
+     *
+     * The letter still goes as a stray press where it is next to the first key of the word or the same key ("имне"),
+     * where it was hit near its edge ([touch]), and where [picked] leads the two words by more than
+     * [GLUED_FIRST_LEAD]. Only one of the [GLUED_FIRST_WORDS] most common words of the language counts, so a single
+     * letter the word list has as an abbreviation does not. Only in a language whose short words are typed onto their
+     * neighbours ([gluedParticles], Russian): in Hebrew such a letter is a prefix, and in English "a" and "i" were
+     * dropped 13 times in 980 glued pairs of running text, too few for the stray letters that would then stay.
+     */
+    private fun gluedFirstWord(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
+        if (gluedParticles.isEmpty() || typed.length < 3 || picked.kind != Kind.CORRECTION) return null
+        if (spellingKey(picked.text) != spellingKey(typed.substring(1))) return null
+        val left = typed.take(1)
+        val leftId = lexicon.rank(left)?.takeIf { it < GLUED_FIRST_WORDS } ?: return null
+        if (typed[1] == typed[0] || (geometry.neighbourDistance(typed[1], typed[0]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE) return null
+        if (touch != null && maxOf(abs(touch.dx), abs(touch.dy)) >= SLIPPED_TOUCH) return null
+        val rightId = lexicon.rank(picked.text) ?: return null
+        val split = split(left, picked.text, splitLogProb(context, left, picked.text) ?: return null, config.splitCost)
+        if (picked.score - split.score > GLUED_FIRST_LEAD) return null
+        return GluedParticle(if (bigrams?.hasPair(leftId, rightId) == true) Pick(split.text) else Pick(null, Kept.OFFERED), split)
     }
 
     /**
@@ -4158,6 +4189,16 @@ class Corrector(
          * with 20,000 a stray last key is put right less often (89.2% for 89.4%).
          */
         private const val GLUED_WORDS = 1000
+
+        /**
+         * The most common words among which a word of one letter counts as one that may be glued onto the next
+         * ([gluedFirstWord]): Russian "я", "в", "и", "с", "у", "а", "о" and "к" are among the first 38, and "п" (page)
+         * is the 82nd.
+         */
+        private const val GLUED_FIRST_WORDS = 60
+
+        /** The most the word without its first letter may lead the two words by where the letter is kept ([gluedFirstWord]). */
+        private const val GLUED_FIRST_LEAD = 3.0
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
