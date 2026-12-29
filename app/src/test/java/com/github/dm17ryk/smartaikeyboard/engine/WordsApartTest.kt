@@ -12,16 +12,14 @@ class WordsApartTest {
 
     @Test
     fun `a one-letter word before an abbreviation in small letters stays apart`() {
-        for (context in listOf(null, BigramModel.START, "и", "это")) {
+        for (context in listOf(null, BigramModel.START, "и", "под")) {
             for (word in listOf("с", "в", "у", "о", "к", "об", "на")) assertNull("$context $word ии", ru.tryMerge(word, "ии", context))
         }
     }
 
     @Test
     fun `two common words stay apart`() {
-        assertNull(ru.tryMerge("цвет", "очков", "под"))
-        assertNull(ru.tryMerge("сказал", "и", "не"))
-        assertNull(ru.tryMerge("был", "и", "кораблей"))
+        for (context in listOf(null, "под")) assertNull(ru.tryMerge("цвет", "очков", context))
         assertNull(en.tryMerge("flash", "cards", "use"))
     }
 
