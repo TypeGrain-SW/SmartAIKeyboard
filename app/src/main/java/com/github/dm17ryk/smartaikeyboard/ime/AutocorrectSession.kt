@@ -259,6 +259,8 @@ class AutocorrectSession(
         val last: CommittedWord?,
         val fields: List<Pair<String, Any?>>,
         val startOfSentence: Boolean = false,
+        /** The language [fix] is in, when the word was typed on the wrong letters ([offerOtherLetters]). */
+        val letters: String? = null,
     )
     private var recheckOffer: RecheckOffer? = null
 
@@ -551,6 +553,37 @@ class AutocorrectSession(
      */
     val recheckOffered: Pair<String, String>? get() = recheckOffer?.takeIf { word.isEmpty() }?.let { it.earlier to it.fix }
 
+    /** The language of the word in [recheckOffered], when that is the last word typed, on the wrong letters (#982). */
+    val offeredLetters: String? get() = recheckOffer?.takeIf { word.isEmpty() }?.letters
+
+    /**
+     * The word [typed], just finished with a space, was typed on the wrong letters and meant [meant] in the
+     * language [lang] (#982): it is offered as the fix of an earlier word is ([recheckOffered]), and ends as that
+     * does. Space changed nothing for it. False, with nothing offered, when another fix is, or the word is not
+     * the last one in the text any more, or the cursor moved since [moves] ([cursorMoves]) was read, at that space.
+     */
+    fun offerOtherLetters(typed: String, meant: String, lang: String, moves: Int = cursorMoves): Boolean {
+        val last = lastFinished ?: return false
+        if (moves != cursorMoves) return false
+        if (word.isNotEmpty() || recheckOffer != null || last.asTyped != typed || target.hasSelection()) return false
+        val offer = RecheckOffer(last.committed, meant, " ", last.typed, touches = null, of = last.id, last = null, fields = emptyList(), letters = lang)
+        if (!stands(offer)) return false
+        recheckOffer = offer
+        return true
+    }
+
+    /** Counts the times the cursor was moved: what was asked before a move is not for the word at the new place. */
+    var cursorMoves = 0
+        private set
+
+    /** Whether the text before the cursor still is what [offer] is for, a word of its own. */
+    private fun stands(offer: RecheckOffer): Boolean {
+        val expected = offer.earlier + offer.after
+        val before = target.textBefore(expected.length + 1)?.toString() ?: return false
+        val glued = before.getOrNull(before.length - expected.length - 1)
+        return before.endsWith(expected) && (glued == null || endsWord(glued))
+    }
+
     /**
      * The fix offered for the word before the last one ([recheckOffered]) was tapped: it takes that word's
      * place, when the text from it to the cursor is still as the offer left it. Learned as a suggestion
@@ -562,21 +595,23 @@ class AutocorrectSession(
         val o = recheckOffer ?: return false
         recheckOffer = null
         if (word.isNotEmpty() || target.hasSelection()) return false
-        val expected = o.earlier + o.after
-        val before = target.textBefore(expected.length + 1)?.toString() ?: return false
-        val glued = before.getOrNull(before.length - expected.length - 1)
-        if (!before.endsWith(expected) || (glued != null && !endsWord(glued))) return false
+        if (!stands(o)) return false
         keepRestored()
         correctedAtMark = null
-        target.deleteBefore(expected.length)
+        target.deleteBefore(o.earlier.length + o.after.length)
         target.commit(o.fix + o.after)
         val id = takeWordId()
-        trace("recheck", o.fields +listOf("made" to true, "how" to "tap", "n" to id))
-        // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
-        val replaces = if (o.last != null) 2 else 1
-        onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id,
-            startOfSentence = o.startOfSentence))
-        o.last?.let(onCommitted)
+        if (o.letters != null) {
+            // The letters typed were no word of this language: their entry goes, and nothing is learned (#908).
+            onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = null, replaces = 1, id = id, dropped = true))
+        } else {
+            trace("recheck", o.fields + listOf("made" to true, "how" to "tap", "n" to id))
+            // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
+            val replaces = if (o.last != null) 2 else 1
+            onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id,
+                startOfSentence = o.startOfSentence))
+            o.last?.let(onCommitted)
+        }
         previousWords = emptyList()
         undo = null
         head = null
@@ -599,6 +634,7 @@ class AutocorrectSession(
 
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
+        cursorMoves++
         keepRestored()
         // "I." elsewhere in the text is not the word just corrected: a letter there must not restore it.
         correctedAtMark = null
