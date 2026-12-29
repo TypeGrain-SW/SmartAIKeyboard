@@ -222,6 +222,16 @@
 дезайнер	дизайнер
 # Written as said (#570): no Russian word is spelled so.
 севодня	сегодня
+# й for и (#906): too bold a pair for the spelling slips, so the word's forms stand here.
+андройд	андроид
+андройда	андроида
+андройду	андроиду
+андройдом	андроидом
+андройде	андроиде
+андройды	андроиды
+андройдов	андроидов
+андройдам	андроидам
+андройдами	андроидами
 # A particle glued on (#753): "еслиб" was typed and kept on the phone. Without the table it was put in
 # as "если", the particle lost, or kept once learned.
 хотяб	хотя б

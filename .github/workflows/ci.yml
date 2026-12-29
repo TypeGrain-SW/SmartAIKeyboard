@@ -53,6 +53,7 @@ jobs:
         run: |
           ./gradlew --console=plain :app:assembleDebug
           ./gradlew --console=plain :app:testDebugUnitTest --tests '*.AbbreviationsTest'
+          ./gradlew --console=plain :app:compileDebugAndroidTestSources
           ./gradlew --console=plain :app:assemblePlay
           ./gradlew --console=plain :app:testPlayUnitTest --tests '*.AbbreviationsTest'
           ./gradlew --console=plain :app:lintAnalyzeDebug
@@ -125,6 +126,10 @@ jobs:
 
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
+
+      # They need a device to run, so here they are only compiled: for five days they did not, unseen (#991).
+      - name: Device tests compile
+        run: ./gradlew --console=plain :app:compileDebugAndroidTestSources
 
       # The release and the bridge check who signed their APK with this script. It broke unseen when the
       # runner image got a new apksigner (#904): here it must find the one signer of the debug APK.

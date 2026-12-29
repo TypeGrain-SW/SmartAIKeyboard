@@ -178,7 +178,7 @@ private fun showToken(ctx: Context, box: LinearLayout) {
 }
 
 /** A horizontal bar: [percent] filled, or moving while the size is not known and it [running]. */
-private fun progressBar(ctx: Context, percent: Int, running: Boolean) =
+internal fun progressBar(ctx: Context, percent: Int, running: Boolean) =
     ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = PERCENT
         isIndeterminate = percent < 0 && running

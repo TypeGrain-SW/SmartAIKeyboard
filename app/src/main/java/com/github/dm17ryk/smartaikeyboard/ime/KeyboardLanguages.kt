@@ -172,6 +172,10 @@ class KeyboardLanguages(
         return true
     }
 
+    /** Whether the language of [pack] has keys: a layout of its own that can be read, or one of the app's. */
+    fun canType(pack: PackSource): Boolean =
+        pack.id in KeyboardLanguage.BUNDLED_IDS || onLayout(Found(pack.manifest, null, pack), null) != null
+
     /** Stores [shown] as the languages on, and after them those stored that this phone cannot show now: they may come back. */
     private fun store(shown: List<String>) {
         val here = found().filter { onLayout(it, null) != null }.map { it.manifest.id }

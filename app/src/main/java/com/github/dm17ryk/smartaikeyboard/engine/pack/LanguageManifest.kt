@@ -65,7 +65,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 3
+        const val FORMAT = 4
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
