@@ -1,0 +1,72 @@
+package com.github.dm17ryk.smartaikeyboard.voice.own
+
+/**
+ * What [OwnSpeech] tells while it listens. Every [Began] is followed by one [Final], unless listening is
+ * cancelled or fails. The texts are not in toString, so that no log can hold them by mistake.
+ */
+sealed interface SpeechEvent {
+    /** The user began to speak. */
+    data object Began : SpeechEvent
+
+    /** The piece being spoken, as understood so far; only from models with live text. */
+    class Live(val text: String) : SpeechEvent {
+        override fun toString() = "Live"
+    }
+
+    /** The piece is complete. Blank when nothing was understood: a cough, a door. */
+    class Final(val text: String) : SpeechEvent {
+        override fun toString() = "Final"
+    }
+
+    /** Nobody has spoken for [OwnSpeech.SILENCE_MS]; told once until the next [Began]. Listening goes on. */
+    data object Silence : SpeechEvent
+
+    /** Everything said before [Listening.finish] is told. The last event. */
+    data object Ended : SpeechEvent
+
+    /** It did not work. The last event. */
+    data class Failed(val why: Refusal) : SpeechEvent
+}
+
+/** Why own recognition cannot be used. */
+enum class Refusal {
+    /** The phone has another processor, or the app came without the library: never on this phone. */
+    NO_LIBRARY,
+
+    /** The phone has too little memory for the model: never on this phone. */
+    SMALL_PHONE,
+
+    /** Too little memory is free now. */
+    NO_MEMORY_NOW,
+
+    /** A file of the model is not there. */
+    NO_MODEL,
+
+    /** The model did not load, or stopped working. */
+    BROKEN,
+
+    /** The phone is too slow: more than [OwnSpeech.BEHIND_MS] of speech waits to be recognized. */
+    TOO_SLOW,
+}
+
+/** One time of listening. The calls return at once, on any thread. */
+interface Listening {
+    /** The next sound of the microphone: 16,000 samples a second, one channel, -1 to 1. It is copied. */
+    fun feed(samples: FloatArray, count: Int = samples.size)
+
+    /** The same as 16-bit samples, as AudioRecord gives them. */
+    fun feed(samples: ShortArray, count: Int = samples.size)
+
+    /** The user is done: what was said is still recognized and told, then [SpeechEvent.Ended]. */
+    fun finish()
+
+    /** Ends at once. Called on the thread of the events, no event comes after it. */
+    fun cancel()
+}
+
+/** The user's own words, which the recognizer should know. */
+class Hints(
+    val words: List<String> = emptyList(),
+    /** Whether a word, in small letters, is in the dictionary: such a word is never replaced. Called off the main thread. */
+    val isWord: (String) -> Boolean = { true },
+)

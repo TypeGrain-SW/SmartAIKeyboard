@@ -1,0 +1,140 @@
+package com.github.dm17ryk.smartaikeyboard.voice.own
+
+import java.io.File
+import java.util.PriorityQueue
+
+/** A thread that runs when the test says so, with a clock of its own. */
+internal class FakeWorker : OwnSpeech.Worker {
+    private class Later(val at: Long, val task: () -> Unit)
+
+    private val tasks = ArrayDeque<() -> Unit>()
+    private val later = PriorityQueue<Later>(compareBy { it.at })
+    var now = 0L
+        private set
+    val waiting get() = tasks.size
+
+    override fun post(task: () -> Unit) {
+        tasks += task
+    }
+
+    override fun after(delayMs: Long, task: () -> Unit): () -> Unit {
+        val entry = Later(now + delayMs, task)
+        later += entry
+        return { later -= entry }
+    }
+
+    /** Runs the next task. */
+    fun step() = tasks.removeFirst()()
+
+    /** Runs all that is there. */
+    fun run() {
+        while (tasks.isNotEmpty()) step()
+    }
+
+    fun pass(ms: Long) {
+        val end = now + ms
+        run()
+        while (later.isNotEmpty() && later.peek()!!.at <= end) {
+            val next = later.remove()
+            now = next.at
+            next.task()
+            run()
+        }
+        now = end
+    }
+}
+
+/** Loads fake models; any sound but silence is speech to them. */
+internal class FakeLoader : ModelLoader {
+    var library = true
+    var loadError: Throwable? = null
+    var recognizeError: Throwable? = null
+    var loads = 0
+    var loadedNow = 0
+    var openStreams = 0
+    val names = mutableListOf<String>()
+
+    /** What the model after a pause gets, piece by piece, and what it answers; "piece 1" and so on when empty. */
+    val pieces = mutableListOf<FloatArray>()
+    val answers = ArrayDeque<String>()
+    var whileRecognizing: () -> Unit = {}
+    val hints = mutableListOf<List<String>>()
+
+    override fun hasLibrary() = library
+
+    override fun load(model: OwnModel): LoadedModel {
+        loadError?.let { throw it }
+        loads++
+        loadedNow++
+        names += model.name
+        return if (model.kind == OwnModel.Kind.LIVE) Live() else AfterPause()
+    }
+
+    private inner class Live : LiveModel {
+        override fun open(hints: Hints): LiveStream {
+            this@FakeLoader.hints += hints.words
+            openStreams++
+            return Stream()
+        }
+
+        override fun release() {
+            loadedNow--
+        }
+    }
+
+    /** One more word for each block of speech; a pause after a second of silence. */
+    private inner class Stream : LiveStream {
+        private var words = 0
+        private var silence = 0
+
+        override fun accept(samples: FloatArray): String {
+            recognizeError?.let { throw it }
+            if (Level.peak(samples) > 0.1f) {
+                words++
+                silence = 0
+            } else {
+                silence++
+            }
+            return (1..words).joinToString(" ") { "w$it" }
+        }
+
+        override fun isPause() = silence >= 10
+
+        override fun next() {
+            words = 0
+            silence = 0
+        }
+
+        override fun release() {
+            openStreams--
+        }
+    }
+
+    private inner class AfterPause : PauseModel {
+        override val detector = object : SpeechDetector {
+            override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) 0.9f else 0.1f
+            override fun reset() = Unit
+        }
+
+        override fun recognize(samples: FloatArray): String {
+            pieces += samples
+            whileRecognizing()
+            recognizeError?.let { throw it }
+            return answers.removeFirstOrNull() ?: "piece ${pieces.size}"
+        }
+
+        override fun release() {
+            loadedNow--
+        }
+    }
+}
+
+internal object Sound {
+    fun speech(ms: Int, loud: Float = 0.3f) = FloatArray(ms * SAMPLE_RATE / 1000) { if (it % 2 == 0) loud else -loud }
+    fun silence(ms: Int) = FloatArray(ms * SAMPLE_RATE / 1000)
+}
+
+internal fun model(folder: File, kind: OwnModel.Kind, name: String = "test"): OwnModel {
+    val file = File(folder, "model").apply { writeText("x") }
+    return OwnModel(name, kind, file, file, file, file, memoryMb = 400, phoneMb = 3000)
+}
