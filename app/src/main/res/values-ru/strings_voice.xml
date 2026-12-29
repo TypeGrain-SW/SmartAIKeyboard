@@ -13,9 +13,9 @@
     <string name="voice_no_language">Распознавание речи на этом телефоне не знает этого языка: %1$s.</string>
     <string name="voice_needs_online">Без интернета на этом телефоне недоступно: %1$s. Онлайн-распознавание можно разрешить в настройках голосового ввода.</string>
     <string name="voice_private_only_phone">Без интернета на этом телефоне недоступно: %1$s. В режиме инкогнито и в приватных полях ничего не отправляется в интернет.</string>
-    <string name="voice_download_offer">Сначала нужно скачать язык: %1$s. Для этого один раз нужен интернет (Wi-Fi).</string>
-    <string name="voice_download_asked">Android получил запрос скачать язык: %1$s. Для этого один раз нужен интернет (Wi-Fi). Когда язык скачается, нажмите на микрофон.</string>
-    <string name="voice_downloading">Телефон скачивает язык, когда есть интернет (Wi-Fi): %1$s. Попробуйте через несколько минут.</string>
+    <string name="voice_download_offer">Сначала нужно скачать язык: %1$s. Один раз нужен интернет (Wi-Fi).</string>
+    <string name="voice_download_asked">Android получил запрос скачать язык: %1$s. Один раз нужен интернет (Wi-Fi).</string>
+    <string name="voice_downloading">Скачивается, когда есть интернет (Wi-Fi): %1$s. Попробуйте через несколько минут.</string>
     <string name="voice_microphone_busy">Микрофон сейчас недоступен. Возможно, его использует другое приложение.</string>
     <string name="voice_busy">Распознавание речи занято. Попробуйте чуть позже.</string>
     <string name="voice_no_recognizer">На этом телефоне нет распознавания речи, которое может использовать Typegrain.</string>

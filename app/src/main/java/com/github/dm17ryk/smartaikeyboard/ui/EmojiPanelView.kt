@@ -102,7 +102,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private val empty = PanelText(context).apply {
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        text = "Emoji you use will appear here"
+        text = context.getString(R.string.emoji_none_yet)
         visibility = GONE
     }
 
@@ -112,7 +112,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private val backspace = ImageView(context).apply {
         setImageResource(R.drawable.ic_key_backspace)
         scaleType = ImageView.ScaleType.CENTER
-        contentDescription = "Delete"
+        contentDescription = context.getString(R.string.key_name_delete)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -150,14 +150,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         tabs += ImageView(context).apply {
             setImageResource(R.drawable.ic_tb_recent)
             scaleType = ImageView.ScaleType.CENTER
-            contentDescription = "Recently used"
+            contentDescription = context.getString(R.string.emoji_recent_desc)
         }
         list.forEach { g ->
             tabs += TextView(context).apply {
                 text = TAB_ICONS[g.name] ?: g.emoji.first().base
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                contentDescription = g.name
+                contentDescription = TAB_NAMES[g.name]?.let(context::getString) ?: g.name
                 // Inside the selected tab's highlight, so a large font's emoji never hides it.
                 fitGlyph(this, dp(TAB_DP - 2 * TAB_INSET_X_DP), dp(BAR_DP - 2 * TAB_INSET_Y_DP))
             }
@@ -380,6 +380,19 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
             "Objects" to "💡",
             "Symbols" to "❤️",
             "Flags" to "🏁",
+        )
+
+        /** What a screen reader says for a tab, by Unicode group name; an unknown group has its English name. */
+        val TAB_NAMES = mapOf(
+            "Smileys & Emotion" to R.string.emoji_group_smileys,
+            "People & Body" to R.string.emoji_group_people,
+            "Animals & Nature" to R.string.emoji_group_animals,
+            "Food & Drink" to R.string.emoji_group_food,
+            "Travel & Places" to R.string.emoji_group_travel,
+            "Activities" to R.string.emoji_group_activities,
+            "Objects" to R.string.emoji_group_objects,
+            "Symbols" to R.string.emoji_group_symbols,
+            "Flags" to R.string.emoji_group_flags,
         )
     }
 }
