@@ -154,7 +154,7 @@ class Words(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, 'x.txt')
             with open(path, 'w', encoding='utf-8', newline='\n') as f:
-                f.writelines('es un municipio de %s\n#\nla casa\n' % ('a' * (i % 50 + 1)) for i in range(pack_words.MAX_FRAME + 500))
+                f.writelines('%s | es un municipio de ella\n#\nla casa\n' % ('a' * (i % 50 + 1)) for i in range(pack_words.MAX_FRAME + 500))
             counts = pack_words.read_counts([path], pack_words.lowering('es'))
         self.assertEqual(counts.inside['municipio'], pack_words.MAX_FRAME)
         self.assertEqual(counts.inside['casa'], pack_words.MAX_FRAME + 500)

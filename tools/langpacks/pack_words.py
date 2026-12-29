@@ -7,8 +7,8 @@ frequency is  weight * (its share of Tatoeba) + (1 - weight) * (its share of Wik
 tuning part of Tatoeba (README.md). Names count by Wikipedia alone: Tatoeba has a handful of them in every tenth
 sentence.
 
-A sentence that starts with the same FRAME words as MAX_FRAME others is left out of the count: the articles a bot wrote
-about every village ("Муніципалітет у Франції, у регіоні ...").
+A sentence is left out of the count when MAX_FRAME others have the same FRAME words at its start or behind its first
+two: the articles a bot wrote about every village ("Монтеро — муніципалітет у Франції, у регіоні ...").
 
 What is left out, one rule after another (the reason goes to dropped.tsv, for a person to read):
   rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia
@@ -56,7 +56,7 @@ SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'lb'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
-MANY = 1500000  # forms held at once; above it those seen once are forgotten
+MANY = 1200000  # forms held at once; above it those seen once are forgotten
 
 
 def forget_rare(counts, many=MANY):
@@ -75,11 +75,11 @@ def lines_of(paths):
     for path in paths:
         with open(path, encoding='utf-8') as f:
             for line in f:
-                start = line.split(' ', FRAME)
-                if len(start) > FRAME:
-                    slot = zlib.crc32(' '.join(start[:FRAME]).encode('utf-8')) & 0x7fffff
-                    if seen[slot] >= MAX_FRAME:
-                        continue
+                start = line.split(' ', FRAME + 2)
+                slots = [zlib.crc32(' '.join(start[i:i + FRAME]).encode('utf-8'), i) & 0x7fffff for i in (0, 2) if len(start) > i + FRAME]
+                if any(seen[slot] >= MAX_FRAME for slot in slots):
+                    continue
+                for slot in slots:
                     seen[slot] += 1
                 yield line
 

@@ -87,8 +87,8 @@ people write to each other. `read_text.py` turns both into sentences:
 - **Held out:** a hash of a Tatoeba sentence's words puts it into one of three parts: 90% are counted, 5% choose the
   weights, 5% are only reported on. The same sentence is always in the same part, so none is both counted and measured.
 - **Wikipedia:** running text only. Lists, captions, titles in italics and sentences in other languages are left out, the
-  same sentence counts once, and of the sentences that start with the same four words only the first 1,000 count (bots
-  wrote an article for every village).
+  same sentence counts once, and of the sentences with the same four words at their start or behind the first two only
+  the first 1,000 count (bots wrote an article for every village).
 
 `pack_words.py` mixes and cleans them. Its head lists the rules: rare words, single letters, codes, words of other
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
