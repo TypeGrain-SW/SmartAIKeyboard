@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
@@ -143,7 +144,10 @@ internal class LanguagePackWork(
         return true
     }
 
-    fun languages() = KeyboardLanguages(app) { store.installed() }
+    /** The installed packs. */
+    fun packs(): List<PackSource> = store.installed()
+
+    private fun languages() = KeyboardLanguages(app, ::packs)
 
     private fun <T> work(task: () -> T, done: (T) -> Unit) = background.execute {
         val result = task()

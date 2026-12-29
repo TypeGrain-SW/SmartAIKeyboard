@@ -44,7 +44,7 @@ object LanguagesUi {
 
     internal fun work(ctx: Context) = work ?: LanguagePackWork.of(ctx)
 
-    internal fun languages(ctx: Context) = packs?.let { KeyboardLanguages(ctx, it) } ?: work(ctx).languages()
+    internal fun languages(ctx: Context) = KeyboardLanguages(ctx, packs ?: work(ctx)::packs)
 
     private const val KEY_OPEN = "open_language"
 }
