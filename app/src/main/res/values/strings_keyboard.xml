@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons, menus, titles and descriptions of the keyboard and its panels, and its notifications (#185). -->
+    <!-- Clipboard -->
+    <string name="clip_clear">Clear</string>
+    <string name="clip_clear_desc">Remove all but the pinned</string>
+    <string name="clip_pin">Pin</string>
+    <string name="clip_unpin">Unpin</string>
+    <string name="clip_how_to">Tap a card to paste it. Pinned cards stay until you delete them.</string>
+    <string name="clip_empty">Nothing copied yet. Copy text or a picture in any app and it shows here.</string>
+    <string name="clip_off">The clipboard history is off. Turn it on in Settings > Typing.</string>
+    <string name="clip_cleared">Cleared. Pinned cards stay.</string>
+    <string name="clip_chip_hidden_desc">Paste the newest copy, hidden</string>
+    <!-- Incognito -->
+    <string name="incognito_on_note">Incognito is on: nothing you type is learned and new copies are not kept.</string>
+    <string name="incognito_off_note">Incognito is off.</string>
+    <string name="incognito_clip_note">Incognito is on: new copies are not kept. Tap a card to paste it.</string>
+    <!-- Text editing -->
+    <string name="edit_home">Home</string>
+    <string name="edit_end">End</string>
+    <string name="edit_select">Select</string>
+    <string name="edit_left_desc">Left</string>
+    <string name="edit_right_desc">Right</string>
+    <string name="edit_up_desc">Up</string>
+    <string name="edit_down_desc">Down</string>
+    <string name="edit_home_desc">Start of line</string>
+    <string name="edit_end_desc">End of line</string>
+    <string name="edit_how_to">Turn on Select, then use the arrows to select text.</string>
+    <string name="edit_selecting">Select is on: the arrows select text.</string>
+    <!-- One-handed strip -->
+    <string name="onehand_swap_desc">Move the keyboard to the other side</string>
+    <string name="onehand_full_desc">Full width keyboard</string>
+    <!-- The line typed above the keys -->
+    <string name="input_cancel_desc">Cancel typing</string>
+    <string name="input_translate_desc">Translate the typed text</string>
+    <string name="input_translate_google">Translate\nwith Google</string>
+    <string name="input_translate_google_desc">Translate with Google</string>
+    <string name="input_translate_hint">Type the text to translate</string>
+    <!-- Picture to art -->
+    <string name="art_picture">Picture</string>
+    <string name="art_picture_desc">Pick another picture</string>
+    <string name="art_copy_desc">Copy the art</string>
+    <string name="art_insert">Insert</string>
+    <string name="art_insert_desc">Put the art in at the cursor</string>
+    <string name="art_width">Width %1$d</string>
+    <string name="art_width_desc">Width in columns</string>
+    <string name="art_code">Code block</string>
+    <string name="art_code_desc">Wrap in a code block, so chat apps show it in a monospace font</string>
+    <string name="art_style_desc">Drawing style</string>
+    <string name="art_contrast">Contrast</string>
+    <string name="art_invert">Invert</string>
+    <string name="art_invert_desc">Invert: light parts drawn dark, for dark chat backgrounds</string>
+    <string name="art_taller">Taller</string>
+    <string name="art_taller_desc">Taller keyboard while drawing, for a larger preview</string>
+    <string name="art_mode_braille">Braille</string>
+    <string name="art_mode_classic">Classic</string>
+    <string name="art_mode_blocks">Blocks</string>
+    <string name="art_mode_braille_note">dots; keeps its width in most fonts</string>
+    <string name="art_mode_classic_note">letters and signs</string>
+    <string name="art_mode_blocks_note">shaded blocks</string>
+    <string name="art_contrast_softer">softer</string>
+    <string name="art_contrast_same">as the picture is</string>
+    <string name="art_contrast_stronger">stronger</string>
+    <string name="art_contrast_strongest">strongest</string>
+    <string name="picture_unreadable">This picture could not be read.</string>
+    <!-- Fix and style -->
+    <string name="style_fix_button">Fix</string>
+    <string name="style_undo_desc">Undo the last insert</string>
+    <string name="style_add">Add</string>
+    <string name="style_add_desc">Add the answer after the text</string>
+    <string name="style_insert">Insert</string>
+    <string name="style_insert_desc">Replace the text with the answer</string>
+    <string name="panel_stop">Stop</string>
+    <!-- Translate -->
+    <string name="translate_from_desc">Translate from</string>
+    <string name="translate_to_desc">Translate into</string>
+    <string name="translate_swap_desc">Swap the languages</string>
+    <string name="translate_download">Download</string>
+    <string name="translate_download_desc">Download the language pack</string>
+    <string name="translate_wifi_only">Wi-Fi only</string>
+    <string name="translate_wifi_only_desc">Download only on Wi-Fi</string>
+    <string name="translate_stop_desc">Stop translating</string>
+    <string name="translate_type">Type</string>
+    <string name="translate_type_desc">Type a new text to translate</string>
+    <string name="translate_copy_desc">Copy the translation</string>
+    <string name="translate_use">Use</string>
+    <string name="translate_use_desc">Put the translation in place of the text</string>
+    <string name="translate_fast">Fast</string>
+    <string name="translate_fast_desc">Fast: Google\'s language packs. Tap for the AI model</string>
+    <string name="translate_ai">AI</string>
+    <string name="translate_ai_desc">The on-device AI model. Tap for Fast</string>
+    <string name="translate_menu_ai">AI model</string>
+    <string name="translate_detect">Detect</string>
+    <string name="translate_detect_menu">Detect the language</string>
+    <string name="translate_auto">auto</string>
+    <!-- The languages for fun and the exact encoders -->
+    <string name="extra_klingon">Klingon</string>
+    <string name="extra_quenya">Elvish (Quenya)</string>
+    <string name="extra_sindarin">Elvish (Sindarin)</string>
+    <string name="extra_dothraki">Dothraki</string>
+    <string name="extra_valyrian">High Valyrian</string>
+    <string name="extra_navi">Na\'vi</string>
+    <string name="extra_tokipona">Toki Pona</string>
+    <string name="extra_runes">Runes (Elder Futhark)</string>
+    <string name="extra_morse">Morse code</string>
+    <string name="extra_braille">Braille</string>
+    <string name="extra_leet">Leet (1337)</string>
+    <string name="extra_upside_down">Upside-down text</string>
+    <string name="extra_ascii">ASCII codes</string>
+    <string name="extra_binary">Binary</string>
+    <string name="extra_hex">Hex</string>
+    <string name="extra_banner_standard">ASCII art: Standard</string>
+    <string name="extra_banner_small">ASCII art: Small</string>
+    <string name="extra_banner_big">ASCII art: Big</string>
+    <string name="extra_banner_slant">ASCII art: Slant</string>
+    <string name="extra_banner_block">ASCII art: Block</string>
+    <string name="extra_banner_shadow">ASCII art: Shadow</string>
+    <!-- Toolbar -->
+    <string name="toolbar_close_desc">Close tools</string>
+    <string name="toolbar_all_desc">All tools</string>
+    <string name="toolbar_show_desc">Show tools</string>
+    <string name="toolbar_hide_desc">Hide keyboard</string>
+    <string name="toolbar_emoji_desc">Add emoji %1$s</string>
+    <!-- Emoji -->
+    <string name="emoji_none_yet">Emoji you use will appear here</string>
+    <string name="emoji_recent_desc">Recently used</string>
+    <string name="emoji_group_smileys">Smileys &amp; Emotion</string>
+    <string name="emoji_group_people">People &amp; Body</string>
+    <string name="emoji_group_animals">Animals &amp; Nature</string>
+    <string name="emoji_group_food">Food &amp; Drink</string>
+    <string name="emoji_group_travel">Travel &amp; Places</string>
+    <string name="emoji_group_activities">Activities</string>
+    <string name="emoji_group_objects">Objects</string>
+    <string name="emoji_group_symbols">Symbols</string>
+    <string name="emoji_group_flags">Flags</string>
+    <!-- Notifications of model downloads -->
+    <string name="model_downloads">Model downloads</string>
+    <string name="model_downloads_none">Nothing to download</string>
+    <string name="model_downloads_wifi">Waiting for Wi-Fi</string>
+    <string name="model_downloads_network">Waiting for a connection</string>
+    <string name="model_downloads_checking">Checking the file</string>
+    <string name="model_downloads_title">Downloading %1$s</string>
+    <string name="model_downloads_more">%1$s · %2$d more</string>
+    <string name="model_downloads_held">Model downloads stopped for now</string>
+    <string name="model_downloads_held_text">Android lets downloads run only some hours in the background. Open Downloads to go on.</string>
+    <string name="model_download_system_title">%1$s for Typegrain</string>
+    <string name="model_download_system_text">On-device language model, %1$s</string>
+    <plurals name="clip_card_desc">
+        <item quantity="one">Copied text, %1$d character. Double-tap to paste</item>
+        <item quantity="other">Copied text, %1$d characters. Double-tap to paste</item>
+    </plurals>
+    <plurals name="clip_card_pinned_desc">
+        <item quantity="one">Pinned copied text, %1$d character. Double-tap to paste</item>
+        <item quantity="other">Pinned copied text, %1$d characters. Double-tap to paste</item>
+    </plurals>
+    <plurals name="clip_chip_desc">
+        <item quantity="one">Paste the newest copy, %1$d character</item>
+        <item quantity="other">Paste the newest copy, %1$d characters</item>
+    </plurals>
+    <string name="translate_google_badge">Powered by Google Translate</string>
+</resources>

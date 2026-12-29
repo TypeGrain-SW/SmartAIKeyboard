@@ -101,11 +101,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private var toolsOpen = false
     private var aiVisible = true
 
-    private val grid = button(R.drawable.ic_tb_tools, SHOW_TOOLS) { tapGrid() }
-    private val close = button(R.drawable.ic_tb_close, "Close tools") { setState(state.collapse()) }
-    private val more = button(R.drawable.ic_tb_more, "All tools") { onTools() }
+    private val grid = button(R.drawable.ic_tb_tools, context.getString(R.string.toolbar_show_desc)) { tapGrid() }
+    private val close = button(R.drawable.ic_tb_close, context.getString(R.string.toolbar_close_desc)) { setState(state.collapse()) }
+    private val more = button(R.drawable.ic_tb_more, context.getString(R.string.toolbar_all_desc)) { onTools() }
     private val pinButtons = HashMap<Tool, ImageView>()
-    private val hide = button(R.drawable.ic_tb_hide, "Hide keyboard") { onHide() }
+    private val hide = button(R.drawable.ic_tb_hide, context.getString(R.string.toolbar_hide_desc)) { onHide() }
     private val fill = Space(context)
 
     /** Takes back the last edit in the field (#367); greyed out while there is none ([setUndoRedo]). */
@@ -341,7 +341,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** Shows [text] as the emoji chip for the word just typed, or takes it away when null. */
     fun showEmoji(text: String?) {
         emoji.text = text.orEmpty()
-        emoji.contentDescription = text?.let { "Add emoji $it" }
+        emoji.contentDescription = text?.let { context.getString(R.string.toolbar_emoji_desc, it) }
         emoji.visibility = if (text == null) GONE else VISIBLE
     }
 
@@ -468,7 +468,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         addButton(undo)
         if (separateRedo) addButton(redo)
         updateClipSlot()
-        grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
+        grid.contentDescription = context.getString(if (state.gridOpensPanel) R.string.toolbar_all_desc else R.string.toolbar_show_desc)
         refresh()
     }
 
@@ -686,7 +686,6 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         private const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
         private const val MIN_FLEX_DP = 64
-        private const val SHOW_TOOLS = "Show tools"
         /** A greyed-out Undo or Redo: the share of the icon color's alpha kept (Material's disabled 38%). */
         private const val DISABLED_ALPHA = 0.38f
     }
