@@ -312,16 +312,18 @@ class DictationServiceTest {
     /** As with a paste (#1006): dictated letters are not the ones touched where a word stood before. */
     @Test
     fun `dictated where a deleted word stood it gets no touches of that word`() {
+        type("go ") // a field left empty forgets the word by itself
         for (c in "cat") {
             call("timedKey", DynamicKeyboardView.KeyEvent(text = c.toString(), touch = Touch(0.2f, 0f)))
             pause(100)
         }
         key(' ')
         repeat(4) { delete() }
-        assertEquals("", text())
+        assertEquals("go ", text().lowercase())
         listen()
         say("cart")
         voice().cancel()
+        assertEquals("go cart", text().lowercase())
         key('s')
         val session = field("session") as AutocorrectSession
         assertEquals("carts", session.currentWord.lowercase())
