@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.heapHeadroom
 import com.github.dm17ryk.smartaikeyboard.ime.installStamp
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.Https
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpsClient
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
@@ -36,23 +37,30 @@ object LanguagePacks {
 
     @Volatile private var store: PackStore? = null
 
-    @SuppressLint("UsableSpace") // what this app can really write now, without asking the system to clear caches
     fun store(context: Context): PackStore = store ?: synchronized(this) {
-        store ?: context.applicationContext.let { app ->
-            PackStore(
-                dir = File(app.noBackupFilesDir, DIR),
-                client = HttpsClient(sameHostOnly = true, exception = SPARE_REDIRECT),
-                catalogAddress = CATALOG_ADDRESS,
-                spareAddress = SPARE_CATALOG_ADDRESS,
-                network = { DownloadPrefs.decide(app) },
-                freeBytes = { app.noBackupFilesDir.usableSpace },
-                // Not a field LogMask leaves whole: the text may quote what a broken pack says.
-                report = ::report,
-                changed = { packs -> WordMarks.use(packs.map { it.rules }) },
-                canType = { KeyboardLanguages(app).canType(it) },
-                prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
-            )
-        }.also { store = it }
+        store ?: newStore(context).also { store = it }
+    }
+
+    /** The app's store over [client]; tests give one that reaches no network. */
+    @VisibleForTesting
+    @SuppressLint("UsableSpace") // what this app can really write now, without asking the system to clear caches
+    internal fun newStore(
+        context: Context,
+        client: HttpClient = HttpsClient(sameHostOnly = true, exception = SPARE_REDIRECT),
+    ): PackStore = context.applicationContext.let { app ->
+        PackStore(
+            dir = File(app.noBackupFilesDir, DIR),
+            client = client,
+            catalogAddress = CATALOG_ADDRESS,
+            spareAddress = SPARE_CATALOG_ADDRESS,
+            network = { DownloadPrefs.decide(app) },
+            freeBytes = { app.noBackupFilesDir.usableSpace },
+            // Not a field LogMask leaves whole: the text may quote what a broken pack says.
+            report = ::report,
+            changed = { packs -> WordMarks.use(packs.map { it.rules }) },
+            canType = { KeyboardLanguages(app).canType(it) },
+            prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
+        )
     }
 
     /** The compiled words of the packs (#993); [freeHeap]: how many bytes the heap can still grow by. */
