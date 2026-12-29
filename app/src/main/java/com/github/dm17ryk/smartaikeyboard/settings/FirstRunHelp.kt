@@ -100,6 +100,37 @@ class LogsOffer(private val store: Store) {
     }
 }
 
+/**
+ * The tutorial (#114): one page on turning the keyboard on, the main tricks and privacy. It opens once by
+ * itself on a fresh install, the first time the home list is on screen, before the keyboard is turned on;
+ * the help step and the typing logs' step come after setup as before. About opens it again.
+ *
+ * It waits ([State.PENDING]) exactly when the help step does at the first look, as [LogsOffer] does: people
+ * who already use the keyboard are not interrupted. Opening it, by itself or from About, makes it [State.DONE].
+ */
+class TutorialStep(private val store: Store) {
+
+    enum class State { PENDING, DONE }
+
+    /** Where the state is kept: SharedPreferences on the phone ([FirstRunPrefs]), a field in tests. */
+    interface Store {
+        var tutorial: State?
+    }
+
+    /** At every app start, after the help step's own: only the first look decides. */
+    fun noteStart(step: HelpStep.State?) {
+        if (store.tutorial != null) return
+        store.tutorial = if (step == HelpStep.State.PENDING) State.PENDING else State.DONE
+    }
+
+    fun shouldOpen(): Boolean = store.tutorial == State.PENDING
+
+    /** It was opened: it never opens by itself again. */
+    fun markShown() {
+        store.tutorial = State.DONE
+    }
+}
+
 /** What the step shows, in order. */
 enum class HelpSection {
     /** Why crash reports help, what is sent and never sent, and Turn it on. Only with a crash relay. */
@@ -130,7 +161,7 @@ internal fun isOurKeyboard(defaultIme: String?, packageName: String): Boolean =
  * in backups like the settings. The logs step's state only says whether it was shown; what was turned
  * on is in the relay's own prefs (RelayPrefs), written by the consents.
  */
-class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store {
+class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store, TutorialStep.Store {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     override var state: HelpStep.State?
@@ -141,18 +172,26 @@ class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store {
         get() = prefs.getString(KEY_LOGS_OFFER, null)?.let { saved -> LogsOffer.State.entries.firstOrNull { it.name == saved } }
         set(v) = prefs.edit().apply { if (v == null) remove(KEY_LOGS_OFFER) else putString(KEY_LOGS_OFFER, v.name) }.apply()
 
+    override var tutorial: TutorialStep.State?
+        get() = prefs.getString(KEY_TUTORIAL, null)?.let { saved -> TutorialStep.State.entries.firstOrNull { it.name == saved } }
+        set(v) = prefs.edit().apply { if (v == null) remove(KEY_TUTORIAL) else putString(KEY_TUTORIAL, v.name) }.apply()
+
     companion object {
         /** Shared-preferences file (classified in [SettingsReset]: kept). */
         const val FILE = "first_run"
         // Public for the move to the new application id (#456), which carries both answers along.
         const val KEY_HELP_STEP = "help_step"
         const val KEY_LOGS_OFFER = "logs_offer"
+        const val KEY_TUTORIAL = "tutorial"
     }
 }
 
 /** The step on the phone: its state, and whether Typegrain is turned on and chosen. */
 object FirstRunHelp {
     fun step(context: Context) = HelpStep(FirstRunPrefs(context))
+
+    /** The tutorial before it (#114). */
+    fun tutorial(context: Context) = TutorialStep(FirstRunPrefs(context))
 
     /** The typing logs' step after it (#455). */
     fun logsOffer(context: Context) = LogsOffer(FirstRunPrefs(context))
@@ -176,6 +215,7 @@ object FirstRunHelp {
             step.noteStart(firstInstallTime = 0L, lastUpdateTime = 1L)
         }
         LogsOffer(prefs).noteStart(prefs.state)
+        TutorialStep(prefs).noteStart(prefs.state)
     }
 
     /** Opens the step by itself now? Pending, with the keyboard turned on and chosen. */
