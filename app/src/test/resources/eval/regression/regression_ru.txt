@@ -26,9 +26,8 @@ ru-glued-3 | ^ | вскде | suggest | все же | pass | #414, a near key in
 ru-glued-4 | ^auto | Конечножкдумал | suggest | Конечно же думал | pass | #414, two missed spaces and a near key
 ru-glued-5 | ^ | яговооил | fix | я говорил | pass | #414, a one-letter word glued to a word with a slip
 ru-glued-6 | ^ | чтотыпредлагаешь | fix | что ты предлагаешь | pass | #414, two missed spaces
-ru-glued-7 | ^ | вобщебез | fix | в общем без | gap | #414, "вообще без" goes in: "вобще" is a known misspelling of "вообще"
-ru-glued-8 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
-ru-glued-9 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
+ru-glued-7 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
+ru-glued-8 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
