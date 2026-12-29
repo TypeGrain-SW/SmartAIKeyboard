@@ -10,6 +10,7 @@ package com.github.dm17ryk.smartaikeyboard.voice
  * - Words the user has seen are not lost: when an utterance ends in an error or without an answer, its last
  *   partial text is its segment.
  * - A recognizer may answer late or twice: what does not belong to the utterance going on is let go.
+ * - [mayListen] is asked right before the microphone opens, for every utterance: when it says no, it ends.
  * - [log] gets the engine, the language, times and error codes; never a text, nor its length.
  */
 class VoiceSession(
@@ -18,6 +19,7 @@ class VoiceSession(
     private val source: SpeechSource,
     private val language: String,
     private val listener: Listener,
+    private val mayListen: () -> Boolean = { true },
     private val log: (List<Pair<String, Any?>>) -> Unit = {},
 ) {
     interface Listener {
@@ -52,6 +54,7 @@ class VoiceSession(
         if (state != State.NEW) return
         startedAt = timer.now()
         state = State.STARTING
+        if (!mayListen()) return end(null)
         val opened = service.open(source)
         if (opened == null) return end(SpeechError.NO_RECOGNIZER)
         recognition = opened
@@ -84,6 +87,7 @@ class VoiceSession(
     }
 
     private fun listen() {
+        if (!mayListen()) return end(null)
         val mine = ++utterance
         partial = ""
         restartTimer(READY_MS) {

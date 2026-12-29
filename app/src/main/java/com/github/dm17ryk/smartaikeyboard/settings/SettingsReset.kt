@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 
 /**
  * Restore defaults (#61): every keyboard setting goes back to its default, while the languages, the
@@ -116,6 +117,8 @@ object SettingsReset {
         EmojiPrefs.FILE to Keep("recent emoji and the skin tone chosen for each"),
         NeverSuggest.FILE to Keep("the user's Never suggest words (#45): their own list, not a setting"),
         LongPressPicks.FILE to Keep("how often each long-press option was picked (#120): learned, cleared by Forget everything learned"),
+        // Voice typing (#53): "Only on this phone" goes back on; what the user read and agreed to stays.
+        VoicePrefs.FILE to Reset(keep = setOf(VoicePrefs.KEY_DISCLOSURE)),
         ModelStore.PREFS to Keep("which models are downloaded and checked"),
         DebugPrefs.FILE to Keep("debug mode and its token, a tester's tools set on the Debug page"),
         ChangeLog.FILE to Keep("when each change note arrived and which were marked Done in the test guide"),
