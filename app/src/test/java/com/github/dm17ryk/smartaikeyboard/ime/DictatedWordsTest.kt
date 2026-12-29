@@ -92,6 +92,48 @@ class DictatedWordsTest {
         assertEquals(0.0, model.keptOverCorrectionCount("weathr"), 0.0)
     }
 
+    /** The word [from] of the text made into [to] by hand, the message sent: whether [to] counts as the user's. */
+    private fun learnsEdit(from: String, to: String): Boolean {
+        val before = model.wordCount(to)
+        edit(from, to)
+        learner.finish(to)
+        return model.wordCount(to) > before
+    }
+
+    @Test
+    fun `dictated text undone and put back is still dictated`() {
+        learner.onDictated("the cat")
+        learner.finish(null) // Undo left the field empty
+        learner.onHistoryMoved()
+        assertFalse(learnsEdit("cat", "car"))
+        // Sent: the next message is a new one, until an Undo brings the old text back.
+        assertTrue(learnsEdit("cat", "cats"))
+        learner.onHistoryMoved()
+        assertFalse(learnsEdit("cat", "cut"))
+        learner.newField()
+        learner.onHistoryMoved()
+        assertTrue(learnsEdit("cat", "cot"))
+    }
+
+    @Test
+    fun `the keyboard hidden and shown again, dictated text is still dictated`() {
+        learner.onDictated("the cat")
+        learner.finish("the cat", stays = true)
+        assertFalse(learnsEdit("cat", "car"))
+    }
+
+    @Test
+    fun `dictated while nothing may be learned, it teaches nothing after either`() {
+        learner.enabled = false
+        learner.onDictated("the cat")
+        learner.enabled = true
+        assertFalse(learnsEdit("cat", "car"))
+        learner.onDictated("the dog")
+        learner.enabled = false
+        learner.enabled = true
+        assertFalse(learnsEdit("dog", "dig"))
+    }
+
     @Test
     fun `the message after is a new one`() {
         learner.onDictated("morning")

@@ -92,7 +92,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /** False in private fields: nothing is journaled or learned. */
     var enabled: Boolean = true
-        set(value) { field = value; if (!value) { journal.clear(); newField() } }
+        set(value) { field = value; if (!value) { journal.clear(); forgetRejected() } }
 
     /** Receives what was learned (debug mode): an event name and its fields. */
     var trace: (event: String, fields: List<Pair<String, Any?>>) -> Unit = { _, _ -> }
@@ -143,10 +143,14 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     val pending: Int get() = journal.size
 
-    /** [text] was put in by voice typing (#947): nothing is learned from it, whatever stood there before. */
-    fun onDictated(text: String) {
-        if (enabled) dictated.add(text)
-    }
+    /**
+     * [text] was put in by voice typing (#947): nothing is learned from it, whatever stood there before. Noted
+     * also while learning is off: it may be switched on again with the text still in the field.
+     */
+    fun onDictated(text: String) = dictated.add(text)
+
+    /** An Undo or Redo changed the field (#947): dictated text that had left it may be in it again. */
+    fun onHistoryMoved() = dictated.back()
 
     fun onCommitted(w: CommittedWord) {
         if (!enabled) return
@@ -414,8 +418,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /** The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. */
     fun rejectedHere(typed: String, corrected: String): Boolean = (typed.lowercase() to corrected.lowercase()) in rejectedHere
 
-    /** Another field: the corrections rejected in the last one may be made again. */
+    /** Another field: the corrections rejected in the last one may be made again, and its dictated words are forgotten. */
     fun newField() {
+        forgetRejected()
+        dictated.clear()
+    }
+
+    private fun forgetRejected() {
         rejectedHere.clear()
         keptHere.clear()
         confirmedHere.clear()
@@ -472,12 +481,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /**
      * The text is final: learn from how it differs from the journal, then forget the journal.
      * [finalText] null means it could not be read; the journal is dropped without learning.
+     * [stays]: the text is still in the field (the keyboard was only hidden), and so are its dictated words.
      */
-    fun finish(finalText: String?) {
+    fun finish(finalText: String?, stays: Boolean = false) {
         try {
             learnFinalText(finalText)
         } finally {
-            dictated.clear()
+            if (!stays) dictated.leave()
             // Sending a message can leave the same editor open, including after a cursor-only pick.
             confirmedHere.clear()
         }
