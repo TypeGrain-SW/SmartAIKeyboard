@@ -148,6 +148,36 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
+    fun `the language of a word still open is kept rather than one passed on the way (#964)`() {
+        val english = load("en")
+        repository.wordLanguage = "en"
+        load("he")
+        load("ru")
+        assertEquals("two are held, as ever", listOf("ru", "en"), repository.kept())
+        assertSame(english, repository.loaded("en"))
+        repository.wordLanguage = null
+        load("he")
+        assertEquals("no word open: the language left is kept", listOf("he", "ru"), repository.kept())
+    }
+
+    @Test
+    fun `the language passed on the way gives its room to the one built next (#964)`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free })
+        try {
+            load("en", own)
+            own.wordLanguage = "en"
+            load("he", own)
+            free = CorrectorRepository.need("ru") - CorrectorRepository.size("he")
+            own.request("ru", keys("ru"))
+            assertEquals("Hebrew goes, English stays", listOf("en"), own.kept())
+            own.awaitWorker()
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
     fun `a switch back keeps the language left even with little heap, as nothing is built`() {
         var free = Long.MAX_VALUE
         val own = CorrectorRepository(app, freeHeap = { free })

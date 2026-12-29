@@ -74,8 +74,23 @@ interface TextTarget {
  */
 class AutocorrectSession(
     private val target: TextTarget,
-    private val corrector: () -> Corrector?,
+    private val currentCorrector: () -> Corrector?,
 ) {
+    /**
+     * The language the word being typed, or the one just finished, was typed in, when the keys are in another
+     * one by now ([languageSwitched], #964): its [lang], the alphabet of its keys, and its corrector, asked for
+     * each time and never kept (it holds a whole dictionary, which may go when memory is short, #625).
+     */
+    private class TypedIn(val lang: String, val script: UnicodeScript?, val corrector: () -> Corrector?)
+
+    private var typedIn: TypedIn? = null
+
+    /** The language the word was typed in while the keys are in another one ([languageSwitched]); null otherwise. */
+    val typedInLanguage: String? get() = typedIn?.lang
+
+    /** The corrector of the word being typed: the keys' language's, or that of the language it was typed in (#964). */
+    fun corrector(): Corrector? = typedIn.let { if (it != null) it.corrector() else currentCorrector() }
+
     /** False in password, e-mail, URL and similar fields: type exactly what was pressed. */
     var correctionEnabled: Boolean = true
 
@@ -525,6 +540,8 @@ class AutocorrectSession(
         recheckOffer = null
         // A word picked up after the move may be another one written the same way (#743 review).
         ownCapitalWord = null
+        // Backspace no longer brings the ended word back: a word picked at the cursor is in the keys' language (#964).
+        if (word.isEmpty()) typedIn = null
     }
 
     /**
@@ -554,6 +571,8 @@ class AutocorrectSession(
 
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
     fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
+        // Typed on after a language switch: what was typed before it stays as it is (#964, #245).
+        if (typedIn != null && word.isNotEmpty()) reset()
         // A letter after the stray letter's mark starts another word: the word put back stays (#774).
         if (restored?.entriesAfter != null) keepRestored()
         periodPicked = false
@@ -619,10 +638,32 @@ class AutocorrectSession(
     }
 
     /**
+     * The keys go from the language [from] to [to] (#964), called before [script] follows. The word being typed
+     * stays open, to be checked in its own language, with [correctorOf] it, when Space, punctuation or Enter
+     * ends it; back in that language it goes on as before. A letter typed first ends it as typed and goes on with
+     * it in the new language (#245), so nothing changes at the switch. A word that cannot be checked then ends now.
+     */
+    fun languageSwitched(from: String, to: String, correctorOf: (String) -> Corrector?) {
+        val lang = typedIn?.lang ?: from
+        if (word.isEmpty() || !correctionEnabled || attached || correctorOf(lang) == null) return reset()
+        typedIn = if (lang == to) null else typedIn ?: TypedIn(lang, script) { correctorOf(lang) }
+    }
+
+    /**
+     * Text pasted right after the word being typed ends it with [mark], a space or punctuation (#964): it is
+     * checked as before that key. The paste goes in after it, so Backspace then deletes from the paste.
+     */
+    fun endedByPaste(mark: String) {
+        keepRestored()
+        finishWord("", next = mark)
+        reset()
+    }
+
+    /**
      * [word] as the corrector should see it: in one alphabet when look-alike letters allow it (#245).
      * A fragment ([continuesText]) is only part of a word, so it is left as it is.
      */
-    fun unmixed(word: String): String = if (attached) word else ScriptNormalizer.normalize(word, script)
+    fun unmixed(word: String): String = if (attached) word else ScriptNormalizer.normalize(word, typedIn.let { if (it != null) it.script else script })
 
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
@@ -632,6 +673,12 @@ class AutocorrectSession(
      * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
      */
     private fun pickUpWord(checkSelection: Boolean = false): Int {
+        if (typedIn != null) {
+            // A new word, in the keys' language: it is not read with the words before the switch (#964).
+            typedIn = null
+            previousWords = emptyList()
+            wordBeforeDash = null
+        }
         replacesUndone = false
         autoCapital = false
         ownCapital = false
@@ -1106,6 +1153,7 @@ class AutocorrectSession(
         inAddress = false
         inEmail = false
         begunUnread = false
+        typedIn = null
         onWordChanged("")
     }
 
