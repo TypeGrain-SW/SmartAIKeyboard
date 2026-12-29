@@ -134,19 +134,6 @@ class Corrector(
         val farOverNearLead: Double = 5.0,
         /** Score lead over every other reading that word needs as well: no close call goes in that way (#924). */
         val farOverNearNext: Double = 1.0,
-        /**
-         * Score lead under which a word one far key away gives way to the typed letters with one more
-         * at the end ([overFarKey], #895): "большу" is "большую" with its last letter not hit, not
-         * "больше", which leads it by 2.3. Counted over 62000 typos of the 20000 commonest words of 6
-         * letters and more (#895), a last letter lost or a letter exchanged for a far one: under 3 the
-         * longer word was meant 60 times and the exchange never; from 3 on, 12 times and 4.
-         */
-        val lostLetterBand: Double = 3.0,
-        /**
-         * Least typing cost of that far key (#895). What costs less is a slip of spelling ("больши" for
-         * "больше") or of a finger that landed near the letter.
-         */
-        val lostLetterFarCost: Double = 1.5,
         val splitCost: Double = 0.6,
         val mergeCost: Double = 1.2,
         val mergeMargin: Double = 1.0,
@@ -1349,6 +1336,8 @@ class Corrector(
         // typed is meant as typed, so its search stays by the keys alone ("сел" never nears "съел").
         val keySlips = if (known) null else spellingSlips.forKeys.takeUnless { it.isEmpty }
         val typing = Typing(lower, touches?.takeIf { it.size == lower.length }, slips = keySlips)
+        // Where every letter was hit is known. A word picked up from the text has nulls for its letters (#924).
+        val touched = touches != null && touches.size == lower.length && touches.all { it != null }
         // The same keys costed by distance alone: what a candidate would cost more there is what
         // the cap on a far key ([Config.farSubCost]) took off its cost (#321).
         val byDistance by lazy { Typing(lower, touches?.takeIf { it.size == lower.length }, farCap = MAX_SUB_COST, slips = keySlips) }
@@ -1564,7 +1553,7 @@ class Corrector(
                 val prefixes = completionPrefixes(ranked)
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touches != null)
+                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
                     .let { if (it.text != null && it.text in offeredOnly) Pick(null, Kept.OFFERED) else it }
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
@@ -1579,7 +1568,7 @@ class Corrector(
                         isOneLetterLonger(r.text, it.text) && slipsOf(r) - slipsOf(it) >= config.closeCallSlip
                     }
                     pickAutoCorrection(lower, rivals, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
-                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touches != null)
+                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
                 // Where the keys keep the typed word, a word one spelling slip away that clearly leads
@@ -1588,7 +1577,7 @@ class Corrector(
                 // bar; a bold one never lowers it.
                 // Also over a word one key away that went in by the cap alone and that such a word leads by far:
                 // "мома" alone is "мама" (о for а), not the rare "сома" (#924, [Config.farOverNearLead]).
-                val outspelt = byKeys !== usual && touches != null && slipped.isNotEmpty() && ranked.any { w ->
+                val outspelt = byKeys !== usual && touched && slipped.isNotEmpty() && ranked.any { w ->
                     w.text == byKeys.text && slipped.maxOf { it.score } - w.score >= config.farOverNearLead
                 }
                 val bySpelling = if ((byKeys.text != null && !outspelt) || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
@@ -1601,7 +1590,7 @@ class Corrector(
                 val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touches != null)
+                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
                 } ?: usualVerdict
                 // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
@@ -2758,7 +2747,7 @@ class Corrector(
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
         val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
-        overFarKey(typed, chosen, eligible, touched, truncated, floor = maxOf(typedScore + config.oovMargin, typedFloor))?.let { return it }
+        overFarKey(typed, chosen, eligible, touched)?.let { return it }
         if (pool === eligible) return pick
         if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
         val outscored = eligible.any {
@@ -2774,35 +2763,20 @@ class Corrector(
     }
 
     /**
-     * What goes in instead of [chosen], the pick for [typed] one letter exchanged away, where a far key
-     * is one of the two readings; null to leave the pick. [ranked]: the readings, best first,
-     * at the cost the strip shows. Never over a fix the user makes by hand ([trustedFix]).
+     * The word that goes in instead of [chosen], the pick for [typed] one neighbour key away ("сома" for
+     * "мома", #924); null to leave the pick. It is the best of [ranked] (the readings, best first, at the
+     * cost the strip shows), one far key away ("дома"), when it leads [chosen] by [Config.farOverNearLead]
+     * and the rest by [Config.farOverNearNext]. Only with every touch known ([touched]): that is what was
+     * counted. Never over a fix the user makes by hand ([trustedFix]).
      *
-     * [chosen] one neighbour key away ("сома" for "мома", #924): the best reading, one far key away
-     * ("дома"), when it leads [chosen] by [Config.farOverNearLead] and the rest by
-     * [Config.farOverNearNext]. Only with the touches known ([touched]): that is what was counted.
-     *
-     * [chosen] one far key away ("больше" for "большу", #895): the word with one letter more at the end
-     * ("большую"), when [chosen] leads it by less than [Config.lostLetterBand] and it scores [floor], what
-     * any word needs to replace the typed one; below that the typed word stays, both of them offered. Only
-     * for an unknown word ([truncated]) of [MIN_LOST_LETTER] letters or more.
+     * A pick one far key away never gives way to the typed letters with one more at the end ("больше" to
+     * "большую", #895). Such a rule was counted on every key a little farther than a neighbour's in the
+     * 20000 commonest words: it lost "отлично" for "отлични" and "прямо" for "прято", and of 4000 limits
+     * by cost, lead, frequency, length and place the best put as many words wrong as right.
      */
-    private fun overFarKey(
-        typed: String,
-        chosen: Suggestion,
-        ranked: List<Suggestion>,
-        touched: Boolean,
-        truncated: Boolean,
-        floor: Double,
-    ): Pick? {
-        if (chosen.kind != Kind.CORRECTION || chosen.text.length != typed.length || !isOneEdit(typed, chosen.text)) return null
-        if (trustedFix(typed, chosen.text)) return null
-        if (!isNeighbourSlips(typed, chosen.text)) {
-            if (!truncated || typed.length < MIN_LOST_LETTER || chosen.cost < config.lostLetterFarCost) return null
-            val whole = ranked.firstOrNull { isLostLastLetter(typed, it) }?.takeIf { chosen.score - it.score < config.lostLetterBand } ?: return null
-            return if (whole.score >= floor) Pick(whole.text) else Pick(null, Kept.TYPED)
-        }
-        if (!touched) return null
+    private fun overFarKey(typed: String, chosen: Suggestion, ranked: List<Suggestion>, touched: Boolean): Pick? {
+        if (!touched || chosen.kind != Kind.CORRECTION || chosen.text.length != typed.length) return null
+        if (!isOneEdit(typed, chosen.text) || !isNeighbourSlips(typed, chosen.text) || trustedFix(typed, chosen.text)) return null
         val far = ranked.first()
         val isFarKey = far.kind == Kind.CORRECTION && far.text.length == typed.length && !isNeighbourSlips(typed, far.text) && isOneEdit(typed, far.text)
         if (!isFarKey || far.score - chosen.score < config.farOverNearLead) return null
@@ -2811,8 +2785,8 @@ class Corrector(
     }
 
     /** For tests: the pick of [pickAutoCorrection] for a ranked list, as (text, kept tag). */
-    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double, truncated: Boolean = false): Pair<String?, String?> {
-        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore, truncated)
+    internal fun pickForTest(typed: String, ranked: List<Suggestion>, maxCost: Double, typedScore: Double): Pair<String?, String?> {
+        val p = pickAutoCorrection(typed, ranked, maxCost, typedScore)
         return p.text to p.kept?.tag
     }
 
@@ -4324,8 +4298,6 @@ class Corrector(
         private const val UNKNOWN_WORD_SCORE = -25.0
         /** Shortest unknown word read as a longer word missing its last letter. */
         private const val MIN_TRUNCATED = 3
-        /** Shortest typed word that is read as a word with its last letter lost before one a far key away ([overFarKey], #895). */
-        private const val MIN_LOST_LETTER = 5
         /**
          * Shortest unknown word whose reading as a word the dictionary lacks is capped by a word one
          * slip away ([Corrector.unknownWordCap]): one or two letters are one slip from many words.

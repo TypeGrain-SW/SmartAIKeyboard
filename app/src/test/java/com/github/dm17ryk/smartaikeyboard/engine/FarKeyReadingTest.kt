@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * A letter exchanged for one far from it, against the other readings of the same keys: a rare word one
- * neighbour key away (#924), and the typed letters with the last one lost (#895).
+ * neighbour key away (#924), and the typed letters with one more at the end (#895).
  */
 class FarKeyReadingTest {
 
@@ -53,7 +53,7 @@ class FarKeyReadingTest {
     }
 
     @Test
-    fun `a lost last letter is not read as a far wrong one (#895)`() {
+    fun `a lost last letter is not read as a far wrong one where the longer word leads (#895)`() {
         for (context in listOf(null, BigramModel.START, "на", "и")) for (touches in listOf(null, centred("большу"))) {
             val r = ru.correct("большу", context, touches)
             assertEquals("after $context: $r", "большую", r.autoCorrection)
@@ -61,14 +61,30 @@ class FarKeyReadingTest {
     }
 
     @Test
-    fun `the longer word needs the score any word needs to replace the typed one (#895)`() {
-        fun word(text: String, score: Double, cost: Double, kind: Corrector.Kind = Corrector.Kind.CORRECTION) = Corrector.Suggestion(text, score, cost, kind)
-        val far = word("больше", -10.0, 2.5)
-        val longer = word("большую", -12.0, 0.0, Corrector.Kind.COMPLETION)
-        fun pick(typedScore: Double) = ru.pickForTest("большу", listOf(far, longer), 4.6, typedScore, truncated = true)
-        assertEquals("большую" to null, pick(typedScore = -20.0))
-        // Below it the word stays as typed: the far letter was not meant there either.
-        assertEquals(null to "typed", pick(typedScore = -11.5))
+    fun `a common word one far key away stays the fix where a rare longer word is near (#895)`() {
+        for (touches in listOf(false, true)) for ((typed, meant, contexts) in listOf(
+            Triple("отлични", "отлично", listOf(null, BigramModel.START, "и", "на")), // not "отличник"
+            Triple("благодатя", "благодаря", listOf(null)), // not "благодатях"
+            Triple("прято", "прямо", listOf(null)), // not "пряток"
+        )) for (context in contexts) {
+            val r = ru.correct(typed, context, if (touches) centred(typed) else null)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `touches that are not all known are no touches (#924)`() {
+        // A word picked up from the text has nulls for its letters, the one typed after it has its touch.
+        val cases = listOf("мома" to null, "мома" to "из", "мома" to BigramModel.START, "шкслу" to "в", "будчт" to "и", "сешя" to null, "бальшого" to "фигурка")
+        for ((typed, context) in cases) {
+            val unknown = ru.correct(typed, context)
+            for (touches in listOf(typed.map { null }, typed.dropLast(1).map { null } + Touch(0f, 0f))) {
+                assertEquals("$typed after $context, $touches", unknown.autoCorrection, ru.correct(typed, context, touches).autoCorrection)
+            }
+        }
+        // With them known the common word goes in, so the lists above do tell the two apart.
+        assertNotEquals("будет", ru.correct("будчт", "и").autoCorrection)
+        assertEquals("будет", ru.correct("будчт", "и", centred("будчт")).autoCorrection)
     }
     @Test
     fun `a far wrong letter is still put right where no longer word is near (#895)`() {
