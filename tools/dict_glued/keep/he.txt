@@ -1,6 +1,6 @@
 # Words that stay in he.txt although they read as two common words (#954), read by hand:
 # words and names, and words with a prefix ("שלאבא", "לאשמים", "מהשם").
-# "כלכך" and "כולכך" stay too: the prefix rule reads them as words with or without the list.
+# "כלכך" and "כולכך" stay too: misspell/he.txt puts them right (#984).
 אוקטן
 אזרק
 אחריכן
