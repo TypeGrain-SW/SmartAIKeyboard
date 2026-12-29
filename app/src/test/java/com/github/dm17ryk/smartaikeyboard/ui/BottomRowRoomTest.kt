@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.os.Looper
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -29,6 +30,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
+import kotlin.math.ceil
 
 /**
  * The last row of keys is drawn whole (#624): the keyboard keeps room under it ([KeyboardSize.bottomMarginPx])
@@ -50,16 +52,53 @@ class BottomRowRoomTest {
     private val styles: List<Pair<String, KeyboardStyle>> by lazy {
         KeyShape.entries.map { "${it.name} keys" to plain.withShape(it) } +
             KeyShape.entries.map { "mechanical ${it.name} keys" to plain.withShape(it).copy(mechanical = true) } +
-            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it).withoutSpot() } +
-            Skins.ALL.map { "mechanical ${it.id} skin" to plain.withSkin(it).withoutSpot().copy(mechanical = true) }
+            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it) } +
+            Skins.ALL.map { "mechanical ${it.id} skin" to plain.withSkin(it).copy(mechanical = true) }
     }
 
-    /**
-     * Without a skin's [CapEffect.Spot]: a light on the face, whose oval is not kept to it. Pearl and caramel's
-     * (32dp tall, its middle on the face's bottom edge) reaches about 19dp below the key, and every row cuts it
-     * at its edge; the room under the last row is not for it (#637).
-     */
+    /** [this] without its skin's [CapEffect.Spot], to tell what the spot alone draws. */
     private fun KeyboardStyle.withoutSpot() = copy(effects = effects.copy(caps = effects.caps.filterNot { it is CapEffect.Spot }))
+
+    /** A spot is a light on the face (#637): nothing of it shows below its key's face, on any key of the last row. */
+    @Test
+    fun `a spot of light stays on its key's face`() {
+        val spotted = Skins.ALL.filter { skin -> skin.effects.caps.any { it is CapEffect.Spot } }
+        assertTrue("no skin has a spot", spotted.isNotEmpty())
+        val spilled = mutableListOf<String>()
+        for (skin in spotted) for (mechanical in listOf(false, true)) {
+            val style = plain.withSkin(skin).copy(mechanical = mechanical)
+            val lit = lastRowFaces(style)
+            val unlit = lastRowFaces(style.withoutSpot())
+            val most = lit.zip(unlit).maxOf { (a, b) -> a.lowestDifference(b) }
+            if (most > 1) spilled += "${skin.id}${if (mechanical) " mechanical" else ""}: ${most}px below the face"
+        }
+        assertTrue(spilled.joinToString("\n"), spilled.isEmpty())
+    }
+
+    /** A key drawn on its own, [EXTRA] round its cell, and where its face ends in the picture. */
+    private class Drawn(val bitmap: Bitmap, val faceBottom: Int) {
+        /** How many px below the face the lowest pixel is that [other] draws otherwise; 0 for none. */
+        fun lowestDifference(other: Drawn): Int {
+            for (y in bitmap.height - 1 downTo faceBottom) {
+                for (x in 0 until bitmap.width) if (bitmap.getPixel(x, y) != other.bitmap.getPixel(x, y)) return y - faceBottom + 1
+            }
+            return 0
+        }
+    }
+
+    private fun lastRowFaces(style: KeyboardStyle): List<Drawn> {
+        val container = build(style)
+        val lastRow = (0 until container.childCount).map { container.getChildAt(it) }.last { it is LinearLayout } as ViewGroup
+        return (0 until lastRow.childCount).mapNotNull { i ->
+            val key = (lastRow.getChildAt(i) as ViewGroup).getChildAt(0)
+            val cap = key.background as? KeycapDrawable ?: return@mapNotNull null
+            cap.setBounds(0, 0, key.width, key.height)
+            val face = RectF().also { cap.restingFace(it, keepToCurve = false) }
+            val bitmap = Bitmap.createBitmap(key.width + 2 * EXTRA, key.height + 2 * EXTRA, Bitmap.Config.ARGB_8888)
+            Canvas(bitmap).apply { translate(EXTRA.toFloat(), EXTRA.toFloat()); cap.draw(this) }
+            Drawn(bitmap, EXTRA + ceil(face.bottom).toInt())
+        }
+    }
 
     @Test
     fun `the room under the last row holds all its keys draw below them`() {

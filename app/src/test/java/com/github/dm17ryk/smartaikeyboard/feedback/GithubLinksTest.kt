@@ -61,6 +61,9 @@ class GithubLinksTest {
     fun `wiki pages link to the wiki, Home to its front page`() {
         assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki", GithubLinks.wikiPage("Home"))
         assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Install-and-enable", GithubLinks.wikiPage("Install-and-enable"))
+        assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Home-ru", GithubLinks.wikiHome("ru"))
+        for (hebrew in listOf("iw", "he")) assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Home-he", GithubLinks.wikiHome(hebrew))
+        for (other in listOf("en", "de", "")) assertEquals(GithubLinks.wikiPage("Home"), GithubLinks.wikiHome(other))
         assertEquals("https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/_pages", GithubLinks.ALL_WIKI_PAGES)
     }
 
