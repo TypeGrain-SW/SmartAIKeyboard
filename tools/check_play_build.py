@@ -74,7 +74,7 @@ PLAY_PERMISSIONS = {
     'android.permission.RECORD_AUDIO',
 }
 # AndroidX's own permission, named after the app: only apps signed with the app's key can hold it.
-OWN_PERMISSION = re.compile(r'^com\.[\w.]+\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$')
+OWN_PERMISSION = 'com.typegrain.keyboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 # Play Console's "Advertising ID" answer is No: the Play build must not request it.
 AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
 # The facade both builds have, each its own (src/full and src/play).
@@ -114,7 +114,7 @@ def adult_packs():
 
 def permission_problems(permissions):
     """What is wrong with the Play build's [permissions]: one too many, or one the list has and the build has not."""
-    known = {p for p in permissions if p in PLAY_PERMISSIONS or OWN_PERMISSION.match(p)}
+    known = {p for p in permissions if p in PLAY_PERMISSIONS or p == OWN_PERMISSION}
     # These two have a message of their own.
     named = set(PACKAGE_PERMISSIONS) | {AD_ID_PERMISSION}
     return ([f'permission not in PLAY_PERMISSIONS: {p}' for p in sorted(permissions - known - named)]

@@ -65,11 +65,12 @@ class CheckPlayBuildTest(unittest.TestCase):
         self.assertEqual(set(), check_play_build.packs_in(apk))
 
     def test_the_play_builds_permissions_pass(self):
-        own = 'com.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+        own = 'com.typegrain.keyboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
         self.assertEqual([], check_play_build.permission_problems(check_play_build.PLAY_PERMISSIONS | {own}))
 
     def test_a_permission_nobody_explained_fails(self):
-        for extra in ('android.permission.READ_CONTACTS', 'android.permission.CAMERA', 'com.example.lib.permission.BIND'):
+        for extra in ('android.permission.READ_CONTACTS', 'android.permission.CAMERA', 'com.example.lib.permission.BIND',
+                      'com.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'):
             problems = check_play_build.permission_problems(check_play_build.PLAY_PERMISSIONS | {extra})
             self.assertEqual(1, len(problems), problems)
             self.assertIn(extra, problems[0])
