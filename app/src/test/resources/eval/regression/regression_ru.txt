@@ -28,8 +28,9 @@ ru-glued-5 | ^ | яговооил | fix | я говорил | pass | #414, a one
 ru-glued-6 | ^ | чтотыпредлагаешь | fix | что ты предлагаешь | pass | #414, two missed spaces
 ru-glued-7 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
 ru-glued-8 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
-ru-glued-9 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
-ru-glued-10 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
+ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
+ru-glued-10 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
+ru-glued-11 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
@@ -112,6 +113,11 @@ ru-abbrev-9 | что | ТВ | keep | - | pass | #615, after a learned fix an abb
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-yo-1 | на | чёрно | keep | - | pass | #1017, a word the list had only with е
+ru-yo-2 | - | чёрно | keep | - | pass | #1017, a word the list had only with е
+ru-yo-3 | было | нечётко | keep | - | pass | #1017, an adverb the list had only with е
+ru-junk-1 | - | делаешы | fix | делаешь | pass | #1016, a misspelling the list had as a word
+ru-junk-2 | что | ёто | fix | это | pass | #1016, э read as ё in the source text
 ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
 ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
 ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
