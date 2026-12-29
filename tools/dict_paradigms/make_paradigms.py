@@ -455,9 +455,10 @@ def yo_words(m, lang, words, left_out):
 
 def write_yo_pairs(lang, path):
     """Adds to the word pairs [path] those of yo/<lang>.txt they lack (#1017): a word with the words before it named
-    after a tab, each with YO_PAIR_COUNT. Without a pair the word is put down as a slip of a more common one there."""
+    after a tab, each with YO_PAIR_COUNT. Without a pair the word is put down as a slip of a more common one there.
+    No such file (--dict on a copy of the word list alone): nothing to add to."""
     pairs = [f'{b} {w}' for w, before in read_pairs(os.path.join(HERE, 'yo', f'{lang}.txt')) for b in before.split()]
-    if not pairs:
+    if not pairs or not os.path.isfile(path):
         return
     with open(path, encoding='utf-8', newline='') as f:
         text = f.read()
