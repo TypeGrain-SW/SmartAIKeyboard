@@ -1,13 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
-import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.DoubleBuffer
 import java.nio.IntBuffer
 import java.nio.LongBuffer
 
 // Compiled into buildSrc as well (the dictionary compiler, #644 stage 2): it writes the tables read
-// here ([putMap]). Kotlin and Java libraries only.
+// here ([MappedLongIntMap.write]). Kotlin and Java libraries only.
 
 /**
  * A [LongIntMap] copied into the compiled file slot by slot (#644 stage 2): its keys, its values
@@ -67,16 +66,17 @@ internal class MappedLongIntMap(
         /** Longs of the bit per slot of a map of [capacity] slots. */
         fun usedLongs(capacity: Int): Int = (capacity + 63) / 64
 
-        /** Writes [map] slot by slot at [keysAt] (longs), [valuesAt] (ints) and [usedAt] (a bit per slot, 64 to a long). */
-        fun put(b: ByteBuffer, map: LongIntMap, keysAt: Int, valuesAt: Int, usedAt: Int) {
-            val bits = LongArray(usedLongs(map.capacity))
-            for (i in 0 until map.capacity) {
-                if (!map.isUsed(i)) continue
-                b.putLong(keysAt + 8 * i, map.keyAt(i))
-                b.putInt(valuesAt + 4 * i, map.valueAt(i))
-                bits[i ushr 6] = bits[i ushr 6] or (1L shl (i and 63))
+        /** Gives [part] of [map], slot by slot: a slot without an entry is 0 (a bit per slot, 64 to a long, for [LexiconFile.Part.USED]). */
+        fun write(map: LongIntMap, part: LexiconFile.Part, long: (Long) -> Unit, int: (Int) -> Unit) {
+            when (part) {
+                LexiconFile.Part.KEYS -> for (i in 0 until map.capacity) long(if (map.isUsed(i)) map.keyAt(i) else 0L)
+                LexiconFile.Part.COUNTS -> for (i in 0 until map.capacity) int(if (map.isUsed(i)) map.valueAt(i) else 0)
+                LexiconFile.Part.USED -> for (k in 0 until usedLongs(map.capacity)) {
+                    var bits = 0L
+                    for (i in 64 * k until minOf(64 * (k + 1), map.capacity)) if (map.isUsed(i)) bits = bits or (1L shl (i and 63))
+                    long(bits)
+                }
             }
-            for (k in bits.indices) b.putLong(usedAt + 8 * k, bits[k])
         }
     }
 }

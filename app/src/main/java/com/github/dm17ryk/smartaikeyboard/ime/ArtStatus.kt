@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.res.Resources
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
 
 /**
@@ -57,27 +59,33 @@ object ArtStatus {
      * The status for [art] (rows without the code block, not empty), put in as [inserted] (with the code
      * block when it is on), drawn in [mode], of [subject] (the emoji for Draw me, else null), for [limits].
      */
-    fun line(art: String, inserted: String, codeBlock: Boolean, mode: PictureArt.Mode, subject: String?, limits: Limits): Line {
+    fun line(
+        art: String, inserted: String, codeBlock: Boolean, mode: PictureArt.Mode, subject: String?, limits: Limits, words: Resources,
+    ): Line {
         val rows = art.count { it == '\n' } + 1
         val columns = art.split('\n').maxOf { it.length }
         val chars = inserted.length
         val size = "$columns × $rows"
-        val style = " · ${mode.label}" + if (codeBlock) " · in a code block" else ""
+        val style = " · ${mode.label}" + if (codeBlock) " · " + words.getString(R.string.art_code_block) else ""
+        val app = if (limits.maxChars == null) words.getString(R.string.art_this_app) else limits.name
         val max = limits.maxChars
         val editor = limits.fullEditorMaxChars
         val wide = columns > limits.plainColumns
         return when {
             editor != null && codeBlock && chars > editor ->
-                Line("Too long for ${limits.name}: $chars of $editor characters · $size$style", warn = true)
+                Line(words.getString(R.string.art_over_editor, app, chars, editor, size + style), warn = true)
             max != null && chars > max && editor != null && codeBlock ->
-                Line("Over ${limits.name}'s $max characters: send it from the expanded editor · $chars characters · $size", warn = true)
+                Line(words.getString(R.string.art_use_editor, app, max, chars, size), warn = true)
             max != null && chars > max ->
-                Line("Too long for ${limits.name}: $chars of $max characters · $size$style", warn = true)
+                Line(words.getString(R.string.art_over_editor, app, chars, max, size + style), warn = true)
             wide && !codeBlock ->
-                Line("Lines may wrap: $columns columns without a code block · $chars characters", warn = true)
+                Line(words.getString(R.string.art_may_wrap, columns, chars), warn = true)
             wide && editor != null ->
-                Line("Lines stay whole when sent from ${limits.name}'s expanded editor · $size · $chars characters", warn = true)
-            else -> Line(subject.orEmpty().let { if (it.isEmpty()) "" else "$it · " } + "$size · $chars characters$style", warn = false)
+                Line(words.getString(R.string.art_whole_in_editor, app, size, chars), warn = true)
+            else -> {
+                val drawn = subject.orEmpty().let { if (it.isEmpty()) "" else "$it · " }
+                Line(drawn + words.getString(R.string.art_size, size, chars, mode.label) + style.removePrefix(" · ${mode.label}"), warn = false)
+            }
         }
     }
 }
