@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
@@ -57,6 +58,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import com.github.dm17ryk.smartaikeyboard.settings.TextCheckMode
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -2921,7 +2923,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The text check's rules for [lang] (#126): the rules of every language with the language's own. Runs on the check's thread. */
     private fun rulePack(lang: String): RulePack =
-        assets.open(RulePack.COMMON).bufferedReader(Charsets.UTF_8).let { RulePack.load(it, BuiltInLanguages.source(assets, lang)) }
+        assets.open(RulePack.COMMON).bufferedReader(Charsets.UTF_8).let { RulePack.load(it, languageSource(lang)) }
+
+    /** Where the files of [lang] are read from: its installed pack or the app (#965). */
+    private fun languageSource(lang: String): LanguageSource =
+        LanguageSources.source(assets, LanguagePacks.store(this).installed(), lang)
 
     private inner class TextCheckHost : TextCheckController.Host {
         private val shared = StyleHost()
@@ -3212,13 +3218,27 @@ class LlmKeyboardService : InputMethodService() {
         val stored = keyboardLanguages.stored()
         if (stored == languagesStored) return false
         languagesStored = stored
+        val wordsChanged = correctors.packsChanged()
+        forgetLanguageFiles()
         val before = languages.getOrNull(currentLangIndex)
         languages = keyboardLanguages.enabled()
         currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
-        if (languages[currentLangIndex] == before) return false
+        if (languages[currentLangIndex] == before) {
+            // The same keys with other words: only the words are loaded again.
+            if (wordsChanged) requestCorrector()
+            return false
+        }
         session.reset()
         requestCorrector()
         return true
+    }
+
+    /** The small files of the languages may be other ones now (a pack came, changed or went, #965): each is read again when used. */
+    private fun forgetLanguageFiles() {
+        phrases.clear()
+        emojiHints.clear()
+        emojiSearches.clear()
+        textCheck?.forgetRules()
     }
 
     private fun switchLang(step: Int) {
@@ -3284,7 +3304,9 @@ class LlmKeyboardService : InputMethodService() {
         // every field. A build that ran out of memory or failed otherwise is tried again, untold.
         if (CorrectionsNotice.shouldTell(toldNoCorrections, lang, loaded != null, correctors.failure(lang))) {
             val name = Locale.forLanguageTag(lang).displayLanguage.replaceFirstChar { it.titlecase() }.ifEmpty { lang }
-            Toast.makeText(this, getString(R.string.corrections_unavailable, name), Toast.LENGTH_LONG).show()
+            // A pack's own word list is mended by a new download, the app's by a new install.
+            val text = if (lang in KeyboardLanguage.BUNDLED_IDS) R.string.corrections_unavailable else R.string.corrections_unavailable_pack
+            Toast.makeText(this, getString(text, name), Toast.LENGTH_LONG).show()
         }
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
@@ -3389,8 +3411,8 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun phrasesFor(lang: String): Phrases = phrases.getOrPut(lang) {
         try {
-            BuiltInLanguages.source(assets, lang).open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
-        } catch (e: java.io.IOException) {
+            languageSource(lang).open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
+        } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the phrase list of $lang", e)
             Phrases.EMPTY
         }
@@ -3417,8 +3439,8 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun emojiHintsFor(lang: String): EmojiHints = emojiHints.getOrPut(lang) {
         try {
-            BuiltInLanguages.source(assets, lang).open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
-        } catch (e: java.io.IOException) {
+            languageSource(lang).open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
+        } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the emoji list of $lang", e)
             EmojiHints.EMPTY
         }

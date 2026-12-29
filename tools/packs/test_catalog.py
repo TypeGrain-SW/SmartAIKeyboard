@@ -39,7 +39,7 @@ class CatalogTest(unittest.TestCase):
         os.environ.pop(catalog.KEY_ENV, None)
 
     def pack(self, files=None, name='lang-de-3.zip', extra_files=(), **fields):
-        files = {'words.tsv': 'der\t5\n', **(files or {})}
+        files = {n: t for n, t in {'words.tsv': 'der\t5\n', **(files or {})}.items() if t is not None}
         manifest = {
             'format': 1, 'kind': 'language', 'id': 'de', 'version': 3, 'name': 'Deutsch', 'englishName': 'German',
             'files': {n: {'sha256': hashlib.sha256(t.encode()).hexdigest(), 'bytes': len(t.encode())} for n, t in files.items()},
@@ -188,6 +188,16 @@ class CatalogTest(unittest.TestCase):
         catalog.write_file(path, b'not a zip')
         self.refused('not a plain zip', catalog.read_pack, path)
         self.refused('must be named lang-de-3.zip', catalog.build, [self.pack(name='de.zip')], 1, [URL])
+
+    def test_a_pack_without_words_says_so(self):
+        layout = {'layouts/qwertz.xml': '<x/>'}
+        words = {'words.tsv': None}
+        self.refused('no words.tsv', catalog.read_pack, self.pack(files={**layout, **words}, layouts=['qwertz']))
+        marked = {'layouts': ['qwertz'], 'layoutOnly': True}
+        self.assertEqual(4, catalog.read_pack(self.pack(files={**layout, **words}, format=4, **marked))['minFormat'])
+        self.refused('needs minFormat 4', catalog.read_pack, self.pack(files={**layout, **words}, format=4, minFormat=3, **marked))
+        self.refused('the pack has words.tsv', catalog.read_pack, self.pack(files=layout, format=4, **marked))
+        self.refused('the pack has bigrams.tsv', catalog.read_pack, self.pack(files={**layout, **words, 'bigrams.tsv': ''}, format=4, **marked))
 
     def with_listed(self, listed):
         path = os.path.join(self.dir, 'lang-de-3.zip')

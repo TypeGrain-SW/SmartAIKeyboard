@@ -1,8 +1,9 @@
 {
-  "format": 3,
+  "format": 4,
   "manifestFields": {
     "format": 1, "minFormat": 1, "kind": 1, "id": 1, "version": 1, "name": 1, "englishName": 1, "script": 1,
-    "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1
+    "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1,
+    "layoutOnly": 4
   },
   "ruleFields": {
     "wordPrefixes": 1, "nonFinalLetters": 1, "hyphenParticles": 1, "equivalentLetters": 1, "finalForms": 1,
@@ -19,9 +20,13 @@
     ["\"layouts\": [\"qwertz\", \"de-neo\"], \"defaultLayout\": \"de-neo\"", true],
     ["\"longPress\": {\"a\": \"ä à\"}", true],
     ["\"credits\": [{\"name\": \"n\", \"by\": \"b\", \"license\": \"l\", \"link\": \"https://x.example\", \"note\": \"t\"}]", true],
+    ["\"layoutOnly\": true", true],
     ["\"rules\": {}", true],
     ["\"rules\": {\"hyphenParticles\": null}", true],
     ["\"rules\": {\"wordPrefixes\": [\"l'\"], \"nonFinalLetters\": \"σ\", \"hyphenParticles\": {\"suffixes\": [\"то\"]}, \"equivalentLetters\": {\"ё\": \"е\"}, \"finalForms\": {\"ς\": \"σ\"}, \"wordMarks\": \"'\", \"rareSpellingSlipLength\": 64, \"gluedParticles\": \"жб\"}", true],
+    ["\"layoutOnly\": false", false],
+    ["\"layoutOnly\": 1", false],
+    ["\"layoutOnly\": \"yes\"", false],
     ["\"rtl\": \"yes\"", false],
     ["\"rtl\": 1", false],
     ["\"rtl\": null", false],

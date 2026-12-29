@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
  * - in spelling.tsv, the field "keys", left-out letters ("-") and real words;
  * - in words.tsv, the "#added" section.
  * Format 3 added the rule gluedParticles (#885).
+ * Format 4 added the manifest field layoutOnly (#965).
  * tools/packs/catalog.py asks the same of a pack before it lists it: change its format.json too.
  * A format 1 app refuses the new files and field, and would read the new marks wrong without saying so.
  */
@@ -27,6 +28,7 @@ object PackFormat {
      */
     fun needed(source: LanguageSource, listed: Set<String> = emptySet()): Int {
         var needed = when {
+            (source as? PackSource)?.manifest?.layoutOnly == true -> 4
             source.rules.gluedParticles.isNotEmpty() -> 3
             source.rules.rareSpellingSlipLength != Int.MAX_VALUE -> 2
             else -> 1

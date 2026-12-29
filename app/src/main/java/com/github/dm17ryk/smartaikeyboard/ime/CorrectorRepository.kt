@@ -10,15 +10,19 @@ import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -28,8 +32,8 @@ import kotlin.math.roundToInt
 
 /**
  * Loads the corrector of the active language in the background (dictionary, word pairs and the other
- * files from its [BuiltInLanguages] source, letter model trained on the dictionary). The language in use
- * is kept in memory, and, when the heap has room for it, the one used just before it ([spare]) too, so
+ * files from the app's assets or its installed pack, [LanguageSources]; letter model trained on the
+ * dictionary). The language in use is kept in memory, and, when the heap has room for it, the one used just before it ([spare]) too, so
  * switching back is instant (#625).
  * What the keyboard learned about the user (a [LearnedWords] list and a [PersonalModel] per language)
  * comes from the one owner of it ([PersonalData], #736), which keeps it in the personal store and saves
@@ -41,6 +45,8 @@ class CorrectorRepository(
     private val freeHeap: () -> Long = ::heapHeadroom,
     /** The one owner of what was learned (#736), which loads, saves and deletes it on its own thread. */
     private val personalData: () -> PersonalData = { PersonalData.of(context) },
+    /** The installed language packs (#965). */
+    private val packs: () -> List<PackSource> = { LanguagePacks.store(context).installed() },
 ) {
 
     /** Loads and saves, in order. Saves queued before [shutdown] are still written. */
@@ -169,6 +175,32 @@ class CorrectorRepository(
             spareLang = null
         }
         return true
+    }
+
+    /** The [PackSource.stamp] of the pack each language was last built from ([packOf]); "" for the app's own files. Under [cacheLock]. */
+    private val builtFrom = HashMap<String, String>()
+
+    /** Which files [lang] is read from now. */
+    private fun packOf(lang: String): String = LanguageSources.pack(packs(), lang)?.stamp.orEmpty()
+
+    /**
+     * A pack was installed, updated or removed (#965): lets go of the correctors built from files that are no
+     * longer the language's. True when the language in use was one of them, or was loading: it must be asked for
+     * again ([request]). What was learned about the user stays.
+     */
+    fun packsChanged(): Boolean = synchronized(cacheLock) {
+        fun stale(lang: String?) = lang != null && builtFrom[lang].let { it != null && it != packOf(lang) }
+        if (stale(spareLang)) {
+            spare = null
+            spareLang = null
+        }
+        if (!stale(requestedLang)) return false
+        // A load reading the old files now is not published.
+        generation++
+        requestedLang = null
+        loadedLang = null
+        corrector = null
+        true
     }
 
     /** Lets the language kept for a switch back go (#625): memory runs low. The one in use stays. */
@@ -429,7 +461,6 @@ class CorrectorRepository(
     }
 
     private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
-        // Every file of the language is read through its source (#476): today the app's assets.
         val started = System.currentTimeMillis()
         if (!copiesCleaned) {
             copiesCleaned = true
@@ -438,14 +469,35 @@ class CorrectorRepository(
                 .onFailure { Log.w(TAG, "cannot clear the copied word lists", it) }
             inHeap += lexiconCopies.notMapped()
         }
-        val language = BuiltInLanguages.source(context.assets, lang, lexiconCopies)
+        val pack = synchronized(cacheLock) { LanguageSources.pack(packs(), lang).also { builtFrom[lang] = it?.stamp.orEmpty() } }
+        if (pack != null) {
+            // A bundled language whose pack cannot be read has the app's own words to go back to; any other
+            // types without corrections (#965).
+            val bundled = lang in KeyboardLanguage.BUNDLED_IDS
+            val built = try {
+                build(pack, lang, wanted, gen, started)
+            } catch (e: PersonalData.Unreadable) {
+                throw e // not the pack's fault
+            } catch (e: Exception) {
+                if (!bundled) throw e
+                Log.w(TAG, "cannot read the language pack of $lang", e)
+                null
+            }
+            if (!bundled || built?.hasDictionary == true) return built
+        }
+        return build(BuiltInLanguages.source(context.assets, lang, lexiconCopies), lang, wanted, gen, started)
+    }
+
+    /** The corrector of [lang] from the files of [language] (#476); null when its word list cannot be read. */
+    private fun build(language: LanguageSource, lang: String, wanted: Keys, gen: Long, started: Long): Corrector? {
         // The language left is the spare only when the heap has room for both; otherwise switchTo already
         // let it go, so it can be collected before this one is built (#625).
         val misspellings = Languages.misspellings(language)
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
-        val lexicon = Languages.lexicon(
+        // A pack without a word list gives an empty one: the keyboard then knows the user's own words (#965).
+        val lexicon = if (language is PackSource && !LanguageSources.hasWords(language)) Lexicon.build(emptyMap()) else Languages.lexicon(
             language, misspellings,
             fallBack = { _, error ->
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
@@ -642,10 +694,12 @@ class CorrectorRepository(
          * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
          * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
          * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
-         * the APK no longer carries. A language pack read from its text takes more than these; packs
-         * are not measured yet.
+         * the APK no longer carries. A language pack is read from its text ([PACK_MB]).
          */
         private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
+
+        /** The same for a language only a pack has (#965): the most a bundled language took when it read its text (ru). */
+        private const val PACK_MB = 88L
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -668,17 +722,17 @@ class CorrectorRepository(
          * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
          * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
          * and its pairs mapped; ru 86, en 78, he 58 MB when its file is read into the heap ([inHeap]).
-         * A language not measured counts as the largest one.
+         * A language not measured counts as [PACK_MB].
          */
         fun need(lang: String, inHeap: Boolean = false): Long = size(lang, inHeap) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /**
          * The heap one corrector of [lang] takes, in bytes: [CORRECTOR_MB], or [CORRECTOR_IN_HEAP_MB] when
-         * its file is read into the heap ([inHeap]). One not measured counts as the largest.
+         * its file is read into the heap ([inHeap]). One not measured, which a pack brought, counts as [PACK_MB].
          */
         fun size(lang: String, inHeap: Boolean = false): Long {
             val table = if (inHeap) CORRECTOR_IN_HEAP_MB else CORRECTOR_MB
-            return (table[lang] ?: table.values.max()) * MB
+            return (table[lang] ?: PACK_MB) * MB
         }
 
         /**

@@ -190,6 +190,7 @@ MANIFEST_CHECKS = {
     'files': lambda v: isinstance(v, dict),
     'credits': lambda v: isinstance(v, list) and len(v) <= 32 and all(map(is_credit, v)),
     'license': lambda v: is_text(v, 64),
+    'layoutOnly': lambda v: v is True,
 }
 RULE_CHECKS = {
     'wordPrefixes': lambda v: is_word_list(v, 256, 16),
@@ -267,8 +268,11 @@ def read_pack(path):
     layouts, listed = manifest.get('layouts', []), manifest.get('files', {})
     if set(listed) != set(files):
         raise Refused(f'the zip and manifest.files differ: {", ".join(sorted(set(listed) ^ set(files)))}')
-    if 'words.tsv' not in files:
-        raise Refused('no words.tsv')
+    word_lists = [name for name in ('words.tsv', 'bigrams.tsv') if name in files]
+    if 'layoutOnly' in manifest and word_lists:
+        raise Refused(f'manifest.layoutOnly: the pack has {word_lists[0]}')
+    if 'layoutOnly' not in manifest and 'words.tsv' not in files:
+        raise Refused('no words.tsv, and the manifest does not say "layoutOnly": true')
     for name, content in files.items():
         layout = LAYOUT_FILE.fullmatch(name)
         if name not in FORMATS['files'] and not (layout and layout.group(1) in layouts):

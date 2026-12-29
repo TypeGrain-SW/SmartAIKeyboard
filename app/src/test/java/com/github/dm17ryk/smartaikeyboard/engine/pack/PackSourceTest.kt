@@ -150,6 +150,15 @@ class PackSourceTest {
     }
 
     @Test
+    fun `a pack without words on purpose needs format 4 (#965)`() {
+        val dir = temp.newFolder("uk")
+        File(dir, PackSource.MANIFEST).writeText(
+            """{"format": 4, "kind": "language", "id": "uk", "version": 1, "name": "N", "englishName": "E", "layoutOnly": true}""",
+        )
+        assertEquals(4, PackFormat.needed(PackSource.load(dir, "uk").source!!))
+    }
+
+    @Test
     fun `a mark no format has yet asks for more than this app reads`() {
         assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.ABBREVIATIONS, "USA %"))
         assertEquals(LanguageManifest.FORMAT + 1, needed(LanguageEntry.NAMES, "Anna %"))
@@ -197,8 +206,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 5, "minFormat": 4}""")
-        assertEquals(ManifestResult.TooNew(4), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 6, "minFormat": 5}""")
+        assertEquals(ManifestResult.TooNew(5), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }
