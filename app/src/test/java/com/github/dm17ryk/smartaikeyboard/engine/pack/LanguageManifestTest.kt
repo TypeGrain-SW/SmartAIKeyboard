@@ -66,7 +66,7 @@ class LanguageManifestTest {
             assertEquals(id, 0, m.version) // the bundled copy is version 0 of its pack
             assertEquals(id, LanguageManifest.FORMAT, m.format)
             // Each uses something newer than format 1 (#852): an app of format 1 gets TooNew, not Broken.
-            assertEquals(id, if (id == "ru") 3 else 2, m.minFormat)
+            assertEquals(id, if (id == "ru") 4 else 2, m.minFormat)
             assertEquals(id, KnownLanguages.byId(id)!!.rules, m.rules)
             assertEquals(id, KnownLanguages.byId(id)!!.nativeName, m.name)
             assertEquals(id, KnownLanguages.byId(id)!!.englishName, m.englishName)
@@ -177,8 +177,8 @@ class LanguageManifestTest {
     @Test
     fun `a manifest for a newer app is too new, read no further`() {
         // Its other fields may be anything: an older app never reads them.
-        assertEquals(ManifestResult.TooNew(5), LanguageManifest.read("""{"format": 5, "kind": "keyboard-theme", "shiny": true}"""))
-        assertEquals(ManifestResult.TooNew(5), LanguageManifest.read(manifest(format = "\"format\": 6, \"minFormat\": 5")))
+        assertEquals(ManifestResult.TooNew(6), LanguageManifest.read("""{"format": 6, "kind": "keyboard-theme", "shiny": true}"""))
+        assertEquals(ManifestResult.TooNew(6), LanguageManifest.read(manifest(format = "\"format\": 7, \"minFormat\": 6")))
         // A newer schema that an older app can still read says so with minFormat.
         val m = ok(manifest(format = "\"format\": 2, \"minFormat\": 1"))
         assertEquals(2, m.format)
@@ -189,7 +189,8 @@ class LanguageManifestTest {
         assertTrue(LanguageManifest.canRead(2))
         assertTrue(LanguageManifest.canRead(3))
         assertTrue(LanguageManifest.canRead(4))
-        assertFalse(LanguageManifest.canRead(5))
+        assertTrue(LanguageManifest.canRead(5))
+        assertFalse(LanguageManifest.canRead(6))
         assertFalse(LanguageManifest.canRead(0))
     }
 
@@ -246,7 +247,7 @@ class LanguageManifestTest {
         assertEquals(
             setOf("format", "minFormat", "id", "version", "name", "englishName", "script", "rtl", "layouts",
                 "defaultLayout", "longPress", "rules", "files", "credits", "license") + // format 1
-                "layoutOnly", // format 4
+                "layoutOnly", // format 5
             fields(LanguageManifest::class.java),
         )
         assertEquals(

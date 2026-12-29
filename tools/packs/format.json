@@ -1,9 +1,9 @@
 {
-  "format": 4,
+  "format": 5,
   "manifestFields": {
     "format": 1, "minFormat": 1, "kind": 1, "id": 1, "version": 1, "name": 1, "englishName": 1, "script": 1,
     "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1,
-    "layoutOnly": 4
+    "layoutOnly": 5
   },
   "ruleFields": {
     "wordPrefixes": 1, "nonFinalLetters": 1, "hyphenParticles": 1, "equivalentLetters": 1, "finalForms": 1,
@@ -102,6 +102,10 @@
     ["spelling.tsv", "a\tb\t1.0", 1],
     ["spelling.tsv", "a\tb\t1.0\tkeys", 2],
     ["spelling.tsv", "-\tb\t1.0", 2],
-    ["spelling.tsv", "word", 2]
+    ["spelling.tsv", "word", 2],
+    ["spelling.tsv", "ци\tцы\t0.3\tkeys", 4],
+    ["spelling.tsv", "Жы\tжи\t0.3", 4],
+    ["spelling.tsv", "ци\tжи\t0.3", 1],
+    ["spelling.tsv", "ци\tцы\tno", 1]
   ]
 }

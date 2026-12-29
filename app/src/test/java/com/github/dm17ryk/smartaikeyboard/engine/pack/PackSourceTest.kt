@@ -113,7 +113,7 @@ class PackSourceTest {
             assertTrue("${manifest.id} needs minFormat $needed, says ${manifest.minFormat}", needed <= manifest.minFormat)
         }
         // The check sees the bundled packs' files: without them it would pass for every pack.
-        for ((manifest, pack) in bundled) assertEquals(manifest.id, if (manifest.id == "ru") 3 else 2, PackFormat.needed(pack))
+        for ((manifest, pack) in bundled) assertEquals(manifest.id, if (manifest.id == "ru") 4 else 2, PackFormat.needed(pack))
     }
 
     @Test
@@ -150,12 +150,17 @@ class PackSourceTest {
     }
 
     @Test
-    fun `a pack without words on purpose needs format 4 (#965)`() {
+    fun `a pack without words on purpose needs format 5 (#965)`() {
         val dir = temp.newFolder("uk")
         File(dir, PackSource.MANIFEST).writeText(
-            """{"format": 4, "kind": "language", "id": "uk", "version": 1, "name": "N", "englishName": "E", "layoutOnly": true}""",
+            """{"format": 5, "kind": "language", "id": "uk", "version": 1, "name": "N", "englishName": "E", "layoutOnly": true}""",
         )
-        assertEquals(4, PackFormat.needed(PackSource.load(dir, "uk").source!!))
+        assertEquals(5, PackFormat.needed(PackSource.load(dir, "uk").source!!))
+    }
+
+    @Test
+    fun `a slip after one letter needs format 4 (#906)`() {
+        for (line in listOf("ци\tцы\t0.3", "ци\tцы\t0.3\tkeys")) assertEquals(line, 4, needed(LanguageEntry.SPELLING, line))
     }
 
     @Test
@@ -206,8 +211,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 6, "minFormat": 5}""")
-        assertEquals(ManifestResult.TooNew(5), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 7, "minFormat": 6}""")
+        assertEquals(ManifestResult.TooNew(6), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }

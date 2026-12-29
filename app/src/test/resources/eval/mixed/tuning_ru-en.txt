@@ -1,0 +1,154 @@
+# Mixed messages (#977), tuning set: Russian with English words, written by hand for this project; no user text.
+# Every word has its language after a ~ (- for none, as a number); parts of one word in two languages are joined by |.
+скинь~ru мне~ru link~en на~ru этот~ru файл~ru
+Привет,~ru у~ru нас~ru сегодня~ru meeting~en в~ru пять~ru
+ok,~en я~ru посмотрю~ru после~ru обеда~ru
+Мы~ru не~ru успеваем,~ru deadline~en уже~ru завтра~ru
+сделай~ru git~en push~en и~ru напиши~ru мне~ru
+я~ru уже~ru запустил~ru build,~en жди~ru десять~ru минут~ru
+Можешь~ru сделать~ru review~en до~ru вечера?~ru
+у~ru меня~ru опять~ru не~ru работает~ru Wi-Fi~en дома~ru
+поставь~ru себе~ru Telegram,~en там~ru удобнее~ru
+Кто~ru сегодня~ru делает~ru release?~en
+я~ru отправил~ru тебе~ru invite~en на~ru почту~ru
+надо~ru сделать~ru backup~en перед~ru обновлением~ru
+Он~ru сказал,~ru что~ru это~ru не~ru bug,~en а~ru так~ru задумано~ru
+открой~ru Settings~en и~ru найди~ru там~ru звук~ru
+я~ru не~ru могу~ru найти~ru кнопку~ru Save~en
+это~ru просто~ru spam,~en удали~ru его~ru
+ну~ru ok,~en тогда~ru до~ru завтра~ru
+Сколько~ru стоит~ru этот~ru laptop?~en
+я~ru смотрю~ru видео~ru на~ru YouTube~en
+давай~ru созвонимся~ru в~ru Zoom~en через~ru час~ru
+sorry,~en я~ru опоздаю~ru на~ru десять~ru минут~ru
+у~ru меня~ru новый~ru email,~en запиши~ru
+Где~ru лежит~ru последняя~ru version~en этого~ru документа?~ru
+я~ru купил~ru билеты~ru online,~en это~ru дешевле~ru
+мне~ru нужен~ru новый~ru password~en от~ru сайта~ru
+please~en не~ru забудь~ru купить~ru молоко~ru
+Это~ru очень~ru важный~ru email,~en прочитай~ru его~ru сегодня~ru
+посмотри~ru в~ru chat,~en я~ru там~ru всё~ru написал~ru
+Наш~ru manager~en опять~ru в~ru отпуске~ru
+мне~ru понравился~ru этот~ru design,~en оставь~ru так~ru
+я~ru поставил~ru новый~ru Windows~en и~ru всё~ru сломалось~ru
+напиши~ru им~ru в~ru support,~en они~ru помогут~ru
+у~ru тебя~ru есть~ru account~en в~ru этом~ru магазине?~ru
+Мы~ru заказали~ru pizza~en и~ru ждём~ru уже~ru час~ru
+зайди~ru на~ru сайт~ru и~ru нажми~ru login~en
+какой~ru у~ru тебя~ru username?~en
+я~ru сделал~ru screenshot,~en сейчас~ru пришлю~ru
+Этот~ru feature~en никому~ru не~ru нужен~ru
+нам~ru надо~ru обсудить~ru budget~en на~ru следующий~ru год~ru
+завтра~ru у~ru нас~ru demo~en для~ru заказчика~ru
+он~ru прислал~ru мне~ru pull~en request~en на~ru сто~ru файлов~ru
+Проверь,~ru пожалуйста,~ru мой~ru code~en
+запусти~ru npm~en install~en и~ru попробуй~ru ещё~ru раз~ru
+у~ru меня~ru упал~ru server,~en перезапусти~ru его~ru
+Я~ru пока~ru offline,~en напишу~ru вечером~ru
+это~ru был~ru лучший~ru weekend~en за~ru весь~ru год~ru
+не~ru забудь~ru про~ru feedback~en после~ru встречи~ru
+мы~ru сидим~ru в~ru open~en space~en и~ru там~ru очень~ru шумно~ru
+Они~ru обещали~ru discount~en на~ru вторую~ru пару~ru
+скачай~ru update~en и~ru перезагрузи~ru телефон~ru
+посмотри~ru этот~ru trailer,~en он~ru очень~ru смешной~ru
+я~ru слушаю~ru новый~ru podcast~en про~ru историю~ru
+Мой~ru любимый~ru playlist~en куда-то~ru пропал~ru
+сделай~ru звук~ru тише,~ru у~ru меня~ru call~en
+у~ru них~ru хороший~ru service~en и~ru вкусная~ru еда~ru
+я~ru забыл~ru charger~en на~ru работе~ru
+Возьми~ru с~ru собой~ru power~en bank~en на~ru всякий~ru случай~ru
+в~ru субботу~ru будет~ru party~en у~ru соседей~ru
+он~ru весь~ru день~ru играет~ru в~ru Minecraft~en
+пришли~ru мне~ru свой~ru location~en
+я~ru жду~ru тебя~ru возле~ru coffee~en shop~en на~ru углу~ru
+Надо~ru поменять~ru theme,~en эта~ru слишком~ru тёмная~ru
+мне~ru пришёл~ru error~en и~ru всё~ru закрылось~ru
+попробуй~ru очистить~ru cache~en и~ru зайти~ru снова~ru
+этот~ru plugin~en больше~ru не~ru работает~ru
+где~ru у~ru вас~ru тут~ru parking?~en
+Мы~ru переехали~ru в~ru новый~ru office~en на~ru прошлой~ru неделе~ru
+начальник~ru хочет~ru видеть~ru report~en каждую~ru пятницу~ru
+я~ru записался~ru на~ru online~en курс~ru по~ru рисованию~ru
+у~ru неё~ru своя~ru startup~en команда~ru из~ru трёх~ru человек~ru
+Это~ru old~en version,~en скачай~ru новую~ru
+я~ru поставил~ru тебе~ru like~en
+кто-нибудь~ru видел~ru мой~ru USB~en кабель?~ru
+отправь~ru файл~ru через~ru Google~en Drive~en
+мне~ru надо~ru купить~ru новый~ru mouse~en и~ru клавиатуру~ru
+у~ru нас~ru есть~ru free~en место~ru в~ru машине~ru
+Вечером~ru идём~ru в~ru fitness~en или~ru дома~ru сидим?~ru
+смени~ru language~en в~ru настройках~ru телефона~ru
+напиши~ru test,~en прежде~ru чем~ru менять~ru что-то~ru
+я~ru сделал~ru merge,~en можешь~ru смотреть~ru
+Не~ru трогай~ru master,~en там~ru всё~ru сломано~ru
+у~ru тебя~ru какой~ru browser?~en
+открой~ru новый~ru tab~en и~ru введи~ru адрес~ru
+там~ru есть~ru search,~en поищи~ru по~ru имени~ru
+я~ru поменял~ru status~en на~ru сайте~ru
+он~ru ушёл~ru на~ru lunch,~en вернётся~ru через~ru полчаса~ru
+Мы~ru делаем~ru это~ru step~en by~en step~en
+это~ru хороший~ru example,~en возьми~ru его~ru
+у~ru нас~ru сегодня~ru day~en off,~en никто~ru не~ru работает~ru
+Как~ru тебе~ru новый~ru iPhone?~en
+я~ru не~ru понимаю~ru этот~ru message~en от~ru банка~ru
+у~ru меня~ru закончился~ru data~en на~ru этот~ru месяц~ru
+включи~ru Bluetooth~en и~ru попробуй~ru ещё~ru
+она~ru работает~ru в~ru marketing~en уже~ru пять~ru лет~ru
+Нам~ru дали~ru ещё~ru один~ru task~en на~ru сегодня~ru
+я~ru добавил~ru comment~en к~ru твоей~ru картинке~ru
+там~ru очень~ru медленный~ru internet~en
+надо~ru найти~ru хороший~ru hotel~en недалеко~ru от~ru моря~ru
+мы~ru прилетаем~ru в~ru terminal~en три~ru
+Наш~ru flight~en перенесли~ru на~ru утро~ru
+проверь~ru свой~ru inbox,~en я~ru ответил~ru
+у~ru тебя~ru есть~ru slack~en на~ru телефоне?~ru
+скажи~ru мне,~ru когда~ru будет~ru ready~en
+это~ru не~ru мой~ru style,~en но~ru красиво~ru
+Я~ru взял~ru машину~ru в~ru rent~en на~ru неделю~ru
+они~ru ищут~ru нового~ru developer~en в~ru команду~ru
+посмотри~ru этот~ru profile,~en это~ru не~ru он?~ru
+нажми~ru Enter~en два~ru раза~ru
+там~ru написано~ru access~en denied,~en что~ru делать?~ru
+я~ru удалил~ru этот~ru folder,~en он~ru был~ru пустой~ru
+Он~ru всегда~ru отвечает~ru just~en в~ru конце~ru дня~ru
+завтра~ru утром~ru у~ru меня~ru interview~en
+они~ru прислали~ru offer,~en я~ru думаю~ru
+в~ru этом~ru shop~en всё~ru дорого~ru
+Мне~ru нужно~ru ещё~ru пять~ru minutes~en
+у~ru нас~ru big~en проблема~ru с~ru этим~ru заказом~ru
+давай~ru сделаем~ru group~en для~ru всей~ru семьи~ru
+я~ru не~ru нашёл~ru attachment~en в~ru твоём~ru письме~ru
+перешли~ru мне~ru это~ru письмо,~ru forward~en не~ru работает~ru
+Включи~ru dark~en mode,~en глазам~ru легче~ru
+этот~ru game~en слишком~ru сложный~ru для~ru меня~ru
+можно~ru оплатить~ru через~ru PayPal?~en
+я~ru уже~ru сделал~ru order,~en привезут~ru завтра~ru
+какой~ru у~ru вас~ru address~en в~ru городе?~ru
+Они~ru сделали~ru upgrade~en и~ru стало~ru хуже~ru
+мы~ru сегодня~ru до~ru ночи~ru делаем~ru deploy~en
+в~ru этой~ru app~en нет~ru русского~ru языка~ru
+я~ru потерял~ru remote~en от~ru телевизора~ru
+напиши~ru мне~ru в~ru WhatsApp,~en я~ru там~ru чаще~ru
+Это~ru очень~ru good~en идея~ru
+там~ru надо~ru ввести~ru code~en из~ru сообщения~ru
+я~ru смотрел~ru этот~ru show~en два~ru раза~ru
+у~ru меня~ru low~en battery,~en пишу~ru быстро~ru
+мне~ru сказали,~ru что~ru это~ru best~en место~ru в~ru городе~ru
+Поставь~ru таймер,~ru а~ru то~ru deadline~en пропустим~ru
+у~ru нас~ru каждый~ru день~ru standup~en в~ru девять~ru
+я~ru не~ru был~ru на~ru meeting,~en что~ru решили?~ru
+сделай~ru copy~en и~ru пришли~ru мне~ru
+git~en status~en показывает~ru что-то~ru странное~ru
+Попроси~ru у~ru него~ru access~en к~ru таблице~ru
+вот~ru link,~en посмотри~ru когда~ru будет~ru время~ru
+скажи~ru ей~ru thanks~en от~ru меня~ru
+я~ru уже~ru дома,~ru all~en good~en
+как~ru дела?~ru у~ru меня~ru всё~ru fine~en
+Он~ru купил~ru smart~en часы~ru и~ru теперь~ru считает~ru шаги~ru
+надо~ru проверить~ru backup,~en вдруг~ru он~ru пустой~ru
+у~ru нас~ru новый~ru project~en и~ru мало~ru людей~ru
+сегодня~ru был~ru long~en день,~ru я~ru устал~ru
+мой~ru screen~en совсем~ru разбит~ru
+найди~ru это~ru в~ru Google,~en там~ru много~ru статей~ru
+Кто~ru последний~ru менял~ru этот~ru script?~en
+я~ru сижу~ru в~ru cafe~en и~ru работаю~ru

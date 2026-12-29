@@ -194,10 +194,10 @@ class CatalogTest(unittest.TestCase):
         words = {'words.tsv': None}
         self.refused('no words.tsv', catalog.read_pack, self.pack(files={**layout, **words}, layouts=['qwertz']))
         marked = {'layouts': ['qwertz'], 'layoutOnly': True}
-        self.assertEqual(4, catalog.read_pack(self.pack(files={**layout, **words}, format=4, **marked))['minFormat'])
-        self.refused('needs minFormat 4', catalog.read_pack, self.pack(files={**layout, **words}, format=4, minFormat=3, **marked))
-        self.refused('the pack has words.tsv', catalog.read_pack, self.pack(files=layout, format=4, **marked))
-        self.refused('the pack has bigrams.tsv', catalog.read_pack, self.pack(files={**layout, **words, 'bigrams.tsv': ''}, format=4, **marked))
+        self.assertEqual(5, catalog.read_pack(self.pack(files={**layout, **words}, format=5, **marked))['minFormat'])
+        self.refused('needs minFormat 5', catalog.read_pack, self.pack(files={**layout, **words}, format=5, minFormat=4, **marked))
+        self.refused('the pack has words.tsv', catalog.read_pack, self.pack(files=layout, format=5, **marked))
+        self.refused('the pack has bigrams.tsv', catalog.read_pack, self.pack(files={**layout, **words, 'bigrams.tsv': ''}, format=5, **marked))
 
     def with_listed(self, listed):
         path = os.path.join(self.dir, 'lang-de-3.zip')

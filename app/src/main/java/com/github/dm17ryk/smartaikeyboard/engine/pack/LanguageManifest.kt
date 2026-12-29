@@ -54,7 +54,7 @@ data class LanguageManifest(
     /**
      * The pack has no word list on purpose (#965): no open source of words was found for the language. It is
      * typed on its layout and learns the user's own words. Such a pack lists neither words.tsv nor bigrams.tsv,
-     * and the tool that makes the catalogue refuses a pack without words that does not say so. Format 4.
+     * and the tool that makes the catalogue refuses a pack without words that does not say so. Format 5.
      */
     val layoutOnly: Boolean = false,
     val credits: List<PackCredit> = emptyList(),
@@ -71,7 +71,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 4
+        const val FORMAT = 5
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -230,7 +230,7 @@ data class LanguageManifest(
             return ManifestResult.Ok(manifest)
         }
 
-        /** Only true is written: a pack with words leaves the field out, so apps before format 4 read it. */
+        /** Only true is written: a pack with words leaves the field out, so apps before format 5 read it. */
         private fun layoutOnly(): Boolean {
             val value = root.optBoolean("layoutOnly") ?: return false
             if (!value) root.fail("layoutOnly", "only true may be written")
