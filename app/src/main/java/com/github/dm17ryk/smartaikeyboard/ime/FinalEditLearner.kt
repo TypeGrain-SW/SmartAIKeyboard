@@ -128,7 +128,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     private val journal = ArrayList<Entry>()
 
+    /** The dictated words of this message (#947): they are not typed words, nor fixes of any. */
+    private val dictated = DictatedWords()
+
     val pending: Int get() = journal.size
+
+    /** [text] was put in by voice typing (#947): nothing is learned from it, whatever stood there before. */
+    fun onDictated(text: String) {
+        if (enabled) dictated.add(text)
+    }
 
     fun onCommitted(w: CommittedWord) {
         if (!enabled) return
@@ -166,6 +174,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?, head: CommittedWord? = null,
     ) {
         if (!enabled) return
+        // A dictated word (#947): what the recognizer misheard is no slip of the finger.
+        if (dictated.holds(w.typed)) return dictated.replaced(w.typed, w.committed)
         val model = corrector()?.personal ?: return
         if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
         // Not from the field's start, the text's first word may be cut off. In the journal's form, as the
@@ -441,6 +451,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         try {
             learnFinalText(finalText)
         } finally {
+            dictated.clear()
             // Sending a message can leave the same editor open, including after a cursor-only pick.
             confirmedHere.clear()
         }
@@ -456,10 +467,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val typedTokens = ArrayList<Pair<String, Entry>>() // (committed token, its entry)
         for (e in entries) tokens(e.word.committed).forEach { typedTokens += it to e }
         val finalWithContext = tokensWithContext(finalText, last = MAX_FINAL_TOKENS)
-        val finalTokens = finalWithContext.map { it.first }
+        // A dictated word (#947) is none of the typed ones, nor what one was changed into, nor the context of one.
+        val finalWords = finalWithContext.map { it.first }
+        val dictatedAt = dictated.placesIn(finalWords)
+        val finalTokens = finalWords.mapIndexed { fi, word -> if (fi in dictatedAt) DICTATED else word }
         if (typedTokens.isEmpty() || finalTokens.isEmpty()) return
         /** The context the keyboard asks the corrector with when this word is typed. */
-        fun previousOf(fi: Int): String? = finalWithContext[fi].second
+        fun previousOf(fi: Int): String? = finalWithContext[fi].second.takeIf { fi - 1 !in dictatedAt }
         // The tokens are in lower case: each as written in the text, and whether it had a capital, for the events (#336).
         val finalWritten = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS).map { it.value }
         val finalCapital = finalWritten.map(::hasCapital)
@@ -478,7 +492,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             keep(entry, finalTokens[fi], finalWritten[fi], previousOf(fi), model)
             changed += model
         }
-        val replaced = replacements(matches, typedTokens.size, finalTokens.size)
+        val replaced = replacements(matches, typedTokens.size, finalTokens.size).filter { it.second !in dictatedAt }
         for ((ti, fi) in replaced) {
             val (token, entry) = typedTokens[ti]
             val model = entry.model
@@ -779,6 +793,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     }
 
     companion object {
+        /** Stands for a dictated word (#947) where typed words are looked for: equal to none of them. */
+        private const val DICTATED = "\u0000"
+
         private const val MAX_JOURNAL = 300
         private const val MAX_FINAL_TOKENS = 600
         private const val MAX_GAP = 3

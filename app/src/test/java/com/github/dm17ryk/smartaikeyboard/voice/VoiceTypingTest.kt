@@ -1,0 +1,211 @@
+package com.github.dm17ryk.smartaikeyboard.voice
+
+import com.github.dm17ryk.smartaikeyboard.ime.FieldPrivacy
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Voice typing in a field (#947): what may listen where, and how it ends with its field. */
+class VoiceTypingTest {
+    private val service = FakeSpeechService(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT)
+    private val timer = FakeVoiceTimer()
+    private val inserted = mutableListOf<String>()
+    private val states = mutableListOf<State>()
+
+    private val host = object : VoiceTyping.Host {
+        override var language = "en"
+        override var privacy = FieldPrivacy.NORMAL
+        override var incognito = false
+        override var onlineConsent = false
+        override var microphoneAllowed = true
+        var writable = true
+        var onInsert: () -> Unit = {}
+        override fun insert(segment: String): Boolean {
+            if (writable) inserted += segment
+            onInsert()
+            return writable
+        }
+        override fun changed(state: State) { states += state }
+    }
+    private val voice = VoiceTyping(service, timer, host, { "US" })
+
+    private val english = SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US")))
+    private val nothing = SupportAnswer.Languages(SpeechLanguages())
+    private val phone get() = service.recognition
+
+    private fun listening() {
+        voice.start()
+        service.questions.last()(english)
+        phone.listener.onReady()
+        assertTrue(voice.state is State.Listening)
+    }
+
+    @Test
+    fun `a segment goes into the field, the words being spoken only to the panel`() {
+        listening()
+        assertEquals(SpeechSource.ON_DEVICE, phone.source)
+        phone.listener.onPartial("hello")
+        assertEquals("hello", (voice.state as State.Listening).text)
+        assertEquals(emptyList<String>(), inserted)
+        phone.listener.onFinal("Hello.")
+        assertEquals(listOf("Hello."), inserted)
+        assertEquals("", (voice.state as State.Listening).text)
+    }
+
+    @Test
+    fun `the second time it listens at once`() {
+        listening()
+        voice.cancel()
+        voice.start()
+        assertEquals(1, service.questions.size)
+        assertEquals(2, service.opened.size)
+    }
+
+    @Test
+    fun `never in a password field`() {
+        host.privacy = FieldPrivacy.PASSWORD
+        assertFalse(voice.offered)
+        voice.start()
+        assertEquals(State.Off, voice.state)
+        assertEquals(0, service.questions.size + service.opened.size)
+    }
+
+    @Test
+    fun `without the permission nothing is asked and nothing opened`() {
+        host.microphoneAllowed = false
+        voice.start()
+        assertEquals(State.NeedsPermission, voice.state)
+        assertEquals(0, service.questions.size + service.opened.size)
+    }
+
+    @Test
+    fun `without consent only the phone's own recognizer is asked and used`() {
+        voice.start()
+        assertEquals(1, service.questions.size)
+        service.questions.last()(nothing)
+        assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        assertEquals(0, service.opened.size)
+    }
+
+    @Test
+    fun `consent does not count in incognito nor in a field that asks for no learning`() {
+        host.onlineConsent = true
+        for (setPrivate in listOf({ host.incognito = true }, { host.incognito = false; host.privacy = FieldPrivacy.NO_LEARNING })) {
+            setPrivate()
+            service.questions.clear()
+            voice.start()
+            assertEquals(1, service.questions.size)
+            service.questions.last()(nothing)
+            assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        }
+        assertEquals(0, service.opened.size)
+    }
+
+    @Test
+    fun `with consent the default service is used for what the phone has not`() {
+        host.onlineConsent = true
+        host.language = "he"
+        voice.start()
+        assertEquals(2, service.questions.size)
+        service.questions[0](english)
+        assertEquals(State.Starting, voice.state) // the other one may have it
+        service.questions[1](english)
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        phone.listener.onReady()
+        host.incognito = true
+        voice.privacyChanged()
+        assertEquals(State.Off, voice.state)
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `incognito leaves the phone's own recognizer listening`() {
+        listening()
+        host.incognito = true
+        voice.privacyChanged()
+        assertTrue(voice.state is State.Listening)
+    }
+
+    @Test
+    fun `a later answer brings the language`() {
+        voice.start()
+        service.questions.last()(nothing)
+        assertTrue(voice.state is State.Unavailable)
+        service.questions.last()(english)
+        assertEquals(1, service.opened.size)
+        assertEquals(1, service.released)
+    }
+
+    @Test
+    fun `the field goes while words are spoken, and nothing of them is written`() {
+        listening()
+        phone.listener.onPartial("for the old field")
+        voice.fieldGone()
+        phone.listener.onFinal("For the old field.")
+        timer.advance(60_000)
+        assertEquals(State.Off, voice.state)
+        assertEquals(emptyList<String>(), inserted)
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `the field goes while the phone is asked`() {
+        voice.start()
+        voice.fieldGone()
+        service.questions.last()(english)
+        timer.advance(60_000)
+        assertEquals(0, service.opened.size)
+        assertEquals(State.Off, voice.state)
+    }
+
+    @Test
+    fun `a field that cannot be written to ends it`() {
+        listening()
+        host.writable = false
+        phone.listener.onFinal("One.")
+        timer.advance(60_000)
+        assertEquals(State.Off, voice.state)
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `the field closes because of the text put in`() {
+        listening()
+        host.onInsert = { voice.fieldGone() }
+        phone.listener.onFinal("One.")
+        timer.advance(60_000)
+        assertEquals(State.Off, voice.state)
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `stop still writes the last words`() {
+        listening()
+        phone.listener.onPartial("the last")
+        voice.stop()
+        assertEquals("the last", (voice.state as State.Finishing).text)
+        phone.listener.onFinal("The last words.")
+        assertEquals(listOf("The last words."), inserted)
+        assertEquals(State.Off, voice.state)
+    }
+
+    @Test
+    fun `stop before it listens`() {
+        voice.start()
+        voice.stop()
+        assertEquals(State.Off, voice.state)
+        voice.stop()
+        assertEquals(State.Off, voice.state)
+    }
+
+    @Test
+    fun `an error is told, and a missing language is asked for again`() {
+        listening()
+        phone.listener.onError(SpeechErrors.LANGUAGE_UNAVAILABLE)
+        assertEquals(State.Failed(SpeechError.LANGUAGE_NOT_DOWNLOADED), voice.state)
+        voice.start()
+        assertEquals(2, service.questions.size)
+    }
+}

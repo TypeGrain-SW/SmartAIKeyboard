@@ -1,0 +1,361 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.Manifest
+import android.app.Application
+import android.inputmethodservice.InputMethodService
+import android.os.Looper
+import android.text.InputType
+import android.text.Selection
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.widget.EditText
+import android.widget.FrameLayout
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.voice.FakeRecognition
+import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
+import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/**
+ * Dictated text in a real field, through the real keyboard (#947): the recognizer is a fake, the editor an
+ * EditText whose selection reports the test hands over, in time or late.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DictationServiceTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val speech = FakeSpeechService(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT)
+    private val phone: FakeRecognition get() = speech.recognition
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+
+    private data class Report(val start: Int, val end: Int, val composingStart: Int, val composingEnd: Int)
+
+    private val due = ArrayDeque<Report>()
+    private var last = Report(0, 0, -1, -1)
+    private var reported = 0 to 0
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        VoicePrefs(app).disclosureAccepted = true
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        service = keyboard.service
+        service.speechService = { speech }
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        open(TEXT)
+        idleUntil("the English dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        pause(1000)
+    }
+
+    @After
+    fun tearDown() {
+        DebugLog.paused = false
+        keyboard.close()
+    }
+
+    @Test
+    fun `each segment is one step of Undo`() {
+        listen()
+        say("Hello world.")
+        say("this is the second one.")
+        assertEquals("Hello world. This is the second one.", text())
+        call("undoTap")
+        pause(1000)
+        assertEquals("Hello world.", text())
+        call("undoTap")
+        pause(1000)
+        assertEquals("", text())
+        call("redoTap")
+        pause(1000)
+        assertEquals("Hello world.", text())
+    }
+
+    @Test
+    fun `segments whose reports come late stay in order, each a step of its own`() {
+        prefill("Well.", 5)
+        listen()
+        phone.listener.onFinal("One two.") // its report waits
+        idle()
+        phone.listener.onReady()
+        phone.listener.onFinal("Three.")
+        idle()
+        assertEquals("Well. One two. Three.", text())
+        pause(1000)
+        call("undoTap")
+        pause(1000)
+        assertEquals("Well. One two.", text())
+    }
+
+    @Test
+    fun `the words are not corrected, by a Space after them either`() {
+        listen()
+        say("Teh recieve wierd")
+        assertEquals("Teh recieve wierd", text())
+        voice().cancel()
+        key(' ')
+        pause(1000)
+        assertEquals("Teh recieve wierd ", text())
+    }
+
+    @Test
+    fun `a word being typed stays, the segment comes after it`() {
+        type("we")
+        listen()
+        say("Go home.")
+        assertEquals("We go home.", text().replaceFirstChar(Char::titlecase))
+    }
+
+    @Test
+    fun `in the middle of a text, and in place of a selection`() {
+        prefill("I want home", "I want ".length)
+        listen()
+        say("To go.")
+        assertEquals("I want to go home", text())
+        select("I want ".length, "I want to go".length)
+        say("My")
+        assertEquals("I want my home", text())
+        call("undoTap")
+        pause(1000)
+        assertEquals("I want to go home", text())
+    }
+
+    @Test
+    fun `nothing is learned from it`() {
+        listen()
+        say("Marvelous weather.")
+        voice().cancel()
+        val model = (field("correctors") as CorrectorRepository).get("en")!!.personal!!
+        service.onFinishInput()
+        idle()
+        assertEquals(0.0, model.wordCount("weather"), 0.0)
+        assertEquals(0.0, model.wordCount("marvelous"), 0.0)
+    }
+
+    @Test
+    fun `another field ends it, and its words go nowhere`() {
+        listen()
+        phone.listener.onPartial("for the first field")
+        open(TEXT, id = 2)
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        phone.listener.onFinal("For the first field.")
+        pause(5000)
+        assertEquals("", text())
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `the same field restarted goes on listening`() {
+        listen()
+        say("One.")
+        open(TEXT, restarting = true)
+        assertTrue(voice().state is VoiceTyping.State.Listening)
+        say("Two.")
+        assertEquals("One. Two.", text())
+    }
+
+    @Test
+    fun `the keyboard out of sight never listens`() {
+        listen()
+        service.onFinishInputView(false)
+        assertEquals("close", phone.calls.last())
+        listen()
+        service.onWindowHidden()
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `never in a password field`() {
+        open(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        voice().start()
+        assertFalse(voice().offered)
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        assertEquals(0, speech.questions.size + speech.opened.size)
+        assertEquals(false, call("insertDictated", "secret"))
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `incognito ends listening that may go online`() {
+        VoicePrefs(app).onlyOnPhone = false
+        voice().start()
+        speech.questions.toList().forEach { it(SupportAnswer.Languages(SpeechLanguages())) }
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        phone.listener.onReady()
+        TypingPrefs(app).incognito = true
+        idle()
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `without the consent the permission for My sounds is not enough`() {
+        VoicePrefs(app).disclosureAccepted = false
+        voice().start()
+        assertEquals(VoiceTyping.State.NeedsPermission, voice().state)
+        assertEquals(0, speech.opened.size)
+    }
+
+    @Test
+    fun `a field with dictated text is logged no more, the next one is`() {
+        assertFalse(DebugLog.paused)
+        listen()
+        say("Quite private.")
+        assertTrue(DebugLog.paused)
+        open(TEXT, restarting = true)
+        assertTrue(DebugLog.paused)
+        open(TEXT, id = 3)
+        assertFalse(DebugLog.paused)
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun voice() = service.voice
+
+    private fun text() = field.text.toString()
+
+    private fun listen() {
+        voice().start()
+        if (voice().state == VoiceTyping.State.Starting && speech.opened.isEmpty()) {
+            speech.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        }
+        phone.listener.onReady()
+        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Listening)
+    }
+
+    /** One segment, its reports in time. */
+    private fun say(words: String) {
+        phone.listener.onFinal(words)
+        pause(1000)
+        phone.listener.onReady()
+    }
+
+    /** Input starts in the field, a new and empty one unless [restarting]. */
+    private fun open(type: Int, id: Int = 1, restarting: Boolean = false) {
+        if (!restarting) {
+            reportAll()
+            service.onFinishInput()
+            field.setText("")
+            last = Report(0, 0, -1, -1)
+            reported = 0 to 0
+        }
+        val info = EditorInfo().apply {
+            inputType = type
+            fieldId = id
+            packageName = "com.example.notes"
+            initialSelStart = Selection.getSelectionStart(field.text)
+            initialSelEnd = Selection.getSelectionEnd(field.text)
+        }
+        serviceField("mStartedInputConnection", Editor(field.onCreateInputConnection(EditorInfo())!!))
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, restarting)
+        service.onStartInputView(info, restarting)
+        idle()
+    }
+
+    private fun prefill(text: String, cursor: Int) {
+        field.setText(text)
+        select(cursor, cursor)
+    }
+
+    private fun select(start: Int, end: Int) {
+        Selection.setSelection(field.text, start, end)
+        note()
+        pause(1000)
+    }
+
+    private fun type(typed: String) = typed.forEach { key(it); pause(100) }
+
+    private fun key(c: Char) {
+        call("timedKey", if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString()))
+        idle()
+    }
+
+    private fun pause(ms: Long) {
+        reportAll()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        reportAll()
+    }
+
+    private fun reportAll() {
+        while (due.isNotEmpty()) {
+            val r = due.removeFirst()
+            service.onUpdateSelection(reported.first, reported.second, r.start, r.end, r.composingStart, r.composingEnd)
+            reported = r.start to r.end
+            idle()
+        }
+    }
+
+    private fun note() {
+        val text = field.text
+        val now = Report(
+            Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        if (now != last) due.addLast(now)
+        last = now
+    }
+
+    /** Reports an edit outside a batch, and the end of the outermost batch, as TextView does. */
+    private inner class Editor(target: InputConnection) : InputConnectionWrapper(target, true) {
+        private var depth = 0
+
+        private fun <T> edit(block: () -> T): T = block().also { if (depth == 0) note() }
+
+        override fun beginBatchEdit(): Boolean { depth++; return super.beginBatchEdit() }
+        override fun endBatchEdit(): Boolean = super.endBatchEdit().also { if (--depth == 0) note() }
+        override fun commitText(text: CharSequence?, newCursorPosition: Int) = edit { super.commitText(text, newCursorPosition) }
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = edit { super.setComposingText(text, newCursorPosition) }
+        override fun setComposingRegion(start: Int, end: Int) = edit { super.setComposingRegion(start, end) }
+        override fun finishComposingText() = edit { super.finishComposingText() }
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = edit { super.deleteSurroundingText(beforeLength, afterLength) }
+        override fun setSelection(start: Int, end: Int) = edit { super.setSelection(start, end) }
+    }
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any): Any? {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        return method.invoke(service, *args)
+    }
+
+    private companion object {
+        const val TEXT = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+}
