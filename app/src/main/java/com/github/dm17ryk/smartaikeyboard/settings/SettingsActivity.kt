@@ -89,6 +89,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private var feedbackFrom: SettingsPage? = null
     private var feedbackFromStepHome = false
 
+    /** The feedback form was opened from the home list's Feedback row (#116): Back returns to the list. */
+    private var feedbackFromHome = false
+
     /** Back from a page to the page it was opened from, or to the home list. */
     private fun goBack() {
         // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
@@ -102,14 +105,17 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             return
         }
         // A report opened from the keyboard (#676): Back, or Done after sending it, returns to the app typed in.
-        if (page == SettingsPage.FEEDBACK && feedbackFrom == null && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
+        if (page == SettingsPage.FEEDBACK && feedbackFrom == null && !feedbackFromHome && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
             finish()
             return
         }
-        val target = backFrom(page, stepFromHome, feedbackFrom)
+        val target = backFrom(page, stepFromHome, feedbackFrom, feedbackFromHome)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
+        val leftTutorial = page == SettingsPage.TUTORIAL && target == null
         show(target)
         if (restoreStep) stepFromHome = true
+        // The keyboard was turned on and chosen from the tutorial: the next step is due now, with no new focus to wait for.
+        if (leftTutorial) openFirstRun()
     }
 
     override fun open(page: SettingsPage) = show(page)
@@ -142,7 +148,15 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || page != null) return
-        if (FirstRunHelp.shouldOpen(this)) {
+        openFirstRun()
+    }
+
+    /** With the home list on screen: the tutorial (#114), or the first-run step whose turn it is. */
+    private fun openFirstRun() {
+        if (FirstRunHelp.shouldOpenTutorial(this)) {
+            show(SettingsPage.TUTORIAL)
+            stepFromHome = true
+        } else if (FirstRunHelp.shouldOpen(this)) {
             show(SettingsPage.HELP_US)
             stepFromHome = true
         } else if (FirstRunHelp.shouldOpenLogs(this)) {
@@ -286,9 +300,10 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         } else {
             feedbackFrom = SettingsPage.byName(savedInstanceState?.getString(KEY_FEEDBACK_FROM))
             feedbackFromStepHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_STEP_HOME) == true
+            feedbackFromHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_HOME) == true
             LanguagesUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
-            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.HELP_US
+            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL)
         }
     }
 
@@ -298,6 +313,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         outState.putBoolean(KEY_STEP_FROM_HOME, stepFromHome)
         outState.putString(KEY_FEEDBACK_FROM, feedbackFrom?.name)
         outState.putBoolean(KEY_FEEDBACK_FROM_STEP_HOME, feedbackFromStepHome)
+        outState.putBoolean(KEY_FEEDBACK_FROM_HOME, feedbackFromHome)
         LanguagesUi.save(outState)
         CatalogUi.save(outState) // a model's page (#327) needs its model after the process was stopped
     }
@@ -419,9 +435,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         if (page == null) homeScrollY = scroll.scrollY
         // Opening the feedback form from another page: remember where Back goes (#278). Rebuilding the
         // form itself (after a send, on rotation) keeps what was remembered.
-        if (target == SettingsPage.FEEDBACK && page != SettingsPage.FEEDBACK && page != null) {
+        // With no page and nothing built yet, the screen itself opens on the form (a link, a restore).
+        if (target == SettingsPage.FEEDBACK && page != SettingsPage.FEEDBACK && content != null) {
             feedbackFrom = page
             feedbackFromStepHome = page == SettingsPage.HELP_US && stepFromHome
+            feedbackFromHome = page == null
         }
         page = target
         if (target == SettingsPage.FEEDBACK) FeedbackDraft.report?.let { reported = it.result }
@@ -519,6 +537,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
         private const val KEY_FEEDBACK_FROM = "feedback_from"
         private const val KEY_FEEDBACK_FROM_STEP_HOME = "feedback_from_step_home"
+        private const val KEY_FEEDBACK_FROM_HOME = "feedback_from_home"
         /** The tallest preview (keys at 140%) is about 380dp; this leaves room for the options. */
         private const val MIN_HEIGHT_FOR_PREVIEW_DP = 640
         /** The home icon's start margin: where the title began before it had the icon (#433). */

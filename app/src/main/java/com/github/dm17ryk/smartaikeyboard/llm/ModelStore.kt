@@ -3,6 +3,8 @@ package com.github.dm17ryk.smartaikeyboard.llm
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.settings.gb
 import java.io.File
 import java.security.MessageDigest
 
@@ -46,8 +48,8 @@ class ModelStore(context: Context) {
         }
         delete(model)
         val request = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle("${model.title} for Typegrain")
-            .setDescription("On-device language model, ${gb(model.sizeBytes)}")
+            .setTitle(app.getString(R.string.model_download_system_title, model.title))
+            .setDescription(app.getString(R.string.model_download_system_text, app.gb(model.sizeBytes)))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             // The Downloads page's mobile data setting (#327): Wi-Fi only unless the user allowed it.
             .setAllowedOverMetered(com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs.allowMobileData(app))
@@ -114,11 +116,6 @@ class ModelStore(context: Context) {
 
         /** Room left for the phone after the model, so a download never fills it to the last byte. */
         private const val SPARE_BYTES = ModelLimits.SPARE_BYTES
-
-        fun gb(bytes: Long) = "%.1f GB".format(bytes / 1e9)
-
-        /** "4.8 GB", or "386 MB" for a file under a gigabyte (a small model, #327). */
-        fun size(bytes: Long) = if (bytes >= 1_000_000_000L) gb(bytes) else "%d MB".format((bytes + 500_000) / 1_000_000)
 
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

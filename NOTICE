@@ -100,6 +100,15 @@ On-device model runtime (native libraries, built from native/llm)
   app/src/main/assets/libraries/NOTICE.txt), and the glue code its interface
   compiler generates. No Qualcomm library is shipped: the DSP's are on the phone.
 
+Speech recognition library (native library, downloaded by the build)
+  sherpa-onnx, https://github.com/k2-fsa/sherpa-onnx
+  Copyright (c) The k2-fsa project and the sherpa-onnx contributors.
+  License: Apache License 2.0. ONNX Runtime is built into it,
+  https://github.com/microsoft/onnxruntime, Copyright (c) Microsoft
+  Corporation. License: MIT. The licenses of both and of the other parts built
+  into it are in app/src/main/assets/libraries/sherpa-onnx-licenses.txt and
+  onnxruntime-licenses.txt.
+
 On-device AI model (not in the repository or the APK; the user downloads it)
   Gemma 4 E4B by Google DeepMind, GGUF conversion by Unsloth,
   https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF (a fixed revision).

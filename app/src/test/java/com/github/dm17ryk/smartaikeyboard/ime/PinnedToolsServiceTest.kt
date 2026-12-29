@@ -70,7 +70,7 @@ class PinnedToolsServiceTest {
         val (note, tile) = pinInToolsPanel(Tool.CLIPBOARD)
         val title = Tool.CLIPBOARD.title(app)
         assertEquals(
-            "Инструмент «$title» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».",
+            "«$title»: закреплено, но в узком окне видно только здесь.",
             note,
         )
         assertEquals(

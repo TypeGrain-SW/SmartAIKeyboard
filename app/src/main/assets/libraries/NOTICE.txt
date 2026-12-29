@@ -121,6 +121,24 @@ License link: https://llvm.org/LICENSE.TXT
 Link: https://llvm.org/
 Note: The start and end code that the compiler of Qualcomm's Hexagon SDK, which is built on LLVM, adds to the NPU libraries (libggml-htp).
 
+Name: sherpa-onnx
+Artifacts: com.k2fsa.sherpa.onnx:*
+Files: sherpa-onnx-licenses.txt
+By: The k2-fsa project (Next-gen Kaldi) and the sherpa-onnx contributors
+License: Apache License 2.0
+License link: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/LICENSE
+Link: https://github.com/k2-fsa/sherpa-onnx
+Note: For Typegrain's own speech recognition, which is not in use yet. The file has the licenses of the parts built into it: Eigen, OpenFst, KISS FFT, utf8proc and others.
+
+Name: ONNX Runtime
+Artifacts: com.k2fsa.sherpa.onnx:*
+Files: onnxruntime-licenses.txt
+By: Microsoft Corporation
+License: MIT License
+License link: https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE
+Link: https://github.com/microsoft/onnxruntime
+Note: Built into sherpa-onnx; it runs the speech models. The file also has the notices for the software of others in it.
+
 Name: Gemma 4 E4B language model (not in the app; downloaded when you tap Download)
 By: Google DeepMind; GGUF conversion by Unsloth
 License: Apache License 2.0

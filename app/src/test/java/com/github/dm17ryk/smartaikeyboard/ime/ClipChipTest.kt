@@ -1,12 +1,18 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class ClipChipTest {
+    private val words = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun `a cut never splits an emoji`() {
@@ -19,15 +25,15 @@ class ClipChipTest {
 
     @Test
     fun `the chip's description gives the length, never the text`() {
-        assertEquals("Paste the newest copy, 11 characters", ClipChip.describe("hello world", sensitive = false))
-        assertEquals("Paste the newest copy, 1 character", ClipChip.describe("a", sensitive = false))
+        assertEquals("Paste the newest copy, 11 characters", ClipChip.describe("hello world", sensitive = false, words))
+        assertEquals("Paste the newest copy, 1 character", ClipChip.describe("a", sensitive = false, words))
         // An emoji is one character, as the clipboard cards count it.
-        assertEquals("Paste the newest copy, 3 characters", ClipChip.describe("ab😀", sensitive = false))
+        assertEquals("Paste the newest copy, 3 characters", ClipChip.describe("ab😀", sensitive = false, words))
     }
 
     @Test
     fun `a sensitive copy's description does not give its length`() {
-        assertEquals("Paste the newest copy, hidden", ClipChip.describe("open sesame", sensitive = true))
+        assertEquals("Paste the newest copy, hidden", ClipChip.describe("open sesame", sensitive = true, words))
     }
 
     @Test

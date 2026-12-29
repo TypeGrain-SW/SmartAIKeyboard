@@ -140,6 +140,8 @@ class LearningJunkTest {
         s.onCommitted = { learner.onCommitted(it) }
         s.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         s.rejectedHere = learner::rejectedHere
+        s.wasDictated = learner::wasDictated
+        s.undoneWasDictated = learner::undoneWasDictated
     }
 
     private fun type(s: String) {
@@ -225,6 +227,43 @@ class LearningJunkTest {
         assertEquals(WordSource.PICKED, store.get("куздра")!!.source)
         send()
         assertEquals(2, store.get("куздра")!!.count)
+    }
+
+    /** [word] goes into the field, dictated or as an older text; an earlier message confirmed [confirmed]. */
+    private fun putIn(word: String, dictated: Boolean, confirmed: String) {
+        ru.personal!!.learnWord(null, confirmed)
+        editor.commit(word)
+        if (dictated) learner.onDictated(word)
+    }
+
+    @Test
+    fun `a dictated word edited by hand and picked as typed is not learned, another one is (#947)`() {
+        for (dictated in listOf(true, false)) {
+            putIn("куздро", dictated, confirmed = "куздра")
+            session.onBackspace { editor.deleteBefore(1) }
+            type("а")
+            assertEquals(!dictated, pickTyped())
+            assertEquals(!dictated, ru.isKnown("куздра"))
+            assertEquals(if (dictated) 0 else 1, store.size)
+            send()
+            learner.newField()
+        }
+    }
+
+    @Test
+    fun `a dictated word edited, corrected and undone is not learned, another one is (#947)`() {
+        for (dictated in listOf(true, false)) {
+            putIn("клавиаткрф", dictated, confirmed = "клавиаткрв")
+            session.onBackspace { editor.deleteBefore(1) }
+            type("в ")
+            assertEquals("клавиатура ", editor.toString())
+            undoKept()
+            assertEquals("клавиаткрв ", editor.toString())
+            assertEquals(!dictated, ru.isKnown("клавиаткрв"))
+            assertEquals(if (dictated) 0 else 1, store.size)
+            send()
+            learner.newField()
+        }
     }
 
     @Test

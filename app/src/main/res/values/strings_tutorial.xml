@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first-run tutorial (#114): settings/TutorialPage.kt. -->
+<resources>
+    <string name="tutorial_title">Tutorial</string>
+    <string name="tutorial_desc">Turn the keyboard on, the main tricks, privacy</string>
+    <string name="tutorial_again">See the tutorial again</string>
+    <string name="tutorial_on_section">Turn it on</string>
+    <string name="tutorial_on_text">1. Turn Typegrain on in the phone\'s list of keyboards.\n2. Choose it as your keyboard.</string>
+    <string name="tutorial_tricks_section">The main tricks</string>
+    <string name="tutorial_trick_language">Swipe along the space bar to change the language.</string>
+    <string name="tutorial_trick_cursor">Hold the space bar and slide to move the cursor.</string>
+    <string name="tutorial_trick_hold">Touch and hold a key for more characters.</string>
+    <string name="tutorial_trick_undo">Press Delete right after a correction to get back what you typed.</string>
+    <string name="tutorial_trick_tools">Tap the grid button above the keys to see all the tools.</string>
+    <string name="tutorial_privacy_section">Privacy</string>
+    <string name="tutorial_privacy_text">Typing, corrections and learning run on this phone, and there is no account. What you type stays here unless you send it yourself or turn on sending in Settings.</string>
+</resources>

@@ -37,9 +37,14 @@ internal class PackLexicons(
     /** The caller no longer wants the words ([open]). */
     class Stopped : IOException("no longer wanted")
 
-    /** Compiles the words of [pack], just installed. False when that did not work: [open] tries again. */
-    fun prepare(pack: PackSource): Boolean = try {
-        open(pack, Languages.misspellings(pack).words) != null
+    /**
+     * Compiles the words of [pack], just installed. False when that did not work: [open] tries again. False as well
+     * when [stopped], asked while it is compiled, says that the pack is no longer wanted.
+     */
+    fun prepare(pack: PackSource, stopped: () -> Boolean = { false }): Boolean = try {
+        open(pack, Languages.misspellings(pack).words, stopped) != null
+    } catch (e: Stopped) {
+        false
     } catch (e: Exception) {
         false.also { report("${pack.id} ${pack.manifest.version}: not compiled: $e") }
     } catch (e: OutOfMemoryError) {

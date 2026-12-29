@@ -103,11 +103,14 @@ enum class Style(
     }
 
     /** The panel's main button: Translate, Fix or Rewrite. */
-    fun action(translating: Boolean) = when {
-        translating -> "Translate"
-        fixes -> "Fix"
-        else -> "Rewrite"
+    fun action(translating: Boolean): Action = when {
+        translating -> Action.TRANSLATE
+        fixes -> Action.FIX
+        else -> Action.REWRITE
     }
+
+    /** What the panel's main button does; the panel words it. */
+    enum class Action { TRANSLATE, FIX, REWRITE }
 
     companion object {
         /** What the panel picks before the user has chosen anything. */

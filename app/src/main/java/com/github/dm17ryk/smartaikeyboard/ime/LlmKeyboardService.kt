@@ -1,10 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -67,6 +69,12 @@ import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.DictatedText
+import com.github.dm17ryk.smartaikeyboard.voice.MainVoiceTimer
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
 import java.text.BreakIterator
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -98,6 +106,7 @@ class LlmKeyboardService : InputMethodService() {
     private val keyboardLanguages by lazy { KeyboardLanguages(this) }
     /** What the settings held when [languages] was read ([reloadLanguages]). */
     private var languagesStored: List<Any?>? = null
+    /** The letter pages; languages with the same letters share one, which goes by the first of them (#981). */
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {
@@ -132,6 +141,9 @@ class LlmKeyboardService : InputMethodService() {
     private var styleOpen = false
     /** The Translate panel (#149); made the first time it opens. */
     private var translatePanel: TranslatePanelController? = null
+
+    /** The phone's languages [stylePanel] and [translatePanel] were built in: their labels are read once (#185). */
+    private var panelLocales: android.os.LocaleList? = null
     private var translateOpen = false
     /** Type for Translate: the keys are shown, and what they type goes into the panel, not the field. */
     private var translateTyping = false
@@ -626,9 +638,9 @@ class LlmKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         languagesStored = keyboardLanguages.stored()
-        languages = keyboardLanguages.enabled()
+        languages = keyboardLanguages.pages()
         val sysLang = resources.configuration.locales[0].language
-        currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
+        currentLangIndex = languages.indexOfFirst { page -> page.all.any { it.id.equals(sysLang, true) } }.coerceAtLeast(0)
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
@@ -678,6 +690,8 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
+        session.wasDictated = learner::wasDictated
+        session.undoneWasDictated = learner::undoneWasDictated
         // Before the first dictionary loads, so it never offers one of them (#45).
         applyNeverSuggest()
         requestCorrector()
@@ -760,6 +774,7 @@ class LlmKeyboardService : InputMethodService() {
         getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
+        voiceIfUsed?.fieldGone()
         releaseLensSpeech()
         try {
             // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
@@ -787,10 +802,10 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * Memory runs low: the corrector kept for a switch back to the language used before (#625) goes
-     * first. RUNNING_LOW and RUNNING_CRITICAL: the keyboard is in use and the phone is short of memory;
-     * BACKGROUND and above: the keyboard's process went to the background. Not when the keyboard only
-     * hides (UI_HIDDEN): the spare stays for the next field.
+     * Memory runs low: of the correctors kept for the other languages (#625, #976) the one used least goes
+     * at RUNNING_LOW, all of them at RUNNING_CRITICAL (the keyboard is in use and the phone is short of memory)
+     * and from BACKGROUND on (the keyboard's process went to the background). Not when the keyboard only
+     * hides (UI_HIDDEN): they stay for the next field.
      */
     // RUNNING_LOW is marked deprecated in the SDK, yet Android 14 and later still send RUNNING_LOW and
     // RUNNING_CRITICAL; only RUNNING_MODERATE, MODERATE and COMPLETE stopped coming.
@@ -799,7 +814,8 @@ class LlmKeyboardService : InputMethodService() {
         super.onTrimMemory(level)
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-        if (low && ::correctors.isInitialized) correctors.dropSpare()
+        val critical = level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+        if (low && ::correctors.isInitialized) correctors.memoryLow(critical)
         // The process may be killed next: what was learned is saved now (#736).
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && ::correctors.isInitialized) correctors.saveNow()
     }
@@ -838,6 +854,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun timedKey(ev: DynamicKeyboardView.KeyEvent) {
         // A key sent while another is handled is part of that one's time.
         if (keyTiming.active) return handleKeyEvent(ev)
+        correctors.typed()
         val start = SystemClock.uptimeMillis()
         val timed = DebugLog.enabled && !DebugLog.paused
         // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
@@ -917,6 +934,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        voiceIfUsed?.fieldGone()
         strip?.dismissList()
         toolbar?.dismissMenu()
         clipViewActive = false
@@ -925,7 +943,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         logFieldText("hidden")
-        learner.finish(fieldText)
+        learner.finish(fieldText, stays = true)
         // What was learned is saved now, on the personal data's thread (#736): the app may be killed hidden.
         if (::correctors.isInitialized) correctors.saveNow()
         RelayLogs.onKeyboardHidden(this)
@@ -1178,7 +1196,7 @@ class LlmKeyboardService : InputMethodService() {
         }
         clipPicture = pictureOfferAt?.let { at -> ClipStore.items(this).firstOrNull { it.image?.copiedAt == at }?.image }
         clipText = text.takeIf { label != null }
-        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null, clipPicture)
+        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive, resources) else null, clipPicture)
         scheduleClipExpiry()
     }
 
@@ -1551,6 +1569,9 @@ class LlmKeyboardService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         cancelLens()
+        // Another field: the microphone goes off (#947). The same one restarted (some apps do that after every text) goes on.
+        val sameField = restarting && FieldKey.of(attribute).let { it != null && it == fieldKey }
+        if (!sameField) voiceIfUsed?.fieldGone()
         cursorText.fieldStarted()
         // Another field: a pause after a slow editor (#782) does not carry over; the same field restarted keeps it.
         if (!restarting) readLimit.fieldStarted()
@@ -1570,8 +1591,12 @@ class LlmKeyboardService : InputMethodService() {
         selectionUnsure = false
         session.correctionEnabled = attribute != null && allowsCorrection(attribute)
         applyTypingPrefs()
-        if (!restarting) fieldHadIncognito = false
+        if (!restarting) {
+            fieldHadIncognito = false
+            fieldDictated = false
+        }
         applyLearning(attribute)
+        if (sameField) voiceIfUsed?.privacyChanged() // the app may have made it a private one (#947)
         startHistory(attribute, restarting)
         DebugLog.event(
             "field", "app" to attribute?.packageName, "inputType" to attribute?.inputType,
@@ -1612,8 +1637,9 @@ class LlmKeyboardService : InputMethodService() {
             session.correctionEnabled, typingPrefs.learnFromTyping, info?.imeOptions ?: 0, typingPrefs.incognito,
         )
         // A field that had incognito on stays unlogged until the next field: per-word events read the
-        // words before the cursor as context, and those may have been typed privately.
-        DebugLog.paused = !session.learningEnabled || fieldHadIncognito
+        // words before the cursor as context, and those may have been typed privately. So does one with
+        // dictated text (#947): what was said is in no log.
+        DebugLog.paused = !session.learningEnabled || fieldHadIncognito || fieldDictated
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
         // A name or title field capitalises for the user: what it holds says nothing about how names are written (#679).
         learner.fieldCapitalizes = info != null &&
@@ -1689,7 +1715,7 @@ class LlmKeyboardService : InputMethodService() {
         val on = !typingPrefs.incognito
         typingPrefs.incognito = on
         incognitoChanged() // the listener runs too; applying twice changes nothing
-        if (toolsOpen) toolsPanel?.showNote(Incognito.note(on))
+        if (toolsOpen) toolsPanel?.showNote(getString(Incognito.note(on)))
         else Toast.makeText(this, Incognito.note(on), Toast.LENGTH_SHORT).show()
     }
 
@@ -1699,6 +1725,7 @@ class LlmKeyboardService : InputMethodService() {
         // incognito is never learned after the switch is turned off (a second call finds no word).
         session.reset()
         applyLearning(currentInputEditorInfo)
+        voiceIfUsed?.privacyChanged()
         if (typingPrefs.incognito) artPanel?.stopRemembering()
         toolbar?.setSwitchedOn(switchedOnTools())
         if (toolsOpen) refreshToolsPanel()
@@ -1711,6 +1738,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        voiceIfUsed?.fieldGone() // out of sight, the keyboard never listens
         clipViewActive = false
         mainHandler.removeCallbacks(clipExpiry)
         pictureOfferAt = null
@@ -1784,6 +1812,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         cancelLens()
+        voiceIfUsed?.fieldGone()
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
@@ -2119,6 +2148,7 @@ class LlmKeyboardService : InputMethodService() {
      * text comes back selected is not empty.
      */
     private fun learnerFollows(state: FieldState?) {
+        if (state?.text?.isNotBlank() == true) learner.onHistoryMoved()
         if (state == null || !session.learningEnabled || fieldHadIncognito) return
         if (state.text.isBlank()) learner.finish(null)
         fieldWindow = learnerWindow(state)
@@ -2460,7 +2490,8 @@ class LlmKeyboardService : InputMethodService() {
         if (emojiOpen || clipOpen || styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen) return null
         val ic = connection ?: return null
         val (before, after) = (if (live) liveAroundCursor(ic) else aroundCursor(ic)) ?: return null
-        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script,
+            session.corrector()?.letterMarks.orEmpty())
     }
 
     /** The text before and after the cursor, as a selection report's one read gives it (#345). */
@@ -2608,6 +2639,15 @@ class LlmKeyboardService : InputMethodService() {
         translatePanel?.let { p -> p.close(); (p.inputBar.parent as? android.view.ViewGroup)?.removeView(p.inputBar) }
         translateOpen = false
         translateTyping = false
+        // These two outlive the input view, but not the phone's language: the next opening builds them anew (#185).
+        val locales = resources.configuration.locales
+        if (locales != panelLocales) {
+            stylePanel?.destroy()
+            stylePanel = null
+            translatePanel?.destroy()
+            translatePanel = null
+            panelLocales = locales
+        }
         toolsPanel = null
         toolsOpen = false
         clipPanel = null
@@ -3242,8 +3282,8 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * The languages as the settings have them now (#476). The one on screen stays when it is still on;
-     * else the first one comes. True when the keys on screen are another language's or layout's, so they
+     * The languages as the settings have them now (#476). The one on screen stays when it is still on; else
+     * one that was typed on its page (#981), else the first one. True when the keys on screen are another language's or layout's, so they
      * need building again.
      */
     private fun reloadLanguages(): Boolean {
@@ -3253,9 +3293,10 @@ class LlmKeyboardService : InputMethodService() {
         val wordsChanged = correctors.packsChanged()
         forgetLanguageFiles()
         val before = languages.getOrNull(currentLangIndex)
-        languages = keyboardLanguages.enabled()
-        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        languages = keyboardLanguages.pages()
+        currentLangIndex = before?.all.orEmpty().firstNotNullOfOrNull { was -> pageOf(was.id) } ?: 0
         if (languages[currentLangIndex] == before) {
+            keepLanguagesReady()
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
             return false
@@ -3307,10 +3348,10 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun applyStartLanguage(info: EditorInfo): Boolean {
         val code = appLanguages.startLanguage(
-            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.id },
+            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.flatMap { page -> page.all.map { it.id } },
         ) ?: return false
-        val index = languages.indexOfFirst { it.id == code }
-        if (index < 0 || index == currentLangIndex) return false
+        val index = pageOf(code)
+        if (index == null || index == currentLangIndex) return false
         session.reset()
         currentLangIndex = index
         requestCorrector()
@@ -3331,9 +3372,9 @@ class LlmKeyboardService : InputMethodService() {
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(lang: String, loaded: Corrector?, ms: Long) {
-        // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
+        // spare: another language stays loaded for a quick switch back; ready: how many are loaded now (#976); heapMb: the heap's limit (#625).
         logEvent("corrector_ready", listOf(
-            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
+            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "ready" to correctors.readyCount, "heapMb" to correctors.heapLimitMb,
         ))
         // No corrector (#698) because its dictionary could not be read, as when the APK's own file is
         // damaged: typing goes on without corrections; the user is told once per keyboard start, not at
@@ -3398,7 +3439,7 @@ class LlmKeyboardService : InputMethodService() {
     /** The settings changed the saved words: drop what the keyboard holds and read them again. */
     private fun reloadDictionaryIfChanged() {
         if (correctors.reloadIfChanged(typingPrefs.dictionaryChangedAt)) {
-            learner.finish(null) // the words journaled so far belong to what was just removed
+            learner.finish(null, stays = true) // the words journaled so far belong to what was just removed
             requestCorrector()
         }
     }
@@ -3418,8 +3459,17 @@ class LlmKeyboardService : InputMethodService() {
         // A word in another alphabet is not picked up into this one (#245).
         session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
         useLetterKeys(code, standard, letterSpec(standard))
+        keepLanguagesReady()
         // So the main thread never reads the files.
         suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /** The other languages that are on are loaded when typing pauses (#976), the one the next swipe brings first. */
+    private fun keepLanguagesReady() {
+        val order = languages.drop(currentLangIndex) + languages.take(currentLangIndex)
+        correctors.keepReady(order.map { it.id }) { id ->
+            languages.firstOrNull { it.id == id }?.let { letterKeys(it.spec, letterSpec(it.spec)) }
+        }
     }
 
     /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
@@ -3431,21 +3481,21 @@ class LlmKeyboardService : InputMethodService() {
      * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
      */
     private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
-        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
         val keys = letterKeys(standard, shown)
         wrongLetterLists.redrawn()
         correctors.wordLanguage = session.typedInLanguage
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
+        logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
     }
 
-    /** Where the letter keys of [shown], the page drawn from [standard], are. */
+    /** Where the letter keys of [shown] are, a page drawn from its layout file's [standard] page. */
     private fun letterKeys(standard: KeyboardSpec, shown: KeyboardSpec): CorrectorRepository.Keys {
         val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
         return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown))
     }
+
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
 
@@ -3747,7 +3797,8 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = typedIn ?: currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
-                val asked = if (session.wordStandsAlone) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
+                // A dictated word was not typed on any letters (#947).
+                val asked = if (session.wordStandsAlone && !session.madeFromDictated) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 val letters = asked?.let {
                     LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital) }
                 }
@@ -4075,7 +4126,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The word typed on the wrong letters goes in as meant, and the letters change to [lang]'s; nothing is learned from it. */
     private fun pickOtherLetters(ic: InputConnection, text: String, lang: String) {
-        if (languages.none { it.id == lang }) return
+        if (pageOf(lang) == null) return
         lastSpaceAt = 0L
         sessionEdit(ic) { session.replaceWord(text) }
         changeLetters(lang, text)
@@ -4083,8 +4134,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [word], typed on the wrong letters, is in the text as meant: the letters change to those of [lang]. */
     private fun changeLetters(lang: String, word: String) {
-        val index = languages.indexOfFirst { it.id == lang }
-        if (index < 0) return
+        val index = pageOf(lang) ?: return
         DebugLog.event("wrong_letters", "from" to currentLangCode(), "to" to lang, "len" to word.length)
         switchLang(index - currentLangIndex)
     }
@@ -4575,7 +4625,7 @@ class LlmKeyboardService : InputMethodService() {
                 refreshClipPanel()
                 if (cleared || pictureOfferAt != null && clipPicture == null) hideClipChip()
                 toolbar?.offerPictureCopy(null)
-                p.showNote("Cleared. Pinned cards stay.")
+                p.showNote(getString(R.string.clip_cleared))
             }
             p.onAbc = { closeClipboard() }
             p.feedback = { v -> tapFeedback(v) }
@@ -4593,7 +4643,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The clipboard panel's line: how it works, or that new copies are not kept while incognito is on (#36). */
     private fun clipPanelNote(): String =
-        if (typingPrefs.incognito && typingPrefs.clipboardHistory) Incognito.CLIPBOARD_NOTE else ClipboardPanelView.HOW_TO
+        getString(if (typingPrefs.incognito && typingPrefs.clipboardHistory) R.string.incognito_clip_note else R.string.clip_how_to)
 
     /**
      * Back to the keys (ABC, the toolbar button, or the keyboard hiding). [rerender] starts with
@@ -4616,14 +4666,14 @@ class LlmKeyboardService : InputMethodService() {
         mainHandler.removeCallbacks(clipPanelExpiry)
         val panel = clipPanel ?: return
         if (!typingPrefs.clipboardHistory) {
-            panel.setItems(emptyList(), ClipboardPanelView.OFF)
+            panel.setItems(emptyList(), getString(R.string.clip_off))
             return
         }
         val keep = typingPrefs.clipboardKeep.ms
         val now = System.currentTimeMillis()
         ClipStore.prune(this, now, keep) // expired copies leave the phone, not only the panel
         val shown = ClipHistory.visible(ClipStore.items(this), now, keep)
-        panel.setItems(shown, ClipboardPanelView.EMPTY)
+        panel.setItems(shown, getString(R.string.clip_empty))
         // The next card to expire goes when its time is up, even if the panel is left open.
         val nextExpiry = ClipHistory.nextExpiry(shown, keep) ?: return
         mainHandler.postDelayed(clipPanelExpiry, (nextExpiry - now).coerceAtLeast(MIN_EXPIRY_DELAY_MS))
@@ -4758,7 +4808,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         styleOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -4900,7 +4950,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         translateOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -5012,6 +5062,96 @@ class LlmKeyboardService : InputMethodService() {
         emojiInserted()
     }
 
+    // ------------------------------------------------------------------ voice typing (#53)
+
+    /** The phone's speech recognition; the tests bring their own, before the first use of [voice]. */
+    internal var speechService: () -> SpeechService = { AndroidSpeechService(this) }
+
+    /** Voice typing, once it was used: the field's comings and goings make none. */
+    private var voiceIfUsed: VoiceTyping? = null
+
+    /** Voice typing in this keyboard. Nothing opens it yet: its button and panel come with #948. */
+    internal val voice: VoiceTyping
+        get() = voiceIfUsed ?: VoiceTyping(speechService(), MainVoiceTimer(), VoiceHost(), AndroidSpeechService::regionOf, ::logVoice)
+            .also { voiceIfUsed = it }
+
+    private val voicePrefs by lazy { VoicePrefs(this) }
+
+    /** Something was dictated into this field: nothing more of the field is logged ([applyLearning]). */
+    private var fieldDictated = false
+
+    /**
+     * A line about listening: the engine, the language, times and error codes, never a text. Written also when
+     * the field's own lines are paused for its dictated text, but in no private field and never in incognito.
+     */
+    private fun logVoice(fields: List<Pair<String, Any?>>) {
+        if (!session.learningEnabled || fieldHadIncognito) return
+        val paused = DebugLog.paused
+        DebugLog.paused = false
+        try { DebugLog.event("voice", *fields.toTypedArray()) } finally { DebugLog.paused = paused }
+    }
+
+    private inner class VoiceHost : VoiceTyping.Host {
+        override val language get() = currentLangCode()
+        override val privacy get() = FieldPrivacy.of(currentInputEditorInfo)
+        override val incognito get() = typingPrefs.incognito
+        override val onlineConsent get() = !voicePrefs.onlyOnPhone
+        override val microphoneAllowed get() = voicePrefs.disclosureAccepted &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        override fun insert(segment: String) = insertDictated(segment)
+        override fun changed(state: VoiceTyping.State) = Unit // the panel of #948 shows it
+    }
+
+    /**
+     * Puts one dictated [segment] in at the cursor, in place of a selection (#947): an edit of its own, so a
+     * step of its own for Undo ([beforeEdit]). It is no typed word: the corrector does not see it and the
+     * learner is told to leave it alone. What is around the cursor is read from the editor now, not taken
+     * from its last report, which may be late. False when there is no field to write to.
+     */
+    private fun insertDictated(segment: String): Boolean = readLimit.duringTap(VOICE_KIND) {
+        val info = currentInputEditorInfo
+        val ic = connection
+        if (info == null || ic == null || !FieldPrivacy.of(info).voice) return@duringTap false
+        // Before the text is in: what an edit of it logs reads the words around the cursor.
+        fieldDictated = true
+        DebugLog.paused = true
+        ic.finishComposingText()
+        session.reset()
+        // As before a paste (#1006): dictated letters get no touches of a word typed at their place.
+        session.forgetLeftWord()
+        lastSpaceAt = 0L
+        val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0)?.toString()
+        val after = ic.getTextAfterCursor(CursorText.AFTER_WINDOW, 0)?.toString()
+        // An editor that does not answer gets the segment apart from whatever is there.
+        val text = DictatedText.fit(
+            segment, before ?: " ", whole = before != null && before.length < CursorText.BEFORE_WINDOW, after.orEmpty(),
+            dictationField(info), DictationWords(currentCorrector()),
+        ).let { if (before == null) " $it" else it }
+        if (text.isEmpty()) return@duringTap true
+        noteAddressText(text)
+        learner.onDictated(text)
+        ic.commitText(text, 1)
+        updateAutoCaps()
+        showSuggestions("")
+        true
+    }
+
+    /** The capitals [info]'s field asks for, as [updateAutoCaps] reads them; none with auto caps off. */
+    private fun dictationField(info: EditorInfo): DictatedText.Field {
+        val prose = allowsCorrection(info)
+        var caps = info.inputType and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        if (caps == 0) caps = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        if (!prose || !dyn.style.autoCaps) caps = 0
+        return DictatedText.Field(caps, prose, nounCapitals = currentLangCode().substringBefore('-') in NOUN_CAPITALS)
+    }
+
+    /** The names and the ordinary words of [corrector]'s dictionary; none before it is loaded. */
+    private class DictationWords(private val corrector: Corrector?) : DictatedText.Words {
+        override fun name(word: String, previous: String?) = corrector?.nameOf(word, previous)
+        override fun ordinary(word: String) = corrector?.isOrdinaryWord(word) == true
+    }
+
     private fun openSettings() {
         requestHideSelf(0)
         startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -5110,6 +5250,9 @@ class LlmKeyboardService : InputMethodService() {
         return extracted.startOffset + extracted.selectionStart
     }
 
+    /** The index of the page the language [id] is typed on; null when it is not on. */
+    private fun pageOf(id: String): Int? = languages.indexOfFirst { it.types(id) }.takeIf { it >= 0 }
+
     private fun wrapIndex(i: Int): Int {
         val n = languages.size; var x = i % n; if (x < 0) x += n; return x
     }
@@ -5193,6 +5336,10 @@ class LlmKeyboardService : InputMethodService() {
         private const val REPORT_KIND = "report"
         private const val PICK_KIND = "pick"
         private const val EMOJI_KIND = "emoji"
+        /** A dictated segment put in (#947). */
+        private const val VOICE_KIND = "voice"
+        /** The languages that write every noun with a capital. */
+        private val NOUN_CAPITALS = setOf("de", "lb")
         private const val SETTLE_KIND = "settle"
         private const val SNAPSHOT_KIND = "snapshot"
         /** An Undo or Redo tap, all its reads together (#808). */

@@ -1,0 +1,14 @@
+# Letter pairs Russian spelling does not have, and the words that may have them: names from other languages.
+# make_paradigms.py stops when any other word of the list has one (#1016). "pair" or "name", a tab, the value.
+pair	жы
+pair	шы
+pair	чя
+pair	щя
+pair	чю
+pair	щю
+# The city of Шымкент.
+name	шымкент
+name	шымкента
+name	шымкенте
+name	шымкентом
+name	шымкенту
