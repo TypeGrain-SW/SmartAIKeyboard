@@ -244,7 +244,7 @@ class AutocorrectSession(
      * [entryStart]: the words before it in its journal entry, when it ends one that holds more than it
      * (the word after a split, #190): a split or merge of it takes that whole entry's place, so it keeps them.
      * For the re-check by the word after it (#495, [recheckBefore]): [result], what the corrector gave
-     * for it after the word [scoredAfter]; [touches] and [id], its journal entry's; [locked], the user
+     * for it after the word [scoredAfter], or after [said] when that is in another language (#978); [touches] and [id], its journal entry's; [locked], the user
      * typed it back (picked it up again, or over an undone correction), so it is never changed or offered.
      */
     private data class Previous(
@@ -260,7 +260,11 @@ class AutocorrectSession(
         val touches: List<Touch?>? = null,
         val id: Int = 0,
         val locked: Boolean = false,
-    )
+        val said: String? = null,
+    ) {
+        /** The word this one is read after when [before] stands before it: the last word of its own language, as when it was finished. */
+        fun readAfter(before: String?): String? = if (said != null && before == scoredAfter) said else before
+    }
 
     /**
      * A reading of the word before the last one that the word after it speaks for, not by enough to put
@@ -1223,6 +1227,7 @@ class AutocorrectSession(
         val touched = touches.toList()
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
+        if (typedIn == null) pageChosen = false
         noteLeft(dropped = false)
         word.setLength(0)
         touches.clear()
@@ -1248,6 +1253,7 @@ class AutocorrectSession(
      * not a spelling fix, so nothing is learned from it.
      */
     fun replaceWord(text: String) {
+        if (typedIn == null) pageChosen = false
         keepRestored()
         keptAtMark = null
         spaceDue = false
@@ -1565,7 +1571,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open)
+            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
@@ -1612,7 +1618,7 @@ class AutocorrectSession(
         // "didn't", "th" of "x-th" or "a/th". Brackets and quotes before a word are no glue: "(th".
         if (before.substring(0, start).takeLastWhile { !it.isWhitespace() }.any { it.isLetterOrDigit() || isMark(it) }) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val back = c.recheckBack(result, p.committed, p.scoredAfter, context, out) ?: return null
+        val back = c.recheckBack(result, p.committed, p.said ?: p.scoredAfter, p.readAfter(context), out) ?: return null
         // As the `word` event has them: the word as typed, and the word put in (here: or offered) for it.
         val fields = listOf<Pair<String, Any?>>(
             "typed" to p.asTyped, "committed" to back.word, "next" to out, "context" to context,
@@ -2026,7 +2032,7 @@ class AutocorrectSession(
             // With a hyphen at a word's edge, only a hyphenated word the dictionary has ([Corrector.typedHyphenWord]):
             // "кто -то" is "кто-то", "e - mail" is "e-mail"; "hello - hello" and "- hello" stay as typed (#796).
             val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let(c::typedHyphenWord)
-                else c.tryMerge(tokens, context, parts.map { it.committed } + typed)) ?: continue
+                else c.tryMerge(tokens, parts[0].readAfter(context), parts.map { it.committed } + typed)) ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
@@ -2074,7 +2080,7 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, context, out) ?: return null
+        val s = c.splitBack(p.typed, p.readAfter(context), out) ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(

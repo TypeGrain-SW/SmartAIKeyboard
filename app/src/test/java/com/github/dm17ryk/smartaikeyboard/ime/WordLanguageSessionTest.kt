@@ -46,13 +46,17 @@ class WordLanguageSessionTest {
         private val editor = Editor()
         val session = AutocorrectSession(editor) { corrector(page) }
         val words = ArrayList<Map<String, Any?>>()
+        val rechecks = ArrayList<Map<String, Any?>>()
         val committed = ArrayList<CommittedWord>()
         val undone = ArrayList<Pair<String, Corrector?>>()
 
         init {
             session.script = scriptOf(page)
             session.languages = { if (aware) seenFrom(page, corrector(page)) else null }
-            session.trace = { event, fields -> if (event == "word") words += fields.toMap() }
+            session.trace = { event, fields -> 
+                if (event == "word") words += fields.toMap()
+                if (event == "recheck") rechecks += fields.toMap()
+            }
             session.onCommitted = { committed += it }
             session.onUndone = { restored, _, _ -> undone += restored to session.corrector() }
         }
@@ -121,6 +125,16 @@ class WordLanguageSessionTest {
         assertNull(TestData.corrector("en").correct("regex", "про", said = "the").autoCorrection)
     }
 
+    @Test
+    fun `the second look reads a word after the same word as the first`() {
+        // "что я": the lead of "что" is the same whether an English word stands between it and "думает" or not (#495).
+        val plain = Keyboard("ru").type("думает чт я ").rechecks.single()
+        val mixed = Keyboard("ru").type("думает ").switchTo("en").type("link ").switchTo("ru").type("чт я ").rechecks.single()
+        assertEquals("чт", mixed["typed"])
+        assertEquals(plain["committed"], mixed["committed"])
+        assertEquals(plain["lead"] as Double, mixed["lead"] as Double, 1e-9)
+    }
+
     // ------------------------------------------------------------------ typed on the page left on the screen
 
     @Test
@@ -139,10 +153,14 @@ class WordLanguageSessionTest {
         assertEquals("yf", Keyboard("ru").type("мне ").switchTo("en").type("link yf ").committed.last().typed)
         val chosen = Keyboard("ru").type("мне ").switchTo("en").type("yf ")
         assertNotEquals("otherLanguage", chosen.words.last()["why"])
-        val alone = Keyboard("en", aware = false).type("yf ").words.last()
-        assertEquals("read as an English word", alone["why"], chosen.words.last()["why"])
+        val unaware = Keyboard("ru", aware = false).type("мне ").switchTo("en").type("yf ").words.last()
+        assertEquals("read as an English word", unaware["why"], chosen.words.last()["why"])
         // Only for that word: the next one is looked at again.
         assertEquals("otherLanguage", chosen.type("yf ").words.last()["why"])
+        // A word picked from the strip is that first word too.
+        val picked = Keyboard("ru").type("скинь мне ").switchTo("en").type("li")
+        picked.session.pick("link")
+        assertEquals("otherLanguage", picked.type("yf ").words.last()["why"])
     }
 
     @Test
