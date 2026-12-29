@@ -7,9 +7,9 @@ import kotlin.math.min
 /**
  * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
  *
- * Mirrors how DynamicKeyboardView lays keys out: every letter row stretches across the full
- * width with equal-weight keys, except the last letter row, which sits between Shift and Delete.
- * A page whose letters have no case ([shiftKey] false: Hebrew, Arabic, #272) has no Shift: its last
+ * Mirrors how DynamicKeyboardView lays keys out (KeyPlacesTest compares the two, #1026): every letter
+ * row stretches across the full width with equal-weight keys, the last one together with Shift and Delete,
+ * each as wide as one of its letters. A page whose letters have no case ([shiftKey] false: Hebrew, Arabic, #272) has no Shift: its last
  * row starts at the left edge, and Delete is one more key of the same width at the right (#297).
  * The space bar is below the last letter row, roughly in the middle half.
  *
@@ -21,8 +21,6 @@ class KeyGeometry(
     shiftKey: Boolean,
     /** Distance between two letter rows' centres, in this geometry's units. */
     private val rowHeight: Double = ROW_HEIGHT,
-    /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
-    edgeKeysAsLetters: Boolean = false,
     /**
      * How wide a key of the widest row is in this geometry's units: 1 for the standard layout; wider for
      * the large keys layout ([large]), measured in the standard layout's key widths, as a finger's scatter is.
@@ -47,9 +45,8 @@ class KeyGeometry(
             val isLast = r == rows.lastIndex && rows.size > 1
             val (left, keyWidth) = when {
                 !isLast -> 0.0 to widest / row.size
-                shiftKey && edgeKeysAsLetters -> (widest / (row.size + 2)).let { it to it }
-                // Shift and Delete take about 1.5 key widths each on the last letter row.
-                shiftKey -> EDGE_KEYS_WIDTH to (widest - 2 * EDGE_KEYS_WIDTH) / row.size
+                // Shift, the letters and Delete share the row equally.
+                shiftKey -> (widest / (row.size + 2)).let { it to it }
                 // No Shift: the letters and Delete share the row equally.
                 else -> 0.0 to widest / (row.size + 1)
             }
@@ -98,7 +95,6 @@ class KeyGeometry(
 
     companion object {
         private const val ROW_HEIGHT = 1.35        // key height + gap, measured in key widths
-        private const val EDGE_KEYS_WIDTH = 1.5
         private const val SPACE_START = 0.27       // space bar spans this fraction of the width
         private const val SPACE_END = 0.73
         private const val SPACE_ROW_EXTRA = 0.1
@@ -115,7 +111,7 @@ class KeyGeometry(
             val sizes = letterRows.map { row -> row.count { it.length == 1 } }.filter { it > 0 }
             require(sizes.isNotEmpty() && standardKeysAcross > 0) { "layout has no single-letter keys" }
             return KeyGeometry(
-                letterRows, shiftKey, ROW_HEIGHT * rowStretch, edgeKeysAsLetters = true,
+                letterRows, shiftKey, ROW_HEIGHT * rowStretch,
                 keyWidth = standardKeysAcross.toDouble() / sizes.max(),
             )
         }

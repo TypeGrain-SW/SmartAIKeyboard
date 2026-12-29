@@ -986,7 +986,7 @@ class DynamicKeyboardView(
                     else -> 0f
                 }
                 row.keys.forEachIndexed { i, k ->
-                    // Shift and Delete take about 1.5 key widths each.
+                    // For the colours only, Shift and Delete count as 1.5 keys each: they are drawn as wide as a letter (#1026).
                     val width = row.keys.size + leftEdge + EDGE_KEY_WIDTHS
                     val palette = letterPalette(buildRow, leftEdge + i + 0.5f, width)
                     val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i, hue = skinHue(leftEdge + i + 0.5f, width))
@@ -2955,7 +2955,7 @@ class DynamicKeyboardView(
          */
         const val SHOW_VOICE_MARK = false
         const val CORNER_GAP_DP = 2
-        /** Where the colour of a theme's letters falls: Shift and Delete count as about 1.5 keys each. */
+        /** Where the colour of a theme's letters falls: Shift and Delete count as 1.5 keys each, though they are drawn as one (#1026). */
         const val EDGE_KEY_WIDTHS = 1.5f
         /** The narrowest a fixed-width bottom-row key (comma, dot, Enter) gets with narrow keys. */
         const val MIN_BOTTOM_KEY_DP = 16
