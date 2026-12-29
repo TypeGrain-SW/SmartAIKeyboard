@@ -6,7 +6,7 @@ A word that a space cut in two is joined as before: "напр мер" is "нап
 
 Test:
 - In Russian type "с ии " and "под цвет очков ": both stay as typed.
-- Type "напр мер " and "не плох " at the start of a line: you get "например" and "неплох".
+- Type "напр мер ": you get "например".
 
 Watch for:
 - A word cut by a stray space that is not joined any more, when both halves are common words.
