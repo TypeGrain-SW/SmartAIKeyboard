@@ -17,7 +17,7 @@ Under the licenses below: KISS FFT, utf8proc, JSON for Modern C++, hclust-cpp.
 ======================================================================
 Apache License 2.0
 ======================================================================
-Apache License
+                                 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -222,7 +222,7 @@ Apache License
 ======================================================================
 KISS FFT (BSD 3-clause), https://github.com/mborgerding/kissfft
 ======================================================================
-Copyright (c) 2003-2010 Mark Borgerding. All rights reserved.
+Copyright (c) 2003-2010 Mark Borgerding . All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 
