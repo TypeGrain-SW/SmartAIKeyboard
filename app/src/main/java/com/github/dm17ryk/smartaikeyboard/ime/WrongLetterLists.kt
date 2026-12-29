@@ -40,14 +40,14 @@ internal class WrongLetterLists(
     /** When a language without a list was last looked for: its copy is made once the user switches to it. */
     private val missed = ConcurrentHashMap<String, Long>()
 
-    /** What an offer for a word typed in [here] needs of the [languages] that are on, read on the main thread. */
+    /** What an offer for a word typed on the page [here] needs of the languages of the other [pages], read on the main thread. */
     class Asked(val here: Letters, val others: List<Pair<String, Letters>>)
 
     /** Where a page's letters are: on a computer keyboard, and on the phone. */
     class Letters(val places: LetterPlaces, val touched: TouchedPage)
 
-    fun asked(here: KeyboardLanguage, languages: List<KeyboardLanguage>): Asked? {
-        val others = languages.filter { it.id != here.id }.map { it.id to letters(it) }
+    fun asked(here: KeyboardLanguage, pages: List<KeyboardLanguage>): Asked? {
+        val others = pages.filter { it.id != here.id }.flatMap { it.all }.map { it.id to letters(it) }
         return if (others.isEmpty()) null else Asked(letters(here), others)
     }
 

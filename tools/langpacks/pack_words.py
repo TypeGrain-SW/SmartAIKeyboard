@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+"""
+The words, names and short forms of a language pack, chosen from plain sentences (#989, part of #476). The pack builder runs it.
+
+The mix. Tatoeba is small and close to how people write to each other, Wikipedia is large and formal. A word's
+frequency is  weight * (its share of Tatoeba) + (1 - weight) * (its share of Wikipedia);  the weight was chosen on the
+tuning part of Tatoeba (README.md). Names count by Wikipedia alone: Tatoeba has a handful of them in every tenth
+sentence.
+
+A sentence is left out of the count when MAX_FRAME others have the same FRAME words at its start or behind its first
+two: the articles a bot wrote about every village ("Монтеро — муніципалітет у Франції, у регіоні ...").
+
+What is left out, one rule after another (Cleaner.dropped keeps the reason, for a person to read):
+  rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia
+  letter   a single letter that is no word of its own (a Korean sign is a syllable, not a letter)
+  code     written in capitals nearly always: abbreviations, codes and Roman numbers (the common abbreviations go into
+           abbrev.tsv, short_forms)
+  foreign  a word that another language uses far more often, and Tatoeba does not have in this one
+  accent   the same word without its accents, far rarer than with them ("tambien"); only of letters behind a long press,
+           since nobody leaves out the dots of one that has its own key (Swedish "för" and "for")
+  slip     one slip of the finger away from a word that is far more common (SLIP_RATIO), not in Tatoeba
+  glued    two common words that follow each other often, without their space ("delos")
+  name     a name that few articles have
+"""
+import collections
+import hashlib
+import glob
+import math
+import os
+import re
+import sys
+import unicodedata
+import zlib
+from array import array
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_words  # noqa: E402
+from read_text import FOREIGN, PART  # noqa: E402
+
+WEIGHT = 0.7
+MAX_WORDS = 150000
+SCALE = 10 ** 9  # the counts of words.tsv add up to about this
+MIN_COUNT, MIN_PAGES = 12, 5
+MIN_TATOEBA = 2
+MIN_NAME_PAGES = 25
+LETTER_SHARE = 1e-4
+CODE_SHARE, CODE_INSIDE = 0.8, 0.4
+NAME_SHARE, OFFER_SHARE = 0.97, 0.6
+MIN_CAPITALS = 5
+FOREIGN_RATIO, FOREIGN_MIN = 10, 20
+ACCENT_RATIO, ACCENT_RATIO_KNOWN = 40, 100
+SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
+SLIP_MIN_LENGTH = 5
+KNOWN = 3  # as often in Tatoeba: a word of its own
+COMMON_RANK = 30000
+GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
+SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
+PRONOUN = {'i', "i'm", "i'll", "i've", "i'd", 'anda'}  # English "I", Indonesian "Anda": always a capital, but no name
+ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
+NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, so a capital makes no name
+FRAME, MAX_FRAME = 4, 1000
+MANY = 1200000  # forms held at once; above it those seen once are forgotten
+
+
+def forget_rare(counts, many=MANY):
+    """Holds [counts] below [many]: a word that is seen once in so much text is none for the pack. True when it did."""
+    least = 1
+    while len(counts) > many:
+        for key in [k for k, n in counts.items() if n <= least]:
+            del counts[key]
+        least += 1
+    return least > 1
+
+
+class Seen:
+    """Whether a sentence came before, in 128 MB whatever their number: a Bloom filter, wrong for about one new sentence
+    in 50,000 of ten million."""
+
+    def __init__(self, bits=30):
+        self.bits, self.mask = bytearray(1 << bits - 3), (1 << bits) - 1
+
+    def add(self, line):
+        """True when the line is new."""
+        number = int.from_bytes(hashlib.blake2b(line.encode('utf-8'), digest_size=12).digest(), 'big')
+        new = False
+        for shift in (0, 32, 64):
+            place = number >> shift & self.mask
+            if not self.bits[place >> 3] & 1 << (place & 7):
+                self.bits[place >> 3] |= 1 << (place & 7)
+                new = True
+        return new
+
+
+def lines_of(paths):
+    """The lines of the texts without the sentences that a bot wrote again and again. The parts of one dump were read one
+    by one, so a sentence that two of them have is counted once here."""
+    seen = array('H', bytes(2 << 23))
+    whole = Seen() if len(paths) > 1 else None
+    for path in paths:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                if whole and line != '#\n' and not whole.add(line):
+                    continue
+                start = line.split(' ', FRAME + 2)
+                slots = [zlib.crc32(' '.join(start[i:i + FRAME]).encode('utf-8'), i) & 0x7fffff for i in (0, 2) if len(start) > i + FRAME]
+                if any(seen[slot] >= MAX_FRAME for slot in slots):
+                    continue
+                for slot in slots:
+                    seen[slot] += 1
+                yield line
+
+
+class Counts:
+    """The words of one source: by the form they are written in inside a sentence, and at its start in lower case; one
+    that is all capitals counts by its form there, too."""
+
+    def __init__(self):
+        self.inside = collections.Counter()
+        self.first = collections.Counter()
+        self.pages = collections.Counter()
+        self.total = 0
+
+    def add(self, lines, lowered):
+        page = set()
+        inside, first = self.inside, self.first
+        for line in lines:
+            if line == '#\n':
+                self.pages.update({lowered(word) for word in page})  # "Casa" and "casa" of one article are one page
+                page = set()
+                forget_rare(inside)
+                forget_rare(first)
+                forget_rare(self.pages)
+                continue
+            start = True
+            words = line.rstrip('\n').split(' ')
+            for word in words:
+                if word == PART:
+                    start = True
+                elif word == FOREIGN:
+                    start = False
+                else:
+                    if start and not (len(word) > 1 and word.isupper()):  # "| PSOE |" is as telling as inside
+                        first[lowered(word)] += 1
+                        start = False
+                    else:
+                        start = False
+                        inside[word] += 1
+                    page.add(word)
+                    self.total += 1
+        self.pages.update({lowered(word) for word in page})
+
+
+class Forms:
+    """What the counts say of each word in lower case."""
+
+    def __init__(self, counts, lowered, least=1):
+        """[least]: a word seen less often is not kept, which saves most of the memory."""
+        self.total = counts.total
+        self.count = collections.Counter(counts.first)
+        for form, n in counts.inside.items():
+            self.count[lowered(form)] += n
+        for word in [w for w, n in self.count.items() if n < least]:
+            del self.count[word]
+        self.lower, self.capital, self.upper = collections.Counter(), collections.Counter(), collections.Counter()
+        self.pages, self.best = collections.Counter({w: n for w, n in counts.pages.items() if w in self.count}), {}
+        for form, n in counts.inside.items():
+            word = lowered(form)
+            if word not in self.count:
+                continue
+            if form == word:
+                self.lower[word] += n
+            else:
+                self.capital[word] += n
+                if len(form) > 1 and form.isupper():
+                    self.upper[word] += n
+                old = self.best.get(word)
+                if old is None or (n, form) > old:
+                    self.best[word] = (n, form)
+
+    def share(self, word):
+        return self.count[word] / self.total if self.total else 0.0
+
+
+def plain_letters(word, marked=None):
+    """The word without its accents: "también" -> "tambien"; with [marked], only without those of these letters. The breve
+    of й and the dots of ї stay (Cyrillic)."""
+    if any('\u0400' <= c <= '\u052f' for c in word):
+        return word
+    return ''.join(c if marked is not None and c not in marked
+                   else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
+
+
+def deletions(word):
+    return {word[:i] + word[i + 1:] for i in range(len(word))}
+
+
+def slip_kind(typed, meant):
+    """How [typed] is [meant] with one slip of the finger inside, or None. A different ending is another form of the
+    word, not a slip, and neither is another first letter."""
+    if typed == meant or typed[0] != meant[0]:
+        return None
+    a, b = len(typed), len(meant)
+    i = 0
+    while i < min(a, b) and typed[i] == meant[i]:
+        i += 1
+    if a == b:
+        if typed[i:i + 2] == meant[i:i + 2][::-1] and typed[i + 2:] == meant[i + 2:]:
+            return 'swap'
+        return 'other' if typed[i + 1:] == meant[i + 1:] and i < a - 2 else None
+    if a == b + 1 and typed[i + 1:] == meant[i:]:
+        if typed[i] == typed[i - 1]:
+            return 'double'
+        return 'extra' if i < b - 1 else None
+    if a + 1 == b and typed[i:] == meant[i + 1:]:
+        if meant[i] == meant[i - 1]:
+            return 'double'
+        return 'left out' if i < b - 2 else None
+    return None
+
+
+class Cleaner:
+    """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
+
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None):
+        self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
+        self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
+        self.marked = marked  # the letters whose accents people leave out; None for all
+        self.dropped = {}
+
+    def capital_share(self, word, sources=None):
+        """Of the times the word stands inside a sentence, how often it has a capital."""
+        lower = sum(s.lower[word] for s in sources or (self.talk, self.wiki))
+        capital = sum(s.capital[word] for s in sources or (self.talk, self.wiki))
+        return capital / (lower + capital) if capital >= MIN_CAPITALS else 0.0
+
+    def is_name(self, word, sources=None):
+        """Where nouns have capitals, a name is a word that has one in another language, too."""
+        return self.capital_share(word, sources) >= NAME_SHARE and (self.name_witnesses is None or any(
+            o.capital[word] >= MIN_CAPITALS and o.capital[word] >= NAME_SHARE * (o.capital[word] + o.lower[word]) for o in self.name_witnesses))
+
+    def is_talked_name(self, word):
+        """Whether Tatoeba has the word as a name, whatever else it is: its "Том" is nearly never the volume of a book."""
+        return word not in PRONOUN and (self.is_name(word) or self.is_name(word, (self.talk,)))
+
+    def frequency(self, word):
+        wiki = self.wiki.share(word)
+        return wiki if wiki and self.is_talked_name(word) else self.weight * self.talk.share(word) + (1 - self.weight) * wiki
+
+    def reason(self, word):
+        """Why the word is left out by itself, without a look at the others."""
+        talk, wiki = self.talk, self.wiki
+        inside = sum(s.lower[word] + s.capital[word] for s in (talk, wiki))
+        if len(word) == 1 and not '\uac00' <= word <= '\ud7a3':
+            # "y", "o" are words; "b", "c" are names of things.
+            return None if talk.count[word] - talk.capital[word] >= LETTER_SHARE * talk.total else 'letter'
+        upper = talk.upper[word] + wiki.upper[word]
+        # How a word is written at the start of a sentence is not counted: one that mostly stands there is no code.
+        if inside and talk.lower[word] < KNOWN and upper >= max(CODE_SHARE * inside, CODE_INSIDE * (talk.count[word] + wiki.count[word])):
+            return 'code'
+        if talk.count[word] < MIN_TATOEBA and (wiki.count[word] < MIN_COUNT or wiki.pages[word] < MIN_PAGES):
+            return 'rare'
+        if self.is_name(word) and word not in PRONOUN and wiki.pages[word] < MIN_NAME_PAGES and talk.lower[word] < MIN_TATOEBA:
+            return 'name'
+        if talk.count[word] < MIN_TATOEBA and self.is_foreign(word):
+            return 'foreign'
+        return None
+
+    def is_foreign(self, word):
+        own = self.frequency(word)
+        return any(o.count[word] >= FOREIGN_MIN and o.share(word) >= FOREIGN_RATIO * own for o in self.foreign)
+
+    def clean(self):
+        """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted."""
+        kept = {}
+        for word in sorted(set(self.talk.count) | set(self.wiki.count)):
+            why = self.reason(word)
+            if why:
+                self.dropped[word] = why
+            else:
+                kept[word] = self.frequency(word)
+        for rule in (self.accents, self.slips):
+            self.drop(kept, rule(kept))
+        return kept
+
+    def drop(self, words, reasons):
+        for word, why in reasons.items():
+            self.dropped[word] = why
+            del words[word]
+
+    def accents(self, words):
+        groups = collections.defaultdict(list)
+        for word in words:
+            groups[plain_letters(word, self.marked)].append(word)
+        out = {}
+        for plain, same in groups.items():
+            if len(same) > 1:
+                best = max(same, key=lambda w: (words[w], w))
+                for word in same:
+                    # Only the word without: nobody writes "centró" by leaving something out of "centro".
+                    ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
+                    if word == plain and words[word] * ratio <= words[best]:
+                        out[word] = 'accent ' + best
+        return out
+
+    def slips(self, words):
+        order = sorted(words, key=lambda w: (-words[w], w))
+        near = collections.defaultdict(list)
+        for word in order[:COMMON_RANK]:
+            if len(word) >= SLIP_MIN_LENGTH:
+                for key in deletions(word) | {word}:
+                    near[key].append(word)
+        out = {}
+        least = min(SLIP_RATIO.values())
+        for word in order:
+            if len(word) < SLIP_MIN_LENGTH or self.talk.count[word] >= KNOWN:
+                continue
+            for meant in dict.fromkeys(m for key in sorted(deletions(word) | {word}) for m in near.get(key, ())):
+                if words[meant] < least * words[word]:
+                    continue
+                kind = slip_kind(word, meant)
+                if kind and words[meant] >= SLIP_RATIO[kind] * words[word]:
+                    out[word] = 'slip %s: %s' % (kind, meant)
+                    break
+        return out
+
+    def glued(self, words, pairs):
+        """[pairs]: how often two of the commonest words follow each other, (a, b) -> count."""
+        out = {}
+        for (a, b), n in sorted(pairs.items()):
+            word = a + b
+            if len(a) >= GLUED_MIN and len(b) >= GLUED_MIN and word in words and self.talk.count[word] < KNOWN \
+                    and n >= GLUED_RATIO * (self.wiki.count[word] + self.talk.count[word]):
+                out[word] = 'glued %s %s' % (a, b)
+        return out
+
+    def names(self, words):
+        """The written form of every name in [words], " ?" behind one that is an ordinary word as well."""
+        out = []
+        for word in words:
+            share = self.capital_share(word)
+            if share < OFFER_SHARE:
+                continue
+            forms = [s.best[word] for s in (self.wiki, self.talk) if word in s.best]
+            form = max(forms)[1]
+            if len(form) > 1 and form.isupper():
+                form = form[0] + word[1:]
+            out.append(form if share >= NAME_SHARE else form + ' ?')
+        return out
+
+    def short_forms(self):
+        """The common abbreviations as written ("ONU"), " ?" behind one that is also typed as a word or is very short."""
+        out = []
+        for word, why in self.dropped.items():
+            talk, wiki = self.talk.upper[word], self.wiki.upper[word]
+            if why != 'code' or not word.isalpha() or len(word) not in SHORT_FORM:
+                continue
+            if talk < KNOWN and (self.wiki.pages[word] < SHORT_FORM_PAGES or ROMAN.fullmatch(word)):
+                continue
+            inside = sum(s.lower[word] + s.capital[word] for s in (self.talk, self.wiki))
+            sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2)
+            form = max(s.best[word] for s in (self.talk, self.wiki) if word in s.best)[1]  # as written: "İTÜ"
+            if form.isupper():
+                out.append(form + ('' if sure else ' ?'))
+        return sorted(out)
+
+def ranked(words, limit):
+    """[(word, count)], the most used first; every count is 1 or more."""
+    total = sum(words.values())
+    order = sorted(words, key=lambda w: (-words[w], w))[:limit]
+    return [(w, max(1, round(words[w] / total * SCALE))) for w in order]
+
+
+def read_counts(paths, lowered):
+    counts = Counts()
+    counts.add(lines_of(paths), lowered)
+    return counts
+
+
+def wiki_files(folder):
+    return sorted(p for p in glob.glob(os.path.join(folder, '*.txt')) if not os.path.basename(p).startswith('tatoeba.'))
+
+
+class Lowered(dict):
+    """lowered() of make_words.Letters, remembered."""
+
+    def __init__(self, letters):
+        super().__init__()
+        self.letters = letters
+
+    def __missing__(self, word):
+        if len(self) > MANY:
+            self.clear()
+        self[word] = out = self.letters.lowered(word)
+        return out
+
+
+def lowering(lang):
+    return Lowered(make_words.Letters(lang, make_words.table_letters(lang))).__getitem__
+
+
+def forms_of(paths, lowered, least=1):
+    return Forms(read_counts(paths, lowered), lowered, least)
+
+
+def cover(words, text):
+    """(share of the running words of [text] that [words] has, bits a word costs by the frequencies of [words])."""
+    total = sum(text.values())
+    floor = min(words.values()) / 10
+    whole = sum(words.values())
+    known = sum(n for w, n in text.items() if w in words)
+    bits = -sum(n * math.log2(words.get(w, floor) / whole) for w, n in text.items())
+    return known / total, bits / total

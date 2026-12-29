@@ -6,6 +6,9 @@
 | `make_sources_table.py` | Builds that table from the downloads listed below |
 | `make_words.py` | Turns one source file into `<lang>.txt` (`word<TAB>count`) and its licence note |
 | `test_make_words.py` | Tests of the tools and of the table: `python3 tools/langpacks/test_make_words.py` |
+| `read_text.py` | Turns a Wikipedia dump or a Tatoeba file into plain sentences, and holds a part of Tatoeba out |
+| `pack_words.py` | Chooses the words, names and abbreviations of a language pack from those sentences |
+| `test_pack_words.py` | Tests of these two, each rule on a small made-up text |
 
 Word lists and downloads are never committed here.
 
@@ -71,8 +74,42 @@ often offers a choice, or holds hyphenation and spelling under different ones. R
 One processor core reads about 30 to 40 MB of a packed dump a minute, so the 8 GB of German take hours. Dumps of large
 Wikipedias are also offered in numbered parts, and `--partial` accepts the start of a file; without it a
 dump that stops before its end is refused, and so is a file of another language. The tool does not take
-out typing slips, rude words or names, and makes no word pairs: those are the next steps of the pipeline.
+out typing slips, rude words or names, and makes no word pairs: a language pack is made with the tools below.
 
+## The words of a language pack (#989)
+
+The words come from Wikipedia and Tatoeba together: Wikipedia is large and formal, Tatoeba small and close to how
+people write to each other. `read_text.py` turns both into sentences:
+
+    python -I tools/langpacks/read_text.py --lang es --source tatoeba --out <folder> spa_sentences.tsv.bz2
+    python -I tools/langpacks/read_text.py --lang es --source wikipedia --out <folder> --common <folder>/tatoeba.train.txt eswiki-...bz2
+
+- **Held out:** a hash of a Tatoeba sentence's words puts it into one of three parts: 90% are counted, 5% choose the
+  weights, 5% are only reported on. The same sentence is always in the same part, so none is both counted and measured.
+- **Wikipedia:** running text only. Lists, captions, titles in italics and sentences in other languages are left out, the
+  same sentence counts once, and of the sentences with the same four words at their start or behind the first two only
+  the first 1,000 count (bots wrote an article for every village).
+
+`pack_words.py` mixes and cleans them. It is a module without a command of its own: the pack builder, the next step of
+#989, runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
+languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
+out is kept with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
+
+**The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
+(bits, the lower the better) with Spanish's 150,000 words at most:
+
+| Weight | 50,000 words | 100,000 words | Bits |
+|---|---|---|---|
+| 0 (Wikipedia alone) | 93.55% | 96.53% | 12.13 |
+| 0.1 | 96.28% | 98.24% | 11.37 |
+| 0.3 | 97.11% | 98.48% | 10.98 |
+| 0.5 | 97.43% | 98.48% | 10.79 |
+| **0.7** | 97.58% | 98.48% | 10.69 |
+| 0.85 | 97.60% | 98.48% | 10.65 |
+| 1 (Tatoeba alone) | 97.60% | 98.43% | 10.71 |
+
+(Measured before the cleaning rules had their last values.) Above 0.7 little is won, and the tuning part is itself Tatoeba,
+so it flatters Tatoeba. Ukrainian gives the same picture: 11.20 bits at 0.5, 11.00 at 0.7, 10.86 at 0.95.
 ## Building the table again
 
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
