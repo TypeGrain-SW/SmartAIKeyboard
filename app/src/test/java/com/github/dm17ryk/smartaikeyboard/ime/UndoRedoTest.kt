@@ -603,6 +603,18 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a letter after a plain quote in an editor that ignores deletes never doubles the word (#873)`() {
+        start("he", corrects = true)
+        type("שלומ\"")
+        assertEquals("שלום\"", text())
+        type("א")
+        assertEquals("put back as typed", "שלומ\"א", text())
+        openField(InputType.TYPE_CLASS_TEXT, editor = { DeleteIgnoringEditor(it) })
+        type("שלומ\"א")
+        assertEquals("the delete was ignored", "שלום\"א", text())
+    }
+
+    @Test
     fun `undo back to an empty field is not logged or learned as a sent message`() {
         start(corrects = true)
         DebugLog.setEnabled(service, true)

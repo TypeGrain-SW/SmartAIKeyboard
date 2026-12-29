@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -671,6 +672,29 @@ class AutocorrectSessionTest {
     @Test
     fun `a Hebrew abbreviation the list lacks is one word around its plain quote, neither part corrected`() {
         for (typed in listOf("ק\"מ", "ס\"מ", "מ\"מ", "קמ\"ר", "הרמב\"ם")) assertEquals("$typed ", typeHebrew("$typed "))
+    }
+
+    @Test
+    fun `an English word typed right after a Hebrew closing quote is corrected (#873)`() {
+        val fresh = FakeEditor()
+        fresh.commit("\"שלום\"")
+        val en = TestData.corrector("en")
+        val english = AutocorrectSession(fresh) { en }
+        for (ch in "teh") english.onLetter(ch.toString())
+        english.onSpace()
+        assertEquals("\"שלום\"the ", fresh.toString())
+    }
+
+    @Test
+    fun `an apostrophe after a Russian short form is no geresh (#873)`() {
+        val ru = TestData.corrector("ru", withAbbreviations = true)
+        assertFalse(ru.keepsAtGeresh("др'"))
+        val fresh = FakeEditor()
+        val russian = AutocorrectSession(fresh) { ru }
+        for (ch in "др") russian.onLetter(ch.toString())
+        russian.onSeparator("'")
+        russian.onSpace()
+        assertNotEquals("др' ", fresh.toString())
     }
 
     @Test

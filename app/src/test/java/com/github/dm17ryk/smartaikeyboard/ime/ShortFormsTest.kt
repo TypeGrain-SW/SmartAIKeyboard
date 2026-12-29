@@ -234,12 +234,13 @@ class ShortFormsTest {
     }
 
     /** [text] typed and sent three times stays as typed and teaches no [part] of it; "של [part] " is still corrected to [then]. */
-    private fun teachesNoPart(text: String, part: String, then: String?) {
+    private fun teachesNoPart(text: String, part: String, then: String?, autoCorrect: Boolean = true) {
         val c = corrector("he").also { it.personal = PersonalModel("he") }
         val learner = FinalEditLearner { c }
         fun message(text: String): String {
             val editor = Editor()
             val session = AutocorrectSession(editor) { c }
+            session.autoCorrectEnabled = autoCorrect
             session.onCommitted = { learner.onCommitted(it) }
             for (ch in text) when {
                 ch == ' ' -> session.onSpace()
@@ -263,6 +264,10 @@ class ShortFormsTest {
     /** Not in the list: corrected at the quote, and put back when the letter after it is typed. */
     @Test
     fun `letters put back before a quote inside a word teach no word (#873)`() = teachesNoPart("של הרמב\"ם ", "הרמב", null)
+
+    @Test
+    fun `letters before a quote inside a word teach no word with autocorrection off either (#873)`() =
+        teachesNoPart("של הרמב\"ם ", "הרמב", null, autoCorrect = false)
 
     // ------------------------------------------------------------ the strip
 

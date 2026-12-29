@@ -1142,9 +1142,10 @@ class Corrector(
 
     /**
      * Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a
-     * prefix), or a single Hebrew letter with it ("מ'" for metre), which is never a misspelt word (#873).
+     * prefix), or a single Hebrew letter with it ("מ'" for metre), which is never a misspelt word (#873). Only in a
+     * language that writes a geresh: the apostrophe of "др'" is a slip, not the period of "др.".
      */
-    fun keepsAtGeresh(typed: String): Boolean = typed.length > 1 && (hasGeresh && typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
+    fun keepsAtGeresh(typed: String): Boolean = hasGeresh && typed.length > 1 && (typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
         withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
 
     /**
