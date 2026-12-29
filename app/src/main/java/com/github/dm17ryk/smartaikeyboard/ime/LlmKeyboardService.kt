@@ -27,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
@@ -97,6 +98,7 @@ class LlmKeyboardService : InputMethodService() {
     private val keyboardLanguages by lazy { KeyboardLanguages(this) }
     /** What the settings held when [languages] was read ([reloadLanguages]). */
     private var languagesStored: List<Any?>? = null
+    /** The letter pages; languages with the same letters share one, which goes by the first of them (#981). */
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {
@@ -625,9 +627,9 @@ class LlmKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         languagesStored = keyboardLanguages.stored()
-        languages = keyboardLanguages.enabled()
+        languages = keyboardLanguages.pages()
         val sysLang = resources.configuration.locales[0].language
-        currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
+        currentLangIndex = languages.indexOfFirst { page -> page.all.any { it.id.equals(sysLang, true) } }.coerceAtLeast(0)
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
@@ -786,10 +788,10 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * Memory runs low: the corrector kept for a switch back to the language used before (#625) goes
-     * first. RUNNING_LOW and RUNNING_CRITICAL: the keyboard is in use and the phone is short of memory;
-     * BACKGROUND and above: the keyboard's process went to the background. Not when the keyboard only
-     * hides (UI_HIDDEN): the spare stays for the next field.
+     * Memory runs low: of the correctors kept for the other languages (#625, #976) the one used least goes
+     * at RUNNING_LOW, all of them at RUNNING_CRITICAL (the keyboard is in use and the phone is short of memory)
+     * and from BACKGROUND on (the keyboard's process went to the background). Not when the keyboard only
+     * hides (UI_HIDDEN): they stay for the next field.
      */
     // RUNNING_LOW is marked deprecated in the SDK, yet Android 14 and later still send RUNNING_LOW and
     // RUNNING_CRITICAL; only RUNNING_MODERATE, MODERATE and COMPLETE stopped coming.
@@ -798,7 +800,8 @@ class LlmKeyboardService : InputMethodService() {
         super.onTrimMemory(level)
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-        if (low && ::correctors.isInitialized) correctors.dropSpare()
+        val critical = level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+        if (low && ::correctors.isInitialized) correctors.memoryLow(critical)
         // The process may be killed next: what was learned is saved now (#736).
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && ::correctors.isInitialized) correctors.saveNow()
     }
@@ -837,6 +840,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun timedKey(ev: DynamicKeyboardView.KeyEvent) {
         // A key sent while another is handled is part of that one's time.
         if (keyTiming.active) return handleKeyEvent(ev)
+        correctors.typed()
         val start = SystemClock.uptimeMillis()
         val timed = DebugLog.enabled && !DebugLog.paused
         // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
@@ -2459,7 +2463,8 @@ class LlmKeyboardService : InputMethodService() {
         if (emojiOpen || clipOpen || styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen) return null
         val ic = connection ?: return null
         val (before, after) = (if (live) liveAroundCursor(ic) else aroundCursor(ic)) ?: return null
-        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script,
+            session.corrector()?.letterMarks.orEmpty())
     }
 
     /** The text before and after the cursor, as a selection report's one read gives it (#345). */
@@ -2844,6 +2849,9 @@ class LlmKeyboardService : InputMethodService() {
             emojiJustInserted = false
             justSwapped = false
         }
+        // The next key ends an offer still being worked out after Space (#982).
+        val lettersOfKey = lettersAsked
+        if (ev.special != SpecialKey.SHIFT) lettersAsked = null
         if (readLimit.plain && typePlain(ic, ev)) return
         when (ev.special) {
             SpecialKey.SHIFT -> Unit
@@ -2851,7 +2859,9 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.LANG_NEXT -> handleLang(+1)
             SpecialKey.LANG_PREV -> handleLang(-1)
             SpecialKey.SPACE -> {
+                val ended = lettersOfKey?.takeIf { it.word == session.currentWord }
                 if (!doubleSpacePeriod(ic)) sessionEdit(ic) { dropLostWord(ic); session.onSpace(ev.touch) }
+                if (ended != null) offerLettersAfterSpace(ended)
                 stepEnds() // a word ends: its undo step closes here (#367)
             }
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -3236,8 +3246,8 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * The languages as the settings have them now (#476). The one on screen stays when it is still on;
-     * else the first one comes. True when the keys on screen are another language's or layout's, so they
+     * The languages as the settings have them now (#476). The one on screen stays when it is still on; else
+     * one that was typed on its page (#981), else the first one. True when the keys on screen are another language's or layout's, so they
      * need building again.
      */
     private fun reloadLanguages(): Boolean {
@@ -3247,9 +3257,10 @@ class LlmKeyboardService : InputMethodService() {
         val wordsChanged = correctors.packsChanged()
         forgetLanguageFiles()
         val before = languages.getOrNull(currentLangIndex)
-        languages = keyboardLanguages.enabled()
-        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        languages = keyboardLanguages.pages()
+        currentLangIndex = before?.all.orEmpty().firstNotNullOfOrNull { was -> pageOf(was.id) } ?: 0
         if (languages[currentLangIndex] == before) {
+            keepLanguagesReady()
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
             return false
@@ -3301,10 +3312,10 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun applyStartLanguage(info: EditorInfo): Boolean {
         val code = appLanguages.startLanguage(
-            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.id },
+            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.flatMap { page -> page.all.map { it.id } },
         ) ?: return false
-        val index = languages.indexOfFirst { it.id == code }
-        if (index < 0 || index == currentLangIndex) return false
+        val index = pageOf(code)
+        if (index == null || index == currentLangIndex) return false
         session.reset()
         currentLangIndex = index
         requestCorrector()
@@ -3325,9 +3336,9 @@ class LlmKeyboardService : InputMethodService() {
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(lang: String, loaded: Corrector?, ms: Long) {
-        // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
+        // spare: another language stays loaded for a quick switch back; ready: how many are loaded now (#976); heapMb: the heap's limit (#625).
         logEvent("corrector_ready", listOf(
-            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
+            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "ready" to correctors.readyCount, "heapMb" to correctors.heapLimitMb,
         ))
         // No corrector (#698) because its dictionary could not be read, as when the APK's own file is
         // damaged: typing goes on without corrections; the user is told once per keyboard start, not at
@@ -3412,8 +3423,17 @@ class LlmKeyboardService : InputMethodService() {
         // A word in another alphabet is not picked up into this one (#245).
         session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
         useLetterKeys(code, standard, letterSpec(standard))
+        keepLanguagesReady()
         // So the main thread never reads the files.
         suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /** The other languages that are on are loaded when typing pauses (#976), the one the next swipe brings first. */
+    private fun keepLanguagesReady() {
+        val order = languages.drop(currentLangIndex) + languages.take(currentLangIndex)
+        correctors.keepReady(order.map { it.id }) { id ->
+            languages.firstOrNull { it.id == id }?.let { letterKeys(it.spec, letterSpec(it.spec)) }
+        }
     }
 
     /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
@@ -3425,15 +3445,21 @@ class LlmKeyboardService : InputMethodService() {
      * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
      */
     private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
-        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
-        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
-        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        val keys = letterKeys(standard, shown)
+        wrongLetterLists.redrawn()
         correctors.wordLanguage = session.typedInLanguage
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
+        logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
     }
+
+    /** Where the letter keys of [shown] are, a page drawn from its layout file's [standard] page. */
+    private fun letterKeys(standard: KeyboardSpec, shown: KeyboardSpec): CorrectorRepository.Keys {
+        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
+        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
+        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown))
+    }
+
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
 
@@ -3685,6 +3711,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun requestSuggestions(word: String) {
         val generation = suggestionGeneration.incrementAndGet()
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
+        if (word.isNotEmpty()) lettersAsked = null
         val cursorWordWasShown = cursorWordShown
         cursorWordShown = false
         val s = strip ?: return
@@ -3720,7 +3747,7 @@ class LlmKeyboardService : InputMethodService() {
                 loggedStrip = null
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
-            recheck != null -> renderRecheckOffer(recheck.first, recheck.second)
+            recheck != null -> renderRecheckOffer(recheck.first, recheck.second, session.offeredLetters)
             corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
             else -> {
                 // Read the editor on the main thread.
@@ -3735,6 +3762,10 @@ class LlmKeyboardService : InputMethodService() {
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 val asked = if (session.wordStandsAlone) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
+                val letters = asked?.let {
+                    LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital) }
+                }
+                lettersAsked = letters
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital)
@@ -3744,7 +3775,7 @@ class LlmKeyboardService : InputMethodService() {
                     // user's Never suggest words (#45).
                     val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
                         ?.takeUnless(corrector.blocked::hits)
-                    val meant = asked?.let { WrongLetters.offer(word, it.here, wrongLetterLists.pages(it), corrector, result) }
+                    val meant = letters?.meant(result)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase, meant)
                     }
@@ -3758,13 +3789,14 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The fix offered for [earlier], the word before the last one (#495): [fix] in the middle slot, shown
-     * as the change it makes; a tap puts it in ([pickRecheck]). The session logged the offer.
+     * as the change it makes; a tap puts it in ([pickRecheck]). The session logged the offer. Or the last word
+     * itself, typed on the wrong letters and meant in the language [letters] (#982).
      */
-    private fun renderRecheckOffer(earlier: String, fix: String) {
+    private fun renderRecheckOffer(earlier: String, fix: String, letters: String?) {
         val empty = SuggestionStripView.Item("", "")
         val item = SuggestionStripView.Item(
-            fix, label = recheckOfferLabel(earlier, fix), fixes = earlier,
-            description = getString(R.string.recheck_offer_description, earlier, fix),
+            fix, label = recheckOfferLabel(earlier, fix), fixes = earlier, letters = letters,
+            description = getString(if (letters != null) R.string.wrong_letters_description else R.string.recheck_offer_description, earlier, fix),
         )
         strip?.showEmoji(null)
         strip?.show(listOf(empty, item, empty))
@@ -3784,7 +3816,11 @@ class LlmKeyboardService : InputMethodService() {
             showSuggestions(session.currentWord)
             return
         }
-        sessionEdit(ic) { session.takeRecheckOffer() }
+        val typed = session.recheckOffered?.first.orEmpty()
+        val letters = session.offeredLetters
+        var taken = false
+        sessionEdit(ic) { taken = session.takeRecheckOffer() }
+        if (taken && letters != null) changeLetters(letters, typed)
         showSuggestions(session.currentWord)
     }
 
@@ -4009,15 +4045,60 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** What a word typed on the wrong letters may have been meant as (#908). */
-    private val wrongLetterLists by lazy { WrongLetterLists(this) }
+    private val wrongLetterLists by lazy {
+        WrongLetterLists(this, keysOf = { letterKeys(it.spec, letterSpec(it.spec)) }, learned = { correctors.learnedWordsOf(it) })
+    }
+
+    /**
+     * What an offer for [word] is worked out from, on the suggestions' thread, and kept until the next word: Space
+     * may come before the answer or after it, and the offer stays after Space (#982).
+     */
+    private inner class LettersAsked(
+        val word: String, private val asked: WrongLetterLists.Asked, private val corrector: Corrector, private val touches: List<Touch?>,
+        private val result: () -> Corrector.Result,
+    ) {
+        /** The answer is there: [offer], or null for none. */
+        @Volatile var answered = false
+            private set
+        @Volatile var offer: WrongLetters.Offer? = null
+            private set
+
+        fun meant(result: Corrector.Result = result()): WrongLetters.Offer? {
+            if (!answered) {
+                offer = WrongLetters.offer(word, asked.here.places, wrongLetterLists.pages(asked), corrector, result, touches, asked.here.touched)
+                answered = true
+            }
+            return offer
+        }
+    }
+
+    private var lettersAsked: LettersAsked? = null
+
+    /** Space ended [ended]: a word typed on the wrong letters is still offered, until the next key or move (#982). */
+    private fun offerLettersAfterSpace(ended: LettersAsked) {
+        val moves = session.cursorMoves
+        fun offer(meant: WrongLetters.Offer) = session.offerOtherLetters(ended.word, meant.text, meant.lang, moves)
+        // The strip is drawn at the end of the key, with the offer when it is known already.
+        if (ended.answered) { ended.offer?.let(::offer); return }
+        lettersAsked = ended
+        suggestionWorker.executeOrDrop {
+            val meant = ended.meant() ?: return@executeOrDrop
+            mainHandler.post { if (lettersAsked === ended && offer(meant)) showSuggestions("") }
+        }
+    }
 
     /** The word typed on the wrong letters goes in as meant, and the letters change to [lang]'s; nothing is learned from it. */
     private fun pickOtherLetters(ic: InputConnection, text: String, lang: String) {
-        val index = languages.indexOfFirst { it.id == lang }
-        if (index < 0) return
-        DebugLog.event("wrong_letters", "from" to currentLangCode(), "to" to lang, "len" to text.length)
+        if (pageOf(lang) == null) return
         lastSpaceAt = 0L
         sessionEdit(ic) { session.replaceWord(text) }
+        changeLetters(lang, text)
+    }
+
+    /** [word], typed on the wrong letters, is in the text as meant: the letters change to those of [lang]. */
+    private fun changeLetters(lang: String, word: String) {
+        val index = pageOf(lang) ?: return
+        DebugLog.event("wrong_letters", "from" to currentLangCode(), "to" to lang, "len" to word.length)
         switchLang(index - currentLangIndex)
     }
 
@@ -4690,7 +4771,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         styleOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -4832,7 +4913,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         translateOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -5041,6 +5122,9 @@ class LlmKeyboardService : InputMethodService() {
         if (extracted.selectionStart != extracted.selectionEnd) return -1
         return extracted.startOffset + extracted.selectionStart
     }
+
+    /** The index of the page the language [id] is typed on; null when it is not on. */
+    private fun pageOf(id: String): Int? = languages.indexOfFirst { it.types(id) }.takeIf { it >= 0 }
 
     private fun wrapIndex(i: Int): Int {
         val n = languages.size; var x = i % n; if (x < 0) x += n; return x

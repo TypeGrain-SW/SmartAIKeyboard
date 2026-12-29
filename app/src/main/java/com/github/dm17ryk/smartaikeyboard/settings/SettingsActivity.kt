@@ -111,8 +111,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         }
         val target = backFrom(page, stepFromHome, feedbackFrom, feedbackFromHome)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
+        val leftTutorial = page == SettingsPage.TUTORIAL && target == null
         show(target)
         if (restoreStep) stepFromHome = true
+        // The keyboard was turned on and chosen from the tutorial: the next step is due now, with no new focus to wait for.
+        if (leftTutorial) openFirstRun()
     }
 
     override fun open(page: SettingsPage) = show(page)
@@ -145,7 +148,15 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || page != null) return
-        if (FirstRunHelp.shouldOpen(this)) {
+        openFirstRun()
+    }
+
+    /** With the home list on screen: the tutorial (#114), or the first-run step whose turn it is. */
+    private fun openFirstRun() {
+        if (FirstRunHelp.shouldOpenTutorial(this)) {
+            show(SettingsPage.TUTORIAL)
+            stepFromHome = true
+        } else if (FirstRunHelp.shouldOpen(this)) {
             show(SettingsPage.HELP_US)
             stepFromHome = true
         } else if (FirstRunHelp.shouldOpenLogs(this)) {
@@ -292,7 +303,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             feedbackFromHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_HOME) == true
             LanguagesUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
-            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.HELP_US
+            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL)
         }
     }
 

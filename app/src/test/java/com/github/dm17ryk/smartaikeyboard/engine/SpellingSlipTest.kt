@@ -123,8 +123,50 @@ class SpellingSlipTest {
             }
         }
         assertEquals("Жизнь", ru.correct("Жызнь", BigramModel.START).autoCorrection)
-        // After a preposition "птиц и" reads as well, and stays the pick there.
-        assertEquals("птицы", ru.correct("птици", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `и for ы at the end is not a word and a glued и, whatever the word before (#1019)`() {
+        for (previous in listOf(null, BigramModel.START, "и", "на", "для", "из")) {
+            assertEquals("$previous", "птицы", ru.correct("птици", previous).autoCorrection)
+        }
+        for (previous in listOf(null, "и", "на", "для", "в")) assertEquals("$previous", "месяцы", ru.correct("месяци", previous).autoCorrection)
+        // No word in "-ы" there, so the space was lost.
+        for (previous in listOf(null, "и", "на")) assertEquals("$previous", "американец и", ru.correct("американеци", previous).autoCorrection)
+    }
+
+    @Test
+    fun `я and ю after ч and щ are а and у (#1025)`() {
+        for (previous in listOf(null, BigramModel.START, "и")) {
+            for ((typed, right) in listOf(
+                "чясто" to "часто", "чюдо" to "чудо", "щюка" to "щука", "ищю" to "ищу", "встречя" to "встреча",
+                "тысячя" to "тысяча", "хочю" to "хочу", "площядь" to "площадь", "чювство" to "чувство",
+            )) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+        }
+        assertEquals("Часто", ru.correct("Чясто", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `two keys swapped after ч and щ are read by the keys (#1025)`() {
+        for (previous in listOf(null, "на")) {
+            for ((typed, right) in listOf("чюь" to "чью", "ничюь" to "ничью", "тысячюь" to "тысячью")) {
+                val r = ru.correct(typed, previous)
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+            }
+        }
+    }
+
+    @Test
+    fun `names and foreign words with я or ю after ч, щ, ж and ш stay (#1025)`() {
+        for (previous in listOf(null, BigramModel.START, "и", "на")) {
+            for (word in listOf("Чюмина", "Чюрлёнис", "Шымкент", "жюри", "брошюра", "парашют", "амбушюр")) {
+                val r = ru.correct(word, previous)
+                assertNull("$previous $word: $r", r.autoCorrection)
+            }
+        }
     }
 
     @Test

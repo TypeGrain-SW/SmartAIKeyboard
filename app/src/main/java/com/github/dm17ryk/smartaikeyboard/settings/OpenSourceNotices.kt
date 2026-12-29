@@ -16,8 +16,8 @@ data class Credit(
     val files: List<String> = emptyList(),
     val artifacts: List<String> = emptyList(),
 ) {
-    /** Data shipped as asset files; any other credit is a library. */
-    val isData: Boolean get() = files.isNotEmpty()
+    /** Data shipped as asset files; any other credit is a library, also one that ships its license texts as a file (#996). */
+    val isData: Boolean get() = files.isNotEmpty() && artifacts.isEmpty()
 
     /** Whether one of [artifacts] matches the Gradle module [module] ("group:name"). */
     fun covers(module: String): Boolean = artifacts.any { globRegex(it).matches(module) }

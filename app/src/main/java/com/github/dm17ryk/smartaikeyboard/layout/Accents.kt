@@ -87,6 +87,11 @@ object Accents {
     /** The variants of [letter] (any case), or none. */
     fun of(letter: String): List<String> = TABLE[letter.lowercase()].orEmpty()
 
+    private val KEYS: Map<String, String> = buildMap { for ((key, letters) in TABLE) for (letter in letters) put(letter, key) }
+
+    /** The key that has [letter] among its variants ([of]): "і" is on "и"; null for a letter of no key. */
+    fun keyOf(letter: String): String? = KEYS[letter]
+
     /** A mark drawn on the letter before it: the stress mark, dagesh, the dots of shin. */
     fun isCombiningMark(c: Char): Boolean = when (Character.getType(c).toByte()) {
         Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true

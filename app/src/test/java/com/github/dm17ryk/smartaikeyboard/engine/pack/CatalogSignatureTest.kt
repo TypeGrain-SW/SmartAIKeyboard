@@ -61,9 +61,8 @@ class CatalogSignatureTest {
     }
 
     @Test
-    fun `the app has no key yet, so it takes no catalogue`() {
-        // When the owner's real key is added, this list has its line, and the fixture is still refused.
-        assertEquals(emptyList<String>(), CatalogSignature.KEYS)
+    fun `the app has the owner's key, and refuses a catalogue signed by another`() {
+        assertEquals(1, CatalogSignature.KEYS.size)
         assertEquals(CatalogResult.BadSignature, PackCatalog.read(bytes.inputStream(), signature.inputStream(), 0))
     }
 

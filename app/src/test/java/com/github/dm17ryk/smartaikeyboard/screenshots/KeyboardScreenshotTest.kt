@@ -3,7 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.screenshots
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -56,6 +58,8 @@ enum class KeyboardScreen(
     val lensOver: String? = null,
     /** With [lensOver], that key's extra characters open and the finger on this one of them (#401); -1 for none. */
     val lensExtra: Int = -1,
+    /** Downloaded languages (#981) that are on after the bundled ones: a page has the letters of all of its alphabet. */
+    val packs: List<String> = emptyList(),
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -167,6 +171,10 @@ enum class KeyboardScreen(
     LENS_TOP_EN("lens_top_en", lensMode = true, lensOver = "t"),
     /** A hold on "c" opened its extra characters, the finger on the second, enlarged in the lens. */
     LENS_EXTRAS_EN("lens_extras_en", lensMode = true, lensOver = "c", lensExtra = 1),
+    /** The English page with Spanish, French, Polish and Swedish on (#981): what a long press of "a" offers, the finger on "à". */
+    SHARED_EN("shared_en", lensMode = true, lensOver = "a", lensExtra = 2, packs = listOf("es", "fr", "pl", "sv")),
+    /** The Russian page with Ukrainian on: "і" and "ї" on "и". */
+    SHARED_RU("shared_ru", language = "ru", lensMode = true, lensOver = "и", lensExtra = 1, packs = listOf("uk")),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -206,8 +214,17 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         if (screen.lensMode) TypingPrefs(ApplicationProvider.getApplicationContext()).lensMode = true
-        // Closed after the image, also when it or a check fails: the service's threads stop.
-        KeyboardHarness(case.look).use { draw(it) }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (screen.packs.isNotEmpty()) {
+            TestPacks.install(context, *screen.packs.toTypedArray())
+            for (id in screen.packs) check(KeyboardLanguages(context).setOn(id, true)) { "no $id" }
+        }
+        try {
+            // Closed after the image, also when it or a check fails: the service's threads stop.
+            KeyboardHarness(case.look).use { draw(it) }
+        } finally {
+            if (screen.packs.isNotEmpty()) TestPacks.clear(context)
+        }
     }
 
     private fun draw(keyboard: KeyboardHarness) {
@@ -375,7 +392,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // on the top row, and over the extra characters picked with it, light.
             val lens = listOf(KeyboardScreen.LENS_EN, KeyboardScreen.LENS_TOP_EN, KeyboardScreen.LENS_EXTRAS_EN)
                 .map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
-                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL)
+                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL) +
+                // The letters of several languages on one page (#981).
+                listOf(Look.LIGHT, Look.LARGEST_FONT, Look.RTL).map { KeyboardCase(KeyboardScreen.SHARED_EN, Device.PHONE, it) } +
+                KeyboardCase(KeyboardScreen.SHARED_RU, Device.PHONE, Look.DARK)
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.STYLE_FAILED_RU, KeyboardScreen.TRANSLATE_PACK_HE,
