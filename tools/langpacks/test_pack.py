@@ -178,6 +178,25 @@ class Pack(unittest.TestCase):
                     f.write(entry + '\n')
                 self.assertEqual(make_pack.rude_words([path], dict.fromkeys(there, 1), lang), there)
 
+    def test_a_rude_word_behind_an_elided_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'list.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('arbre\n')
+            words = dict.fromkeys(["l'arbre", "d'arbres", 'arbres', "l'arbuste"], 1)
+            self.assertEqual(make_pack.rude_words([path], words, 'fr'), ['arbre', 'arbres', "d'arbres", "l'arbre"])
+            self.assertEqual(make_pack.rude_words([path], words, 'pt-BR'), ['arbre', 'arbres'])
+
+    def test_both_kinds_of_portuguese_use_the_same_lists(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'rude'))
+            path = os.path.join(root, 'rude', 'ldnoobw_pt.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('gato\naranha\n')
+            for lang in ('pt-BR', 'pt-PT'):
+                self.assertEqual(make_pack.rude_files(root, lang), {'ldnoobw': path})
+                self.assertEqual(make_pack.rude_words([path], {'gatos': 1}, lang), ['gato', 'gatos'])
+
     def test_an_ordinary_word_of_a_rude_list_is_offered(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'x.txt')
