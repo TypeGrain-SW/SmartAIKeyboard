@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
 import android.view.inputmethod.InputConnection
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
@@ -137,7 +138,7 @@ class PictureArtPanelController(
         val found = DrawMe.parse(text) { host.emojiHint(it) }
         if (found == null || found.query.isEmpty() && found.emoji == null) {
             logDrawn(DrawMe.Found.NONE)
-            showNote("Type what to draw, like “${DrawMe.suggestions(text).first()}”, then tap Draw me. Or type an emoji.")
+            showNote(context.getString(R.string.panel_draw_what, DrawMe.suggestions(text).first()))
             return
         }
         request = if (typed) text.substring(found.start) else null
@@ -188,7 +189,7 @@ class PictureArtPanelController(
         logDrawn(if (drawn == null) DrawMe.Found.NONE else found)
         if (drawn == null) {
             // The phone's emoji font is older than the emoji.
-            showNote("This phone's emoji font has no picture for $emoji.")
+            showNote(context.getString(R.string.panel_no_glyph, emoji))
             return
         }
         subject = emoji
@@ -199,7 +200,7 @@ class PictureArtPanelController(
     }
 
     private fun askModel(query: String) {
-        showNote("Asking the AI model on this phone for a picture of “$query”…")
+        showNote(context.getString(R.string.panel_draw_asking, query))
         model.ask(query, object : DrawMeModel.Listener {
             override fun onStatus(text: String) = view.showStatus(text)
             override fun onEmoji(emoji: String?) {
@@ -213,7 +214,7 @@ class PictureArtPanelController(
     private fun noPicture(query: String, why: String?) {
         logDrawn(DrawMe.Found.NONE)
         val words = DrawMe.suggestions(query).joinToString(", ")
-        showNote("No picture for “$query”. Try a word like $words, or type an emoji." + why?.let { "\n\n$it" }.orEmpty())
+        showNote(context.getString(R.string.panel_draw_none, query, words) + why?.let { "\n\n$it" }.orEmpty())
     }
 
     private fun showNote(text: String) {
@@ -273,12 +274,12 @@ class PictureArtPanelController(
             view.showArt(waiting, hint = true)
             view.showStatus("")
         } else if (art.isEmpty()) {
-            view.showArt("The picture comes out blank. Try Invert or another contrast.", hint = true)
+            view.showArt(context.getString(R.string.panel_art_blank), hint = true)
             view.showStatus("")
         } else {
             val shown = output()
             view.showArt(shown)
-            val status = ArtStatus.line(art, shown, perApp.codeBlock, look.mode, subject, ArtStatus.limits(target))
+            val status = ArtStatus.line(art, shown, perApp.codeBlock, look.mode, subject, ArtStatus.limits(target), context.resources)
             view.showStatus(status.text, warn = status.warn)
         }
         view.setActions(canUse = art.isNotEmpty())
@@ -299,13 +300,13 @@ class PictureArtPanelController(
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText("Picture art", output()))
         log("copy")
-        view.showStatus("Copied")
+        view.showStatus(context.getString(R.string.panel_copied))
     }
 
     private fun insert() {
         if (art.isEmpty()) return
         if (inserted) {
-            view.showStatus("Already in the field")
+            view.showStatus(context.getString(R.string.panel_already_in_field))
             return
         }
         val ic = host.inputConnection ?: return
@@ -318,7 +319,7 @@ class PictureArtPanelController(
             ic.commitText(PictureArt.forField(art, perApp.codeBlock, before, after), 1)
             inserted = true
             log("insert")
-            view.showStatus(if (replaced) "Put in place of the words typed" else "Put in at the cursor")
+            view.showStatus(context.getString(if (replaced) R.string.panel_put_over_words else R.string.panel_put_at_cursor))
         } finally {
             ic.endBatchEdit()
         }

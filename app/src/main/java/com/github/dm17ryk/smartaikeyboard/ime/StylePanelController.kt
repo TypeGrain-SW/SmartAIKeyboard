@@ -196,8 +196,8 @@ class StylePanelController(
         }
         model = runner.model
         view.showStatus(
-            if (runner.modelReady) "Runs on this phone with ${model.displayName}. Nothing leaves it."
-            else "Download the model first: Settings → On-device AI. The ${actionLabel()} button opens it."
+            if (runner.modelReady) context.getString(R.string.panel_style_runs, model.displayName)
+            else context.getString(R.string.panel_style_get_model, actionLabel())
         )
         refresh()
     }
@@ -453,14 +453,14 @@ class StylePanelController(
         forgottenDuringRun = emptyList()
         running = true
         view.showAnswer("")
-        view.showStatus("Starting…")
+        view.showStatus(context.getString(R.string.panel_starting))
         refresh()
         // The runner sees only the latest run's callbacks: a stopped one is never shown here.
         var run = 0
         val listener = object : LlmClient.Listener {
-            override fun onLoading() = view.showStatus("Loading the model…")
+            override fun onLoading() = view.showStatus(context.getString(R.string.panel_loading_model))
 
-            override fun onLoaded(device: String, millis: Long) = view.showStatus(StylePanelLogic.onPhone(device, model.displayName))
+            override fun onLoaded(device: String, millis: Long) = view.showStatus(StylePanelLogic.onPhone(device, model.displayName, context.getString(R.string.panel_on_phone)))
 
             override fun onPiece(text: String) {
                 answer += text
@@ -481,18 +481,18 @@ class StylePanelController(
                 runner.status { s ->
                     if (!runner.isCurrent(run)) return@status
                     val seconds = stats?.let { " · %.1f s".format((it.promptMs + it.outputMs) / 1000.0) }.orEmpty()
-                    val warm = if (slowed) " · slower: the phone is warm" else ""
-                    val cut = if (cutOff) " · cut short: the answer reached its length limit" else ""
+                    val warm = if (slowed) " · " + context.getString(R.string.panel_warm) else ""
+                    val cut = if (cutOff) " · " + context.getString(R.string.panel_cut_off) else ""
                     // A playful style or slang (#150): a small model knows it poorly, so say so.
                     val funNote = if (ownInstruction == null && chosen.forFun) "${context.getString(R.string.fun_note)} · " else ""
-                    view.showStatus(funNote + StylePanelLogic.onPhone(s.loadedDevice, model.displayName) + seconds + warm + cut)
+                    view.showStatus(funNote + StylePanelLogic.onPhone(s.loadedDevice, model.displayName, context.getString(R.string.panel_on_phone)) + seconds + warm + cut)
                 }
             }
 
             override fun onError(message: String) = failed(message)
 
             /** The service flags a heat stop (LlmProtocol.KEY_HOT); the panel chooses the words. */
-            override fun onHot() = failed(ThermalPolicy.HOT_MESSAGE)
+            override fun onHot() = failed(context.getString(R.string.ai_error_hot))
 
             private fun failed(message: String) {
                 running = false
@@ -516,7 +516,7 @@ class StylePanelController(
             answerStyle = previousStyle
             answerRun = previousRun
             if (previous.isEmpty()) view.showAnswer(text, hint = true) else view.showAnswer(model.format.clean(previous))
-            view.showStatus(ThermalPolicy.HOT_MESSAGE)
+            view.showStatus(context.getString(R.string.ai_error_hot))
             refresh()
             return
         }
@@ -542,21 +542,21 @@ class StylePanelController(
             answer = ""
             applied = null
             readScope()
-            view.showStatus("The text has changed. Pick a style again.")
+            view.showStatus(context.getString(R.string.panel_pick_again))
             refresh()
             return
         }
         val edit = make(s, text)
         // A second Insert of the same answer changes nothing; keep the undo record of the first.
         if (RewriteEdit.changesNothing(s, edit)) {
-            view.showStatus("Already inserted")
+            view.showStatus(context.getString(R.string.panel_already_inserted))
             return
         }
         val ic = host.inputConnection ?: return
         if (!write(ic, field, edit)) {
             // The editor does not show the text there (#842): nothing is written, and the answer stays
             // on the panel for another Insert or Add.
-            view.showStatus("The text has changed, so nothing was put in.")
+            view.showStatus(context.getString(R.string.panel_nothing_put))
             refresh()
             return
         }
@@ -569,7 +569,7 @@ class StylePanelController(
             scope = Scope(edit.start, edit.start + edit.replacement.length, edit.replacement)
                 .takeIf { edit.replacement.length <= RewriteEdit.MAX_CHARS }
         }
-        view.showStatus(if (edit.start == edit.end) "Added after the text" else "Inserted")
+        view.showStatus(context.getString(if (edit.start == edit.end) R.string.panel_added_after else R.string.panel_inserted))
         refresh()
     }
 
@@ -579,11 +579,11 @@ class StylePanelController(
         val field = readField(RewriteEdit.windowFor(last.edit.replacement.length))
         val ic = host.inputConnection
         if (field == null || ic == null || !RewriteEdit.canUndo(field, last.edit) || !write(ic, field, RewriteEdit.undo(last.edit, last.original))) {
-            view.showStatus("The text has changed since, so there is nothing to undo.")
+            view.showStatus(context.getString(R.string.panel_no_undo))
         } else {
             logAction("undo")
             scope = last.scopeBefore
-            view.showStatus("Undone")
+            view.showStatus(context.getString(R.string.panel_undone))
         }
         refresh()
     }

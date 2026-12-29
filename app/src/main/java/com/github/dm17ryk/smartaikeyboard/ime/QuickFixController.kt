@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.inputmethod.InputConnection
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
@@ -166,10 +167,10 @@ class QuickFixController(
 
             override fun onError(message: String) = end(req.tool, req.language, Outcome.ERROR, message)
 
-            override fun onHot() = end(req.tool, req.language, Outcome.HOT, ThermalPolicy.HOT_MESSAGE)
+            override fun onHot() = end(req.tool, req.language, Outcome.HOT, context.getString(R.string.ai_error_hot))
         }, tool = req.tool.name.lowercase())
         // Too hot to start: nothing runs, and the listener hears nothing.
-        if (started == null) end(req.tool, req.language, Outcome.HOT, ThermalPolicy.HOT_MESSAGE)    }
+        if (started == null) end(req.tool, req.language, Outcome.HOT, context.getString(R.string.ai_error_hot))    }
 
     /**
      * The answer came: it replaces the text it was made from, if the field still holds that text and
