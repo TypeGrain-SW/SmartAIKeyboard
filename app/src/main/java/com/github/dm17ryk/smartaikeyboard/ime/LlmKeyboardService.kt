@@ -91,6 +91,9 @@ class LlmKeyboardService : InputMethodService() {
 
 
     private lateinit var dyn: DynamicKeyboardView
+    private val keyboardLanguages by lazy { KeyboardLanguages(this) }
+    /** What the settings held when [languages] was read ([reloadLanguages]). */
+    private var languagesStored: List<Any?>? = null
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {
@@ -618,7 +621,8 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        languages = KeyboardLanguage.all(this)
+        languagesStored = keyboardLanguages.stored()
+        languages = keyboardLanguages.enabled()
         val sysLang = resources.configuration.locales[0].language
         currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
@@ -972,7 +976,9 @@ class LlmKeyboardService : InputMethodService() {
         val saved = StylePrefs.loadShown(this)
         val action = info?.let { enterActionOf(it) } ?: EditorInfo.IME_ACTION_UNSPECIFIED
         // A new field (not a restart of the same one) opens in its own language (#147).
-        val langChanged = !restarting && info != null && applyStartLanguage(info)
+        // The languages themselves first: the settings may have turned one off or changed its layout (#476).
+        val languagesChanged = reloadLanguages()
+        val langChanged = (!restarting && info != null && applyStartLanguage(info)) || languagesChanged
         // A number, phone or date field opens with its digit pad; a text field leaves the pad.
         val pad = info?.let { PadKind.forInputType(it.inputType) }
         val newMode = when {
@@ -2626,7 +2632,7 @@ class LlmKeyboardService : InputMethodService() {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
                 val lang = languages[currentLangIndex]
-                val standard = KeyboardLoader.load(this, lang.resId)
+                val standard = lang.spec
                 // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
                 val spec = letterSpec(standard)
                 useLetterKeys(currentLangCode(), standard, spec)
@@ -2681,7 +2687,7 @@ class LlmKeyboardService : InputMethodService() {
         // Only large keys with digits can exceed the standard page height. A wide window may still fall back.
         if (!dyn.style.largeKeysLayout || !dyn.style.largeNumberRow) return KeyboardSize.LETTER_PAGE_KEY_ROWS
         val lang = languages.getOrNull(currentLangIndex) ?: return KeyboardSize.LETTER_PAGE_KEY_ROWS
-        return letterSpec(KeyboardLoader.load(this, lang.resId)).rows.size
+        return letterSpec(lang.spec).rows.size
     }
 
     /**
@@ -3197,6 +3203,24 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
+    /**
+     * The languages as the settings have them now (#476). The one on screen stays when it is still on;
+     * else the first one comes. True when the keys on screen are another language's or layout's, so they
+     * need building again.
+     */
+    private fun reloadLanguages(): Boolean {
+        val stored = keyboardLanguages.stored()
+        if (stored == languagesStored) return false
+        languagesStored = stored
+        val before = languages.getOrNull(currentLangIndex)
+        languages = keyboardLanguages.enabled()
+        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        if (languages[currentLangIndex] == before) return false
+        session.reset()
+        requestCorrector()
+        return true
+    }
+
     private fun switchLang(step: Int) {
         if (languages.isEmpty()) return
         session.reset()
@@ -3331,7 +3355,7 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun requestCorrector() {
         val lang = languages.getOrNull(currentLangIndex) ?: return
-        val standard = KeyboardLoader.load(this, lang.resId)
+        val standard = lang.spec
         val code = currentLangCode()
         // A word in another alphabet is not picked up into this one (#245).
         session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })

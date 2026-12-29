@@ -12,6 +12,8 @@ import layouts as tool  # noqa: E402
 LAYOUTS = tool.load_layouts()
 LANGUAGES = tool.load_table(tool.LANGUAGES)
 SOURCES = tool.load_table(tool.SOURCES)
+# The layouts that are in the app, copied from tool.FOLDER.
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'src', 'main', 'assets', 'layouts')
 ROW = {r['code']: r for r in LANGUAGES}
 DIGITS = [(d, []) for d in '1234567890']
 
@@ -48,6 +50,14 @@ class Data(unittest.TestCase):
         self.assertEqual(['йцукенгшщзхї', 'фівапролджє', 'ячсмитьбю'], letter_rows('jcuken-uk'))
         self.assertEqual('azerty', tool.layouts_of(ROW['fr'])[0])
         self.assertEqual('qwerty-tr', tool.layouts_of(ROW['tr'])[0])
+
+    def test_the_copies_in_the_app_are_the_same(self):
+        names = sorted(os.listdir(ASSETS))
+        self.assertEqual(sorted(name + '.xml' for name in tool.GENERIC), names)
+        for name in names:
+            with open(os.path.join(ASSETS, name), encoding='utf-8') as asset, \
+                    open(os.path.join(tool.FOLDER, name), encoding='utf-8') as source:
+                self.assertEqual(source.read(), asset.read(), name + ': copy it from tools/langpacks/layouts to assets/layouts')
 
     def test_georgian_has_no_shift(self):
         for name in ('georgian', 'georgian-qwerty'):

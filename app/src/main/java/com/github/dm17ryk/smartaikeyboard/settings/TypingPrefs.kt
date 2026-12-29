@@ -136,6 +136,15 @@ class TypingPrefs(context: Context) {
         get() = prefs.getString(KEY_FIXED_LANGUAGE, null)
         set(v) = prefs.edit().putString(KEY_FIXED_LANGUAGE, v).apply()
 
+    /** The ids of the languages that are on, in order ("en,ru"), and the layouts picked ("en=azerty"): KeyboardLanguages' (#476), null until set. */
+    var languages: String?
+        get() = prefs.getString(KEY_LANGUAGES, null)
+        set(v) = prefs.edit().putString(KEY_LANGUAGES, v).apply()
+
+    var languageLayouts: String?
+        get() = prefs.getString(KEY_LANGUAGE_LAYOUTS, null)
+        set(v) = prefs.edit().putString(KEY_LANGUAGE_LAYOUTS, v).apply()
+
     var clipChip: Boolean
         get() = prefs.getBoolean(KEY_CLIP_CHIP, true)
         set(value) = prefs.edit().putBoolean(KEY_CLIP_CHIP, value).apply()
@@ -246,6 +255,8 @@ class TypingPrefs(context: Context) {
         const val KEY_DICTIONARY_CHANGED_AT = "dictionary_changed_at"
         const val KEY_START_LANGUAGE = "start_language"
         const val KEY_FIXED_LANGUAGE = "fixed_language"
+        const val KEY_LANGUAGES = "languages"
+        const val KEY_LANGUAGE_LAYOUTS = "language_layouts"
         const val KEY_ONE_HANDED = "one_handed"
         const val KEY_ONE_HANDED_SIDE = "one_handed_side"
         const val KEY_CLIP_CHIP = "clip_chip"
