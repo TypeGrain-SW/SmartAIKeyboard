@@ -180,13 +180,33 @@ holds a key for an accent, and what the typist fitted to real typing (#250) gets
 |---|---|---|---|
 | Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
 | Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
-| Words, pairs | 113,313, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Words, pairs | 113,510, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
 | Pack | 3.0 MB | 3.9 MB | 3.8 MB |
 | Held-out words known | 98.8% | 98.8% | 98.0% |
 | Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
 | Right words changed | 0.7% | 0.7% | 0.9% |
 | Words typed without accents that came back | 55% | 61% | has none |
 | Slips put right (two typists) | 91%, 90% | 82%, 82% | 91%, 88% |
+
+| | French | Italian | Portuguese | Polish |
+|---|---|---|---|---|
+| Dump read (of all), words in sentences | 1.2 of 7.2 GB, 191 million | 1.4 of 4.4 GB, 209 million | 1.1 of 2.9 GB, 168 million | 1.1 of 2.9 GB, 88 million |
+| Tatoeba counted, words | 4.8 million | 5.2 million | 3.1 million | 0.6 million |
+| Words, pairs | 150,000, 400,000 | 150,000, 400,000 | 137,000, 400,000 | 150,000, 400,000 |
+| Pack | 3.4 MB | 3.3 MB | 3.3 MB | 3.4 MB |
+| Held-out words known | 99.1% | 99.4% | 99.2% | 96.9% |
+| Bits per word, with the pairs | 10.5, 9.1 | 10.6, 9.1 | 10.4, 9.3 | 11.6, 10.9 |
+| Right words changed | 0.6% | 0.4% | 0.4% | 0.8% |
+| Words typed without accents that came back | 58% | 45% | 71% | 81% |
+| Slips put right (two typists) | 76%, 74% | 87%, 88% | 90%, 90% | 89%, 89% |
+
+French and Italian get fewer slips put right because the app does not correct what stands behind an apostrophe ("l'hommr", #1051);
+the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less.
+
+**Portuguese: one pack for Portugal and Brazil.** Its words come from the same Wikipedia and the same Tatoeba, so
+`--lang pt-BR` and `--lang pt-PT` differ only in the id. Articles told apart by spellings only one kind has ("económico",
+"econômico"; 2,957 of Portugal, 18,547 of Brazil): the pack knows 97.4% of the words of both. On 500 sentences of each, the
+app changed 0.8% of the right words of Portugal and 0.6% of Brazil; about three of 5,177 words became the other kind's ("equipa", "equipe").
 
 Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typing slips in the Tatoeba sentences ("завджи").
 
