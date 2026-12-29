@@ -22,6 +22,7 @@ if (-not $run) {
 if ($run.status -ne 'completed') { throw "The run has not ended yet: $($run.url)" }
 
 $folder = Join-Path ([IO.Path]::GetTempPath()) "checksums-$PullRequest-$([guid]::NewGuid().ToString('N'))"
+# A run that broke before its list was whole has no list: then this fails, and nothing is committed.
 Invoke-Checked gh @('run', 'download', $run.databaseId, '--name', 'verification-metadata', '--dir', "$folder-new")
 Invoke-Checked git @('fetch', '--quiet', 'origin', $pr.headRefOid)
 Invoke-Checked git @('worktree', 'add', '--quiet', '--detach', $folder, $pr.headRefOid)

@@ -4,7 +4,6 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import verification_metadata as tool
 
@@ -38,10 +37,10 @@ class VerificationMetadataTest(unittest.TestCase):
         path.write_text(f"{HEAD}<components>{''.join(parts)}</components></verification-metadata>", encoding="utf-8")
         return str(path)
 
-    def finish(self, new, committed):
+    def compare(self, new, committed):
         output = io.StringIO()
-        with contextlib.redirect_stdout(output), mock.patch.object(tool, "add_other_systems"):
-            code = tool.finish(new, committed)
+        with contextlib.redirect_stdout(output):
+            code = tool.compare(new, committed)
         return code, output.getvalue()
 
     def test_empty_keeps_the_settings(self):
@@ -52,25 +51,30 @@ class VerificationMetadataTest(unittest.TestCase):
         self.assertEqual(before, tool.settings(tool.read(path)))
 
     def test_the_same(self):
-        code, output = self.finish(self.file("new.xml", JUNIT), self.file("old.xml", JUNIT))
+        code, output = self.compare(self.file("new.xml", JUNIT), self.file("old.xml", JUNIT))
         self.assertEqual(0, code, output)
 
     def test_new_and_old_modules(self):
-        code, output = self.finish(self.file("new.xml", JUNIT), self.file("old.xml", AAPT))
+        code, output = self.compare(self.file("new.xml", JUNIT), self.file("old.xml", AAPT))
         self.assertEqual(1, code)
         self.assertIn("not in the file yet: junit:junit:4 junit-4.jar", output)
         self.assertIn("no longer needed: com.android.tools.build:aapt2:9 aapt2-9-linux.jar", output)
         self.assertNotIn("::error::", output)
 
     def test_another_checksum_is_an_error(self):
-        code, output = self.finish(self.file("new.xml", JUNIT), self.file("old.xml", JUNIT.replace("aa", "ab")))
+        code, output = self.compare(self.file("new.xml", JUNIT), self.file("old.xml", JUNIT.replace("aa", "ab")))
         self.assertEqual(1, code)
         self.assertIn("ANOTHER CHECKSUM: junit:junit:4 junit-4.jar: committed ab, downloaded aa", output)
         self.assertIn("::error::", output)
 
     def test_no_checksums(self):
         with self.assertRaises(SystemExit):
-            tool.finish(self.file("new.xml"), self.file("old.xml", JUNIT))
+            tool.complete(self.file("new.xml"))
+
+    def test_complete_writes_the_file(self):
+        path = self.file("new.xml", AAPT)
+        tool.complete(path, lambda url: "ee")
+        self.assertEqual(4, len(tool.sums(tool.read(path))))
 
     def test_other_systems(self):
         tree = tool.read(self.file("a.xml", JUNIT, AAPT))

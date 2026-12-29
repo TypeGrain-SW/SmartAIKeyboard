@@ -4,8 +4,10 @@ Used by .github/workflows/dependency-checksums.yml, see docs/dependency-checksum
 
   python3 tools/verification_metadata.py empty <file>
       Takes every checksum out and keeps the settings: Gradle only adds to the file, so it starts anew.
-  python3 tools/verification_metadata.py finish <new file> <committed file>
-      Adds the files of the other systems, then says how the two files differ. Exit code 1 when they do.
+  python3 tools/verification_metadata.py complete <file>
+      Adds the files of the other systems to what Gradle wrote.
+  python3 tools/verification_metadata.py compare <new file> <committed file>
+      Says how the two files differ. Exit code 1 when they do.
 """
 import hashlib
 import re
@@ -105,12 +107,16 @@ def differences(new, committed):
     return lines, bool(changed)
 
 
-def finish(new_path, committed_path):
+def complete(path, sha256=sha256_of):
+    tree = read(path)
+    if not sums(tree):
+        raise SystemExit(f"{path} has no checksums: Gradle wrote nothing")
+    add_other_systems(tree, sha256)
+    write(tree, path)
+
+
+def compare(new_path, committed_path):
     new = read(new_path)
-    if not sums(new):
-        raise SystemExit(f"{new_path} has no checksums: Gradle wrote nothing")
-    add_other_systems(new)
-    write(new, new_path)
     lines, changed = differences(new, read(committed_path))
     print(f"{len(components(new))} modules, {len(sums(new))} files")
     for line in lines[:200]:
@@ -129,8 +135,10 @@ def finish(new_path, committed_path):
 def main(arguments):
     if len(arguments) == 2 and arguments[0] == "empty":
         return empty(arguments[1])
-    if len(arguments) == 3 and arguments[0] == "finish":
-        return finish(arguments[1], arguments[2])
+    if len(arguments) == 2 and arguments[0] == "complete":
+        return complete(arguments[1])
+    if len(arguments) == 3 and arguments[0] == "compare":
+        return compare(arguments[1], arguments[2])
     sys.exit(__doc__)
 
 
