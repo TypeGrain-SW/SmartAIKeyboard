@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""
+Builds the language pack of one language from downloaded sources (#989, part of #476).
+
+    python -I tools/langpacks/make_pack.py --lang es --downloads <folder> --work <folder> --out <folder>
+
+The downloads folder, as the files are named at their source (README.md says where they are from):
+  eswiki-<date>-pages-articles-multistream*.bz2   the dump, or some of its numbered parts
+  spa_sentences.tsv.bz2                           Tatoeba, also of the languages of --others
+  rude/<list>_es.txt                              lists of rude words (RUDE_LISTS), one entry a line
+
+Written: lang-es-<version>.zip, checked as the catalogue tool checks it. In the work folder: the sentences read from the
+sources (kept for the next run while neither the source nor the reader changes), and for a person to read what the pack
+holds and dropped.tsv. The same downloads give the same bytes. No output of this tool belongs into the repository.
+"""
+import argparse
+import collections
+import concurrent.futures
+import contextlib
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, '..', 'packs')]
+import catalog  # noqa: E402
+import layouts  # noqa: E402
+import make_words  # noqa: E402
+import pack_pairs  # noqa: E402
+import pack_words  # noqa: E402
+import read_text  # noqa: E402
+
+OTHERS = ['en', 'fr', 'it', 'es', 'de', 'pt-BR', 'ru']  # whose words are looked for among the language's own
+LICENSE = 'CC-BY-SA-4.0'
+LEAST = 3  # a word of Wikipedia seen less often is not looked at
+RUDE_LISTS = {
+    'ldnoobw': ('List of Dirty, Naughty, Obscene, and Otherwise Bad Words', 'Shutterstock, Inc. and contributors', 'CC-BY-4.0',
+                'https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words'),
+    'censor-text': ('censor-text profanity list', 'the contributors of censor-text', 'Unlicense',
+                    'https://github.com/censor-text/profanity-list'),
+}
+NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
+ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
+BUNDLED = os.path.join(ASSETS, 'langpacks')
+# The lists the app has for its own languages (AssetSource.path), by their names in a pack (LanguageManifest.fileOf).
+APP_FILES = {'misspell.tsv': 'misspell/%s.txt', 'misspell_endings.tsv': 'misspell/%s.endings', 'spelling.tsv': 'spelling/%s.txt',
+             'abbrev.tsv': 'abbrev/%s.txt', 'names.tsv': 'names/%s.txt', 'phrases.tsv': 'phrases/%s.txt', 'emoji.tsv': 'emoji/%s.txt',
+             'rules.txt': 'rules/%s.txt', 'rude.txt': 'rude/%s.txt'}
+PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
+# Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
+RUDE_ENDINGS = {
+    # Not "a" to "o": that makes a harmless word of one that is rude in the other gender only.
+    'es': [('', 's'), ('', 'es'), ('n', 'na'), ('n', 'nas'), ('r', 'ra'), ('r', 'ras'), ('o', 'a'), ('o', 'os'), ('o', 'as'), ('a', 'as')],
+    'de': [('', 'e'), ('', 'n'), ('', 'en'), ('', 'er'), ('', 's'), ('', 'es'), ('', 'em'), ('e', 'en'), ('en', 'e'), ('en', 't'), ('en', 'st')],
+    'uk': [('', 'а'), ('', 'у'), ('', 'и'), ('', 'і'), ('', 'ом'), ('', 'ів'), ('', 'ами'), ('', 'ам'), ('', 'ах'), ('а', 'и'), ('а', 'у'),
+           ('а', 'і'), ('а', 'ою'), ('а', ''), ('а', 'ам'), ('а', 'ами'), ('а', 'ах'), ('ий', 'а'), ('ий', 'е'), ('ий', 'і'), ('ий', 'ого'),
+           ('ий', 'ому'), ('ий', 'им'), ('ий', 'их'), ('ий', 'ими'), ('ий', 'у'), ('ти', 'в'), ('ти', 'ла'), ('ти', 'ли'),
+           ('ь', 'і'), ('ь', 'ю'), ('ь', 'ей'), ('ь', 'ям'), ('ь', 'ями'), ('ь', 'ях'), ('о', 'а'), ('о', 'у'), ('о', 'ом'),
+           ('й', 'я'), ('й', 'ю'), ('й', 'ї'), ('й', 'єм'), ('й', 'їв'), ('й', 'ями'), ('й', 'ям'), ('й', 'ях')],
+}
+
+
+class Missing(Exception):
+    """A download the pack needs is not there."""
+
+
+def tatoeba_file(downloads, lang):
+    names = [os.path.join(downloads, code + '_sentences.tsv.bz2') for code in make_words.known(make_words.table_row(lang), 'iso639_3')]
+    for path in names:
+        if os.path.isfile(path):
+            return path
+    raise Missing('%s: none of %s' % (lang, ', '.join(names) or 'its Tatoeba codes is known'))
+
+
+def wiki_dumps(downloads, lang):
+    wiki = re.search(r'dumps\.wikimedia\.org/(\w+)/', make_words.table_row(lang)['source_url'])
+    if not wiki:
+        raise Missing('%s has no Wikipedia in sources.tsv' % lang)
+    pattern = os.path.join(downloads, wiki.group(1) + '-*-pages-articles*.xml*.bz2')  # not "...-multistream-index.txt.bz2"
+    paths = sorted(glob.glob(pattern))
+    if not paths:
+        raise Missing('no ' + pattern)
+    return paths
+
+
+# --- the sentences ---
+
+def state(source, common):
+    """What the sentences of [source] depend on: another state, and they are read again."""
+    files = [source, os.path.join(HERE, 'read_text.py'), os.path.join(HERE, 'make_words.py'), make_words.TABLE] + ([common] if common else [])
+    return '\n'.join('%s %s' % (os.path.basename(p), text_sha(p)) for p in files) + '\n'
+
+
+def text_sha(path):
+    """SHA-256 of a file; of the repository's own ones without the line ends git gives them on Windows."""
+    if path.endswith(('.py', '.tsv')):
+        with open(path, 'rb') as f:
+            return hashlib.sha256(f.read().replace(b'\r\n', b'\n')).hexdigest()
+    return make_words.sha256(path)
+
+
+def read(lang, source, folder, common=None):
+    """The files of sentences of one source; read again only when something changed."""
+    if common:
+        outputs = [os.path.basename(source).split('.xml')[0] + read_text.part_name(source) + '.txt']
+    else:
+        outputs = ['tatoeba.%s.txt' % part for part in read_text.PARTS]
+    outputs = [os.path.join(folder, name) for name in outputs]
+    note = outputs[0] + '.state'
+    now = state(source, common)
+    if all(map(os.path.isfile, outputs)) and os.path.isfile(note):
+        with open(note, encoding='utf-8') as f:
+            if f.read() == now:
+                return outputs
+    if os.path.isfile(note):
+        os.remove(note)
+    read_text.main(['--lang', lang, '--source', 'wikipedia' if common else 'tatoeba', '--out', folder]
+                   + (['--common', common] if common else []) + [source])
+    with open(note, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(now)
+    return outputs
+
+
+def read_all(lang, others, downloads, work, jobs):
+    """(Tatoeba's counted sentences, the Wikipedia ones, the language and the counted ones of each other)."""
+    folders = {x: os.path.join(work, 'text', x) for x in [lang, *others]}
+    sources = {x: tatoeba_file(downloads, x) for x in folders}
+    dumps = wiki_dumps(downloads, lang)
+    train = {x: os.path.join(folders[x], 'tatoeba.train.txt') for x in folders}
+    with concurrent.futures.ProcessPoolExecutor(jobs) if jobs > 1 else contextlib.nullcontext() as pool:
+        run = pool.map if pool else map
+        list(run(read, folders, sources.values(), folders.values()))
+        wiki = list(run(read, [lang] * len(dumps), dumps, [folders[lang]] * len(dumps), [train[lang]] * len(dumps)))
+    wiki = [outputs[0] for outputs in wiki]
+    for path, dump in zip(wiki, dumps):
+        if not os.path.getsize(path):
+            raise Missing('%s holds no sentence of the language' % dump)
+    return train[lang], wiki, [(x, train[x]) for x in others]
+
+
+# --- the files of the pack ---
+
+def rude_words(paths, words, lang):
+    """The entries of the lists that are one word, and their forms among the pack's words."""
+    letters = make_words.Letters(lang, make_words.table_letters(lang))
+    entries = set()
+    for path in paths:
+        with open(path, encoding='utf-8') as f:
+            entries |= {letters.lowered(line.strip()) for line in f}
+    with open(NOT_RUDE, encoding='utf-8') as f:
+        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == lang}
+    entries = {w for w in entries - fine if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
+    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 2}
+    if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
+        umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
+        forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
+    if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
+        forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
+    return sorted(entries | {w for w in forms - fine if w in words})
+
+
+def rude_files(downloads, lang):
+    found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, lang)) for name in sorted(RUDE_LISTS)}
+    return {name: path for name, path in found.items() if os.path.isfile(path)}
+
+
+def credits_of(dumps, rude, own=()):
+    day = '/'.join(sorted({re.sub(r'(\d{4})(\d\d)(\d\d)', r'\1-\2-\3', d) for d in re.findall(r'-(\d{8})-', ' '.join(map(os.path.basename, dumps)))}))
+    out = [
+        {'name': 'Wikipedia', 'by': 'the contributors of Wikipedia', 'license': LICENSE, 'link': 'https://creativecommons.org/licenses/by-sa/4.0/',
+         'note': 'Words and word pairs counted from the articles (dump of %s), then cleaned and mixed with those of Tatoeba. Only words and '
+                 'counts are taken, no text. The changed lists are shared under the same license.' % (day or 'an unknown day')},
+        {'name': 'Tatoeba', 'by': 'the contributors of Tatoeba', 'license': 'CC-BY-2.0-FR', 'link': 'https://tatoeba.org',
+         'note': 'Words and word pairs counted from the sentences. Only words and counts are taken, no text.'},
+        {'name': 'Unicode CLDR', 'by': 'Unicode, Inc.', 'license': 'Unicode-3.0', 'link': 'https://www.unicode.org/license.txt',
+         'note': 'Letters, names of languages and long-press letters.'},
+    ]
+    for name in rude:
+        title, by, terms, link = RUDE_LISTS[name]
+        out.append({'name': title, 'by': by, 'license': terms, 'link': link,
+                    'note': 'Words the keyboard does not offer by itself. Single words taken, forms added.'})
+    if own:
+        out.append({'name': 'TypeGrain', 'by': 'the contributors of TypeGrain', 'license': 'PolyForm-Noncommercial-1.0.0',
+                    'link': 'https://github.com/TypeGrain-SW/SmartAIKeyboard',
+                    'note': 'The lists the app itself has for this language: %s. Their sources are in the NOTICE file there.' % ', '.join(sorted(own))})
+    return out
+
+
+def layout_row(lang):
+    for row in layouts.load_table(layouts.LANGUAGES):
+        if row['code'] == lang:
+            return row
+    raise Missing('%s has no layout in layouts/languages.tsv' % lang)
+
+
+def long_press_of(lang):
+    return layouts.long_press(layout_row(lang)['long_press'])
+
+
+def hidden_letters(lang):
+    """The letters that only a long press gives on the language's usual layout."""
+    with open(os.path.join(layouts.FOLDER, layouts.layouts_of(layout_row(lang))[0] + '.xml'), 'rb') as f:
+        keys = set(layouts.keys_of(layouts.parse(f.read())))
+    return {letter for more in long_press_of(lang).values() for letter in more} - keys
+
+
+def spelling(lang, cost=PLAIN_COST):
+    """Many never hold a key and write "despues", "fur": the plain letter stands for the one behind its long press, also
+    for one with a key of its own on the usual layout, since another layout may lack it."""
+    return ['%s\t%s\t%s\tkeys' % (plain, letter, cost) for plain, more in long_press_of(lang).items() for letter in more
+            if len(plain) == len(letter) == 1]
+
+
+def rules_of(lang):
+    """The rules of a language the app already has: its pack replaces the bundled one, so it must carry them, too."""
+    if not os.path.isdir(BUNDLED):
+        raise Missing('no %s: run the tool in a whole copy of the repository' % BUNDLED)
+    path = os.path.join(BUNDLED, lang, 'manifest.json')
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return json.load(f).get('rules', {})
+
+
+def app_files(lang):
+    """The app's own lists of a language it already has, but not its words: as soon as a pack is installed, the app reads
+    nothing of its own for that language any more."""
+    if not os.path.isfile(os.path.join(BUNDLED, lang, 'manifest.json')):
+        return {}
+    found = {}
+    for name, asset in APP_FILES.items():
+        path = os.path.join(ASSETS, *(asset % lang).split('/'))
+        if os.path.isfile(path):
+            with open(path, 'rb') as f:
+                found[name] = f.read().replace(b'\r\n', b'\n')
+    return found
+
+
+def manifest_of(lang, version, files, credits):
+    row = make_words.table_row(lang)
+    own = row['own_name']
+    names = layouts.layouts_of(layout_row(lang))
+    manifest = {
+        'format': 1, 'minFormat': 1, 'kind': 'language', 'id': lang, 'version': version,
+        'name': own[0].title() + own[1:], 'englishName': row['name'], 'script': row['script'], 'rtl': row['direction'] == 'rtl',
+        'layouts': names, 'defaultLayout': names[0],
+        'longPress': {letter: ' '.join(more) for letter, more in long_press_of(lang).items()},
+        'rules': rules_of(lang),
+        'files': {}, 'credits': credits, 'license': LICENSE,
+    }
+    for name in names:
+        if name not in layouts.GENERIC:  # those are in the app
+            with open(os.path.join(layouts.FOLDER, name + '.xml'), 'rb') as f:
+                files['layouts/%s.xml' % name] = f.read().replace(b'\r\n', b'\n')
+    manifest['files'] = {n: {'sha256': hashlib.sha256(d).hexdigest(), 'bytes': len(d)} for n, d in sorted(files.items())}
+    manifest['format'] = manifest['minFormat'] = catalog.needed_format(manifest, files)
+    return manifest
+
+
+def write_zip(path, files):
+    """The same files give the same bytes: no dates, one order."""
+    with zipfile.ZipFile(path, 'w') as z:
+        for name in sorted(files, key=lambda n: (n != 'manifest.json', n)):
+            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            info.compress_type, info.create_system, info.external_attr = zipfile.ZIP_DEFLATED, 3, 0o644 << 16
+            z.writestr(info, files[name], compresslevel=9)
+
+
+def lines(rows):
+    return ''.join(row + '\n' for row in rows).encode('utf-8')
+
+
+# --- all of it ---
+
+def word_files(lang, train, wiki_texts, other_texts, options, say=print):
+    """(files of the pack by name, dropped.tsv, words with their frequency)."""
+    lowered = pack_words.lowering(lang)
+    talk = pack_words.forms_of([train], lowered)
+    wiki = pack_words.forms_of(wiki_texts, lowered, LEAST)
+    others = [(x, pack_words.forms_of([p], lowered, pack_words.MIN_CAPITALS)) for x, p in other_texts]
+    witnesses = [forms for x, forms in others if x not in pack_words.NOUN_CAPITALS] if lang in pack_words.NOUN_CAPITALS else None
+    say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
+    cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
+                                 hidden_letters(lang))
+    words = cleaner.clean()
+    rows = pack_words.ranked(words, options.max_words)
+    order = [w for w, _ in rows]
+    kept = set(order)
+    cleaner.drop(words, {w: 'cut' for w in words if w not in kept})
+    talk_pairs = pack_pairs.count_pairs([train], order, lowered)
+    wiki_pairs = pack_pairs.count_pairs(wiki_texts, order, lowered)
+    glued = cleaner.glued(words, pack_pairs.by_words(wiki_pairs, order, pack_words.GLUED_RANK))
+    cleaner.drop(words, glued)
+    rows = [(w, n) for w, n in rows if w not in glued]
+    names = {w for w in order if cleaner.is_talked_name(w)}
+    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
+                           options.max_pairs)
+    files = {
+        'words.tsv': lines('%s\t%d' % row for row in rows),
+        'bigrams.tsv': lines('%s %s\t%d' % pair for pair in pairs),
+        'names.tsv': lines(cleaner.names([w for w, _ in rows])),
+        'abbrev.tsv': lines(cleaner.short_forms()),
+    }
+    whole = talk.count + wiki.count
+    dropped = lines('%s\t%d\t%s' % (w, whole[w], why) for w, why in sorted(cleaner.dropped.items(), key=lambda x: (-whole[x[0]], x[0]))
+                    if why != 'rare')
+    reasons = collections.Counter(why.split(' ')[0] for why in cleaner.dropped.values())
+    say('%s: %d words and %d pairs kept; left out: %s'
+        % (lang, len(rows), len(pairs), ', '.join('%s %d' % x for x in sorted(reasons.items()))))
+    return files, dropped, dict(rows), pairs
+
+
+def held_out(lang, words, pairs, path):
+    """How many of the held-out words the pack knows, and what one costs with and without the pairs; None without any."""
+    lowered = pack_words.lowering(lang)
+    with open(path, encoding='utf-8') as f:
+        text = collections.Counter(lowered(w) for line in f for w in read_text.words_of(line.rstrip('\n')))
+    if not any(w in words for w in text):
+        return None
+    known, _ = pack_words.cover(words, text)
+    return known, pack_pairs.bits([], words, [path], lowered), pack_pairs.bits(pairs, words, [path], lowered)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--lang', required=True)
+    parser.add_argument('--downloads', required=True)
+    parser.add_argument('--work', required=True)
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--version', type=int, default=1)
+    parser.add_argument('--others', nargs='*', default=None, help='languages whose words are looked for (default: %s)' % ' '.join(OTHERS))
+    parser.add_argument('--jobs', type=int, default=1, help='dumps read at once')
+    parser.add_argument('--weight', type=float, default=pack_words.WEIGHT, help='of Tatoeba in the words')
+    parser.add_argument('--pair-share', type=float, default=pack_pairs.TALK_SHARE, help='of Tatoeba in the pairs')
+    parser.add_argument('--max-words', type=int, default=pack_words.MAX_WORDS)
+    parser.add_argument('--max-pairs', type=int, default=pack_pairs.MAX_PAIRS)
+    args = parser.parse_args(argv)
+    if args.version < 1:
+        parser.error('--version starts at 1')
+    others = [x for x in (OTHERS if args.others is None else args.others) if x != args.lang]
+    try:
+        layout_row(args.lang)
+        rules_of(args.lang)
+        train, wiki, foreign = read_all(args.lang, others, args.downloads, args.work, args.jobs)
+    except Missing as e:
+        sys.exit('missing: %s' % e)
+    files, dropped, words, pairs = word_files(args.lang, train, wiki, foreign, args)
+    own = app_files(args.lang)
+    rude = {} if 'rude.txt' in own else rude_files(args.downloads, args.lang)
+    if rude:
+        files['rude.txt'] = lines(rude_words(rude.values(), words, args.lang))
+    files['spelling.tsv'] = lines(spelling(args.lang))
+    files.update(own)
+    files = {name: data for name, data in files.items() if data}
+    manifest = manifest_of(args.lang, args.version, files, credits_of(wiki_dumps(args.downloads, args.lang), rude, own))
+    files['manifest.json'] = (json.dumps(manifest, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+    folder = os.path.join(args.work, 'pack', args.lang)
+    for name, data in [*files.items(), ('../%s-dropped.tsv' % args.lang, dropped)]:
+        path = os.path.normpath(os.path.join(folder, name))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(data)
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, 'lang-%s-%d.zip' % (args.lang, args.version))
+    write_zip(path + '.part', files)
+    try:
+        entry = catalog.read_pack(path + '.part')
+    except catalog.Refused as e:
+        os.remove(path + '.part')
+        sys.exit('refused: %s' % e)
+    os.replace(path + '.part', path)  # a pack from before stays when the new one is refused
+    measured = held_out(args.lang, words, pairs, os.path.join(os.path.dirname(train), 'tatoeba.test.txt'))
+    print('%s: %s' % (args.lang, '%.2f%% of the held-out words known; a word costs %.2f bits, %.2f with the pairs'
+                      % (100 * measured[0], *measured[1:]) if measured else 'too few sentences to hold any out'))
+    print('%s: %d bytes, SHA-256 %s' % (path, entry['size'], entry['sha256']))
+
+
+if __name__ == '__main__':
+    main()
