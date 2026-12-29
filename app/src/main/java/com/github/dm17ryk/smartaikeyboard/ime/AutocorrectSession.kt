@@ -549,16 +549,21 @@ class AutocorrectSession(
      * The word [typed], just finished with a space, was typed on the wrong letters and meant [meant] in the
      * language [lang] (#982): it is offered as the fix of an earlier word is ([recheckOffered]), and ends as that
      * does. Space changed nothing for it. False, with nothing offered, when another fix is, or the word is not
-     * the last one in the text any more.
+     * the last one in the text any more, or the cursor moved since [moves] ([cursorMoves]) was read, at that space.
      */
-    fun offerOtherLetters(typed: String, meant: String, lang: String): Boolean {
+    fun offerOtherLetters(typed: String, meant: String, lang: String, moves: Int = cursorMoves): Boolean {
         val last = lastFinished ?: return false
+        if (moves != cursorMoves) return false
         if (word.isNotEmpty() || recheckOffer != null || last.asTyped != typed || target.hasSelection()) return false
         val offer = RecheckOffer(last.committed, meant, " ", last.typed, touches = null, of = last.id, last = null, fields = emptyList(), letters = lang)
         if (!stands(offer)) return false
         recheckOffer = offer
         return true
     }
+
+    /** Counts the times the cursor was moved: what was asked before a move is not for the word at the new place. */
+    var cursorMoves = 0
+        private set
 
     /** Whether the text before the cursor still is what [offer] is for, a word of its own. */
     private fun stands(offer: RecheckOffer): Boolean {
@@ -618,6 +623,7 @@ class AutocorrectSession(
 
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
+        cursorMoves++
         keepRestored()
         // "I." elsewhere in the text is not the word just corrected: a letter there must not restore it.
         correctedAtMark = null

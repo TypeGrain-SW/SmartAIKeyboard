@@ -25,9 +25,9 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
         val letters = rows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }.filter { it.isNotEmpty() }
         keys = letters.flatMapIndexed { r, row ->
             val last = r == letters.lastIndex && letters.size > 1
-            val edge = if (standardKeysAcross != null) 1.0 else EDGE_KEYS
-            val left = if (last && shiftKey) edge else 0.0
-            val across = row.size + left + if (last) (if (shiftKey) edge else 1.0) else 0.0
+            // DynamicKeyboardView draws Shift and Delete, beside the last row, as wide as its letters.
+            val left = if (last && shiftKey) 1 else 0
+            val across = (row.size + left + if (last) 1 else 0).toDouble()
             row.mapIndexed { i, c -> Key(c, (left + i + 0.5) / across, r, 1 / across) }
         }
         byChar = keys.associateBy { it.char }
@@ -55,8 +55,6 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
     }
 
     companion object {
-        /** Shift and Delete, in letter keys of the last row; a page without Shift draws Delete as one key. */
-        private const val EDGE_KEYS = 1.5
         /** A row's height in key widths. */
         private const val ROW_HEIGHT = 1.35
         /** How far from the middle of a key fingers land, in key widths. */

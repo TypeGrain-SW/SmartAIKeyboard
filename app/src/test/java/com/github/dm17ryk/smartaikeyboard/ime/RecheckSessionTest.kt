@@ -102,6 +102,16 @@ class RecheckSessionTest {
     }
 
     @Test
+    fun `an answer that comes after the cursor moved is not offered, even after the same word`() {
+        en.type("ghbdtn so ghbdtn ")
+        val moves = en.session.cursorMoves
+        en.editor.text.setLength("ghbdtn ".length) // the editor shows the text up to the cursor
+        en.session.onCursorMoved()
+        assertFalse(en.session.offerOtherLetters("ghbdtn", "привет", "ru", moves))
+        assertNull(en.session.recheckOffered)
+    }
+
+    @Test
     fun `the next key, a changed text or another word ends the offer after Space`() {
         en.type("ghbdtn ")
         assertFalse("another word", en.session.offerOtherLetters("hello", "привет", "ru"))

@@ -58,9 +58,9 @@ object WrongLetters {
         val (page, found) = others.flatMap { page ->
             if (page.touched == null) emptyList()
             else TouchedPage.read(lower, touches, drawn, page.touched, page.lexicon, TOUCH_SLACK, page.learned?.list()?.map { it.word }.orEmpty())
-                .filter { it.learned || it.id < limit }.map { page to it }
+                .filter { (it.learned || it.id < limit) && allowed(it.word, page, corrector) }.map { page to it }
         }.minByOrNull { (_, found) -> found.cost + found.surprise } ?: return null
-        return Offer(page.lang, found.word).takeIf { allowed(found.word, page, corrector) }
+        return Offer(page.lang, found.word)
     }
 
     /** The commonest word the places of a computer keyboard give. */

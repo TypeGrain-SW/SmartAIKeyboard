@@ -66,12 +66,16 @@ class WrongLettersTest {
         assertNull(offer("ru", typed))
     }
 
-    /** [word] typed on the page of [here] by a finger that hits the middle of each key of the page of [there] (#982). */
-    private fun byPlace(here: String, there: String, word: String): Pair<String, List<Touch?>> {
-        val aimed = SimKeyboard(TestData.letterRows(there), TestData.shiftKey(there))
-        val shown = SimKeyboard(TestData.letterRows(here), TestData.shiftKey(here))
-        val hits = word.map { c ->
-            val (x, y) = aimed.center(c)!!
+    /**
+     * [word] typed on the page of [here] by a finger that hits the middle of each key of the page of [there] (#982);
+     * the last one 0.4 of the way to the key of [toward], beside it.
+     */
+    private fun byPlace(here: String, there: String, word: String, toward: Char? = null): Pair<String, List<Touch?>> {
+        val aimed = SimKeyboard(TestData.letterRows(there), TestData.shiftKey(there), edgeKeysAsLetters = true)
+        val shown = SimKeyboard(TestData.letterRows(here), TestData.shiftKey(here), edgeKeysAsLetters = true)
+        val hits = word.mapIndexed { i, c ->
+            val (middle, y) = aimed.center(c)!!
+            val x = if (toward != null && i == word.lastIndex) middle + 0.4 * (aimed.center(toward)!!.first - middle) else middle
             shown.hit(x * shown.width / aimed.width, y) as SimKeyboard.Hit.Key
         }
         return hits.map { it.ch }.joinToString("") to hits.map { it.touch }
@@ -103,6 +107,15 @@ class WrongLettersTest {
         assertNull(touchOffer("en", typed, touches.drop(1) + null))
         assertNull(touchOffer("en", typed, touches.dropLast(1)))
         assertNull(touchOffer("en", typed, touches.map { it?.copy(picked = true) }))
+    }
+
+    @Test
+    fun `a blocked or rude word does not hide the next best one`() {
+        val (typed, touches) = byPlace("en", "ru", "привет", toward = 'ь')
+        val two = page("ru", lexicon = Lexicon.load("привет\t100\nпривеь\t50\n".reader().buffered()))
+        assertEquals("привет", touchOffer("en", typed, touches, pages = listOf(two))?.text)
+        val blocked = fresh("en").apply { blocked = BlockedWords.of(listOf("привет")) }
+        assertEquals("привеь", touchOffer("en", typed, touches, blocked, listOf(two))?.text)
     }
 
     @Test

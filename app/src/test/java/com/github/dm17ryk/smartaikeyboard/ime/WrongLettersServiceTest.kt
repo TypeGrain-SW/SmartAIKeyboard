@@ -117,8 +117,8 @@ class WrongLettersServiceTest {
     @Test
     fun `a word typed by the phone's own places is offered from the touches`() {
         // "сегодня" by the places of the Russian page, eleven keys in a row where the English one has ten.
-        val ru = SimKeyboard(TestData.letterRows("ru"), TestData.shiftKey("ru"))
-        val en = SimKeyboard(TestData.letterRows("en"), TestData.shiftKey("en"))
+        val ru = SimKeyboard(TestData.letterRows("ru"), TestData.shiftKey("ru"), edgeKeysAsLetters = true)
+        val en = SimKeyboard(TestData.letterRows("en"), TestData.shiftKey("en"), edgeKeysAsLetters = true)
         for (c in "сегодня") {
             val (x, y) = ru.center(c)!!
             val key = en.hit(x * en.width / ru.width, y) as SimKeyboard.Hit.Key

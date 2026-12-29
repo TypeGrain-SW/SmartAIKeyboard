@@ -4059,7 +4059,8 @@ class LlmKeyboardService : InputMethodService() {
 
     /** Space ended [ended]: a word typed on the wrong letters is still offered, until the next key or move (#982). */
     private fun offerLettersAfterSpace(ended: LettersAsked) {
-        fun offer(meant: WrongLetters.Offer) = session.offerOtherLetters(ended.word, meant.text, meant.lang)
+        val moves = session.cursorMoves
+        fun offer(meant: WrongLetters.Offer) = session.offerOtherLetters(ended.word, meant.text, meant.lang, moves)
         // The strip is drawn at the end of the key, with the offer when it is known already.
         if (ended.answered) { ended.offer?.let(::offer); return }
         lettersAsked = ended

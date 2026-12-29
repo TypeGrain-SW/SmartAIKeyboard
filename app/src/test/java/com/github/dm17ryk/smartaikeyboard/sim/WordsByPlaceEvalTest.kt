@@ -88,7 +88,7 @@ class WordsByPlaceEvalTest {
     private fun count(set: String, full: Boolean): List<Map<String, List<Case>>> {
         // Everything shared is loaded first: then each page's own corrector is asked by one thread only.
         val langs = listOf("en", "ru", "he")
-        langs.forEach { SimLanguage.load(it).keyboard(); correctorOf(it); pageOf(it); touchedOf(it) }
+        langs.forEach { SimLanguage.load(it); correctorOf(it); pageOf(it); touchedOf(it) }
         SimTypists.model
         val pool = Executors.newFixedThreadPool(langs.size)
         try {
@@ -114,7 +114,8 @@ class WordsByPlaceEvalTest {
         val out = LinkedHashMap<String, List<Case>>()
         val corrector = correctorOf(here)
         val rnd = Random(SEED)
-        val keyboards = listOf("en", "ru", "he").associateWith { SimLanguage.load(it).keyboard() }
+        // Shift and Delete as wide as a letter, as the phone draws them: here the places matter, not only the neighbours.
+        val keyboards = listOf("en", "ru", "he").associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it), edgeKeysAsLetters = true) }
         val typists = keyboards.mapValues { (lang, kb) -> SimTypists.fitted(SimLanguage.load(lang))(kb, rnd) }
         fun case(meant: String, text: String, page: String, others: List<String>, context: String? = null): Case {
             val strokes = TypingSimulator.type(text, keyboards.getValue(page), typists.getValue(page), keyboards.getValue(here)).strokes.dropLast(1)
