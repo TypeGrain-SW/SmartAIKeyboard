@@ -26,6 +26,7 @@ internal fun homeCards(host: SettingsHost): PageContent {
     fun render() {
         box.removeAllViews()
         val prefs = HomeCardPrefs(ctx)
+        if (MoreLanguages.wanted(ctx, prefs)) box.addView(languagesCard(host), cardParams(ctx))
         News.choose(prefs.closedNews)?.let { box.addView(newsCard(host, it), cardParams(ctx)) }
         Tip.choose(Usage.read(ctx), prefs.closedTips)?.let { box.addView(tipCard(host, it), cardParams(ctx)) }
     }
@@ -62,6 +63,21 @@ private fun tipCard(host: SettingsHost, tip: Tip): View {
             DebugLog.textFreeEvent("home_tip_show")
             host.openAt(tip.page, tip.targetLabel(ctx))
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
+    }
+}
+
+/** More languages can be downloaded, and the phone is in one the keyboard does not have (#476). */
+private fun languagesCard(host: SettingsHost): View {
+    val ctx = host.activity
+    fun close() = HomeCardPrefs(ctx).closeNews(MoreLanguages.ID)
+    return ctx.card(ctx.getString(R.string.page_languages), onClose = ::close) {
+        addView(ctx.note(R.string.language_packs_card), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            marginEnd = ctx.dp(CARD_TEXT_END_DP)
+        })
+        addView(ctx.button(R.string.language_packs_card_open) {
+            close()
+            host.open(SettingsPage.LANGUAGES)
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
     }
 }
 

@@ -1,0 +1,286 @@
+package com.github.dm17ryk.smartaikeyboard.settings
+
+import android.content.Context
+import android.content.Intent
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
+import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import com.github.dm17ryk.smartaikeyboard.packs.PackStore
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.google.android.material.button.MaterialButton
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Download, update and removal of a language in Settings > Languages (#476), with the real PackStore over a fake network. */
+@RunWith(RobolectricTestRunner::class)
+class LanguagePacksPageTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val app: Context = ApplicationProvider.getApplicationContext()
+    private val server = HashMap<String, ByteArray>()
+    private val requests = ArrayList<String>()
+    private var offers = emptyList<CatalogEntry>()
+    private var decision = NetworkRule.Decision.GO
+    private var free = 1L shl 40
+
+    /** The work waiting for its thread: [run] is that thread. */
+    private val tasks = ArrayDeque<Runnable>()
+
+    @Before
+    fun phone() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        FirstRunHelp.step(app).markShown()
+        clean()
+        server[ADDRESS] = ByteArray(1)
+        server["$ADDRESS.sig"] = ByteArray(1)
+        LanguagesUi.work = work(on = true)
+    }
+
+    @After
+    fun clean() {
+        for (file in listOf(TypingPrefs.FILE, HomeCardPrefs.FILE)) app.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear().commit()
+        LanguagesUi.open = null
+        LanguagesUi.work = null
+    }
+
+    private fun work(on: Boolean) = LanguagePackWork(
+        app,
+        PackStore(
+            File(temp.root, "langpacks"),
+            HttpClient { request ->
+                requests += request.url
+                HttpResponse(200, emptyMap(), (server[request.url] ?: throw IOException("no answer")).inputStream())
+            },
+            if (on) ADDRESS else "", { decision }, { free },
+            readCatalog = { _, _, _ -> CatalogResult.Ok(PackCatalog(1, offers)) },
+        ),
+        on, background = { tasks += it },
+    )
+
+    private fun run() {
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        idle()
+    }
+
+    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun offer(id: String, name: String, english: String, version: Int = 1): CatalogEntry {
+        val words = "wort\t5\n".toByteArray()
+        val manifest = """{"format": 1, "kind": "language", "id": "$id", "version": $version, "name": "$name", "englishName": "$english",
+            "script": "Latn", "layouts": ["qwertz"], "files": {"words.tsv": {"sha256": "${sha(words)}", "bytes": ${words.size}}}}"""
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            for ((file, bytes) in listOf("manifest.json" to manifest.toByteArray(), "words.tsv" to words)) {
+                zip.putNextEntry(ZipEntry(file))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        val url = "https://packs.example/$id-$version.zip"
+        server[url] = out.toByteArray()
+        return CatalogEntry(id, version, 1, name, english, out.size().toLong(), sha(out.toByteArray()), listOf(url))
+    }
+
+    private fun on() = LanguagesUi.languages(app).enabled().map { it.id }
+
+    @Test
+    fun `without a catalogue nothing of the packs shows`() {
+        LanguagesUi.work = work(on = false)
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            assertFalse("MORE LANGUAGES" in texts(activity))
+            assertTrue(buttons(activity).isEmpty())
+        }
+        RuntimeEnvironment.setQualifiers("+de")
+        withPage(null) { activity -> assertFalse(texts(activity).any { it == app.getString(R.string.language_packs_card) }) }
+        assertEquals(emptyList<String>(), requests)
+    }
+
+    @Test
+    fun `the list comes after a tap, and a download puts the language on the keyboard`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            assertEquals("nothing is asked before a tap", emptyList<String>(), requests)
+            press(activity, "Show the languages")
+            assertTrue("Reading the list…" in texts(activity))
+            run()
+            assertTrue("the size comes before the download", texts(activity).any { it.startsWith("German · ") && it.endsWith("KB") })
+            press(activity, "Download")
+            assertTrue("Downloading…" in texts(activity))
+            assertEquals(listOf("Cancel"), buttons(activity).map { it.text.toString() })
+            assertEquals(listOf("en", "he", "ru"), on())
+            run()
+            assertEquals(listOf("en", "he", "ru", "de"), on())
+            assertTrue("Every language there is can be typed on this phone." in texts(activity))
+        }
+    }
+
+    @Test
+    fun `a cancelled download leaves nothing`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            press(activity, "Download")
+            press(activity, "Cancel")
+            run()
+            assertEquals(listOf("Download"), buttons(activity).map { it.text.toString() })
+            assertEquals(listOf("en", "he", "ru"), on())
+            assertFalse(requests.any { it.endsWith(".zip") })
+        }
+    }
+
+    @Test
+    fun `each thing that goes wrong is said, and Retry works after it`() {
+        val good = offer("de", "Deutsch", "German")
+        val zip = server.getValue(good.urls.single())
+        offers = listOf(good)
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            server -= ADDRESS
+            press(activity, "Show the languages")
+            run()
+            assertTrue("The connection was lost. Try again." in texts(activity))
+            server[ADDRESS] = ByteArray(1)
+            press(activity, "Retry")
+            run()
+
+            fun fails(text: String, button: String, spoil: () -> Unit) {
+                spoil()
+                press(activity, button)
+                run()
+                assertTrue("$text in ${texts(activity)}", text in texts(activity))
+                assertEquals(listOf("en", "he", "ru"), on())
+                decision = NetworkRule.Decision.GO
+                free = 1L shl 40
+                server[good.urls.single()] = zip
+            }
+            fails("The connection was lost. Try again.", "Download") { server -= good.urls.single() }
+            fails("There is no connection now. Try again later.", "Retry") { decision = NetworkRule.Decision.OFFLINE }
+            fails("Downloads wait for Wi-Fi. To use mobile data, allow it on the Downloads page.", "Retry") { decision = NetworkRule.Decision.WAIT_FOR_WIFI }
+            fails("There is not enough room on the phone, or the file could not be saved.", "Retry") { free = 0 }
+            fails("The file that came is damaged, so it was not used. Try again.", "Retry") {
+                server[good.urls.single()] = zip.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
+            }
+            press(activity, "Retry")
+            run()
+            assertEquals(listOf("en", "he", "ru", "de"), on())
+        }
+    }
+
+    @Test
+    fun `an update keeps a language off, and the keyboard sees that something changed`() {
+        LanguagesUi.languages(app).setOn("ru", false)
+        offers = listOf(offer("ru", "Русский", "Russian"))
+        val before = LanguagesUi.languages(app).stored()
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            assertTrue("UPDATES" in texts(activity))
+            press(activity, "Update")
+            run()
+            assertFalse("UPDATES" in texts(activity))
+            assertEquals(listOf("en", "he"), on())
+        }
+        assertFalse(before == LanguagesUi.languages(app).stored())
+    }
+
+    @Test
+    fun `a removed language leaves the keyboard, and its page gives way to the list`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        val work = LanguagesUi.work!!
+        work.download(offers.single())
+        run()
+        LanguagesUi.open = "de"
+        withPage(SettingsPage.LANGUAGE) { activity ->
+            assertTrue("DOWNLOAD" in texts(activity))
+            assertTrue(buttons(activity).any { it.text.toString() == "Remove" })
+            assertTrue(work.remove("de"))
+            run()
+            assertTrue("ON THE KEYBOARD" in texts(activity))
+            assertEquals(listOf("en", "he", "ru"), on())
+        }
+    }
+
+    @Test
+    fun `the only language on the keyboard cannot be removed`() {
+        val work = LanguagesUi.work!!
+        work.download(offer("de", "Deutsch", "German"))
+        run()
+        for (id in listOf("en", "he", "ru")) LanguagesUi.languages(app).setOn(id, false)
+        assertEquals(listOf("de"), on())
+        assertFalse(work.remove("de"))
+        LanguagesUi.open = "de"
+        withPage(SettingsPage.LANGUAGE) { activity ->
+            assertFalse(buttons(activity).single { it.text.toString() == "Remove" }.isEnabled)
+        }
+    }
+
+    @Test
+    fun `the card on the home page comes for a language the keyboard lacks, and once`() {
+        val text = "Your phone uses a language that is not on the keyboard yet. More languages can be downloaded."
+        assertFalse("the phone speaks English", MoreLanguages.wanted(app, HomeCardPrefs(app)))
+        val german = app.createConfigurationContext(
+            android.content.res.Configuration(app.resources.configuration).apply { setLocales(android.os.LocaleList.forLanguageTags("en-US,de-DE")) },
+        )
+        assertTrue(MoreLanguages.wanted(german, HomeCardPrefs(app)))
+        HomeCardPrefs(app).closeNews(MoreLanguages.ID)
+        assertFalse(MoreLanguages.wanted(german, HomeCardPrefs(app)))
+        withPage(null) { activity -> assertFalse(text in texts(activity)) }
+        assertEquals(emptyList<String>(), requests)
+    }
+
+    private fun withPage(page: SettingsPage?, check: (SettingsActivity) -> Unit) {
+        val intent = Intent(app, SettingsActivity::class.java)
+        // A language's page is no link: it is opened from the list.
+        page?.let { intent.putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.LANGUAGES.name) }
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            if (page == SettingsPage.LANGUAGE) activity.open(page)
+            idle()
+            check(activity)
+        }
+        idle()
+    }
+
+    private fun shown(activity: SettingsActivity) = descendants(activity.window.decorView).filter { it.isShown }
+
+    private fun texts(activity: SettingsActivity) = shown(activity).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+
+    private fun buttons(activity: SettingsActivity) = shown(activity).filterIsInstance<MaterialButton>().toList()
+
+    private fun press(activity: SettingsActivity, label: String) {
+        buttons(activity).single { it.text.toString() == label }.performClick()
+        idle()
+    }
+
+    private companion object {
+        const val ADDRESS = "https://packs.example/catalog.json"
+    }
+}
