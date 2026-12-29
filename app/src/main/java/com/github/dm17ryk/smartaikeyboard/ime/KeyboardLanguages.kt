@@ -106,7 +106,7 @@ class KeyboardLanguages(
     }
 
     /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] gives the same languages. */
-    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.manifest.version })
+    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.stamp })
 
     /** The languages the keyboard types, in the order of the language key. Never empty. */
     fun enabled(): List<KeyboardLanguage> = enabled(found())
