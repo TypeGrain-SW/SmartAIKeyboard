@@ -21,8 +21,6 @@ object LearnRule {
     private const val MAX_RUN = 2
     /** Join the parts of a word, between letters only: "кто-то", "don't". */
     private const val JOINERS = "-'’"
-    /** Marks written inside a word in any known language (Hebrew geresh and gershayim: "צ׳", "צה״ל"), after a letter. */
-    private val WORD_MARKS: String = KnownLanguages.wordMarks
 
     /** [word], used [usesBefore] times in earlier messages, may be learned now. */
     fun confirmed(word: String, usesBefore: Double): Boolean = usesBefore >= CONFIRMING_USES && looksLikeWord(word)
@@ -64,8 +62,9 @@ object LearnRule {
 
     private fun isJoiner(cp: Int): Boolean = cp < Char.MIN_SURROGATE.code && cp.toChar() in JOINERS
 
+    /** A mark written inside a word in any language of the phone ([WordMarks]: Hebrew "צ׳", "צה״ל"), or a combining one. */
     private fun isMark(cp: Int): Boolean =
-        (cp < Char.MIN_SURROGATE.code && cp.toChar() in WORD_MARKS) || when (Character.getType(cp).toByte()) {
+        (cp < Char.MIN_SURROGATE.code && cp.toChar() in WordMarks) || when (Character.getType(cp).toByte()) {
             Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
             else -> false
         }

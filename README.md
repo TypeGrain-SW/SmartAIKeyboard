@@ -168,7 +168,7 @@ The code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). 
   - word pairs and proper nouns from Tatoeba: CC BY 2.0 FR;
   - emoji data: Unicode License;
   - FIGlet fonts: BSD-3-Clause;
-  - libraries: Apache License 2.0, MIT (llama.cpp) and Google's terms (ML Kit, Play services).
+  - libraries: Apache License 2.0, MIT (llama.cpp, ONNX Runtime) and Google's terms (ML Kit, Play services).
 
   The page is built from the `NOTICE` files in `app/src/main/assets` (one credit block per data set or
   library); a unit test fails when an asset file or a Gradle dependency has no credit.

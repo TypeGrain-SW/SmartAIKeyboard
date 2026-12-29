@@ -105,6 +105,35 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `the first letter of a particle doubled gives the hyphenated word (#1018)`() {
+        for (context in listOf(null, BigramModel.START, "и", "что")) for ((typed, meant) in listOf(
+            "почемутто" to "почему-то", "вообщетто" to "вообще-то", "наконецтто" to "наконец-то", "чтотто" to "что-то",
+            "когданнибудь" to "когда-нибудь",
+        )) {
+            val r = ru.correct(typed, context)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+        // "тут" is a word: its own "-то", not "ту-то".
+        assertNotEquals("ту-то", ru.correct("тутто").autoCorrection)
+    }
+
+    @Test
+    fun `the last letter of a particle lost, by how often the word stands with it (#1018)`() {
+        for (context in listOf(BigramModel.START, "и", "что")) {
+            for ((typed, meant) in listOf("вообщет" to "вообще-то", "наконецт" to "наконец-то")) {
+                assertEquals("$typed after $context", meant, ru.correct(typed, context).autoCorrection)
+            }
+            // "почему" alone is 143 times as common: it goes in, "почему-то" is second.
+            val r = ru.correct("почемут", context)
+            assertEquals("$r", "почему", r.autoCorrection)
+            assertEquals("$r", listOf("почему", "почему-то"), r.suggestions.take(2).map { it.text })
+            // A verb form the dictionary lacks, and "муж" with one key wrong: no particle is read into them.
+            assertNotEquals("толку-то", ru.correct("толкут", context).autoCorrection)
+            assertEquals("муж", ru.correct("мыж", context).autoCorrection)
+        }
+    }
+
+    @Test
     fun `where the letter left over may be a brushed key the hyphenated word is only offered (#895)`() {
         for ((typed, meant) in listOf("чтот" to "что-то", "ктот" to "кто-то")) for (context in listOf(BigramModel.START, "и")) {
             val r = ru.correct(typed, context)

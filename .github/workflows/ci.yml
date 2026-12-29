@@ -116,6 +116,10 @@ jobs:
       - name: Pack catalogue tool self-test
         run: python3 tools/packs/test_catalog.py
 
+      # The script the owner publishes the packs with (#1040); it reaches no network here.
+      - name: Pack publishing self-test
+        run: python3 tools/packs/test_publish.py
+
       # The word sources of the languages and the tool that reads them (#926).
       - name: Language pack tools self-test
         run: python3 tools/langpacks/test_make_words.py
@@ -313,9 +317,10 @@ jobs:
       - uses: ./.github/actions/gradle
 
       # One build after the other: two compilations at once ran out of memory.
-      - name: Play APK and debug APK
+      - name: Play APK, Play bundle and debug APK
         run: |
           ./gradlew --console=plain :app:assemblePlay
+          ./gradlew --console=plain :app:bundlePlay
           ./gradlew --console=plain :app:assembleDebug
 
       # The check finds what it looks for: the debug APK has all of it. Its own self-test runs first (#695).
@@ -328,6 +333,25 @@ jobs:
           if python3 tools/check_play_build.py --relay app/build/outputs/apk/play/app-play-unsigned.apk; then
             echo "::error::check_play_build.py --relay passes a build without the relay address"; exit 1
           fi
+
+      # The speech library is for arm64 only, on 16 KB pages, and no processor lost its other libraries (#996).
+      - name: Check the speech library
+        run: |
+          python3 tools/test_check_speech_library.py
+          python3 tools/check_speech_library.py app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/play/app-play-unsigned.apk app/build/outputs/bundle/play/app-play.aab
+
+      # The sizes before and after a change of a native library (#996) are read from these two.
+      - name: Upload the Play APK and bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-play
+          path: |
+            app/build/outputs/apk/play/app-play-unsigned.apk
+            app/build/outputs/bundle/play/app-play.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
 
       # Every test a whole run would take, without running it: the last job compares the parts with it.
       - name: List all unit tests

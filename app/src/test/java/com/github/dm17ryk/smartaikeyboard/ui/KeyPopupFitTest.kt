@@ -43,6 +43,45 @@ class KeyPopupFitTest {
     fun `three rows of options fit above a top-row key on a 320dp phone turned sideways`() = assertRowsFitAbove()
 
     @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `the letters of many languages fit above the top row of a 360dp phone`() = assertManyFit()
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xxhdpi")
+    fun `the letters of many languages fit above the top row of a phone turned sideways`() = assertManyFit()
+
+    @Test
+    fun `up to fifteen options keep five in a row`() {
+        assertEquals(listOf(1, 4, 5, 5, 5, 6, 8, 10, 10), listOf(1, 4, 5, 6, 15, 16, 24, 30, 40).map(::popupColumns))
+    }
+
+    /** Forty options (#981), more than any key has with every Latin language on, on the top row's first and last keys. */
+    private fun assertManyFit() {
+        for (last in listOf(false, true)) {
+            val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+            val metrics = activity.resources.displayMetrics
+            val keyH = (metrics.density * if (metrics.widthPixels > metrics.heightPixels) 36 else 50).toInt()
+            val key = View(activity)
+            val root = FrameLayout(activity).apply {
+                addView(key, FrameLayout.LayoutParams(metrics.widthPixels / 10, keyH).apply {
+                    topMargin = metrics.heightPixels - 5 * keyH
+                    leftMargin = if (last) metrics.widthPixels / 10 * 9 else 0
+                })
+            }
+            activity.setContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            idle()
+            KeyPopup(activity).showMulti(key, List(40) { "ẵ" })
+            idle()
+            val window = shadowOf(activity.application).latestPopupWindow!!
+            assertTrue("${window.width}px wide on ${metrics.widthPixels}px", window.width <= metrics.widthPixels)
+            assertTrue("${window.height}px tall", window.height <= IntArray(2).also { key.getLocationOnScreen(it) }[1])
+            val cells = descendants(window.contentView).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
+            assertEquals(40, cells.size)
+            for (cell in cells) assertTrue("a cell is ${cell.layoutParams.width}px", cell.paint.measureText("ẵ") <= cell.layoutParams.width && cell.layoutParams.width >= 30 * metrics.density)
+        }
+    }
+
+    @Test
     fun `a preview bubble wider than its key is centred on it`() {
         assertEquals(90, bubbleLeft(keyLeft = 100, keyWidth = 80, width = 100, screenLeft = 0, screenRight = 1000))
     }

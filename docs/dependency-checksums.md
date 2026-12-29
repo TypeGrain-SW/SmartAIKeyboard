@@ -31,6 +31,10 @@ comment `@dependabot recreate` starts it over, and then step 3 is needed again.
 A library that is named in `app/build.gradle.kts` and not in the version catalog does not start the
 workflow. Start it by hand, `gh workflow run dependency-checksums.yml --ref <branch>`, then do step 3.
 
+sherpa-onnx (speech recognition, #996) is such a library: its version is in `app/build.gradle.kts`, and the file
+comes from its maker's GitHub release (`settings.gradle.kts`), as it is in no Maven repository. Dependabot does not
+see it. With a new version, bring the license files in `app/src/main/assets/libraries` up to date too.
+
 A new version of Gradle also needs its checksum in `gradle/wrapper/gradle-wrapper.properties`
 (`distributionSha256Sum`), from <https://gradle.org/release-checksums/>.
 
