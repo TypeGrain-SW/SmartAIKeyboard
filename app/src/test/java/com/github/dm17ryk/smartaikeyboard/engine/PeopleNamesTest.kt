@@ -43,6 +43,22 @@ class PeopleNamesTest {
         for (word in listOf("новикова", "соловьёв", "соловьев", "медведевым", "савченко")) assertTrue(word, lexicon.contains(word))
     }
 
+    /** A family name OpenCorpora lacks declines as a family name, not as a noun (#962 review). */
+    @Test
+    fun `family names decline as family names`() {
+        assertCapitals(ru, "о", "Садовскому", "Садовским", "Багировым", "Багировой", "Терешковой")
+        val lexicon = TestData.lexicon("ru")
+        assertTrue(lexicon.contains("садовского"))
+        for (word in listOf("садовския", "садовскию", "садовскием", "багировом", "депардьёа", "депардьёом")) {
+            assertFalse(word, lexicon.contains(word))
+        }
+        val wrong = table("people_ru.txt").filter { it[6].startsWith("name") || it[6].startsWith("offered") }.filter { row ->
+            val (form, lemma) = row[0].lowercase() to row[7].lowercase()
+            val stem = lemma.dropLast(2)
+            Regex("(ский|цкий)$") in lemma && form in listOf("${stem}ия", "${stem}ию", "${stem}ием")
+        }
+        assertEquals(emptyList<List<String>>(), wrong)
+    }
     @Test
     fun `an ordinary word gets no capital from a name`() {
         for (word in listOf("морозу", "волков", "белого", "капитан", "железный", "губка", "доктор", "король", "кнессет")) {
@@ -97,8 +113,8 @@ class PeopleNamesTest {
         val known = File(root, "tools/wikidata_names/family_names_ru.tsv").readLines(Charsets.UTF_8).map { it.split('\t') }
             .filter { it[1].toInt() >= FAMILY_MIN_PEOPLE || it[2].toInt() >= FAMILY_MIN_TOP }.map { it[0] }
         assertTrue(known.size > 500)
-        // A form another family name or character took first ("Белый" and "Белая") is that one's row.
-        assertEquals(emptyList<String>(), known.filter { it !in lemmas && it.lowercase() !in formsOf })
+        // A form another family name or character took first ("Белый" and "Белая") is that one's row; a Ukrainian spelling has none.
+        assertEquals(emptyList<String>(), known.filter { it !in lemmas && it.lowercase() !in formsOf && !it.endsWith("ський") })
     }
 
     private val formsOf by lazy { table("people_ru.txt").map { it[0].lowercase() }.toSet() }

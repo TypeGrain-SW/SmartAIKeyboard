@@ -1325,6 +1325,40 @@ def declined(lemma, how):
     return [(stem + ending, frozenset({case, 'masc', 'Name'})) for case, ending in endings]
 
 
+# Family names of other languages that only look like a Russian one in -ин: "Рабином", not "Рабиным".
+NOUN_SURNAMES = {'Берлин', 'Рабин'}
+
+
+def surname_forms(lemma):
+    """
+    The singular case forms of a family name OpenCorpora lacks, by the endings of family names, for a man
+    and a woman, with the grammemes name_forms gives (#962 review): "Садовский", "Садовского", "Садовской";
+    "Багиров", "Багировым", "Багировой"; a woman's own row ("Терешкова") her forms only; a name in -о, -е,
+    -и, -у, -э, -ё, -ы not declined ("Руденко", "Депардьё"); any other as a noun ("Кац", "Каца"; a woman's
+    is "Кац"). [] for one in -ых, -их, and for a Ukrainian spelling ("Зеленський").
+    """
+    word = lemma.lower()
+    if word.endswith(('ых', 'их', 'ський', 'цький')):
+        return []
+    man, woman = [], []
+    if word.endswith(('ский', 'цкий', 'ый')):
+        stem = word[:-2]
+        man = [('nomn', word[-2:]), ('gent', 'ого'), ('datv', 'ому'), ('accs', 'ого'),
+               ('ablt', word[-2] + 'м'), ('loct', 'ом')]
+        woman = [('nomn', 'ая'), ('gent', 'ой'), ('datv', 'ой'), ('accs', 'ую'), ('ablt', 'ой'), ('loct', 'ой')]
+    elif re.search('(ов|ев|ёв|ин|ын)а?$', word) and lemma not in NOUN_SURNAMES:
+        stem = word[:-1] if word[-1] == 'а' else word
+        if stem == word:
+            man = [('nomn', ''), ('gent', 'а'), ('datv', 'у'), ('accs', 'а'), ('ablt', 'ым'), ('loct', 'е')]
+        woman = [('nomn', 'а'), ('gent', 'ой'), ('datv', 'ой'), ('accs', 'у'), ('ablt', 'ой'), ('loct', 'ой')]
+    if man or woman:
+        forms = [(stem + ending, frozenset({case, sex, 'Surn'}))
+                 for sex, endings in (('masc', man), ('femn', woman)) for case, ending in endings]
+    else:
+        forms = declined(lemma, '-' if word[-1] in 'оеёиуэюы' else 'f' if word[-1] in 'ая' else 'm')
+    return forms + [(form.replace('ё', 'е'), grammemes) for form, grammemes in forms if 'ё' in form]
+
+
 HAND_CASES = ('nomn', 'gent', 'datv', 'ablt', 'loct')
 CASES = {'nomn', 'gent', 'datv', 'accs', 'ablt', 'loct'}
 CONSONANTS = 'бвгджзклмнпрстфхцчшщ'
@@ -2201,16 +2235,13 @@ def known_lemmas(lang, folder, morph):
     for row in read_tsv(folder, 'family_names_ru.tsv'):
         if int(row[1]) < FAMILY_MIN_PEOPLE and int(row[2]) < FAMILY_MIN_TOP or not RUSSIAN_NAME.match(row[0]):
             continue
-        forms = name_forms(morph, row[0], 'Surn')
-        if not forms and row[0][-1] in 'оеиуэюы':
-            forms = declined(row[0], '-')  # "Руденко", "Гамсахурдиа": in a vowel, not declined
-        elif not forms and not row[0].endswith(('ых', 'их')):
-            forms = declined(row[0], 'f' if row[0][-1] in 'ая' else 'm')  # "Кац": "Каца"; a woman's is "Кац"
+        forms = name_forms(morph, row[0], 'Surn') or surname_forms(row[0])
         if forms:
             out[row[0]] = ('a family name of %s people, the best known in %s Wikipedias' % (row[1], row[2]), forms)
     for word, (links, sex) in character_words(lang, folder).items():
-        how = '-' if word[-1] in 'оеиуэюы' else 'f' if word[-1] in 'ая' else 'm' if sex == 'm' and word[-1] != 'ы' else None
-        forms = name_forms(morph, word, 'Name') or declined(word, how) or [(word.lower(), frozenset({'nomn'}))]
+        how = '-' if word[-1] in 'оеёиуэюы' else 'f' if word[-1] in 'ая' else 'm' if sex == 'm' and word[-1] != 'ы' else None
+        forms = name_forms(morph, word, 'Name') or word.endswith(('ов', 'ев')) and surname_forms(word) \
+            or declined(word, how) or [(word.lower(), frozenset({'nomn'}))]
         out.setdefault(word, ('a character in %d Wikipedias' % links, forms))
     for word in HAND_CHARACTERS.get(lang, ()):
         out.setdefault(word, ('hand list HAND_CHARACTERS', declined(word, '-')))

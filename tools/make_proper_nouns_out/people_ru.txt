@@ -30,7 +30,6 @@
 Абрамове	0	0	-	-	sure	name	Абрамов
 Абрамовой	0	0	-	-	sure	name	Абрамов
 Абрамову	0	0	-	-	sure	name	Абрамов
-Абрамовы	0	0	-	-	sure	name	Абрамова
 Абрамовым	0	0	-	-	sure	name	Абрамов
 Абрахамян	0	0	-	-	sure	name	Абрахамян
 Абрахамяна	0	0	-	-	sure	name	Абрахамян
@@ -85,7 +84,7 @@
 Адам	20	1	-	-	-	listed by another rule	Адам
 Адама	20	0	-	-	-	listed by another rule	Адам
 Адаме	0	0	-	-	-	listed by another rule	Адам
-Адамов	0	0	адамов (ADJF) 20	адамово 0.0 / 23.0	?	offered	Адамов
+Адамов	0	0	адамов (ADJF) 20	адамово 0.0 / 22.9	?	offered	Адамов
 Адамова	0	0	адамов (ADJF) 20	-	?	offered	Адамов
 Адамове	0	0	-	-	sure	name	Адамов
 Адамовой	1	0	адамов (ADJF) 20	-	?	offered	Адамов
@@ -145,10 +144,8 @@
 Александрову	0	0	-	-	-	listed by another rule	Александров
 Александровым	0	0	-	-	sure	name	Александров
 Алексеева	0	0	-	-	sure	name	Алексеева
-Алексееве	0	0	-	-	sure	name	Алексеева
 Алексеевой	0	0	-	-	sure	name	Алексеева
 Алексееву	0	0	-	-	sure	name	Алексеева
-Алексеевы	0	0	-	-	sure	name	Алексеева
 Алексиевич	0	0	-	-	sure	name	Алексиевич
 Алексиевича	0	0	-	-	sure	name	Алексиевич
 Алексиевиче	0	0	-	-	sure	name	Алексиевич
@@ -194,7 +191,6 @@
 Андрееве	0	0	-	-	sure	name	Андреев
 Андреевой	1	0	-	-	sure	name	Андреев
 Андрееву	1	0	-	-	sure	name	Андреев
-Андреевы	0	0	-	-	sure	name	Андреева
 Андреевым	0	0	-	-	sure	name	Андреев
 Анисимов	0	0	-	-	sure	name	Анисимов
 Анисимова	0	0	-	-	sure	name	Анисимов
@@ -221,7 +217,6 @@
 Антонове	0	0	-	-	sure	name	Антонов
 Антоновой	0	0	антонов (ADJF): no other form counted	-	?	offered	Антонов
 Антонову	0	0	антонов (ADJF): no other form counted	-	?	offered	Антонов
-Антоновы	0	0	антонов (ADJF) 31	антонов 0.0 / 1.5	?	offered	Антонова
 Антоновым	0	0	антонов (ADJF): no other form counted	-	?	offered	Антонов
 Арагорн	0	0	-	-	sure	name	Арагорн
 Арагорна	0	0	-	-	sure	name	Арагорн
@@ -233,13 +228,13 @@
 Араде	0	0	-	-	-	listed by another rule	Арад
 Арадом	0	0	-	-	-	listed by another rule	Арад
 Араду	0	0	-	-	-	listed by another rule	Арад
-Арвен	0	0	-	равен 0.4 / 7.7	sure	name	Арвен
+Арвен	0	0	-	равен 0.4 / 7.6	sure	name	Арвен
 Арджуна	0	0	-	-	sure	name	Арджуна
 Арджуне	0	0	-	-	sure	name	Арджуна
 Арджуной	0	0	-	-	sure	name	Арджуна
 Арджуну	0	0	-	-	sure	name	Арджуна
 Арджуны	0	0	-	-	sure	name	Арджуна
-Аристов	0	0	-	артистов 0.7 / 7.7	sure	name	Аристов
+Аристов	0	0	-	артистов 0.7 / 7.6	sure	name	Аристов
 Аристова	0	0	-	-	sure	name	Аристов
 Аристове	0	0	-	-	sure	name	Аристов
 Аристовой	0	0	-	-	sure	name	Аристов
@@ -277,11 +272,14 @@
 Арутюнянце	0	0	-	-	sure	name	Арутюнянц
 Арутюнянцем	0	0	-	-	sure	name	Арутюнянц
 Арутюнянцу	0	0	-	-	sure	name	Арутюнянц
-Архангельские	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
-Архангельскием	0	0	-	-	sure	name	Архангельский
+Архангельская	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
 Архангельский	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
-Архангельскию	0	0	-	-	sure	name	Архангельский
-Архангельския	0	0	-	-	sure	name	Архангельский
+Архангельским	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
+Архангельского	0	0	a frequent word's form (offer_only)	-	?	offered	Архангельский
+Архангельской	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
+Архангельском	0	0	архангельский (ADJF): no other form counted	-	-	listed by another rule	Архангельский
+Архангельскому	0	0	архангельский (ADJF): no other form counted	-	?	offered	Архангельский
+Архангельскую	0	0	a frequent word's form (offer_only)	-	?	offered	Архангельский
 Архипов	0	0	-	-	sure	name	Архипов
 Архипова	0	0	-	-	sure	name	Архипов
 Архипове	0	0	-	-	sure	name	Архипов
@@ -308,10 +306,8 @@
 Афанасьеву	0	0	-	-	sure	name	Афанасьев
 Афанасьевым	0	0	-	-	sure	name	Афанасьев
 Ахматова	2	0	-	-	sure	name	Ахматова
-Ахматове	0	0	-	-	sure	name	Ахматова
 Ахматовой	0	0	-	-	sure	name	Ахматова
 Ахматову	0	0	-	-	sure	name	Ахматова
-Ахматовы	0	0	-	-	sure	name	Ахматова
 Ахметов	1	0	-	-	sure	name	Ахметов
 Ахметова	0	0	-	-	sure	name	Ахметов
 Ахметове	0	0	-	-	sure	name	Ахметов
@@ -329,8 +325,9 @@
 Багиров	0	0	-	-	sure	name	Багиров
 Багирова	0	0	-	-	sure	name	Багиров
 Багирове	0	0	-	-	sure	name	Багиров
-Багировом	0	0	-	-	sure	name	Багиров
+Багировой	0	0	-	-	sure	name	Багиров
 Багирову	0	0	-	-	sure	name	Багиров
+Багировым	0	0	-	-	sure	name	Багиров
 Баженов	0	0	-	-	sure	name	Баженов
 Баженова	0	0	-	-	sure	name	Баженов
 Баженове	0	0	-	-	sure	name	Баженов
@@ -403,6 +400,7 @@
 Батуриной	0	0	-	-	sure	name	Батурин
 Батурину	0	0	-	-	sure	name	Батурин
 Батуриным	0	0	-	-	sure	name	Батурин
+Белая	2	234	Tatoeba in lower case	-	-	listed by another rule	Белый
 Беленькая	0	0	беленький (ADJF): no other form counted	-	?	offered	Беленький
 Беленький	0	0	беленький (ADJF): no other form counted	-	?	offered	Беленький
 Беленьким	0	0	беленький (ADJF): no other form counted	-	?	offered	Беленький
@@ -439,17 +437,19 @@
 Беловой	0	0	беловой (ADJF): no other form counted	деловой 0.6 / 12.5	?	offered	Белов
 Белову	0	0	-	-	-	listed by another rule	Белов
 Беловым	1	0	беловой (ADJF): no other form counted	деловым 0.1 / 3.1	?	offered	Белов
+Белого	3	108	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Белый
+Белой	0	76	Tatoeba in lower case	-	-	listed by another rule	Белый
+Белом	8	73	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Белый
+Белому	0	16	Tatoeba in lower case	-	?	offered	Белый
 Белоусов	0	0	белоус (NOUN): no other form counted	-	?	offered	Белоусов
 Белоусова	0	0	-	-	sure	name	Белоусов
 Белоусове	0	0	-	-	sure	name	Белоусов
 Белоусовой	0	0	-	-	sure	name	Белоусов
 Белоусову	0	0	-	-	sure	name	Белоусов
 Белоусовым	0	0	ru_RU has it in lower case	-	?	offered	Белоусов
-Белые	0	198	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Белый
-Белыем	0	0	-	-	sure	name	Белый
+Белую	0	76	Tatoeba in lower case	-	-	listed by another rule	Белый
 Белый	8	325	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Белый
-Белыю	0	0	-	белую 0.2 / 15.6	sure	name	Белый
-Белыя	0	0	-	белы 0.0 / 49.3	sure	name	Белый
+Белым	1	59	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Белый
 Беляев	0	0	-	-	sure	name	Беляев
 Беляева	0	0	-	-	sure	name	Беляев
 Беляеве	0	0	-	-	sure	name	Беляев
@@ -464,13 +464,13 @@
 Беляковым	0	0	-	-	sure	name	Беляков
 Берг	1	0	-	-	-	listed by another rule	Берг
 Берга	0	2	Tatoeba in lower case	-	?	offered	Берг
-Берге	0	0	-	берег 2.4 / 10.0	sure	name	Берг
+Берге	0	0	-	берег 2.4 / 10.1	sure	name	Берг
 Бергер	0	0	-	-	-	listed by another rule	Бергер
 Бергера	0	0	-	-	-	listed by another rule	Бергер
 Бергере	0	0	-	-	sure	name	Бергер
 Бергером	0	0	-	-	-	listed by another rule	Бергер
 Бергеру	0	0	-	-	sure	name	Бергер
-Бергом	0	0	-	берегом 0.1 / 13.6	sure	name	Берг
+Бергом	0	0	-	берегом 0.1 / 13.7	sure	name	Берг
 Бергу	0	0	-	берегу 5.2 / 12.2	sure	name	Берг
 Березин	0	0	-	-	sure	name	Березин
 Березина	0	0	-	-	sure	name	Березин
@@ -636,10 +636,8 @@
 Боратом	0	0	борат (NOUN): no other form counted	-	-	not taken: an ordinary word too	Борат
 Борату	0	0	борат (NOUN): no other form counted	-	-	not taken: an ordinary word too	Борат
 Борисова	0	0	-	-	-	listed by another rule	Борисова
-Борисове	0	0	-	-	-	listed by another rule	Борисова
 Борисовой	0	0	-	-	sure	name	Борисова
 Борисову	0	0	-	-	-	listed by another rule	Борисова
-Борисовы	0	0	-	-	sure	name	Борисова
 Боромир	0	0	-	-	sure	name	Боромир
 Боромира	0	0	-	-	sure	name	Боромир
 Боромире	0	0	-	-	sure	name	Боромир
@@ -670,7 +668,7 @@
 Брежневым	0	0	-	-	sure	name	Брежнев
 Бродская	0	0	-	-	sure	name	Бродский
 Бродский	2	0	-	-	sure	name	Бродский
-Бродским	0	0	-	бродски 0.0 / 9.2	sure	name	Бродский
+Бродским	0	0	-	бродски 0.0 / 9.3	sure	name	Бродский
 Бродского	2	0	a frequent word's form (offer_only)	-	?	offered	Бродский
 Бродской	0	0	-	-	sure	name	Бродский
 Бродском	0	0	-	-	sure	name	Бродский
@@ -699,7 +697,7 @@
 Булгаковой	0	0	-	-	sure	name	Булгаков
 Булгакову	0	0	-	-	sure	name	Булгаков
 Булгаковым	1	0	-	-	sure	name	Булгаков
-Бунин	0	0	-	буншин 0.1 / 7.7	sure	name	Бунин
+Бунин	0	0	-	буншин 0.1 / 7.6	sure	name	Бунин
 Бунина	0	0	-	-	sure	name	Бунин
 Бунине	0	0	-	-	sure	name	Бунин
 Буниной	0	0	-	-	sure	name	Бунин
@@ -786,11 +784,14 @@
 Варламовой	0	0	-	-	sure	name	Варламов
 Варламову	0	0	-	-	sure	name	Варламов
 Варламовым	0	0	-	-	sure	name	Варламов
-Варшавские	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
-Варшавскием	0	0	-	-	sure	name	Варшавский
+Варшавская	1	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
 Варшавский	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
-Варшавскию	0	0	-	-	sure	name	Варшавский
-Варшавския	0	0	-	-	sure	name	Варшавский
+Варшавским	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
+Варшавского	1	0	a frequent word's form (offer_only)	-	?	offered	Варшавский
+Варшавской	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
+Варшавском	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
+Варшавскому	0	0	варшавский (ADJF): no other form counted	-	?	offered	Варшавский
+Варшавскую	0	0	a frequent word's form (offer_only)	-	?	offered	Варшавский
 Василевская	0	0	-	-	sure	name	Василевский
 Василевский	0	0	-	-	sure	name	Василевский
 Василевским	0	0	-	-	sure	name	Василевский
@@ -805,7 +806,6 @@
 Васильеве	0	0	-	-	sure	name	Васильев
 Васильевой	0	0	-	-	sure	name	Васильев
 Васильеву	0	0	-	-	sure	name	Васильев
-Васильевы	0	0	-	васильев 0.0 / 1.5	sure	name	Васильева
 Васильевым	0	0	-	-	sure	name	Васильев
 Васин	0	0	васин (ADJF): no other form counted	-	?	offered	Васин
 Васина	0	0	васин (ADJF): no other form counted	-	?	offered	Васин
@@ -1080,7 +1080,7 @@
 Голдмане	0	0	-	-	sure	name	Голдман
 Голдманом	0	0	-	-	sure	name	Голдман
 Голдману	0	0	-	-	sure	name	Голдман
-Голиков	0	0	голик (NOUN): no other form counted	роликов 0.1 / 7.7	?	offered	Голиков
+Голиков	0	0	голик (NOUN): no other form counted	роликов 0.1 / 7.6	?	offered	Голиков
 Голикова	0	0	-	-	sure	name	Голиков
 Голикове	0	0	-	-	sure	name	Голиков
 Голиковой	0	0	-	-	sure	name	Голиков
@@ -1117,7 +1117,7 @@
 Гольдштейну	0	0	-	-	sure	name	Гольдштейн
 Гомер	9	0	-	-	-	listed by another rule	Гомер
 Гомера	3	0	-	-	-	listed by another rule	Гомер
-Гомере	0	0	-	номере 5.4 / 164.1	sure	name	Гомер
+Гомере	0	0	-	номере 5.4 / 164.2	sure	name	Гомер
 Гомером	1	0	-	-	sure	name	Гомер
 Гомеру	0	0	-	-	-	listed by another rule	Гомер
 Гончаренко	0	0	-	-	sure	name	Гончаренко
@@ -1163,11 +1163,14 @@
 Гороховой	0	0	гороховый (ADJF) 111	-	?	offered	Горохов
 Горохову	0	0	-	-	sure	name	Горохов
 Гороховым	0	0	гороховый (ADJF) 111	-	?	offered	Горохов
-Горские	0	0	горский (ADJF): no other form counted	-	?	offered	Горский
-Горскием	0	0	-	-	sure	name	Горский
+Горская	0	0	горский (ADJF): no other form counted	-	?	offered	Горский
 Горский	1	0	горский (ADJF): no other form counted	-	?	offered	Горский
-Горскию	0	0	-	-	sure	name	Горский
-Горския	0	0	-	-	sure	name	Горский
+Горским	0	0	горский (ADJF): no other form counted	горски 0.1 / 3.1	?	offered	Горский
+Горского	0	0	a frequent word's form (offer_only)	-	?	offered	Горский
+Горской	0	0	горский (ADJF): no other form counted	горсткой 0.1 / 12.5	?	offered	Горский
+Горском	0	0	горский (ADJF): no other form counted	-	?	offered	Горский
+Горскому	0	0	горский (ADJF): no other form counted	-	?	offered	Горский
+Горскую	0	0	a frequent word's form (offer_only)	-	?	offered	Горский
 Горшков	0	1	Tatoeba in lower case	-	?	offered	Горшков
 Горшкова	0	0	-	-	sure	name	Горшков
 Горшкове	0	0	-	-	sure	name	Горшков
@@ -1232,7 +1235,7 @@
 Гроссом	0	0	гросс (NOUN): no other form counted	-	?	offered	Гросс
 Гроссу	0	0	гросс (NOUN): no other form counted	-	?	offered	Гросс
 Гуаньинь	0	0	-	-	sure	name	Гуаньинь
-Губин	0	0	-	глубин 0.5 / 7.7	sure	name	Губин
+Губин	0	0	-	глубин 0.5 / 7.6	sure	name	Губин
 Губина	0	0	-	глубина 0.6 / 10.5	sure	name	Губин
 Губине	0	0	-	глубине 3.5 / 0.8	-	left out: a slip of "глубине" more often than meant	Губин
 Губиной	0	0	-	глубиной 0.2 / 4.2	sure	name	Губин
@@ -1314,10 +1317,8 @@
 Дамблдором	0	0	-	-	sure	name	Дамблдор
 Дамблдору	0	0	-	-	sure	name	Дамблдор
 Данилова	0	0	-	-	sure	name	Данилова
-Данилове	0	0	-	-	sure	name	Данилова
 Даниловой	0	0	-	-	sure	name	Данилова
 Данилову	0	0	-	-	sure	name	Данилова
-Даниловы	0	0	-	-	sure	name	Данилова
 Дарт	3	0	-	-	sure	name	Дарт
 Дарта	0	0	-	-	sure	name	Дарт
 Дарте	0	0	-	дарите 0.2 / 19.0	sure	name	Дарт
@@ -1335,7 +1336,7 @@
 Двуликию	0	0	-	-	-	not taken: an ordinary word too	Двуликий
 Двуликия	0	0	-	-	-	not taken: an ordinary word too	Двуликий
 Дейзи	0	0	-	-	sure	name	Дейзи
-Дейнерис	0	0	-	дейенерис 0.1 / 7.7	sure	name	Дейнерис
+Дейнерис	0	0	-	дейенерис 0.1 / 7.6	sure	name	Дейнерис
 Дементьев	0	0	-	-	sure	name	Дементьев
 Дементьева	0	0	-	-	sure	name	Дементьев
 Дементьеве	0	0	-	-	sure	name	Дементьев
@@ -1350,11 +1351,8 @@
 Демидовым	0	0	-	-	sure	name	Демидов
 Демченко	0	0	-	-	sure	name	Демченко
 Денисенко	0	0	-	-	sure	name	Денисенко
+Депардье	0	0	-	-	?	offered	Депардьё
 Депардьё	0	0	-	-	sure	name	Депардьё
-Депардьёа	0	0	-	-	sure	name	Депардьё
-Депардьёе	0	0	-	-	sure	name	Депардьё
-Депардьёом	0	0	-	-	sure	name	Депардьё
-Депардьёу	0	0	-	-	sure	name	Депардьё
 Джапаридзе	0	0	-	-	sure	name	Джапаридзе
 Джеймс	13	0	-	-	-	listed by another rule	Джеймс
 Джеймса	14	0	-	-	-	listed by another rule	Джеймс
@@ -1545,7 +1543,6 @@
 Егорове	0	0	-	-	sure	name	Егоров
 Егоровой	0	0	-	-	sure	name	Егоров
 Егорову	0	0	-	-	sure	name	Егоров
-Егоровы	0	0	-	-	sure	name	Егорова
 Егоровым	2	0	-	-	sure	name	Егоров
 Елисеев	0	0	-	-	sure	name	Елисеев
 Елисеева	0	0	-	-	sure	name	Елисеев
@@ -1658,8 +1655,9 @@
 Закиров	0	0	-	-	sure	name	Закиров
 Закирова	0	0	-	-	sure	name	Закиров
 Закирове	0	0	-	-	sure	name	Закиров
-Закировом	0	0	-	-	sure	name	Закиров
+Закировой	0	0	-	-	sure	name	Закиров
 Закирову	0	0	-	-	sure	name	Закиров
+Закировым	0	0	-	-	sure	name	Закиров
 Заменгоф	11	0	-	-	sure	name	Заменгоф
 Заменгофа	3	0	-	-	sure	name	Заменгоф
 Заменгофе	0	0	-	-	sure	name	Заменгоф
@@ -1680,19 +1678,15 @@
 Зарубин	0	0	зарубина (NOUN): no other form counted	-	?	offered	Зарубин
 Зарубина	0	0	зарубина (NOUN): no other form counted	-	?	offered	Зарубин
 Зарубине	0	0	зарубина (NOUN): no other form counted	-	?	offered	Зарубин
-Зарубином	0	0	-	-	sure	name	Зарубин
+Зарубиной	0	0	зарубина (NOUN): no other form counted	-	?	offered	Зарубин
 Зарубину	0	0	зарубина (NOUN): no other form counted	-	?	offered	Зарубин
+Зарубиным	0	0	-	-	sure	name	Зарубин
 Захаров	0	0	-	-	sure	name	Захаров
 Захарова	0	0	-	-	sure	name	Захаров
 Захарове	0	0	-	-	sure	name	Захаров
 Захаровой	0	0	-	-	sure	name	Захаров
 Захарову	0	0	-	-	sure	name	Захаров
 Захаровым	0	0	-	-	sure	name	Захаров
-Зеленськие	0	0	-	-	sure	name	Зеленський
-Зеленськием	0	0	-	-	sure	name	Зеленський
-Зеленський	0	0	-	-	sure	name	Зеленський
-Зеленськию	0	0	-	-	sure	name	Зеленський
-Зеленськия	0	0	-	-	sure	name	Зеленський
 Зелёнае	0	0	-	-	-	not taken: an ordinary word too	Зелёная
 Зелёнаей	0	0	-	-	-	not taken: an ordinary word too	Зелёная
 Зелёнаи	0	0	-	-	-	not taken: an ordinary word too	Зелёная
@@ -1711,7 +1705,7 @@
 Зорину	0	0	-	-	sure	name	Зорин
 Зориным	0	0	-	-	sure	name	Зорин
 Зорро	0	0	-	-	sure	name	Зорро
-Зотов	0	0	-	зонтов 0.0 / 7.7	sure	name	Зотов
+Зотов	0	0	-	зонтов 0.0 / 7.6	sure	name	Зотов
 Зотова	0	0	-	-	sure	name	Зотов
 Зотове	0	0	-	-	sure	name	Зотов
 Зотовой	0	0	-	-	sure	name	Зотов
@@ -1732,8 +1726,9 @@
 Зыков	0	0	зык (NOUN) 130	-	?	offered	Зыков
 Зыкова	0	0	-	-	sure	name	Зыков
 Зыкове	0	0	-	-	sure	name	Зыков
-Зыковом	0	0	-	-	sure	name	Зыков
+Зыковой	0	0	-	языковой 0.1 / 4.2	sure	name	Зыков
 Зыкову	0	0	-	-	sure	name	Зыков
+Зыковым	0	0	-	-	sure	name	Зыков
 Ибрагимов	1	0	-	-	sure	name	Ибрагимов
 Ибрагимова	0	0	-	-	sure	name	Ибрагимов
 Ибрагимове	0	0	-	-	sure	name	Ибрагимов
@@ -1770,11 +1765,14 @@
 Ильина	0	0	ильин (ADJF): no other form counted	-	?	offered	Ильин
 Ильине	0	0	-	-	sure	name	Ильин
 Ильиной	0	0	ильин (ADJF): no other form counted	-	?	offered	Ильин
-Ильинские	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
-Ильинскием	0	0	-	-	sure	name	Ильинский
+Ильинская	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
 Ильинский	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
-Ильинскию	0	0	-	-	sure	name	Ильинский
-Ильинския	0	0	-	-	sure	name	Ильинский
+Ильинским	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
+Ильинского	0	0	a frequent word's form (offer_only)	-	?	offered	Ильинский
+Ильинской	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
+Ильинском	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
+Ильинскому	0	0	ильинский (ADJF): no other form counted	-	?	offered	Ильинский
+Ильинскую	0	0	a frequent word's form (offer_only)	-	?	offered	Ильинский
 Ильину	0	0	ильин (ADJF): no other form counted	-	?	offered	Ильин
 Ильиным	0	0	ильин (ADJF): no other form counted	-	?	offered	Ильин
 Индиана	0	0	-	-	sure	name	Индиана
@@ -1937,21 +1935,22 @@
 Керимов	0	0	-	-	sure	name	Керимов
 Керимова	0	0	-	-	sure	name	Керимов
 Керимове	0	0	-	-	sure	name	Керимов
-Керимовом	0	0	-	-	sure	name	Керимов
+Керимовой	0	0	-	-	sure	name	Керимов
 Керимову	0	0	-	-	sure	name	Керимов
+Керимовым	0	0	-	-	sure	name	Керимов
 Кермит	0	0	-	-	sure	name	Кермит
 Кермита	0	0	-	-	sure	name	Кермит
 Кермите	0	0	-	-	sure	name	Кермит
 Кермитом	0	0	-	-	sure	name	Кермит
 Кермиту	0	0	-	-	sure	name	Кермит
-Кетчум	0	0	-	кетчуп 0.3 / 7.7	sure	name	Кетчум
+Кетчум	0	0	-	кетчуп 0.3 / 7.6	sure	name	Кетчум
 Кетчума	0	0	-	кетчупа 0.1 / 2.9	sure	name	Кетчум
 Кетчуме	0	0	-	-	sure	name	Кетчум
 Кетчумом	0	0	-	кетчупом 0.1 / 1.0	sure	name	Кетчум
 Кетчуму	0	0	-	-	sure	name	Кетчум
 Ким	5	0	-	-	-	listed by another rule	Ким
 Кима	0	0	-	-	-	listed by another rule	Ким
-Киме	0	0	-	кием 0.1 / 356.0	sure	name	Ким
+Киме	0	0	-	кием 0.1 / 356.1	sure	name	Ким
 Кимом	2	0	-	-	-	listed by another rule	Ким
 Киму	0	0	-	-	-	listed by another rule	Ким
 Кирби	0	0	-	-	sure	name	Кирби
@@ -1964,8 +1963,9 @@
 Кириллов	0	0	-	-	sure	name	Кириллов
 Кириллова	0	0	-	-	sure	name	Кириллов
 Кириллове	0	0	-	-	sure	name	Кириллов
-Кирилловом	0	0	-	-	sure	name	Кириллов
+Кирилловой	0	0	-	-	sure	name	Кириллов
 Кириллову	0	0	-	-	sure	name	Кириллов
+Кирилловым	0	0	-	-	sure	name	Кириллов
 Кириченко	0	0	-	-	sure	name	Кириченко
 Киселев	0	0	-	-	sure	name	Киселёв
 Киселева	0	0	-	-	sure	name	Киселёв
@@ -1985,7 +1985,7 @@
 Клепальщицу	0	0	клепальщица (NOUN): no other form counted	-	-	not taken: an ordinary word too	Клепальщица
 Клепальщицы	0	0	клепальщица (NOUN): no other form counted	-	-	not taken: an ordinary word too	Клепальщица
 Клименко	0	0	-	-	sure	name	Клименко
-Климов	0	0	-	клипов 0.0 / 7.7	sure	name	Климов
+Климов	0	0	-	клипов 0.0 / 7.6	sure	name	Климов
 Климова	0	0	-	-	sure	name	Климов
 Климове	0	0	-	-	sure	name	Климов
 Климовой	0	0	-	-	sure	name	Климов
@@ -2036,11 +2036,22 @@
 Кожевниковой	0	0	-	-	sure	name	Кожевников
 Кожевникову	0	0	-	-	sure	name	Кожевников
 Кожевниковым	0	0	-	-	sure	name	Кожевников
-Коженёвские	0	0	-	-	sure	name	Коженёвский
-Коженёвскием	0	0	-	-	sure	name	Коженёвский
+Коженевская	0	0	-	-	sure	name	Коженёвский
+Коженевский	0	0	-	-	sure	name	Коженёвский
+Коженевским	0	0	-	-	sure	name	Коженёвский
+Коженевского	0	0	a frequent word's form (offer_only)	-	?	offered	Коженёвский
+Коженевской	0	0	-	-	sure	name	Коженёвский
+Коженевском	0	0	-	-	sure	name	Коженёвский
+Коженевскому	0	0	-	-	sure	name	Коженёвский
+Коженевскую	0	0	a frequent word's form (offer_only)	-	?	offered	Коженёвский
+Коженёвская	0	0	-	-	sure	name	Коженёвский
 Коженёвский	0	0	-	-	sure	name	Коженёвский
-Коженёвскию	0	0	-	-	sure	name	Коженёвский
-Коженёвския	0	0	-	-	sure	name	Коженёвский
+Коженёвским	0	0	-	-	sure	name	Коженёвский
+Коженёвского	0	0	a frequent word's form (offer_only)	-	?	offered	Коженёвский
+Коженёвской	0	0	-	-	sure	name	Коженёвский
+Коженёвском	0	0	-	-	sure	name	Коженёвский
+Коженёвскому	0	0	-	-	sure	name	Коженёвский
+Коженёвскую	0	0	a frequent word's form (offer_only)	-	?	offered	Коженёвский
 Козлов	0	3	Tatoeba in lower case	-	?	offered	Козлов
 Козлова	0	0	-	-	-	listed by another rule	Козлов
 Козлове	0	0	-	-	sure	name	Козлов
@@ -2055,7 +2066,7 @@
 Козловскую	0	0	a frequent word's form (offer_only)	-	?	offered	Козловский
 Козлову	0	0	-	-	sure	name	Козлов
 Козловым	0	0	козловый (ADJF): no other form counted	-	?	offered	Козлов
-Козырев	0	0	-	козырек 0.0 / 7.7	sure	name	Козырев
+Козырев	0	0	-	козырек 0.0 / 7.6	sure	name	Козырев
 Козырева	0	0	-	-	sure	name	Козырев
 Козыреве	0	0	-	-	sure	name	Козырев
 Козыревой	0	0	-	-	sure	name	Козырев
@@ -2144,7 +2155,7 @@
 Коробовой	0	0	коробовый (ADJF): no other form counted	-	?	offered	Коробов
 Коробову	0	0	-	-	sure	name	Коробов
 Коробовым	0	0	коробовый (ADJF): no other form counted	-	?	offered	Коробов
-Коровин	0	0	-	корвин 0.0 / 7.7	sure	name	Коровин
+Коровин	0	0	-	корвин 0.0 / 7.6	sure	name	Коровин
 Коровина	0	0	-	-	sure	name	Коровин
 Коровине	0	0	-	-	sure	name	Коровин
 Коровиной	0	0	-	-	sure	name	Коровин
@@ -2198,7 +2209,7 @@
 Кочетковой	0	0	-	-	sure	name	Кочетков
 Кочеткову	0	0	-	-	sure	name	Кочетков
 Кочетковым	0	0	-	-	sure	name	Кочетков
-Кошелев	0	0	-	кошелек 0.4 / 7.7	sure	name	Кошелев
+Кошелев	0	0	-	кошелек 0.4 / 7.6	sure	name	Кошелев
 Кошелева	0	0	-	-	sure	name	Кошелев
 Кошелеве	0	0	-	-	sure	name	Кошелев
 Кошелевой	0	0	-	-	sure	name	Кошелев
@@ -2279,19 +2290,18 @@
 Кудрявцеве	0	0	-	-	sure	name	Кудрявцев
 Кудрявцевой	0	0	-	-	sure	name	Кудрявцев
 Кудрявцеву	0	0	-	-	sure	name	Кудрявцев
-Кудрявцевы	0	0	-	-	sure	name	Кудрявцева
 Кудрявцевым	0	0	-	-	sure	name	Кудрявцев
 Кузин	0	3	Tatoeba in lower case	-	?	offered	Кузин
 Кузина	0	9	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Кузин
 Кузине	0	4	Tatoeba in lower case	-	?	offered	Кузин
-Кузином	0	0	-	-	sure	name	Кузин
+Кузиной	0	3	Tatoeba in lower case	-	?	offered	Кузин
 Кузину	0	2	Tatoeba in lower case	-	?	offered	Кузин
+Кузиным	0	0	-	-	sure	name	Кузин
 Кузнецов	0	0	кузнец (NOUN) 577	-	-	listed by another rule	Кузнецов
 Кузнецова	1	0	-	-	sure	name	Кузнецов
 Кузнецове	0	0	-	-	sure	name	Кузнецов
 Кузнецовой	0	0	-	-	sure	name	Кузнецов
 Кузнецову	0	0	-	-	sure	name	Кузнецов
-Кузнецовы	0	0	-	кузнецов 0.0 / 4.4	sure	name	Кузнецова
 Кузнецовым	0	0	-	-	sure	name	Кузнецов
 Кузьменко	0	0	-	-	-	listed by another rule	Кузьменко
 Кузьмин	0	0	-	-	sure	name	Кузьмин
@@ -2303,8 +2313,9 @@
 Кулаков	0	1	Tatoeba in lower case	-	?	offered	Кулаков
 Кулакова	0	0	-	-	sure	name	Кулаков
 Кулакове	0	0	-	-	sure	name	Кулаков
-Кулаковом	0	0	-	-	sure	name	Кулаков
+Кулаковой	0	0	-	-	sure	name	Кулаков
 Кулакову	0	0	-	-	sure	name	Кулаков
+Кулаковым	0	0	-	-	sure	name	Кулаков
 Кунти	0	0	-	каунти 0.3 / 13.3	sure	name	Кунти
 Куприянов	0	0	-	-	sure	name	Куприянов
 Куприянова	0	0	-	-	sure	name	Куприянов
@@ -2342,11 +2353,12 @@
 Лапин	0	0	лапина (NOUN): no other form counted	-	?	offered	Лапин
 Лапина	0	0	лапина (NOUN): no other form counted	-	?	offered	Лапин
 Лапине	0	0	лапина (NOUN): no other form counted	-	?	offered	Лапин
-Лапином	0	0	-	-	sure	name	Лапин
+Лапиной	0	0	лапина (NOUN): no other form counted	-	?	offered	Лапин
 Лапину	0	0	лапина (NOUN): no other form counted	-	?	offered	Лапин
+Лапиным	0	0	-	-	sure	name	Лапин
 Лара	0	0	-	-	-	listed by another rule	Лара
 Ларе	1	0	ларь (NOUN) 152	-	-	not taken: an ordinary word too	Лара
-Ларин	0	0	-	ларкин 0.4 / 23.0	sure	name	Ларин
+Ларин	0	0	-	ларкин 0.4 / 22.9	sure	name	Ларин
 Ларина	0	0	-	ларкина 0.1 / 31.6	sure	name	Ларин
 Ларине	0	0	-	-	sure	name	Ларин
 Лариной	1	0	-	-	sure	name	Ларин
@@ -2479,7 +2491,7 @@
 Лосевым	0	0	лосёвый (ADJF): no other form counted	-	?	offered	Лосев
 Луиджи	7	0	-	-	-	listed by another rule	Луиджи
 Лукашенко	7	0	-	-	-	listed by another rule	Лукашенко
-Лукин	0	0	-	лукино 0.0 / 7.7	sure	name	Лукин
+Лукин	0	0	-	лукино 0.0 / 7.6	sure	name	Лукин
 Лукина	0	0	-	-	sure	name	Лукин
 Лукине	0	0	-	-	sure	name	Лукин
 Лукиной	0	0	-	-	sure	name	Лукин
@@ -2488,8 +2500,9 @@
 Лунин	0	0	-	-	sure	name	Лунин
 Лунина	0	0	-	-	sure	name	Лунин
 Лунине	0	0	-	-	sure	name	Лунин
-Лунином	0	0	-	-	sure	name	Лунин
+Луниной	0	0	-	-	sure	name	Лунин
 Лунину	0	0	-	-	sure	name	Лунин
+Луниным	0	0	-	-	sure	name	Лунин
 Лурье	0	0	-	-	sure	name	Лурье
 Луффи	0	0	-	-	sure	name	Луффи
 Луценко	0	0	-	-	sure	name	Луценко
@@ -2557,7 +2570,6 @@
 Макарове	0	0	-	-	sure	name	Макаров
 Макаровой	0	0	-	-	sure	name	Макаров
 Макарову	0	0	-	-	sure	name	Макаров
-Макаровы	0	0	-	-	sure	name	Макарова
 Макаровым	0	0	-	-	sure	name	Макаров
 Макгонагал	0	0	-	-	sure	name	Макгонагал
 Макдак	0	0	макдак (NOUN) 23	-	-	not taken: an ordinary word too	Макдак
@@ -2599,13 +2611,13 @@
 Малиновском	0	0	-	-	sure	name	Малиновский
 Малиновскому	0	0	-	-	sure	name	Малиновский
 Малиновскую	0	0	a frequent word's form (offer_only)	-	?	offered	Малиновский
-Малкин	0	0	-	маклин 0.2 / 7.7	sure	name	Малкин
+Малкин	0	0	-	маклин 0.2 / 7.6	sure	name	Малкин
 Малкина	0	0	-	маклина 0.0 / 10.5	sure	name	Малкин
 Малкине	0	0	-	-	sure	name	Малкин
 Малкиной	0	0	-	-	sure	name	Малкин
 Малкину	0	0	-	-	sure	name	Малкин
 Малкиным	0	0	-	-	sure	name	Малкин
-Малов	0	0	-	малво 0.0 / 7.7	sure	name	Малов
+Малов	0	0	-	малво 0.0 / 7.6	sure	name	Малов
 Малова	0	0	-	маловат 0.2 / 10.5	sure	name	Малов
 Малове	0	0	-	-	sure	name	Малов
 Маловой	0	0	-	меловой 0.0 / 4.2	sure	name	Малов
@@ -2616,7 +2628,7 @@
 Малфой	0	0	-	-	sure	name	Малфой
 Малфою	0	0	-	-	sure	name	Малфой
 Малфоя	0	0	-	-	sure	name	Малфой
-Малышев	0	0	-	малышек 0.0 / 23.0	sure	name	Малышев
+Малышев	0	0	-	малышек 0.0 / 22.9	sure	name	Малышев
 Малышева	1	0	-	-	sure	name	Малышев
 Малышеве	0	0	-	-	sure	name	Малышев
 Малышевой	0	0	-	-	sure	name	Малышев
@@ -2654,7 +2666,7 @@
 Маркеловой	0	0	-	-	sure	name	Маркелов
 Маркелову	0	0	-	-	sure	name	Маркелов
 Маркеловым	0	0	-	-	sure	name	Маркелов
-Маркин	0	0	-	марвин 0.3 / 7.7	sure	name	Маркин
+Маркин	0	0	-	марвин 0.3 / 7.6	sure	name	Маркин
 Маркина	0	0	-	марвина 0.1 / 10.5	sure	name	Маркин
 Маркине	0	0	-	-	sure	name	Маркин
 Маркиной	0	0	-	-	sure	name	Маркин
@@ -2671,8 +2683,9 @@
 Масленников	0	0	-	-	sure	name	Масленников
 Масленникова	0	0	-	-	sure	name	Масленников
 Масленникове	0	0	-	-	sure	name	Масленников
-Масленниковом	0	0	-	-	sure	name	Масленников
+Масленниковой	0	0	-	-	sure	name	Масленников
 Масленникову	0	0	-	-	sure	name	Масленников
+Масленниковым	0	0	-	-	sure	name	Масленников
 Маус	1	0	-	-	sure	name	Маус
 Маяковская	0	0	-	-	sure	name	Маяковский
 Маяковский	3	0	-	-	-	listed by another rule	Маяковский
@@ -2701,7 +2714,7 @@
 Мейс	0	0	-	-	sure	name	Мейс
 Мейса	0	0	-	-	sure	name	Мейс
 Мейсе	0	0	-	рейсе 0.1 / 12.6	sure	name	Мейс
-Мейсом	0	0	-	рейсом 0.1 / 17.1	sure	name	Мейс
+Мейсом	0	0	-	рейсом 0.1 / 17.2	sure	name	Мейс
 Мейсу	0	0	-	рейсу 0.0 / 15.3	sure	name	Мейс
 Мельник	0	1	Tatoeba in lower case	-	?	offered	Мельник
 Мельника	0	1	Tatoeba in lower case	-	?	offered	Мельник
@@ -2731,7 +2744,7 @@
 Меньшиковой	0	0	-	-	sure	name	Меньшиков
 Меньшикову	0	0	-	-	sure	name	Меньшиков
 Меньшиковым	0	0	-	-	sure	name	Меньшиков
-Мерец	0	0	-	перец 0.5 / 7.7	sure	name	Мерец
+Мерец	0	0	-	перец 0.5 / 7.6	sure	name	Мерец
 Мереца	0	0	-	-	sure	name	Мерец
 Мереце	0	0	-	-	sure	name	Мерец
 Мерецем	0	0	-	-	sure	name	Мерец
@@ -2782,13 +2795,15 @@
 Михайлова	0	0	-	-	sure	name	Михайлов
 Михайлове	0	0	-	-	sure	name	Михайлов
 Михайловой	0	0	-	-	sure	name	Михайлов
-Михайловские	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
-Михайловскием	0	0	-	-	sure	name	Михайловский
+Михайловская	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
 Михайловский	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
-Михайловскию	0	0	-	-	sure	name	Михайловский
-Михайловския	0	0	-	-	sure	name	Михайловский
+Михайловским	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
+Михайловского	0	0	a frequent word's form (offer_only)	-	?	offered	Михайловский
+Михайловской	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
+Михайловском	0	0	михайловский (ADJF): no other form counted	-	-	listed by another rule	Михайловский
+Михайловскому	0	0	михайловский (ADJF): no other form counted	-	?	offered	Михайловский
+Михайловскую	0	0	a frequent word's form (offer_only)	-	?	offered	Михайловский
 Михайлову	0	0	-	-	sure	name	Михайлов
-Михайловы	0	0	-	-	sure	name	Михайлова
 Михайловым	0	0	-	-	sure	name	Михайлов
 Михеев	0	0	-	-	sure	name	Михеев
 Михеева	0	0	-	-	sure	name	Михеев
@@ -2818,8 +2833,9 @@
 Моргунов	0	0	моргун (NOUN): no other form counted	-	?	offered	Моргунов
 Моргунова	0	0	-	-	sure	name	Моргунов
 Моргунове	0	0	-	-	sure	name	Моргунов
-Моргуновом	0	0	-	-	sure	name	Моргунов
+Моргуновой	0	0	-	-	sure	name	Моргунов
 Моргунову	0	0	-	-	sure	name	Моргунов
+Моргуновым	0	0	-	-	sure	name	Моргунов
 Мориарти	1	0	-	-	-	listed by another rule	Мориарти
 Мороз	51	50	Tatoeba in lower case	-	-	not listed: one of the 20000 most frequent words	Мороз
 Мороза	62	12	a frequent word's form (offer_only)	-	-	listed by another rule	Мороз
@@ -2829,7 +2845,6 @@
 Морозове	0	0	-	-	sure	name	Морозов
 Морозовой	0	0	-	-	sure	name	Морозов
 Морозову	0	0	-	-	sure	name	Морозов
-Морозовы	0	0	-	морозов 0.0 / 6.1	sure	name	Морозова
 Морозовым	0	0	-	-	sure	name	Морозов
 Морозом	4	3	Tatoeba in lower case	-	?	offered	Мороз
 Морозу	11	1	a frequent word's form (offer_only)	-	?	offered	Мороз
@@ -2884,8 +2899,9 @@
 Мясников	2	0	мясник (NOUN) 1543	-	?	offered	Мясников
 Мясникова	0	0	-	-	sure	name	Мясников
 Мясникове	0	0	-	-	sure	name	Мясников
-Мясниковом	0	0	-	-	sure	name	Мясников
+Мясниковой	0	0	-	-	sure	name	Мясников
 Мясникову	0	0	-	-	sure	name	Мясников
+Мясниковым	0	0	-	-	sure	name	Мясников
 Набоков	2	0	-	-	-	listed by another rule	Набоков
 Набокова	0	0	-	-	sure	name	Набоков
 Набокове	0	0	-	-	sure	name	Набоков
@@ -2895,7 +2911,7 @@
 Навального	2	0	a frequent word's form (offer_only)	начального 0.0 / 14.5	?	offered	Навальный
 Навальном	0	0	навальный (ADJF): no other form counted	начальном 0.0 / 3.8	?	offered	Навальный
 Навальному	0	0	навальный (ADJF): no other form counted	-	?	offered	Навальный
-Навальный	0	0	a frequent word's form (offer_only)	начальный 0.1 / 38.3	?	offered	Навальный
+Навальный	0	0	a frequent word's form (offer_only)	начальный 0.1 / 38.2	?	offered	Навальный
 Навальным	0	0	навальный (ADJF): no other form counted	начальным 0.0 / 5.1	?	offered	Навальный
 Назаренко	1	0	-	-	sure	name	Назаренко
 Назаров	0	0	-	-	sure	name	Назаров
@@ -2967,7 +2983,6 @@
 Новикове	0	0	-	-	sure	name	Новиков
 Новиковой	0	0	-	-	sure	name	Новиков
 Новикову	0	0	-	-	sure	name	Новиков
-Новиковы	0	0	-	-	sure	name	Новикова
 Новиковым	0	0	-	-	sure	name	Новиков
 Новицкая	0	0	-	-	sure	name	Новицкий
 Новицкий	0	0	-	-	sure	name	Новицкий
@@ -3091,7 +3106,7 @@
 Пандору	0	0	-	-	sure	name	Пандора
 Пандоры	15	0	-	-	-	listed by another rule	Пандора
 Панду	0	19	Tatoeba in lower case	-	-	not taken: an ordinary word too	Панду
-Панин	0	0	панин (ADJF): no other form counted	папин 0.3 / 7.7	?	offered	Панин
+Панин	0	0	панин (ADJF): no other form counted	папин 0.3 / 7.6	?	offered	Панин
 Панина	0	0	панин (ADJF): no other form counted	папина 0.2 / 10.5	?	offered	Панин
 Панине	0	0	-	-	sure	name	Панин
 Паниной	0	0	панин (ADJF): no other form counted	папиной 0.1 / 4.2	?	offered	Панин
@@ -3100,8 +3115,9 @@
 Панков	0	0	панк (NOUN) 555	-	?	offered	Панков
 Панкова	0	0	-	-	sure	name	Панков
 Панкове	0	0	-	-	sure	name	Панков
-Панковом	0	0	-	-	sure	name	Панков
+Панковой	0	0	-	парковой 0.0 / 4.2	sure	name	Панков
 Панкову	0	0	-	-	sure	name	Панков
+Панковым	0	0	-	-	sure	name	Панков
 Панкратов	0	0	-	-	sure	name	Панкратов
 Панкратова	0	0	-	-	sure	name	Панкратов
 Панкратове	0	0	-	-	sure	name	Панкратов
@@ -3151,7 +3167,7 @@
 Пахомовой	0	0	-	-	sure	name	Пахомов
 Пахомову	0	0	-	-	sure	name	Пахомов
 Пахомовым	0	0	-	-	sure	name	Пахомов
-Пелег	0	0	-	пеленг 0.0 / 7.7	sure	name	Пелег
+Пелег	0	0	-	пеленг 0.0 / 7.6	sure	name	Пелег
 Пелега	0	0	-	пелена 0.2 / 2.9	sure	name	Пелег
 Пелеге	0	0	-	-	sure	name	Пелег
 Пелегом	0	0	-	-	sure	name	Пелег
@@ -3167,7 +3183,7 @@
 Перетце	0	0	-	-	sure	name	Перетц
 Перетцем	0	0	-	-	sure	name	Перетц
 Перетцу	0	0	-	-	sure	name	Перетц
-Перов	0	0	-	петров 0.5 / 7.7	sure	name	Перов
+Перов	0	0	-	петров 0.5 / 7.6	sure	name	Перов
 Перова	0	0	-	петрова 0.2 / 10.5	sure	name	Перов
 Перове	0	0	-	первое 11.5 / 0.8	-	left out: a slip of "первое" more often than meant	Перов
 Перовой	0	0	перовой (ADJF): no other form counted	первой 4.5 / 4.2	-	left out: a slip of "первой" types it, and no form of the name is counted	Перов
@@ -3187,7 +3203,6 @@
 Петровскому	0	0	петровский (ADJF): no other form counted	-	?	offered	Петровский
 Петровскую	0	0	a frequent word's form (offer_only)	-	?	offered	Петровский
 Петрову	0	0	петров (ADJF): no other form counted	-	?	offered	Петров
-Петровы	0	0	петров (ADJF) 232	-	?	offered	Петрова
 Петровым	0	0	петров (ADJF): no other form counted	-	?	offered	Петров
 Петросян	1	0	-	-	-	listed by another rule	Петросян
 Петросяна	0	0	-	-	sure	name	Петросян
@@ -3200,7 +3215,7 @@
 Петуховой	0	0	-	-	sure	name	Петухов
 Петухову	0	0	-	-	sure	name	Петухов
 Петуховым	0	0	-	-	sure	name	Петухов
-Пешков	0	0	-	мешков 0.2 / 7.7	sure	name	Пешков
+Пешков	0	0	-	мешков 0.2 / 7.6	sure	name	Пешков
 Пешкова	0	0	-	-	sure	name	Пешков
 Пешкове	0	0	-	-	sure	name	Пешков
 Пешковой	0	0	-	-	sure	name	Пешков
@@ -3287,7 +3302,7 @@
 Попаем	0	0	-	попадем 1.1 / 7.9	sure	name	Попай
 Попай	0	0	-	-	sure	name	Попай
 Попаю	0	0	-	-	sure	name	Попай
-Попая	0	0	-	попадя 0.2 / 22.3	sure	name	Попай
+Попая	0	0	-	попадя 0.2 / 22.4	sure	name	Попай
 Попков	0	0	-	-	sure	name	Попков
 Попкова	0	0	-	-	sure	name	Попков
 Попкове	0	0	-	-	sure	name	Попков
@@ -3299,7 +3314,6 @@
 Попове	0	0	-	-	sure	name	Попов
 Поповой	0	0	попов (ADJF): no other form counted	-	?	offered	Попов
 Попову	0	0	попов (ADJF): no other form counted	-	?	offered	Попов
-Поповы	0	0	попов (ADJF) 47	попов 0.0 / 1.5	?	offered	Попова
 Поповым	0	0	попов (ADJF): no other form counted	-	?	offered	Попов
 Порошенко	0	0	-	-	-	listed by another rule	Порошенко
 Портман	0	0	-	-	?	offered	Портман
@@ -3329,11 +3343,14 @@
 Прайме	0	0	-	-	-	not taken: an ordinary word too	Прайм
 Праймом	0	0	-	-	-	not taken: an ordinary word too	Прайм
 Прайму	0	0	-	-	-	not taken: an ordinary word too	Прайм
-Преображенские	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
-Преображенскием	0	0	-	-	sure	name	Преображенский
+Преображенская	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
 Преображенский	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
-Преображенскию	0	0	-	-	sure	name	Преображенский
-Преображенския	0	0	-	-	sure	name	Преображенский
+Преображенским	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
+Преображенского	0	0	a frequent word's form (offer_only)	-	?	offered	Преображенский
+Преображенской	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
+Преображенском	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
+Преображенскому	0	0	преображенский (ADJF): no other form counted	-	?	offered	Преображенский
+Преображенскую	0	0	a frequent word's form (offer_only)	-	?	offered	Преображенский
 Пресвитер	0	1	Tatoeba in lower case	-	-	not taken: an ordinary word too	Пресвитер
 Пресвитера	0	0	пресвитер (NOUN): no other form counted	-	-	not taken: an ordinary word too	Пресвитер
 Пресвитере	0	0	пресвитер (NOUN): no other form counted	-	-	not taken: an ordinary word too	Пресвитер
@@ -3365,11 +3382,12 @@
 Прохоровым	0	0	-	-	sure	name	Прохоров
 Проценко	0	0	-	-	sure	name	Проценко
 Пуаро	2	0	-	-	sure	name	Пуаро
+Пугачева	0	0	-	-	sure	name	Пугачёва
+Пугачевой	0	0	-	-	sure	name	Пугачёва
+Пугачеву	0	0	-	-	sure	name	Пугачёва
 Пугачёва	0	0	-	-	sure	name	Пугачёва
-Пугачёве	0	0	-	-	sure	name	Пугачёва
 Пугачёвой	0	0	-	-	sure	name	Пугачёва
 Пугачёву	0	0	-	-	sure	name	Пугачёва
-Пугачёвы	0	0	-	-	sure	name	Пугачёва
 Путин	38	1	путина (NOUN): no other form counted	-	-	listed by another rule	Путин
 Путина	21	0	путина (NOUN): no other form counted	-	-	listed by another rule	Путин
 Путине	0	0	путина (NOUN): no other form counted	паутине 0.3 / 41.2	?	offered	Путин
@@ -3379,8 +3397,9 @@
 Пучков	0	0	пучок (NOUN) 539	-	?	offered	Пучков
 Пучкова	0	0	-	-	sure	name	Пучков
 Пучкове	0	0	-	-	sure	name	Пучков
-Пучковом	0	0	пучковый (ADJF): no other form counted	-	?	offered	Пучков
+Пучковой	0	0	пучковый (ADJF): no other form counted	пусковой 0.2 / 4.2	?	offered	Пучков
 Пучкову	0	0	-	-	sure	name	Пучков
+Пучковым	0	0	пучковый (ADJF): no other form counted	-	?	offered	Пучков
 Пушкарев	0	0	-	-	sure	name	Пушкарёв
 Пушкарева	0	0	-	-	sure	name	Пушкарёв
 Пушкареве	0	0	-	-	sure	name	Пушкарёв
@@ -3534,7 +3553,7 @@
 Рубцовой	0	0	рубцовый (ADJF) 34	-	?	offered	Рубцов
 Рубцову	0	0	-	-	sure	name	Рубцов
 Рубцовым	0	0	рубцовый (ADJF) 34	-	?	offered	Рубцов
-Рудаков	0	0	-	мудаков 0.0 / 7.7	sure	name	Рудаков
+Рудаков	0	0	-	мудаков 0.0 / 7.6	sure	name	Рудаков
 Рудакова	0	0	-	-	sure	name	Рудаков
 Рудакове	0	0	-	-	sure	name	Рудаков
 Рудаковой	0	0	-	-	sure	name	Рудаков
@@ -3544,8 +3563,9 @@
 Руднев	0	0	-	-	sure	name	Руднев
 Руднева	0	0	-	-	sure	name	Руднев
 Рудневе	0	0	-	-	sure	name	Руднев
-Рудневом	0	0	-	-	sure	name	Руднев
+Рудневой	0	0	-	-	sure	name	Руднев
 Рудневу	0	0	-	-	sure	name	Руднев
+Рудневым	0	0	-	-	sure	name	Руднев
 Румянцев	0	0	румянец (NOUN) 156	-	?	offered	Румянцев
 Румянцева	0	0	-	-	sure	name	Румянцев
 Румянцеве	0	0	-	-	sure	name	Румянцев
@@ -3555,8 +3575,9 @@
 Русаков	0	0	русак (NOUN): no other form counted	-	?	offered	Русаков
 Русакова	0	0	-	-	sure	name	Русаков
 Русакове	0	0	-	-	sure	name	Русаков
-Русаковом	0	0	-	-	sure	name	Русаков
+Русаковой	0	0	-	-	sure	name	Русаков
 Русакову	0	0	-	-	sure	name	Русаков
+Русаковым	0	0	-	-	sure	name	Русаков
 Рустам	0	0	руст (NOUN): no other form counted	-	-	listed by another rule	Рустам
 Рустама	0	0	-	-	-	listed by another rule	Рустам
 Рустаме	0	0	-	-	-	listed by another rule	Рустам
@@ -3568,7 +3589,7 @@
 Рыбаковой	0	0	-	-	sure	name	Рыбаков
 Рыбакову	0	0	-	-	sure	name	Рыбаков
 Рыбаковым	0	0	-	-	sure	name	Рыбаков
-Рыжков	0	0	-	прыжков 0.4 / 7.7	sure	name	Рыжков
+Рыжков	0	0	-	прыжков 0.4 / 7.6	sure	name	Рыжков
 Рыжкова	0	0	-	-	sure	name	Рыжков
 Рыжкове	0	0	-	-	sure	name	Рыжков
 Рыжковой	0	0	-	-	sure	name	Рыжков
@@ -3580,7 +3601,7 @@
 Рэнде	0	0	-	рэндел 0.0 / 35.4	sure	name	Рэнд
 Рэндом	0	0	-	-	?	offered	Рэнд
 Рэнду	0	0	-	-	sure	name	Рэнд
-Рябов	0	0	-	рядов 0.1 / 7.7	sure	name	Рябов
+Рябов	0	0	-	рядов 0.1 / 7.6	sure	name	Рябов
 Рябова	0	0	-	-	sure	name	Рябов
 Рябове	0	0	-	-	sure	name	Рябов
 Рябовой	0	0	-	рядовой 0.8 / 4.2	sure	name	Рябов
@@ -3592,7 +3613,7 @@
 Рязановой	0	0	-	-	sure	name	Рязанов
 Рязанову	0	0	-	-	sure	name	Рязанов
 Рязановым	0	0	-	-	sure	name	Рязанов
-Савин	0	0	-	савино 0.1 / 7.7	sure	name	Савин
+Савин	0	0	-	савино 0.1 / 7.6	sure	name	Савин
 Савина	0	0	-	-	sure	name	Савин
 Савине	0	0	-	-	sure	name	Савин
 Савиной	0	0	-	свиной 0.0 / 4.2	sure	name	Савин
@@ -3602,14 +3623,18 @@
 Сагдиев	0	0	-	-	sure	name	Сагдиев
 Сагдиева	0	0	-	-	sure	name	Сагдиев
 Сагдиеве	0	0	-	-	sure	name	Сагдиев
-Сагдиевом	0	0	-	-	sure	name	Сагдиев
+Сагдиевой	0	0	-	-	sure	name	Сагдиев
 Сагдиеву	0	0	-	-	sure	name	Сагдиев
-Садовские	0	0	-	-	sure	name	Садовский
-Садовскием	0	0	-	-	sure	name	Садовский
-Садовский	0	0	-	саудовский 0.0 / 7.7	sure	name	Садовский
-Садовскию	0	0	-	-	sure	name	Садовский
-Садовския	0	0	-	-	sure	name	Садовский
-Сазонов	0	0	-	сезонов 0.1 / 7.7	sure	name	Сазонов
+Сагдиевым	0	0	-	-	sure	name	Сагдиев
+Садовская	0	0	-	саудовская 0.1 / 7.6	sure	name	Садовский
+Садовский	0	0	-	саудовский 0.0 / 7.6	sure	name	Садовский
+Садовским	0	0	-	-	sure	name	Садовский
+Садовского	0	0	a frequent word's form (offer_only)	-	?	offered	Садовский
+Садовской	0	0	-	саудовской 0.5 / 4.2	sure	name	Садовский
+Садовском	0	0	-	-	sure	name	Садовский
+Садовскому	0	0	-	-	sure	name	Садовский
+Садовскую	0	0	a frequent word's form (offer_only)	саудовскую 0.1 / 1.4	?	offered	Садовский
+Сазонов	0	0	-	сезонов 0.1 / 7.6	sure	name	Сазонов
 Сазонова	0	0	-	-	sure	name	Сазонов
 Сазонове	0	0	-	-	sure	name	Сазонов
 Сазоновой	0	0	-	-	sure	name	Сазонов
@@ -3713,12 +3738,12 @@
 Северусе	0	0	-	-	sure	name	Северус
 Северусом	0	0	-	-	sure	name	Северус
 Северусу	0	0	-	-	sure	name	Северус
-Сегал	0	0	-	сбегал 0.4 / 7.7	sure	name	Сегал
+Сегал	0	0	-	сбегал 0.4 / 7.6	sure	name	Сегал
 Сегала	0	0	-	сбегала 0.2 / 2.9	sure	name	Сегал
 Сегале	0	0	-	-	sure	name	Сегал
 Сегалом	0	0	-	-	sure	name	Сегал
 Сегалу	0	0	-	-	sure	name	Сегал
-Седов	0	0	-	следов 6.6 / 7.7	-	left out: a slip of "следов" types it, and no form of the name is counted	Седов
+Седов	0	0	-	следов 6.6 / 7.6	-	left out: a slip of "следов" types it, and no form of the name is counted	Седов
 Седова	0	0	-	-	-	left out: its nominative "Седов" is	Седов
 Седове	0	0	-	-	-	left out: its nominative "Седов" is	Седов
 Седовой	0	0	-	медовой 0.1 / 4.2	-	left out: its nominative "Седов" is	Седов
@@ -3741,7 +3766,7 @@
 Семеновой	0	0	-	-	sure	name	Семёнов
 Семенову	0	0	-	-	sure	name	Семёнов
 Семеновым	0	0	-	-	sure	name	Семёнов
-Семин	0	0	-	самин 0.0 / 7.7	sure	name	Сёмин
+Семин	0	0	-	самин 0.0 / 7.6	sure	name	Сёмин
 Семина	0	0	-	семинар 1.0 / 10.5	-	left out: a slip of "семинар" types it, and no form of the name is counted	Сёмин
 Семине	0	0	-	-	sure	name	Сёмин
 Семиной	0	0	-	-	sure	name	Сёмин
@@ -3802,8 +3827,9 @@
 Ситников	0	0	ситник (NOUN), ситниковый (ADJS): no other form counted	-	?	offered	Ситников
 Ситникова	0	0	ситниковый (ADJS): no other form counted	-	?	offered	Ситников
 Ситникове	0	0	-	-	sure	name	Ситников
-Ситниковом	0	0	ситниковый (ADJF): no other form counted	-	?	offered	Ситников
+Ситниковой	0	0	ситниковый (ADJF): no other form counted	-	?	offered	Ситников
 Ситникову	0	0	-	-	sure	name	Ситников
+Ситниковым	0	0	ситниковый (ADJF): no other form counted	-	?	offered	Ситников
 Скайуокер	0	0	-	-	sure	name	Скайуокер
 Скайуокера	0	0	-	-	sure	name	Скайуокер
 Скайуокере	0	0	-	-	sure	name	Скайуокер
@@ -3828,11 +3854,9 @@
 Слендермену	0	0	-	-	sure	name	Слендермен
 Смауг	0	0	-	-	sure	name	Смауг
 Смирнова	0	0	-	-	sure	name	Смирнова
-Смирнове	0	0	-	-	sure	name	Смирнова
 Смирновой	0	0	-	-	sure	name	Смирнова
 Смирнову	0	0	-	-	sure	name	Смирнова
-Смирновы	0	0	-	-	sure	name	Смирнова
-Снегг	0	0	-	снег 1.9 / 7.7	-	left out: a slip of "снег" types it, and no form of the name is counted	Снегг
+Снегг	0	0	-	снег 1.9 / 7.6	-	left out: a slip of "снег" types it, and no form of the name is counted	Снегг
 Снегга	0	0	-	снега 0.5 / 2.9	-	left out: its nominative "Снегг" is	Снегг
 Снегге	0	0	-	снеге 0.0 / 0.8	-	left out: its nominative "Снегг" is	Снегг
 Снеггом	0	0	-	снегом 0.2 / 1.0	-	left out: its nominative "Снегг" is	Снегг
@@ -3858,13 +3882,15 @@
 Соколова	0	0	-	-	-	listed by another rule	Соколов
 Соколове	0	0	-	-	sure	name	Соколов
 Соколовой	0	0	-	-	sure	name	Соколов
-Соколовские	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
-Соколовскием	0	0	-	-	sure	name	Соколовский
+Соколовская	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
 Соколовский	1	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
-Соколовскию	0	0	-	-	sure	name	Соколовский
-Соколовския	0	0	-	-	sure	name	Соколовский
+Соколовским	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
+Соколовского	0	0	a frequent word's form (offer_only)	-	?	offered	Соколовский
+Соколовской	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
+Соколовском	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
+Соколовскому	0	0	соколовский (ADJF): no other form counted	-	?	offered	Соколовский
+Соколовскую	0	0	a frequent word's form (offer_only)	-	?	offered	Соколовский
 Соколову	0	0	-	-	sure	name	Соколов
-Соколовы	0	0	-	соколов 0.0 / 8.7	sure	name	Соколова
 Соколовым	0	0	-	-	sure	name	Соколов
 Солдатов	0	2	Tatoeba in lower case	-	?	offered	Солдатов
 Солдатова	0	0	-	-	sure	name	Солдатов
@@ -3884,18 +3910,19 @@
 Соловьёве	0	0	-	-	sure	name	Соловьёв
 Соловьёвой	0	0	-	-	sure	name	Соловьёв
 Соловьёву	0	0	-	-	sure	name	Соловьёв
-Соловьёвы	0	0	-	-	sure	name	Соловьёва
 Соловьёвым	0	0	-	-	sure	name	Соловьёв
 Соломин	0	0	соломина (NOUN): no other form counted	-	?	offered	Соломин
-Соломина	0	0	соломина (NOUN): no other form counted	соломинка 0.2 / 2.9	?	offered	Соломин
+Соломина	0	0	соломина (NOUN): no other form counted	соломинка 0.2 / 10.5	?	offered	Соломин
 Соломине	0	0	соломина (NOUN): no other form counted	-	?	offered	Соломин
-Соломином	0	0	-	-	sure	name	Соломин
-Соломину	0	0	соломина (NOUN): no other form counted	соломинку 0.6 / 0.9	?	offered, a slip close	Соломин
+Соломиной	0	0	соломина (NOUN): no other form counted	соломинкой 0.1 / 4.2	?	offered	Соломин
+Соломину	0	0	соломина (NOUN): no other form counted	соломинку 0.6 / 2.4	?	offered	Соломин
+Соломиным	0	0	-	-	sure	name	Соломин
 Сомов	0	0	сом (NOUN) 263	-	?	offered	Сомов
 Сомова	0	0	сомовый (ADJS): no other form counted	-	?	offered	Сомов
 Сомове	0	0	-	-	sure	name	Сомов
-Сомовом	0	0	сомовый (ADJF): no other form counted	-	?	offered	Сомов
+Сомовой	0	0	сомовый (ADJF): no other form counted	-	?	offered	Сомов
 Сомову	0	0	-	-	sure	name	Сомов
+Сомовым	0	0	сомовый (ADJF): no other form counted	-	?	offered	Сомов
 Соник	0	0	-	-	sure	name	Соник
 Соника	0	0	соника (NOUN): no other form counted	-	-	not taken: an ordinary word too	Соник
 Сонике	0	0	соника (NOUN): no other form counted	-	-	not taken: an ordinary word too	Соник
@@ -3906,7 +3933,7 @@
 Сорвиголовой	0	0	сорвиголова (NOUN): no other form counted	-	-	not taken: an ordinary word too	Сорвиголова
 Сорвиголову	0	0	сорвиголова (NOUN): no other form counted	-	-	not taken: an ordinary word too	Сорвиголова
 Сорвиголовы	0	0	сорвиголова (NOUN): no other form counted	-	-	not taken: an ordinary word too	Сорвиголова
-Сорокин	0	0	-	соркин 0.0 / 7.7	sure	name	Сорокин
+Сорокин	0	0	-	соркин 0.0 / 7.6	sure	name	Сорокин
 Сорокина	0	0	-	-	sure	name	Сорокин
 Сорокине	0	0	-	-	sure	name	Сорокин
 Сорокиной	0	0	-	-	sure	name	Сорокин
@@ -3956,7 +3983,6 @@
 Степанове	0	0	-	-	sure	name	Степанов
 Степановой	0	0	-	-	sure	name	Степанов
 Степанову	0	0	-	-	sure	name	Степанов
-Степановы	0	0	-	-	sure	name	Степанова
 Степановым	0	0	-	-	sure	name	Степанов
 Столяров	0	0	столяр (NOUN) 29	-	?	offered	Столяров
 Столярова	0	0	-	-	sure	name	Столяров
@@ -3967,10 +3993,11 @@
 Стрела	0	22	Tatoeba in lower case	-	-	not taken: an ordinary word too	Стрела
 Стреле	0	0	a frequent word's form (offer_only)	-	-	not taken: an ordinary word too	Стрела
 Стрелков	0	0	стрелок (NOUN) 4088	-	?	offered	Стрелков
-Стрелкова	0	0	-	стрелковая 0.0 / 2.9	sure	name	Стрелков
+Стрелкова	0	0	-	стрелковая 0.0 / 10.5	sure	name	Стрелков
 Стрелкове	0	0	-	-	sure	name	Стрелков
-Стрелковом	0	0	стрелковый (ADJF) 168	-	?	offered	Стрелков
+Стрелковой	0	2	Tatoeba in lower case	-	?	offered	Стрелков
 Стрелкову	0	0	-	-	sure	name	Стрелков
+Стрелковым	0	0	стрелковый (ADJF) 117	-	?	offered	Стрелков
 Стрелой	0	6	Tatoeba in lower case	-	-	not taken: an ordinary word too	Стрела
 Стрелу	0	16	Tatoeba in lower case	-	-	not taken: an ordinary word too	Стрела
 Стрелы	0	10	Tatoeba in lower case	-	-	not taken: an ordinary word too	Стрела
@@ -3988,8 +4015,9 @@
 Субботин	0	0	-	-	sure	name	Субботин
 Субботина	0	0	-	-	sure	name	Субботин
 Субботине	0	0	-	субботние 0.0 / 0.8	sure	name	Субботин
-Субботином	0	0	-	-	sure	name	Субботин
+Субботиной	0	0	-	-	sure	name	Субботин
 Субботину	0	0	-	-	sure	name	Субботин
+Субботиным	0	0	-	-	sure	name	Субботин
 Суворов	2	0	-	-	sure	name	Суворов
 Суворова	0	0	-	-	sure	name	Суворов
 Суворове	0	0	-	-	sure	name	Суворов
@@ -4024,7 +4052,7 @@
 Сухаревой	0	0	-	-	sure	name	Сухарев
 Сухареву	0	0	-	-	sure	name	Сухарев
 Сухаревым	0	0	-	-	sure	name	Сухарев
-Сухов	0	0	-	слухов 0.9 / 7.7	sure	name	Сухов
+Сухов	0	0	-	слухов 0.9 / 7.6	sure	name	Сухов
 Сухова	0	0	-	-	sure	name	Сухов
 Сухове	0	0	-	-	sure	name	Сухов
 Суховой	0	0	-	слуховой 0.3 / 4.2	sure	name	Сухов
@@ -4033,8 +4061,9 @@
 Сушков	0	0	-	-	sure	name	Сушков
 Сушкова	0	0	-	-	sure	name	Сушков
 Сушкове	0	0	-	-	sure	name	Сушков
-Сушковом	0	0	-	-	sure	name	Сушков
+Сушковой	0	0	-	-	sure	name	Сушков
 Сушкову	0	0	-	-	sure	name	Сушков
+Сушковым	0	0	-	-	sure	name	Сушков
 Сфинкс	1	2	Tatoeba in lower case	-	-	not taken: an ordinary word too	Сфинкс
 Сысоев	0	0	-	-	sure	name	Сысоев
 Сысоева	0	0	-	-	sure	name	Сысоев
@@ -4053,7 +4082,7 @@
 Сёминой	0	0	-	-	sure	name	Сёмин
 Сёмину	0	0	-	-	sure	name	Сёмин
 Сёминым	0	0	-	-	sure	name	Сёмин
-Танос	0	0	-	таном 0.1 / 7.7	sure	name	Танос
+Танос	0	0	-	таном 0.1 / 7.6	sure	name	Танос
 Таноса	0	0	-	-	sure	name	Танос
 Таносе	0	0	-	-	sure	name	Танос
 Таносом	0	0	-	-	sure	name	Танос
@@ -4087,8 +4116,9 @@
 Татаринов	0	0	-	-	sure	name	Татаринов
 Татаринова	0	0	-	-	sure	name	Татаринов
 Татаринове	0	0	-	-	sure	name	Татаринов
-Татариновом	0	0	-	-	sure	name	Татаринов
+Татариновой	0	0	-	-	sure	name	Татаринов
 Татаринову	0	0	-	-	sure	name	Татаринов
+Татариновым	0	0	-	-	sure	name	Татаринов
 Телле	0	0	-	теле 2.9 / 0.8	-	left out: a slip of "теле" more often than meant	Телль
 Теллем	0	0	-	теллер 0.0 / 1.0	sure	name	Телль
 Телль	0	0	-	-	sure	name	Телль
@@ -4112,16 +4142,14 @@
 Терехову	0	0	-	-	sure	name	Терехов
 Тереховым	0	0	-	-	sure	name	Терехов
 Терешкова	5	0	-	-	sure	name	Терешкова
-Терешкове	0	0	-	-	sure	name	Терешкова
 Терешковой	1	0	-	-	sure	name	Терешкова
 Терешкову	0	0	-	-	sure	name	Терешкова
-Терешковы	0	0	-	-	sure	name	Терешкова
 Терещенко	0	0	-	-	sure	name	Терещенко
 Тиле	0	0	-	стиле 10.0 / 12.4	sure	name, a slip close	Тиль
 Тилем	0	0	-	стилем 0.4 / 16.8	sure	name	Тиль
 Тиль	0	0	-	-	sure	name	Тиль
 Тилю	0	0	-	стилю 0.3 / 15.0	sure	name	Тиль
-Тиля	0	0	-	стиля 0.9 / 47.3	sure	name	Тиль
+Тиля	0	0	-	стиля 0.9 / 47.4	sure	name	Тиль
 Тимофеев	1	0	-	-	sure	name	Тимофеев
 Тимофеева	0	0	-	-	sure	name	Тимофеев
 Тимофееве	0	0	-	-	sure	name	Тимофеев
@@ -4133,7 +4161,7 @@
 Тинтине	0	0	-	-	sure	name	Тинтин
 Тинтином	0	0	-	-	sure	name	Тинтин
 Тинтину	0	0	-	-	sure	name	Тинтин
-Титов	0	0	тит (NOUN) 252	титров 0.3 / 7.7	?	offered	Титов
+Титов	0	0	тит (NOUN) 252	титров 0.3 / 7.6	?	offered	Титов
 Титова	0	0	-	-	sure	name	Титов
 Титове	0	0	-	-	sure	name	Титов
 Титовой	0	0	-	-	sure	name	Титов
@@ -4228,7 +4256,7 @@
 Уленшпигель	0	0	-	-	sure	name	Уленшпигель
 Уленшпигелю	0	0	-	-	sure	name	Уленшпигель
 Уленшпигеля	0	0	-	-	sure	name	Уленшпигель
-Ульянов	1	0	-	бульянов 0.0 / 23.0	sure	name	Ульянов
+Ульянов	1	0	-	бульянов 0.0 / 22.9	sure	name	Ульянов
 Ульянова	0	0	-	-	sure	name	Ульянов
 Ульянове	0	0	-	-	sure	name	Ульянов
 Ульяновой	0	0	-	-	sure	name	Ульянов
@@ -4254,7 +4282,7 @@
 Устиновой	0	0	-	-	sure	name	Устинов
 Устинову	0	0	-	-	sure	name	Устинов
 Устиновым	0	0	-	-	sure	name	Устинов
-Уткин	0	0	-	уоткин 0.1 / 7.7	sure	name	Уткин
+Уткин	0	0	-	уоткин 0.1 / 7.6	sure	name	Уткин
 Уткина	0	0	-	-	sure	name	Уткин
 Уткине	0	0	-	-	sure	name	Уткин
 Уткиной	0	0	-	-	sure	name	Уткин
@@ -4333,8 +4361,9 @@
 Фирсов	0	0	-	-	sure	name	Фирсов
 Фирсова	0	0	-	-	sure	name	Фирсов
 Фирсове	0	0	-	-	sure	name	Фирсов
-Фирсовом	0	0	-	-	sure	name	Фирсов
+Фирсовой	0	0	-	-	sure	name	Фирсов
 Фирсову	0	0	-	-	sure	name	Фирсов
+Фирсовым	0	0	-	-	sure	name	Фирсов
 Фишер	4	0	-	-	-	listed by another rule	Фишер
 Фишера	1	0	-	-	-	listed by another rule	Фишер
 Фишере	0	0	-	-	sure	name	Фишер
@@ -4395,8 +4424,9 @@
 Халилов	0	0	-	-	sure	name	Халилов
 Халилова	0	0	-	-	sure	name	Халилов
 Халилове	0	0	-	-	sure	name	Халилов
-Халиловом	0	0	-	-	sure	name	Халилов
+Халиловой	0	0	-	-	sure	name	Халилов
 Халилову	0	0	-	-	sure	name	Халилов
+Халиловым	0	0	-	-	sure	name	Халилов
 Халк	0	0	-	-	sure	name	Халк
 Халка	0	0	-	-	sure	name	Халк
 Халке	0	0	-	-	sure	name	Халк
@@ -4405,8 +4435,9 @@
 Харламов	0	0	-	-	?	offered	Харламов
 Харламова	0	0	-	-	sure	name	Харламов
 Харламове	0	0	-	-	sure	name	Харламов
-Харламовом	0	0	-	-	sure	name	Харламов
+Харламовой	0	0	-	-	sure	name	Харламов
 Харламову	0	0	-	-	sure	name	Харламов
+Харламовым	0	0	-	-	sure	name	Харламов
 Харли	0	0	-	-	sure	name	Харли
 Харуно	0	0	-	-	sure	name	Харуно
 Харченко	0	0	-	-	sure	name	Харченко
@@ -4451,10 +4482,8 @@
 ЦАХАЛом	0	0	-	-	sure	name, by hand	ЦАХАЛ
 ЦАХАЛу	0	0	-	-	sure	name, by hand	ЦАХАЛ
 Цветаева	1	0	-	-	sure	name	Цветаева
-Цветаеве	0	0	-	-	sure	name	Цветаева
 Цветаевой	1	0	-	-	sure	name	Цветаева
 Цветаеву	0	0	-	-	sure	name	Цветаева
-Цветаевы	0	0	-	-	sure	name	Цветаева
 Цветков	0	7	Tatoeba in lower case	-	?	offered	Цветков
 Цветкова	0	0	цветковый (ADJS): no other form counted	-	?	offered	Цветков
 Цветкове	0	0	-	-	sure	name	Цветков
@@ -4553,7 +4582,7 @@
 Чубакки	0	0	-	-	sure	name	Чубакка
 Чубаккой	0	0	-	-	sure	name	Чубакка
 Чубакку	0	0	-	-	sure	name	Чубакка
-Чумак	0	0	чумак (NOUN): no other form counted	чума 0.1 / 7.7	?	offered	Чумак
+Чумак	0	0	чумак (NOUN): no other form counted	чума 0.1 / 7.6	?	offered	Чумак
 Чумака	0	0	чумак (NOUN): no other form counted	-	?	offered	Чумак
 Чумаке	0	0	чумак (NOUN): no other form counted	-	?	offered	Чумак
 Чумаков	0	0	чумак (NOUN): no other form counted	-	?	offered	Чумаков
@@ -4591,11 +4620,9 @@
 Шаповаловой	0	0	-	-	sure	name	Шаповалов
 Шаповалову	0	0	-	-	sure	name	Шаповалов
 Шаповаловым	0	0	-	-	sure	name	Шаповалов
-Шарапова	1	0	-	шарапов 0.0 / 38.3	sure	name	Шарапова
-Шарапове	0	0	-	-	sure	name	Шарапова
+Шарапова	1	0	-	шарапов 0.0 / 38.2	sure	name	Шарапова
 Шараповой	1	0	-	-	sure	name	Шарапова
 Шарапову	0	0	-	шарапов 0.0 / 7.2	sure	name	Шарапова
-Шараповы	0	0	-	шарапов 0.0 / 7.3	sure	name	Шарапова
 Шарипов	0	0	-	-	sure	name	Шарипов
 Шарипова	0	0	-	-	sure	name	Шарипов
 Шарипове	0	0	-	-	sure	name	Шарипов
@@ -4621,8 +4648,9 @@
 Шведов	0	3	Tatoeba in lower case	-	?	offered	Шведов
 Шведова	1	0	-	-	sure	name	Шведов
 Шведове	0	0	-	-	sure	name	Шведов
-Шведовом	0	0	-	-	sure	name	Шведов
+Шведовой	0	0	-	-	sure	name	Шведов
 Шведову	0	0	-	-	sure	name	Шведов
+Шведовым	0	0	-	-	sure	name	Шведов
 Швецов	0	0	швец (NOUN): no other form counted	-	?	offered	Швецов
 Швецова	0	0	-	-	sure	name	Швецов
 Швецове	0	0	-	-	sure	name	Швецов
@@ -4633,8 +4661,9 @@
 Шевцов	0	0	-	-	sure	name	Шевцов
 Шевцова	0	0	-	-	sure	name	Шевцов
 Шевцове	0	0	-	-	sure	name	Шевцов
-Шевцовом	0	0	-	-	sure	name	Шевцов
+Шевцовой	0	0	-	-	sure	name	Шевцов
 Шевцову	0	0	-	-	sure	name	Шевцов
+Шевцовым	0	0	-	-	sure	name	Шевцов
 Шевченко	3	0	-	-	-	listed by another rule	Шевченко
 Шевчук	0	0	-	-	sure	name	Шевчук
 Шевчука	0	0	-	-	sure	name	Шевчук
@@ -4738,8 +4767,9 @@
 Шутов	0	1	Tatoeba in lower case	-	?	offered	Шутов
 Шутова	0	0	шутов (ADJF): no other form counted	-	?	offered	Шутов
 Шутове	0	0	-	-	sure	name	Шутов
-Шутовом	0	0	шутов (ADJF): no other form counted	-	?	offered	Шутов
+Шутовой	0	0	шутов (ADJF): no other form counted	-	?	offered	Шутов
 Шутову	0	0	шутов (ADJF): no other form counted	-	?	offered	Шутов
+Шутовым	0	0	шутов (ADJF): no other form counted	-	?	offered	Шутов
 Щербаков	0	0	-	-	sure	name	Щербаков
 Щербакова	0	0	-	-	sure	name	Щербаков
 Щербакове	0	0	-	-	sure	name	Щербаков
@@ -4780,7 +4810,7 @@
 Энгельгардту	0	0	-	-	sure	name	Энгельгардт
 Энее	0	0	-	-	sure	name	Эней
 Энеем	0	0	-	-	sure	name	Эней
-Эней	8	0	-	эгей 0.3 / 145.4	sure	name	Эней
+Эней	8	0	-	эгей 0.3 / 145.3	sure	name	Эней
 Энею	1	0	-	-	sure	name	Эней
 Энея	0	0	-	-	sure	name	Эней
 Энкиду	0	0	-	-	sure	name	Энкиду
@@ -4802,9 +4832,10 @@
 Эфендиев	0	0	-	-	sure	name	Эфендиев
 Эфендиева	0	0	-	-	sure	name	Эфендиев
 Эфендиеве	0	0	-	-	sure	name	Эфендиев
-Эфендиевом	0	0	-	-	sure	name	Эфендиев
+Эфендиевой	0	0	-	-	sure	name	Эфендиев
 Эфендиеву	0	0	-	-	sure	name	Эфендиев
-Юдин	0	0	-	южин 0.0 / 7.7	sure	name	Юдин
+Эфендиевым	0	0	-	-	sure	name	Эфендиев
+Юдин	0	0	-	южин 0.0 / 7.6	sure	name	Юдин
 Юдина	0	0	-	-	sure	name	Юдин
 Юдине	0	0	-	-	sure	name	Юдин
 Юдиной	0	0	-	-	sure	name	Юдин
@@ -4818,11 +4849,14 @@
 Юсупову	0	0	-	-	sure	name	Юсупов
 Юсуповым	0	0	-	-	sure	name	Юсупов
 Ющенко	0	0	-	-	-	listed by another rule	Ющенко
-Яворские	0	0	-	-	sure	name	Яворский
-Яворскием	0	0	-	-	sure	name	Яворский
+Яворская	0	0	-	-	sure	name	Яворский
 Яворский	0	0	-	-	sure	name	Яворский
-Яворскию	0	0	-	-	sure	name	Яворский
-Яворския	0	0	-	-	sure	name	Яворский
+Яворским	0	0	-	-	sure	name	Яворский
+Яворского	0	0	a frequent word's form (offer_only)	-	?	offered	Яворский
+Яворской	0	0	-	-	sure	name	Яворский
+Яворском	0	0	-	-	sure	name	Яворский
+Яворскому	0	0	-	-	sure	name	Яворский
+Яворскую	0	0	a frequent word's form (offer_only)	-	?	offered	Яворский
 Яковенко	0	0	-	-	sure	name	Яковенко
 Яковлев	0	0	-	-	-	listed by another rule	Яковлев
 Яковлева	1	0	-	-	sure	name	Яковлев
@@ -4849,11 +4883,14 @@
 Янковском	0	0	-	-	sure	name	Янковский
 Янковскому	0	0	-	-	sure	name	Янковский
 Янковскую	0	0	a frequent word's form (offer_only)	-	?	offered	Янковский
-Яновские	0	0	-	-	sure	name	Яновский
-Яновскием	0	0	-	-	sure	name	Яновский
+Яновская	0	0	-	-	sure	name	Яновский
 Яновский	0	0	-	-	sure	name	Яновский
-Яновскию	0	0	-	-	sure	name	Яновский
-Яновския	0	0	-	-	sure	name	Яновский
+Яновским	0	0	-	-	sure	name	Яновский
+Яновского	0	0	a frequent word's form (offer_only)	-	?	offered	Яновский
+Яновской	0	0	-	-	sure	name	Яновский
+Яновском	0	0	-	-	sure	name	Яновский
+Яновскому	0	0	-	-	sure	name	Яновский
+Яновскую	0	0	a frequent word's form (offer_only)	-	?	offered	Яновский
 Янукович	0	0	-	-	sure	name	Янукович
 Януковича	2	0	-	-	sure	name	Янукович
 Януковиче	1	0	-	-	sure	name	Янукович
