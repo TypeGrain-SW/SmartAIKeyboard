@@ -22,8 +22,8 @@ import java.io.BufferedReader
  * as after any period, though the form stays as typed ("др.": a capital follows 1224 times, lower case 414, and
  * a line end 1,576; "Mrs." 2605:7, "etc." 725:338, counted in ru and en Wikipedia, Tatoeba and books). The
  * mark is read together with the others (" ^ ~"); a build that does not know it skips it.
- * A downloaded abbreviations pack (LanguageManifest abbrev.tsv) with short forms needs a minimum app
- * version: a build before #795 reads "др." as an abbreviation that is always put in, so every "др"
+ * A pack (LanguageManifest abbrev.tsv) with short forms or these marks says "minFormat": 2
+ * (PackFormat, #852): a build before #795 reads "др." as an abbreviation that is always put in, so every "др"
  * typed became "др.", and "Вл. ^" made every "вл" "Вл.".
  */
 class Abbreviations(entries: List<Entry>) {

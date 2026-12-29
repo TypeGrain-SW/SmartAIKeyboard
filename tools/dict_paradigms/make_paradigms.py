@@ -46,7 +46,13 @@ How a form's count is worked out:
   - seeds/<lang>.txt: lemmas checked by hand that the list has no form of ("стилизация", "линукс"),
     or too few uses for the forms people type, each with a size added to its lexeme's. A third column
     "all" adds every form of the lexeme whatever its expected count (#595); a participle ("обновлённый")
-    names its whole paradigm and is sized like a qualitative adjective.
+    names its whole paradigm and is sized like a qualitative adjective. A third column "form" adds the
+    word as it is (SEED_AS_IS, #703): forms written by hand of a word neither dictionary knows.
+  - Whole paradigms (FILL_*, #703): a lexeme the list shows FILL_MIN_USES times or more gets every form
+    it still lacks that the second dictionary has too, with GENERATED_MIN_COUNT, but for the rare groups
+    (RARE_GROUP, FILL_SKIP_GROUP).
+  - drop/<lang>.txt: corpus words that are no word and stand for no one word ("есеис"), left out of the
+    list (#703); a word the second dictionary has is never dropped.
   - Real forms one spelling slip from a word of the list (SLIP_TWIN_*, #848): added when a second
     dictionary (SECOND_DICTIONARIES) has them too, with GENERATED_MIN_COUNT.
 """
@@ -99,11 +105,22 @@ MIN_SEEN_SHARE = 0.05
 # an adjective too, plural of a noun), not only those expected MIN_EST times (#595). The "наи-", "по-"
 # and superlative forms ("наифутуристичнейший") are left out: nobody types them.
 SEED_ALL_FORMS = 'all'
+# A seed line "form<TAB>size<TAB>form" adds that one word as it is, with no paradigm (#703): the forms
+# of a word neither the morphology nor the second dictionary knows, written by hand ("докачиваться").
+SEED_AS_IS = 'form'
 # Whether the "ё" (or "е") spelling of a form the list has in the other spelling is added (#614), for a
 # seeded lexeme. For every lexeme it added about a thousand forms and cost the keyboard 1.2 points of
 # the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
 YO_COMPLETION = True
 RARE_GROUP = re.compile('наи|Supr|Cmp2')
+# Uses the list must show of a lexeme, over all its forms, before the forms it lacks are filled in from the
+# morphology, where the second dictionary has them too (#703): "знахарь" brings "знахари", "санкционировать"
+# its participles.
+FILL_MIN_USES = 20
+# Groups of forms the fill leaves out: active participles and present passive ones ("покрасившими",
+# "читаемыми") were 152,000 of the 292,000 forms it found, and are seldom typed; a lexeme that shows them
+# gets them from the main step as before.
+FILL_SKIP_GROUP = re.compile(r'^PRT[FS],(actv|pssv,pres)')
 # Real forms one spelling slip from a word of the dictionary (#848): a form of this many letters or more
 # that the morphology dictionary has and the list lacks, which becomes a word of the list with one letter
 # written for another as assets/spelling/<lang>.txt has it ("митрополия" and "метрополия", "развевающаяся"
@@ -391,6 +408,40 @@ def slip_twins(m, words, known, left_out, slips):
     return sorted(out)
 
 
+def drop_junk(lang, corpus, second):
+    """[corpus] without the words of drop/<lang>.txt (#829, #703): corpus words that are no word, with no
+    one word they stand for. A word the second dictionary has, in either case, is never dropped."""
+    path = os.path.join(HERE, 'drop', f'{lang}.txt')
+    words = {w for w, _ in read_pairs(path)}
+    if second:
+        for w in sorted(words):
+            if second(w) or second(w.capitalize()):
+                sys.exit(f'{path}: "{w}" is a word of the second dictionary; it is not dropped')
+    return {w: c for w, c in corpus.items() if w not in words}
+
+
+def fill_paradigms(m, lexemes, known, left_out, second, min_uses=FILL_MIN_USES):
+    """The forms that fill the paradigms of lexemes the list shows (#703): every addable form of a lexeme
+    with FILL_MIN_USES uses or more in the list (or seeded), not [known] (folded) nor [left_out], not a
+    superlative, "наи-" or "по-" comparative (RARE_GROUP) nor in FILL_SKIP_GROUP, that the second dictionary
+    has too, in either spelling. A form
+    with "ё" is added in both spellings, as the other steps do."""
+    if not second:
+        return set()
+    out = set()
+    for lx in lexemes.values():
+        if sum(lx.seen.values()) < min_uses and not lx.seeded:
+            continue
+        for form, _, addable, group in lx.forms:
+            folded = m.fold(form)
+            if (not addable or folded in known or folded in left_out
+                    or (group and (RARE_GROUP.search(group) or FILL_SKIP_GROUP.search(group)))):
+                continue
+            if second(form) or second(folded):
+                out |= {form, folded}
+    return out
+
+
 def second_dictionary(lang):
     """A test of whether the second dictionary of [lang] (SECOND_DICTIONARIES) has a word, or None for a
     language without one. Its files are downloaded into CACHE once and checked against their hashes."""
@@ -439,13 +490,15 @@ class Lexeme:
         return groups | {'NOUN,plur'} if self.seeded else groups
 
 
-def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
+def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=FILL_MIN_USES):
     if lang in NOT_NOW:
         sys.exit(f'{lang}: not now - {NOT_NOW[lang]}')
     if lang not in BACKENDS:
         sys.exit(f'{lang}: no morphology backend')
     m = BACKENDS[lang]()
     corpus, _ = read_dict(dict_path)
+    second = second_dictionary(lang)
+    corpus = drop_junk(lang, corpus, second)
     known = {m.fold(w) for w in corpus}
     exact = set(corpus)
     # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a
@@ -547,6 +600,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     for lemma, value in seeds:
         size, _, flag = value.partition('\t')
         size = float(size)
+        if flag.strip() == SEED_AS_IS:
+            seed_words[lemma] = size
+            continue
         p = m.seed(lemma)
         if p is None:
             forms = m.participle_forms(lemma) if hasattr(m, 'participle_forms') else []
@@ -602,10 +658,12 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     for word, size in seed_words.items():
         if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
+    filled = fill_paradigms(m, lexemes, known | {m.fold(w) for w in out}, excluded | misspelt, second, fill_min)
+    for word in filled:
+        out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
     found = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
                        read_slips(spelling_path(lang)))
     # Only those the second dictionary has too, in either spelling: it writes "е" for "ё".
-    second = second_dictionary(lang)
     twins = [w for w in found if second and (second(w) or second(m.fold(w)))]
     # The rest may be words or misspellings: they stay out of the dictionary, and the rarer words' slip
     # rule leaves them as typed (REAL_WORDS_MARKER), spelt as found and with "е" for "ё".
@@ -615,6 +673,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
+              f'{len(filled)} forms filling paradigms, '
               f'{len(twins)} real forms one spelling slip from a word, {len(real_words)} more left as typed; '
               f'{len(out)} forms to add', file=sys.stderr)
     return corpus, out, real_words
@@ -627,10 +686,11 @@ def main():
     ap.add_argument('--write', action='store_true', help='write the dictionary with the added forms')
     ap.add_argument('--report', help='write the added forms ("word<TAB>count") to this file')
     ap.add_argument('--min-est', type=float, default=MIN_EST, help=f'least expected count of a form added (default {MIN_EST})')
+    ap.add_argument('--fill-min', type=float, default=FILL_MIN_USES, help=f'least uses of a lexeme whose paradigm is filled (default {FILL_MIN_USES})')
     ap.add_argument('--explain', nargs='*', default=(), help='print how these forms are judged')
     args = ap.parse_args()
     path = args.dict or os.path.join(REPO, 'app/src/main/assets/dict', f'{args.lang}.txt')
-    corpus, added, real_words = build(args.lang, path, explain=set(args.explain), min_est=args.min_est)
+    corpus, added, real_words = build(args.lang, path, explain=set(args.explain), min_est=args.min_est, fill_min=args.fill_min)
     ordered = sorted(added.items(), key=lambda kv: (-kv[1], kv[0]))
     if args.report:
         with open(args.report, 'w', encoding='utf-8', newline='\n') as f:

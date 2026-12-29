@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="QWERTY ü õ ö ä">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="q" lp="%"/>
+        <key l="w" lp="^"/>
+        <key l="e" lp="~"/>
+        <key l="r" lp="|"/>
+        <key l="t" lp="["/>
+        <key l="y" lp="]"/>
+        <key l="u" lp="&lt;"/>
+        <key l="i" lp="&gt;"/>
+        <key l="o" lp="{"/>
+        <key l="p" lp="}"/>
+        <key l="ü" lp="№"/>
+        <key l="õ" lp="§"/>
+    </row>
+    <row>
+        <key l="a" lp="@"/>
+        <key l="s" lp="#"/>
+        <key l="d" lp="&amp;"/>
+        <key l="f" lp="*"/>
+        <key l="g" lp="-"/>
+        <key l="h" lp="+"/>
+        <key l="j" lp="="/>
+        <key l="k" lp="("/>
+        <key l="l" lp=")"/>
+        <key l="ö" lp="×"/>
+        <key l="ä" lp="÷"/>
+    </row>
+    <row>
+        <key l="z" lp="_"/>
+        <key l="x" lp="$"/>
+        <key l="c" lp="&quot;'’«»„“”"/>
+        <key l="v" lp=":"/>
+        <key l="b" lp=";"/>
+        <key l="n" lp="/"/>
+        <key l="m" lp="?"/>
+    </row>
+</keyboard>

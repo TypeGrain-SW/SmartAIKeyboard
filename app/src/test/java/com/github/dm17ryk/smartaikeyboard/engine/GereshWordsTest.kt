@@ -64,7 +64,8 @@ class GereshWordsTest {
         assertTrue("some words with a geresh: ${marked.size}", marked.size > 4000)
         val bad = marked.filter { !Regex("[א-ת]+(?:'[א-ת]+){1,3}|[א-ת]+(?:'[א-ת]+){0,2}[גדזץתטח]'").matches(it) }
         assertEquals("words with a mark in a place it is not written: ${bad.take(20)}", emptyList<String>(), bad)
-        assertTrue(marked.none { it.last() in "כמנפצ" })
+        // The ones that end in פ are the loan words of #868 (ג'יפ, צ'יפ), counted by their own rule.
+        assertTrue(marked.none { it.last() in "כמנצ" })
         // The spoken word ("guys") and the ones with a geresh at the end are words; the abbreviation points and
         // a common word with a closing quote after it are not.
         for (w in listOf("חבר'ה", "החבר'ה", "קולג'", "סנדוויץ'", "מאץ'", "פיץ'", "סמית'", "בייג'ינג", "ג'ורג'", "ג'ינג'י", "צ'רצ'יל"))

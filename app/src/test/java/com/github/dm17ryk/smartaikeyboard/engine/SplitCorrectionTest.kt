@@ -260,6 +260,68 @@ class SplitCorrectionTest {
         assertEquals("kormidan ow", r.suggestions.first().text)
     }
 
+    /** A last key hit in its middle, or near its right edge ([dx]), after letters hit in the middle. */
+    private fun lastTouch(typed: String, dx: Float): List<Touch?> = List(typed.length - 1) { Touch(0f, 0f) } + Touch(dx, 0f)
+
+    @Test
+    fun `a particle glued onto a word it is written after becomes a word (#885)`() {
+        for ((typed, right) in listOf(
+            "ктож" to "кто ж", "гдеж" to "где ж", "этож" to "это ж", "кудаж" to "куда ж", "чегож" to "чего ж",
+            "лучшеб" to "лучше б", "почемуб" to "почему б", "яж" to "я ж", "чтож" to "что ж", "чеж" to "че ж",
+            "хотяб" to "хотя б", "былоб" to "было б",
+        )) {
+            for (previous in listOf(null, BigramModel.START, "и")) {
+                assertAuto(ru, right, typed, previous)
+                val r = ru.correct(typed, previous, lastTouch(typed, 0.1f))
+                assertEquals("$previous $typed: $r", right, r.autoCorrection)
+                assertEquals("$previous $typed: $r", right, r.suggestions.first().text)
+            }
+        }
+        assertAuto(ru, "Кто ж", "Ктож", BigramModel.START)
+    }
+
+    @Test
+    fun `a particle glued onto another common word is never dropped (#885)`() {
+        for (typed in listOf("какж", "когдаж", "тамж", "почемуж", "ещеб", "можноб", "былаб", "онаб")) {
+            for (previous in listOf(null, BigramModel.START, "и")) {
+                val r = ru.correct(typed, previous)
+                assertNull("$previous $typed: $r", r.autoCorrection)
+                // The two words lead the strip, one tap away.
+                assertTrue("$previous $typed: $r", r.suggestions.first().text.endsWith(" " + typed.last()))
+            }
+        }
+        // Two letters: no reading is near enough, and the word stays.
+        assertAuto(ru, null, "яб", BigramModel.START)
+    }
+
+    @Test
+    fun `a last key hit near its edge is a slip, not a particle (#885)`() {
+        for ((typed, word) in listOf("ктож" to "кто", "гдеж" to "где", "какж" to "как", "лучшеб" to "лучше")) {
+            for (dx in listOf(-0.45f, 0.45f)) {
+                val r = ru.correct(typed, BigramModel.START, lastTouch(typed, dx))
+                assertEquals("$typed $dx: $r", word, r.autoCorrection)
+            }
+        }
+        // "б" is next to "ь": the finger touched two keys.
+        assertAuto(ru, "опять", "опятьб")
+    }
+
+    @Test
+    fun `words that end in a particle's letter are no glued particle (#885)`() {
+        for (word in listOf("уж", "аж", "муж", "нож", "чтоб", "яблок")) assertAuto(ru, null, word, "и")
+        // The letter is kept in the longer word, and "над" is no "на б".
+        assertAuto(ru, "тоже", "тож")
+        assertAuto(ru, "даже", "даж")
+        assertAuto(ru, "над", "наб")
+    }
+
+    @Test
+    fun `a word fixed by hand to the word without the particle stays so (#885)`() {
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { repeat(2) { learnFix("ктож", "кто") } }
+        assertAuto(c, "кто", "ктож")
+    }
+
     @Test
     fun `a short word is measured in letters (#384)`() {
         assertEquals(2, Corrector.letterCount("он"))

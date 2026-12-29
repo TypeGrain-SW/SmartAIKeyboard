@@ -46,11 +46,11 @@ class OpenSourceNoticesTest {
     /**
      * Asset files written for Typegrain, which need no credit: abbreviations, misspellings (and their endings, #773), phrases,
      * spelling slips, the text check's rule packs (#126), the rude words (#907), the per-language emoji word lists, the recorded
-     * key sound packs (the owner's own recordings, #529) and the bundled languages' manifests (their names
+     * key sound packs (the owner's own recordings, #529) and the five Latin layouts (#56: written by us, the places of the letters are facts) and the bundled languages' manifests (their names
      * and rules, #476). Anything else (a new dictionary, a font) needs one.
      */
     private val own = Regex(
-        """(abbrev|misspell|phrases|spelling|rules|rude)/[^/]+\.txt|misspell/[a-z]{2,3}\.endings|emoji/[a-z]{2,3}\.txt|sound_packs/[a-z_]+/[^/]+\.(wav|json)|langpacks/[A-Za-z0-9-]+/manifest\.json""",
+        """(abbrev|misspell|phrases|spelling|rules|rude)/[^/]+\.txt|misspell/[a-z]{2,3}\.endings|emoji/[a-z]{2,3}\.txt|sound_packs/[a-z_]+/[^/]+\.(wav|json)|langpacks/[A-Za-z0-9-]+/manifest\.json|layouts/(qwerty|qwertz|azerty|colemak|dvorak)\.xml""",
     )
 
     /** The files of [files] that are neither a notice, nor credited in [credits], nor Typegrain's own. */

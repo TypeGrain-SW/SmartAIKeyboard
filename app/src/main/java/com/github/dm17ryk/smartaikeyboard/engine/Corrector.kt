@@ -66,6 +66,8 @@ class Corrector(
     wordMarks: String = "",
     /** [LanguageRules.rareSpellingSlipLength]: where [Config.spellingSlipRareLength] leaves it to the language. */
     private val rareSpellingSlipLength: Int = Int.MAX_VALUE,
+    /** [LanguageRules.gluedParticles]: letters that are a word of their own when typed onto a word ([gluedParticle]). */
+    private val gluedParticles: String = "",
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -1201,8 +1203,13 @@ class Corrector(
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (userWords.holds(w)) return true
-        if (!isPlausibleSpelling(w)) return false
-        return lexicon.contains(w) || wordPrefixes.any { pre ->
+        // A word of the dictionary is spelled right whatever letter ends it: Hebrew's rule that a regular
+        // letter (כ מ נ פ צ) never ends a word is for the typos of the word with the final form ("כספ"),
+        // and the loan words that do end in פ (טיפ, קליפ) are listed (#868). So the rule only judges the
+        // words that are not listed.
+        // A prefix and a listed word end in the same letter, so they follow the same way.
+        if (lexicon.contains(w)) return true
+        return wordPrefixes.any { pre ->
             w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
         }
     }
@@ -1475,6 +1482,8 @@ class Corrector(
         var nearOffer: Suggestion? = null
         // What goes in where the pick is a form that is a common word misspelt ([misspeltForms], #829).
         var misspeltPick: Pick? = null
+        // A word with a particle glued on that would have lost the particle ([gluedParticle], #885).
+        var particleSplit: Suggestion? = null
         val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -1541,7 +1550,12 @@ class Corrector(
                 // with the form among the readings, so the form still keeps a farther word out; and it
                 // stays the pick until the word before has asked for its right form (#322).
                 val misspeltFix = verdict.text?.takeIf { it !in trusted }?.let(misspeltForms::get)
-                if (misspeltFix != null) {
+                val glued = ranked.firstOrNull { it.text == verdict.text && it.text !in learned }
+                    ?.let { gluedParticle(lower, it, touches?.takeIf { t -> t.size == lower.length }?.last(), context) }
+                if (glued != null) {
+                    particleSplit = glued.split
+                    glued.pick
+                } else if (misspeltFix != null) {
                     val next = pickable.firstOrNull { it.text != verdict.text }
                     misspeltPick = if (next != null && next.text in misspeltFix) Pick(next.text) else Pick(null, Kept.OFFERED)
                     verdict
@@ -1632,6 +1646,7 @@ class Corrector(
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
+            particleSplit != null -> listOf(particleSplit) + inStrip.filter { it.text != particleSplit.text }
             heldForm != null && auto == null -> listOf(heldForm) + inStrip.filter { it.text != heldForm.text }
             nearOffer != null && auto == null -> listOf(nearOffer) + inStrip.filter { it.text != nearOffer.text }
             // The word one edit away that kept a dictionary word from a jump of two edits (#571).
@@ -2317,6 +2332,42 @@ class Corrector(
             return Pick(null, Kept.PREFIXED)
         }
         return Pick(text)
+    }
+
+    /** [gluedParticle]'s answer: what goes in, and the two words, which lead the strip. */
+    private class GluedParticle(val pick: Pick, val split: Suggestion)
+
+    /**
+     * [typed] is a word with a one-letter particle glued on ([gluedParticles], "ктож" is "кто ж") and
+     * [picked], the word about to go in, drops that letter ("кто") or reads it as another key ("яд" for
+     * "яж") (#885). Where the word pair data has the word with the particle, the two words go in, over a
+     * word with another last letter only within [GLUED_OTHER_KEY_LEAD] of it ("наб" is "над", not "на б").
+     * Where it does not, one of the [GLUED_WORDS] most common words is left as typed instead of losing
+     * the letter, unless the finger may have touched two keys at once ("опятьб": "б" is next to "ь"). A
+     * last key hit near its edge ([touch]) is a slip: null, and [picked] goes in as before.
+     */
+    private fun gluedParticle(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
+        val particle = typed.last()
+        if (particle !in gluedParticles || typed.length < 2 || particle in picked.text.drop(typed.length - 1)) return null
+        if (touch != null && maxOf(abs(touch.dx), abs(touch.dy)) >= SLIPPED_TOUCH) return null
+        val stem = typed.dropLast(1)
+        val dropped = spellingKey(picked.text) == spellingKey(stem)
+        // The word before the particle: as typed, or with the one slip that [picked] puts right in it.
+        val word = when {
+            dropped -> picked.text
+            lexicon.contains(stem) -> stem
+            picked.text.length == stem.length && isOneSlip(stem, picked.text) -> picked.text
+            else -> return null
+        }
+        val right = particle.toString()
+        val id = lexicon.rank(word) ?: return null
+        val split = split(word, right, splitLogProb(context, word, right) ?: return null, config.splitCost)
+        val paired = lexicon.rank(right)?.let { bigrams?.hasPair(id, it) } == true
+        return when {
+            paired && (word == picked.text || picked.score - split.score <= GLUED_OTHER_KEY_LEAD) -> GluedParticle(Pick(split.text), split)
+            dropped && picked.cost >= config.extraCost && id < GLUED_WORDS -> GluedParticle(Pick(null, Kept.OFFERED), split)
+            else -> null
+        }
     }
 
     /**
@@ -4059,6 +4110,22 @@ class Corrector(
         private const val COST_EPSILON = 1e-9
         /** Even a touch right on the border between two keys costs a little. */
         private const val MIN_TOUCH_SUB_COST = 0.15
+
+        /** How far from its key's centre, in key widths, a hit is a slip and no particle ([gluedParticle]). */
+        private const val SLIPPED_TOUCH = 0.4f
+
+        /**
+         * The most a word with another last letter may lead the word and its particle by where the two words
+         * still go in ([gluedParticle]): "яд" leads "я ж" by 3.0 at most, "над" leads "на б" by 4.3 or more.
+         */
+        private const val GLUED_OTHER_KEY_LEAD = 3.5
+
+        /**
+         * The most common words that are left as typed with a particle glued on and no such pair in the
+         * word pair data ([gluedParticle]). With 1,000 no figure of the corrector and context evals moves;
+         * with 20,000 a stray last key is put right less often (89.2% for 89.4%).
+         */
+        private const val GLUED_WORDS = 1000
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours

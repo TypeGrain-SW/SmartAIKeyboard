@@ -44,6 +44,9 @@ Changes made here: kept words with count >= 20; removed likely subtitle typos
 glued pairs of function words, and Hebrew words ending in a non-final letter form.
 Added to en.txt: a few technical terms the subtitles lack (gpt, llm, ios, sql, css,
 json, apk), with counts like those of similar terms already in the list (api, cpu, usb).
+Words glued by a lost space (#931): 847 more entries of en.txt that are two common words written together
+("aboutyou", "aboutthe"), at least ten times rarer than the pair, are taken out. They are found by
+tools/dict_glued/drop_glued.py and read by hand (its drop/en.txt and keep/en.txt).
 Format: one "word<TAB>count" line per word.
 
 Common misspellings (#205): the lists still hold common misspellings with high counts
@@ -96,6 +99,17 @@ Movie and TV Subtitles", LREC 2016. The OPUS terms of the corpus could not be re
 FrequencyWords is built from this very corpus, and the words with a geresh are shared on the same ground, under
 CC BY-SA 4.0, as the rest of he.txt. The words of Hebrew Wikipedia that the keyboard was measured on (CC BY-SA 4.0)
 are not part of the list or the repository.
+
+Hebrew loan words that end in the letter פ (#868): the FrequencyWords cleaning drops every word that ends in a
+non-final letter form, which removes the typos of a word with a final ף ("סופ" for "סוף") and with them the loan
+words written with the plain פ ("טיפ", "קליפ", "פופ", "סטארטאפ"). 179 are added to the "#added" block (see above:
+counted words that move no share of the own words), each at its place by count, counted by tools/make_he_pe.py in the same OpenSubtitles 2018 Hebrew text (OPUS, mono/he.txt.gz)
+as the words with a geresh above: count >= 100 (>= 30 from five letters), at least three letters, and the form with
+the final ף is not the common one (the typed form has a quarter of its count at least; a word of three letters
+without a geresh needs 1,000 and three times the count of the form with ף, since it takes the prefixes too). A word with a prefix of
+another that is in is left out, the keyboard reads the prefix. The other lines are unchanged. Only counts are taken,
+as for the rest of the list; the OPUS terms of the corpus could not be read when this was written, and the words
+are shared on the ground of FrequencyWords, under CC BY-SA 4.0, as above.
 
 Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
 names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata

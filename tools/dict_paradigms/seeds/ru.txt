@@ -1347,3 +1347,100 @@
 чипсик	100	all
 пранк	200	all
 отрисовывать	200	all
+# #703: words of the logs of 2026-12-22 to 26 whose lexeme the list shows in no form. Without the "all"
+# column, a seed's paradigm is filled like that of a lexeme the list shows (FILL_MIN_USES): every form the
+# second dictionary has too.
+заговорщица	100
+рябой	100
+пупырышек	100
+отмазываться	100
+военторг	100
+# #703: forms written by hand of words neither dictionary of the tool has ("техрампортом" for "техпаспортом" got no
+# candidate; "докачивпться" became "оканчиваться"; "задолбаюсь" stayed unknown). Each line "form<TAB>size<TAB>form" is one form, added as it is.
+техпаспорта	50	form
+техпаспорту	50	form
+техпаспортом	50	form
+техпаспорте	50	form
+техпаспорты	50	form
+техпаспортов	50	form
+техпаспортам	50	form
+техпаспортами	50	form
+техпаспортах	50	form
+докачать	50	form
+докачаю	50	form
+докачаешь	50	form
+докачает	50	form
+докачаем	50	form
+докачаете	50	form
+докачают	50	form
+докачал	50	form
+докачала	50	form
+докачало	50	form
+докачали	50	form
+докачай	50	form
+докачайте	50	form
+докачав	50	form
+докачивать	50	form
+докачиваю	50	form
+докачиваешь	50	form
+докачивает	50	form
+докачиваем	50	form
+докачиваете	50	form
+докачивают	50	form
+докачивал	50	form
+докачивала	50	form
+докачивало	50	form
+докачивали	50	form
+докачивай	50	form
+докачивайте	50	form
+докачивая	50	form
+докачиваться	50	form
+докачиваюсь	50	form
+докачиваешься	50	form
+докачивается	50	form
+докачиваемся	50	form
+докачиваетесь	50	form
+докачиваются	50	form
+докачивался	50	form
+докачивалась	50	form
+докачивалось	50	form
+докачивались	50	form
+докачаться	50	form
+докачаюсь	50	form
+докачаешься	50	form
+докачается	50	form
+докачаемся	50	form
+докачаетесь	50	form
+докачаются	50	form
+докачался	50	form
+докачалась	50	form
+докачалось	50	form
+докачались	50	form
+задолбать	50	form
+задолбаю	50	form
+задолбаешь	50	form
+задолбает	50	form
+задолбаем	50	form
+задолбаете	50	form
+задолбают	50	form
+задолбала	50	form
+задолбайте	50	form
+задолбаться	50	form
+задолбаюсь	50	form
+задолбаешься	50	form
+задолбается	50	form
+задолбаемся	50	form
+задолбаетесь	50	form
+задолбаются	50	form
+задолбалась	50	form
+задолбались	50	form
+# #703: forms the second dictionary lacks of words the list has ("печенька", "бизнес"), found as real forms that #829 no
+# longer puts in when typed with a slip (review of #875).
+печеньке	50	form
+печенькам	50	form
+печеньках	50	form
+бизнесам	50	form
+бизнесами	50	form
+бизнесах	50	form
+бизнесов	50	form
+бизнесы	50	form

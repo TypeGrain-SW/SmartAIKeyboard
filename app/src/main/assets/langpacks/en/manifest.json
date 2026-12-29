@@ -1,5 +1,6 @@
 {
-  "format": 1,
+  "format": 3,
+  "minFormat": 2,
   "kind": "language",
   "id": "en",
   "version": 0,

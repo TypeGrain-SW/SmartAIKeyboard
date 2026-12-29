@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="ЯВЕРТЪ">
+    <row>
+        <key l="1" lp="1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ⁶" hint="false"/>
+        <key l="7" lp="7 ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ⁹" hint="false"/>
+        <key l="0" lp="0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="я" lp="%"/>
+        <key l="в" lp="^"/>
+        <key l="е" lp="~"/>
+        <key l="р" lp="|"/>
+        <key l="т" lp="["/>
+        <key l="ъ" lp="]"/>
+        <key l="у" lp="&lt;"/>
+        <key l="и" lp="&gt;"/>
+        <key l="о" lp="{"/>
+        <key l="п" lp="}"/>
+        <key l="ч" lp="№"/>
+    </row>
+    <row>
+        <key l="а" lp="@"/>
+        <key l="с" lp="#"/>
+        <key l="д" lp="&amp;"/>
+        <key l="ф" lp="*"/>
+        <key l="г" lp="-"/>
+        <key l="х" lp="+"/>
+        <key l="й" lp="="/>
+        <key l="к" lp="("/>
+        <key l="л" lp=")"/>
+        <key l="ш" lp="×"/>
+        <key l="щ" lp="÷"/>
+    </row>
+    <row>
+        <key l="з" lp="_"/>
+        <key l="ь" lp="$"/>
+        <key l="ц" lp="&quot;'’«»„“”"/>
+        <key l="ж" lp=":"/>
+        <key l="б" lp=";"/>
+        <key l="н" lp="/"/>
+        <key l="м" lp="?"/>
+        <key l="ю" lp="€£¥"/>
+    </row>
+</keyboard>
