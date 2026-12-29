@@ -135,6 +135,17 @@ class WrongLettersServiceTest {
     }
 
     @Test
+    fun `no offer for letters typed before the rest of a word`() {
+        edit.setText("x")
+        edit.setSelection(0)
+        report()
+        type("ghbdtn")
+        settle()
+        assertEquals("ghbdtnx", edit.text.toString())
+        assertNull(shownOffer())
+    }
+
+    @Test
     fun `a learned word is no wrong letters`() {
         correctors().get("en")!!.addUserWord("ghbdtn", WordSource.UNKNOWN)
         type("ghbdtn")
