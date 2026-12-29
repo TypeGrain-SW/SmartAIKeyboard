@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The words, names and short forms of a language pack, chosen from plain sentences (#989, part of #476). make_pack.py runs it.
+The words, names and short forms of a language pack, chosen from plain sentences (#989, part of #476). The pack builder runs it.
 
 The mix. Tatoeba is small and close to how people write to each other, Wikipedia is large and formal. A word's
 frequency is  weight * (its share of Tatoeba) + (1 - weight) * (its share of Wikipedia);  the weight was chosen on the
@@ -10,7 +10,7 @@ sentence.
 A sentence is left out of the count when MAX_FRAME others have the same FRAME words at its start or behind its first
 two: the articles a bot wrote about every village ("Монтеро — муніципалітет у Франції, у регіоні ...").
 
-What is left out, one rule after another (the reason goes to dropped.tsv, for a person to read):
+What is left out, one rule after another (Cleaner.dropped keeps the reason, for a person to read):
   rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia
   letter   a single letter that is no word of its own
   code     written in capitals nearly always: abbreviations, codes and Roman numbers (the common abbreviations go into
@@ -42,7 +42,7 @@ MIN_COUNT, MIN_PAGES = 12, 5
 MIN_TATOEBA = 2
 MIN_NAME_PAGES = 25
 LETTER_SHARE = 1e-4
-CODE_SHARE = 0.8
+CODE_SHARE, CODE_INSIDE = 0.8, 0.4
 NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
@@ -53,6 +53,7 @@ KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
+PRONOUN = re.compile(r"[^\W\d_](?:'.*)?")  # English "I", "I'm": a capital, but no name
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'lb'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
@@ -213,7 +214,7 @@ class Cleaner:
 
     def is_talked_name(self, word):
         """Whether Tatoeba has the word as a name, whatever else it is: its "Том" is nearly never the volume of a book."""
-        return self.is_name(word) or self.is_name(word, (self.talk,))
+        return not PRONOUN.fullmatch(word) and (self.is_name(word) or self.is_name(word, (self.talk,)))
 
     def frequency(self, word):
         wiki = self.wiki.share(word)
@@ -226,7 +227,9 @@ class Cleaner:
         if len(word) == 1:
             # "y", "o" are words; "b", "c" are names of things.
             return None if talk.count[word] - talk.capital[word] >= LETTER_SHARE * talk.total else 'letter'
-        if inside and (talk.upper[word] + wiki.upper[word]) >= CODE_SHARE * inside and talk.lower[word] < KNOWN:
+        upper = talk.upper[word] + wiki.upper[word]
+        # How a word is written at the start of a sentence is not counted: one that mostly stands there is no code.
+        if inside and talk.lower[word] < KNOWN and upper >= max(CODE_SHARE * inside, CODE_INSIDE * (talk.count[word] + wiki.count[word])):
             return 'code'
         if talk.count[word] < MIN_TATOEBA and (wiki.count[word] < MIN_COUNT or wiki.pages[word] < MIN_PAGES):
             return 'rare'
@@ -314,7 +317,7 @@ class Cleaner:
             forms = [s.best[word] for s in (self.wiki, self.talk) if word in s.best]
             form = max(forms)[1]
             if len(form) > 1 and form.isupper():
-                form = form[0] + form[1:].lower()
+                form = form[0] + word[1:]
             out.append(form if share >= NAME_SHARE else form + ' ?')
         return out
 
@@ -329,7 +332,9 @@ class Cleaner:
                 continue
             inside = sum(s.lower[word] + s.capital[word] for s in (self.talk, self.wiki))
             sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2)
-            out.append(word.upper() + ('' if sure else ' ?'))
+            form = max(s.best[word] for s in (self.talk, self.wiki) if word in s.best)[1]  # as written: "İTÜ"
+            if form.isupper():
+                out.append(form + ('' if sure else ' ?'))
         return sorted(out)
 
 def ranked(words, limit):
