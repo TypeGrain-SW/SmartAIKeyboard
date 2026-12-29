@@ -12,6 +12,8 @@
     <string name="languages_state_off">כבויה</string>
     <string name="languages_switch">%1$s במקלדת</string>
     <string name="languages_last">שפה אחת תמיד נשארת פעילה. כדי לכבות את %1$s, הפעילו קודם שפה אחרת.</string>
+    <string name="languages_shared">עמוד אחד לשפות עם אותן אותיות</string>
+    <string name="languages_shared_note">שפות עם אותם מקשים חולקות עמוד אחד, ומקש הרווח לא מחליף ביניהן. העמוד פועל בשפה הראשונה מביניהן, לפי הסדר שלמעלה. לחיצה ארוכה על מקש מציגה את האותיות של כל השפות שלכם באלפבית הזה. כבוי: לכל שפה עמוד משלה.</string>
     <string name="languages_open">בחירת פריסה</string>
     <string name="languages_full">תיקונים והצעות</string>
     <string name="languages_layout_only">פריסה בלבד, לומדת את המילים שלכם</string>

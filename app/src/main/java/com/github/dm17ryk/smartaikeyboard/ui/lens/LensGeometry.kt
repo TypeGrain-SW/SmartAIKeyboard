@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui.lens
 
+import com.github.dm17ryk.smartaikeyboard.ui.popupColumns
 import kotlin.math.ceil
 import kotlin.math.hypot
 
@@ -154,18 +155,16 @@ data class LensExtrasGrid(val box: LensRect, val cells: List<LensRect>) {
     fun at(p: LensPoint): Int = cells.indexOfFirst { it.contains(p) }
 
     companion object {
-        /** As many options in a row as the long-press popup puts there. */
-        const val MAX_COLUMNS = 5
-
         /**
          * The grid of [count] options for the key whose face is [key], each cell [cellW] x [cellH] px with
-         * [pad] px around them, as the popup lays them out: up to [MAX_COLUMNS] a row, the first option over
-         * the key's column, the first row next to the key. It goes above the key where it fits in [area],
-         * else below it, else as high as [area] allows (over the key). Narrower cells when [area] is too narrow.
+         * [pad] px around them, as the popup lays them out: as many a row as there ([popupColumns]), the
+         * first option over the key's column, the first row next to the key. It goes above the key where it
+         * fits in [area], else below it, else as high as [area] allows (over the key). Narrower cells when
+         * [area] is too narrow.
          */
         fun layout(count: Int, key: LensRect, cellW: Float, cellH: Float, pad: Float, area: LensRect): LensExtrasGrid {
             if (count <= 0) return LensExtrasGrid(key, emptyList())
-            val columns = minOf(MAX_COLUMNS, count)
+            val columns = popupColumns(count)
             val rows = ceil(count / columns.toFloat()).toInt()
             val w = minOf(cellW, (area.width - 2f * pad) / columns)
             val boxW = columns * w + 2f * pad

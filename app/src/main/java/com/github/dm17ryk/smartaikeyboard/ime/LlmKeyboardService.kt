@@ -98,6 +98,7 @@ class LlmKeyboardService : InputMethodService() {
     private val keyboardLanguages by lazy { KeyboardLanguages(this) }
     /** What the settings held when [languages] was read ([reloadLanguages]). */
     private var languagesStored: List<Any?>? = null
+    /** The letter pages; languages with the same letters share one, which goes by the first of them (#981). */
     private lateinit var languages: List<KeyboardLanguage>
     private var currentLangIndex: Int = 0
         set(value) {
@@ -626,9 +627,9 @@ class LlmKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         languagesStored = keyboardLanguages.stored()
-        languages = keyboardLanguages.enabled()
+        languages = keyboardLanguages.pages()
         val sysLang = resources.configuration.locales[0].language
-        currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
+        currentLangIndex = languages.indexOfFirst { page -> page.all.any { it.id.equals(sysLang, true) } }.coerceAtLeast(0)
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
@@ -3242,8 +3243,8 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * The languages as the settings have them now (#476). The one on screen stays when it is still on;
-     * else the first one comes. True when the keys on screen are another language's or layout's, so they
+     * The languages as the settings have them now (#476). The one on screen stays when it is still on; else
+     * one that was typed on its page (#981), else the first one. True when the keys on screen are another language's or layout's, so they
      * need building again.
      */
     private fun reloadLanguages(): Boolean {
@@ -3253,8 +3254,8 @@ class LlmKeyboardService : InputMethodService() {
         val wordsChanged = correctors.packsChanged()
         forgetLanguageFiles()
         val before = languages.getOrNull(currentLangIndex)
-        languages = keyboardLanguages.enabled()
-        currentLangIndex = languages.indexOfFirst { it.id == before?.id }.coerceAtLeast(0)
+        languages = keyboardLanguages.pages()
+        currentLangIndex = before?.all.orEmpty().firstNotNullOfOrNull { was -> pageOf(was.id) } ?: 0
         if (languages[currentLangIndex] == before) {
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
@@ -3307,10 +3308,10 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun applyStartLanguage(info: EditorInfo): Boolean {
         val code = appLanguages.startLanguage(
-            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.id },
+            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.flatMap { page -> page.all.map { it.id } },
         ) ?: return false
-        val index = languages.indexOfFirst { it.id == code }
-        if (index < 0 || index == currentLangIndex) return false
+        val index = pageOf(code)
+        if (index == null || index == currentLangIndex) return false
         session.reset()
         currentLangIndex = index
         requestCorrector()
@@ -4075,7 +4076,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The word typed on the wrong letters goes in as meant, and the letters change to [lang]'s; nothing is learned from it. */
     private fun pickOtherLetters(ic: InputConnection, text: String, lang: String) {
-        if (languages.none { it.id == lang }) return
+        if (pageOf(lang) == null) return
         lastSpaceAt = 0L
         sessionEdit(ic) { session.replaceWord(text) }
         changeLetters(lang, text)
@@ -4083,8 +4084,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [word], typed on the wrong letters, is in the text as meant: the letters change to those of [lang]. */
     private fun changeLetters(lang: String, word: String) {
-        val index = languages.indexOfFirst { it.id == lang }
-        if (index < 0) return
+        val index = pageOf(lang) ?: return
         DebugLog.event("wrong_letters", "from" to currentLangCode(), "to" to lang, "len" to word.length)
         switchLang(index - currentLangIndex)
     }
@@ -4758,7 +4758,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         styleOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -4900,7 +4900,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         translateOpen = true
         markActive()
-        panel.open(languages.map { it.id })
+        panel.open(languages.flatMap { page -> page.all.map { it.id } })
         showSuggestions(session.currentWord)
     }
 
@@ -5109,6 +5109,9 @@ class LlmKeyboardService : InputMethodService() {
         if (extracted.selectionStart != extracted.selectionEnd) return -1
         return extracted.startOffset + extracted.selectionStart
     }
+
+    /** The index of the page the language [id] is typed on; null when it is not on. */
+    private fun pageOf(id: String): Int? = languages.indexOfFirst { it.types(id) }.takeIf { it >= 0 }
 
     private fun wrapIndex(i: Int): Int {
         val n = languages.size; var x = i % n; if (x < 0) x += n; return x

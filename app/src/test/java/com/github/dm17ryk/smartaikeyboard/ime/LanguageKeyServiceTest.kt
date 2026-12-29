@@ -5,6 +5,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -17,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,6 +33,7 @@ class LanguageKeyServiceTest {
     @After
     fun tearDown() {
         if (::keyboard.isInitialized) keyboard.close()
+        TestPacks.clear(ctx)
         ctx.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
@@ -84,6 +87,78 @@ class LanguageKeyServiceTest {
         languages.setLayout("en", "qwerty")
         show()
         assertEquals("QWERTY", QWERTY_WORD, correctors.get("en")!!.correct(AZERTY_SLIP).autoCorrection)
+    }
+
+    // ------------------------------------------------------------------ one page for several languages (#981)
+
+    /** Spanish on QWERTY, after the three bundled languages. */
+    private fun spanish() {
+        TestPacks.install(ctx, "es")
+        assertTrue(languages.setOn("es", true))
+        assertTrue(languages.setLayout("es", "qwerty"))
+    }
+
+    /** The long press of [key] on the page shown. */
+    private fun options(key: String): List<String> {
+        val pages = own("languages") as List<*>
+        val page = pages[own("currentLangIndex") as Int] as KeyboardLanguage
+        return page.spec.letterRows.flatMap { it.keys }.single { it.label == key }.options
+    }
+
+    /** The second long-press letter of the key [key] as it is drawn, after the sign in its corner. */
+    private fun drawnSecond(key: String): String? = (own("dyn") as DynamicKeyboardView).run {
+        assertTrue(showLensOver(key, 1))
+        lensForTests.focusedExtra.also { closeLens() }
+    }
+
+    @Test
+    fun `the language key does not step between languages of one page`() {
+        spanish()
+        start("en")
+        assertEquals(listOf("he", "ru", "en"), List(3) { press(SpecialKey.LANG_NEXT) })
+        assertEquals(Triple("Русский", "English", "עברית"), peek())
+        assertEquals(listOf("/", "ñ"), options("n"))
+        assertEquals("the drawn key has Spanish first", "ó", drawnSecond("o"))
+        languages.sharedPage = false
+        show()
+        assertEquals(listOf("he", "ru", "es", "en"), List(4) { press(SpecialKey.LANG_NEXT) })
+        assertEquals(listOf("/"), options("n"))
+        assertEquals("the accents alone", "ò", drawnSecond("o"))
+    }
+
+    @Test
+    fun `a field that opens in a language of the page opens on it, in its first language`() {
+        spanish()
+        start("es")
+        assertEquals("en", language())
+        languages.setOrder(listOf("ru", "es", "he", "en"))
+        show()
+        assertEquals("the page goes by the first in the user's order", "es", language())
+        assertEquals("Español", peek().second)
+    }
+
+    @Test
+    fun `a language removed while the keyboard runs takes its letters along`() {
+        spanish()
+        start("en")
+        assertEquals(listOf("/", "ñ"), options("n"))
+        assertTrue(LanguagePacks.store(ctx).remove("es"))
+        show()
+        assertEquals("en", language())
+        assertEquals(listOf("/"), options("n"))
+        assertEquals("ò", drawnSecond("o"))
+    }
+
+    @Test
+    fun `the first language of a page turned off leaves the page to the next`() {
+        spanish()
+        start("ru")
+        assertEquals(listOf("en"), List(1) { press(SpecialKey.LANG_NEXT) })
+        languages.setOn("en", false)
+        show()
+        assertEquals("es", language())
+        assertEquals("q", firstLetter())
+        assertEquals(listOf("he", "ru", "es"), List(3) { press(SpecialKey.LANG_NEXT) })
     }
 
     private fun start(language: String) {
