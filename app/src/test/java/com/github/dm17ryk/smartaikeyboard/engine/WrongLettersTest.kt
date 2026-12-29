@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.sim.SimKeyboard
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +67,92 @@ class WrongLettersTest {
     }
 
     /**
+     * [word] typed on the page of [here] by a finger that hits the middle of each key of the page of [there] (#982);
+     * the last one 0.4 of the way to the key of [toward], beside it.
+     */
+    private fun byPlace(here: String, there: String, word: String, toward: Char? = null): Pair<String, List<Touch?>> {
+        val aimed = SimKeyboard(TestData.letterRows(there), TestData.shiftKey(there), edgeKeysAsLetters = true)
+        val shown = SimKeyboard(TestData.letterRows(here), TestData.shiftKey(here), edgeKeysAsLetters = true)
+        val hits = word.mapIndexed { i, c ->
+            val (middle, y) = aimed.center(c)!!
+            val x = if (toward != null && i == word.lastIndex) middle + 0.4 * (aimed.center(toward)!!.first - middle) else middle
+            shown.hit(x * shown.width / aimed.width, y) as SimKeyboard.Hit.Key
+        }
+        return hits.map { it.ch }.joinToString("") to hits.map { it.touch }
+    }
+
+    private fun touchOffer(
+        here: String, typed: String, touches: List<Touch?>, corrector: Corrector = corrector(here), pages: List<WrongLetters.Page> = pages(here, LANGS),
+    ) = WrongLetters.offer(typed, places(here), pages, corrector, corrector.correct(typed, null, touches), touches, touched(here))
+
+    private fun learned(vararg words: String) = LearnedWords().apply { for (w in words) add(w, WordSource.UNKNOWN, 1L) }
+
+    private fun page(lang: String, learned: LearnedWords? = null, lexicon: Lexicon = TestData.lexicon(lang)) =
+        WrongLetters.Page(lang, places(lang), lexicon, TestData.rudeWords(lang), touched(lang), learned)
+
+    @Test
+    fun `a word typed by the phone's own places is found from the touches`() {
+        for ((here, there, word) in listOf(
+            Triple("en", "ru", "привет"), Triple("en", "ru", "сегодня"), Triple("ru", "en", "meeting"), Triple("en", "he", "שלום"), Triple("he", "en", "deadline"),
+        )) {
+            val (typed, touches) = byPlace(here, there, word)
+            assertEquals("$word typed as $typed", WrongLetters.Offer(there, word), touchOffer(here, typed, touches))
+        }
+    }
+
+    @Test
+    fun `the touches keep the capitals, and letters without a touch or picked with the lens are not read`() {
+        val (typed, touches) = byPlace("en", "ru", "сегодня")
+        assertEquals("Сегодня", touchOffer("en", typed.replaceFirstChar(Char::uppercase), touches)?.text)
+        assertNull(touchOffer("en", typed, touches.drop(1) + null))
+        assertNull(touchOffer("en", typed, touches.dropLast(1)))
+        assertNull(touchOffer("en", typed, touches.map { it?.copy(picked = true) }))
+    }
+
+    @Test
+    fun `a blocked or rude word does not hide the next best one`() {
+        val (typed, touches) = byPlace("en", "ru", "привет", toward = 'ь')
+        val two = page("ru", lexicon = Lexicon.load("привет\t100\nпривеь\t50\n".reader().buffered()))
+        assertEquals("привет", touchOffer("en", typed, touches, pages = listOf(two))?.text)
+        val blocked = fresh("en").apply { blocked = BlockedWords.of(listOf("привет")) }
+        assertEquals("привеь", touchOffer("en", typed, touches, blocked, listOf(two))?.text)
+    }
+
+    @Test
+    fun `the learned words of the other language are offered too`() {
+        val word = "квазоид"
+        assertFalse(TestData.lexicon("ru").contains(word))
+        val (typed, touches) = byPlace("en", "ru", word)
+        assertNull(touchOffer("en", typed, touches, pages = listOf(page("ru"))))
+        assertEquals(word, touchOffer("en", typed, touches, pages = listOf(page("ru", learned(word))))?.text)
+        val keys = places("ru").retype(word, places("en"))!!
+        assertNull(touchOffer("en", keys, emptyList(), pages = listOf(page("ru"))))
+        assertEquals(word, touchOffer("en", keys, emptyList(), pages = listOf(page("ru", learned(word))))?.text)
+        val blocked = fresh("en").apply { blocked = BlockedWords.of(listOf(word)) }
+        assertNull(touchOffer("en", typed, touches, blocked, listOf(page("ru", learned(word)))))
+    }
+
+    @Test
+    fun `a word right in another language that is on is left alone`() {
+        val (typed, touches) = byPlace("en", "ru", "сегодня")
+        val other = Lexicon.load("$typed\t100\nhola\t50\n".reader().buffered())
+        val same = WrongLetters.Page("es", places("en"), other, touched = touched("en"))
+        assertEquals("сегодня", touchOffer("en", typed, touches, pages = listOf(page("ru")))?.text)
+        assertNull(touchOffer("en", typed, touches, pages = listOf(page("ru"), same)))
+        val taught = WrongLetters.Page("es", places("en"), Lexicon.load("hola\t50\n".reader().buffered()), touched = touched("en"), learned = learned(typed))
+        assertNull(touchOffer("en", typed, touches, pages = listOf(page("ru"), taught)))
+    }
+
+    @Test
+    fun `a language with the letters on the screen is not guessed at`() {
+        val touches = listOf(0f, -0.4f, 0f, 0f).map { Touch(it, 0f) } // the finger was near the "o"
+        val spanish = WrongLetters.Page("es", places("en"), Lexicon.load("hola\t50\n".reader().buffered()), touched = touched("en"))
+        assertNull(touchOffer("en", "hpla", touches, pages = listOf(spanish)))
+        assertTrue(places("en").hasLettersOf(places("en")))
+        for (a in LANGS) for (b in LANGS) if (a != b) assertFalse("$a $b", places(a).hasLettersOf(places(b)))
+    }
+
+    /**
      * The words that are meant, on their own page: every word of the list, every name and the typo lists. The
      * counts are printed; the limits hold what was measured (#908).
      */
@@ -122,7 +210,9 @@ class WrongLettersTest {
 
         val placesOf = LANGS.associateWith { LetterPlaces.of(it, TestData.letterRows(it)) }
         fun places(lang: String) = placesOf.getValue(lang)
-        val pageOf = LANGS.associateWith { WrongLetters.Page(it, places(it), TestData.lexicon(it), TestData.rudeWords(it)) }
+        private val touchedOf = LANGS.associateWith { TouchedPage(TestData.letterRows(it), TestData.shiftKey(it)) }
+        fun touched(lang: String) = touchedOf.getValue(lang)
+        val pageOf = LANGS.associateWith { WrongLetters.Page(it, places(it), TestData.lexicon(it), TestData.rudeWords(it), touched(it)) }
         fun pages(here: String, on: List<String>) = on.filter { it != here }.map(pageOf::getValue)
 
         fun fresh(lang: String) = TestData.corrector(lang, withAbbreviations = true, withNames = true)

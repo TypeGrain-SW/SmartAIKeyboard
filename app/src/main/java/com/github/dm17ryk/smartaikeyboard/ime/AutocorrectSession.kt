@@ -39,6 +39,13 @@ interface TextTarget {
      * makes anyway (#838); null when it is not known so: no read is added for it.
      */
     fun selectionShown(): Boolean? = null
+    /** Where the keyboard's own edits left the cursor, no read made for it; null when that is not known. */
+    fun cursorKept(): Int? = null
+    /**
+     * Where the editor says its cursor is right now; null when it does not say or text is selected. Read only once a
+     * word was found to pick up, as [selectedNow]: the [composeBefore] that follows uses the same read.
+     */
+    fun cursorNow(): Int? = null
     /**
      * Replace the [count] characters before the cursor with [text] shown as the word being typed:
      * a word already in the field becomes composing text again. Nothing is composing when called.
@@ -97,8 +104,12 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
 
-    /** False when the user turned autocorrect off: words are never replaced, suggestions still show. */
+    /**
+     * False when the user turned autocorrect off: words are never replaced, suggestions still show. Also false
+     * in a language without a word list (#965): nearly every word is new there, and would become one the user typed before.
+     */
     var autoCorrectEnabled: Boolean = true
+        get() = field && corrector()?.hasDictionary != false
 
     /**
      * The editor stopped answering in time (#782, ReadLimit): the reads of this key give null, which
@@ -248,6 +259,8 @@ class AutocorrectSession(
         val last: CommittedWord?,
         val fields: List<Pair<String, Any?>>,
         val startOfSentence: Boolean = false,
+        /** The language [fix] is in, when the word was typed on the wrong letters ([offerOtherLetters]). */
+        val letters: String? = null,
     )
     private var recheckOffer: RecheckOffer? = null
 
@@ -282,6 +295,65 @@ class AutocorrectSession(
      * of it or the start of it, it keeps that capital (#743). Any other word, pick or move forgets it.
      */
     private var ownCapitalWord: String? = null
+
+    /** Where the word being typed starts in the field, as the keyboard's edits left it; null when that is not known. */
+    private var wordStart: Int? = null
+
+    /**
+     * The last word left or finished: its letters as [typed], [start] of it in the field and where each letter was
+     * [touches]d. Picked up again there, the letters that did not change get their touches back ([touchesBack], #971).
+     * A word [dropped] as typed (a report, a tap) also gets back who typed its capital ([autoCapital], [ownCapital]).
+     */
+    private class LeftWord(
+        val typed: String, val start: Int, val touches: List<Touch?>, val dropped: Boolean, val autoCapital: Boolean, val ownCapital: Boolean,
+    )
+    private var leftWord: LeftWord? = null
+
+    /** The word being typed ends here, before its letters are cleared ([leftWord]). */
+    private fun noteLeft(dropped: Boolean) {
+        val start = wordStart
+        wordStart = null
+        leftWord = if (start == null || touches.size != word.length) null
+            else LeftWord(currentWord, start, touches.toList(), dropped, autoCapital, ownCapital)
+    }
+
+    /**
+     * The touches of the letters of [existing], picked up right before the cursor (#971): those of [leftWord] when it
+     * starts at the same place, for the letters from its start and from its end that are still the ones typed. Null for
+     * every other letter: nothing is guessed.
+     */
+    private fun touchesBack(existing: String): List<Touch?> {
+        val back = arrayOfNulls<Touch>(existing.length)
+        val left = leftWord ?: return back.asList()
+        val same = existing.commonPrefixWith(left.typed, ignoreCase = true).length
+        val fromEnd = minOf(existing.commonSuffixWith(left.typed, ignoreCase = true).length, minOf(existing.length, left.typed.length) - same)
+        // The place is asked for only where there is something to give back.
+        if (same + fromEnd == 0 || target.cursorNow()?.minus(existing.length) != left.start) return back.asList()
+        for (i in 0 until same) back[i] = left.touches[i]
+        for (i in 1..fromEnd) back[existing.length - i] = left.touches[left.typed.length - i]
+        if (left.dropped && same > 0) {
+            autoCapital = left.autoCapital
+            ownCapital = left.ownCapital
+        }
+        return back.asList()
+    }
+
+    /**
+     * Text the user did not type is going in (a paste), or the field was emptied (the app sent it): letters found
+     * where the last word stood are not the ones typed there, so they get no touches of it (#1006).
+     */
+    fun forgetLeftWord() {
+        leftWord = null
+    }
+
+    /** A word left or finished may still get its touches back ([forgetLeftWord]). */
+    val hasLeftWord: Boolean get() = leftWord != null
+
+    /** Another field: a word at the same place there is another word. */
+    fun fieldStarted() {
+        leftWord = null
+        wordStart = null
+    }
 
     /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
@@ -481,6 +553,37 @@ class AutocorrectSession(
      */
     val recheckOffered: Pair<String, String>? get() = recheckOffer?.takeIf { word.isEmpty() }?.let { it.earlier to it.fix }
 
+    /** The language of the word in [recheckOffered], when that is the last word typed, on the wrong letters (#982). */
+    val offeredLetters: String? get() = recheckOffer?.takeIf { word.isEmpty() }?.letters
+
+    /**
+     * The word [typed], just finished with a space, was typed on the wrong letters and meant [meant] in the
+     * language [lang] (#982): it is offered as the fix of an earlier word is ([recheckOffered]), and ends as that
+     * does. Space changed nothing for it. False, with nothing offered, when another fix is, or the word is not
+     * the last one in the text any more, or the cursor moved since [moves] ([cursorMoves]) was read, at that space.
+     */
+    fun offerOtherLetters(typed: String, meant: String, lang: String, moves: Int = cursorMoves): Boolean {
+        val last = lastFinished ?: return false
+        if (moves != cursorMoves) return false
+        if (word.isNotEmpty() || recheckOffer != null || last.asTyped != typed || target.hasSelection()) return false
+        val offer = RecheckOffer(last.committed, meant, " ", last.typed, touches = null, of = last.id, last = null, fields = emptyList(), letters = lang)
+        if (!stands(offer)) return false
+        recheckOffer = offer
+        return true
+    }
+
+    /** Counts the times the cursor was moved: what was asked before a move is not for the word at the new place. */
+    var cursorMoves = 0
+        private set
+
+    /** Whether the text before the cursor still is what [offer] is for, a word of its own. */
+    private fun stands(offer: RecheckOffer): Boolean {
+        val expected = offer.earlier + offer.after
+        val before = target.textBefore(expected.length + 1)?.toString() ?: return false
+        val glued = before.getOrNull(before.length - expected.length - 1)
+        return before.endsWith(expected) && (glued == null || endsWord(glued))
+    }
+
     /**
      * The fix offered for the word before the last one ([recheckOffered]) was tapped: it takes that word's
      * place, when the text from it to the cursor is still as the offer left it. Learned as a suggestion
@@ -492,21 +595,23 @@ class AutocorrectSession(
         val o = recheckOffer ?: return false
         recheckOffer = null
         if (word.isNotEmpty() || target.hasSelection()) return false
-        val expected = o.earlier + o.after
-        val before = target.textBefore(expected.length + 1)?.toString() ?: return false
-        val glued = before.getOrNull(before.length - expected.length - 1)
-        if (!before.endsWith(expected) || (glued != null && !endsWord(glued))) return false
+        if (!stands(o)) return false
         keepRestored()
         correctedAtMark = null
-        target.deleteBefore(expected.length)
+        target.deleteBefore(o.earlier.length + o.after.length)
         target.commit(o.fix + o.after)
         val id = takeWordId()
-        trace("recheck", o.fields +listOf("made" to true, "how" to "tap", "n" to id))
-        // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
-        val replaces = if (o.last != null) 2 else 1
-        onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id,
-            startOfSentence = o.startOfSentence))
-        o.last?.let(onCommitted)
+        if (o.letters != null) {
+            // The letters typed were no word of this language: their entry goes, and nothing is learned (#908).
+            onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = null, replaces = 1, id = id, dropped = true))
+        } else {
+            trace("recheck", o.fields + listOf("made" to true, "how" to "tap", "n" to id))
+            // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
+            val replaces = if (o.last != null) 2 else 1
+            onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id,
+                startOfSentence = o.startOfSentence))
+            o.last?.let(onCommitted)
+        }
         previousWords = emptyList()
         undo = null
         head = null
@@ -529,6 +634,7 @@ class AutocorrectSession(
 
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
+        cursorMoves++
         keepRestored()
         // "I." elsewhere in the text is not the word just corrected: a letter there must not restore it.
         correctedAtMark = null
@@ -614,6 +720,7 @@ class AutocorrectSession(
         word.append(text)
         repeat(text.length) { touches.add(if (text.length == 1) touch else null) }
         if (picked > 0) target.composeBefore(picked, word) else target.setComposing(word)
+        wordStart = target.cursorKept()?.minus(word.length)
         noteWordKind()
         onWordChanged(currentWord)
     }
@@ -703,7 +810,7 @@ class AutocorrectSession(
 
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
-     * have no touches. Returns how many characters of the editor it took, 0 when there is none.
+     * have no touches but those known from typing them there ([touchesBack]). Returns how many characters of the editor it took, 0 when there is none.
      * The caller turns them into composing text. Every word starts here, typed or picked up
      * (Backspace into a word), so this also sets [inIdentifier] and [inAddress] from the text before it.
      * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
@@ -733,7 +840,7 @@ class AutocorrectSession(
         pickedUp = existing != null
         if (existing == null) return 0
         word.append(existing)
-        repeat(existing.length) { touches.add(null) }
+        touches.addAll(touchesBack(existing))
         attached = false
         replacesUndone = restored != null
         restored = null
@@ -860,6 +967,23 @@ class AutocorrectSession(
         val before = target.textBefore(2)?.toString()
         spaceDue = correctionEnabled && autoSpace.after(text) && before != null && before.length == 2 && isWordChar(before[0])
         dueMark = text
+    }
+
+    /**
+     * [emoji] put in from the emoji panel (#940): the word being typed ends there and is checked first, as
+     * before Space. What takes its fix back (Backspace right after, the toolbar's Undo) takes the emoji
+     * with it, as it takes the space.
+     */
+    fun onEmoji(emoji: String) {
+        keepRestored()
+        spaceDue = false
+        periodPicked = false
+        colonTook = 0
+        gluedMark = ""
+        keptAtMark = null
+        // Not given as what ends the word: the digit of "1\uFE0F\u20E3" is no part of a name before it ("paris1").
+        finishWord(emoji, next = "")
+        previousWords = emptyList()
     }
 
     /**
@@ -1029,6 +1153,7 @@ class AutocorrectSession(
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
+        wordStart = target.cursorKept()?.minus(word.length)
         noteWordKind()
         onWordChanged(currentWord)
         return true
@@ -1046,6 +1171,7 @@ class AutocorrectSession(
         val touched = touches.toList()
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
+        noteLeft(dropped = false)
         word.setLength(0)
         touches.clear()
         target.commit(suggestion + autoSpace.pickTrailing)
@@ -1166,6 +1292,7 @@ class AutocorrectSession(
         spaceDue = false
         colonTook = 0
         if (word.isNotEmpty()) {
+            noteLeft(dropped = true)
             // The cursor has usually moved already: use what was seen while typing.
             val code = typingCode || typingSmiley
             target.finishComposing()
@@ -1263,6 +1390,7 @@ class AutocorrectSession(
         val capital = autoCapital
         val own = ownCapital
         val replaces = takeReplaces()
+        noteLeft(dropped = false)
         word.setLength(0)
         touches.clear()
         onWordChanged("")
@@ -1478,14 +1606,15 @@ class AutocorrectSession(
 
     /**
      * The corrector's word for [typed] ([result]), less the name's capitals when the word is part of an
-     * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays. Null when nothing
-     * is left to change. Used for words checked as they finish, those checked late (#285) and the
-     * suggestion strip ([correctionOnSpace]) alike.
+     * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays, but not one that puts a
+     * space into it ("user_воттак", #986). Null when nothing is left to change. Used for words checked as they finish,
+     * those checked late (#285) and the suggestion strip ([correctionOnSpace]) alike.
      */
     private fun autoCorrection(result: Corrector.Result, typed: String, identifier: Boolean): String? {
         val auto = result.autoCorrection ?: return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
         if (rejectedHere(typed, auto)) return null
+        if (identifier && ' ' in auto && ' ' !in typed) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
     }

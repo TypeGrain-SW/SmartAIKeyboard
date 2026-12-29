@@ -54,7 +54,8 @@ Common misspellings (#205): the lists still hold common misspellings with high c
 (ru "вобщем", "сдесь", "извени"; en "alot", "definately"). A reviewed table of them per
 language, ../misspell/<lang>.txt ("wrong<TAB>right"), takes them out of the dictionary when
 it is loaded: they are not known words, are never suggested, and typing one puts in its
-right form. The files here are unchanged. Hebrew has no table yet.
+right form. The files here are unchanged. The Hebrew table and the lines of the Russian one marked
+#984 are written by hand for this app from knowledge of the two languages; no list of others was copied.
 
 Missing word forms (#246): ru.txt also has forms of its own words that the subtitle list lacked
 ("моторики" next to "моторику", "хрустеть" next to "хрустит"), generated from the OpenCorpora

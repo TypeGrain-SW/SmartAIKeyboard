@@ -150,6 +150,15 @@ class PackSourceTest {
     }
 
     @Test
+    fun `a pack without words on purpose needs format 5 (#965)`() {
+        val dir = temp.newFolder("uk")
+        File(dir, PackSource.MANIFEST).writeText(
+            """{"format": 5, "kind": "language", "id": "uk", "version": 1, "name": "N", "englishName": "E", "layoutOnly": true}""",
+        )
+        assertEquals(5, PackFormat.needed(PackSource.load(dir, "uk").source!!))
+    }
+
+    @Test
     fun `a slip after one letter needs format 4 (#906)`() {
         for (line in listOf("ци\tцы\t0.3", "ци\tцы\t0.3\tkeys")) assertEquals(line, 4, needed(LanguageEntry.SPELLING, line))
     }
@@ -202,8 +211,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 6, "minFormat": 5}""")
-        assertEquals(ManifestResult.TooNew(5), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 7, "minFormat": 6}""")
+        assertEquals(ManifestResult.TooNew(6), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }
