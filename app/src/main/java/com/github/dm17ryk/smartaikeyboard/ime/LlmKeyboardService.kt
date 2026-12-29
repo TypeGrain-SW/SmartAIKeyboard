@@ -687,6 +687,8 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
+        session.wasDictated = learner::wasDictated
+        session.undoneWasDictated = learner::undoneWasDictated
         // Before the first dictionary loads, so it never offers one of them (#45).
         applyNeverSuggest()
         requestCorrector()
@@ -2622,6 +2624,7 @@ class LlmKeyboardService : InputMethodService() {
         editOpen = false
         voicePanel = null
         voiceOpen = false
+        voiceIfUsed?.cancel() // the phone turned, or its theme changed: nothing listens without its panel
         // Dropped with the old view: its model client is released too, so no binding is left behind.
         artPanel?.let { it.close(); it.destroy() }
         artPanel = null
