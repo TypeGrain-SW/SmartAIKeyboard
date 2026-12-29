@@ -166,7 +166,8 @@ class PackSourceTest {
         for (case in cases) {
             val (file, line, expected) = case as List<*>
             val entry = LanguageEntry.entries.single { LanguageManifest.fileOf(it) == file }
-            assertEquals("$case", expected, needed(entry, line as String).toLong())
+            val format = if (expected == "newer") LanguageManifest.FORMAT + 1L else expected
+            assertEquals("$case", format, needed(entry, line as String).toLong())
         }
     }
 

@@ -199,6 +199,7 @@ RULE_CHECKS = {
     'finalForms': is_letter_map,
     'wordMarks': lambda v: is_letters(v, 16),
     'rareSpellingSlipLength': lambda v: whole(v, 1, 64),
+    'gluedParticles': lambda v: is_letters(v, 16),
 }
 
 
