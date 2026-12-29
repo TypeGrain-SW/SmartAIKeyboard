@@ -559,8 +559,9 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
         canvas.save()
         var half = (s.widthDp / 2f + s.softDp) * density
         var halfH = (s.heightDp / 2f + s.softDp) * density
+        // A light on the face stays on it (#637): its oval low on the face reached below the key.
+        canvas.clipPath(face)
         if (s.middle) {
-            canvas.clipPath(face)
             var cx = 0f
             var cy = 0f
             // A pixel past the label's ends, times its reach.
