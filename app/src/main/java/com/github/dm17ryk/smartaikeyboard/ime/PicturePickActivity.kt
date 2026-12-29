@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
@@ -54,7 +55,7 @@ class PicturePickActivity : ComponentActivity() {
                     PictureInbox.deliver(luma, SystemClock.elapsedRealtime())
                 } else {
                     PictureInbox.cancel()
-                    Toast.makeText(app, "This picture could not be read.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(app, R.string.picture_unreadable, Toast.LENGTH_SHORT).show()
                 }
                 finish()
             }

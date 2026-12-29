@@ -118,7 +118,7 @@ class SettingsLiteralsTest {
         return files.sortedBy { it.name }.map { it.name to it.readText() }
     }
 
-    private companion object {
+    internal companion object {
         /**
          * "File.kt: the literal's text": the literals allowed to stay in the code. Only names that are the
          * same in every language belong here, each with its reason.
@@ -154,9 +154,9 @@ class SettingsLiteralsTest {
 
         /**
          * The literals, with their templates cut out, that [source] gives to a call or a property that shows
-         * text, in the order they are written. A literal without a letter (a glyph, a sign) is not text.
+         * text ([calls] names the calls), in the order they are written. A literal without a letter (a glyph, a sign) is not text.
          */
-        fun literalTexts(source: String): List<String> {
+        fun literalTexts(source: String, calls: Regex = SHOWN_BY_CALL): List<String> {
             val code = withoutComments(source)
             val found = sortedMapOf<Int, String>()
             fun collect(from: Int, to: Int) {
@@ -177,7 +177,7 @@ class SettingsLiteralsTest {
                     i++
                 }
             }
-            for (match in SHOWN_BY_CALL.findAll(code)) {
+            for (match in calls.findAll(code)) {
                 val open = match.range.last + 1
                 collect(open, endOfArguments(code, open))
             }

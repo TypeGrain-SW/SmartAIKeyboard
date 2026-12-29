@@ -28,8 +28,8 @@ class OneHandedStrip(context: Context) : LinearLayout(context) {
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
-    private val swap = button(R.drawable.ic_onehand_swap, "Move the keyboard to the other side") { onSwap() }
-    private val full = button(R.drawable.ic_onehand_full, "Full width keyboard") { onFullWidth() }
+    private val swap = button(R.drawable.ic_onehand_swap, context.getString(R.string.onehand_swap_desc)) { onSwap() }
+    private val full = button(R.drawable.ic_onehand_full, context.getString(R.string.onehand_full_desc)) { onFullWidth() }
 
     init {
         orientation = VERTICAL

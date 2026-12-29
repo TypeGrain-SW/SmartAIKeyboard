@@ -2,14 +2,13 @@
     <string name="app_name" translatable="false">Typegrain</string>
 
     <!-- Подписи подтипов -->
-    <string name="subtype_ru">Русский</string>
-    <string name="subtype_en">English</string>
+    <string name="subtype_ru" translatable="false">Русский</string>
+    <string name="subtype_en" translatable="false">English</string>
 
     <!-- Текст в нашей заглушке клавиатуры -->
-    <string name="ime_placeholder">Typegrain: клавиатура подключена</string>
 
     <!-- Полоса подсказок -->
-    <string name="dictionary_loading">Загружаю словарь…</string>
+    <string name="dictionary_loading">Loading the dictionary…</string>
 
     <!-- Translate panel: the search field of the From and To lists (#198) -->
     <string name="translate_search_hint">Search</string>

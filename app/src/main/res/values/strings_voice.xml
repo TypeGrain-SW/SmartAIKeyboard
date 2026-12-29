@@ -17,8 +17,8 @@
     <string name="voice_private_only_phone">Not available on this phone without the internet: %1$s. In incognito and in private fields nothing is sent online.</string>
     <string name="voice_download_offer">This language has to be downloaded first: %1$s. This needs the internet (Wi-Fi) once.</string>
     <!-- After a tap on Download: Android may still ask, have been told no, or wait for a network. -->
-    <string name="voice_download_asked">Android was asked to download this language: %1$s. This needs the internet (Wi-Fi) once. When it is there, tap the microphone.</string>
-    <string name="voice_downloading">The phone downloads this language when it has the internet (Wi-Fi): %1$s. Try again in a few minutes.</string>
+    <string name="voice_download_asked">Android was asked to download: %1$s. This needs the internet (Wi-Fi) once.</string>
+    <string name="voice_downloading">Downloads when there is internet (Wi-Fi): %1$s. Try again in a few minutes.</string>
     <string name="voice_microphone_busy">The microphone cannot be used now. Another app may be using it.</string>
     <string name="voice_busy">Speech recognition is busy. Try again in a moment.</string>
     <string name="voice_no_recognizer">This phone has no speech recognition that Typegrain can use.</string>

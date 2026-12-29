@@ -837,7 +837,7 @@ class DynamicKeyboardView(
             PAD_SPACE -> {
                 val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
                     setKeyIcon(R.drawable.ic_key_space)
-                    contentDescription = "Space"
+                    contentDescription = context.getString(R.string.key_name_space)
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                 }
                 row.addView(b, weighted)

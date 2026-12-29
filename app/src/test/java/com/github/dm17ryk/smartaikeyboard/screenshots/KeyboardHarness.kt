@@ -241,8 +241,8 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
     /** The tool row (#160): X, the pinned tools, More and Hide, as the toolbar's grid button shows it. */
     fun openToolRow() {
         val found = ArrayList<View>()
-        input.findViewsWithText(found, "Show tools", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-        val grid = found.singleOrNull() ?: error("no grid button (\"Show tools\") on the toolbar: update the screenshot harness")
+        input.findViewsWithText(found, service.getString(R.string.toolbar_show_desc), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        val grid = found.singleOrNull() ?: error("no grid button (toolbar_show_desc) on the toolbar: update the screenshot harness")
         grid.performClick()
         idle()
     }
@@ -326,7 +326,7 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         val panel = (field("stylePanel") as StylePanelController).view
         panel.showAnswer(answer)
         panel.showStatus(status)
-        panel.setActions(running = false, actionLabel = "Rewrite", canApply = true, canUndo = true)
+        panel.setActions(running = false, actionLabel = service.getString(R.string.undo_menu_rewrite), canApply = true, canUndo = true)
         panel.setReportable(true)
         idle()
     }

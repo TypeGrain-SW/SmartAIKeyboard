@@ -53,8 +53,11 @@ class VoiceScreenshotTest {
     @Test fun needsOnlineLargest() = panel("needs_online_largest", "en", Look.LARGEST_FONT, State.Unavailable(VoiceRoute.NeedsOnline))
     @Test fun download() =
         panel("download", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false)))
-    @Test fun downloadAsked() =
-        panel("download_asked", "en", Look.LARGEST_FONT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "en-US", running = false, asked = true)))
+    @Test fun downloadLargest() = panel("download_largest", "ru", Look.LARGEST_FONT, language())
+    @Test fun downloadAskedLargest() = panel("download_asked_largest", "en", Look.LARGEST_FONT, language(asked = true))
+    @Test fun downloadAskedLargestRussian() = panel("download_asked_largest", "ru", Look.LARGEST_FONT, language(asked = true))
+    @Test fun downloadingLargest() = panel("downloading_largest", "en", Look.LARGEST_FONT, language(running = true))
+    @Test fun downloadingLargestRussian() = panel("downloading_largest", "ru", Look.LARGEST_FONT, language(running = true))
     @Test fun downloadAskedRussian() =
         panel("download_asked", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false, asked = true)))
     @Test fun downloadAskedHebrew() =
@@ -66,6 +69,9 @@ class VoiceScreenshotTest {
     @Test fun settingsEnglish() = page("page", SettingsPage.VOICE, "en", Look.LIGHT)
     @Test fun settingsRussian() = page("page", SettingsPage.VOICE, "ru", Look.LIGHT)
     @Test fun settingsHebrew() = page("page", SettingsPage.VOICE, "he", Look.RTL)
+
+    private fun language(running: Boolean = false, asked: Boolean = false) =
+        State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "xx", running, asked))
 
     private fun screen(language: String, look: Look) {
         applyScreen(Device.PHONE, look)

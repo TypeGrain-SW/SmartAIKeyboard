@@ -56,14 +56,14 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private var accent = 0xFF4FC3F7.toInt()
     private var accentText = 0xFF000000.toInt()
 
-    private val from = picker("Translate from") { onFrom() }
-    private val to = picker("Translate into") { onTo() }
+    private val from = picker(context.getString(R.string.translate_from_desc)) { onFrom() }
+    private val to = picker(context.getString(R.string.translate_to_desc)) { onTo() }
     /** The picker tapped last: its outline shows its menu is open (#236). */
     private var tappedPicker: DropDownButton? = null
     private val swap = ImageView(context).apply {
         setImageResource(R.drawable.ic_tr_swap)
         scaleType = ImageView.ScaleType.CENTER
-        contentDescription = "Swap the languages"
+        contentDescription = context.getString(R.string.translate_swap_desc)
         isFocusable = false
         setOnClickListener { feedback(it); onSwap() }
     }
@@ -92,7 +92,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         overScrollMode = OVER_SCROLL_NEVER
         addView(answer, ViewGroup.LayoutParams(MATCH, WRAP))
     }
-    private val download = barButton("Download", "Download the language pack") { onDownload() }
+    private val download = barButton(context.getString(R.string.translate_download), context.getString(R.string.translate_download_desc)) { onDownload() }
         .apply {
             // Two languages' label is whole next to the Wi-Fi switch: on two lines, smaller in a large font (#883).
             maxLines = 2
@@ -101,7 +101,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             }
         }
     /** On: downloads wait for Wi-Fi; off: they may use mobile data (#236: a switch, not a "✓" chip). */
-    private val wifiOnly = PanelSwitch(context, "Wi-Fi only", "Download only on Wi-Fi").also { s ->
+    private val wifiOnly = PanelSwitch(context, context.getString(R.string.translate_wifi_only), context.getString(R.string.translate_wifi_only_desc)).also { s ->
         s.onChange = { onWifiOnly() }
         s.feedback = { feedback(it) }
     }
@@ -126,7 +126,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 1
     }
-    private val menuDone = barButton("Close", "Close the list") { onMenuClose() }
+    private val menuDone = barButton(context.getString(R.string.menu_close), context.getString(R.string.menu_close_desc)) { onMenuClose() }
     /** Looks like a text field; the keys type into it through the typing line, never into the app's field. */
     private val menuSearch = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -176,10 +176,10 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private var google = false
 
     private val abc = AbcButton(context) { feedback(it); onAbc() }
-    private val stop = barButton("Stop", "Stop translating") { onStop() }
-    private val type = barButton("Type", "Type a new text to translate") { onType() }
-    private val copy = barButton("Copy", "Copy the translation") { onCopy() }
-    private val use = barButton("Use", "Put the translation in place of the text") { onUse() }
+    private val stop = barButton(context.getString(R.string.panel_stop), context.getString(R.string.translate_stop_desc)) { onStop() }
+    private val type = barButton(context.getString(R.string.translate_type), context.getString(R.string.translate_type_desc)) { onType() }
+    private val copy = barButton(context.getString(R.string.undo_menu_copy), context.getString(R.string.translate_copy_desc)) { onCopy() }
+    private val use = barButton(context.getString(R.string.translate_use), context.getString(R.string.translate_use_desc)) { onUse() }
         .apply { typeface = Typeface.DEFAULT_BOLD }
 
     init {
@@ -194,12 +194,12 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             addView(engine, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(ROW_DP)))
         addView(resultArea, LayoutParams(MATCH, 0, 1f))
-        addView(LinearLayout(context).apply {
+        addView(ButtonBar(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
-            for (b in listOf(stop, type, copy, use)) addView(b, LayoutParams(WRAP, MATCH))
+            for (b in listOf(stop, type, copy, use)) addButton(b, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(BAR_DP)))
         setActions(running = false, canCopy = false, canUse = false)
     }
