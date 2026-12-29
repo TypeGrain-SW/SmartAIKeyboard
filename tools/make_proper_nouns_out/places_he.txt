@@ -387,19 +387,400 @@
 רמון	israel-small	5179	32	מצפה רמון	not taken: known already
 שאן	israel-small	18200	53	בית שאן	not taken: known already
 תבור	israel-small	4426	21	כפר תבור	not taken: known already
+אבי	name	0	0	אבי	not taken: known already
+אביבה	name	0	0	אביבה	not taken: known already
+אביגדור	name	0	0	אביגדור	not taken: known already
+אביחי	name	0	0	אביחי	taken
+אביטל	name	0	0	אביטל	not taken: known already
+אבינועם	name	0	0	אבינועם	taken
+אביעד	name	0	0	אביעד	taken
+אבישי	name	0	0	אבישי	taken
+אביתר	name	0	0	אביתר	taken
+אבנר	name	0	0	אבנר	not taken: known already
+אבראהים	name	0	0	אבראהים	taken
+אברהם	name	0	0	אברהם	not taken: known already
 אגבריה	name	0	0	אגבריה	sure: the hand list of names
+אדוארד	name	0	0	אדוארד	not taken: known already
 אדיסו	name	0	0	אדיסו	not taken: one letter less than "אדיסון"
+אדיר	name	0	0	אדיר	not taken: known already
+אדם	name	0	0	אדם	not taken: known already
+אהוד	name	0	0	אהוד	not taken: known already
+אהרן	name	0	0	אהרן	not taken: known already
+אודי	name	0	0	אודי	not taken: known already
+אוהד	name	0	0	אוהד	not taken: known already
+אווה	name	0	0	אווה	not taken: known already
+אולגה	name	0	0	אולגה	not taken: known already
+אופיר	name	0	0	אופיר	not taken: known already
+אורה	name	0	0	אורה	not taken: known already
+אורי	name	0	0	אורי	not taken: known already
+אוריאל	name	0	0	אוריאל	not taken: known already
 אורית	name	0	0	אורית	sure: the hand list of names
+אורלי	name	0	0	אורלי	not taken: known already
+אורן	name	0	0	אורן	not taken: known already
+אורנה	name	0	0	אורנה	not taken: known already
+אחמד	name	0	0	אחמד	not taken: known already
+איגור	name	0	0	איגור	not taken: known already
+איה	name	0	0	איה	not taken: known already
+אייזיק	name	0	0	אייזיק	not taken: known already
+איילה	name	0	0	איילה	not taken: known already
+איילת	name	0	0	איילת	not taken: known already
+איל	name	0	0	איל	not taken: known already
+איליה	name	0	0	איליה	not taken: known already
+אילן	name	0	0	אילן	not taken: known already
+אילנה	name	0	0	אילנה	not taken: known already
+איציק	name	0	0	איציק	not taken: known already
+איריס	name	0	0	איריס	not taken: known already
+אירית	name	0	0	אירית	not taken: known already
+איתי	name	0	0	איתי	not taken: known already
+איתמר	name	0	0	איתמר	not taken: known already
+איתן	name	0	0	איתן	not taken: known already
+אלברט	name	0	0	אלברט	not taken: known already
+אלדד	name	0	0	אלדד	not taken: known already
+אלה	name	0	0	אלה	not taken: known already
+אלון	name	0	0	אלון	not taken: known already
+אלונה	name	0	0	אלונה	not taken: known already
+אלחנן	name	0	0	אלחנן	taken
+אלי	name	0	0	אלי	not taken: known already
+אליאס	name	0	0	אליאס	not taken: known already
+אליהו	name	0	0	אליהו	not taken: known already
+אליס	name	0	0	אליס	not taken: known already
+אליעזר	name	0	0	אליעזר	not taken: known already
+אלירן	name	0	0	אלירן	not taken: known already
+אלישבע	name	0	0	אלישבע	taken
+אלישע	name	0	0	אלישע	not taken: known already
+אלכס	name	0	0	אלכס	not taken: known already
+אלכסנדר	name	0	0	אלכסנדר	not taken: known already
+אלנה	name	0	0	אלנה	not taken: known already
+אלעזר	name	0	0	אלעזר	not taken: known already
+אלפרד	name	0	0	אלפרד	not taken: known already
+אמי	name	0	0	אמי	not taken: known already
+אמיל	name	0	0	אמיל	not taken: known already
+אמיר	name	0	0	אמיר	not taken: known already
+אמירה	name	0	0	אמירה	not taken: known already
+אמנון	name	0	0	אמנון	not taken: known already
+אנה	name	0	0	אנה	not taken: known already
+אנטולי	name	0	0	אנטולי	not taken: known already
+אסנת	name	0	0	אסנת	taken
+אסף	name	0	0	אסף	not taken: known already
+אסתר	name	0	0	אסתר	not taken: known already
+אפרים	name	0	0	אפרים	not taken: known already
 אפרת	name	0	0	אפרת	sure: the hand list of names
+ארז	name	0	0	ארז	not taken: known already
+ארי	name	0	0	ארי	not taken: known already
+אריאל	name	0	0	אריאל	not taken: known already
+אריה	name	0	0	אריה	not taken: known already
+אריך	name	0	0	אריך	not taken: known already
+אריק	name	0	0	אריק	not taken: known already
+ארנון	name	0	0	ארנון	taken
+ארנסט	name	0	0	ארנסט	not taken: known already
+ארתור	name	0	0	ארתור	not taken: known already
+אשר	name	0	0	אשר	not taken: known already
+בועז	name	0	0	בועז	not taken: known already
+בוריס	name	0	0	בוריס	not taken: known already
+בלה	name	0	0	בלה	not taken: known already
+בן	name	0	0	בן	not taken: fewer than 3 letters
+בנימין	name	0	0	בנימין	not taken: known already
+בצלאל	name	0	0	בצלאל	taken
 ברהנו	name	0	0	ברהנו	taken
+ברוך	name	0	0	ברוך	not taken: known already
+ברכה	name	0	0	ברכה	not taken: known already
+בתיה	name	0	0	בתיה	not taken: known already
+גבי	name	0	0	גבי	not taken: known already
+גבריאל	name	0	0	גבריאל	not taken: known already
+גד	name	0	0	גד	not taken: fewer than 3 letters
+גדי	name	0	0	גדי	not taken: known already
+גדעון	name	0	0	גדעון	not taken: known already
+גיא	name	0	0	גיא	not taken: known already
+גיורא	name	0	0	גיורא	taken
+גיל	name	0	0	גיל	not taken: known already
+גילי	name	0	0	גילי	not taken: known already
+גל	name	0	0	גל	not taken: fewer than 3 letters
+גלית	name	0	0	גלית	not taken: known already
+גלעד	name	0	0	גלעד	not taken: known already
+גרשון	name	0	0	גרשון	not taken: known already
+דב	name	0	0	דב	not taken: fewer than 3 letters
+דבורה	name	0	0	דבורה	not taken: known already
 דהן	name	0	0	דהן	sure: the hand list of names
+דוב	name	0	0	דוב	not taken: known already
+דוד	name	0	0	דוד	not taken: known already
+דודו	name	0	0	דודו	not taken: known already
+דודי	name	0	0	דודי	not taken: known already
+דורון	name	0	0	דורון	not taken: known already
+דורית	name	0	0	דורית	not taken: known already
+דיאנה	name	0	0	דיאנה	not taken: known already
+דייוויד	name	0	0	דייוויד	not taken: known already
+דינה	name	0	0	דינה	not taken: known already
+דליה	name	0	0	דליה	not taken: known already
+דלית	name	0	0	דלית	taken
+דמיטרי	name	0	0	דמיטרי	not taken: known already
+דן	name	0	0	דן	not taken: fewer than 3 letters
+דנה	name	0	0	דנה	not taken: known already
+דני	name	0	0	דני	not taken: known already
+דניאל	name	0	0	דניאל	not taken: known already
+דניאלה	name	0	0	דניאלה	not taken: known already
+דניס	name	0	0	דניס	not taken: known already
 דסטה	name	0	0	דסטה	taken
+דפנה	name	0	0	דפנה	not taken: known already
+דרור	name	0	0	דרור	not taken: known already
+האנה	name	0	0	האנה	not taken: known already
+הארי	name	0	0	הארי	not taken: known already
+הגר	name	0	0	הגר	not taken: known already
+הדס	name	0	0	הדס	not taken: known already
+הדסה	name	0	0	הדסה	not taken: known already
+הדר	name	0	0	הדר	not taken: known already
+הילה	name	0	0	הילה	not taken: known already
+הלל	name	0	0	הלל	not taken: known already
+הלנה	name	0	0	הלנה	not taken: known already
+הנס	name	0	0	הנס	not taken: known already
+הנרי	name	0	0	הנרי	not taken: known already
+וולטר	name	0	0	וולטר	not taken: known already
 וורקו	name	0	0	וורקו	taken
+ויקטור	name	0	0	ויקטור	not taken: known already
+ורד	name	0	0	ורד	not taken: known already
+זהבה	name	0	0	זהבה	not taken: known already
+זוהר	name	0	0	זוהר	not taken: known already
+זיו	name	0	0	זיו	not taken: a near key of "דיו"
+זיוה	name	0	0	זיוה	not taken: known already
+זלמן	name	0	0	זלמן	not taken: known already
+חגי	name	0	0	חגי	not taken: known already
+חגית	name	0	0	חגית	not taken: known already
+חוה	name	0	0	חוה	not taken: known already
+חיה	name	0	0	חיה	not taken: known already
+חיים	name	0	0	חיים	not taken: known already
+חן	name	0	0	חן	not taken: fewer than 3 letters
+חנוך	name	0	0	חנוך	not taken: known already
+חנן	name	0	0	חנן	not taken: known already
 טדסה	name	0	0	טדסה	taken
+טוביה	name	0	0	טוביה	not taken: known already
+טום	name	0	0	טום	not taken: known already
+טטיאנה	name	0	0	טטיאנה	not taken: known already
+טל	name	0	0	טל	not taken: fewer than 3 letters
+טלי	name	0	0	טלי	not taken: known already
+טליה	name	0	0	טליה	not taken: known already
+יאיר	name	0	0	יאיר	not taken: known already
+יבגני	name	0	0	יבגני	not taken: known already
+יגאל	name	0	0	יגאל	not taken: known already
+יהודית	name	0	0	יהודית	not taken: known already
+יהונתן	name	0	0	יהונתן	not taken: known already
+יהושע	name	0	0	יהושע	not taken: known already
+יואב	name	0	0	יואב	not taken: known already
+יואל	name	0	0	יואל	not taken: known already
+יובל	name	0	0	יובל	not taken: known already
+יוחנן	name	0	0	יוחנן	not taken: known already
+יוכבד	name	0	0	יוכבד	taken
+יוליה	name	0	0	יוליה	not taken: known already
+יוליוס	name	0	0	יוליוס	not taken: known already
+יונתן	name	0	0	יונתן	not taken: known already
+יוסי	name	0	0	יוסי	not taken: known already
+יוסיף	name	0	0	יוסיף	not taken: known already
+יוסף	name	0	0	יוסף	not taken: known already
+יורי	name	0	0	יורי	not taken: known already
+יורם	name	0	0	יורם	not taken: known already
+יותם	name	0	0	יותם	not taken: a near key of "חותם"
+יזהר	name	0	0	יזהר	not taken: known already
+יחזקאל	name	0	0	יחזקאל	not taken: known already
+יחיאל	name	0	0	יחיאל	taken
+ינאי	name	0	0	ינאי	taken
+ינון	name	0	0	ינון	not taken: known already
+יניב	name	0	0	יניב	not taken: known already
+יעל	name	0	0	יעל	not taken: known already
+יערה	name	0	0	יערה	not taken: known already
+יפעת	name	0	0	יפעת	not taken: known already
+יפתח	name	0	0	יפתח	not taken: known already
+יצחק	name	0	0	יצחק	not taken: known already
+יקותיאל	name	0	0	יקותיאל	taken
+יקיר	name	0	0	יקיר	not taken: known already
+ירון	name	0	0	ירון	not taken: known already
+ישעיהו	name	0	0	ישעיהו	not taken: known already
+כפיר	name	0	0	כפיר	not taken: known already
+כרמית	name	0	0	כרמית	taken
+לאה	name	0	0	לאה	not taken: known already
+לאו	name	0	0	לאו	not taken: known already
+לאוניד	name	0	0	לאוניד	not taken: known already
+לב	name	0	0	לב	not taken: fewer than 3 letters
+לוי	name	0	0	לוי	not taken: known already
+לי	name	0	0	לי	not taken: fewer than 3 letters
+ליאור	name	0	0	ליאור	not taken: known already
+ליאורה	name	0	0	ליאורה	not taken: known already
+ליאת	name	0	0	ליאת	not taken: known already
+ליה	name	0	0	ליה	not taken: known already
+ליהי	name	0	0	ליהי	not taken: known already
+לייב	name	0	0	לייב	not taken: known already
+לילי	name	0	0	לילי	not taken: known already
+לילך	name	0	0	לילך	not taken: known already
+לימור	name	0	0	לימור	not taken: known already
+לירון	name	0	0	לירון	not taken: known already
+לירן	name	0	0	לירן	not taken: known already
+מאור	name	0	0	מאור	not taken: known already
+מאי	name	0	0	מאי	not taken: known already
+מאיה	name	0	0	מאיה	not taken: known already
+מאיר	name	0	0	מאיר	not taken: known already
+מארק	name	0	0	מארק	not taken: known already
+מוחמד	name	0	0	מוחמד	not taken: known already
+מורן	name	0	0	מורן	not taken: known already
+מיטל	name	0	0	מיטל	not taken: known already
+מייק	name	0	0	מייק	not taken: known already
+מיכאיל	name	0	0	מיכאיל	not taken: known already
+מיכאל	name	0	0	מיכאל	not taken: known already
+מיכה	name	0	0	מיכה	not taken: known already
+מיכל	name	0	0	מיכל	not taken: known already
+מינה	name	0	0	מינה	not taken: known already
+מיקה	name	0	0	מיקה	not taken: known already
+מיקי	name	0	0	מיקי	not taken: known already
+מירב	name	0	0	מירב	not taken: known already
+מירה	name	0	0	מירה	not taken: known already
+מישל	name	0	0	מישל	not taken: known already
+מלכה	name	0	0	מלכה	not taken: known already
 מלקמו	name	0	0	מלקמו	taken
+מנחם	name	0	0	מנחם	not taken: known already
+מנשה	name	0	0	מנשה	not taken: known already
+מעין	name	0	0	מעין	not taken: known already
+מקס	name	0	0	מקס	not taken: known already
+מקסים	name	0	0	מקסים	not taken: known already
+מרב	name	0	0	מרב	not taken: known already
+מרגלית	name	0	0	מרגלית	not taken: known already
+מרדכי	name	0	0	מרדכי	not taken: known already
+מרטין	name	0	0	מרטין	not taken: known already
+מריה	name	0	0	מריה	not taken: known already
+מרים	name	0	0	מרים	not taken: known already
+מרינה	name	0	0	מרינה	not taken: known already
+מרסל	name	0	0	מרסל	not taken: known already
+משה	name	0	0	משה	not taken: known already
+מתתיהו	name	0	0	מתתיהו	taken
+נאוה	name	0	0	נאוה	not taken: known already
+נאור	name	0	0	נאור	not taken: known already
+נדב	name	0	0	נדב	not taken: known already
+נואה	name	0	0	נואה	not taken: known already
+נוגה	name	0	0	נוגה	not taken: known already
+נועה	name	0	0	נועה	not taken: known already
+נועם	name	0	0	נועם	not taken: known already
+נורית	name	0	0	נורית	not taken: known already
+נחום	name	0	0	נחום	not taken: known already
+נחמה	name	0	0	נחמה	not taken: known already
+נחמיה	name	0	0	נחמיה	taken
+נטע	name	0	0	נטע	not taken: known already
+ניב	name	0	0	ניב	not taken: known already
+נילי	name	0	0	נילי	not taken: known already
+נינה	name	0	0	נינה	not taken: known already
+ניסן	name	0	0	ניסן	not taken: known already
+ניצה	name	0	0	ניצה	not taken: known already
+ניצן	name	0	0	ניצן	not taken: known already
+ניר	name	0	0	ניר	not taken: known already
+נמרוד	name	0	0	נמרוד	not taken: known already
+נסים	name	0	0	נסים	not taken: known already
+נעמה	name	0	0	נעמה	not taken: known already
+נעמי	name	0	0	נעמי	not taken: known already
+נפתלי	name	0	0	נפתלי	not taken: known already
+נתן	name	0	0	נתן	not taken: known already
+נתנאל	name	0	0	נתנאל	not taken: known already
+סולומון	name	0	0	סולומון	not taken: known already
+סיגל	name	0	0	סיגל	not taken: known already
+סיון	name	0	0	סיון	not taken: known already
+סימון	name	0	0	סימון	not taken: known already
+סמדר	name	0	0	סמדר	not taken: known already
+סמיואל	name	0	0	סמיואל	not taken: known already
+סמיון	name	0	0	סמיון	not taken: known already
 סעדה	name	0	0	סעדה	sure: the hand list of names
+סרגיי	name	0	0	סרגיי	not taken: known already
+סתיו	name	0	0	סתיו	not taken: known already
+עדי	name	0	0	עדי	not taken: known already
+עדינה	name	0	0	עדינה	not taken: known already
+עדנה	name	0	0	עדנה	not taken: known already
+עודד	name	0	0	עודד	not taken: known already
+עוז	name	0	0	עוז	not taken: known already
+עוזי	name	0	0	עוזי	not taken: known already
+עומר	name	0	0	עומר	not taken: known already
+עופר	name	0	0	עופר	not taken: known already
+עזרא	name	0	0	עזרא	not taken: known already
+עידו	name	0	0	עידו	not taken: known already
+עידית	name	0	0	עידית	taken
+עידן	name	0	0	עידן	not taken: known already
+עילי	name	0	0	עילי	not taken: known already
+עינת	name	0	0	עינת	not taken: two letters swapped of "ענית"
+עירית	name	0	0	עירית	not taken: known already
+עלי	name	0	0	עלי	not taken: known already
+עליזה	name	0	0	עליזה	not taken: known already
+עלמה	name	0	0	עלמה	not taken: known already
+עמוס	name	0	0	עמוס	not taken: known already
+עמי	name	0	0	עמי	not taken: known already
+עמיחי	name	0	0	עמיחי	taken
+עמיר	name	0	0	עמיר	not taken: known already
+עמירם	name	0	0	עמירם	taken
+עמית	name	0	0	עמית	not taken: known already
+עמליה	name	0	0	עמליה	not taken: known already
+עמנואל	name	0	0	עמנואל	not taken: known already
+עמרי	name	0	0	עמרי	not taken: known already
+עמרם	name	0	0	עמרם	taken
+ענבל	name	0	0	ענבל	not taken: known already
+ענבר	name	0	0	ענבר	not taken: known already
+ענת	name	0	0	ענת	not taken: known already
+עפרה	name	0	0	עפרה	not taken: a near key of "הפרה"
+ערן	name	0	0	ערן	not taken: known already
+פאולה	name	0	0	פאולה	not taken: known already
+פול	name	0	0	פול	not taken: known already
+פיטר	name	0	0	פיטר	not taken: known already
+פליקס	name	0	0	פליקס	not taken: known already
+פנחס	name	0	0	פנחס	not taken: known already
+פנינה	name	0	0	פנינה	not taken: known already
+פסח	name	0	0	פסח	not taken: known already
+פריץ	name	0	0	פריץ	not taken: known already
+צבי	name	0	0	צבי	not taken: known already
+צביה	name	0	0	צביה	not taken: known already
+צביקה	name	0	0	צביקה	not taken: known already
+ציפורה	name	0	0	ציפורה	not taken: known already
+קובי	name	0	0	קובי	not taken: known already
+קורט	name	0	0	קורט	not taken: known already
+קלמן	name	0	0	קלמן	not taken: known already
+קרין	name	0	0	קרין	not taken: known already
+קרן	name	0	0	קרן	not taken: known already
+ראובן	name	0	0	ראובן	not taken: known already
 ראניה	name	0	0	ראניה	not taken: a near key of "ראייה"
+רבקה	name	0	0	רבקה	not taken: known already
+רוברט	name	0	0	רוברט	not taken: known already
+רוי	name	0	0	רוי	not taken: known already
+רומן	name	0	0	רומן	not taken: known already
+רוני	name	0	0	רוני	not taken: known already
 רונית	name	0	0	רונית	sure: the hand list of names
+רונן	name	0	0	רונן	not taken: known already
+רועי	name	0	0	רועי	not taken: known already
+רות	name	0	0	רות	not taken: known already
+רותי	name	0	0	רותי	not taken: known already
+רותם	name	0	0	רותם	not taken: known already
+רז	name	0	0	רז	not taken: fewer than 3 letters
+רחל	name	0	0	רחל	not taken: known already
+רחמים	name	0	0	רחמים	not taken: known already
+רינה	name	0	0	רינה	not taken: known already
+רם	name	0	0	רם	not taken: fewer than 3 letters
+רמי	name	0	0	רמי	not taken: known already
+רן	name	0	0	רן	not taken: fewer than 3 letters
+רננה	name	0	0	רננה	not taken: a letter doubled of "רנה"
+רענן	name	0	0	רענן	not taken: known already
+רפי	name	0	0	רפי	not taken: known already
+רקפת	name	0	0	רקפת	taken
+שאול	name	0	0	שאול	not taken: known already
+שבתי	name	0	0	שבתי	not taken: known already
+שולמית	name	0	0	שולמית	taken
+שושנה	name	0	0	שושנה	not taken: known already
+שחר	name	0	0	שחר	not taken: known already
+שי	name	0	0	שי	not taken: fewer than 3 letters
+שיר	name	0	0	שיר	not taken: known already
+שירה	name	0	0	שירה	not taken: known already
+שירי	name	0	0	שירי	not taken: known already
+שירלי	name	0	0	שירלי	not taken: known already
+שלום	name	0	0	שלום	not taken: known already
+שלומי	name	0	0	שלומי	not taken: known already
+שלומית	name	0	0	שלומית	not taken: known already
+שמחה	name	0	0	שמחה	not taken: known already
+שמעון	name	0	0	שמעון	not taken: known already
+שמשון	name	0	0	שמשון	not taken: known already
+שני	name	0	0	שני	not taken: known already
+שרגא	name	0	0	שרגא	taken
+שרה	name	0	0	שרה	not taken: known already
+שרון	name	0	0	שרון	not taken: known already
+תומר	name	0	0	תומר	not taken: known already
+תמיר	name	0	0	תמיר	not taken: known already
+תמר	name	0	0	תמר	not taken: known already
+תמרה	name	0	0	תמרה	not taken: known already
 K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אבאקן	world	184284	104	אבאקן	taken
 אבוג'ה	world	1693400	201	אבוג'ה	not taken: a word with a geresh (#761)
