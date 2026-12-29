@@ -53,8 +53,16 @@ internal class Hyphens(
      */
     private val bases: Set<String>
 
+    /**
+     * Words the dictionary writes with only one particle, by how much more often (log) it has them without it (#1018),
+     * up to [SOME_WITH_PARTICLE]: "вообще" 1.5 times, "почему" 143 times. Read only where a letter of the particle is
+     * lost ([ofJoinedCut]).
+     */
+    private val withOneParticle: Map<String, Double>
+
     init {
         val particleCount = HashMap<String, Int>()
+        val gaps = HashMap<String, Double>()
         // Letters a stray-key reading took from their most frequent hyphenated word: no rarer one stands in.
         val stray = HashSet<String>()
         // Ids are frequency ranks, so the first word met for some letters is the most frequent one.
@@ -67,10 +75,15 @@ internal class Hyphens(
             }
             if (parts.size != 2) continue
             val (first, second) = parts
-            if (second in particles.suffixes && isBase(first)) particleCount.merge(first, 1, Int::plus)
+            if (second in particles.suffixes && isBase(first)) {
+                particleCount.merge(first, 1, Int::plus)
+                val gap = (lexicon.logProb(first) ?: 0.0) - (lexicon.logProb(word) ?: Double.NEGATIVE_INFINITY)
+                if (gap <= SOME_WITH_PARTICLE) gaps.merge(first, gap, ::minOf)
+            }
             if (first in particles.prefixes && isBase(second)) particleCount.merge(second, 1, Int::plus)
         }
         bases = particleCount.filterValues { it >= MIN_PARTICLES }.keys
+        withOneParticle = gaps - bases
     }
 
     /**
@@ -112,8 +125,30 @@ internal class Hyphens(
         for (suffix in particles.suffixes) {
             val cut = suffix.dropLast(1)
             val base = typed.removeSuffix(cut)
-            if (cut.isEmpty() || base.length == typed.length || base !in bases) continue
+            if (cut.isEmpty() || base.length == typed.length || base !in bases && base !in withOneParticle) continue
             "$base-$suffix".takeIf { lexicon.contains(it) && isPreferred(it) }?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Whether a word of [ofJoinedCut] made of [base] is mostly the one meant: [base] takes particles ([bases]), or stands
+     * with this one at least once for [OFTEN_WITH_PARTICLE] times without it ("вообще", "наконец"). Not "почему" and
+     * "том", 140 times as common alone: there a stray last key is about as likely.
+     */
+    fun isOftenWithParticle(base: String): Boolean = base in bases || (withOneParticle[base] ?: Double.MAX_VALUE) <= OFTEN_WITH_PARTICLE
+
+    /**
+     * The hyphenated word [typed] (lower case, no hyphen, no dictionary word) stands for with the first letter of its
+     * particle doubled: "почемутто" -> "почему-то" (#1018). The same words as with the letter once ([ofJoined]); not
+     * where the letters before the particle are a word with that letter ("тутто" is "тут-то", not "ту-то").
+     */
+    fun ofJoinedDoubled(typed: String): String? {
+        if (typed.length <= MIN_LETTERS || lexicon.contains(typed)) return null
+        for (suffix in particles.suffixes) {
+            val base = typed.removeSuffix(suffix)
+            if (base.length == typed.length || base.lastOrNull() != suffix.first() || lexicon.contains(base)) continue
+            ofJoined(base.dropLast(1) + suffix)?.takeIf { it == "${base.dropLast(1)}-$suffix" }?.let { return it }
         }
         return null
     }
@@ -201,6 +236,10 @@ internal class Hyphens(
         private const val MIN_BASE = 2
         /** Particles a word must take in the dictionary to be a base ([bases]). */
         private const val MIN_PARTICLES = 2
+        /** See [isOftenWithParticle]: 20 times. */
+        private val OFTEN_WITH_PARTICLE = ln(20.0)
+        /** The most a word stands without its particle for once with it to be in [withOneParticle] (200 times). */
+        private val SOME_WITH_PARTICLE = ln(200.0)
         /**
          * How much more often the dictionary must have one spelling than the other to prefer it:
          * three times ("email" 6010 and "e-mail" 8903 are both fine spellings: each stays as typed,
