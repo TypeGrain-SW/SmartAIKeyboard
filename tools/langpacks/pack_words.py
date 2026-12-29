@@ -50,7 +50,7 @@ NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
 HOME_LOWER, HOME_SHARE = 0.9, 0.5
-ACCENT_RATIO, ACCENT_RATIO_KNOWN = 40, 100
+ACCENT_RATIO, ACCENT_RATIO_KNOWN, ACCENT_RATIO_FORM = 40, 100, 110
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
 KNOWN = 3  # as often in Tatoeba: a word of its own
@@ -198,6 +198,12 @@ def plain_letters(word, marked=None):
                    else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
 
+def other_ending(word, accented):
+    """Whether only the hook of the last letter differs: "realista" and "realistą" are two forms of the Polish word, as a
+    rule, while "wiec" is "więc" without its hook. The last letter of Italian "citta" is no other form."""
+    return word[:-1] == accented[:-1] and unicodedata.normalize('NFD', accented[-1:]) == word[-1:] + '\u0328'
+
+
 def deletions(word):
     return {word[:i] + word[i + 1:] for i in range(len(word))}
 
@@ -315,6 +321,8 @@ class Cleaner:
                 for word in same:
                     # Only the word without: nobody writes "centró" by leaving something out of "centro".
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
+                    if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
+                        ratio = ACCENT_RATIO_FORM
                     if word == plain and words[word] * ratio <= words[best]:
                         out[word] = 'accent ' + best
         return out

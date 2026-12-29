@@ -235,6 +235,14 @@ class Words(unittest.TestCase):
             found = pack_words.forms_of(paths, pack_words.lowering('es'))
         self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
 
+    def test_a_polish_ending_without_its_hook_is_another_form(self):
+        def dropped(plain, accented, lang):
+            text = ('to jest %s tutaj\n' % accented * 70 + 'to jest %s tutaj\n#\n' % plain) * 20
+            return cleaned('to jest tutaj\n' * 50, text, lang=lang)[1].get(plain)
+        self.assertIsNone(dropped('realista', 'realistą', 'pl'))
+        self.assertEqual(dropped('wiec', 'więc', 'pl'), 'accent więc')
+        self.assertEqual(dropped('citta', 'città', 'it'), 'accent città')
+
     def test_a_word_that_another_language_has_too_stays_at_home(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, 'x.txt')
