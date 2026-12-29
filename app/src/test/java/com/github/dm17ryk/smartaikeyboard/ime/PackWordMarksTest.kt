@@ -3,9 +3,11 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
@@ -76,7 +78,8 @@ class PackWordMarksTest {
     /** Puts the pack on the phone, as an install leaves it; [rules] are the rules of its manifest. */
     private fun install(rules: String = """"wordMarks": "·", "letterMarks": "·"""") {
         val dir = File(ctx.noBackupFilesDir, "langpacks/ca/1").apply { mkdirs() }
-        val words = listOf("de" to 900, "el" to 800, "escola" to 300, "col·legi" to 400, "paral·lel" to 200, "intel·ligent" to 100)
+        val words = listOf("de" to 900, "el" to 800, "al" to 700, "gran" to 350, "escola" to 300, "anem" to 250,
+            "cel·la" to 150, "col·legi" to 400, "paral·lel" to 200, "intel·ligent" to 100)
         File(dir, "words.tsv").writeText(words.joinToString("") { (word, count) -> "$word\t$count\n" })
         File(dir, PackSource.MANIFEST).writeText(
             """{"format": 6, "minFormat": 6, "kind": "language", "id": "ca", "version": 1, "name": "Català", "englishName": "Catalan",
@@ -154,6 +157,41 @@ class PackWordMarksTest {
         assertEquals(1.0, c.personal!!.wordCount("col·lectiu"), 0.0)
         assertEquals(0.0, c.personal!!.wordCount("col"), 0.0)
         assertEquals(0.0, c.personal!!.wordCount("lectiu"), 0.0)
+    }
+
+    @Test
+    fun `the word before is read whole, also when a pair of words is learned`() {
+        assertEquals("la", AutocorrectSession.previousWordOf("cel·la ", atFieldStart = true))
+        val c = installed()
+        assertEquals("cel·la", AutocorrectSession.previousWordOf("cel·la ", atFieldStart = true))
+        assertEquals("la", AutocorrectSession.previousWordOf("·la ", atFieldStart = true))
+        assertEquals("Hebrew as before", "ל", AutocorrectSession.previousWordOf("צה״ל ", atFieldStart = true))
+        type("cel·la gran ")
+        send()
+        assertEquals(1.0, c.personal!!.pairCount("cel·la", "gran"), 0.0)
+        assertEquals(0.0, c.personal!!.pairCount("la", "gran"), 0.0)
+    }
+
+    @Test
+    fun `a phrase with such a word is learned and matched`() {
+        assertFalse(Phrases.isWord("col·legi"))
+        val c = installed()
+        type("anem al col·legi ")
+        send()
+        assertEquals(1.0, c.personal!!.phraseCount("anem al col·legi"), 0.0)
+        assertEquals(listOf("al", "col·legi"), Phrases.wordsBefore("al col·legi ", cutOff = false))
+    }
+
+    @Test
+    fun `a blocked word is no part of a longer word with the mark`() {
+        val blocked = BlockedWords.of(listOf("la"))
+        assertTrue(blocked.hits("cel·la"))
+        install()
+        assertFalse(blocked.hits("cel·la"))
+        assertTrue(blocked.hits("a la cel·la"))
+        assertTrue(BlockedWords.of(listOf("cel·la")).hits("la cel·la!"))
+        assertTrue(LanguagePacks.store(ctx).remove("ca"))
+        assertTrue(blocked.hits("cel·la"))
     }
 
     @Test

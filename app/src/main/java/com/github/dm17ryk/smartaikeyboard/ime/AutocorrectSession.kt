@@ -2057,8 +2057,7 @@ class AutocorrectSession(
         if (!before.endsWith(asTyped)) return false
         val head = before.substring(0, before.length - asTyped.length)
         if (head.length < 2 || head.last() !in WRONG_DASHES) return false
-        var start = head.length - 1
-        while (start > 0 && head[start - 1].isLetter()) start--
+        val start = lettersStart(head, head.length - 1)
         // The word may be cut off by the start of what the editor returned.
         if (start == 0 && before.length == CONTEXT_CHARS + asTyped.length) return false
         val first = head.substring(start, head.length - 1)
@@ -2215,10 +2214,21 @@ class AutocorrectSession(
             // for the log to carry (#662). After the sentence ends above: "me@x.com. " ends a sentence as it always did.
             if (AddressToken.endsWithAddress(trimmed)) return null
             if (!last.isLetter()) return null
-            var start = trimmed.length
-            while (start > 0 && trimmed[start - 1].isLetter()) start--
+            val start = lettersStart(trimmed, trimmed.length)
             if (start == 0 && !atFieldStart) return null // the word may be cut off
             return trimmed.substring(start)
+        }
+
+        /** Where the letters that end at [end] of [text] start; a mark written like a letter between two of them is one ("cel·la", #994). */
+        private fun lettersStart(text: String, end: Int): Int {
+            var start = end
+            while (start > 0) {
+                val c = text[start - 1]
+                val mark = start in 2 until end && c in WordMarks.letters && text[start - 2].isLetter()
+                if (!mark && !c.isLetter()) break
+                start--
+            }
+            return start
         }
     }
 }
