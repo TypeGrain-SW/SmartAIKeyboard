@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
@@ -20,6 +21,12 @@ class VoiceMessageTest {
         assertEquals(VoiceHelp.DOWNLOAD, help(State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false))))
         assertNull(help(State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = true))))
         assertEquals(VoiceHelp.SETTINGS, help(State.Unavailable(VoiceRoute.NeedsOnline)))
+    }
+
+    @Test
+    fun `a download asked for is not said to run, and can be asked for again`() {
+        val asked = VoiceMessage.of(State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false, asked = true)), onlyHere = false)
+        assertEquals(VoiceMessage(R.string.voice_download_asked, VoiceHelp.DOWNLOAD), asked)
     }
 
     @Test

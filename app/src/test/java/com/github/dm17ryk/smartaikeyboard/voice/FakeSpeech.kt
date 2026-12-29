@@ -49,8 +49,12 @@ class FakeSpeechService(vararg sources: SpeechSource) : SpeechService {
     val downloads = mutableListOf<Pair<SpeechSource, String>>()
     var canDownload = true
 
-    override fun download(source: SpeechSource, language: String): Boolean {
+    /** How the last download asked for goes, told by the test. */
+    var downloadReport: (DownloadReport) -> Unit = {}
+
+    override fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit): Boolean {
         if (canDownload) downloads += source to language
+        downloadReport = report
         return canDownload
     }
 

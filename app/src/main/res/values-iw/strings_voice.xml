@@ -13,8 +13,9 @@
     <string name="voice_no_language">זיהוי הדיבור בטלפון הזה לא מכיר את השפה: %1$s.</string>
     <string name="voice_needs_online">לא זמין בטלפון הזה בלי אינטרנט: %1$s. אפשר לאשר זיהוי מקוון בהגדרות ההקלדה הקולית.</string>
     <string name="voice_private_only_phone">לא זמין בטלפון הזה בלי אינטרנט: %1$s. במצב אנונימי ובשדות פרטיים שום דבר לא נשלח לאינטרנט.</string>
-    <string name="voice_download_offer">צריך להוריד קודם את השפה: %1$s.</string>
-    <string name="voice_downloading">הטלפון מוריד את השפה: %1$s. נסו שוב בעוד כמה דקות.</string>
+    <string name="voice_download_offer">צריך להוריד קודם את השפה: %1$s. לשם כך נדרש אינטרנט (Wi-Fi) פעם אחת.</string>
+    <string name="voice_download_asked">Android התבקש להוריד את השפה: %1$s. לשם כך נדרש אינטרנט (Wi-Fi) פעם אחת. כשהשפה תרד, הקישו על המיקרופון.</string>
+    <string name="voice_downloading">הטלפון מוריד את השפה כשיש אינטרנט (Wi-Fi): %1$s. נסו שוב בעוד כמה דקות.</string>
     <string name="voice_microphone_busy">אי אפשר להשתמש במיקרופון עכשיו. ייתכן שאפליקציה אחרת משתמשת בו.</string>
     <string name="voice_busy">זיהוי הדיבור עסוק. נסו שוב בעוד רגע.</string>
     <string name="voice_no_recognizer">אין בטלפון הזה זיהוי דיבור ש-Typegrain יכולה להשתמש בו.</string>

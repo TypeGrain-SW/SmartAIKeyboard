@@ -53,6 +53,12 @@ class VoiceScreenshotTest {
     @Test fun needsOnlineLargest() = panel("needs_online_largest", "en", Look.LARGEST_FONT, State.Unavailable(VoiceRoute.NeedsOnline))
     @Test fun download() =
         panel("download", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false)))
+    @Test fun downloadAsked() =
+        panel("download_asked", "en", Look.LARGEST_FONT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "en-US", running = false, asked = true)))
+    @Test fun downloadAskedRussian() =
+        panel("download_asked", "ru", Look.LIGHT, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "ru-RU", running = false, asked = true)))
+    @Test fun downloadAskedHebrew() =
+        panel("download_asked", "he", Look.RTL, State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "he-IL", running = false, asked = true)))
 
     @Test fun consentEnglish() = page("consent", SettingsPage.VOICE_CONSENT, "en", Look.LIGHT)
     @Test fun consentRussian() = page("consent", SettingsPage.VOICE_CONSENT, "ru", Look.DARK)
