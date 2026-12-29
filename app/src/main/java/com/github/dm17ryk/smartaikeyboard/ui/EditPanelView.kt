@@ -92,7 +92,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
     /** Shows whether Select is on: its button lights up and the note says what the arrows do. */
     fun setSelecting(on: Boolean) {
         selecting = on
-        note.text = if (on) SELECTING else HOW_TO
+        note.text = context.getString(if (on) R.string.edit_selecting else R.string.edit_how_to)
         tiles[EditAction.SELECT]?.let {
             style(EditAction.SELECT, it)
             it.isSelected = on // TalkBack reads the toggle's state on the tile itself
@@ -125,8 +125,8 @@ class EditPanelView(context: Context) : LinearLayout(context) {
                 rotation = turn
                 scaleType = ImageView.ScaleType.CENTER
             }
-        } ?: TextView(context).apply {
-            text = LABELS[action]
+        } ?: WordFitText(context).apply {
+            text = LABELS[action]?.let(context::getString)
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -134,7 +134,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
             setPadding(dp(4), 0, dp(4), 0)
         }
         val tile = FrameLayout(context).apply {
-            contentDescription = DESCRIPTIONS[action] ?: LABELS[action]
+            contentDescription = (DESCRIPTIONS[action] ?: LABELS[action])?.let(context::getString)
             isFocusable = false
             addView(face, FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -200,8 +200,6 @@ class EditPanelView(context: Context) : LinearLayout(context) {
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     companion object {
-        const val HOW_TO = "Turn on Select, then use the arrows to select text."
-        const val SELECTING = "Select is on: the arrows select text."
         private const val BAR_DP = 44
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -223,26 +221,26 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         )
 
         private val LABELS = mapOf(
-            EditAction.HOME to "Home",
-            EditAction.END to "End",
-            EditAction.SELECT to "Select",
-            EditAction.SELECT_ALL to "Select all",
-            EditAction.COPY to "Copy",
-            EditAction.CUT to "Cut",
-            EditAction.PASTE to "Paste",
-            EditAction.UNDO to "Undo",
-            EditAction.REDO to "Redo",
+            EditAction.HOME to R.string.edit_home,
+            EditAction.END to R.string.edit_end,
+            EditAction.SELECT to R.string.edit_select,
+            EditAction.SELECT_ALL to R.string.undo_menu_select_all,
+            EditAction.COPY to R.string.undo_menu_copy,
+            EditAction.CUT to R.string.undo_menu_cut,
+            EditAction.PASTE to R.string.undo_menu_paste,
+            EditAction.UNDO to R.string.toolbar_undo_desc,
+            EditAction.REDO to R.string.toolbar_redo_desc,
         )
 
         /** What a screen reader says, where the label alone is not enough. */
         private val DESCRIPTIONS = mapOf(
-            EditAction.LEFT to "Left",
-            EditAction.RIGHT to "Right",
-            EditAction.UP to "Up",
-            EditAction.DOWN to "Down",
-            EditAction.HOME to "Start of line",
-            EditAction.END to "End of line",
-            EditAction.BACKSPACE to "Delete",
+            EditAction.LEFT to R.string.edit_left_desc,
+            EditAction.RIGHT to R.string.edit_right_desc,
+            EditAction.UP to R.string.edit_up_desc,
+            EditAction.DOWN to R.string.edit_down_desc,
+            EditAction.HOME to R.string.edit_home_desc,
+            EditAction.END to R.string.edit_end_desc,
+            EditAction.BACKSPACE to R.string.key_name_delete,
         )
     }
 }

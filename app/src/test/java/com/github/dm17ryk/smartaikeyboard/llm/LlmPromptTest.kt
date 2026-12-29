@@ -76,10 +76,10 @@ class LlmPromptTest {
 
     @Test
     fun `the main button says Translate, Fix or Rewrite`() {
-        assertEquals("Translate", Style.FIX.action(translating = true))
-        assertEquals("Translate", Style.GEN_Z.action(translating = true))
-        assertEquals("Fix", Style.PUNCTUATION.action(translating = false))
-        assertEquals("Rewrite", Style.LITERARY.action(translating = false))
+        assertEquals(Style.Action.TRANSLATE, Style.FIX.action(translating = true))
+        assertEquals(Style.Action.TRANSLATE, Style.GEN_Z.action(translating = true))
+        assertEquals(Style.Action.FIX, Style.PUNCTUATION.action(translating = false))
+        assertEquals(Style.Action.REWRITE, Style.LITERARY.action(translating = false))
     }
 
     @Test

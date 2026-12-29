@@ -1,10 +1,13 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
+import android.content.res.Resources
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
+import com.github.dm17ryk.smartaikeyboard.translate.FunTargets
+import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import java.util.Locale
 
@@ -66,9 +69,50 @@ internal fun withoutAddresses(words: String): String = words.replace(Regex("""\b
 
 /** The language [code]'s name as the phone's language has it; the panel's English name where it has none. */
 internal fun languageName(context: Context, code: String): String {
+    extraName(context, code)?.let { return it }
     val english = TranslateLogic.englishName(code)
     val ui = context.resources.configuration.locales[0]
     if (ui.language == Locale.ENGLISH.language) return english
     val named = Locale.forLanguageTag(code).getDisplayName(ui)
     return if (named.isEmpty() || named.equals(code, ignoreCase = true)) english else named
 }
+
+/** The menu name of a language for fun or an exact encoder (#150) in the phone's language; null for a real language. */
+internal fun extraName(context: Context, code: String): String? = EXTRA_NAMES[code]?.let(context::getString)
+
+/** [code] as a menu starts with it: an encoder's translated name, else the language's name in itself ("Русский"). */
+internal fun ownName(context: Context, code: String): String =
+    if (FunTargets.isEncoder(code)) extraName(context, code) ?: TranslateLogic.nativeName(code) else TranslateLogic.nativeName(code)
+
+/** What Picture to art draws with, on its button, in its list and in the size line. */
+internal fun PictureArt.Mode.label(words: Resources): String = words.getString(
+    when (this) {
+        PictureArt.Mode.BRAILLE -> R.string.art_mode_braille
+        PictureArt.Mode.CLASSIC -> R.string.art_mode_classic
+        PictureArt.Mode.BLOCKS -> R.string.art_mode_blocks
+    },
+)
+
+private val EXTRA_NAMES = mapOf(
+    "x-klingon" to R.string.extra_klingon,
+    "x-quenya" to R.string.extra_quenya,
+    "x-sindarin" to R.string.extra_sindarin,
+    "x-dothraki" to R.string.extra_dothraki,
+    "x-valyrian" to R.string.extra_valyrian,
+    "x-navi" to R.string.extra_navi,
+    "x-tokipona" to R.string.extra_tokipona,
+    "x-runes" to R.string.extra_runes,
+    "x-morse" to R.string.extra_morse,
+    "x-braille" to R.string.extra_braille,
+    "x-leet" to R.string.extra_leet,
+    "x-upside" to R.string.extra_upside_down,
+    "x-ascii" to R.string.extra_ascii,
+    "x-binary" to R.string.extra_binary,
+    "x-hex" to R.string.extra_hex,
+    "x-figlet-standard" to R.string.extra_banner_standard,
+    "x-figlet-small" to R.string.extra_banner_small,
+    "x-figlet-big" to R.string.extra_banner_big,
+    "x-figlet-slant" to R.string.extra_banner_slant,
+    "x-figlet-block" to R.string.extra_banner_block,
+    "x-figlet-shadow" to R.string.extra_banner_shadow,
+)

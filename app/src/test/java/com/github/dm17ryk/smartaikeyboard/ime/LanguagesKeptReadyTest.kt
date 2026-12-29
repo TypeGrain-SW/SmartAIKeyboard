@@ -234,7 +234,12 @@ class LanguagesKeptReadyTest {
     fun `the language asked for does not wait for one being loaded in the background`() {
         val started = CountDownLatch(1)
         val go = CountDownLatch(1)
-        during = { if (it == "en") { started.countDown(); go.await(WAIT_S, TimeUnit.SECONDS) } }
+        val hebrewSeen = CountDownLatch(1)
+        during = {
+            if (it == "en") { started.countDown(); go.await(WAIT_S, TimeUnit.SECONDS) }
+            // Held until it was seen loading: the worker may be faster than this thread (#1054).
+            if (it == "he") hebrewSeen.await(WAIT_S, TimeUnit.SECONDS)
+        }
         use("ru")
         on("ru", "en", "he")
         now += CorrectorRepository.PAUSE_MS
@@ -243,6 +248,7 @@ class LanguagesKeptReadyTest {
         assertNull("not ready: words go in as typed, nothing waits", repository.loaded("en"))
         repository.request("he", keys("he"))
         assertTrue(repository.isLoading("he"))
+        hebrewSeen.countDown()
         repository.awaitWorker()
         assertNotNull("Hebrew is there while English is still being built", repository.get("he"))
         go.countDown()

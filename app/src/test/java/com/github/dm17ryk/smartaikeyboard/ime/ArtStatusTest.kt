@@ -104,4 +104,13 @@ class ArtStatusTest {
     fun `the size is the art's own, which may be narrower than the width asked for`() {
         assertEquals("3 × 2 · 5 characters · Braille", line("⣿⣿⣿\n⣿", false, other).text)
     }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "ru")
+    fun `the numbers have the right Russian endings`() {
+        assertTrue(line(art(20, 1), false, other).text.contains("20 символов ·"))
+        assertTrue(line(art(21, 1), false, other).text.contains("21 символ ·"))
+        assertTrue(line(art(22, 1), false, other).text.contains("22 символа ·"))
+        assertTrue(line(art(62, 1), false, other).text.contains("62 колонки без блока кода"))
+    }
 }

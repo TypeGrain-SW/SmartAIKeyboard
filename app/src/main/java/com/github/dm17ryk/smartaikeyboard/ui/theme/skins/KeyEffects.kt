@@ -189,9 +189,9 @@ sealed interface CapEffect {
 
     /**
      * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
-     * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479). Kept to the face (#637).
      *
-     * With [middle] it is a shade instead, on the face's middle under the legend and kept to the face, drawn
+     * With [middle] it is a shade instead, on the face's middle under the legend, drawn
      * over the film and the gloss: a dark [color] dims them where the legend lies, so it reads (#598).
      * Under a label of a width the key reports (the space bar's language name), a shade with [labelReach] reaches
      * that many times half the label's width either side of the middle, when that is wider: a long name lies on it

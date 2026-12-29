@@ -14,6 +14,9 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.label
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
@@ -74,16 +77,16 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
     }
 
     private val abc = AbcButton(context) { feedback(it); onAbc() }
-    private val picture = barButton("Picture", "Pick another picture") { onPicture() }
-    private val copy = barButton("Copy", "Copy the art") { onCopy() }
-    private val insert = barButton("Insert", "Put the art in at the cursor") { onInsert() }
+    private val picture = barButton(context.getString(R.string.art_picture), context.getString(R.string.art_picture_desc)) { onPicture() }
+    private val copy = barButton(context.getString(R.string.undo_menu_copy), context.getString(R.string.art_copy_desc)) { onCopy() }
+    private val insert = barButton(context.getString(R.string.art_insert), context.getString(R.string.art_insert_desc)) { onInsert() }
         .apply { typeface = Typeface.DEFAULT_BOLD }
 
-    private val widthSlider = PanelSlider(context, SliderSteps(PictureArt.WIDTHS), "Width in columns") { "Width $it" }.also { s ->
+    private val widthSlider = PanelSlider(context, SliderSteps(PictureArt.WIDTHS), context.getString(R.string.art_width_desc)) { context.getString(R.string.art_width, it) }.also { s ->
         s.onChange = { value, done -> onWidth(value, done) }
         s.feedback = { feedback(it) }
     }
-    private val codeBlock = switch("Code block", "Wrap in a code block, so chat apps show it in a monospace font") { onCodeBlock(it) }
+    private val codeBlock = switch(context.getString(R.string.art_code), context.getString(R.string.art_code_desc)) { onCodeBlock(it) }
 
     /** Everything under the first row: what a drop-down's list opens over. */
     private val under = LinearLayout(context).apply {
@@ -95,32 +98,32 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
             addView(codeBlock, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(PanelControl.TOUCH_DP)))
         addView(resultArea, LayoutParams(MATCH, 0, 1f))
-        addView(LinearLayout(context).apply {
+        addView(ButtonBar(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
-            for (b in listOf(picture, copy, insert)) addView(b, LayoutParams(WRAP, MATCH))
+            for (b in listOf(picture, copy, insert)) addButton(b, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(BAR_DP)))
     }
     private val area = DropDownArea(context, under).also { it.feedback = { v -> feedback(v) } }
 
     private val mode = DropDown(
-        context, area, "Style", "Drawing style", PictureArt.Mode.entries,
-        label = { it.label }, line = { "${it.label}  ·  ${modeNote(it)}" },
+        context, area, context.getString(R.string.style_menu_style), context.getString(R.string.art_style_desc), PictureArt.Mode.entries,
+        label = { it.label(resources) }, line = { "${it.label(resources)}  ·  ${context.getString(modeNote(it))}" },
     ).also { d ->
         d.onPick = { onMode(it) }
         d.feedback = { feedback(it) }
     }
     private val contrast = DropDown(
-        context, area, "Contrast", "Contrast", PictureArt.CONTRASTS,
-        label = { "◐ ${contrastLabel(it)}" }, line = { contrastLine(it) }, spoken = { contrastLabel(it) },
+        context, area, context.getString(R.string.art_contrast), context.getString(R.string.art_contrast), PictureArt.CONTRASTS,
+        label = { "◐ ${contrastLabel(it)}" }, line = { "${contrastLabel(it)}  ·  ${context.getString(contrastNote(it))}" }, spoken = { contrastLabel(it) },
     ).also { d ->
         d.onPick = { onContrast(it) }
         d.feedback = { feedback(it) }
     }
-    private val invert = switch("Invert", "Invert: light parts drawn dark, for dark chat backgrounds") { onInvert(it) }
-    private val taller = switch("Taller", "Taller keyboard while drawing, for a larger preview") { onTaller(it) }
+    private val invert = switch(context.getString(R.string.art_invert), context.getString(R.string.art_invert_desc)) { onInvert(it) }
+    private val taller = switch(context.getString(R.string.art_taller), context.getString(R.string.art_taller_desc)) { onTaller(it) }
 
     init {
         orientation = VERTICAL
@@ -283,10 +286,11 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
         /** What a style draws with, in its line of the list. */
-        fun modeNote(mode: PictureArt.Mode): String = when (mode) {
-            PictureArt.Mode.BRAILLE -> "dots; keeps its width in most fonts"
-            PictureArt.Mode.CLASSIC -> "letters and signs"
-            PictureArt.Mode.BLOCKS -> "shaded blocks"
+        @StringRes
+        fun modeNote(mode: PictureArt.Mode): Int = when (mode) {
+            PictureArt.Mode.BRAILLE -> R.string.art_mode_braille_note
+            PictureArt.Mode.CLASSIC -> R.string.art_mode_classic_note
+            PictureArt.Mode.BLOCKS -> R.string.art_mode_blocks_note
         }
 
         /** "1×", "1.5×", "0.7×". */
@@ -295,12 +299,13 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
             return if (contrast == whole.toFloat()) "$whole×" else "$contrast×"
         }
 
-        /** The contrast's line in the list: the step, and what it does at the ends and in the middle. */
-        fun contrastLine(contrast: Float): String = contrastLabel(contrast) + when {
-            contrast < PictureArt.DEFAULT_CONTRAST -> "  ·  softer"
-            contrast == PictureArt.DEFAULT_CONTRAST -> "  ·  as the picture is"
-            contrast == PictureArt.CONTRASTS.last() -> "  ·  strongest"
-            else -> "  ·  stronger"
+        /** What a contrast step does, after the step in its line of the list. */
+        @StringRes
+        fun contrastNote(contrast: Float): Int = when {
+            contrast < PictureArt.DEFAULT_CONTRAST -> R.string.art_contrast_softer
+            contrast == PictureArt.DEFAULT_CONTRAST -> R.string.art_contrast_same
+            contrast == PictureArt.CONTRASTS.last() -> R.string.art_contrast_strongest
+            else -> R.string.art_contrast_stronger
         }
     }
 }
