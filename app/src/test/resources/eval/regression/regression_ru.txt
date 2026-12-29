@@ -97,6 +97,13 @@ ru-hyphen-3 | - | так-же | fix | так же | pass | #621, the hyphen alon
 ru-hyphen-4 | - | что-бы | fix | чтобы | pass | #621, almost always meant as the one word
 ru-hyphen-5 | как | всеже | fix | все же | pass | #621, two words typed together became the hyphenated misspelling
 ru-hyphen-6 | как | вмежн | suggest | всё же | pass | #621, debug log 2026-12-20: two slips; the strip offered the misspelling, it offers the two words now
+# --- families of adjectives that were missing (#1044)
+ru-adj-1 | - | заморская | keep | - | pass | #1044, no form was in the list
+ru-adj-2 | - | дубайский | keep | - | pass | #1044, no form was in the list
+ru-adj-3 | - | кобачковая | fix | кабачковая | pass | #1044
+ru-adj-4 | - | шаманское | fix | шампанское | pass | #1044, a rare adjective left out for it
+ru-adj-5 | - | падежом | keep | - | pass | #1044, not падежном
+
 # --- known gaps, each with its issue
 ru-hyphen-7 | как | вмежн | fix | всё же | gap | #621, two slips in two words typed together: one slip is the most a glued pair is searched for; on the phone "важен" went in
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context

@@ -114,6 +114,8 @@ SEED_AS_IS = 'form'
 # seeded lexeme. For every lexeme it added about a thousand forms and cost the keyboard 1.2 points of
 # the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
 YO_COMPLETION = True
+# A line "lemma<TAB>new" of adjectives/<lang>.txt: an adjective the morphology does not know (#1044).
+ADJECTIVE_NEW = 'new'
 RARE_GROUP = re.compile('наи|Supr|Cmp2')
 # Uses the list must show of a lexeme, over all its forms, before the forms it lacks are filled in from the
 # morphology, where the second dictionary has them too (#703): "знахарь" brings "знахари", "санкционировать"
@@ -296,6 +298,13 @@ class RussianMorphology:
                 return p
         return None
 
+    def adjective(self, lemma, guess):
+        """A parse of the adjective [lemma]: the dictionary's or, with [guess], one after the words that end alike."""
+        for p in self.morph.parse(lemma):
+            if p.normal_form == lemma and p.tag.POS == 'ADJF' and p.tag == p.normalized.tag and (p.is_known or guess):
+                return p
+        return None
+
     def participle_forms(self, word):
         """[(form, adjective slot, addable)] of the participle paradigm [word] is the masculine nominative
         of ("обновлённый": all cases, numbers and genders of the same voice and tense), each slot named
@@ -453,6 +462,25 @@ def yo_words(m, lang, words, left_out):
     return out
 
 
+def adjective_forms(m, lang):
+    """The forms of the adjectives of adjectives/<lang>.txt (#1044), chosen by use and read by hand: the case forms
+    every adjective has (group None: no short forms, no comparatives), with "е" and with "ё". Stops on a line that
+    is no adjective's lemma, or that the morphology does not know and is not marked ADJECTIVE_NEW."""
+    path = os.path.join(HERE, 'adjectives', f'{lang}.txt')
+    out, wrong = set(), []
+    for lemma, flag in read_pairs(path):
+        p = m.adjective(lemma, flag == ADJECTIVE_NEW)
+        if p is None:
+            wrong.append(lemma)
+            continue
+        for form, _, addable, group in m.forms(p):
+            if addable and group is None:
+                out |= {form, m.fold(form)}
+    if wrong:
+        sys.exit(f'{path}: not the lemma of an adjective the morphology knows: {", ".join(wrong)}')
+    return out
+
+
 def write_yo_pairs(lang, path):
     """Adds to the word pairs [path] those of yo/<lang>.txt they lack (#1017): a word with the words before it named
     after a tab, each with YO_PAIR_COUNT. Without a pair the word is put down as a slip of a more common one there.
@@ -544,6 +572,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     if lang not in BACKENDS:
         sys.exit(f'{lang}: no morphology backend')
     m = BACKENDS[lang]()
+    adjectives = adjective_forms(m, lang)
     corpus, _ = read_dict(dict_path)
     second = second_dictionary(lang)
     corpus = drop_junk(lang, corpus, second)
@@ -709,6 +738,10 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     filled = fill_paradigms(m, lexemes, known | {m.fold(w) for w in out}, excluded | misspelt, second, fill_min)
     for word in filled:
         out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
+    adjectives = sorted(w for w in adjectives
+                        if w not in exact and w not in out and m.fold(w) not in excluded | misspelt)
+    for word in adjectives:
+        out[word] = GENERATED_MIN_COUNT
     found = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
                        read_slips(spelling_path(lang)))
     # Only those the second dictionary has too, in either spelling: it writes "е" for "ё".
@@ -725,7 +758,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
-              f'{len(filled)} forms filling paradigms, '
+              f'{len(filled)} forms filling paradigms, {len(adjectives)} forms of adjectives, '
               f'{len(twins)} real forms one spelling slip from a word, {len(real_words)} more left as typed; '
               f'{len(yo)} words with their "ё"; '
               f'{len(out)} forms to add', file=sys.stderr)

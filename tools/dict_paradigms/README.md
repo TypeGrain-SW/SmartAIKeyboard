@@ -25,7 +25,7 @@ python -m venv .venv
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 - `--fill-min N` changes the least uses of a lexeme whose paradigm is filled (default `FILL_MIN_USES`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `adjectives/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -93,6 +93,11 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - `yo/<lang>.txt`: words the list has only with "е" where "ё" is right ("чёрно", #1017), read by hand, one per
   line. Each is added with "ё" and `GENERATED_MIN_COUNT`; the "е" spelling stays.
   Words after a tab are words before it ("на"): `--write` adds those pairs to `<lang>.bigrams.txt` with the least count.
+- `adjectives/<lang>.txt`: families of adjectives the list has no form of, or only some ("заморский", #1044), one
+  lemma per line. Each adds the case forms every adjective has, no short forms or comparatives, with
+  `GENERATED_MIN_COUNT`, in "е" and "ё". A lemma the morphology does not know ("дубайский") is marked `new` after a
+  tab and gets the forms of the adjectives that end alike. The head of the file says how the families were chosen;
+  the texts used for that (Wikipedia, Tatoeba) only chose the words. A new family needs the sweep below as well.
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",
