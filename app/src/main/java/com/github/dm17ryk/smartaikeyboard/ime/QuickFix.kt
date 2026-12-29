@@ -99,8 +99,9 @@ object QuickFix {
     }
 
     /**
-     * A notice: [text] and [description] are string resources (0: the message the model process gave,
-     * for HOT and ERROR); [millis] is how long it stays, 0 while the tool runs.
+     * A notice: [text] and [description] are string resources (a [description] of 0: the whole message
+     * of a HOT or an ERROR end, too long for the toolbar's one line, #883);
+     * [millis] is how long it stays, 0 while the tool runs.
      */
     data class Notice(val text: Int, val description: Int, val action: Action, val millis: Long)
 
@@ -117,6 +118,8 @@ object QuickFix {
             Action.STOP, 0L,
         )
         Outcome.FIXED -> Notice(R.string.quick_fix_done, R.string.quick_fix_done_desc, Action.UNDO, UNDO_MS)
+        Outcome.HOT -> Notice(R.string.quick_fix_hot, 0, Action.DISMISS, NOTE_MS)
+        Outcome.ERROR -> Notice(R.string.quick_fix_failed, 0, Action.DISMISS, NOTE_MS)
         Outcome.NO_MODEL -> Notice(R.string.quick_fix_no_model, R.string.quick_fix_no_model_desc, Action.OPEN_MODEL, UNDO_MS)
         else -> {
             val text = when (outcome) {
@@ -131,7 +134,7 @@ object QuickFix {
                 Outcome.UNDONE -> R.string.quick_fix_undone
                 Outcome.CANNOT_UNDO -> R.string.quick_fix_cannot_undo
                 Outcome.EDITOR_SLOW -> R.string.editor_slow
-                else -> 0 // HOT, ERROR: the model process's message
+                else -> error("${outcome.name} has its notice above")
             }
             Notice(text, text, Action.DISMISS, NOTE_MS)
         }

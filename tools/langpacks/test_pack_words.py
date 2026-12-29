@@ -77,6 +77,11 @@ class ReadText(unittest.TestCase):
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
 
+    def test_a_sentence_may_end_with_any_closing_quote(self):
+        for text in ('Dijo ‘la casa es de Ana.’', 'Dijo «la casa es de Ana. »', 'Dijo »la casa es de Ana.«', 'Dijo “la casa es de Ana.”'):
+            self.assertEqual(len(read_text.article(text, letters('es'), {'la', 'es', 'de'}, {})), 1, text)
+        self.assertEqual(len(list(read_text.sentences('« La casa. » Ana es de aquí. «Sí», dijo.'))), 3)
+
     def test_the_part_does_not_depend_on_signs_or_capitals(self):
         es = letters('es')
         self.assertEqual(read_text.part_of('Hola | Tom', es), read_text.part_of('hola tom', es))
@@ -212,6 +217,23 @@ class Words(unittest.TestCase):
             self.assertGreater(cleaner.frequency(word), cleaner.wiki.share(word))
         cleaner = pack_words.Cleaner(forms('apakah Anda tahu\n' * 5, 'id'), forms('apakah Anda tahu\nini rumah kami', 'id', 30), 0.5)
         self.assertGreater(cleaner.frequency('anda'), cleaner.wiki.share('anda'))
+
+    def test_a_pronoun_few_articles_have_is_not_dropped_as_a_name(self):
+        self.assertIn("i'm", cleaned("he says I'm here\n" * 10, 'he is here', lang='en')[0])
+
+    def test_the_pages_of_a_word_with_and_without_a_capital(self):
+        counts, lowered = pack_words.Counts(), pack_words.lowering('es')
+        counts.add(['Casa grande\n', 'es Casa de casa\n', '#\n', 'la casa\n', '#\n'], lowered)
+        self.assertEqual(pack_words.Forms(counts, lowered).pages['casa'], 2)
+
+    def test_a_sentence_of_two_parts_of_a_dump_counts_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [os.path.join(folder, name) for name in ('a.txt', 'b.txt')]
+            for path, own in zip(paths, ('una mesa', 'un perro')):
+                with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                    f.write('La casa es de Ana\n%s\n#\n' % own)
+            found = pack_words.forms_of(paths, pack_words.lowering('es'))
+        self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
 
     def test_a_name_with_an_apostrophe_is_a_name(self):
         cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)

@@ -24,6 +24,7 @@ What is left out, one rule after another (Cleaner.dropped keeps the reason, for 
   cut      a word past the pack's limit (make_pack.py --max-words)
 """
 import collections
+import hashlib
 import glob
 import math
 import os
@@ -72,12 +73,35 @@ def forget_rare(counts, many=MANY):
     return least > 1
 
 
+class Seen:
+    """Whether a sentence came before, in 128 MB whatever their number: a Bloom filter, wrong for about one new sentence
+    in 50,000 of ten million."""
+
+    def __init__(self, bits=30):
+        self.bits, self.mask = bytearray(1 << bits - 3), (1 << bits) - 1
+
+    def add(self, line):
+        """True when the line is new."""
+        number = int.from_bytes(hashlib.blake2b(line.encode('utf-8'), digest_size=12).digest(), 'big')
+        new = False
+        for shift in (0, 32, 64):
+            place = number >> shift & self.mask
+            if not self.bits[place >> 3] & 1 << (place & 7):
+                self.bits[place >> 3] |= 1 << (place & 7)
+                new = True
+        return new
+
+
 def lines_of(paths):
-    """The lines of the texts without the sentences that a bot wrote again and again."""
+    """The lines of the texts without the sentences that a bot wrote again and again. The parts of one dump were read one
+    by one, so a sentence that two of them have is counted once here."""
     seen = array('H', bytes(2 << 23))
+    whole = Seen() if len(paths) > 1 else None
     for path in paths:
         with open(path, encoding='utf-8') as f:
             for line in f:
+                if whole and line != '#\n' and not whole.add(line):
+                    continue
                 start = line.split(' ', FRAME + 2)
                 slots = [zlib.crc32(' '.join(start[i:i + FRAME]).encode('utf-8'), i) & 0x7fffff for i in (0, 2) if len(start) > i + FRAME]
                 if any(seen[slot] >= MAX_FRAME for slot in slots):
@@ -102,7 +126,7 @@ class Counts:
         inside, first = self.inside, self.first
         for line in lines:
             if line == '#\n':
-                self.pages.update(page)
+                self.pages.update({lowered(word) for word in page})  # "Casa" and "casa" of one article are one page
                 page = set()
                 forget_rare(inside)
                 forget_rare(first)
@@ -124,7 +148,7 @@ class Counts:
                         inside[word] += 1
                     page.add(word)
                     self.total += 1
-        self.pages.update(page)
+        self.pages.update({lowered(word) for word in page})
 
 
 class Forms:
@@ -139,7 +163,7 @@ class Forms:
         for word in [w for w, n in self.count.items() if n < least]:
             del self.count[word]
         self.lower, self.capital, self.upper = collections.Counter(), collections.Counter(), collections.Counter()
-        self.pages, self.best = collections.Counter(), {}
+        self.pages, self.best = collections.Counter({w: n for w, n in counts.pages.items() if w in self.count}), {}
         for form, n in counts.inside.items():
             word = lowered(form)
             if word not in self.count:
@@ -153,10 +177,6 @@ class Forms:
                 old = self.best.get(word)
                 if old is None or (n, form) > old:
                     self.best[word] = (n, form)
-        for form, n in counts.pages.items():
-            word = lowered(form)
-            if word in self.count:
-                self.pages[word] = max(self.pages[word], n)
 
     def share(self, word):
         return self.count[word] / self.total if self.total else 0.0
@@ -240,7 +260,7 @@ class Cleaner:
             return 'code'
         if talk.count[word] < MIN_TATOEBA and (wiki.count[word] < MIN_COUNT or wiki.pages[word] < MIN_PAGES):
             return 'rare'
-        if self.is_name(word) and wiki.pages[word] < MIN_NAME_PAGES and talk.lower[word] < MIN_TATOEBA:
+        if self.is_name(word) and word not in PRONOUN and wiki.pages[word] < MIN_NAME_PAGES and talk.lower[word] < MIN_TATOEBA:
             return 'name'
         if talk.count[word] < MIN_TATOEBA and self.is_foreign(word):
             return 'foreign'

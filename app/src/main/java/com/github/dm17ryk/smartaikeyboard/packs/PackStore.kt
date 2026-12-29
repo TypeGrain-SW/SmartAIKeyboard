@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.packs
 
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
@@ -75,6 +76,7 @@ sealed interface InstallAnswer {
  * In [dir]:
  * - `<id>/<version>/` is an installed pack. It gets this name in one rename, once all of it is
  *   written and checked, so a killed process leaves the old pack or the new one, never a half one;
+ *   The words compiled on this phone are put there later ([PackLexicons]);
  * - `.tmp/` is work in progress, emptied before the next work and at the first look after a start;
  * - `serial` is the serial of the last catalogue read ([PackCatalog.serial]).
  *
@@ -93,6 +95,8 @@ class PackStore(
     private val readCatalog: (InputStream, InputStream, Long) -> CatalogResult = PackCatalog::read,
     /** Whether the keyboard has keys for the language of a pack. One without them never takes the place of a version that has. */
     private val canType: (PackSource) -> Boolean = { true },
+    /** Compiles the words of a pack just installed ([PackLexicons.prepare]). The pack is installed whether that works or not. */
+    private val prepare: (PackSource) -> Unit = {},
 ) {
     /** Ends the work in progress with [failure]. */
     private class Stop(val failure: PackFailure) : Exception()
@@ -161,6 +165,7 @@ class PackStore(
                 put(folder, entry)
                 val pack = rescan().firstOrNull { it.id == entry.id && it.manifest.version == entry.version }
                     ?: throw Stop(PackFailure.STORAGE)
+                prepare(pack)
                 InstallAnswer.Installed(pack)
             } catch (e: Stop) {
                 InstallAnswer.Failed(e.failure)
@@ -324,7 +329,7 @@ class PackStore(
             }
             if (manifest.version != entry.version) throw broken(entry, "it is version ${manifest.version}")
             if (pack.size() != manifest.files.size + 1) throw broken(entry, "it holds other files than it lists")
-            room(manifest.files.values.sumOf { it.bytes })
+            room(manifest.files.values.sumOf { it.bytes } + PackLexicons.diskRoom(manifest.files.filterKeys { it in COMPILED }.values.sumOf { it.bytes }))
             for ((name, file) in manifest.files) {
                 val zipped = pack.getEntry(name) ?: throw broken(entry, "$name is missing")
                 val target = File(folder, name)
@@ -411,6 +416,8 @@ class PackStore(
 
         /** More than any signature: [PackCatalog.read] has the exact limit. */
         private const val MAX_SIGNATURE_BYTES = 1024
+        /** The files [prepare] compiles. */
+        private val COMPILED = listOf(LanguageEntry.WORDS, LanguageEntry.BIGRAMS).map(LanguageManifest::fileOf)
         private const val NO_KEYS = "no layout that can be read"
         private const val BLOCK = 64 * 1024
         private const val HTTP_OK = 200

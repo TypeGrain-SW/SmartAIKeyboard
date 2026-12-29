@@ -29,7 +29,7 @@ interface StyleEngine {
     /**
      * Starts [style] on [text], into the language [into] (null: the text's own language). Returns the
      * run's number, or null when the phone is too hot to start (nothing runs and [listener] hears
-     * nothing; the caller shows ThermalPolicy.HOT_MESSAGE). [listener] hears only this run, and only
+     * nothing; the caller shows that the phone is hot). [listener] hears only this run, and only
      * while it is [isCurrent]. It may hear the end of the run (onError) before this returns, when the
      * model process cannot be reached: callers set their running state before calling this.
      * [tool] names the one-tap tool that asked, for the log; null for the panel.
@@ -145,6 +145,8 @@ class StyleRunner(private val context: Context) : StyleEngine {
                     if (isCurrent(run)) listener.onError(message)
                 }
 
+                override fun onError(failure: LlmFailure) = onError(failure.panelText(context))
+
                 /**
                  * The model did not load, or its process went down (#327): a user's model gives way to the
                  * default, and the caller shows why; the keyboard itself never goes down with it.
@@ -153,7 +155,7 @@ class StyleRunner(private val context: Context) : StyleEngine {
                     logEnd("model_failed", null, tool, m, timing)
                     val notice = registry.fallBack(m, failure)
                     if (notice != null) DebugLog.event("llm_fallback", "model" to m.id, "sha" to m.shaPrefix)
-                    if (isCurrent(run)) listener.onError(notice ?: failure.english)
+                    if (isCurrent(run)) listener.onError(if (notice != null) fallbackText(context, m, failure) else failure.panelText(context))
                 }
 
                 /** The service flags a heat stop (LlmProtocol.KEY_HOT); the caller chooses the words. */
