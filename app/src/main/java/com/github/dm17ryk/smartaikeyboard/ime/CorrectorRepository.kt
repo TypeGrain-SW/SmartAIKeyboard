@@ -24,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
+import com.github.dm17ryk.smartaikeyboard.packs.PackLexicons
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -92,6 +93,8 @@ class CorrectorRepository(
             Log.i(TAG, "copied the compiled word list ${name.substringBefore('.')}: $bytes bytes in $ms ms")
         })
     }
+    /** The compiled word lists of the packs (#993). */
+    private val packLexicons by lazy { LanguagePacks.lexicons(context, freeHeap) }
     /** Whether [load] cleared the copies' folder of leftovers yet: once per keyboard. */
     private var copiesCleaned = false
     /**
@@ -210,6 +213,7 @@ class CorrectorRepository(
         fun stale(lang: String?) = lang != null && builtFrom[lang].let { it != null && it != packOf(lang) }
         held.langs.filter(::stale).forEach { held.remove(it) }
         measured.clear()
+        aheadAgain.clear()
         if (!stale(requestedLang)) {
             building?.takeIf { it.wantedAt == null }?.cancelled = true
             return false
@@ -392,17 +396,17 @@ class CorrectorRepository(
             // Ready already: an earlier load of it, queued before a switch away and back, built it (#625).
             if (closed || requestedLang != lang || get(lang) != null) return@executeOrDrop
             val gen = generation
-            var attempt = runCatching { builder(lang, wanted, gen) }
-            attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            fun build() = runCatching { builder(lang, wanted, gen) }
+                .onFailure { if (it !is PackLexicons.Stopped) Log.e(TAG, "cannot load corrector for $lang", it) }
+            var attempt = build()
             // Out of memory with others held (a 256 MB heap, #625): let them go and build once more.
-            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) {
-                attempt = runCatching { builder(lang, wanted, gen) }
-                attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
-            }
+            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) attempt = build()
+            // Another language was asked for while the words of this one were compiled (#993): whoever comes back to
+            // it asked again, and that load is in the queue.
+            if (attempt.exceptionOrNull() is PackLexicons.Stopped) return@executeOrDrop
             publish(lang, attempt, gen, requestedAt)
         }
     }
-
     /** The build of [lang] ended with [attempt]: it is the one in use now, unless another was asked for meanwhile. */
     private fun publish(lang: String, attempt: Result<Corrector?>, gen: Long, requestedAt: Long) {
         val result = attempt.getOrNull()
@@ -452,7 +456,7 @@ class CorrectorRepository(
         loadedLang = null // get() never pairs a language with another one's corrector
         if (left != null && leftLang != null) held.addUsed(leftLang, left)
         var freed = 0L
-        while (held.size > mostHeld()) freed += held.dropLeastUsed(wordLanguage)?.let(::cost) ?: 0L
+        while (held.size > mostHeld()) freed += dropOne()
         if (back == null) makeRoom(lang, freed)
         corrector = back
         if (back != null) {
@@ -472,8 +476,14 @@ class CorrectorRepository(
         // needed - gone, not free + gone: a free heap near Long.MAX_VALUE must not overflow.
         var gone = freed
         val free = freeHeap()
-        while (!held.isEmpty && free < needed(lang) - gone) gone += held.dropLeastUsed(wordLanguage)?.let(::cost) ?: 0L
+        while (!held.isEmpty && free < needed(lang) - gone) gone += dropOne()
     }
+
+    /**
+     * Lets the language used least go and gives the heap that frees: next to nothing when it has no word list (a pack
+     * with only a layout). Under [cacheLock].
+     */
+    private fun dropOne(): Long = held.dropLeastUsed(wordLanguage)?.let { (lang, dropped) -> if (dropped.hasDictionary) cost(lang) else 0L } ?: 0L
 
     /** The heap a corrector of [lang] takes: as measured on this phone, else the guess of [size]. */
     @androidx.annotation.VisibleForTesting
@@ -645,9 +655,11 @@ class CorrectorRepository(
 
     /** Stops a load ahead that is no longer wanted, between two steps of its build. */
     private fun stopIfCancelled() {
-        val job = building ?: return
-        if (job.cancelled && job.tid == Process.myTid()) throw CancellationException("no longer wanted")
+        if (aheadHere()?.cancelled == true) throw CancellationException("no longer wanted")
     }
+
+    /** The load ahead that runs on this thread; null on any other. */
+    private fun aheadHere(): Building? = building?.takeIf { it.tid == Process.myTid() }
 
     /**
      * Builds a language's corrector: [load], or a test's own (to make a build run out of memory). Called
@@ -707,8 +719,16 @@ class CorrectorRepository(
                 throw e // not the pack's fault
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: PackLexicons.Stopped) {
+                throw e // nobody waits for this language: not for the app's own words of it either
             } catch (e: Exception) {
                 if (!bundled) throw e
+                Log.w(TAG, "cannot read the language pack of $lang", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                // With others held or loaded ahead the build is tried once more without them ([dropSpareToRetry]); a
+                // load ahead gives up: at a switch to the language there may be room for the words of the pack.
+                if (!bundled || hasSpare || building?.cancelled == false) throw e
                 Log.w(TAG, "cannot read the language pack of $lang", e)
                 null
             }
@@ -723,8 +743,7 @@ class CorrectorRepository(
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
-        // A pack without a word list gives an empty one: the keyboard then knows the user's own words (#965).
-        val lexicon = if (language is PackSource && !LanguageSources.hasWords(language)) Lexicon.build(emptyMap()) else Languages.lexicon(
+        val lexicon = if (language is PackSource) packLexicon(language, misspellings.words, lang, gen) else Languages.lexicon(
             language, misspellings,
             fallBack = { _, error ->
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
@@ -746,7 +765,8 @@ class CorrectorRepository(
                 }
             },
             damaged = damagedLexicons,
-        ) ?: return null
+        )
+        if (lexicon == null) return null
         stopIfCancelled()
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
@@ -794,6 +814,15 @@ class CorrectorRepository(
         )
         return built
     }
+
+    /**
+     * The words of [pack], mapped from the file compiled on this phone (#993), made now when it is missing, old or
+     * damaged; given up when another language is asked for meanwhile, or the load ahead it is for is cancelled (#976). A pack without a word list gives an empty
+     * one: the keyboard then knows the user's own words (#965). Null when the list is not there.
+     */
+    private fun packLexicon(pack: PackSource, exclude: Set<String>, lang: String, gen: Long): Lexicon? =
+        if (!LanguageSources.hasWords(pack)) Lexicon.build(emptyMap())
+        else packLexicons.open(pack, exclude, stopped = { closed || generation != gen || (aheadHere()?.cancelled ?: (requestedLang != lang)) })
 
     /**
      * One list of learned words per language for the life of the keyboard, like [personalModels];
@@ -926,12 +955,12 @@ class CorrectorRepository(
          * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
          * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
          * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
-         * the APK no longer carries. A language pack is read from its text ([PACK_MB]).
+         * the APK no longer carries. The words of a language pack are never read into the heap (#993).
          */
         private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
 
-        /** The same for a language only a pack has (#965): the most a bundled language took when it read its text (ru). */
-        private const val PACK_MB = 88L
+        /** The same for a language only a pack has, its words mapped (#993): a list as large as the Russian one, and some more. */
+        private const val PACK_MB = 16L
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -1007,4 +1036,4 @@ internal fun installStamp(context: Context): String = try {
 }
 
 /** How many bytes the heap can still grow by: its limit less what is in use, garbage included. */
-private fun heapHeadroom(): Long = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) }
+internal fun heapHeadroom(): Long = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) }

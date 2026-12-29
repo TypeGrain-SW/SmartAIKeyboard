@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -140,6 +141,36 @@ class SplitByNextWordSessionTest {
     fun `the next word going on as a hyphenated word or an identifier splits nothing`() {
         type("такты думаешь-то ")
         assertEquals("такты думаешь-то ", editor.toString())
+    }
+
+    /** Glued to an identifier, a word is never split at once either; alone it is, and its other fixes stay (#986). */
+    @Test
+    fun `a word of an identifier is not split on Space, nor on the strip`() {
+        val en = TestData.corrector("en")
+        for ((c, text, then) in listOf(
+            Triple(ru, "user_воттак ", "user_воттак "), Triple(ru, "photos/воттак ", "photos/воттак "), Triple(ru, "@воттак ", "@воттак "),
+            Triple(en, "user_aboutyou ", "user_aboutyou "), Triple(en, "photos/aboutyou ", "photos/aboutyou "),
+            Triple(ru, "воттак ", "вот так "), Triple(en, "aboutyou ", "about you "), Triple(en, "user_teh ", "user_the "),
+        )) for (late in listOf(false, true)) {
+            var current: Corrector? = if (late) null else c
+            val editor = Editor()
+            val s = AutocorrectSession(editor) { current }
+            for (ch in text) when {
+                ch == ' ' -> {
+                    val typed = s.currentWord
+                    val put = then.trimEnd().substring(text.length - 1 - typed.length)
+                    if (!late) assertEquals("$text on the strip", put, s.correctionOnSpace(c.correct(typed, s.contextWord())) ?: typed)
+                    s.onSpace()
+                }
+                ch.isLetter() -> s.onLetter(ch.toString())
+                else -> s.onSeparator(ch.toString())
+            }
+            if (late) {
+                current = c
+                s.onCorrectorReady()
+            }
+            assertEquals("late $late", then, editor.toString())
+        }
     }
 
     @Test

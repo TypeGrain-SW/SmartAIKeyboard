@@ -36,10 +36,10 @@ internal class HeldCorrectors {
         return if (i < 0) null else held.removeAt(i).corrector
     }
 
-    /** Lets the one used least go and gives its language; [spared], whose word is still open (#964), only when no other is left. */
-    fun dropLeastUsed(spared: String?): String? {
+    /** Lets the one used least go and gives it; [spared], whose word is still open (#964), only when no other is left. */
+    fun dropLeastUsed(spared: String?): Pair<String, Corrector>? {
         val i = held.indexOfLast { it.lang != spared }.takeIf { it >= 0 } ?: held.lastIndex
-        return if (i < 0) null else held.removeAt(i).lang
+        return if (i < 0) null else held.removeAt(i).let { it.lang to it.corrector }
     }
 
     fun clear() = held.clear()
