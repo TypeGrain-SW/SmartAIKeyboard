@@ -71,9 +71,9 @@ class StyleRowTest {
 
     @Test
     fun `fun styles carry the mark on the button, the others do not`() {
-        assertEquals("Inverted word order ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.YODA))
-        assertEquals("Феня ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.FENYA))
-        assertEquals("Formal", StylePanelLogic.chipLabel(Style.FORMAL))
+        assertEquals("Inverted word order ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.YODA, Style.YODA.label))
+        assertEquals("Феня ${StylePanelLogic.FUN_MARK}", StylePanelLogic.chipLabel(Style.FENYA, Style.FENYA.label))
+        assertEquals("Formal", StylePanelLogic.chipLabel(Style.FORMAL, Style.FORMAL.label))
     }
 
     @Test
@@ -179,6 +179,6 @@ class StyleRowTest {
         assertTrue(Style.COCKNEY.task("English").startsWith("Translate this text into English, writing it in Cockney"))
         assertTrue(Style.YODA.task("Russian").startsWith("Translate this text into Russian, writing it with the word order inverted"))
         assertFalse(Style.FENYA.fixes)
-        assertEquals("Rewrite", Style.PIRATE.action(translating = false))
+        assertEquals(Style.Action.REWRITE, Style.PIRATE.action(translating = false))
     }
 }

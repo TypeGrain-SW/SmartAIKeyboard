@@ -6,6 +6,8 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem.State
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule.Decision
+import com.github.dm17ryk.smartaikeyboard.settings.progressText
+import com.github.dm17ryk.smartaikeyboard.settings.speed
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -77,19 +79,19 @@ class DownloadPartsTest {
     @Test
     fun `progress shows done, total, percent and speed`() {
         assertEquals(60, item.percent)
-        assertEquals("1.2 GB of 2.0 GB · 60 % · 8.5 MB/s", DownloadNotice.progressText(item))
-        assertEquals("386 MB", DownloadNotice.progressText(item.copy(totalBytes = -1, doneBytes = 386_000_000, bytesPerSecond = 0)))
+        assertEquals("1.2 GB of 2.0 GB · 60 % · 8.5 MB/s", context.progressText(item))
+        assertEquals("386 MB", context.progressText(item.copy(totalBytes = -1, doneBytes = 386_000_000, bytesPerSecond = 0)))
         assertEquals(-1, item.copy(totalBytes = -1).percent)
-        assertEquals("300 KB/s", DownloadNotice.speed(300_000))
+        assertEquals("300 KB/s", context.speed(300_000))
     }
 
     @Test
     fun `the notification names the running download and how many more there are`() {
         val waiting = item.copy(id = "2", state = State.WAITING_WIFI)
         assertEquals(DownloadNotice("Downloading Qwen2.5 1.5B Instruct", "1.2 GB of 2.0 GB · 60 % · 8.5 MB/s · 1 more", 60),
-            DownloadNotice.of(listOf(waiting, item)))
-        assertEquals("Waiting for Wi-Fi", DownloadNotice.of(listOf(waiting)).text)
-        assertEquals("Nothing to download", DownloadNotice.of(listOf(item.copy(state = State.DONE))).text)
+            DownloadNotice.of(context, listOf(waiting, item)))
+        assertEquals("Waiting for Wi-Fi", DownloadNotice.of(context, listOf(waiting)).text)
+        assertEquals("Nothing to download", DownloadNotice.of(context, listOf(item.copy(state = State.DONE))).text)
     }
 
     @Test

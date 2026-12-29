@@ -1175,7 +1175,7 @@ class LlmKeyboardService : InputMethodService() {
         }
         clipPicture = pictureOfferAt?.let { at -> ClipStore.items(this).firstOrNull { it.image?.copiedAt == at }?.image }
         clipText = text.takeIf { label != null }
-        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null, clipPicture)
+        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive, resources) else null, clipPicture)
         scheduleClipExpiry()
     }
 
@@ -1684,7 +1684,7 @@ class LlmKeyboardService : InputMethodService() {
         val on = !typingPrefs.incognito
         typingPrefs.incognito = on
         incognitoChanged() // the listener runs too; applying twice changes nothing
-        if (toolsOpen) toolsPanel?.showNote(Incognito.note(on))
+        if (toolsOpen) toolsPanel?.showNote(getString(Incognito.note(on)))
         else Toast.makeText(this, Incognito.note(on), Toast.LENGTH_SHORT).show()
     }
 
@@ -4472,7 +4472,7 @@ class LlmKeyboardService : InputMethodService() {
                 refreshClipPanel()
                 if (cleared || pictureOfferAt != null && clipPicture == null) hideClipChip()
                 toolbar?.offerPictureCopy(null)
-                p.showNote("Cleared. Pinned cards stay.")
+                p.showNote(getString(R.string.clip_cleared))
             }
             p.onAbc = { closeClipboard() }
             p.feedback = { v -> tapFeedback(v) }
@@ -4490,7 +4490,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The clipboard panel's line: how it works, or that new copies are not kept while incognito is on (#36). */
     private fun clipPanelNote(): String =
-        if (typingPrefs.incognito && typingPrefs.clipboardHistory) Incognito.CLIPBOARD_NOTE else ClipboardPanelView.HOW_TO
+        getString(if (typingPrefs.incognito && typingPrefs.clipboardHistory) R.string.incognito_clip_note else R.string.clip_how_to)
 
     /**
      * Back to the keys (ABC, the toolbar button, or the keyboard hiding). [rerender] starts with
@@ -4513,14 +4513,14 @@ class LlmKeyboardService : InputMethodService() {
         mainHandler.removeCallbacks(clipPanelExpiry)
         val panel = clipPanel ?: return
         if (!typingPrefs.clipboardHistory) {
-            panel.setItems(emptyList(), ClipboardPanelView.OFF)
+            panel.setItems(emptyList(), getString(R.string.clip_off))
             return
         }
         val keep = typingPrefs.clipboardKeep.ms
         val now = System.currentTimeMillis()
         ClipStore.prune(this, now, keep) // expired copies leave the phone, not only the panel
         val shown = ClipHistory.visible(ClipStore.items(this), now, keep)
-        panel.setItems(shown, ClipboardPanelView.EMPTY)
+        panel.setItems(shown, getString(R.string.clip_empty))
         // The next card to expire goes when its time is up, even if the panel is left open.
         val nextExpiry = ClipHistory.nextExpiry(shown, keep) ?: return
         mainHandler.postDelayed(clipPanelExpiry, (nextExpiry - now).coerceAtLeast(MIN_EXPIRY_DELAY_MS))

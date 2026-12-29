@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.OwnPrompt
 import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
+import com.github.dm17ryk.smartaikeyboard.settings.label
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -304,8 +305,8 @@ class StylePanelController(
      */
     private fun showChoices() {
         val t = targets[target]
-        val language = t.code?.let { "${TranslateLogic.flag(it)} ${t.label}" } ?: t.label
-        val styleLabel = if (own) "✎ ${context.getString(R.string.style_own)}" else StylePanelLogic.chipLabel(style)
+        val language = t.code?.let { "${TranslateLogic.flag(it)} ${t.label}" } ?: context.getString(R.string.ai_lang_same)
+        val styleLabel = if (own) "✎ ${context.getString(R.string.style_own)}" else StylePanelLogic.chipLabel(style, style.label(context))
         view.setChoices(language, styleLabel)
         showOwn()
     }
@@ -616,7 +617,13 @@ class StylePanelController(
     }
 
     private fun actionLabel() =
-        if (own) context.getString(R.string.style_own_action) else style.action(translating = promptTarget(scope?.text) != null)
+        context.getString(
+            if (own) R.string.style_own_action else when (style.action(translating = promptTarget(scope?.text) != null)) {
+                Style.Action.TRANSLATE -> R.string.undo_menu_translate
+                Style.Action.FIX -> R.string.style_fix_button
+                Style.Action.REWRITE -> R.string.undo_menu_rewrite
+            },
+        )
 
     companion object {
         /** The panel's last target language and style; Restore defaults keeps the language (see SettingsReset). */

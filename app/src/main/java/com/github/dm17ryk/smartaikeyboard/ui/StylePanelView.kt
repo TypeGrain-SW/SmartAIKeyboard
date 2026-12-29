@@ -123,10 +123,10 @@ class StylePanelView(context: Context) : LinearLayout(context) {
     private val content = LinearLayout(context).apply { orientation = VERTICAL }
 
     private val abc = AbcButton(context) { feedback(it); onAbc() }
-    private val action = barButton("Fix", "Fix") { onAction() }.apply { typeface = Typeface.DEFAULT_BOLD }
-    private val undo = barButton("Undo", "Undo the last insert") { onUndo() }
-    private val add = barButton("Add", "Add the answer after the text") { onAdd() }
-    private val insert = barButton("Insert", "Replace the text with the answer") { onInsert() }
+    private val action = barButton(context.getString(R.string.style_fix_button), context.getString(R.string.style_fix_button)) { onAction() }.apply { typeface = Typeface.DEFAULT_BOLD }
+    private val undo = barButton(context.getString(R.string.toolbar_undo_desc), context.getString(R.string.style_undo_desc)) { onUndo() }
+    private val add = barButton(context.getString(R.string.style_add), context.getString(R.string.style_add_desc)) { onAdd() }
+    private val insert = barButton(context.getString(R.string.style_insert), context.getString(R.string.style_insert_desc)) { onInsert() }
 
     init {
         orientation = VERTICAL
@@ -137,12 +137,12 @@ class StylePanelView(context: Context) : LinearLayout(context) {
             addView(languageButton, LayoutParams(0, MATCH, 1f))
             addView(styleButton, LayoutParams(0, MATCH, 1f))
         }, LayoutParams(MATCH, dp(ROW_DP)))
-        val bar = LinearLayout(context).apply {
+        val bar = ButtonBar(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
-            for (b in listOf(undo, add, insert, action)) addView(b, LayoutParams(WRAP, MATCH))
+            for (b in listOf(undo, add, insert, action)) addButton(b, LayoutParams(WRAP, MATCH))
         }
         content.addView(ownSection, LayoutParams(MATCH, WRAP))
         content.addView(resultArea, LayoutParams(MATCH, 0, 1f))
@@ -152,7 +152,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
             addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(menu, FrameLayout.LayoutParams(MATCH, MATCH))
         }, LayoutParams(MATCH, 0, 1f))
-        setActions(running = false, actionLabel = "Fix", canApply = false, canUndo = false)
+        setActions(running = false, actionLabel = context.getString(R.string.style_fix_button), canApply = false, canUndo = false)
     }
 
     /** The two buttons: "Same language ▾", "Fix errors ▾". */
@@ -257,7 +257,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
      * while the model writes; Undo shows only when it can work.
      */
     fun setActions(running: Boolean, actionLabel: String, canApply: Boolean, canUndo: Boolean) {
-        action.text = if (running) "Stop" else actionLabel
+        action.text = if (running) context.getString(R.string.panel_stop) else actionLabel
         action.contentDescription = action.text
         enable(add, canApply && !running)
         enable(insert, canApply && !running)

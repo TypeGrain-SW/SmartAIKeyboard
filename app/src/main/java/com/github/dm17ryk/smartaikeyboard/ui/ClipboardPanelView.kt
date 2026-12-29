@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Resources
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -63,7 +64,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     }
     private val note = BarNote(context)
     private val abc = AbcButton(context) { feedback(it); onAbc() }
-    private val clear = barButton("Clear", "Remove all but the pinned") { onClear() }
+    private val clear = barButton(context.getString(R.string.clip_clear), context.getString(R.string.clip_clear_desc)) { onClear() }
 
     init {
         orientation = VERTICAL
@@ -144,7 +145,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         // tree; on Android 14 and later it is also marked sensitive, so only accessibility tools (screen
         // readers and the like) can see it even when a service asks for views that are not important.
         val image = item.image
-        contentDescription = image?.description(context) ?: ClipCard.describe(item)
+        contentDescription = image?.description(context) ?: ClipCard.describe(item, resources)
         setOnClickListener { feedback(it); onPaste(item) }
         if (image != null) {
             addView(ClipThumbnail(context).apply {
@@ -168,10 +169,10 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             setTextColor(textColor)
             setPadding(dp(14), dp(12), dp(4), dp(12))
         }, LayoutParams(0, WRAP, 1f))
-        addView(icon(R.drawable.ic_clip_pin, if (item.pinned) "Unpin" else "Pin", if (item.pinned) pinColor else iconColor) {
+        addView(icon(R.drawable.ic_clip_pin, context.getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin), if (item.pinned) pinColor else iconColor) {
             onPin(item)
         }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
-        addView(icon(R.drawable.ic_clip_delete, "Delete", iconColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
+        addView(icon(R.drawable.ic_clip_delete, context.getString(R.string.key_name_delete), iconColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
     }
 
     private fun icon(res: Int, label: String, tint: Int, action: () -> Unit) = ImageView(context).apply {
@@ -198,9 +199,6 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     companion object {
-        const val HOW_TO = "Tap a card to paste it. Pinned cards stay until you delete them."
-        const val EMPTY = "Nothing copied yet. Copy text or a picture in any app and it shows here."
-        const val OFF = "The clipboard history is off. Turn it on in Settings > Typing."
         private const val ICON_DP = 44
         private const val BAR_DP = 44
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -244,7 +242,7 @@ internal class ClipThumbnail(context: Context) : ImageView(context) {
     }
 }
 
-/** What a clipboard card shows and says; pure, so it can be tested without Android. */
+/** What a clipboard card shows and says. */
 object ClipCard {
     /** A card shows at most this much of a copy: two lines never need more, and a huge copy stays cheap. */
     const val PREVIEW_CHARS = 300
@@ -258,9 +256,8 @@ object ClipCard {
      * What a screen reader says for a card: its length and whether it is pinned, never the copied text,
      * which may be private and would reach every accessibility service.
      */
-    fun describe(item: ClipItem): String {
+    fun describe(item: ClipItem, words: Resources): String {
         val chars = item.text.codePointCount(0, item.text.length)
-        val what = if (item.pinned) "Pinned copied text" else "Copied text"
-        return "$what, $chars ${if (chars == 1) "character" else "characters"}. Double-tap to paste"
+        return words.getQuantityString(if (item.pinned) R.plurals.clip_card_pinned_desc else R.plurals.clip_card_desc, chars, chars)
     }
 }

@@ -66,7 +66,7 @@ object ArtStatus {
         val columns = art.split('\n').maxOf { it.length }
         val chars = inserted.length
         val size = "$columns × $rows"
-        val style = " · ${mode.label}" + if (codeBlock) " · " + words.getString(R.string.art_code_block) else ""
+        val style = " · ${mode.label(words)}" + if (codeBlock) " · " + words.getString(R.string.art_code_block) else ""
         val app = if (limits.maxChars == null) words.getString(R.string.art_this_app) else limits.name
         val max = limits.maxChars
         val editor = limits.fullEditorMaxChars
@@ -84,7 +84,7 @@ object ArtStatus {
                 Line(words.getString(R.string.art_whole_in_editor, app, size, chars), warn = true)
             else -> {
                 val drawn = subject.orEmpty().let { if (it.isEmpty()) "" else "$it · " }
-                Line(drawn + words.getString(R.string.art_size, size, chars, mode.label) + style.removePrefix(" · ${mode.label}"), warn = false)
+                Line(drawn + words.getString(R.string.art_size, size, chars, mode.label(words)) + style.removePrefix(" · ${mode.label(words)}"), warn = false)
             }
         }
     }

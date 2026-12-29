@@ -41,13 +41,13 @@ object StylePanelLogic {
     /**
      * The language menu as its search field filters it (#207, the search of #198): a blank [query] keeps
      * every target, Same language first; otherwise only the languages that match by their own name, their
-     * English name or their code are left, best first (see LanguageSearch).
+     * name in the phone's language ([localName]), their English name or their code are left, best first (see LanguageSearch).
      */
-    fun searchTargets(targets: List<Target>, query: String): List<Target> {
+    fun searchTargets(targets: List<Target>, query: String, localName: (String) -> String = TranslateLogic::englishName): List<Target> {
         if (LanguageSearch.fold(query).isBlank()) return targets
         val byCode = targets.filter { it.code != null }.associateBy { it.code!! }
         return LanguageSearch.filter(query, byCode.keys.toList()) { code ->
-            listOf(byCode.getValue(code).label, TranslateLogic.englishName(code)) + TranslateLogic.aliases(code)
+            listOf(byCode.getValue(code).label, localName(code), TranslateLogic.englishName(code)).distinct() + TranslateLogic.aliases(code)
         }.map { byCode.getValue(it) }
     }
 
@@ -72,7 +72,7 @@ object StylePanelLogic {
     fun reportName(style: Style?, into: String?): String =
         "${Tool.STYLE.label} (${style?.label ?: "Your own"}${into?.let { ", in $it" }.orEmpty()})"
 
-    fun chipLabel(style: Style) = if (style.forFun) "${style.label} $FUN_MARK" else style.label
+    fun chipLabel(style: Style, name: String) = if (style.forFun) "$name $FUN_MARK" else name
 
     /**
      * The text's language, from its letters alone: whether a slang rewrites the text or translates it into

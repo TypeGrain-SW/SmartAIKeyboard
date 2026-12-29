@@ -364,7 +364,10 @@ class TranslatePanelController(
     }
 
     private fun showDownloadRow() = view.showDownload(
-        TranslateLogic.downloadLabel(missingPacks.map { englishName(it) }), wifiOnly, downloading,
+        context.getString(
+            R.string.translate_download_packs, listed(context, missingPacks.map { languageName(context, it) }), TranslateLogic.packsMb(missingPacks.size),
+        ),
+        wifiOnly, downloading,
     )
 
     private fun download() {
@@ -436,16 +439,16 @@ class TranslatePanelController(
         val selected = menuItems.indexOfFirst {
             (it is MenuItem.Language && it.code == current) || (it == MenuItem.Detect && current == DETECT)
         }
-        view.showMenu(if (menuForFrom) "Translate from" else "Translate into", menuItems.map { menuLabel(it) }, selected, query)
+        view.showMenu(context.getString(if (menuForFrom) R.string.translate_from_desc else R.string.translate_to_desc), menuItems.map { menuLabel(it) }, selected, query)
     }
 
     private fun fullMenu(): List<MenuItem> {
-        val all = TranslateLogic.languages(keyboardCodes, fast).sortedBy { englishName(it).lowercase() }
+        val all = TranslateLogic.languages(keyboardCodes, fast).sortedBy { languageName(context, it).lowercase() }
         return TranslateLogic.menu(menuForFrom, keyboardCodes, recent, all)
     }
 
     /** What the search matches a language by: its own name and its English name (and its code); an extra's aliases too. */
-    private fun searchNames(code: String) = listOf(name(code), englishName(code)) + TranslateLogic.aliases(code)
+    private fun searchNames(code: String) = listOf(name(code), languageName(context, code), englishName(code)).distinct() + TranslateLogic.aliases(code)
 
     // ------------------------------------------------------------------ searching the menu (#198)
 
@@ -511,7 +514,7 @@ class TranslatePanelController(
         val next = TranslateLogic.swap(pair, detected)
         if (next == null) {
             view.showStatus(
-                if (FunTargets.isExtra(pair.to)) context.getString(R.string.translate_extra_only_to, englishName(pair.to))
+                if (FunTargets.isExtra(pair.to)) context.getString(R.string.translate_extra_only_to, languageName(context, pair.to))
                 else context.getString(R.string.panel_detect_not_found)
             )
             return
@@ -695,8 +698,8 @@ class TranslatePanelController(
     private fun refresh() {
         view.setPair(fromLabel(), "${TranslateLogic.flag(pair.to)} ${name(pair.to)}", canSwap = TranslateLogic.swap(pair, detected) != null)
         view.setEngine(
-            if (engine == Engine.FAST) "Fast" else "AI",
-            if (engine == Engine.FAST) "Fast: Google's language packs. Tap for the AI model" else "The on-device AI model. Tap for Fast",
+            context.getString(if (engine == Engine.FAST) R.string.translate_fast else R.string.translate_ai),
+            context.getString(if (engine == Engine.FAST) R.string.translate_fast_desc else R.string.translate_ai_desc),
         )
         view.setActions(running, canCopy = answer.isNotBlank(), canUse = answer.isNotBlank() && source != null)
         view.setReportable(answerRun != null && answer.isNotBlank() && !running)
@@ -711,37 +714,39 @@ class TranslatePanelController(
 
     private fun fromLabel(): String {
         if (pair.from != DETECT) return "${TranslateLogic.flag(pair.from)} ${name(pair.from)}"
-        val found = detected ?: return "$DETECT_ICON Detect"
+        val found = detected ?: return detectLabel()
         return "$DETECT_ICON ${TranslateLogic.flag(found)} ${name(found)}"
     }
 
     private fun menuLabel(item: MenuItem): String = when (item) {
         is MenuItem.Recent -> "${side(item.pair.from)}  →  ${side(item.pair.to)}"
-        MenuItem.Detect -> "$DETECT_ICON Detect the language"
+        MenuItem.Detect -> "$DETECT_ICON ${context.getString(R.string.translate_detect_menu)}"
         is MenuItem.Language -> {
             val native = name(item.code)
-            val english = englishName(item.code)
+            val english = languageName(context, item.code)
             val label = if (native.equals(english, ignoreCase = true)) native else "$native · $english"
             val ai = when {
                 FunTargets.isEncoder(item.code) -> " · ${context.getString(R.string.translate_menu_exact)}"
-                FunTargets.isFan(item.code) -> " · AI model · ${context.getString(R.string.translate_menu_fun)}"
-                item.code !in fast -> " · AI model"
+                FunTargets.isFan(item.code) -> " · ${context.getString(R.string.translate_menu_ai)} · ${context.getString(R.string.translate_menu_fun)}"
+                item.code !in fast -> " · ${context.getString(R.string.translate_menu_ai)}"
                 else -> ""
             }
             "${TranslateLogic.flag(item.code)}  $label$ai"
         }
     }
 
-    private fun side(code: String) = if (code == DETECT) "$DETECT_ICON Detect" else "${TranslateLogic.flag(code)} ${name(code)}"
+    private fun detectLabel() = "$DETECT_ICON ${context.getString(R.string.translate_detect)}"
+
+    private fun side(code: String) = if (code == DETECT) detectLabel() else "${TranslateLogic.flag(code)} ${name(code)}"
 
     /** "EN → RU" for the typing line. */
     private fun pairShort(): String {
-        val from = if (pair.from == DETECT) (detected ?: "auto") else pair.from
-        return "${from.uppercase(Locale.ROOT)} → ${TranslateLogic.shortName(pair.to)}"
+        val from = if (pair.from == DETECT) (detected ?: context.getString(R.string.translate_auto)) else pair.from
+        return "${from.uppercase(Locale.ROOT)} → ${extraName(context, pair.to) ?: TranslateLogic.shortName(pair.to)}"
     }
 
     /** The language's name in that language ("Русский"). */
-    private fun name(code: String) = TranslateLogic.nativeName(code)
+    private fun name(code: String) = ownName(context, code)
 
     private fun englishName(code: String) = TranslateLogic.englishName(code)
 

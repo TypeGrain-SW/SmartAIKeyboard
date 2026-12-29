@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelLogic.Target
 import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.llm.StyleGroup
+import com.github.dm17ryk.smartaikeyboard.settings.label
 import com.github.dm17ryk.smartaikeyboard.translate.LanguageSearch
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.DropMenuView
@@ -85,7 +86,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
     // ------------------------------------------------------------------ the language menu
 
     private fun showLanguages() {
-        shownTargets = StylePanelLogic.searchTargets(targets, query)
+        shownTargets = StylePanelLogic.searchTargets(targets, query) { languageName(context, it) }
         val current = currentTarget()
         view.menu.show(
             context.getString(R.string.style_menu_language),
@@ -98,8 +99,8 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
 
     /** "🇷🇺  Русский · Russian"; Same language as it is. */
     private fun menuLabel(t: Target): String {
-        val code = t.code ?: return t.label
-        val english = TranslateLogic.englishName(code)
+        val code = t.code ?: return context.getString(R.string.ai_lang_same)
+        val english = languageName(context, code)
         val name = if (t.label.equals(english, ignoreCase = true)) t.label else "${t.label} · $english"
         return "${TranslateLogic.flag(code)}  $name"
     }
@@ -119,7 +120,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
                     underLanguage = true
                     DropMenuView.Line("${TranslateLogic.flag(row.code)}  ${TranslateLogic.nativeName(row.code)}", heading = true)
                 }
-                is StyleMenu.Row.Item -> DropMenuView.Line(row.style.label, indent = underLanguage)
+                is StyleMenu.Row.Item -> DropMenuView.Line(row.style.label(context), indent = underLanguage)
                 StyleMenu.Row.Own -> DropMenuView.Line(context.getString(R.string.style_own_menu))
             }
         }
@@ -160,7 +161,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
 
     private fun showSearch() {
         matches = if (query.isBlank()) emptyList()
-        else StylePanelLogic.searchTargets(targets, query).filter { it.code != null }.take(MAX_MATCHES)
+        else StylePanelLogic.searchTargets(targets, query) { languageName(context, it) }.filter { it.code != null }.take(MAX_MATCHES)
         inputBar.showSearch(
             query,
             matches.map { "${TranslateLogic.flag(it.code!!)} ${it.label}" },
