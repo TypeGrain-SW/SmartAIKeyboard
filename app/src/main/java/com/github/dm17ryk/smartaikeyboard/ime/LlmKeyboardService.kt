@@ -651,6 +651,8 @@ class LlmKeyboardService : InputMethodService() {
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
+        // The language of each word, for the words before it and those typed on the wrong page (#978).
+        session.languages = { languages.getOrNull(currentLangIndex)?.let { here -> currentCorrector()?.let { wrongLetterLists.languages(here, languages, it) } } }
         session.onWordChanged = { showSuggestions(it) }
         session.readsCut = { readLimit.refusing } // the editor stopped answering in time (#782)
         DebugLog.init(this)
@@ -3762,12 +3764,12 @@ class LlmKeyboardService : InputMethodService() {
                 val checked = session.unmixed(word)
                 val asked = if (session.wordStandsAlone) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 val letters = asked?.let {
-                    LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital) }
+                    LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said) }
                 }
                 lettersAsked = letters
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital)
+                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
