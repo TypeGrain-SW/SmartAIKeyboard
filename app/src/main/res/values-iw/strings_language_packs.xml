@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language packs in Settings > Languages: download, update, remove (#476) -->
+    <string name="language_packs_updates">עדכונים</string>
+    <string name="language_packs_update">עדכון</string>
+    <string name="language_packs_more">שפות נוספות</string>
+    <string name="language_packs_all_here">כל השפות הקיימות כבר נמצאות בטלפון.</string>
+    <string name="language_packs_ask">הצגת השפות</string>
+    <string name="language_packs_ask_note">הרשימה מגיעה מהאינטרנט. שום דבר עליכם או על ההקלדה שלכם לא נשלח.</string>
+    <string name="language_packs_named">%1$s: %2$s</string>
+    <string name="language_packs_kb">%1$d KB</string>
+    <string name="language_packs_downloaded">הורדה</string>
+    <string name="language_packs_takes">תופסת %1$s בטלפון.</string>
+    <string name="language_packs_remove">הסרה</string>
+    <string name="language_packs_remove_title">להסיר את %1$s?</string>
+    <string name="language_packs_remove_text">השפה תרד מהמקלדת והקבצים שלה יימחקו. אפשר להוריד אותה שוב.</string>
+    <string name="language_packs_remove_update">הגרסה שהורדה תימחק. השפה תישאר כפי שהגיעה עם האפליקציה.</string>
+    <string name="language_packs_not_removed">ההסרה לא הצליחה. נסו שוב.</string>
+    <string name="language_packs_network">החיבור נותק. נסו שוב.</string>
+    <string name="language_packs_offline">אין חיבור כרגע. נסו שוב מאוחר יותר.</string>
+    <string name="language_packs_wifi">ההורדה ממתינה ל-Wi-Fi. אפשר לאשר נתונים ניידים במסך ההורדות.</string>
+    <string name="language_packs_server">השרת לא מסר את הקובץ. נסו שוב מאוחר יותר.</string>
+    <string name="language_packs_broken">הקובץ הגיע פגום ולכן לא נעשה בו שימוש. נסו שוב.</string>
+    <string name="language_packs_space">אין מספיק מקום בטלפון, או שלא ניתן היה לשמור את הקובץ.</string>
+    <string name="language_packs_cancelled">בוטל</string>
+    <string name="language_packs_new_app">נדרשת גרסה חדשה יותר של Typegrain. עדכנו קודם את האפליקציה.</string>
+    <string name="language_packs_list_refused">לא ניתן היה לאמת את הרשימה ולכן לא נעשה בה שימוש. נסו שוב מאוחר יותר.</string>
+    <string name="language_packs_card">בטלפון יש שפה שעדיין אינה במקלדת. אפשר להוריד שפות נוספות.</string>
+    <string name="language_packs_card_open">לשפות</string>
+</resources>

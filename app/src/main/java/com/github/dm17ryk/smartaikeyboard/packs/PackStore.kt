@@ -91,6 +91,8 @@ class PackStore(
     /** What is wrong with a pack, for the debug log. */
     private val report: (String) -> Unit = {},
     private val readCatalog: (InputStream, InputStream, Long) -> CatalogResult = PackCatalog::read,
+    /** Whether the keyboard has keys for the language of a pack. One without them never takes the place of a version that has. */
+    private val canType: (PackSource) -> Boolean = { true },
 ) {
     /** Ends the work in progress with [failure]. */
     private class Stop(val failure: PackFailure) : Exception()
@@ -154,6 +156,7 @@ class PackStore(
                 download(entry, zip, progress, cancelled)
                 val folder = File(tmp, "pack")
                 unpack(zip, entry, folder)
+                if (PackSource.load(folder, entry.id).source?.let(canType) != true) throw broken(entry, NO_KEYS)
                 if (cancelled()) throw Stop(PackFailure.CANCELLED)
                 put(folder, entry)
                 val pack = rescan().firstOrNull { it.id == entry.id && it.manifest.version == entry.version }
@@ -208,7 +211,7 @@ class PackStore(
             source.manifest.version != version -> "is version ${source.manifest.version}"
             // Each file's SHA-256 was checked when it was installed; a size shows a file lost or cut since.
             else -> source.manifest.files.entries.firstOrNull { (name, file) -> File(place, name).length() != file.bytes || !File(place, name).isFile }
-                ?.let { "${it.key} is not whole" }
+                ?.let { "${it.key} is not whole" } ?: NO_KEYS.takeIf { !canType(source) }
         }
         if (problem == null) return source
         report("${folder.name} $version: $problem")
@@ -408,6 +411,7 @@ class PackStore(
 
         /** More than any signature: [PackCatalog.read] has the exact limit. */
         private const val MAX_SIGNATURE_BYTES = 1024
+        private const val NO_KEYS = "no layout that can be read"
         private const val BLOCK = 64 * 1024
         private const val HTTP_OK = 200
         private val VERSION = Regex("[1-9][0-9]{0,9}")

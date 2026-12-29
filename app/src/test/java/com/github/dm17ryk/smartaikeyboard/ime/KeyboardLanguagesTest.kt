@@ -190,7 +190,10 @@ class KeyboardLanguagesTest {
         prefs.languages = "uk,ru"
         val good = "<keyboard><row><key l=\"1\"/></row><row><key l=\"б\"/></row></keyboard>"
         assertEquals(listOf("uk", "ru"), ids(KeyboardLanguages(ctx) { listOf(ukrainian(good)) }))
+        assertTrue(languages.canType(ukrainian(good)))
+        assertTrue("a Latin language has the app's layouts", languages.canType(german))
         for (xml in broken + listOf(null)) {
+            assertFalse("$xml", languages.canType(ukrainian(xml)))
             val here = KeyboardLanguages(ctx) { listOf(ukrainian(xml)) }
             assertEquals("$xml", listOf("ru"), ids(here))
             assertFalse("$xml", here.available().any { it.id == "uk" })

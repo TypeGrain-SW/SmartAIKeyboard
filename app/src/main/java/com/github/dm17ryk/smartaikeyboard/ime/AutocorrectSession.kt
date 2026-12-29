@@ -415,6 +415,8 @@ class AutocorrectSession(
      * the word is known, so it is neither corrected nor merged.
      */
     private var attached = false
+    /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
+    val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
      * The word being typed went in right before letters already in the editor, the cursor put in front
      * of a word ("|ривет" + "п"): only part of a word, so it is not journaled when the cursor leaves it
@@ -858,6 +860,23 @@ class AutocorrectSession(
         val before = target.textBefore(2)?.toString()
         spaceDue = correctionEnabled && autoSpace.after(text) && before != null && before.length == 2 && isWordChar(before[0])
         dueMark = text
+    }
+
+    /**
+     * [emoji] put in from the emoji panel (#940): the word being typed ends there and is checked first, as
+     * before Space. What takes its fix back (Backspace right after, the toolbar's Undo) takes the emoji
+     * with it, as it takes the space.
+     */
+    fun onEmoji(emoji: String) {
+        keepRestored()
+        spaceDue = false
+        periodPicked = false
+        colonTook = 0
+        gluedMark = ""
+        keptAtMark = null
+        // Not given as what ends the word: the digit of "1\uFE0F\u20E3" is no part of a name before it ("paris1").
+        finishWord(emoji, next = "")
+        previousWords = emptyList()
     }
 
     /**

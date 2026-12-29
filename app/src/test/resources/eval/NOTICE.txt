@@ -44,3 +44,10 @@ A new eval input file in this folder must be added to FrozenEval.consumedWords.
 names/names_{en,ru}.txt and names/context_{en,ru}.txt (#643, read by NameCoverageEvalTest): lists of
 names and brands, and sentences with names that are also ordinary words, written by hand for this
 project.
+
+mixed/<set>_<main>-<other>.txt (#977, read by MixedMessagesEvalTest): chat messages in two languages,
+Russian or Hebrew with English words, written by hand for this project; no user text and no real
+persons. Every word has its language after a "~". The tuning files are for tuning. The FROZEN
+ones judge a change and are never tuned on: no four words in a row stand in both. Single words do, as
+both are everyday language. Today's numbers and how much worse each may get are in MixedMessagesEvalTest.
+English with Spanish joins when the Spanish words are there (#965).

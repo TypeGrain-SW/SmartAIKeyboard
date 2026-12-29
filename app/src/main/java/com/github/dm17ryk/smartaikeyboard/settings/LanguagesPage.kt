@@ -30,8 +30,11 @@ import com.google.android.material.materialswitch.MaterialSwitch
 object LanguagesUi {
     var open: String? = null
 
-    /** The installed packs, as [KeyboardLanguages] takes them; the tests put their own. */
-    internal var packs: () -> List<PackSource> = { emptyList() }
+    /** The installed packs the tests put in place of the phone's. */
+    internal var packs: (() -> List<PackSource>)? = null
+
+    /** The downloads the tests put in place of the app's. */
+    internal var work: LanguagePackWork? = null
 
     fun save(out: Bundle) = out.putString(KEY_OPEN, open)
 
@@ -39,7 +42,9 @@ object LanguagesUi {
         if (open == null) open = saved?.getString(KEY_OPEN)
     }
 
-    internal fun languages(ctx: Context) = KeyboardLanguages(ctx, packs)
+    internal fun work(ctx: Context) = work ?: LanguagePackWork.of(ctx)
+
+    internal fun languages(ctx: Context) = KeyboardLanguages(ctx, packs ?: work(ctx)::packs)
 
     private const val KEY_OPEN = "open_language"
 }
@@ -55,6 +60,9 @@ private class LanguagesScreen(private val host: SettingsHost) {
     private var query = ""
     private val list = ctx.column()
 
+    /** What can be downloaded; empty while there is no catalogue to ask. */
+    private val offers = LanguageOffers(ctx, LanguagesUi.work(ctx), ::render)
+
     /** The rows as last drawn, so a moved or switched language keeps the screen reader's focus. */
     private val rows = mutableMapOf<String, View>()
 
@@ -69,6 +77,7 @@ private class LanguagesScreen(private val host: SettingsHost) {
         addView(ctx.note(R.string.languages_intro))
         addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(list, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(offers.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     init {
@@ -77,7 +86,7 @@ private class LanguagesScreen(private val host: SettingsHost) {
 
     fun render() {
         val all = languages.available()
-        search.visibility = if (all.size >= SEARCH_FROM || query.isNotEmpty()) View.VISIBLE else View.GONE
+        search.visibility = if (all.size + offers.count(all) >= SEARCH_FROM || query.isNotEmpty()) View.VISIBLE else View.GONE
         val byId = all.associateBy { it.id }
         val found = LanguageSearch.filter(query, all.map { it.id }) { id ->
             byId.getValue(id).let { listOf(it.name, it.englishName, ctx.languageLabel(id)) }
@@ -85,7 +94,8 @@ private class LanguagesScreen(private val host: SettingsHost) {
         val on = all.filter { it.on }
         list.removeAllViews()
         rows.clear()
-        if (found.isEmpty()) list.addView(ctx.note(ctx.getString(R.string.translate_search_none, query.trim())))
+        offers.render(all, query)
+        if (found.isEmpty() && offers.shown == 0) list.addView(ctx.note(ctx.getString(R.string.translate_search_none, query.trim())))
         section(R.string.languages_on, found.filter { it.on }) { language ->
             LanguagePlace(on.indexOf(language), on.size, movable = query.isBlank())
         }
@@ -207,14 +217,16 @@ private fun Context.layoutTitle(name: String?): String = name ?: getString(R.str
 fun languagePage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val languages = LanguagesUi.languages(ctx)
+    val work = LanguagesUi.work(ctx)
     // Restored without a language, or its pack went away: the list.
     val id = LanguagesUi.open?.takeIf { open -> languages.available().any { it.id == open } } ?: return languagesPage(host)
-    val layouts = languages.layouts(id)
     val root = ctx.column()
 
     fun render() {
         val all = languages.available()
         val language = all.first { it.id == id }
+        // Read each time: an update or a removal of its pack may have changed them.
+        val layouts = languages.layouts(id)
         val last = language.on && all.count { it.on } == 1
         val label = ctx.languageLabel(id)
         val preview = LayoutPreview(ctx)
@@ -243,9 +255,14 @@ fun languagePage(host: SettingsHost): PageContent {
             addView(ctx.section(R.string.language_words_section))
             addView(ctx.subheading(if (language.dictionary) R.string.languages_full else R.string.languages_layout_only))
             addView(ctx.note(if (language.dictionary) R.string.language_full_note else R.string.language_layout_only_note))
+            addPack(work, id, last)
         }
     }
     render()
+    work.listenWhile(root) { job ->
+        // Its pack was removed and the language with it: back to the list.
+        if (job == null) if (languages.available().any { it.id == id }) render() else host.open(SettingsPage.LANGUAGES)
+    }
     return PageContent(root)
 }
 
