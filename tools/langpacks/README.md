@@ -149,7 +149,18 @@ the simulator in `app/src/test/.../sim`), then run it with the working directory
     java -cp <test classes and libraries> com.github.dm17ryk.smartaikeyboard.sim.PackEvalKt \
         <work>/pack/es tools/langpacks/layouts/qwerty-es.xml <work>/text/es/tatoeba.test.txt 800
 
-RESULTS
+It prints how many right words the keyboard changes when every key is hit right, how many words come back when nobody
+holds a key for an accent, and what the typist fitted to real typing (#250) gets put right.
+
+| | Spanish | German | Ukrainian |
+|---|---|---|---|
+| Words, pairs | 113,061, 400,000 | 149,997, 400,000 | 115,907, 400,000 |
+| Pack | 3.0 MB | 3.9 MB | 3.4 MB |
+| Held-out words known | 98.8% | 98.8% | 97.6% |
+| Bits per word, with the pairs | 10.4, 9.3 | 10.5, 9.9 | 10.9, 9.5 |
+| Right words changed | 0.5% | 0.7% | 0.6% |
+| Words typed without accents that came back | 54% | 59% | has none |
+| Slips put right (two typists) | 91%, 91% | 83%, 82% | 91%, 90% |
 
 ## Building the table again
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
