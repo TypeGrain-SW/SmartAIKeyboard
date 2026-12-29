@@ -176,6 +176,29 @@ class SplitCorrectionTest {
         assertAuto(en, null, "tithe")
     }
 
+    @Test
+    fun `a frequent pair one near key away goes in, not two words never seen together (#756)`() {
+        val s = BigramModel.START
+        for ((typed, right) in listOf("тыде" to "ты же", "твмне" to "ты мне", "хачто" to "за что")) assertEquals(typed, right, ru.correct(typed, s).autoCorrection)
+        for ((typed, right) in listOf("whatus" to "what is", "wecam" to "we can", "thereus" to "there is")) assertEquals(typed, right, en.correct(typed, s).autoCorrection)
+        for ((typed, right) in listOf("תםלי" to "תן לי", "אמיבן" to "אני בן")) assertEquals(typed, right, he.correct(typed, s).autoCorrection)
+        // Typed right but for the space, two words never seen together still split.
+        assertEquals("вещь твоя", ru.correct("вещьтвоя", null).autoCorrection)
+        assertEquals("last her", en.correct("lasther", "at").autoCorrection)
+    }
+
+    @Test
+    fun `a pair glued with two errors does not become a rare word (#756)`() {
+        for (previous in listOf(null, BigramModel.START, "а", "ну", "и", "они")) {
+            val r = ru.correct("какионп", previous)
+            assertNull("$previous: $r", r.autoCorrection)
+            assertEquals("$previous: $r", "как она", r.suggestions.first().text)
+        }
+        // A slip in one of the words is still put right with the space.
+        assertEquals("онлайн каждое", ru.correct("онлайникаждое", null).autoCorrection)
+        assertEquals("вот сейчас", ru.correct("воттсейчас", BigramModel.START).autoCorrection)
+    }
+
     @Ignore(
         "Open question (#384): \"виппер\" leads keeping \"виспер\" by 0.32 here (0.12 on the phone). " +
             "Every lead that keeps it costs fixed typos in the corrector eval ([Corrector.Config.unknownWordLead]).",

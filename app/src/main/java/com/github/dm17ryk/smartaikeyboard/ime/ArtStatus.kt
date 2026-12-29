@@ -65,8 +65,9 @@ object ArtStatus {
         val rows = art.count { it == '\n' } + 1
         val columns = art.split('\n').maxOf { it.length }
         val chars = inserted.length
+        val characters = words.getQuantityString(R.plurals.art_characters, chars, chars)
         val size = "$columns × $rows"
-        val style = " · ${mode.label}" + if (codeBlock) " · " + words.getString(R.string.art_code_block) else ""
+        val style = " · ${mode.label(words)}" + if (codeBlock) " · " + words.getString(R.string.art_code_block) else ""
         val app = if (limits.maxChars == null) words.getString(R.string.art_this_app) else limits.name
         val max = limits.maxChars
         val editor = limits.fullEditorMaxChars
@@ -75,16 +76,16 @@ object ArtStatus {
             editor != null && codeBlock && chars > editor ->
                 Line(words.getString(R.string.art_over_editor, app, chars, editor, size + style), warn = true)
             max != null && chars > max && editor != null && codeBlock ->
-                Line(words.getString(R.string.art_use_editor, app, max, chars, size), warn = true)
+                Line(words.getString(R.string.art_use_editor, app, max, characters, size), warn = true)
             max != null && chars > max ->
                 Line(words.getString(R.string.art_over_editor, app, chars, max, size + style), warn = true)
             wide && !codeBlock ->
-                Line(words.getString(R.string.art_may_wrap, columns, chars), warn = true)
+                Line(words.getString(R.string.art_may_wrap, words.getQuantityString(R.plurals.art_columns, columns, columns), characters), warn = true)
             wide && editor != null ->
-                Line(words.getString(R.string.art_whole_in_editor, app, size, chars), warn = true)
+                Line(words.getString(R.string.art_whole_in_editor, app, size, characters), warn = true)
             else -> {
                 val drawn = subject.orEmpty().let { if (it.isEmpty()) "" else "$it · " }
-                Line(drawn + words.getString(R.string.art_size, size, chars, mode.label) + style.removePrefix(" · ${mode.label}"), warn = false)
+                Line(drawn + words.getString(R.string.art_size, size, characters, mode.label(words)) + style.removePrefix(" · ${mode.label(words)}"), warn = false)
             }
         }
     }
