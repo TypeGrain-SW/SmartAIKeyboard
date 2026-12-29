@@ -35,7 +35,10 @@ class PeopleNamesTest {
 
     @Test
     fun `well-known family names are known for a man and a woman`() {
-        assertCapitals(ru, "о", "Новиков", "Новиковой", "Андреевым", "Захарову", "Руденко", "Оганесяна")
+        assertCapitals(ru, "о", "Медведев", "Новикову", "Новиковой", "Андреевым", "Захарову", "Руденко", "Оганесяна")
+        // "новиков" is also a form of the word новик, so the name is only offered.
+        assertNull(ru.correct("новиков", "о").autoCorrection)
+        assertEquals(true, TestData.properNouns("ru").lookup("новиков")?.ambiguous)
         val lexicon = TestData.lexicon("ru")
         for (word in listOf("новикова", "соловьёв", "соловьев", "медведевым", "савченко")) assertTrue(word, lexicon.contains(word))
     }

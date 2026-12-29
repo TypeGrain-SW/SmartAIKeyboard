@@ -1,7 +1,7 @@
 title: More surnames, names from books and films, and brands are known, with their capitals
 issue: 725
 ---
-The Russian keyboard now knows the most common surnames for a man and a woman in every case form ("Новиков", "Новиковой", "Руденко"), names of well-known characters ("Гермионе", "Хагрида", "Уизли" and "Визли"), and "ЦАХАЛ" with its forms ("ЦАХАЛа"). They get their capitals and are no longer changed into another word. More brands are known ("Дискорд", "Майнкрафт", "Viber", "Patreon"), more English first names get their capital ("Zach", "Neville"), and Hebrew knows more first names ("שולמית"). A name that is an ordinary word as well ("волков", "кнессет") is only offered on the strip or left as typed.
+The Russian keyboard now knows the most common surnames for a man and a woman in every case form ("Медведев", "Новиковой", "Руденко"), names of well-known characters ("Гермионе", "Хагрида", "Уизли" and "Визли"), and "ЦАХАЛ" with its forms ("ЦАХАЛа"). They get their capitals and are no longer changed into another word. More brands are known ("Дискорд", "Майнкрафт", "Viber", "Patreon"), more English first names get their capital ("Zach", "Neville"), and Hebrew knows more first names ("שולמית"). A name that is an ordinary word as well ("волков", "кнессет") is only offered on the strip or left as typed.
 
 Test:
 - In Russian, type `сказал гермионе` and press Space: `Гермионе`.

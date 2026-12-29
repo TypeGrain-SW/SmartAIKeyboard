@@ -2897,7 +2897,7 @@ def write_proofs(lang, folder, entries, rank, proof, first_names=()):
     a hand list). Wikidata alone never does: ProperNounsTest and FirstNamesTest check the list against it.
     """
     spellings = set()
-    for row in read_tsv(folder, 'brands.tsv'):
+    for row in read_tsv(folder, 'brands.tsv') + read_tsv(folder, 'brands_more.tsv'):
         spellings.update(c.lower() for c in [row[2], row[3]] + (row[4].split('|') if len(row) > 4 else []) if c)
     lines = ['# Names put in by themselves that are words of dict/%s.txt and spellings of the Wikidata' % lang,
              '# snapshot, or forms of first names that are words of it or ordinary words too, and their proof',
