@@ -21,7 +21,6 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import java.lang.ref.WeakReference
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -44,7 +43,7 @@ internal class FontGallery(
     private val weightButtons = LinkedHashMap<LegendWeight, MaterialButton>()
     /** Set while the row is checked from code, so that does not count as the user's pick. */
     private var settingWeight = false
-    private val weightRow = MaterialButtonToggleGroup(ctx).apply {
+    private val weightRow = ChoiceRow(ctx).apply {
         isSingleSelection = true
         isSelectionRequired = true
         LegendWeight.entries.forEach { w ->
