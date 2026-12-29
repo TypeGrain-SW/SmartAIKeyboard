@@ -186,10 +186,18 @@ def long_press_of(lang):
     return layouts.long_press(layout_row(lang)['long_press'])
 
 
+def hidden_letters(lang):
+    """The letters that only a long press gives on the language's usual layout."""
+    with open(os.path.join(layouts.FOLDER, layouts.layouts_of(layout_row(lang))[0] + '.xml'), 'rb') as f:
+        keys = set(layouts.keys_of(layouts.parse(f.read())))
+    return {letter for more in long_press_of(lang).values() for letter in more} - keys
+
+
 def spelling(lang, cost=PLAIN_COST):
-    """Many never hold a key and write "despues", "fur": the plain letter stands for the one behind its long press."""
+    """Many never hold a key and write "despues", "fur": the plain letter stands for the one behind its long press, also
+    for one with a key of its own on the usual layout, since another layout may lack it."""
     return ['%s\t%s\t%s\tkeys' % (plain, letter, cost) for plain, more in long_press_of(lang).items() for letter in more
-            if len(plain) == len(letter) == 1 and plain != letter]
+            if len(plain) == len(letter) == 1]
 
 
 def manifest_of(lang, version, files, credits):
@@ -235,7 +243,8 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     wiki = pack_words.forms_of(wiki_texts, lowered, LEAST)
     others = [pack_words.forms_of([p], lowered, pack_words.MIN_CAPITALS) for p in other_texts]
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
-    cleaner = pack_words.Cleaner(talk, wiki, options.weight, others, lang in pack_words.NOUN_CAPITALS)
+    cleaner = pack_words.Cleaner(talk, wiki, options.weight, others, lang in pack_words.NOUN_CAPITALS,
+                                 hidden_letters(lang))
     words = cleaner.clean()
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]

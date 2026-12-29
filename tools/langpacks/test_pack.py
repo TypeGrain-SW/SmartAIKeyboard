@@ -119,6 +119,10 @@ class Pack(unittest.TestCase):
             make_pack.main(['--lang', 'hi', '--downloads', root, '--work', root, '--out', root])
         self.assertIn('no layout', str(stop.exception))
 
+    def test_a_letter_with_a_key_of_its_own_is_not_hidden(self):
+        self.assertEqual(make_pack.hidden_letters('es'), set('áéíóúü'))  # "ñ" has a key
+        self.assertEqual(make_pack.hidden_letters('sv') & set('åäöé'), {'é'})
+
     def test_nothing_held_out_is_no_error(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'tatoeba.test.txt')
