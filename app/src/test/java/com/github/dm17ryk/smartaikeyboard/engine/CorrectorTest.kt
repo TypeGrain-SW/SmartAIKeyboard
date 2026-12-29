@@ -1334,7 +1334,7 @@ class CorrectorTest {
         // A vowel for a vowel the same way: English e and i are five keys apart, Hebrew א and ע two
         // and a half. A far key costs less than an extra letter and a missed one together.
         val extraAndMissed = Corrector.Config().let { it.extraCost + it.missCost }
-        for ((c, typed, meant) in listOf(Triple(en, "sevin", "seven"), Triple(en, "dovelop", "develop"), Triple(he, "עוהב", "אוהב"))) {
+        for ((c, typed, meant) in listOf(Triple(en, "sevin", "seven"), Triple(en, "dovelop", "develop"), Triple(he, "ענחנו", "אנחנו"))) {
             val r = c.correct(typed)
             assertTrue("$typed: ${r.suggestions}", r.suggestions.take(2).any { it.text == meant })
             assertTrue("$typed: ${r.suggestions}", r.suggestions.first { it.text == meant }.cost < extraAndMissed)
