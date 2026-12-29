@@ -3771,7 +3771,8 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = typedIn ?: currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
-                val asked = if (session.wordStandsAlone) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
+                // A dictated word was not typed on any letters (#947).
+                val asked = if (session.wordStandsAlone && !session.madeFromDictated) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 val letters = asked?.let {
                     LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital) }
                 }
@@ -5091,6 +5092,8 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.paused = true
         ic.finishComposingText()
         session.reset()
+        // As before a paste (#1006): dictated letters get no touches of a word typed at their place.
+        session.forgetLeftWord()
         lastSpaceAt = 0L
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0)?.toString()
         val after = ic.getTextAfterCursor(CursorText.AFTER_WINDOW, 0)?.toString()

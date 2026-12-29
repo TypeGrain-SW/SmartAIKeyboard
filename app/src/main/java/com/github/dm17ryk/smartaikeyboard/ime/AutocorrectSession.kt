@@ -180,6 +180,9 @@ class AutocorrectSession(
     /** Whether this word of the field was dictated (FinalEditLearner.wasDictated, #947): what the user makes of it is never saved. */
     var wasDictated: (word: String) -> Boolean = { false }
 
+    /** The word being typed was dictated, or is made from a dictated word: its letters tell nothing of the keys touched (#947). */
+    val madeFromDictated: Boolean get() = pickedUp?.let(wasDictated) == true
+
     /** The same of the correction whose undo put [restored] back, [after] journal entries ago ([onUndone]). */
     var undoneWasDictated: (restored: String, after: Int) -> Boolean = { _, _ -> false }
 
@@ -346,7 +349,7 @@ class AutocorrectSession(
     }
 
     /**
-     * Text the user did not type is going in (a paste), or the field was emptied (the app sent it): letters found
+     * Text the user did not type is going in (a paste, dictated words), or the field was emptied (the app sent it): letters found
      * where the last word stood are not the ones typed there, so they get no touches of it (#1006).
      */
     fun forgetLeftWord() {
@@ -892,7 +895,7 @@ class AutocorrectSession(
     fun learnTypedPick(): Boolean {
         if (!correctionEnabled || word.isEmpty() || attached) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
-        if (!learningEnabled || pickedUp?.let(wasDictated) == true) return false.also { corrector()?.keepWhileHere(currentWord) }
+        if (!learningEnabled || madeFromDictated) return false.also { corrector()?.keepWhileHere(currentWord) }
         return learnConfirmed(currentWord, WordSource.PICKED)
     }
 
