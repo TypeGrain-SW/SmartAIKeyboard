@@ -1,0 +1,214 @@
+package com.github.dm17ryk.smartaikeyboard.sim
+
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import java.io.File
+import kotlin.random.Random
+
+/** Two languages of one message (#977): the [main] one and the [other] one whose words stand in it. */
+internal data class MixedPair(val main: String, val other: String) {
+    val id get() = "$main-$other"
+    val languages get() = listOf(main, other)
+
+    companion object {
+        /** The pairs with messages. */
+        val ALL = listOf(MixedPair("ru", "en"), MixedPair("he", "en"))
+
+        /**
+         * English with Spanish waits for the Spanish words (#965): then its files are written
+         * (`<set>_en-es.txt`) and the pair moves to [ALL]. Both languages have the same letters, so
+         * [MixedMessages.byLetters] can tell none of its words: that is what #978 and #980 must do better.
+         */
+        val PLANNED = listOf(MixedPair("en", "es"))
+    }
+}
+
+/** A piece of a word typed on one page; [lang] is null for a number. */
+internal class MixedPart(val text: String, val lang: String?)
+
+/** What stands between two spaces: one part, or several for a word in two languages (a Hebrew prefix and an English word). */
+internal class MixedWord(val parts: List<MixedPart>) {
+    val text = parts.joinToString("") { it.text }
+    /** The language the word counts for: that of its last part, the word a prefix is attached to. */
+    val lang: String? = parts.last().lang
+}
+
+/**
+ * The mixed messages (#977): `src/test/resources/eval/mixed/<set>_<main>-<other>.txt`, one message a line,
+ * `#` for comments. Every word has its language after a `~` (`-` for none: a number); the parts of one word
+ * in two languages are joined by `|`: `ה-~he|link~en`.
+ */
+internal object MixedMessages {
+    const val TUNING = "tuning"
+    /** To judge a change with, never to tune on, as the split of #550. */
+    const val FROZEN = "frozen"
+    val SETS = listOf(TUNING, FROZEN)
+
+    fun file(set: String, pair: MixedPair) = File(TestData.resourceDir, "eval/mixed/${set}_${pair.id}.txt")
+
+    fun load(set: String, pair: MixedPair): List<List<MixedWord>> = file(set, pair).readLines(Charsets.UTF_8)
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .map { line -> line.split(' ').map { word(it, pair) } }
+
+    private fun word(token: String, pair: MixedPair) = MixedWord(token.split('|').map { part ->
+        val lang = part.substringAfterLast('~', "")
+        require(lang == "-" || lang in pair.languages) { "${pair.id}: no language of the pair on '$part' in '$token'" }
+        MixedPart(part.substringBeforeLast('~'), lang.takeIf { it != "-" })
+    })
+
+    fun text(message: List<MixedWord>) = message.joinToString(" ") { it.text }
+
+    /**
+     * Today's guess of the language of a [typed] word: by its letters only, the language of [pair] whose
+     * page has most of them; null when none or both do. #978 puts its own guess in its place.
+     */
+    fun byLetters(typed: String, pair: MixedPair): String? {
+        val counts = pair.languages.associateWith { lang -> typed.count { it.lowercaseChar() in lettersOf(lang) } }
+        val best = counts.values.max()
+        return counts.filterValues { it == best }.keys.singleOrNull()?.takeIf { best > 0 }
+    }
+
+    private val letters = HashMap<String, Set<Char>>()
+    private fun lettersOf(lang: String) = letters.getOrPut(lang) { SimLanguage.load(lang).keyboard().letters.toSet() }
+}
+
+/** When the user goes back to the main language's page after a word of the other language. */
+internal enum class PageHabit(val label: String) {
+    /** The page is switched before every word of another language. */
+    AT_ONCE("at once"),
+    /** The first word of the main language after an other-language one is still typed on the other page, by place, and left so. */
+    LATE("late"),
+}
+
+/** What became of the words of one language in the messages of one set. */
+internal class MixedTally(val lang: String, typist: String) {
+    /** The words typed on their own page, counted as [SimRun] counts them. */
+    val sim = SimTally(lang, typist)
+    /** Of those, the words the correction changed into a word of the other language only. */
+    var toOther = 0
+    /** The parts of words with a language, the wrong page's too, and how many the guess had right. */
+    var guesses = 0; var guessedRight = 0
+    /** Words typed on the wrong page ([PageHabit.LATE]); changed at all; changed into a word of that page's language. */
+    var wrongPage = 0; var wrongPageChanged = 0; var wrongPageToOther = 0
+    val toOtherExamples = ArrayList<String>()
+
+    val toOtherPct get() = sim.pct(toOther, sim.words)
+    val guessPct get() = sim.pct(guessedRight, guesses)
+    val wrongPageToOtherPct get() = sim.pct(wrongPageToOther, wrongPage)
+}
+
+/** Types mixed messages through the real typing path, the page switched on the way (#977). */
+internal object MixedRun {
+
+    /**
+     * One typist per language, both drawing from one random source, type every message of [messages]
+     * for each of [seeds]. [correctorOf]: the corrector of a language's page. The result has one tally per
+     * language of [pair].
+     */
+    fun run(
+        pair: MixedPair, messages: List<List<MixedWord>>, habit: PageHabit, seeds: Iterable<Int>,
+        guess: (String, MixedPair) -> String? = MixedMessages::byLetters,
+        correctorOf: (String) -> Corrector = { SimLanguage.load(it).corrector },
+    ): Map<String, MixedTally> {
+        val keyboards = pair.languages.associateWith { SimLanguage.load(it).keyboard() }
+        val tallies = pair.languages.associateWith { MixedTally(it, FittedTypist.NAME) }
+        for (seed in seeds) {
+            val rnd = Random(seed)
+            val typists = pair.languages.associateWith { SimTypists.fitted(SimLanguage.load(it))(keyboards.getValue(it), rnd) }
+            for (message in messages) {
+                val typed = type(message, pair, habit, keyboards, typists)
+                val raw = TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf)
+                val fixed = TypingSimulator.replay(typed.strokes, pair.main, correct = true, correctorOf)
+                count(tallies, pair, message, typed, raw.text, fixed.text, guess, correctorOf)
+            }
+        }
+        return tallies
+    }
+
+    /** What the editor holds when [message] is typed with every key hit in its middle, uncorrected. */
+    fun exactText(message: List<MixedWord>, pair: MixedPair, habit: PageHabit): String {
+        val keyboards = pair.languages.associateWith { SimLanguage.load(it).keyboard() }
+        val typed = type(message, pair, habit, keyboards, keyboards.mapValues { Typist(it.value, EXACT, Random(0)) })
+        val correctorOf = { lang: String -> SimLanguage.load(lang).corrector }
+        return TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf).text
+    }
+
+    /** Hits every key at its centre and never loses or doubles a press, as HyphenSimTest's. */
+    private val EXACT = TypistProfile("exact", aim = 0.0, travel = 0.0, overshoot = 0.0, low = 0.0, lost = 0.0, double = 0.0)
+
+    /** [typedParts]: what came out of each part, uncorrected; [wrongPage], [lost]: indexes of words. */
+    private class Typed(val strokes: List<Stroke>, val typedParts: List<List<String>>, val wrongPage: Set<Int>, val lost: Set<Int>)
+
+    private fun type(
+        message: List<MixedWord>, pair: MixedPair, habit: PageHabit,
+        keyboards: Map<String, SimKeyboard>, typists: Map<String, SimTypist>,
+    ): Typed {
+        val strokes = ArrayList<Stroke>()
+        val wrongPage = HashSet<Int>()
+        val lost = HashSet<Int>()
+        var shown = pair.main
+        val parts = message.mapIndexed { i, word ->
+            word.parts.mapIndexed { k, part ->
+                val lang = part.lang ?: shown // a number is typed on the page at hand
+                val afterOther = k == 0 && i > 0 && message[i - 1].lang == pair.other && i - 1 !in wrongPage
+                if (lang != shown) {
+                    if (habit == PageHabit.LATE && lang == pair.main && afterOther) wrongPage += i
+                    else { shown = lang; strokes += Stroke.Page(lang) }
+                }
+                val last = k == word.parts.lastIndex
+                val typed = TypingSimulator.type(
+                    if (last && i < message.lastIndex) part.text + " " else part.text,
+                    keyboards.getValue(lang), typists.getValue(lang), keyboards.getValue(shown),
+                )
+                if (typed.slips.any { it.kind == TypingSimulator.Slip.Kind.LOST }) lost += i
+                // [TypingSimulator.type] ends with a space of its own: only the last word of the message needs it.
+                val own = typed.strokes.dropLast(1)
+                strokes += own
+                own.filterIsInstance<Stroke.Letter>().joinToString("") { it.text }
+            }
+        }
+        strokes += Stroke.Space
+        return Typed(strokes, parts, wrongPage, lost)
+    }
+
+    private fun count(
+        tallies: Map<String, MixedTally>, pair: MixedPair, message: List<MixedWord>, typed: Typed, raw: String, fixed: String,
+        guess: (String, MixedPair) -> String?, correctorOf: (String) -> Corrector,
+    ) {
+        val intended = message.map { it.text }
+        val before = TypingSimulator.align(intended, TypingSimulator.words(raw))
+        val after = TypingSimulator.align(intended, TypingSimulator.words(fixed))
+        message.forEachIndexed { i, word ->
+            word.parts.forEachIndexed { k, part ->
+                val t = tallies[part.lang] ?: return@forEachIndexed
+                t.guesses++
+                if (guess(typed.typedParts[i][k], pair) == part.lang) t.guessedRight++
+            }
+            val lang = word.lang ?: return@forEachIndexed
+            val t = tallies.getValue(lang)
+            // On the wrong page the main language was meant, a prefix of an other-language word too.
+            val own = if (i in typed.wrongPage) pair.main else lang
+            val other = pair.languages.first { it != own }
+            val turned = before[i] != after[i] && turnedInto(before[i], after[i], correctorOf(own), correctorOf(other))
+            if (turned) t.toOtherExamples += "${word.text}: ${before[i]} -> ${after[i]}"
+            if (i in typed.wrongPage) {
+                t.wrongPage++
+                if (before[i] != after[i]) t.wrongPageChanged++
+                if (turned) t.wrongPageToOther++
+            } else {
+                t.sim.add(word.text, before[i], after[i], lostPress = i in typed.lost)
+                if (turned) t.toOther++
+            }
+        }
+    }
+
+    /** Whether [after] has a word that only the [other] language knows and that was not there [before]. */
+    private fun turnedInto(before: String?, after: String?, own: Corrector, other: Corrector): Boolean {
+        val had = wordsIn(before).toSet()
+        return wordsIn(after).any { it !in had && other.isKnown(it) && !own.isKnown(it) }
+    }
+
+    private fun wordsIn(text: String?) = text.orEmpty().lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
+
+    private val NOT_IN_WORD = Regex("[^\\p{L}'’]+")
+}

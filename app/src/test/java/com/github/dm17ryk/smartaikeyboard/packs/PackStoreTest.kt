@@ -56,10 +56,14 @@ class PackStoreTest {
         server[request.url]?.invoke() ?: throw IOException("no answer")
     }
 
+    /** The versions the keyboard has no keys for. */
+    private val withoutKeys = HashSet<Int>()
+
     /** A store as after a start of the app: it knows nothing but the folder. */
     private fun store(at: String = address) = PackStore(
         dir, client, at, { decision }, { free }, { reports += it },
         readCatalog = { catalog, signature, last -> PackCatalog.read(catalog, signature, last, listOf(TestCatalog.publicKey)) },
+        canType = { it.manifest.version !in withoutKeys },
     )
 
     private fun serve(url: String, body: ByteArray, code: Int = 200) {
@@ -255,6 +259,23 @@ class PackStoreTest {
         assertEquals(listOf("1", "2"), onDisk("de"))
         assertEquals(listOf("de 2"), versions(store()))
         assertEquals(listOf("2"), onDisk("de"))
+    }
+
+    @Test
+    fun `an update without a layout the keyboard can use never replaces a version that has one`() {
+        store().install(offer(version = 1))
+        withoutKeys += 2
+        assertFailed(PackFailure.BROKEN, store().install(offer(version = 2)))
+        assertEquals(listOf("1"), onDisk("de"))
+        assertEquals(listOf("de 1"), versions(store()))
+
+        // It was fine for the app that installed it, and is not for this one.
+        withoutKeys.clear()
+        val store = store()
+        store.install(offer(version = 2))
+        withoutKeys += 2
+        assertEquals(listOf("de 1"), versions(store()))
+        assertEquals(listOf("1", "2"), onDisk("de"))
     }
 
     @Test

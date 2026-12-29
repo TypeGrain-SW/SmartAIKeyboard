@@ -1129,6 +1129,41 @@ class Corrector(
      */
     fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
 
+    /** [lower] first, then what is left of it behind each attached prefix ("בצה" -> "צה"). */
+    private fun withoutPrefixes(lower: String): List<String> =
+        listOf(lower) + wordPrefixes.sortedByDescending { it.length }.mapNotNull { p -> lower.removePrefix(p).takeIf { it.isNotEmpty() && it.length < lower.length } }
+
+    /**
+     * Whether [head], the letters before a typed plain quote, open an abbreviation written with gershayim ("צה"
+     * and "בצה" before the quote of "צה"ל"): the word is then left as typed until the letters after the quote
+     * are, and not changed to another word at the quote ("מה", #873).
+     */
+    fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lowercase()).any(abbreviations::opens)
+
+    /**
+     * Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a
+     * prefix), or a single Hebrew letter with it ("מ'" for metre), which is never a misspelt word (#873). Only in a
+     * language that writes a geresh: the apostrophe of "др'" is a slip, not the period of "др.".
+     */
+    fun keepsAtGeresh(typed: String): Boolean = hasGeresh && typed.length > 1 && (typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
+        withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
+
+    /**
+     * Whether [typed] is a known abbreviation as it is written, with the plain mark (`"`, `'`) or its own sign (״ ׳), also
+     * behind an attached prefix, apart from an ordinary word ([Abbreviations.isAbbreviation]); one only offered is not (#873).
+     */
+    private fun writtenAbbreviation(lower: String, typed: String): Boolean {
+        if (abbreviations.lookup(lower)?.let { Abbreviations.sameWritten(it.form, typed) } == true) return true
+        if (hasGeresh && typed.lastOrNull() in "'׳’".toList() && keepsAtGeresh(typed)) return true
+        if (!hasGeresh) return false
+        // A prefix and an abbreviation that is not an ordinary word as well ("בצה"ל", "לעו"ד" is only offered).
+        for (rest in withoutPrefixes(lower).drop(1)) {
+            val entry = abbreviations.lookup(rest) ?: continue
+            if (!entry.ambiguous && rest.length >= MIN_ABBREVIATION && Abbreviations.sameWritten(entry.form, typed.takeLast(rest.length))) return true
+        }
+        return false
+    }
+
     /**
      * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
      * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Вл.")
@@ -1456,7 +1491,7 @@ class Corrector(
         val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
-            abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
+            writtenAbbreviation(lower, typed) -> Pick(null, Kept.ABBREVIATION)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
@@ -1947,7 +1982,7 @@ class Corrector(
         val byText = ranked.associateBy { it.text }
         val out = LinkedHashMap<String, Suggestion>()
         for (i in typed.indices) {
-            for ((meant, _) in spellingSlips.meantFor(typed[i])) {
+            for ((meant, _) in spellingSlips.meantFor(typed[i], typed.getOrNull(i - 1))) {
                 val word = typed.substring(0, i) + meant + typed.substring(i + 1)
                 if (word in out) continue
                 val id = lexicon.rank(word) ?: continue
@@ -2644,7 +2679,7 @@ class Corrector(
     private fun isSpellingSlipOf(word: String, meant: String): Boolean {
         if (word.length != meant.length) return false
         val at = word.indices.filter { word[it] != meant[it] }
-        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]]) != null
+        return at.size == 1 && spellingSlips.cost(meant[at[0]], word[at[0]], word.getOrNull(at[0] - 1)) != null
     }
 
     /** For tests: the near word [pickAutoCorrection] offers first on the strip for a ranked list (#803). */
@@ -2849,7 +2884,7 @@ class Corrector(
             typed.indices.none { i ->
                 val meant = s.text[i].lowercaseChar()
                 val typedCh = typed[i].lowercaseChar()
-                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh) != null)
+                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh, typed.getOrNull(i - 1)?.lowercaseChar()) != null)
             }
 
     /**
@@ -3775,7 +3810,7 @@ class Corrector(
     private fun misspeltWordsOf(form: String): Set<String> {
         if (!config.formSpellingSlipCheck) return emptySet()
         val out = HashSet<String>()
-        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i])) {
+        for (i in form.indices) for ((meant, _) in spellingSlips.meantFor(form[i], form.getOrNull(i - 1))) {
             val word = form.substring(0, i) + meant + form.substring(i + 1)
             if (isCommon(word)) out += word
         }
@@ -3916,7 +3951,7 @@ class Corrector(
             if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
             val byKeys = if (me == null) base else base * me.confusionFactor(intended, typedCh)
-            val bySound = slips?.cost(intended, typedCh) ?: return byKeys
+            val bySound = slips?.cost(intended, typedCh, t.getOrNull(j - 2)) ?: return byKeys
             return minOf(byKeys, bySound)
         }
 

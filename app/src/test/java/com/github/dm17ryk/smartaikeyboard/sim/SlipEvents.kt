@@ -28,6 +28,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `clip_chip_settings` | IGNORED | when the newest copy leaves the bar above the keys was changed in Settings (#706): the text is not touched |
  * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
+ * | `wrong_letters` | RESET | the word being typed on the wrong letters replaced by the one meant in another language (#908), and the letters changed: not a slip |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
  * | `emoticon` | RESET | an emoticon offered its emoji or an emoji its text form (#288), or one was tapped or undone: emoticons are not words, so the word being typed (the "D" of ":D") is dropped, not judged |
  * | `emoji_after`, `keys_back`, `translate`, `picture_art`, `draw_me` | RESET | text put in or panels used between keys |
@@ -96,7 +97,7 @@ internal object SlipEvents {
         listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         listOf("learn_fix", "address_dropped").forEach { put(it, Use.CHANGE) }
         listOf(
-            "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
+            "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase", "wrong_letters",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost", "word_moved",
             "text_check_apply",

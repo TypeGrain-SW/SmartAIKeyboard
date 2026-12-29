@@ -56,10 +56,10 @@ class LanguagesPageTest {
     private fun clean() {
         app.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit().clear().commit()
         LanguagesUi.open = null
-        LanguagesUi.packs = { emptyList() }
+        LanguagesUi.packs = null
     }
 
-    private fun stored() = KeyboardLanguages(app, LanguagesUi.packs).enabled().map { it.id }
+    private fun stored() = LanguagesUi.languages(app).enabled().map { it.id }
 
     @Test
     fun `the page is on the home list, and three languages leave no empty section and no search`() {
