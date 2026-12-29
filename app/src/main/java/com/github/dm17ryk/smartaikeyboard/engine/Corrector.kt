@@ -1229,7 +1229,9 @@ class Corrector(
         // A known misspelling can read as a prefix and a word ("כלכך" as "כ" and "לכך"): the list wins (#984).
         if (misspellingFix(w) != null) return false
         return wordPrefixes.any { pre ->
-            w.length - pre.length >= 2 && w.startsWith(pre) && lexicon.contains(w.substring(pre.length))
+            // A misspelling the user keeps is a word behind a prefix too ("אכשיו" kept, "ואכשיו" typed).
+            w.length - pre.length >= 2 && w.startsWith(pre) &&
+                w.substring(pre.length).let { lexicon.contains(it) || misspellings.fixOf(it) != null && keepsMisspelling(it) }
         }
     }
 

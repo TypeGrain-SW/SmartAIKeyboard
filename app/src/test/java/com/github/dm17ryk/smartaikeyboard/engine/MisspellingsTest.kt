@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -621,18 +622,40 @@ class MisspellingsTest {
         }
     }
 
-    /** The table takes no word from the dictionary but its own, with or without a prefix. */
+    /**
+     * The table takes no word from the dictionary but its own, and no form of a prefix and a word of the whole list but
+     * those of the lines in [NEVER_WRITTEN], each with the reason its other reading is no Hebrew. A new line that
+     * reads as a prefix and a word fails here until it is judged by hand.
+     */
     @Test
     fun `no other hebrew word becomes unknown by the table`() {
         val lexicon = TestData.lexicon("he")
         val table = TestData.misspellings("he")
         val prefixes = LanguageRules.builtIn("he").wordPrefixes
         for (word in lexicon.words()) assertTrue(word, he.isKnown(word))
+        val taken = HashMap<String, String>()
         // The prefix rule reads no word of one letter ([Corrector.isKnown]).
-        for (word in lexicon.words().take(20_000).filter { it.length >= 2 }) for (prefix in prefixes) {
+        for (word in lexicon.words().filter { it.length >= 2 }) for (prefix in prefixes) {
             val form = prefix + word
             if (he.isKnown(form)) continue
-            assertTrue("$form: no line of the table", prefixes.any { form.startsWith(it) && table.fixOf(form.drop(it.length)) != null } || table.fixOf(form) != null)
+            val line = (listOf("") + prefixes).filter(form::startsWith).map { form.drop(it.length) }.firstOrNull { table.fixOf(it) != null }
+            taken[line ?: "no line"] = "$prefix+$word"
+        }
+        assertEquals("lines that read as a prefix and a word: $taken", NEVER_WRITTEN, taken.keys.toSet())
+    }
+
+    /** Forms of a prefix and a word the list lacks, and forms with a second reading, found in the review of #990. */
+    @Test
+    fun `forms with another right reading are no lines of the table`() {
+        val table = TestData.misspellings("he")
+        for (form in listOf("שמאתי", "ושמאתי", "כשמאתי", "בטוך", "בתוח", "כבוצה", "בתעות", "העפילו", "והעפילו", "מתורפת", "לאחול", "להצתער")) {
+            for (prefix in listOf("") + LanguageRules.builtIn("he").wordPrefixes) {
+                if (form.startsWith(prefix)) assertNull(form, table.fixOf(form.drop(prefix.length)))
+            }
+        }
+        for (form in listOf("שמאתי", "ושמאתי", "כשמאתי")) {
+            assertTrue(form, he.isKnown(form))
+            for (previous in listOf(null, "השיר")) assertNull("$form after $previous", he.correct(form, previous).autoCorrection)
         }
     }
 
@@ -646,5 +669,32 @@ class MisspellingsTest {
         assertEquals("מישהו", c.correct("מישהוא").autoCorrection)
         assertTrue(c.removeUserWord("כלכך"))
         assertEquals("כל כך", c.correct("כלכך").autoCorrection)
+    }
+
+    /** "שכלכך" above also reads as "שכ" and "לכך": these are kept by the kept word alone. */
+    @Test
+    fun `a kept hebrew misspelling is kept behind a prefix that makes no other word`() {
+        for ((kept, forms) in listOf("אכשיו" to listOf("ואכשיו", "שאכשיו"), "עוהב" to listOf("שעוהב", "ועוהב"), "תלפון" to listOf("התלפון", "בתלפון"))) {
+            val c = TestData.corrector("he")
+            for (form in forms) assertNotNull(form, c.correct(form).autoCorrection)
+            assertTrue(c.addUserWord(kept, WordSource.UNDO))
+            for (form in forms) {
+                assertTrue(form, c.isKnown(form))
+                for (previous in listOf(null, BigramModel.START, "זה")) assertNull("$form after $previous", c.correct(form, previous).autoCorrection)
+            }
+            assertTrue(c.removeUserWord(kept))
+            for (form in forms) assertNotNull(form, c.correct(form).autoCorrection)
+        }
+    }
+
+    private companion object {
+        /**
+         * Lines whose other reading, a prefix and a word of the list, nobody writes: "ו" (and) comes before every other
+         * prefix, never after one ("כ" + "ושב"); "כ" stands before no "ל" ("כ" + "לכך"), "ב" before no "כ" ("ב" + "כיצור")
+         * and before no verb ("ב" + "אמצא", I will find); and "מה" + "שלומך" is the right form itself without its space.
+         */
+        val NEVER_WRITTEN = setOf(
+            "כלכך", "כלמיני", "באמצא", "מהשלומך", "מהשלומכם", "כושב", "כושבת", "כושבים", "לוכח", "כודם", "כולנוע", "בכיצור", "מואדון",
+        )
     }
 }
