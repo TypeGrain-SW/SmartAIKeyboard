@@ -1493,14 +1493,15 @@ class AutocorrectSession(
 
     /**
      * The corrector's word for [typed] ([result]), less the name's capitals when the word is part of an
-     * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays. Null when nothing
-     * is left to change. Used for words checked as they finish, those checked late (#285) and the
-     * suggestion strip ([correctionOnSpace]) alike.
+     * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays, but not one that puts a
+     * space into it ("user_воттак", #986). Null when nothing is left to change. Used for words checked as they finish,
+     * those checked late (#285) and the suggestion strip ([correctionOnSpace]) alike.
      */
     private fun autoCorrection(result: Corrector.Result, typed: String, identifier: Boolean): String? {
         val auto = result.autoCorrection ?: return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
         if (rejectedHere(typed, auto)) return null
+        if (identifier && ' ' in auto && ' ' !in typed) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
     }
