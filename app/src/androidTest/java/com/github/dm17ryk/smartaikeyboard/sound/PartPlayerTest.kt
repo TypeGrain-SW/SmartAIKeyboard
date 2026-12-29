@@ -74,7 +74,7 @@ class PartPlayerTest {
             instrumentation.runOnMainSync { at = PartPlayer.position() }
             return at
         }
-        fun begin(onEnd: (PartPlayer.End) -> Unit = {}) = instrumentation.runOnMainSync { PartPlayer.play(app, source, rate, parts, onEnd) }
+        fun begin(onEnd: (PartPlayer.End) -> Unit = {}) = instrumentation.runOnMainSync { PartPlayer.play(app, source, rate, parts, onEnd = onEnd) }
         fun waitHeard() {
             val until = System.nanoTime() + 30_000_000_000
             while ((position() ?: 0) <= parts[0].start) {
