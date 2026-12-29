@@ -1129,6 +1129,41 @@ class Corrector(
      */
     fun spellsAbbreviation(text: String): Boolean = abbreviations.lookup(text) != null
 
+    /** [lower] first, then what is left of it behind each attached prefix ("בצה" -> "צה"). */
+    private fun withoutPrefixes(lower: String): List<String> =
+        listOf(lower) + wordPrefixes.sortedByDescending { it.length }.mapNotNull { p -> lower.removePrefix(p).takeIf { it.isNotEmpty() && it.length < lower.length } }
+
+    /**
+     * Whether [head], the letters before a typed plain quote, open an abbreviation written with gershayim ("צה"
+     * and "בצה" before the quote of "צה"ל"): the word is then left as typed until the letters after the quote
+     * are, and not changed to another word at the quote ("מה", #873).
+     */
+    fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lowercase()).any(abbreviations::opens)
+
+    /**
+     * Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a
+     * prefix), or a single Hebrew letter with it ("מ'" for metre), which is never a misspelt word (#873). Only in a
+     * language that writes a geresh: the apostrophe of "др'" is a slip, not the period of "др.".
+     */
+    fun keepsAtGeresh(typed: String): Boolean = hasGeresh && typed.length > 1 && (typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
+        withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
+
+    /**
+     * Whether [typed] is a known abbreviation as it is written, with the plain mark (`"`, `'`) or its own sign (״ ׳), also
+     * behind an attached prefix, apart from an ordinary word ([Abbreviations.isAbbreviation]); one only offered is not (#873).
+     */
+    private fun writtenAbbreviation(lower: String, typed: String): Boolean {
+        if (abbreviations.lookup(lower)?.let { Abbreviations.sameWritten(it.form, typed) } == true) return true
+        if (hasGeresh && typed.lastOrNull() in "'׳’".toList() && keepsAtGeresh(typed)) return true
+        if (!hasGeresh) return false
+        // A prefix and an abbreviation that is not an ordinary word as well ("בצה"ל", "לעו"ד" is only offered).
+        for (rest in withoutPrefixes(lower).drop(1)) {
+            val entry = abbreviations.lookup(rest) ?: continue
+            if (!entry.ambiguous && rest.length >= MIN_ABBREVIATION && Abbreviations.sameWritten(entry.form, typed.takeLast(rest.length))) return true
+        }
+        return false
+    }
+
     /**
      * Whether [typed], followed by a period, is a short form that stays as typed ("др.", "напр.", #795):
      * no correction goes in at that period. [ownCapital] as in [correct]: a form marked " ^" ("Вл.")
@@ -1372,7 +1407,10 @@ class Corrector(
         // A known misspelling ("вобщем" -> "в общем", #205) is put right, unless the user kept it
         // as typed: its right form leads the suggestions and replaces it.
         val kept = keptWords.holds(lower) || userWords.holds(lower)
-        val misspelled = if (keepsMisspelling(lower)) null else misspellings.fixOf(lower)
+        // A word of its own is one only where the word before says so ("think were" -> "we're", #921), and never typed in
+        // capitals ("ID").
+        val misspelled = if (keepsMisspelling(lower)) null
+        else misspellings.fixOf(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
@@ -1453,7 +1491,7 @@ class Corrector(
         val judgedByKeys = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
-            abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
+            writtenAbbreviation(lower, typed) -> Pick(null, Kept.ABBREVIATION)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
@@ -1632,9 +1670,9 @@ class Corrector(
             known -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
             else -> withOneSlipWord(lower, ordered.filterNot { withheld(it.text, typed) })
         }
-        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
+        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
-            ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
+            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
         // or a short one is a slip of another word in its context or at a sentence start (below): then
@@ -1673,7 +1711,7 @@ class Corrector(
         // offered; the rule of #605 above still puts the far more common word in.
         val heldSlip = heldFix != null && short
         val sure = wouldPutIn && sentenceFix == null && !heldSlip
-        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
+        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, misspellings.written(it)) }
         // The word that goes in leads the others, the abbreviation right after it.
         val rest = when {
             sentenceFix == null -> others
@@ -3150,7 +3188,7 @@ class Corrector(
     /**
      * The readings of a finished word for [recheckBack]: its typed word, its corrections and completions
      * of one word, and the word put in ([cur]), each with the corrector's score after [scoredAfter].
-     * Empty when the word put in has no such score (a split): nothing can be weighed against it.
+     * Empty when the word put in has no such score (a split, a contraction): nothing can be weighed against it.
      */
     private fun recheckReadings(result: Result, typed: String, cur: String, scoredAfter: String?): List<RecheckReading> {
         val model = bigrams
@@ -3159,6 +3197,9 @@ class Corrector(
             val ctx = scoredAfter?.let { model?.contextId(it) } ?: return lexicon.logProb(id)
             return model!!.logProb(ctx, id)
         }
+        // Nor has a contraction the table put in ("I'm" for "im", #921): the list holds no word with an apostrophe, and
+        // "in" would beat it.
+        if ('\'' in cur && lexicon.rank(cur) == null) return emptyList()
         val single = result.suggestions.filter {
             // An offered short form ("наб.", #795) is no reading of the word: it never goes in without its period.
             (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && '.' !in it.text &&
@@ -3219,7 +3260,32 @@ class Corrector(
             Token(typed, listOfNotNull(fixed, typed))
         }
         val joined = bestJoin(tokens, start) ?: return null
+        if (areTwoWords(lower, joined.word)) return null
         return if (joined.score > apart(tokens, 0, start) + joined.margin) matchCase(parts[0], joined.word) else null
+    }
+
+    /**
+     * Whether the two [parts] are words typed apart on purpose, whatever [joined] scores (#897). Either one
+     * is a common word and the other an abbreviation in capitals typed in small letters ("с ии" is no "сии";
+     * it counts as common as [ABBREVIATION_LOG_PROB] at least), both more common than [joined] by
+     * [APART_RATIO]. Or both have [MIN_APART_LONG] letters, are no rare words, and more common than [joined]
+     * by [APART_LONG_RATIO] ("цвет очков" is no "цветочков", but "down town" is "downtown").
+     *
+     * Not any common word of one letter beside another word ("сказал и" is joined to "сказали"): that kept
+     * 12 of 50 wrongly joined pairs of 37000 apart, but also 3 in 100 words that a space had cut in two, and
+     * in the context eval (ru) a space typed for a letter was put right 93.7% of the time, not 96.3%.
+     */
+    private fun areTwoWords(parts: List<String>, joined: String): Boolean {
+        if (parts.size != 2) return false
+        val isAbbreviation = parts.map { p -> abbreviations.lookup(p)?.form?.let { f -> f.length > 1 && f.all(Char::isUpperCase) } == true }
+        val logProbs = parts.mapIndexed { i, p ->
+            val word = lexicon.logProb(p)
+            (if (isAbbreviation[i]) maxOf(word ?: ABBREVIATION_LOG_PROB, ABBREVIATION_LOG_PROB) else word) ?: return false
+        }
+        val ratio = logProbs.min() - (lexicon.logProb(joined) ?: return false)
+        val besideAbbreviation = parts.indices.any { i -> isAbbreviation[1 - i] && logProbs[i] >= COMMON_LOG_PROB }
+        return besideAbbreviation && ratio >= APART_RATIO ||
+            parts.all { it.length >= MIN_APART_LONG } && ratio >= APART_LONG_RATIO && logProbs.min() >= KNOWN_LOG_PROB
     }
 
     /**
@@ -4177,6 +4243,21 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** How much commoner than the joined word a word and an abbreviation must be to stay apart ([areTwoWords], #897): twice, as a log. */
+        private const val APART_RATIO = 0.7
+        /**
+         * The same for two longer words: 20 times. "цвет очков" is 49 times as common as "цветочков". At twice,
+         * 24 words cut by a space (en, ru: "base ball", "теле порт") stayed apart, at 20 times 6 of them (#897).
+         */
+        private const val APART_LONG_RATIO = 3.0
+        /** Fewest letters of each of two words that stay apart with no abbreviation among them ([areTwoWords], #897). */
+        private const val MIN_APART_LONG = 4
+        /** Least log probability of a word that keeps an abbreviation beside it apart: 1 in 1000 ("с", "на"; not "м") (#897). */
+        private const val COMMON_LOG_PROB = -6.9
+        /** Least log probability of each of two longer words that stay apart: 2 in a million, 300 times in the Russian dictionary (#897). */
+        private const val KNOWN_LOG_PROB = -13.1
+        /** Least log probability of an abbreviation in capitals typed in small letters: 2 in 100000 (#897). */
+        private const val ABBREVIATION_LOG_PROB = -10.8
         /** Fewest letters of all the parts of a merge read with a slip more ([slipJoin], #499), as [MIN_SLIP_SPLIT]. */
         private const val MIN_SLIP_MERGE = 5
         /**
@@ -4406,6 +4487,9 @@ class Corrector(
                 }
             }
         }
+
+        /** Whether [typed] is two letters or more, every one a capital ("ID"). */
+        private fun isAllCaps(typed: String): Boolean = typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() }
 
         /** Give [candidate] the capitalisation pattern of what the user typed. */
 

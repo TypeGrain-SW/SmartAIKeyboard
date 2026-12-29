@@ -15,6 +15,13 @@ internal object DictionaryEvalInputs {
     /** The tuning evals' typo pools are the dictionary's first [TOP_RANKS] words. */
     const val TOP_RANKS = 20000
 
+    /**
+     * Words taken out of the first [TOP_RANKS] since the frozen split was made: "ifyou" and "ifwe" (#931), and "dont", "im",
+     * "thats", "whats", "youre", "didnt", "hes", "ive" and "theres" (#921). The pool is that much shorter instead of taking in
+     * the next words, some of which the frozen split holds.
+     */
+    private val TAKEN_OUT = mapOf("en" to 11)
+
     const val PREFIX_EVAL_SEED = 504
     /** The PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO], [PREFIX_EVAL_MIN_LETTERS] letters or more. */
     const val PREFIX_EVAL_FROM = 3000
@@ -34,8 +41,9 @@ internal object DictionaryEvalInputs {
         return lexicon.words().filter { '\'' !in it && it !in added }
     }
 
-    /** The first [TOP_RANKS] words of [lexicon], in rank order. */
-    fun topWords(lexicon: Lexicon, lang: String = ""): List<String> = rankedWords(lexicon, lang).take(TOP_RANKS)
+    /** The first [TOP_RANKS] words of [lexicon], in rank order, without room for the words [TAKEN_OUT] of them. */
+    fun topWords(lexicon: Lexicon, lang: String = ""): List<String> =
+        rankedWords(lexicon, lang).take(TOP_RANKS - (TAKEN_OUT[lang] ?: 0))
 
     /** The longest of [prefixes] that [word] starts with and leaves a stem [lex] knows, or null. */
     fun prefixOf(word: String, lex: Lexicon, prefixes: List<String>): String? = prefixes.sortedByDescending { it.length }.firstOrNull { p ->

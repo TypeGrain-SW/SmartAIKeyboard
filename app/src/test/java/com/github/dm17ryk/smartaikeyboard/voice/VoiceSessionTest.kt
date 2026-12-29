@@ -1,0 +1,267 @@
+package com.github.dm17ryk.smartaikeyboard.voice
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A listening session (#946) with a fake recognizer: segments, every error, a stop at any moment, late answers. */
+class VoiceSessionTest {
+    private val service = FakeSpeechService(SpeechSource.ON_DEVICE)
+    private val timer = FakeVoiceTimer()
+    private val told = mutableListOf<String>()
+    private val logged = mutableListOf<List<Pair<String, Any?>>>()
+    private var onSegment: () -> Unit = {}
+
+    private val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+        override fun onListening() { told += "listening" }
+        override fun onPartial(text: String) { told += "partial $text" }
+        override fun onSegment(text: String) { told += "segment $text"; onSegment() }
+        override fun onEnd(error: SpeechError?) { told += "end $error" }
+    }) { logged += it }
+
+    private val phone get() = service.recognition
+    private fun toldNow() = told.toList().also { told.clear() }
+
+    /** Started, the microphone open. */
+    private fun listening() {
+        session.start()
+        phone.listener.onReady()
+        assertEquals(listOf("listening"), toldNow())
+    }
+
+    @Test
+    fun `the text while speaking, a segment, then the next one`() {
+        listening()
+        phone.listener.onPartial("hello")
+        phone.listener.onPartial("hello") // the same again
+        phone.listener.onPartial("hello world")
+        phone.listener.onFinal("Hello world.")
+        assertEquals(listOf("partial hello", "partial hello world", "segment Hello world."), toldNow())
+        timer.advance(0)
+        phone.listener.onReady()
+        phone.listener.onFinal("Again.")
+        assertEquals(listOf("listening", "segment Again."), toldNow())
+        assertEquals(1, service.opened.size)
+        assertEquals(listOf("start en-US", "start en-US"), phone.calls)
+    }
+
+    @Test
+    fun `silence at the start is nothing heard, after some text it is just the end`() {
+        listening()
+        phone.listener.onError(SpeechErrors.SPEECH_TIMEOUT)
+        assertEquals(listOf("end NOTHING_HEARD"), toldNow())
+        assertEquals(listOf("start en-US", "cancel", "close"), phone.calls)
+    }
+
+    @Test
+    fun `silence after a segment ends without an error`() {
+        for (silence in listOf(SpeechErrors.NO_MATCH, SpeechErrors.SPEECH_TIMEOUT, null)) {
+            val told = mutableListOf<String>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() = Unit
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) { told += text }
+                override fun onEnd(error: SpeechError?) { told += "end $error" }
+            })
+            session.start()
+            phone.listener.onReady()
+            phone.listener.onFinal("One.")
+            timer.advance(0)
+            phone.listener.onReady()
+            if (silence == null) phone.listener.onFinal("") else phone.listener.onError(silence)
+            assertEquals("$silence", listOf("One.", "end null"), told)
+        }
+    }
+
+    @Test
+    fun `every error ends the session with its reason`() {
+        val reasons = mapOf(
+            1 to SpeechError.NO_NETWORK, 2 to SpeechError.NO_NETWORK, 3 to SpeechError.MICROPHONE, 4 to SpeechError.SERVICE,
+            5 to SpeechError.SERVICE, 6 to SpeechError.NOTHING_HEARD, 7 to SpeechError.NOTHING_HEARD, 8 to SpeechError.BUSY,
+            9 to SpeechError.NO_PERMISSION, 10 to SpeechError.BUSY, 11 to SpeechError.SERVICE,
+            12 to SpeechError.LANGUAGE_NOT_SUPPORTED, 13 to SpeechError.LANGUAGE_NOT_DOWNLOADED, 14 to SpeechError.SERVICE,
+            15 to SpeechError.SERVICE, 99 to SpeechError.SERVICE,
+        )
+        for ((code, reason) in reasons) {
+            val ends = mutableListOf<SpeechError?>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() = Unit
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) = Unit
+                override fun onEnd(error: SpeechError?) { ends += error }
+            })
+            session.start()
+            phone.listener.onReady()
+            phone.listener.onError(code)
+            phone.listener.onError(code) // once more: no second end
+            timer.advance(60_000)
+            assertEquals("error $code", listOf<SpeechError?>(reason), ends)
+            assertEquals("close", phone.calls.last())
+        }
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun `words already shown are kept when an error ends them`() {
+        listening()
+        phone.listener.onPartial("half a sentence")
+        phone.listener.onError(SpeechErrors.NETWORK)
+        assertEquals(listOf("partial half a sentence", "segment half a sentence", "end NO_NETWORK"), toldNow())
+    }
+
+    @Test
+    fun `words shown and then no match are a segment, and listening goes on`() {
+        listening()
+        phone.listener.onPartial("some words")
+        phone.listener.onPartial("") // some recognizers clear it before the final text
+        phone.listener.onError(SpeechErrors.NO_MATCH)
+        assertEquals(listOf("partial some words", "segment some words"), toldNow())
+        timer.advance(0)
+        assertEquals(2, phone.listeners.size)
+    }
+
+    @Test
+    fun `stop waits for the final text of what was said`() {
+        listening()
+        phone.listener.onPartial("the last")
+        session.stop()
+        session.stop()
+        assertEquals("stop", phone.calls.last())
+        phone.listener.onFinal("The last words.")
+        assertEquals(listOf("partial the last", "segment The last words.", "end null"), toldNow())
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun `stop with no final text, or with an error, takes the words shown`() {
+        listening()
+        phone.listener.onPartial("shown")
+        session.stop()
+        timer.advance(VoiceSession.FINAL_MS)
+        phone.listener.onFinal("Too late.")
+        assertEquals(listOf("partial shown", "segment shown", "end null"), toldNow())
+    }
+
+    @Test
+    fun `stop before anything was said is no error`() {
+        listening()
+        session.stop()
+        phone.listener.onError(SpeechErrors.NO_MATCH)
+        assertEquals(listOf("end null"), toldNow())
+    }
+
+    @Test
+    fun `stop while the microphone opens, and between two segments`() {
+        session.start()
+        session.stop()
+        assertEquals(listOf("end null"), toldNow())
+        phone.listener.onReady()
+        assertEquals(emptyList<String>(), toldNow())
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `stop from the receiver of a segment`() {
+        listening()
+        onSegment = { session.stop() }
+        phone.listener.onFinal("One.")
+        assertEquals("segment One.", told.first())
+        timer.advance(60_000)
+        assertEquals(listOf("segment One.", "end null"), toldNow())
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `cancel tells nothing more, at any moment`() {
+        listening()
+        phone.listener.onPartial("private")
+        toldNow()
+        session.cancel()
+        session.cancel()
+        phone.listener.onFinal("Private.")
+        phone.listener.onError(SpeechErrors.CLIENT)
+        timer.advance(60_000)
+        assertEquals(emptyList<String>(), toldNow())
+        assertEquals(listOf("start en-US", "cancel", "close"), phone.calls)
+        assertEquals(0, timer.waiting)
+    }
+
+    @Test
+    fun `cancel from the receiver of a segment`() {
+        listening()
+        onSegment = { session.cancel() }
+        phone.listener.onFinal("One.")
+        timer.advance(60_000)
+        assertEquals(listOf("segment One."), toldNow())
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `a second answer to an utterance is let go`() {
+        listening()
+        val first = phone.listener
+        first.onFinal("One.")
+        first.onFinal("One.")
+        first.onError(SpeechErrors.CLIENT)
+        timer.advance(0)
+        first.onFinal("One.")
+        first.onPartial("one")
+        assertEquals(listOf("segment One."), toldNow())
+        phone.listener.onReady()
+        phone.listener.onFinal("Two.")
+        assertEquals(listOf("listening", "segment Two."), toldNow())
+    }
+
+    @Test
+    fun `a busy recognizer is asked again, not for ever`() {
+        session.start()
+        repeat(VoiceSession.BUSY_TRIES) {
+            phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY)
+            assertEquals(emptyList<String>(), toldNow())
+            timer.advance(VoiceSession.BUSY_MS)
+        }
+        assertEquals(VoiceSession.BUSY_TRIES + 1, phone.listeners.size)
+        phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY)
+        assertEquals(listOf("end BUSY"), toldNow())
+    }
+
+    @Test
+    fun `a recognizer that never answers`() {
+        session.start()
+        timer.advance(VoiceSession.READY_MS)
+        assertEquals(listOf("end SERVICE"), toldNow())
+        assertEquals("close", phone.calls.last())
+    }
+
+    @Test
+    fun `text without a word that it is ready`() {
+        session.start()
+        phone.listener.onPartial("hi")
+        assertEquals(listOf("listening", "partial hi"), toldNow())
+        timer.advance(VoiceSession.READY_MS)
+        assertEquals(emptyList<String>(), toldNow())
+    }
+
+    @Test
+    fun `no recognizer on the phone`() {
+        service.present.clear()
+        session.start()
+        assertEquals(listOf("end NO_RECOGNIZER"), toldNow())
+        assertTrue(service.opened.isEmpty())
+    }
+
+    @Test
+    fun `the log has no text and nothing about it`() {
+        listening()
+        phone.listener.onPartial("secret")
+        phone.listener.onFinal("Secret.")
+        timer.advance(0)
+        phone.listener.onPartial("secret two")
+        phone.listener.onError(SpeechErrors.NETWORK)
+        assertTrue(logged.isNotEmpty())
+        val names = logged.flatten().map { it.first }.toSet()
+        assertEquals(setOf("what", "engine", "lang", "ms", "code", "error", "segments"), names)
+        assertFalse(logged.toString().contains("secret", ignoreCase = true))
+    }
+}

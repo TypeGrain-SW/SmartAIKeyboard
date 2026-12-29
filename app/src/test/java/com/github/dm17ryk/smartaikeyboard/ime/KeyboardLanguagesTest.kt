@@ -65,7 +65,7 @@ class KeyboardLanguagesTest {
         assertEquals(listOf("en", "he", "ru"), ids())
         assertEquals(listOf("English", "עברית", "Русский"), languages.enabled().map { it.nameOrLabel() })
         // Reading stores nothing.
-        assertEquals(null to null, languages.stored())
+        assertEquals(listOf(null, null, emptyList<Any>()), languages.stored())
     }
 
     // ------------------------------------------------------------------ on, off and in order
@@ -125,13 +125,16 @@ class KeyboardLanguagesTest {
         }
         assertTrue(languages.setLayout("en", "qwerty"))
         assertEquals("QWERTY is the app's own page, as before", KeyboardLanguage.all(ctx).first(), languages.enabled().first())
+        assertEquals(listOf("QWERTY", "QWERTZ", "AZERTY", "Colemak", "Dvorak"), languages.layouts("en").map { it.layoutName })
+        assertEquals(listOf(null, "ЙЦУКЕН"), listOf("he", "ru").map { languages.layouts(it).single().layoutName })
+        assertEquals(emptyList<KeyboardLanguage>(), languages.layouts("de"))
         assertFalse(languages.setLayout("ru", "azerty"))
         assertFalse(languages.setLayout("he", "qwerty"))
         assertFalse(languages.setLayout("en", "jcuken-ru"))
         assertFalse(languages.setLayout("de", "qwertz"))
         assertEquals(
             listOf("en" to KeyboardLanguages.LATIN_LAYOUTS, "he" to listOf("hebrew"), "ru" to listOf("jcuken-ru")),
-            languages.available().map { it.id to it.layouts },
+            languages.available().map { l -> l.id to languages.layouts(l.id).map { it.layout } },
         )
     }
 

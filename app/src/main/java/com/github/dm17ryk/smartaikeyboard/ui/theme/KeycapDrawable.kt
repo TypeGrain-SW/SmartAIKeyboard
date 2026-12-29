@@ -1278,6 +1278,40 @@ class KeycapDrawable(
     }
 
     /**
+     * A face at rest and where its centre is from the key's, px. [movedX] and [movedY]: how far the key's padding
+     * moves its label onto a honeycomb's staggered face (#482), which it does only once the key is laid out.
+     */
+    class LabelFace(val area: FaceArea, val centerDx: Float, val centerDy: Float, val movedX: Float = 0f, val movedY: Float = 0f)
+
+    /**
+     * The face a key's label stands on at rest, were the key [w] x [h] px (#874): inside a rimmed key's rim, a
+     * skin's outline, or else the box of the keycap's top.
+     */
+    fun restingLabelFace(w: Int, h: Int): LabelFace? {
+        if (w <= 0 || h <= 0) return null
+        restingRoundFace(w, h)?.let { return LabelFace(it, it.centerDx, it.centerDy) }
+        restingSkinFace(w, h)?.let {
+            it as OutlineFace
+            val moved = FloatArray(2)
+            val drawn = android.graphics.Rect(bounds)
+            bounds.set(0, 0, w, h)
+            try { interlockShift(moved) } finally { bounds.set(drawn) }
+            return LabelFace(it, it.centerX - w / 2f, it.centerY - h / 2f, moved[0], moved[1])
+        }
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            val box = RoundFace(out.width() / 2f, out.height() / 2f, 0f, out.centerX() - w / 2f, out.centerY() - h / 2f)
+            return LabelFace(box, box.centerDx, box.centerDy)
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
      * The face inside a rimmed key's rim as it is drawn now, pressed or not, from the bounds' centre (#598);
      * null for the other shapes or without bounds.
      */
