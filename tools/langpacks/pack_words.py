@@ -49,6 +49,7 @@ CODE_SHARE, CODE_INSIDE = 0.8, 0.4
 NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
+HOME_LOWER, HOME_SHARE = 0.9, 0.5
 ACCENT_RATIO, ACCENT_RATIO_KNOWN = 40, 100
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
@@ -276,8 +277,14 @@ class Cleaner:
         own = self.frequency(word)
         return any(o.count[word] >= FOREIGN_MIN and o.share(word) >= FOREIGN_RATIO * own for o in self.foreign)
 
-    def clean(self):
-        """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted."""
+    def doubtful(self):
+        """The words left out as foreign that are written small: "lire" is French, but also the money of Italy."""
+        return {w for w, why in self.dropped.items() if why == 'foreign' and self.wiki.lower[w] >= HOME_LOWER * (self.wiki.lower[w] + self.wiki.capital[w])
+                and self.wiki.lower[w]}
+
+    def clean(self, at_home=None):
+        """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted.
+        [at_home](words, kept): those of the words that stand among the kept ones (at_home below)."""
         kept = {}
         for word in sorted(set(self.talk.count) | set(self.wiki.count)):
             why = self.reason(word)
@@ -285,6 +292,9 @@ class Cleaner:
                 self.dropped[word] = why
             else:
                 kept[word] = self.frequency(word)
+        for word in sorted(at_home(self.doubtful(), kept)) if at_home else ():
+            kept[word] = self.frequency(word)
+            del self.dropped[word]
         for rule in (self.accents, self.slips):
             self.drop(kept, rule(kept))
         return kept
@@ -369,6 +379,24 @@ class Cleaner:
             if form.isupper():
                 out.append(form + ('' if sure else ' ?'))
         return sorted(out)
+
+def at_home(paths, words, kept, lowered):
+    """Those of [words] that mostly stand between words of the language: a foreign one stands in a title or a quotation,
+    beside others of its kind ("with", "und")."""
+    seen, home = collections.Counter(), collections.Counter()
+    for path in paths:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.split()
+                if words.isdisjoint(line):
+                    continue
+                for i, word in enumerate(line):
+                    if word in words:
+                        beside = [w for w in line[max(0, i - 1):i] + line[i + 1:i + 2] if w != PART]
+                        seen[word] += 1
+                        home[word] += bool(beside) and all(lowered(w) in kept for w in beside)
+    return {w for w, n in home.items() if n >= HOME_SHARE * seen[w]}
+
 
 def ranked(words, limit):
     """[(word, count)], the most used first; every count is 1 or more."""

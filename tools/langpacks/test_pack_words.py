@@ -235,6 +235,32 @@ class Words(unittest.TestCase):
             found = pack_words.forms_of(paths, pack_words.lowering('es'))
         self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
 
+    def test_a_word_that_another_language_has_too_stays_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('costa mille lire in tutto\nil film Gone with the wind\ncosta lire | oggi\nLire\n#\n')
+            kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
+            self.assertEqual(pack_words.at_home([path], {'lire', 'with'}, kept, pack_words.lowering('it')), {'lire'})
+
+    def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
+        def of(text):
+            counts = pack_words.Counts()
+            counts.add([line + '\n' for line in text], pack_words.lowering('it'))
+            return pack_words.Forms(counts, pack_words.lowering('it'))
+        text = ['costa mille lire in tutto', '#', 'la Music costa mille in tutto', '#'] * 30 + ['costa mille in tutto'] * 300
+        french = of(['a lire Music'] * 40)
+        asked = []
+
+        def at_home(words, kept):
+            asked.append(words)
+            return words
+        cleaner = pack_words.Cleaner(of(['costa mille in tutto la'] * 30), of(text), .7, [french])
+        self.assertIn('lire', cleaner.clean(at_home))
+        self.assertEqual(asked, [{'lire'}])
+        self.assertNotIn('lire', cleaner.dropped)
+        self.assertEqual(cleaner.dropped['music'], 'foreign')
+
     def test_the_elided_part_is_a_word_of_its_own_too(self):
         rows, pairs = pack_words.with_elided([('il', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)],
                                              [('il', "s'est", 3), ('il', "s'agit", 2), ('eau', 'il', 1)], ['s', 'l'])

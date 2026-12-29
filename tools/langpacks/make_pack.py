@@ -285,7 +285,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
                                  hidden_letters(lang))
-    words = cleaner.clean()
+    words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]
     kept = set(order)
