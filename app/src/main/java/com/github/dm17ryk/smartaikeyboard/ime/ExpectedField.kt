@@ -324,6 +324,11 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * still to be reported is still taken for its own (NEWEST), as before; the keyboard, which knows
      * what it read, takes it for a tap when the cursor was found right there (#791).
      *
+     * With a word open and the newest of the keyboard's edits still to be reported, a report none of them explains is
+     * late as well when [confirmLate] finds the cursor where they left it (#971): a selection from before the word (the
+     * field just started or cleared by the app), told after its first letter. Taken as a move, it would end the word and
+     * the wait for every report still to come, so each of those would end the word again.
+     *
      * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
      * the keyboard's edits arrived (the selection moved or not), composing text where they left none
      * means the editor kept it (one that says yes to finishComposingText and ignores it) or the app made
@@ -396,6 +401,12 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         val lateOwn = late >= 0 && (late < readPast.lastIndex || sentSelections.isNotEmpty()) ||
             unreadLate
         val farthest = maxOf(reported.second, composingReported?.second ?: 0)
+        // From before the word being typed: the editor is further on, where the keyboard's edits left it (#971).
+        if (wordOpen && !ours && late < 0 && deleteAt < 0 && sentSelections.isNotEmpty() && (reach < 0 || farthest <= reach) && confirmLate()) {
+            lastReport = Report.LATE
+            lateComposingOurs = false
+            return false
+        }
         // Composing text the keyboard's edits had then and have no more, or a selection past the end of the text
         // they leave now (Undo took a letter, #858): no tap makes it, so the report is late.
         val surelyLate = lateOwn && (
