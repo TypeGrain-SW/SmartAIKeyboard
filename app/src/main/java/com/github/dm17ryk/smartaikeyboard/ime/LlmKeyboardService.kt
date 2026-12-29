@@ -663,7 +663,8 @@ class LlmKeyboardService : InputMethodService() {
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         // The language of each word, for the words before it and those typed on the wrong page (#978).
-        session.languages = { languages.getOrNull(currentLangIndex)?.let { here -> currentCorrector()?.let { wrongLetterLists.languages(here, languages, it) } } }
+        session.languages = { languages.getOrNull(currentLangIndex)?.let { here -> currentCorrector()?.let { wrongLetterLists.languages(here, languages, it, correctors::loaded) } } }
+        session.correctorOf = correctors::loaded
         session.onWordChanged = { showSuggestions(it) }
         session.readsCut = { readLimit.refusing } // the editor stopped answering in time (#782)
         DebugLog.init(this)
@@ -677,6 +678,9 @@ class LlmKeyboardService : InputMethodService() {
         session.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         // A word ended after a language switch teaches the language it was typed in (#964).
         learner = FinalEditLearner { session.corrector() }
+        // ...and so does a word of another language (#979): to its own list, while its language is kept ready.
+        learner.languageOf = session::languageOf
+        learner.correctorOf = correctors::loaded
         // "Also send corrected words" (#336): a word is kept only when the loaded dictionary calls it common.
         DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
         // Whether the token at the cursor is an address, for the flag of every event of typed text (#662): from the keyboard's own copy of
@@ -3468,9 +3472,8 @@ class LlmKeyboardService : InputMethodService() {
 
     /** The other languages that are on are loaded when typing pauses (#976), the one the next swipe brings first. */
     private fun keepLanguagesReady() {
-        val order = languages.drop(currentLangIndex) + languages.take(currentLangIndex)
-        correctors.keepReady(order.map { it.id }) { id ->
-            languages.firstOrNull { it.id == id }?.let { letterKeys(it.spec, letterSpec(it.spec)) }
+        correctors.keepReady(KeyboardLanguage.readyOrder(languages, currentLangIndex)) { id ->
+            languages.firstOrNull { it.types(id) }?.let { letterKeys(it.spec, letterSpec(it.spec)) }
         }
     }
 

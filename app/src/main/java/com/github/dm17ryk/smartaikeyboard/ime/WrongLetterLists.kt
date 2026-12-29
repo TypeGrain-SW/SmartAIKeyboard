@@ -56,12 +56,18 @@ internal class WrongLetterLists(
     /**
      * The languages that are on, seen from the page [here] with its [corrector], to tell the language of each word (#978).
      * On the main thread: nothing is read, a language whose list no offer asked for yet ([pages]) has its letters only.
+     * [loaded]: the corrector of another language while it is kept ready: its words, and what the user taught it (#979).
      */
-    fun languages(here: KeyboardLanguage, pages: List<KeyboardLanguage>, corrector: Corrector): WordLanguage? {
+    fun languages(here: KeyboardLanguage, pages: List<KeyboardLanguage>, corrector: Corrector, loaded: (String) -> Corrector? = { null }): WordLanguage? {
         val others = here.shares + pages.filter { it.id != here.id }.flatMap { it.all }
         if (others.isEmpty()) return null
-        fun page(language: KeyboardLanguage) = letters(language).let { WordLanguage.Page(language.id, it.places, it.touched, words[language.id]?.lexicon) }
-        return WordLanguage(page(here), others.map(::page), corrector::logProbOf)
+        fun page(language: KeyboardLanguage, c: Corrector?) = letters(language).let {
+            WordLanguage.Page(
+                language.id, it.places, it.touched, words[language.id]?.lexicon,
+                holds = { word -> c != null && (c.logProbOf(word) != null || !c.mayLearn(word)) }, taught = { word -> c?.isOwnWord(word) == true },
+            )
+        }
+        return WordLanguage(page(here, corrector), others.map { page(it, loaded(it.id)) }, corrector::logProbOf)
     }
 
     /** The pages of [asked] whose word lists can be looked in now. */

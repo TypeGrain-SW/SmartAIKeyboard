@@ -99,6 +99,16 @@ class AutocorrectSession(
      */
     var languages: () -> WordLanguage? = { null }
 
+    /** The corrector of a language while it is kept ready (#976): the user's words are added to the one of their own language (#979). */
+    var correctorOf: (lang: String) -> Corrector? = { null }
+
+    /**
+     * The language of [word], at the cursor or just finished, when it is another one than that of the keys (#979): its
+     * letters, the lists and the words before it tell ([WordLanguage.of]). Null: that of the keys, also when it is not clear.
+     */
+    fun languageOf(word: String): String? =
+        languagesNow()?.let { l -> l.of(word, around.langs.firstOrNull { it != null })?.takeIf { it != l.page } }
+
     /** [languages] for the word being typed: not for one of another page than the one on the screen ([typedIn]). */
     private fun languagesNow(): WordLanguage? = if (typedIn == null) languages() else null
 
@@ -713,6 +723,9 @@ class AutocorrectSession(
     private fun meantIn(typed: String, touches: List<Touch?>, before: WordBefore): String? =
         if (!pageChosen && !attached && before.langs.isNotEmpty()) languagesNow()?.meantIn(typed, touches, before.langs) else null
 
+    /** The language with the same letters that the user taught [typed] to (#979): it stays as typed here too. */
+    private fun taughtIn(typed: String): String? = if (attached) null else languagesNow()?.taughtIn(typed)
+
     /**
      * The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]).
      * [said]: the last word in the language of the keys, when [word] is in another one (#978); [langs]: the languages of
@@ -926,7 +939,7 @@ class AutocorrectSession(
      * after, or it may be key mashing. Returns whether it was added.
      */
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
-        val c = corrector() ?: return false
+        val c = languageOf(word)?.let(correctorOf) ?: corrector() ?: return false
         val usesBefore = c.personal?.wordCount(word.lowercase()) ?: 0.0
         return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
     }
@@ -1444,7 +1457,8 @@ class AutocorrectSession(
         val address = correctable && inLink
         val around = if (correctable) wordBefore() else WordBefore.NONE
         // Typed on the wrong page (#978): a word of another language is not changed into one of this, and stands apart from it.
-        val elsewhere = if (correctable && !address && previousWords.none { it.late != null }) meantIn(asTyped, touches, around) else null
+        val wrongPage = if (correctable && !address && previousWords.none { it.late != null }) meantIn(asTyped, touches, around) else null
+        val elsewhere = wrongPage ?: if (correctable && !address && previousWords.none { it.late != null }) taughtIn(asTyped) else null
         if (correctable && typedIn == null) pageChosen = false
         val context = around.word
         // "shооt" typed across a language switch is checked, and committed, as "shoot" (#245).
@@ -1520,7 +1534,7 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own, around.said, madeFrom) else null
         // On the wrong page it is no word of this language. Kept only for the mark after it: "עמ" of "עמ'" and "צה" before the quote of "צה"ל" teach no word either (#873).
-        val keptForMark = shortForm || keepAsTyped || elsewhere != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
+        val keptForMark = shortForm || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START, shortForm = keptForMark && auto == null, pickedUp = madeFrom)
@@ -1707,7 +1721,7 @@ class AutocorrectSession(
      * at its start or end ("привет-", [hyphenAtEnd], #796) or one of another language typed on this page ([meantIn], #978).
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
-        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null) null
+        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null) null
         else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
