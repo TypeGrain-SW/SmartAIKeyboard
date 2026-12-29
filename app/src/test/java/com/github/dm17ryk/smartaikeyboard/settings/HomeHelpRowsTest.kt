@@ -22,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
 
 /** The home list's rows under Help & feedback (#116): Feature guides open the wiki, Feedback opens the form. */
 @RunWith(RobolectricTestRunner::class)
@@ -72,6 +73,22 @@ class HomeHelpRowsTest {
         val started = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, started.action)
         assertEquals(GithubLinks.wikiPage("Home"), started.dataString)
+    }
+
+    @Test
+    @Config(qualifiers = "ru")
+    fun `in Russian they open the Russian front page`() {
+        val activity = launch(relay = true).get()
+        tap(activity, R.string.home_guides)
+        assertEquals(GithubLinks.wikiPage("Home-ru"), shadowOf(activity).nextStartedActivity.dataString)
+    }
+
+    @Test
+    @Config(qualifiers = "iw")
+    fun `in Hebrew they open the Hebrew front page`() {
+        val activity = launch(relay = true).get()
+        tap(activity, R.string.home_guides)
+        assertEquals(GithubLinks.wikiPage("Home-he"), shadowOf(activity).nextStartedActivity.dataString)
     }
 
     @Test

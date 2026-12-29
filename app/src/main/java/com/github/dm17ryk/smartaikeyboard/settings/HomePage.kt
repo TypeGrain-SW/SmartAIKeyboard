@@ -70,7 +70,7 @@ private fun helpRows(host: SettingsHost): List<View> {
     val form = FeedbackRelay.available
     return listOf(
         ctx.navRow("📚", ctx.getString(R.string.home_guides), ctx.getString(R.string.home_guides_desc)) {
-            ctx.openInTab(GithubLinks.wikiPage("Home"))
+            ctx.openInTab(GithubLinks.wikiHome(ctx.resources.configuration.locales[0].language))
         },
         ctx.navRow("✉️", ctx.getString(R.string.help_feedback_section), ctx.getString(if (form) R.string.page_feedback_desc else R.string.home_feedback_github_desc)) {
             // The form keeps the kind chosen last; it can be changed there.
