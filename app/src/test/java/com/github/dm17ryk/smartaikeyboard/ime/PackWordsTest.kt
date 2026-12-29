@@ -44,7 +44,7 @@ class PackWordsTest {
         files.forEach { (name, text) -> if (name != missing) File(dir, name).writeText(text) }
         val listed = files.keys.joinToString { """"$it": {"sha256": "${"0".repeat(64)}", "bytes": 1}""" }
         File(dir, PackSource.MANIFEST).writeText(
-            """{"format": 4, "kind": "language", "id": "$id", "version": $version, "name": "N", "englishName": "E", "script": "Latn", $fields
+            """{"format": 5, "kind": "language", "id": "$id", "version": $version, "name": "N", "englishName": "E", "script": "Latn", $fields
             "files": {$listed}}""",
         )
         return PackSource.load(dir, id).source!!

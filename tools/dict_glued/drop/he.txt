@@ -1,0 +1,10 @@
+# Hebrew words glued by a lost space (#954), read by hand: taken out of he.txt.
+אבלאני
+אזמה
+אחרכך
+איפהשהוא
+אנילא
+זאתשוב
+לאיכול
+לאפייר
+מיזה

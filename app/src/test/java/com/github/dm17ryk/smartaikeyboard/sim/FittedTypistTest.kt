@@ -33,6 +33,7 @@ class FittedTypistTest {
                 is Stroke.Letter -> it.text
                 Stroke.Space -> " "
                 is Stroke.Mark -> it.text
+                is Stroke.Page -> ""
             }
         }.trim()
     }
@@ -94,6 +95,7 @@ class FittedTypistTest {
                     is Stroke.Letter -> it.text
                     Stroke.Space -> " "
                     is Stroke.Mark -> it.text
+                    is Stroke.Page -> ""
                 }
             }.trim()
             assertEquals(r.text, r.typed, text)

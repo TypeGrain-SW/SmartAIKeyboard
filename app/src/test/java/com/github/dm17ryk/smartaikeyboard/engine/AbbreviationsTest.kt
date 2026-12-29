@@ -15,6 +15,24 @@ class AbbreviationsTest {
     private val he = TestData.corrector("he", withAbbreviations = true)
 
     @Test
+    fun `a Hebrew abbreviation written with the plain mark is as known as with the gershayim`() {
+        val failures = ArrayList<String>()
+        for (entry in TestData.abbreviations("he").entries) for (prefix in listOf("", "ב", "ל")) {
+            for (mark in listOf("\"", "״")) {
+                val typed = prefix + entry.form.replace("״", mark)
+                if (prefix.isNotEmpty() && entry.ambiguous) continue
+                val r = he.correct(typed, "אחרי")
+                // The word may be written with the sign of the list ("צה"ל" -> "צה״ל"), never another word.
+                if (r.autoCorrection != null && !Abbreviations.sameWritten(r.autoCorrection!!, typed)) failures += "$typed -> ${r.autoCorrection}"
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+        assertTrue(he.opensAbbreviation("צה"))
+        assertTrue(he.opensAbbreviation("בצה"))
+        assertTrue(!he.opensAbbreviation("שלומ"))
+    }
+
+    @Test
     fun `every list loads`() {
         for (lang in listOf("en", "ru", "he")) assertTrue(lang, TestData.abbreviations(lang).size >= 20)
     }
