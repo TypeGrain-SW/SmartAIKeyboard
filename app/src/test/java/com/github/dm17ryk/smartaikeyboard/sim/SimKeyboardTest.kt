@@ -38,12 +38,15 @@ class SimKeyboardTest {
     }
 
     @Test
-    fun `english keeps Shift and Delete of one and a half keys`() {
-        val en = SimLanguage.load("en").keyboard()
-        assertNotNull(en.shift)
-        assertEquals(SimKeyboard.EDGE_KEYS_WIDTH, en.lastRowStart, eps)
-        assertEquals(en.width - SimKeyboard.EDGE_KEYS_WIDTH, en.lastRowEnd, eps)
-        assertEquals(en.width - SimKeyboard.EDGE_KEYS_WIDTH / 2, en.delete.first, eps)
+    fun `english and russian have Shift and Delete as wide as a letter`() {
+        // Seven letters under a row of ten; nine under eleven.
+        for ((lang, key) in mapOf("en" to 10.0 / 9, "ru" to 1.0)) {
+            val sim = SimLanguage.load(lang).keyboard()
+            assertNotNull(sim.shift)
+            assertEquals(lang, key, sim.lastRowStart, eps)
+            assertEquals(lang, sim.width - key, sim.lastRowEnd, eps)
+            assertEquals(lang, sim.width - key / 2, sim.delete.first, eps)
+        }
     }
 
     @Test
@@ -56,7 +59,7 @@ class SimKeyboardTest {
                 a.name to LargeKeysLayout.reflow(spec, a).rows.map { r -> r.keys.map { it.label } }
             }
             for ((name, rows) in layouts) {
-                val sim = SimKeyboard(rows, spec.cased, physicalWidth = across.toDouble(), edgeKeysAsLetters = true)
+                val sim = SimKeyboard(rows, spec.cased, physicalWidth = across.toDouble())
                 val geometry = KeyGeometry.large(rows, spec.cased, standardKeysAcross = across)
                 for (ch in sim.letters) {
                     val (sx, sy) = sim.center(ch)!!
@@ -71,7 +74,7 @@ class SimKeyboardTest {
     @Test
     fun `with Shift and Delete as wide as a letter, they and the last row's letters share the row equally`() {
         val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { r -> r.map { it.toString() } }
-        val sim = SimKeyboard(rows, shiftKey = true, edgeKeysAsLetters = true)
+        val sim = SimKeyboard(rows, shiftKey = true)
         // Seven letters plus Shift and Delete: the letters start and end one key from the edges.
         assertEquals(10.0 / 9, sim.lastRowStart, eps)
         assertEquals(10.0 * 8 / 9, sim.lastRowEnd, eps)
