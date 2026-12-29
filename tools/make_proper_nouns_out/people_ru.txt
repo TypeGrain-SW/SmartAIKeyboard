@@ -3739,7 +3739,7 @@
 Северусом	0	0	-	-	sure	name	Северус
 Северусу	0	0	-	-	sure	name	Северус
 Сегал	0	0	-	сбегал 0.4 / 7.6	sure	name	Сегал
-Сегала	0	0	-	сбегала 0.2 / 2.9	sure	name	Сегал
+Сегала	0	0	-	-	-	left out: a slip of "мешала" is one near key from it (NEAR_SLIPS)	Сегал
 Сегале	0	0	-	-	sure	name	Сегал
 Сегалом	0	0	-	-	sure	name	Сегал
 Сегалу	0	0	-	-	sure	name	Сегал
