@@ -24,6 +24,14 @@ class LevelTest {
     }
 
     @Test
+    fun `speech right after silence keeps its shape`() {
+        val level = RunningLevel()
+        level.next(Sound.silence(100))
+        val out = level.next(Sound.speech(100, 0.8f))
+        assertTrue(out.all { Math.abs(Math.abs(it) - Level.TARGET) < 0.001f })
+    }
+
+    @Test
     fun `a pause between words is not made loud`() {
         val level = RunningLevel()
         level.next(Sound.speech(100, 0.5f))

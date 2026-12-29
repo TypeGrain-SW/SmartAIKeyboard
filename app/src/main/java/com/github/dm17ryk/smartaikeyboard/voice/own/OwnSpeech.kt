@@ -107,6 +107,7 @@ class OwnSpeech internal constructor(
 
     /** Nobody speaks: the model stays for a while. */
     private fun keep() {
+        stopLooking() // a listening that was cancelled before it began comes here with the clock still running
         if (loaded == null) return
         if (kept >= KEEP_MS || memory().short) return unload()
         stopLooking = worker.after(LOOK_MS) {
@@ -172,7 +173,7 @@ class OwnSpeech internal constructor(
             inUse = true
             kept = 0
             hearing = when (val it = ensure(wanted)) {
-                is LiveModel -> LiveHearing(it.open(hints), ::tell)
+                is LiveModel -> LiveHearing(it.open(hints), { cancelled }, ::tell)
                 is PauseModel -> PauseHearing(it, hints, { cancelled }, ::tell)
             }
         }

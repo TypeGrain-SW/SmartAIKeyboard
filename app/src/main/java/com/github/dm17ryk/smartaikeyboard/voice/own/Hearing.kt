@@ -29,7 +29,12 @@ private class Quiet(private val tell: (SpeechEvent) -> Unit) {
     }
 }
 
-internal class LiveHearing(private val stream: LiveStream, private val tell: (SpeechEvent) -> Unit) : Hearing {
+internal class LiveHearing(
+    private val stream: LiveStream,
+    /** Whether nobody waits for the text any more. */
+    private val isOver: () -> Boolean,
+    private val tell: (SpeechEvent) -> Unit,
+) : Hearing {
     private val blocks = Blocks(STEP)
     private val level = RunningLevel()
     private val quiet = Quiet(tell)
@@ -38,6 +43,7 @@ internal class LiveHearing(private val stream: LiveStream, private val tell: (Sp
     override fun add(samples: FloatArray) = blocks.add(samples, ::hear)
 
     private fun hear(block: FloatArray) {
+        if (isOver()) return
         show(stream.accept(level.next(block)))
         if (text.isEmpty()) quiet.add(block.size) else quiet.speech()
         if (stream.isPause()) end()
@@ -61,7 +67,7 @@ internal class LiveHearing(private val stream: LiveStream, private val tell: (Sp
     override fun finish() {
         blocks.rest(::hear)
         // The model tells the last words only after some silence. A pause it finds there ends the piece.
-        repeat(TAIL_STEPS) { show(stream.accept(FloatArray(STEP))) }
+        repeat(TAIL_STEPS) { if (!isOver()) show(stream.accept(FloatArray(STEP))) }
         end()
     }
 

@@ -52,6 +52,9 @@ internal class FakeLoader : ModelLoader {
     var loads = 0
     var loadedNow = 0
     var openStreams = 0
+
+    /** Blocks the live model has recognized. */
+    var blocks = 0
     val names = mutableListOf<String>()
 
     /** What the model after a pause gets, piece by piece, and what it answers; "piece 1" and so on when empty. */
@@ -89,6 +92,8 @@ internal class FakeLoader : ModelLoader {
 
         override fun accept(samples: FloatArray): String {
             recognizeError?.let { throw it }
+            blocks++
+            whileRecognizing()
             if (Level.peak(samples) > 0.1f) {
                 words++
                 silence = 0

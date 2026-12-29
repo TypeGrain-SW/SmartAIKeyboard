@@ -38,10 +38,10 @@ internal class RunningLevel {
         val fallen = peak * (1f - FALL_PER_SECOND * samples.size / SAMPLE_RATE).coerceAtLeast(0f)
         peak = maxOf(Level.peak(samples), fallen, Level.QUIETEST)
         val to = Level.TARGET / peak
-        val from = if (gain == 0f) to else gain
+        // At once down, as the louder sound would be cut off; up in a slide, as a jump is a click.
+        val from = if (gain == 0f) to else minOf(gain, to)
         gain = to
-        // Slides from the last gain to the new one: a jump is a click.
-        return FloatArray(samples.size) { (samples[it] * (from + (to - from) * it / samples.size)).coerceIn(-1f, 1f) }
+        return FloatArray(samples.size) { samples[it] * (from + (to - from) * it / samples.size) }
     }
 
     private companion object {

@@ -198,6 +198,17 @@ class OwnSpeechTest {
     }
 
     @Test
+    fun `a cancel stops live recognition in the middle of a long sound`() {
+        val listening = listen(live)
+        loader.whileRecognizing = { if (loader.blocks == 3) listening.cancel() }
+        listening.feed(Sound.speech(20_000))
+        listening.finish()
+        worker.run()
+        assertEquals("of 200", 3, loader.blocks)
+        assertEquals(0, loader.openStreams)
+    }
+
+    @Test
     fun `a cancel from inside an event is the end`() {
         var listening: Listening? = null
         listening = speech.listen(live) {
@@ -250,6 +261,23 @@ class OwnSpeechTest {
         listening.finishNow()
         assertTold("Began", "final piece 1", "Ended")
         assertEquals("but right after it", 0, loader.loadedNow)
+    }
+
+    @Test
+    fun `a listening cancelled before it began leaves no second clock running`() {
+        useOnce()
+        worker.pass(OwnSpeech.LOOK_MS)
+        listen(afterPause).cancel()
+        worker.run()
+        val listening = listen(afterPause)
+        worker.run()
+        memory = memory.copy(short = true)
+        worker.pass(OwnSpeech.KEEP_MS * 2)
+        assertEquals("somebody speaks", 1, loader.loadedNow)
+        told.clear()
+        listening.say(Sound.speech(500))
+        listening.finishNow()
+        assertTold("Began", "final piece 1", "Ended")
     }
 
     @Test
