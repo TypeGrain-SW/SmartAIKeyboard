@@ -40,6 +40,8 @@ fun aboutPage(host: SettingsHost): PageContent {
         addView(buildInfo(host))
         addView(ctx.note(R.string.about_tagline))
         updates?.let { addView(it.root) }
+        val tutorial = SettingsPage.TUTORIAL
+        addView(ctx.navRow(tutorial.glyph, ctx.getString(R.string.tutorial_again), ctx.getString(tutorial.descriptionRes)) { host.open(tutorial) }, navRowParams(ctx))
 
         addView(ctx.section(R.string.about_licenses_section))
         addView(ctx.note(R.string.about_licenses_text))

@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
 import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.TutorialStep
 import com.google.android.material.checkbox.MaterialCheckBox
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,6 +47,7 @@ class LogsStepScreenshotTest(private val look: Look) {
         FirstRunPrefs(app).apply {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
+            tutorial = TutorialStep.State.DONE // seen before the keyboard was turned on (#114)
         }
         Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
             val activity = controller.setup().get()

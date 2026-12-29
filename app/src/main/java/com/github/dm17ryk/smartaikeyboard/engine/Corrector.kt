@@ -71,6 +71,8 @@ class Corrector(
      * language that has them also keeps a one-letter word glued onto the next one ([gluedFirstWord]).
      */
     private val gluedParticles: String = "",
+    /** [LanguageRules.letterMarks]: the marks with which a word is still one of this language to check (#994). */
+    val letterMarks: String = "",
 ) {
     data class Config(
         val alpha: Double = 3.0,

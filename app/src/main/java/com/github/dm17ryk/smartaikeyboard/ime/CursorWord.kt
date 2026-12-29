@@ -134,10 +134,11 @@ data class CursorWord(
          * The word around the cursor, or null when there is none to offer for. [before] and [after] are
          * the text before and after the cursor as the editor gave them; [beforeWhole] / [afterWhole]:
          * nothing more is there (the start / end of the field). [script]: the alphabet of the keys, null
-         * when unknown.
+         * when unknown. [letterMarks]: the marks its corrector takes in a word ([Corrector.letterMarks]).
          */
         fun find(
             before: CharSequence, beforeWhole: Boolean, after: CharSequence, afterWhole: Boolean, script: UnicodeScript?,
+            letterMarks: String = "",
         ): CursorWord? {
             val text = before.toString() + after
             val cursor = before.length
@@ -148,7 +149,7 @@ data class CursorWord(
             val end = range.last + 1
             if ((start == 0 && !beforeWhole) || (end == text.length && !afterWhole)) return null // may be cut off
             val word = text.substring(start, end)
-            if (word.length > MAX_LENGTH || word.none(Char::isLetter) || word.any(AutocorrectSession::isMark)) return null
+            if (word.length > MAX_LENGTH || word.none(Char::isLetter) || AutocorrectSession.hasUncheckedMark(word, letterMarks)) return null
             // A colon right before a word starts an emoji code (":rose", #42), an emoticon or a link ("https:").
             if (text.getOrNull(start - 1) == ':') return null
             if (glued(text.getOrNull(start - 1), text.getOrNull(start - 2)) || glued(text.getOrNull(end), text.getOrNull(end + 1))) return null
