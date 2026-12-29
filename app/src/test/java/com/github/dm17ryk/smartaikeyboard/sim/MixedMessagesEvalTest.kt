@@ -47,25 +47,47 @@ class MixedMessagesEvalTest {
         assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
-    /** The gate must be able to fail: the same messages with a corrector that corrects too boldly, and with one that corrects nothing. */
+    /**
+     * The gate must be able to fail: the same messages typed with an English dictionary that lacks their words,
+     * and with a corrector that trusts what was typed far too much.
+     */
     @Test
     fun `the gate fails for a worse corrector`() {
         val pair = MixedPair("ru", "en")
-        fun problemsOf(config: Corrector.Config): List<String> {
-            val correctors = pair.languages.associateWith { TestData.corrector(it, config, withNames = true) }
-            val rows = LinkedHashMap<String, Map<Metric, Share>>()
-            measureMixed(rows, MixedMessages.TUNING, pair, PageHabit.AT_ONCE, SEEDS, print = false) { correctors.getValue(it) }
-            return worse(rows, today().filterKeys { it in rows })
-        }
-        assertEquals("today's corrector passes", emptyList<String>(), problemsOf(Corrector.Config()))
-        val bold = problemsOf(Corrector.Config(oovLogPrior = BOLD_OOV))
-        assertTrue("too bold: $bold", bold.any { Metric.BROKEN.label in it })
-        val timid = problemsOf(Corrector.Config(oovLogPrior = TIMID_OOV))
-        assertTrue("too timid: $timid", timid.any { Metric.FIXED.label in it })
-        println("MIXED gate, a corrector too bold: $bold")
-        println("MIXED gate, a corrector too timid: $timid")
+        val english = MixedMessages.load(MixedMessages.TUNING, pair).flatten().flatMap { it.parts }
+            .filter { it.lang == "en" }.map { it.text.lowercase().filter(Char::isLetter) }.toSet()
+        val ru = SimLanguage.load("ru").corrector
+        val poor = problemsWith(pair, mapOf("ru" to ru, "en" to TestData.correctorWithout("en", english)))
+        println("MIXED gate, English words missing: $poor")
+        assertTrue("words missing: $poor", poor.any { " en: ${Metric.BROKEN.label}" in it } && poor.any { " en: ${Metric.FIXED.label}" in it })
+        val timid = problemsWith(pair, pair.languages.associateWith {
+            TestData.corrector(it, Corrector.Config(oovLogPrior = TIMID_OOV), withNames = true)
+        })
+        println("MIXED gate, too timid: $timid")
+        assertTrue("too timid: $timid", pair.languages.all { lang -> timid.any { " $lang: ${Metric.FIXED.label}" in it } })
     }
 
+    private fun problemsWith(pair: MixedPair, correctors: Map<String, Corrector>): List<String> {
+        val rows = LinkedHashMap<String, Map<Metric, Share>>()
+        measureMixed(rows, MixedMessages.TUNING, pair, PageHabit.AT_ONCE, SEEDS, print = false) { correctors.getValue(it) }
+        return worse(rows, today().filterKeys { it in rows })
+    }
+
+    @Test
+    fun `every number fails the gate once it is worse by more than its margin`() {
+        val bounds = today()
+        fun moved(row: String, metric: Metric, by: Double) = bounds.mapValues { (r, cells) ->
+            cells.mapValues { (m, b) -> Share(b.pct + if (r == row && m == metric) by else 0.0, 1) }
+        }
+        assertEquals(emptyList<String>(), worse(moved("", Metric.FIXED, 0.0), bounds))
+        for ((row, cells) in bounds) for ((metric, bound) in cells) {
+            val worseBy = if (metric.higherIsBetter) -1 else 1
+            assertEquals("$row ${metric.label} at its margin", 0, worse(moved(row, metric, worseBy * bound.margin), bounds).size)
+            assertEquals("$row ${metric.label} past its margin", 1, worse(moved(row, metric, worseBy * (bound.margin + 0.1)), bounds).size)
+            assertEquals("$row ${metric.label} better", 0, worse(moved(row, metric, -worseBy * (bound.margin + 0.1)), bounds).size)
+        }
+        assertEquals("a row that is not measured", bounds.values.first().size, worse(moved("", Metric.FIXED, 0.0) - bounds.keys.first(), bounds).size)
+    }
     @Test
     fun `measure the noise (opt in)`() {
         val groups = System.getenv("MIXED_GROUPS")?.toIntOrNull()
@@ -206,8 +228,7 @@ class MixedMessagesEvalTest {
         const val EXAMPLES = 15
         /** The two decimals of [TODAY]. */
         const val ROUNDING = 0.005
-        /** [Corrector.Config.oovLogPrior] of a corrector that trusts the typed word far too little, and far too much (shipped: 2). */
-        const val BOLD_OOV = -6.0
+        /** [Corrector.Config.oovLogPrior] of a corrector that trusts the typed word far too much (shipped: 2). */
         const val TIMID_OOV = 10.0
 
         /**
