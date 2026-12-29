@@ -203,6 +203,16 @@ class Corrector(
          */
         val farSplitLead: Double = 3.0,
         /**
+         * Most typing cost of a next key hit near its edge ([edgeDoubt], #570); a slip on the border costs 0.5, one in the
+         * middle of the wrong key 0.9.
+         * With 3 off the cap and touches scattered by 0.3 of a key, of the typos of all dictionary words that stayed 1158 in
+         * 13378 (ru), 1270 in 8269 (en) and 732 in 15506 (he) are put right and 1, 13 and 9 become another wrong word; of the
+         * rare words the dictionary lacks, typed right, 3 in 3637, 2 in 2729 and 3 in 2778 are changed.
+         */
+        val edgeSlipCost: Double = 0.7,
+        /** What such a touch takes off the cap of the unknown typed word ([edgeDoubt], #570). */
+        val edgeSlipDoubt: Double = 3.0,
+        /**
          * Typing cost added to a known misspelling typed with a slip on top ([misspellingSlips], #404)
          * for being two errors, the misspelling and the slip, rather than one: the cost of a whole
          * near-key slip, as for [slipSplitCost]. "аобщем" -> "в общем" still leads "а общем" by 2.6.
@@ -1598,7 +1608,8 @@ class Corrector(
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 val byKeys = slip?.let {
-                    val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
+                    val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter) -
+                        edgeDoubt(lower, it, touched)), typedAsForm)
                     // Where a spelling slip the keys take made the word one slip away ([SpellingSlips.forKeys]:
                     // "ъ" left out, "ь" for "ъ"), its form with one letter more at the end that needs a whole
                     // slip more is no rival: "на сезд" is "съезд", not kept for "съезде" (#705). Only there:
@@ -2248,6 +2259,16 @@ class Corrector(
      */
     private fun unseenCap(typed: String, neighbour: String, unseenAfter: Double): Double =
         if (isDoubledLetterTypedOnce(typed, neighbour)) unseenAfter else config.unseenContextWeight * unseenAfter
+
+    /**
+     * What a touch near the edge of its key takes off [unknownWordCap] for the unknown word [typed] (#570). The cap
+     * lets a rare word win only when it is about 15 times as common as the rarest one, so "паскают" stayed even with
+     * the "с" hit at the border to "ч" ("пачкают"). Such a touch says little about which of the two keys was meant, and a
+     * dictionary word one key away is then far likelier than a word no dictionary has. Only where every letter
+     * was typed by touch ([touched]) and the slips are next keys at no more than [Config.edgeSlipCost].
+     */
+    private fun edgeDoubt(typed: String, neighbour: Suggestion, touched: Boolean): Double =
+        if (touched && neighbour.cost <= config.edgeSlipCost && isNeighbourSlips(typed, neighbour.text)) config.edgeSlipDoubt else 0.0
 
     /** A word read as a doubled letter typed once ([doubled]) and the [readings] that step aside for it ([firstLetterOut]). */
     private class FirstLetterOut(val doubled: Suggestion, val readings: Set<String>)
