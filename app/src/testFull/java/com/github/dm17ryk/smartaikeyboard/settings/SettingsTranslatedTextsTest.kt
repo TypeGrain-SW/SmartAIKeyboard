@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
 import com.github.dm17ryk.smartaikeyboard.llm.LlmProtocol
 import com.github.dm17ryk.smartaikeyboard.llm.LlmService
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
@@ -42,6 +43,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.download.Failure
 import com.github.dm17ryk.smartaikeyboard.llm.download.ModelDownloads
 import com.github.dm17ryk.smartaikeyboard.screenshots.CatalogScreens
 import com.github.dm17ryk.smartaikeyboard.screenshots.CatalogShot
+import com.github.dm17ryk.smartaikeyboard.screenshots.LanguagesShot
 import com.github.dm17ryk.smartaikeyboard.screenshots.SoundCutShot
 import com.github.dm17ryk.smartaikeyboard.screenshots.SoundPartShot
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -102,6 +104,7 @@ class SettingsTranslatedTextsTest(private val case: Case) {
     @After
     fun tearDown() {
         CatalogScreens.clear()
+        LanguagesUi.open = null
         InstallSource.forTests = null
         PersonalData.resetForTest()
         NameWork.executor = NAME_EXECUTOR
@@ -212,6 +215,8 @@ class SettingsTranslatedTextsTest(private val case: Case) {
             // Words learned in two languages: their names on the language choices and in the summary.
             Scene("learned_words", SettingsPage.LEARNED_WORDS, prepare = ::learnWords, act = ::awaitWords),
             Scene("dictionary", SettingsPage.DICTIONARY, prepare = ::learnWords, act = ::awaitWords),
+            // One language's page, which only the list opens: its layouts, the keys drawn, its words.
+            Scene("language_english", SettingsPage.LANGUAGES, act = { LanguagesShot.LAYOUTS.show(it) }),
             Scene("sound_part", SettingsPage.MY_SOUNDS, act = { SoundPartShot.OPENED.show(it) }),
             Scene("sound_cut", SettingsPage.MY_SOUNDS, act = { SoundCutShot.FOUND.show(it) }),
         )
@@ -376,6 +381,8 @@ class SettingsTranslatedTextsTest(private val case: Case) {
                     LegendFont.entries.flatMap { listOf(it.title, it.face) } + FontLicense.entries.map { it.title } +
                     // A keycap profile's name (SA, DSA, MT3), as keyboard makers call it.
                     KeyShape.entries.filter { it.label(app) == it.title }.map { it.title } +
+                    // A letter layout's name (QWERTY, Colemak), as keyboard makers call it.
+                    KeyboardLanguages(app).layouts("en").mapNotNull { it.layoutName } +
                     // Android's unit of size on the sliders, the same in every language.
                     "dp" +
                     // A language's name in itself (Deutsch, Español) beside its name in the page's language.
