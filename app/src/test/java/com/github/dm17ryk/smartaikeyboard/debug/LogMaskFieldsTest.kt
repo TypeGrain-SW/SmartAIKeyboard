@@ -44,23 +44,23 @@ class LogMaskFieldsTest {
         /** Checked on 2026-12-22: the values are the app's own names (a package, a language code, a catalog model, an enum). */
         val EXPECTED: Map<String, Set<String>> = mapOf(
             "app" to setOf("DebugLog.kt", "LlmKeyboardService.kt"), // the app's version; the package of the field's app
-            "lang" to setOf("LlmKeyboardService.kt", "QuickFixController.kt", "TextCheckController.kt"),
+            "lang" to setOf("LlmKeyboardService.kt", "QuickFixController.kt", "TextCheckController.kt", "VoiceSession.kt"), // VoiceSession: the language tag asked for
             "mode" to setOf("LlmKeyboardService.kt", "PictureArtPanelController.kt"),
             "model" to setOf("DebugLog.kt", "FeedbackPayload.kt", "LlmTranslator.kt", "RelayPayload.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "sha" to setOf("LlmTranslator.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "quant" to setOf("LlmTranslator.kt", "StylePanelController.kt", "StyleRunner.kt"),
             "font" to setOf("FontDownloads.kt", "FontPreviews.kt", "LegendTypefaces.kt", "SkinGallery.kt"),
             "packs" to setOf("TranslatePacksSection.kt", "TranslatePanelController.kt"),
-            "engine" to setOf("TranslatePanelController.kt"),
+            "engine" to setOf("TranslatePanelController.kt", "VoiceSession.kt"),
             "rule" to setOf("TextCheckController.kt"),
             "rules" to setOf("TextCheckController.kt"),
             "tool" to setOf("DrawMeModel.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt"),
             "error" to setOf(
                 "BackdropDrawable.kt", "BackdropPhoto.kt", "FontDownloads.kt", "FontPreviews.kt", "LegendTypefaces.kt",
-                "LlmKeyboardService.kt", "PicturePickActivity.kt", "TextCheckController.kt",
-            ), // exception class names
+                "LlmKeyboardService.kt", "PicturePickActivity.kt", "TextCheckController.kt", "VoiceSession.kt",
+            ), // exception class names; VoiceSession: a SpeechError
             "why" to setOf("AutocorrectSession.kt", "LlmClient.kt", "LlmKeyboardService.kt"),
-            "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt"), // GithubLinks: a field of a GitHub issue form, no log event
+            "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt", "VoiceSession.kt"), // GithubLinks: a field of a GitHub issue form, no log event
             "action" to setOf("DownloadService.kt", "LlmKeyboardService.kt", "ModelDownloads.kt", "PictureArtPanelController.kt", "StylePanelController.kt"),
             "outcome" to setOf("DrawMeModel.kt", "LensController.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt", "TextCheckController.kt"),
             "finish" to setOf("DynamicKeyboardView.kt"),

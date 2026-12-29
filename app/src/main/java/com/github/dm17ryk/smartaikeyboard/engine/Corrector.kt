@@ -1372,7 +1372,10 @@ class Corrector(
         // A known misspelling ("вобщем" -> "в общем", #205) is put right, unless the user kept it
         // as typed: its right form leads the suggestions and replaces it.
         val kept = keptWords.holds(lower) || userWords.holds(lower)
-        val misspelled = if (keepsMisspelling(lower)) null else misspellings.fixOf(lower)
+        // A word of its own is one only where the word before says so ("think were" -> "we're", #921), and never typed in
+        // capitals ("ID").
+        val misspelled = if (keepsMisspelling(lower)) null
+        else misspellings.fixOf(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
@@ -1632,9 +1635,9 @@ class Corrector(
             known -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
             else -> withOneSlipWord(lower, ordered.filterNot { withheld(it.text, typed) })
         }
-        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
+        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
-            ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
+            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
         // or a short one is a slip of another word in its context or at a sentence start (below): then
@@ -1673,7 +1676,7 @@ class Corrector(
         // offered; the rule of #605 above still puts the far more common word in.
         val heldSlip = heldFix != null && short
         val sure = wouldPutIn && sentenceFix == null && !heldSlip
-        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
+        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, misspellings.written(it)) }
         // The word that goes in leads the others, the abbreviation right after it.
         val rest = when {
             sentenceFix == null -> others
@@ -3150,7 +3153,7 @@ class Corrector(
     /**
      * The readings of a finished word for [recheckBack]: its typed word, its corrections and completions
      * of one word, and the word put in ([cur]), each with the corrector's score after [scoredAfter].
-     * Empty when the word put in has no such score (a split): nothing can be weighed against it.
+     * Empty when the word put in has no such score (a split, a contraction): nothing can be weighed against it.
      */
     private fun recheckReadings(result: Result, typed: String, cur: String, scoredAfter: String?): List<RecheckReading> {
         val model = bigrams
@@ -3159,6 +3162,9 @@ class Corrector(
             val ctx = scoredAfter?.let { model?.contextId(it) } ?: return lexicon.logProb(id)
             return model!!.logProb(ctx, id)
         }
+        // Nor has a contraction the table put in ("I'm" for "im", #921): the list holds no word with an apostrophe, and
+        // "in" would beat it.
+        if ('\'' in cur && lexicon.rank(cur) == null) return emptyList()
         val single = result.suggestions.filter {
             // An offered short form ("наб.", #795) is no reading of the word: it never goes in without its period.
             (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && '.' !in it.text &&
@@ -4406,6 +4412,9 @@ class Corrector(
                 }
             }
         }
+
+        /** Whether [typed] is two letters or more, every one a capital ("ID"). */
+        private fun isAllCaps(typed: String): Boolean = typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() }
 
         /** Give [candidate] the capitalisation pattern of what the user typed. */
 
