@@ -4,10 +4,11 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.View.MeasureSpec
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -42,6 +43,12 @@ class KeyPopup(private val context: Context) {
     private fun rounded(color: Int, radiusDp: Int) = popupTile(color, dp(radiusDp))
 
     // ---- state ----
+    /** The previews' two windows, taken in turns and kept while typing goes on (#894). */
+    private val previews = List(2) { PreviewBubble(context) }
+    private var previewAt = 0
+    private val idle = Handler(Looper.getMainLooper())
+    private val releasePreviews = Runnable { previews.forEach { it.release() } }
+    /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
     private var grid: LinearLayout? = null
     /** Option views by grid position: rows[0] is the row right above the key. */
@@ -54,19 +61,17 @@ class KeyPopup(private val context: Context) {
     fun showSingle(anchor: View, text: String) {
         hideAll()
         val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
-        val box = LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = rounded(this@KeyPopup.background, 10)
-            addView(tile)
-        }
-        box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        val w = maxOf(box.measuredWidth, anchor.width)
-        val h = maxOf(box.measuredHeight, (anchor.height * 1.3f).toInt())
+        idle.removeCallbacks(releasePreviews) // a key may be held for long
+        // The last key's bubble may still be fading out: this one takes the other window.
+        previewAt = (previewAt + 1) % previews.size
+        val bubble = previews[previewAt]
+        val (wantW, wantH) = bubble.fill(tile, rounded(background, 10), dp(4))
+        val w = maxOf(wantW, anchor.width)
+        val h = maxOf(wantH, (anchor.height * 1.3f).toInt())
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
-        show(box, anchor, w, h, xOff = left - loc[0])
+        bubble.show(anchor, w, h, xOff = left - loc[0], elevation = dp(4).toFloat())
     }
 
     /**
@@ -151,6 +156,16 @@ class KeyPopup(private val context: Context) {
     fun hideAll() {
         popup?.dismiss(); popup = null
         grid = null; rows = emptyList(); cells = emptyList()
+        previews.forEach { it.hide() }
+        idle.removeCallbacks(releasePreviews)
+        idle.postDelayed(releasePreviews, KEEP_PREVIEW_MS)
+    }
+
+    /** The keyboard goes away: every bubble goes at once, with its window. */
+    fun release() {
+        hideAll()
+        idle.removeCallbacks(releasePreviews)
+        releasePreviews.run()
     }
 
     // ---- helpers ----
@@ -210,6 +225,8 @@ class KeyPopup(private val context: Context) {
         private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
         private const val PREVIEW_SP = 26f
+        /** How long after the last key the preview's windows stay for the next one. */
+        internal const val KEEP_PREVIEW_MS = 3000L
         const val OPTION_SP = 22f
         /** The picked option's color, also in lens mode's extra characters (#401). */
         const val SELECTED_COLOR = 0xFF3D7BFF.toInt()
