@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -486,6 +487,28 @@ class PackStoreTest {
     }
 
     // --- what is found at the start ---
+
+    private class Killed : Error()
+
+    /** The process ends while the words of the pack are compiled, perhaps with a Cancel that it only kept in memory. */
+    private fun killedWhileCompiling(store: PackStore, entry: CatalogEntry) {
+        compiling = { throw Killed() }
+        assertThrows(Killed::class.java) { store.install(entry) }
+        compiling = {}
+    }
+
+    @Test
+    fun `a version that was not finished is removed at the next start, and the old one stays (#1032)`() {
+        val store = store()
+        store.install(offer(version = 1))
+        killedWhileCompiling(store, offer(version = 2))
+        killedWhileCompiling(store, offer("fr"))
+        assertEquals(listOf("de 1"), versions(store()))
+        assertEquals(listOf("1"), onDisk("de"))
+        assertFalse(File(dir, "fr").exists())
+        assertTrue(store().install(offer(version = 2)) is InstallAnswer.Installed)
+        assertEquals(listOf("de 2"), versions(store()))
+    }
 
     @Test
     fun `what a killed process left is cleaned and never taken for a pack`() {
