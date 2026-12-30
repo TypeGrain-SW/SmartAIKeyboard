@@ -250,8 +250,6 @@ def check_manifest(manifest):
     rules = manifest.get('rules', {})
     if set(rules.get('letterMarks', '')) - set(rules.get('wordMarks', '')):
         raise Refused('manifest.rules.letterMarks: has a mark that is not in wordMarks')
-    if 'compoundJoints' in rules and not rules.get('nounCapitals', False):
-        raise Refused('manifest.rules.compoundJoints: needs nounCapitals')
     if set(rules.get('offeredLetters', '')) - set(rules.get('digraphs', {}).values()):
         raise Refused('manifest.rules.offeredLetters: has a letter that is not in digraphs')
     if manifest.get('minFormat', 1) > manifest['format']:
@@ -265,6 +263,9 @@ def needed_format(manifest, files):
     needed = 1
     for fields, since in ((manifest, FORMATS['manifestFields']), (manifest.get('rules', {}), FORMATS['ruleFields'])):
         needed = max([needed] + [since[field] for field in fields])
+    rules = manifest.get('rules', {})
+    if 'compoundJoints' in rules and not rules.get('nounCapitals', False):
+        needed = max(needed, 9)  # formats 7 and 8 refuse it without the capitals (#1087)
     for name, data in files.items():
         if LAYOUT_FILE.fullmatch(name):
             continue

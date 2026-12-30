@@ -216,12 +216,12 @@ holds a key for an accent, how many when nobody types the apostrophe inside a wo
 | Held-out words known | 99.1% | 99.4% | 99.2% | 96.9% |
 | Bits per word, with the pairs | 10.5, 9.0 | 10.6, 9.1 | 10.4, 9.3 | 11.6, 10.9 |
 | Right words changed | 0.9% | 0.5% | 0.4% | 0.8% |
-| Words typed without accents that came back | 59% | 45% | 71% | 81% |
-| Words typed without their apostrophe that came back | 75% | 68% | has few | has none |
-| Slips put right (two typists) | 76%, 74% | 87%, 88% | 90%, 91% | 89%, 89% |
+| Words typed without accents that came back | 65% | 51% | 71% | 81% |
+| Words typed without their apostrophe that came back | 76% | 73% | has few | has none |
+| Slips put right (two typists) | 81%, 78% | 88%, 89% | 90%, 91% | 89%, 89% |
 
-French and Italian get fewer slips put right because the app does not correct what stands behind an apostrophe ("l'hommr", #1051);
-the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
+The French and Italian numbers are with the rule `elidedParts` (#1051); before it 76% and 74% of the French slips were put right. The French
+ones were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
 helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,000 commonest words in common.
 
 | | Romanian | Dutch | Czech | Greek | Hungarian | Swedish |
@@ -261,8 +261,7 @@ In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081
   150,000 words and 96.4% known, but as many right words changed (1.1%) and 0.3 points more slips put right on the tuning part: not worth the rare words.
 - **Finnish** puts so many endings on a word that no list holds them: the 100,000 commonest words know 93.6% (with words that stand there 3
   times), 150,000 94.3%, 200,000 94.6%, 300,000 95.0% and 400,000 95.2%. A longer list is no answer; a rule for endings would be.
-- **Danish and Norwegian** write compounds as one word, and about half of their unknown words of 6 letters or more are such ones. The rule
-  `compoundJoints` is only for nouns with a capital (#1087).
+- **Danish and Norwegian** write compounds as one word, and about half of their unknown words of 6 letters or more are such ones: see below.
 - **Croatian or Serbian:** the Croatian Wikipedia is Croatian: "vrijeme" 43,540 times and "vreme" 23 times, "također" 33,876 and "takođe" 39 times.
 - **Bulgarian** has "ѝ" as a word of its own (79,333 times, with its pairs), behind the long press of "и".
 - **Serbian in Latin letters** is not built. `sources.tsv` would need a row `sr-Latn` with the Latin letters, and the reader a step that writes Cyrillic
@@ -281,6 +280,24 @@ In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081
 | Italian | 0.46%, now 0.44% | 45.4%, now 45.4% | 86.7% and 88.0%, now the same |
 | Polish | 0.81%, now 0.81% | 80.8%, now 80.8% | 89.5% and 89.2%, now the same |
 | Portuguese | 0.38%, now 0.38% | 71.4%, now 71.4% | 90.3% and 90.6%, now the same |
+
+**Compounds without noun capitals** (`compoundJoints` without `nounCapitals`, format 9, #1087). An unknown word made of two or three words of the
+list counts as known. A part is no name, a part of three letters is among the 5,000 commonest words, the last part is not among the 200 commonest and one before
+it not among the 1,000 commonest: these stand beside a lost space. No pair of the list and no word one letter from the 30,000 commonest is a compound. The limits
+were chosen on the tuning part for Danish, Norwegian, Swedish and Dutch together. On the other part, before and after:
+
+| | Joints | Sentences | Right words changed | Slips put right (two typists) | Unknown words of 6 letters or more left as typed | Lost spaces put in |
+|---|---|---|---|---|---|---|
+| Danish | s, e | 800 | 57, now 49 | 86.5%, 86.9%, now 86.5%, 87.0% | 79%, now 89% | 92%, now 87% |
+| Norwegian | s, e | 800 | 51, now 41 | 86.4%, 85.9%, now 86.5%, 85.8% | 80%, now 91% | 85%, now 80% |
+| Swedish | s | 2,390 | 103, now 88 | 87.6%, 87.3%, now 87.6%, 87.2% | 84%, now 91% | 92%, now 88% |
+| Dutch | s, en, e | 3,200 | 97, now 85 | 89.9%, 90.0%, now 89.8%, 89.9% | 80%, now 89% | 92%, now 87% |
+| Finnish | n | 800 | 59, now 42 | 87.4%, 86.7%, now 87.2%, 86.6% | 83%, now 87% | 94%, now 80% |
+| Hungarian | none | 800 | 57, now 42 | 84.4%, 84.2%, now the same | 83%, now 88% | 90%, now 73% |
+
+The price is the last column: two ordinary words of three letters or more typed without their space ("rigtigoppe") are more often left alone. A simulated typist loses 0.2% to 1% of the presses,
+so the rule still saves several times the words it costs. In Hungarian 80.8% of the words without accents come back, 81.3% before. German is the same line by line.
+The check of a word of 20 letters takes 0.004 ms (median; 0.2 ms for 95%, before it none) of the 8 ms of a whole correction, and makes at most 172 KB of short-lived objects.
 
 **The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
 

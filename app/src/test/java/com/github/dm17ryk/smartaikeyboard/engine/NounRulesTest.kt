@@ -139,13 +139,67 @@ class NounRulesTest {
     }
 
     @Test
+    fun `an unknown compound of a language without capitals stays whole`() {
+        for (word in listOf("fødselsdagskage", "kreditkortselskab", "Friskbagerbrød", "vandkande", "kageselskabsbrød")) {
+            assertTrue(word, danish.isKnown(word))
+            assertFalse(word, danish.inDictionary(word))
+            assertNull(word, danish.correct(word, "en").autoCorrection)
+            assertFalse(word, danishBefore.isKnown(word))
+        }
+        assertEquals("fødselsdag kage", danishBefore.correct("fødselsdagkage", "en").autoCorrection)
+        assertNull(danish.correct("fødselsdagkage", "en").autoCorrection)
+    }
+
+    @Test
+    fun `a slip of a common word is put right though it reads as a compound`() {
+        // "vand" and "kat" are words, and "vandkat" is one letter from "vandkant".
+        assertFalse(danish.isKnown("vandkat"))
+        assertEquals("vandkant", danish.correct("vandkat", "en").autoCorrection)
+    }
+
+    @Test
+    fun `a space lost between two ordinary words still goes in`() {
+        // Two words known as a pair, and one of the commonest words on either side.
+        for ((typed, meant) in listOf("friskkage" to "frisk kage", "ikkebrød" to "ikke brød", "kageikke" to "kage ikke")) {
+            assertFalse(typed, danish.isKnown(typed))
+            assertEquals(typed, meant, danish.correct(typed, "en").autoCorrection)
+        }
+        // A name, a rare short word and a word the list lacks are no parts.
+        for (word in listOf("hansenbrød", "kageryg", "kagexyl")) assertFalse(word, danish.isKnown(word))
+    }
+
+    @Test
+    fun `the check of a long word makes few objects`() {
+        val rules = NounRules.of(LanguageRules(compoundJoints = List(16) { "s".repeat(it % 4 + 1) }), danishWords, ProperNouns.EMPTY, null)!!
+        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        for (word in listOf("kage".repeat(10), "s".repeat(40), "kages".repeat(8), "k".repeat(3000))) {
+            val before = bean.getThreadAllocatedBytes(Thread.currentThread().id)
+            rules.isCompound(word)
+            val bytes = bean.getThreadAllocatedBytes(Thread.currentThread().id) - before
+            assertTrue("${word.length} letters: $bytes bytes", bytes < 2_000_000)
+        }
+    }
+
+    @Test
     fun `a language without the rules has none of them`() {
         assertNull(NounRules.of(LanguageRules.DEFAULT, lexicon, names, pairs))
         for (lang in listOf("en", "he", "ru")) assertNull(lang, NounRules.of(LanguageRules.builtIn(lang), lexicon, names, pairs))
         assertNotEquals("Mädchen", before.correct("Maedchen", "die").autoCorrection)
     }
 
+    // Danish: a thousand commoner words stand before the parts, as in a real list.
+    private val danishWords = Lexicon.load(((0 until 1000).joinToString("") { "${filler(it)}\t${900_000 - it}\n" } + "en\t990000\nikke\t980000\nvandkant\t950000\n" +
+        "kage 9000|frisk 8000|brød 7900|vand 7800|kat 7700|kande 7600|bager 7500|selskab 7000|kreditkort 900|fødselsdag 6000|hansen 5000|"
+            .replace(' ', '\t').replace('|', '\n') + (0 until 5000).joinToString("") { "${filler(1000 + it)}\t800\n" } + "ryg\t700\n").reader().buffered())
+    private val danishPairs = BigramModel.load("frisk kage\t90\n".reader().buffered(), danishWords)
+    private val danishNames = ProperNouns.load("Hansen\n".reader().buffered())
+    private val danish = corrector(LanguageRules(compoundJoints = listOf("s", "e")), danishWords, danishPairs, danishNames)
+    private val danishBefore = corrector(LanguageRules.DEFAULT, danishWords, danishPairs, danishNames)
+
     private companion object {
+        /** A made-up word that is near none of the others. */
+        fun filler(i: Int): String = "zq" + String(CharArray(4) { "bcdfghjlmp"[i / POWERS[it] % 10] }) + "wx"
+        val POWERS = intArrayOf(1, 10, 100, 1000)
         val WORDS = """
             die 90000|und 80000|ich 70000|ist 60000|der 60000|das 50000|nicht 40000|für 40000|schon 30000|dass 30000|schön 20000|weiß 25000
             neue 20000|grün 30000|gruen 60|halben 6000|golden 4000|stadt 30000|städte 9000|mädchen 20000|tür 20000|straße 25000|strasse 200|weiss 180

@@ -1,5 +1,5 @@
 {
-  "format": 8,
+  "format": 9,
   "manifestFields": {
     "format": 1, "minFormat": 1, "kind": 1, "id": 1, "version": 1, "name": 1, "englishName": 1, "script": 1,
     "rtl": 1, "layouts": 1, "defaultLayout": 1, "longPress": 1, "rules": 1, "files": 1, "credits": 1, "license": 1,
@@ -30,7 +30,9 @@
     ["\"rules\": {\"nounCapitals\": true, \"compoundJoints\": [\"s\", \"en\"], \"digraphs\": {\"ae\": \"ä\", \"ss\": \"ß\"}, \"offeredLetters\": \"ß\"}", true],
     ["\"rules\": {\"nounCapitals\": true, \"compoundJoints\": []}", true],
     ["\"rules\": {\"nounCapitals\": 1}", false],
-    ["\"rules\": {\"compoundJoints\": [\"s\"]}", false],
+    ["\"rules\": {\"compoundJoints\": [\"s\"]}", true],
+    ["\"rules\": {\"nounCapitals\": false, \"compoundJoints\": []}", true],
+    ["\"rules\": {\"compoundJoints\": \"s\"}", false],
     ["\"rules\": {\"nounCapitals\": true, \"compoundJoints\": [\"\"]}", false],
     ["\"rules\": {\"digraphs\": {\"a\": \"ä\"}}", false],
     ["\"rules\": {\"digraphs\": {\"ae\": \"äe\"}}", false],

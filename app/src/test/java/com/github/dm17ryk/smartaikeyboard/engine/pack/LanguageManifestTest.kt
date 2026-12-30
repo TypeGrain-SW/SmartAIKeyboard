@@ -116,8 +116,13 @@ class LanguageManifestTest {
     fun `the rules for nouns are read (#1033)`() {
         val rules = ok(manifest(""""rules": {"nounCapitals": true, "compoundJoints": ["s"], "digraphs": {"ss": "ß"}, "offeredLetters": "ß"}""")).rules
         assertEquals(LanguageRules(nounCapitals = true, compoundJoints = listOf("s"), digraphs = mapOf("ss" to "ß"), offeredLetters = "ß"), rules)
-        assertTrue(broken(manifest(""""rules": {"compoundJoints": ["s"]}""")).contains("needs nounCapitals"))
         assertTrue(broken(manifest(""""rules": {"offeredLetters": "ß"}""")).contains("not in digraphs"))
+    }
+
+    @Test
+    fun `the joints of compounds need no capitals of nouns (#1087)`() {
+        assertEquals(LanguageRules(compoundJoints = listOf("s", "e")), ok(manifest(""""rules": {"compoundJoints": ["s", "e"]}""")).rules)
+        assertEquals(LanguageRules(compoundJoints = emptyList()), ok(manifest(""""rules": {"nounCapitals": false, "compoundJoints": []}""")).rules)
     }
 
     @Test
@@ -199,8 +204,8 @@ class LanguageManifestTest {
     @Test
     fun `a manifest for a newer app is too new, read no further`() {
         // Its other fields may be anything: an older app never reads them.
-        assertEquals(ManifestResult.TooNew(9), LanguageManifest.read("""{"format": 9, "kind": "keyboard-theme", "shiny": true}"""))
-        assertEquals(ManifestResult.TooNew(9), LanguageManifest.read(manifest(format = "\"format\": 10, \"minFormat\": 9")))
+        assertEquals(ManifestResult.TooNew(10), LanguageManifest.read("""{"format": 10, "kind": "keyboard-theme", "shiny": true}"""))
+        assertEquals(ManifestResult.TooNew(10), LanguageManifest.read(manifest(format = "\"format\": 11, \"minFormat\": 10")))
         // A newer schema that an older app can still read says so with minFormat.
         val m = ok(manifest(format = "\"format\": 2, \"minFormat\": 1"))
         assertEquals(2, m.format)
@@ -215,7 +220,8 @@ class LanguageManifestTest {
         assertTrue(LanguageManifest.canRead(6))
         assertTrue(LanguageManifest.canRead(7))
         assertTrue(LanguageManifest.canRead(8))
-        assertFalse(LanguageManifest.canRead(9))
+        assertTrue(LanguageManifest.canRead(9))
+        assertFalse(LanguageManifest.canRead(10))
         assertFalse(LanguageManifest.canRead(0))
     }
 
