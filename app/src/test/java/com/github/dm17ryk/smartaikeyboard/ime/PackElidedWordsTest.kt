@@ -91,6 +91,15 @@ class PackElidedWordsTest {
         corrector = repository.get("fr")!!.also { it.personal = PersonalModel("fr") }
     }
 
+    /** The word pairs have "un amie", but it is written "un'amie": no slip is read as the two words. */
+    @Test
+    fun `a letter hit for the space and a slip make no pair of an elided part (#414)`() {
+        for (typed in listOf("ynvamie", "unvamoe")) { // y for u, o for i; v for the space
+            val r = corrector.correct(typed, null)
+            assertTrue(r.toString(), r.candidates().none { it.text == "un amie" })
+        }
+    }
+
     @After
     fun tearDown() {
         repository.shutdown()

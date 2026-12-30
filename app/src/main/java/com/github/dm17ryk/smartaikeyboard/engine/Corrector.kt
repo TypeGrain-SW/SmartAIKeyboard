@@ -4129,7 +4129,7 @@ class Corrector(
                 if (l.slips + r.slips != slips || !pairs.hasPair(l.id, r.id)) continue
                 val left = lexicon.word(l.id)
                 val right = lexicon.word(r.id)
-                if (left !in wordPrefixes && right !in wordPrefixes) found(left, right, cost + config.slipSplitCost + l.cost + r.cost)
+                if (left !in wordPrefixes && right !in wordPrefixes && !isElided(left, right)) found(left, right, cost + config.slipSplitCost + l.cost + r.cost)
             }
         }
         for (i in MIN_EXACT_HALF..typed.length - MIN_EXACT_HALF) {
