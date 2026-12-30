@@ -49,14 +49,14 @@ class SharedLettersSessionTest {
         TestData.source("en").rules, Lexicon.build(words.withIndex().associate { (i, w) -> w to 9_000L - i * 100 }), TestData.letterRows("en"), true,
     ).also { it.personal = PersonalModel("es") }
 
-    private inner class Keyboard(var both: Boolean = true, var loading: Boolean = false, private val second: Corrector = spanish) {
+    private inner class Keyboard(var both: Boolean = true, var loading: Boolean = false, private val second: Corrector = spanish, private val fits: ((Char) -> Boolean)? = null) {
         val editor = Editor()
         val words = ArrayList<Map<String, Any?>>()
         val learner = FinalEditLearner { corrector() }
         val session = AutocorrectSession(editor) { corrector() }.apply {
             script = ScriptNormalizer.mainScript(TestData.letterRows("en").flatten())
             languages = { corrector()?.let { WordLanguage(page("en", english), listOf(page("es", spanish)), it::logProbOf) } }
-            shared = { corrector()?.takeIf { both }?.let { SharedLetters(listOf(SharedLetters.Part("en", it), SharedLetters.Part("es", second))) } }
+            shared = { corrector()?.takeIf { both }?.let { SharedLetters(listOf(SharedLetters.Part("en", it), SharedLetters.Part("es", second, ownPage = fits != null, fits ?: { true }))) } }
             correctorOf = { if (it == "es") spanish else corrector() }
             trace = { event, fields -> if (event == "word") words += fields.toMap() }
             onCommitted = learner::onCommitted
@@ -107,6 +107,15 @@ class SharedLettersSessionTest {
         gone.both = false
         assertEquals("muy ab out ", gone.type("out ").toString())
 
+    }
+
+    @Test
+    fun `halves are not joined into a word the page cannot write`() {
+        val words = WORDS + "lluvioza"
+        assertEquals("casa muy lluvioza ", Keyboard(second = spanish(words), fits = { true }).type("casa muy lluvi oza ").toString())
+        // As if the page had no z, typed there from elsewhere: the letters typed are always allowed, others are not.
+        val slip = Keyboard(second = spanish(words), fits = { it != 'z' }).type("casa muy lluvi osa ")
+        assertTrue("$slip", 'z' !in slip.toString())
     }
 
     @Test

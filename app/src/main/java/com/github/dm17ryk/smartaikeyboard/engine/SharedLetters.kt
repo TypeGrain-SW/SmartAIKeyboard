@@ -91,6 +91,9 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             if (of.isEmpty() || of[0] == i) null else of.indexOf(i).takeIf { it >= 0 }?.let(sentence::get)
         }
 
+        /** Whether the page has the letters of [text], which the language that leads would put in for [typed]. */
+        fun canWrite(text: String, typed: String): Boolean = fitsPage(lead, text, typed)
+
         /** The language of the page. */
         val page: Part get() = parts[0]
 

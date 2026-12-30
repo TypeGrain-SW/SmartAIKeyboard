@@ -106,6 +106,10 @@ class AutocorrectSession(
     /** The languages with the letters of this page whose words are at hand (#980); null with fewer than two: the page's corrector answers alone. */
     var shared: () -> SharedLetters? = { null }
 
+    /** The [reading] of the word that is being finished: the words before it are joined, split and read again by the language that leads there. */
+    private var leading: SharedLetters.Reading? = null
+    private fun writable(text: String, typed: String) = leading?.canWrite(text, typed) != false
+
     /** [shared] after what stands [around] the word, to correct it with; null as there, and behind an elided part ("l'", #1051), which is of the page's language. [chosen]: see [pageChosen]. */
     fun reading(around: WordBefore, chosen: Boolean = pageChosen): SharedLetters.Reading? =
         if (typedIn != null || elided != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen)
@@ -1594,6 +1598,7 @@ class AutocorrectSession(
         onWordChanged("")
         // Of the languages with these letters, the one of the last words leads (#980).
         val reading = if (correctable && !address && behind == null) corrector()?.let { reading(around, chosen) } else null
+        leading = reading
         val c = if (correctable) reading?.lead?.corrector ?: corrector() else null
         // A word left open at a hyphen is only joined: the corrector never reads it on its own.
         val joiner = if (joinable) corrector() else null
@@ -1691,14 +1696,14 @@ class AutocorrectSession(
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
-                replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence, pickedUp = madeFrom))
+                replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence, pickedUp = madeFrom, by = reading?.lead?.lang))
         } else if ((correctable || joinable) && late == null && behind == null) {
             // A word left open at a hyphen too: a join with the words after it takes its entry's place.
             // The word before changed: its entry, still the journal's last, is now the correction.
             if (recheck != null) {
                 val e = recheck.earlier
                 onCommitted(CommittedWord(e.typed, recheck.fix, corrected = true, touches = e.touches, replaces = 1, id = recheck.id,
-                    startOfSentence = e.scoredAfter == BigramModel.START))
+                    startOfSentence = e.scoredAfter == BigramModel.START, by = reading?.lead?.lang))
             }
             // After a word that waits for its check, it is reported after it ([addWaiting]).
             if (waiting.isEmpty()) onCommitted(entry)
@@ -1794,7 +1799,7 @@ class AutocorrectSession(
             trace("recheck", fields + listOf("made" to false, "how" to "rejected"))
             return null
         }
-        if (!back.made || !autoCorrectEnabled) {
+        if (!back.made || !autoCorrectEnabled || !writable(back.word, p.typed)) {
             trace("recheck", fields + listOf("made" to false, "how" to "offer"))
             recheckOffer = RecheckOffer(p.committed, back.word, " " + out + trailing, p.typed, p.touches, p.id, last, fields,
                 startOfSentence = p.scoredAfter == BigramModel.START)
@@ -2320,7 +2325,8 @@ class AutocorrectSession(
             // With a hyphen at a word's edge, only a hyphenated word the dictionary has ([Corrector.typedHyphenWord]):
             // "кто -то" is "кто-то", "e - mail" is "e-mail"; "hello - hello" and "- hello" stay as typed (#796).
             val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let(c::typedHyphenWord)
-                else c.tryMerge(tokens, parts[0].readAfter(context), parts.map { it.committed } + typed)) ?: continue
+                else c.tryMerge(tokens, parts[0].readAfter(context), parts.map { it.committed } + typed))
+                ?.takeIf { writable(it, tokens.joinToString("")) } ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
@@ -2332,7 +2338,7 @@ class AutocorrectSession(
             undo = Undo(merged + trailing, parts.joinToString(" ") { it.asTyped } + " " + asTyped, learnWord = null)
             // A part still waiting for its check has no entry to replace (#641).
             val entry = CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = parts.count { p -> waiting.none { it.word === p } }, id = id,
-                startOfSentence = context == BigramModel.START, pickedUp = madeFrom)
+                startOfSentence = context == BigramModel.START, pickedUp = madeFrom, by = leading?.lead?.lang)
             commitJoined(entry, n, Previous(merged, merged, asTyped = parts.joinToString(" ") { it.asTyped } + " " + asTyped))
             previousWords = emptyList()
             // "не т." + "е": the words were an abbreviation after a word, put back if a letter follows (#377).
@@ -2369,7 +2375,7 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, p.readAfter(context), out) ?: return null
+        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { writable(it.split, p.typed) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(
@@ -2415,7 +2421,7 @@ class AutocorrectSession(
         if (start == 0 && before.length == CONTEXT_CHARS + asTyped.length) return false
         val first = head.substring(start, head.length - 1)
         if (first.isEmpty()) return false
-        val word = c.hyphenWord(listOf(first, typed)) ?: return false
+        val word = c.hyphenWord(listOf(first, typed))?.takeIf { writable(it, first + typed) } ?: return false
         val original = first + head.last() + typed
         // The user undid this very join in this field (#410): the dash stays.
         if (rejectedHere(original, word)) return false
@@ -2430,7 +2436,7 @@ class AutocorrectSession(
         undo = Undo(word + trailing, firstAsTyped + head.last() + asTyped, learnWord = null)
         // Replaces the journal entry of the word before the dash; one still waiting for its check has none (#641).
         commitJoined(
-            CommittedWord(original, word, corrected = true, touches = null, replaces = if (waiting.isEmpty()) 1 else 0, id = id, pickedUp = madeFrom),
+            CommittedWord(original, word, corrected = true, touches = null, replaces = if (waiting.isEmpty()) 1 else 0, id = id, pickedUp = madeFrom, by = leading?.lead?.lang),
             parts = if (waiting.lastOrNull()?.word?.committed == first) 1 else 0,
             Previous(word, word, asTyped = firstAsTyped + head.last() + asTyped),
         )
