@@ -29,13 +29,15 @@ A word ending in פ, with a geresh inside it or without one, is added when:
 
     python tools/make_he_pe.py he.txt.gz app/src/main/assets/dict/he.txt
 
-Run again, it replaces its words (a word that ends in פ). Run it after
+Run again, it replaces its words (a word that ends in פ, except the hand list's of make_he_spoken.py, "ווטסאפ"). Run it after
 make_he_geresh.py, which leaves the words that end in פ alone and drops only the words with a mark that
 are not these.
 """
 import gzip
 import re
 import sys
+
+from make_he_spoken import HAND_WORDS  # the hand list's words stay as they are (#1065)
 
 MIN_COUNT = 100
 MIN_COUNT_LONG = 30  # for a word of LONG_LETTERS letters or more (סטארטאפ, מייקאפ): it is no slip of a short word
@@ -195,12 +197,18 @@ def kept(counts, listed_words, pieces=None):
     return out
 
 
+def own(line):
+    """Whether [line] is a word this tool writes: it ends in פ and is not of the hand list."""
+    word = line.split('\t', 1)[0]
+    return word.endswith('פ') and word not in HAND_WORDS
+
+
 def merge(lines, words):
     """The lines of he.txt with [words] in the "#added" block, by count, among the words the other tool put
-    there; an earlier run's words (the ones that end in פ) dropped everywhere before."""
+    there; an earlier run's words (see own) dropped everywhere before."""
     counted, note, added, rest = split_lines(lines)
-    counted = [l for l in counted if not l.split('\t', 1)[0].endswith('פ')]
-    block = [l for l in added if not l.split('\t', 1)[0].endswith('פ')] + ['%s\t%d' % kv for kv in words.items()]
+    counted = [l for l in counted if not own(l)]
+    block = [l for l in added if not own(l)] + ['%s\t%d' % kv for kv in words.items()]
     block.sort(key=lambda l: (-int(l.split('\t', 1)[1]), l.split('\t', 1)[0]))
     return counted + [note] + block + rest
 
@@ -213,8 +221,8 @@ def main(corpus, dictionary):
     if tail:
         lines.pop()
     # The words of the list without an earlier run's: what a prefix may be cut to.
-    base = [l for l in lines if not l.split('\t', 1)[0].endswith('פ')]
-    words = kept(counts, listed(base), pieces)
+    base = [l for l in lines if not own(l)]
+    words = {w: n for w, n in kept(counts, listed(base), pieces).items() if w not in HAND_WORDS}
     merged = merge(lines, words)
     with open(dictionary, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(merged) + ('\n' if tail else ''))
