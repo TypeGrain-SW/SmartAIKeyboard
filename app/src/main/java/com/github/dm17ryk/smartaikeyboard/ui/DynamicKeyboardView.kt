@@ -1,7 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
-import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
@@ -308,9 +307,7 @@ class DynamicKeyboardView(
     /** Where a tablet's letter keys of the page [spec] are unlike a phone's, for the corrector (#1124); null on a phone. */
     fun tabletKeys(spec: KeyboardSpec): TabletKeys? {
         if (!onTablet || spec.largeKeys) return null
-        val cells = maxOf(spec.letterRows.maxOfOrNull { it.keys.size } ?: return null, evenCells)
-        val step = KeyboardSize.keyRowPx(style, density, rowFit) + KeyboardSize.rowGapPx(style, density)
-        return TabletKeys(secondShift(spec), evenCells, KeyGeometry.keyWidthOf(innerRowPx().toDouble() / cells, step.toDouble()))
+        return TabletKeys(secondShift(spec), evenCells)
     }
 
     /**

@@ -47,7 +47,7 @@ internal class SimKeyboard(
         .map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
         .filter { it.isNotEmpty() }
 
-    val width: Double = physicalWidth ?: tablet?.let { maxOf(rows.maxOf { r -> r.size }, it.cells) * it.keyWidth } ?: rows.maxOf { it.size }.toDouble()
+    val width: Double = physicalWidth ?: maxOf(rows.maxOf { it.size }, tablet?.cells ?: 0).toDouble()
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->

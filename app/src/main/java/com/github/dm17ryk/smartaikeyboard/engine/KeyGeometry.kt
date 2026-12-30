@@ -7,9 +7,12 @@ import kotlin.math.min
 /**
  * What a tablet draws unlike a phone (#1124). [secondShift]: another Shift, after Delete. [cells]: a row of
  * fewer keys than this stays in the middle, its keys a [cells]th of the row wide; 0 = every row fills the width.
- * [keyWidth]: how wide a key is where the rows are [KeyGeometry]'s usual row height apart.
+ *
+ * Only the columns are the tablet's. Distances stay in key widths as on a phone, though a tablet's keys are
+ * wider for their height: measured in dp, a slip to the key beside looked unlikely, and typing on such keys was
+ * corrected worse (TabletKeysEvalTest).
  */
-data class TabletKeys(val secondShift: Boolean, val cells: Int, val keyWidth: Double)
+data class TabletKeys(val secondShift: Boolean, val cells: Int)
 
 /**
  * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
@@ -41,8 +44,6 @@ class KeyGeometry(
 
     private data class Pos(val x: Double, val y: Double)
 
-    /** What [neighbourDistance] counts keys side by side in: a tablet's wide keys (#1124) are still next to each other. */
-    private val besideUnit: Double = if (tablet != null) keyWidth else 1.0
 
     private val positions: Map<Char, Pos>
     private val spaceLeft: Double
@@ -101,7 +102,7 @@ class KeyGeometry(
     fun neighbourDistance(a: Char, b: Char): Double? {
         val pa = positions[a] ?: return null
         val pb = positions[b] ?: return null
-        return hypot((pa.x - pb.x) / besideUnit, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
+        return hypot(pa.x - pb.x, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
     }
 
     /** Centre of the key of [ch] (x, y) in key widths; null when the key is not on the layout. */
@@ -148,9 +149,7 @@ class KeyGeometry(
 
         /** The standard layout's keys as a [tablet] draws them (#1124); [rowStretch] as for [standard]. */
         fun tablet(letterRows: List<List<String>>, shiftKey: Boolean, tablet: TabletKeys, rowStretch: Double = 1.0): KeyGeometry =
-            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, keyWidth = tablet.keyWidth, tablet = tablet)
+            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, tablet = tablet)
 
-        /** How wide a key [widthPx] wide is where rows are [rowStepPx] apart ([TabletKeys.keyWidth]). */
-        fun keyWidthOf(widthPx: Double, rowStepPx: Double): Double = widthPx / rowStepPx * ROW_HEIGHT
     }
 }

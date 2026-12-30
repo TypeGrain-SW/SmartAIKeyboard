@@ -42,9 +42,6 @@ object KeyboardWindow {
         val rowsPx: Int get() = if (wideTablet) heightPx - (navBottomPx ?: 0) else heightPx
     }
 
-    /** The shorter side in dp from which a display is a tablet's: Android's own line (sw600dp). */
-    private const val TABLET_MIN_DP = 600
-
     private fun isTablet(widthPx: Int, heightPx: Int, context: Context): Boolean =
         (minOf(widthPx, heightPx) / context.resources.displayMetrics.density).roundToInt() >= TABLET_MIN_DP
 

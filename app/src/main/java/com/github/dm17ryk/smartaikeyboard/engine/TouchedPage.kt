@@ -37,7 +37,7 @@ class TouchedPage(
         }
         byChar = keys.associateBy { it.char }
         val widest = maxOf(letters.maxOfOrNull { it.size } ?: 1, tablet?.cells ?: 0)
-        rowHeight = ROW_HEIGHT * rowStretch / (standardKeysAcross?.toDouble() ?: (widest * (tablet?.keyWidth ?: 1.0)))
+        rowHeight = ROW_HEIGHT * rowStretch / (standardKeysAcross ?: widest)
     }
 
     /** A letter a touch may have meant, and what it costs against the nearest one. */

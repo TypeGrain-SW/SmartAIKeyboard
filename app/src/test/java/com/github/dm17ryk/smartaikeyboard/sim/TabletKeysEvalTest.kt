@@ -25,26 +25,20 @@ class TabletKeysEvalTest {
         assumeTrue(listOf(File("build/tablet-eval"), File("app/build/tablet-eval")).any { it.exists() })
         val report = StringBuilder()
         fun line(s: String) { println(s); report.appendLine(s) }
-        line("Tablet keys (#1124): $SENTENCES sentences, seed $SEED, fitted typist; places: a phone's, tablet columns, columns in key widths, half way, the tablet's own dp")
-        line("%-4s %-10s %-6s %7s | %-34s | %-34s | %s".format("lang", "screen", "finger", "typos%", "fixed%", "broke%", "wrong words%"))
+        line("Tablet keys (#1124): $SENTENCES sentences, seed $SEED, fitted typist; places: a phone's, the tablet's")
+        line("%-4s %-10s %-6s %7s | %-13s | %-13s | %s".format("lang", "screen", "finger", "typos%", "fixed%", "broke%", "wrong words%"))
         for (lang in listOf("en", "ru", "he")) {
             val simLang = SimLanguage.load(lang)
             val rows = TestData.letterRows(lang)
             val shift = TestData.shiftKey(lang)
             for (screen in SCREENS) {
-                val across = maxOf(rows.maxOf { it.size }, screen.cells)
-                val keys = TabletKeys(shift, screen.cells, KeyGeometry.keyWidthOf(screen.keysDp / across, screen.stepDp))
+                val keys = TabletKeys(shift, screen.cells)
+                // The simulator's units: rows are SimKeyboard.ROW_HEIGHT apart, as wide as the screen's own keys are for that.
+                val dp = SimKeyboard.ROW_HEIGHT / screen.stepDp
                 for ((finger, spread) in listOf("same" to 1.0, "loose" to 1.5)) {
-                    val unit = spread * KeyGeometry.keyWidthOf(PHONE_KEY_DP, screen.stepDp)
-                    val keyboard = SimKeyboard(rows, shift, scatterUnit = unit, tablet = keys)
-                    // The tablet's columns measured in other units: a phone's rows, or a key wide and the rows as near as drawn.
-                    val places = listOf(
-                        KeyGeometry.standard(rows, shift),
-                        KeyGeometry.tablet(rows, shift, keys.copy(keyWidth = 1.0)),
-                        KeyGeometry.tablet(rows, shift, keys.copy(keyWidth = 1.0), rowStretch = 1 / keys.keyWidth),
-                        KeyGeometry.tablet(rows, shift, keys.copy(keyWidth = kotlin.math.sqrt(keys.keyWidth))),
-                        KeyGeometry.tablet(rows, shift, keys),
-                    )
+                    val unit = spread * PHONE_KEY_DP * dp
+                    val keyboard = SimKeyboard(rows, shift, physicalWidth = screen.keysDp * dp, scatterUnit = unit, tablet = keys)
+                    val places = listOf(KeyGeometry.standard(rows, shift), KeyGeometry.tablet(rows, shift, keys))
                     val t = places.map {
                         SimRun.runOn(simLang, SEED, SENTENCES, SimTypists.fitted(simLang), keyboard,
                             TestData.corrector(lang, withContext = true).apply { useGeometry(it) })

@@ -111,7 +111,7 @@ class TabletKeysTest {
         assertTrue("$wide of the width, $wideBefore before", wide > wideBefore && wide <= KeyboardSize.TABLET_WIDTH_SHARE)
     }
 
-    /** The corrector's places are the drawn keys' (#1124): every letter, in key widths across and rows down. */
+    /** The corrector's places are the drawn keys' (#1124): every letter, in key widths across. */
     @Test
     fun `the corrector knows where the keys are drawn`() {
         for (device in listOf(Device.TABLET8, Device.TABLET8_LAND, Device.TABLET10, Device.TABLET10_LAND)) {
@@ -128,11 +128,9 @@ class TabletKeysTest {
                         val key = drawn[r].getChildAt(i + before)
                         assertTrue(label, descendants(key).any { it is TextView && it.text.toString().lowercase() == label })
                         val (x, _) = places.center(label.single())!!
-                        assertEquals("${device.id} $language $label", (key.left + key.right) / 2.0, x / tablet.keyWidth * cell, ROUNDING_PX)
+                        assertEquals("${device.id} $language $label", (key.left + key.right) / 2.0, x * cell, ROUNDING_PX)
                     }
                 }
-                val step = drawn[1].top + drawn[1].height / 2.0 - (drawn[0].top + drawn[0].height / 2.0)
-                assertEquals("${device.id} $language", KeyGeometry.keyWidthOf(cell, step), tablet.keyWidth, 0.06)
             }
         }
     }
