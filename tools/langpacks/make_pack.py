@@ -267,7 +267,7 @@ def base(lang):
 
 
 def rude_words(paths, words, lang):
-    """The entries of the lists that are one word, and their forms among the pack's words."""
+    """The entries of the lists that are one word, and their forms among the pack's [words]; every form when that is None."""
     letters = make_words.Letters(lang, make_words.table_letters(lang))
     entries = set()
     for path in paths:
@@ -277,7 +277,7 @@ def rude_words(paths, words, lang):
         fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == base(lang)}
     damaged = DAMAGED.get(base(lang), {})
     entries |= {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
-                for x in itertools.product(*(damaged.get(c, c) for c in w)) if ''.join(x) in words}
+                for x in itertools.product(*(damaged.get(c, c) for c in w)) if words is None or ''.join(x) in words}
     entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(base(lang), ()) if w.endswith(cut) and len(w) > 2}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
@@ -287,7 +287,7 @@ def rude_words(paths, words, lang):
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     forms = entries | forms - fine
     forms |= {e + "'" + w for w in forms for e in pack_words.ELIDED.get(base(lang), ())}  # also where the pack has no "w" alone
-    return sorted(entries | {w for w in forms if w in words})
+    return sorted(entries | {w for w in forms if words is None or w in words})
 
 
 def rude_files(downloads, lang):
@@ -499,7 +499,7 @@ def main(argv=None):
     own = app_files(args.lang)
     rude = {} if 'rude.txt' in own else rude_files(args.downloads, args.lang)
     # A rude word that looks like another one without its accents stays: the app never puts it in, but leaves it as typed.
-    typed = rude_words(rude.values(), {}, args.lang) if args.lang in PLAIN_TYPED else ()
+    typed = rude_words(rude.values(), None, args.lang) if args.lang in PLAIN_TYPED else ()
     files, dropped, words, pairs = word_files(args.lang, train, wiki, foreign, args, own=typed)
     if rude:
         files['rude.txt'] = lines(rude_words(rude.values(), words, args.lang))
