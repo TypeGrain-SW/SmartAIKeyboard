@@ -102,6 +102,10 @@
     <string name="tool_emoji">Emoji</string>
     <string name="tool_settings">Settings</string>
     <string name="tool_one_handed">One-handed</string>
+    <string name="tool_keyboard_mode">Modes</string>
+    <string name="tool_keyboard_mode_desc">Keyboard mode</string>
+    <string name="modes_for_upright">For the screen held upright; sideways has its own choice.</string>
+    <string name="modes_for_sideways">For the screen held sideways; upright has its own choice.</string>
     <string name="tool_picture_art">Picture to art</string>
     <string name="tool_draw_me">Draw me</string>
     <string name="tool_incognito">Incognito</string>

@@ -173,9 +173,9 @@ class LlmKeyboardService : InputMethodService() {
     /** The one-tap Fix errors and Punctuation tools (#289); made the first time one is used. */
     private var quickFix: QuickFixController? = null
     private var pinnedTools = Tools.DEFAULT_PINNED
-    /** One-handed mode (#30): narrower keys at one side, with the strip of its buttons at the other. */
-    private val oneHand by lazy {
-        OneHandedController(this, dyn).also { h ->
+    /** The keyboard's mode (#1123), one-handed (#30) with the strip of its buttons beside the keys among them. */
+    private val layoutModes by lazy {
+        KeyboardModeController(this, dyn).also { h ->
             h.feedback = { v -> tapFeedback(v) }
             // Keys on screen are rebuilt for the new width; an open panel just resizes, and the keys follow when it closes.
             h.onChanged = { if (!emojiOpen && !styleOpen && !translateOpen && !toolsOpen && !clipOpen && !editOpen && !artOpen) rerender() }
@@ -1031,12 +1031,12 @@ class LlmKeyboardService : InputMethodService() {
             mode == Mode.PAD -> Mode.ALPHA
             else -> mode
         }
-        // The settings screen may have changed one-handed mode too (read first: || stops early).
-        val handChanged = oneHand.reload()
+        // The settings screen may have changed the keyboard's mode too (read first: || stops early).
+        val layoutModeChanged = layoutModes.reload()
         // And the Currency key (#41): a 123 page left open shows the sign it was built with until rebuilt.
         val currencyChanged = newMode == Mode.NUM && builtCurrencySign != currencySign()
         // The keyboard keeps the style as its keys are drawn (a New Year skin's own keys, #535): compared as such.
-        if (!saved.drawnAs(dyn.style) || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
+        if (!saved.drawnAs(dyn.style) || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || layoutModeChanged ||
             currencyChanged
         ) {
             applyStyle(saved)
@@ -1610,7 +1610,7 @@ class LlmKeyboardService : InputMethodService() {
         stylePanel?.applyTheme(style.theme, style)
         translatePanel?.applyTheme(style.theme, style)
         toolsPanel?.applyTheme(style.theme, style)
-        oneHand.applyTheme(style.theme)
+        layoutModes.applyTheme(style.theme)
         clipPanel?.applyTheme(style.theme, style)
         editPanel?.applyTheme(style.theme, style)
         artPanel?.applyTheme(style.theme, style)
@@ -2718,7 +2718,7 @@ class LlmKeyboardService : InputMethodService() {
         // Also after the phone's dark mode switches while the keyboard is shown: the input method
         // service rebuilds its view for the new configuration, so the System mode (#46) follows at once.
         applyStyle(StylePrefs.loadShown(this))
-        oneHand.attach(view as LinearLayout, view.findViewById(R.id.keyboard_body), dyn.style.theme)
+        layoutModes.attach(view as LinearLayout, view.findViewById(R.id.keyboard_body), dyn.style.theme)
         renderCurrentLayout(container)
         showSuggestions(session.currentWord)
 
@@ -2744,7 +2744,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun renderCurrentLayout(container: LinearLayout) {
         fitRowsToWindow()
         // The widest the keys may be follows the rows just fitted and the style (#264).
-        oneHand.layOut()
+        layoutModes.layOut()
         dyn.casing = Casing.of(currentLangCode())
         // The space bar names the language on every page: a swipe on it switches on 123 and the signs too (#1111).
         languages.getOrNull(currentLangIndex)?.let { dyn.langLabel = it.name.ifBlank { it.label.ifBlank { ".." } } }
@@ -4369,6 +4369,7 @@ class LlmKeyboardService : InputMethodService() {
             clipOpen -> Tool.CLIPBOARD
             editOpen -> Tool.EDIT
             artOpen -> artTool
+            toolsOpen && toolsPanel?.showsModes == true -> Tool.KEYBOARD_MODE
             // A one-tap tool while it runs (#289): its highlighted button stops it.
             else -> quickFix?.running
         }
@@ -4384,17 +4385,35 @@ class LlmKeyboardService : InputMethodService() {
         val panel = toolsPanel ?: ToolsPanelView(this).also { p ->
             p.onTool = { tool -> useTool(tool) }
             p.onPin = { tool -> pinTool(tool) }
+            p.onMode = { mode -> chooseMode(mode) }
             p.onAbc = { closeTools() }
             p.feedback = { v -> tapFeedback(v) }
             p.applyTheme(dyn.style.theme, dyn.style)
             toolsPanel = p
         }
+        panel.showTools()
         panel.showNote(getString(R.string.tools_how_to))
         showInPlaceOfKeys(panel)
         toolsOpen = true
         refreshToolsPanel()
         markActive()
         showSuggestions(session.currentWord)
+    }
+
+    /** The keyboard's modes (#1123) as tiles, in the tools panel. */
+    private fun openModes() {
+        openTools()
+        val panel = toolsPanel ?: return
+        panel.showModes(KeyboardModes.BUILT, layoutModes.mode)
+        panel.showNote(getString(if (layoutModes.sideways) R.string.modes_for_sideways else R.string.modes_for_upright))
+        markActive()
+    }
+
+    /** Back to the keys, laid out in [mode] from now on while the screen is held this way. */
+    private fun chooseMode(mode: KeyboardMode) {
+        DebugLog.event("keyboard_mode", "mode" to mode.name, "sideways" to layoutModes.sideways)
+        layoutModes.choose(mode)
+        closeTools()
     }
 
     private fun closeTools() {
@@ -4473,10 +4492,11 @@ class LlmKeyboardService : InputMethodService() {
             }
             Tool.ONE_HANDED -> {
                 // Back to the keys, at the new width.
-                oneHand.toggle()
+                layoutModes.toggleOneHanded()
                 rerender()
                 showSuggestions(session.currentWord)
             }
+            Tool.KEYBOARD_MODE -> if (toolsOpen && toolsPanel?.showsModes == true) closeTools() else openModes()
             Tool.PICTURE_ART -> if (artOpen && artTool == Tool.PICTURE_ART) dismissArt() else pickPicture()
             Tool.DRAW_ME -> if (artOpen && artTool == Tool.DRAW_ME) closeArt() else drawMe()
             Tool.INCOGNITO -> switchIncognito()

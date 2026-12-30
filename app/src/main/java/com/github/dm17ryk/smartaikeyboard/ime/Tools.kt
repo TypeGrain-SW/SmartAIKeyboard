@@ -40,6 +40,8 @@ enum class Tool(
     SETTINGS("Settings", R.drawable.ic_tb_settings, labelRes = R.string.tool_settings),
     /** Narrower keys at one side of the screen (#30); a second tap goes back to full width. */
     ONE_HANDED("One-handed", R.drawable.ic_tb_one_hand, labelRes = R.string.tool_one_handed),
+    /** The keyboard's modes (#1123) as tiles in the tools panel: one is chosen for the way the screen is held. */
+    KEYBOARD_MODE("Modes", R.drawable.ic_tb_keyboard_mode, labelRes = R.string.tool_keyboard_mode, descriptionRes = R.string.tool_keyboard_mode_desc),
     /**
      * Lens mode for low vision (#401), a switch: while it is on, touches on the keys move a magnifier's
      * focus instead of typing at once, and lifting types the key in focus.

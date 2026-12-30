@@ -73,9 +73,11 @@
     <string name="label_fontcat_handwriting">Handwriting</string>
     <string name="label_fontcat_pixel">Pixel</string>
     <string name="label_fontcat_display">Bold display</string>
-    <string name="label_onehanded_off">Off</string>
-    <string name="label_onehanded_left">Left</string>
-    <string name="label_onehanded_right">Right</string>
+    <string name="label_keyboardmode_standard">Standard</string>
+    <string name="label_keyboardmode_left">Left</string>
+    <string name="label_keyboardmode_right">Right</string>
+    <string name="label_keyboardmode_split">Split</string>
+    <string name="label_keyboardmode_floating">Floating</string>
     <string name="label_clipkeep_min_15">15 min</string>
     <string name="label_clipkeep_hour_1">1 hour</string>
     <string name="label_clipkeep_hours_6">6 hours</string>

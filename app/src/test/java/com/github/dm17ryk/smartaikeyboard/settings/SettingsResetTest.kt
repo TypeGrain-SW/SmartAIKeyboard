@@ -85,6 +85,8 @@ class SettingsResetTest {
             TypingPrefs.KEY_SEPARATE_REDO to "true",
             // Lens mode (#401) goes off with the rest.
             TypingPrefs.KEY_LENS_MODE to "true",
+            TypingPrefs.KEY_MODE_UPRIGHT to "STANDARD",
+            TypingPrefs.KEY_MODE_SIDEWAYS to "ONE_HANDED_LEFT",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",
         )

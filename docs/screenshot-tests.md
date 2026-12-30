@@ -94,6 +94,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard letters (Hebrew) | all 7 | right to left |
 | Keyboard letters (Russian; Hebrew right to left) with their corner hints (#266) | phone, split screen | large font, largest font |
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
+| Keyboard: the choice of modes (#1123), `keyboard/modes/` | phone, phone turned, large tablet turned; phone | light, dark; right to left |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
 | Keyboard: tools panel in Russian, with the translated tool names (#600) | split screen; phone | light; large font |
 | Keyboard: open tool row (#289) | phone | right to left |
