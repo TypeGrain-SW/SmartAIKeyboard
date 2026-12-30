@@ -42,7 +42,7 @@ internal class PackLexicons(
      * when [stopped], asked while it is compiled, says that the pack is no longer wanted.
      */
     fun prepare(pack: PackSource, stopped: () -> Boolean = { false }): Boolean = try {
-        open(pack, Languages.misspellings(pack).words, stopped) != null
+        open(pack, Languages.misspellings(pack).leftOut, stopped) != null
     } catch (e: Stopped) {
         false
     } catch (e: Exception) {
@@ -74,7 +74,7 @@ internal class PackLexicons(
     }
 
     /** The words of [pack] when they are compiled and checked already: nothing is made and nobody waited for. Null otherwise. */
-    fun ready(pack: PackSource): Lexicon? = if (isChecked(pack)) mapped(pack, Languages.misspellings(pack).words) else null
+    fun ready(pack: PackSource): Lexicon? = if (isChecked(pack)) mapped(pack, Languages.misspellings(pack).leftOut) else null
 
     private fun mapped(pack: PackSource, exclude: Set<String>): Lexicon? = try {
         LexiconFile.open(LexiconFile.map(pack.compiled), exclude, checkBody = false)

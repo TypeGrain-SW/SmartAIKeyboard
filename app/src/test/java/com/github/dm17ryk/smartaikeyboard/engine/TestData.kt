@@ -85,7 +85,7 @@ object TestData {
 
     /** The app's dictionary of [lang] built from its text on the heap, as before #644: what [lexicon] must equal. */
     fun textLexicon(lang: String): Lexicon =
-        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words) }
+        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).leftOut) }
 
     /** The app's misspellings table of [lang] (assets/misspell), with its endings; empty for a language without one. */
     fun misspellings(lang: String): Misspellings =
@@ -192,7 +192,7 @@ object TestData {
      * the list had those words (the forms #246 added), whose rule it still shows.
      */
     fun correctorWithout(lang: String, without: Set<String>): Corrector {
-        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words + without) }
+        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).leftOut + without) }
         return Languages.buildCorrector(
             source(lang).rules, lexicon, letterRows(lang), shiftKey(lang),
             bigrams = required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon) },
@@ -203,7 +203,7 @@ object TestData {
 
     /** The app's dictionary of [lang] built from its text, less the words [without] (lower case). */
     fun textLexiconExcluding(lang: String, without: Set<String>): Lexicon =
-        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words + without) }
+        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).leftOut + without) }
 
     /**
      * [corrector] with the dictionary of [lang] less the words [without] (lower case), its letter model and
@@ -212,7 +212,7 @@ object TestData {
      */
     fun correctorLeaving(lang: String, without: Set<String>): Corrector {
         val misspelt = misspellings(lang)
-        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspelt.words + without) }
+        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspelt.leftOut + without) }
         return Languages.buildCorrector(
             source(lang).rules, lexicon, letterRows(lang), shiftKey(lang), Corrector.Config(),
             Languages.charModel(lexicon, misspelt),

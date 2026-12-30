@@ -207,7 +207,8 @@ object LexiconFile {
     /** CRC-32 of [exclude] (the words left out), sorted, each in UTF-8 and ended by '\n'. */
     fun excludedHash(exclude: Set<String>): Int {
         val crc = CRC32()
-        for (w in exclude.sorted()) crc.update((w + "\n").toByteArray(Charsets.UTF_8))
+        // One text, not a piece per word: a table can hold a thousand words (#1052), and this runs at every start.
+        crc.update(buildString { for (w in exclude.sorted()) append(w).append('\n') }.toByteArray(Charsets.UTF_8))
         return crc.value.toInt()
     }
 

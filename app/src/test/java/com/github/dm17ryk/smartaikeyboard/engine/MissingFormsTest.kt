@@ -171,7 +171,7 @@ class MissingFormsTest {
 
     @Test
     fun `no added form is a known misspelling`() {
-        val table = TestData.misspellings("ru").words
+        val table = TestData.misspellings("ru").leftOut
         val misspelt = (parts.second + brands).map { it.first }.filter { it in table }
         assertTrue("added misspellings: $misspelt", misspelt.isEmpty())
     }
@@ -181,7 +181,7 @@ class MissingFormsTest {
         val (corpus, added) = parts
         val lexicon = TestData.lexicon("ru")
         val counted = lexicon.countedWords().toSet()
-        val table = TestData.misspellings("ru").words
+        val table = TestData.misspellings("ru").leftOut
         // Neither the added forms nor the brand names (#678): every word after the first marker is generated.
         assertEquals(corpus.map { it.first }.filter { it !in table }.toSet(), counted)
         assertEquals(corpus.size + added.size + brands.size - lexicon.leftOut.size, lexicon.size)

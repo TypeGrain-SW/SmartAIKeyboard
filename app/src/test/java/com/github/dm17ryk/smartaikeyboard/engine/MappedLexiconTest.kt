@@ -285,7 +285,7 @@ class MappedLexiconTest {
                 if (entry == LanguageEntry.WORDS) text.reader().buffered() else null
             override fun mapLexicon(): LexiconFile.Mapped? = map?.invoke()?.let { LexiconFile.Mapped(it, bodyChecked = false) }
         }
-        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
+        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.leftOut), misspellings.leftOut)
         val mapped = Languages.lexicon(source { ByteBuffer.wrap(compiled) }, misspellings) { r, _ -> reasons += r }!!
         assertTrue(mapped.isMapped)
         assertEquals(listOf<String>(), reasons)
@@ -318,7 +318,7 @@ class MappedLexiconTest {
     fun `without a copy to map the APK's file is read into the heap, and a damaged one gives no words`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
         val text = "the\t100\nalot\t50\ncat\t10\n"
-        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
+        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.leftOut), misspellings.leftOut)
         val dir = Files.createTempDirectory("apk").toFile()
         try {
             File(dir, "dict").mkdirs()
@@ -342,7 +342,7 @@ class MappedLexiconTest {
             // A mapped file, a direct buffer, is not in the heap (a direct buffer stands in for it here:
             // Windows does not let a test write a file again while it is mapped).
             val direct = ByteBuffer.allocateDirect(compiled.size).order(ByteOrder.LITTLE_ENDIAN).put(compiled).also { it.flip() }
-            assertFalse(LexiconFile.open(direct, misspellings.words).inHeap)
+            assertFalse(LexiconFile.open(direct, misspellings.leftOut).inHeap)
 
             for ((what, bytes) in listOf(
                 "damaged" to compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
@@ -413,7 +413,7 @@ class MappedLexiconTest {
     @Test
     fun `a damaged APK file is not read again, and other errors are not taken for damage`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
-        val compiled = LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\n".reader().buffered(), misspellings.words), misspellings.words)
+        val compiled = LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\n".reader().buffered(), misspellings.leftOut), misspellings.leftOut)
         val damaged = compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
         var bytes = damaged
         val opened = ArrayList<String>()
