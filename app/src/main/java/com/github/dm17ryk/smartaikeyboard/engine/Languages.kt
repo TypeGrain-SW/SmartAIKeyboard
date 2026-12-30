@@ -4,10 +4,11 @@ package com.github.dm17ryk.smartaikeyboard.engine
 object Languages {
 
     /**
-     * The letter model of a dictionary: trained on its words and on the misspellings left out of it,
-     * which keep the shape of real words ("вобщем"). The model then stays the one of the whole word
-     * list, and no unknown word is judged differently because the table took words out (#205). A
-     * table word the list never had ("дезайнер", #497) is no word the model learns from.
+     * The letter model of a dictionary: trained on its words and on the words [misspellings] left out of it,
+     * which keep the shape of real words ("вобщем") or are garbled ones it always learned from (#1052).
+     * The model then stays the one of the whole word list, and no unknown word is judged
+     * differently because the table took words out (#205). A table word the list never had ("дезайнер",
+     * #497) is no word the model learns from.
      *
      * Nor is a generated form ([Lexicon.countedWords], #246): the model learns each word once, so
      * the many forms of one stem the list was filled in with would weigh that stem's letters many
@@ -17,7 +18,7 @@ object Languages {
      */
     fun charModel(lexicon: Lexicon, misspellings: Misspellings = Misspellings.EMPTY): CharModel =
         // One word at a time (#644): a mapped list makes each word a String only while it is counted.
-        CharModel.train((lexicon.countedWordSequence() + misspellings.words.asSequence().filter { it in lexicon.leftOut }).asIterable())
+        CharModel.train((lexicon.countedWordSequence() + misspellings.leftOut.asSequence().filter { it in lexicon.leftOut }).asIterable())
 
     /**
      * The word list of [source] without [misspellings] (#205): the file compiled at build time and
@@ -46,7 +47,7 @@ object Languages {
     ): Lexicon? {
         try {
             val mapped = source.mapLexicon()
-            if (mapped != null) return LexiconFile.open(mapped.buffer, misspellings.words, checkBody = !mapped.bodyChecked)
+            if (mapped != null) return LexiconFile.open(mapped.buffer, misspellings.leftOut, checkBody = !mapped.bodyChecked)
             fallBack("${source.id} has no compiled word list", null)
         } catch (e: java.io.IOException) {
             // LexiconFormatException too: an old, damaged or mismatched file.
@@ -64,7 +65,7 @@ object Languages {
             try {
                 // Its CRC is checked as it opens: a bad block of the APK shows here, as a format error.
                 val read = source.readLexicon()
-                if (read != null) return LexiconFile.open(read, misspellings.words, checkBody = true)
+                if (read != null) return LexiconFile.open(read, misspellings.leftOut, checkBody = true)
             } catch (e: LexiconFormatException) {
                 // Damaged, cut off, grown, of another version: the file itself, which stays so.
                 damaged?.add(source.id)
@@ -77,7 +78,7 @@ object Languages {
                 readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
             }
         }
-        val text = source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
+        val text = source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.leftOut) }
         if (text == null && unread != null) throw unread
         return text
     }

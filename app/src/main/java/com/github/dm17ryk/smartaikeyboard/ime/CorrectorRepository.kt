@@ -747,7 +747,7 @@ class CorrectorRepository(
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
-        val lexicon = if (language is PackSource) packLexicon(language, misspellings.words, lang, gen) else Languages.lexicon(
+        val lexicon = if (language is PackSource) packLexicon(language, misspellings.leftOut, lang, gen) else Languages.lexicon(
             language, misspellings,
             fallBack = { _, error ->
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);

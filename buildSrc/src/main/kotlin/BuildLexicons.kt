@@ -49,7 +49,7 @@ abstract class BuildLexicons : DefaultTask() {
         for (dict in dicts) {
             val lang = dict.name.removeSuffix(".txt")
             val table = File(misspellings.get().asFile, "$lang.txt")
-            val exclude = if (table.isFile) table.bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) }.words else emptySet()
+            val exclude = if (table.isFile) table.bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) }.leftOut else emptySet()
             val lexicon = dict.bufferedReader(Charsets.UTF_8).use { Lexicon.load(it, exclude) }
             // The pairs are read over the words as the app reads them from the text, so the file keeps
             // their counts and the order of the frequent ones (BigramModel.frequentPairs).

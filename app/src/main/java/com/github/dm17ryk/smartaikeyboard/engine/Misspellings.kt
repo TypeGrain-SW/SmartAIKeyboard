@@ -11,6 +11,7 @@ import java.io.BufferedReader
  * Read from assets/misspell/<lang>.txt, one "wrong<TAB>right" line per word; the right form may
  * hold a space. "#" starts a comment. Lines that do not parse are skipped. A third field lists the words
  * before that make a word of its own a misspelling ([fixAfter], #921): "were" after "think" is "we're".
+ * A line of one word is no word at all and has no right form ([noWords], #1052): it is only taken out.
  *
  * And the endings that a word of the language often loses a letter from ([withEndings], #773, #762):
  * Russian "нарежте" for "нарежьте", "подкидыват" for "подкидывать". Read from assets/misspell/<lang>.endings.
@@ -32,6 +33,11 @@ class Misspellings(
     private val afterWords: Map<String, AfterWord> = emptyMap(),
     /** The right forms with a capital of their own ("I'm"), by the form in lower case ([written]). */
     private val capitals: Map<String, String> = emptyMap(),
+    /**
+     * Words of the dictionary that are no words and have no right form (#1052): garbled text of the subtitles. They are
+     * taken out of it like the misspellings ([leftOut]), so they are never offered; typed, they are unknown words.
+     */
+    val noWords: Set<String> = emptySet(),
 ) {
 
     /** A right form (lower case) and the words before that ask for it, [BigramModel.START] for a sentence start. */
@@ -53,8 +59,14 @@ class Misspellings(
     /** The longest wrong ending first. */
     private val endings: List<Ending> = endings.sortedByDescending { it.wrong.length }
 
-    /** The misspelled words (lower case), to take out of the dictionary. */
+    /** The misspelled words (lower case), each with a right form ([fixOf]). */
     val words: Set<String> get() = fixes.keys
+
+    /**
+     * Every word (lower case) to take out of the dictionary when it is loaded ([Lexicon.load]): [words] and [noWords].
+     * The letter model still learns from them ([Languages.charModel]).
+     */
+    val leftOut: Set<String> = if (noWords.isEmpty()) this.fixes.keys else this.fixes.keys + noWords
 
     val size: Int get() = fixes.size
 
@@ -104,7 +116,7 @@ class Misspellings(
                 parts.size == 3 && parts[2] == FORMS_ONLY -> read += Ending(parts[0], parts[1], putIn = false)
             }
         }
-        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after, afterWords, capitals)
+        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after, afterWords, capitals, noWords)
     }
 
     companion object {
@@ -124,15 +136,17 @@ class Misspellings(
             val fixes = LinkedHashMap<String, String>()
             val after = HashMap<String, AfterWord>()
             val capitals = HashMap<String, String>()
+            val noWords = HashSet<String>()
             for (raw in reader.lineSequence()) {
                 val parts = raw.substringBefore('#').trim().split('\t').map(String::trim)
+                if (parts.size == 1 && parts[0].isNotEmpty() && parts[0].none(Char::isWhitespace)) noWords += parts[0].lowercase()
                 if (parts.size !in 2..3 || parts.any { it.isEmpty() }) continue
                 val right = parts[1].lowercase()
                 if (parts.size == 2) fixes[parts[0]] = right
                 else after[parts[0].lowercase()] = AfterWord(right, parts[2].split(' ').filter { it.isNotEmpty() }.toSet())
                 if (right != parts[1]) capitals[right] = parts[1]
             }
-            return Misspellings(fixes, afterWords = after, capitals = capitals)
+            return Misspellings(fixes, afterWords = after, capitals = capitals, noWords = noWords)
         }
     }
 }
