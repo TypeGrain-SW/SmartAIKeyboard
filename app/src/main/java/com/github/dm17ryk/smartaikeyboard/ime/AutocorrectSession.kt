@@ -444,8 +444,9 @@ class AutocorrectSession(
      * A word finished while the corrector loaded ([Previous.late]), or after one that was, not checked yet
      * (#641). [entry]: a word put in after one that waits (a pick, a part of an address) is reported for learning
      * after it, in the text's order. [learn]: false once the field was private, in between too ([learningEnabled]).
+     * [around]: what stood before it, which tells its language ([languageOf], #979).
      */
-    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean)
+    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore)
 
     /** The words to check once the corrector is there ([checkLate]), in the order typed; at most [MAX_WAITING]. */
     private var waiting: List<Waiting> = emptyList()
@@ -1937,6 +1938,7 @@ class AutocorrectSession(
             val p = w.word
             val late = p.late
             if (late == null) {
+                around = w.around
                 entered[i] = report(w)
                 continue
             }
@@ -2098,13 +2100,18 @@ class AutocorrectSession(
         if (!w.learn) return false
         val entry = if (late == null) w.entry else CommittedWord(p.typed, p.committed, corrected = false, touches = late.touches, id = late.id,
             startOfSentence = late.context == BigramModel.START, unread = late.unread, pickedUp = late.pickedUp)
+        // The learner asks for its language now: by the words before this one, not by those before the word at the cursor.
+        val atCursor = around
+        around = w.around.takeIf { late == null || it.langs.isNotEmpty() }
+            ?: WordBefore(null, null, null, languagesNow()?.ofAll(w.around.words).orEmpty(), w.around.words)
         entry?.let(onCommitted)
+        around = atCursor
         return entry != null
     }
 
     /** [p] waits for its check, or its [entry] for the words before it; the oldest goes when too many do. */
     private fun addWaiting(p: Previous, entry: CommittedWord?, learn: Boolean = learningEnabled) {
-        waiting = waiting + Waiting(p, entry, learn)
+        waiting = waiting + Waiting(p, entry, learn, around)
         if (waiting.size <= MAX_WAITING) return
         val oldest = waiting.first()
         waiting = waiting.drop(1)
@@ -2129,7 +2136,7 @@ class AutocorrectSession(
         val last = waiting.lastOrNull() ?: return
         val mark = last.word.late?.mark ?: return
         if (mark != "\"" && !(mark.length == 1 && mark[0] in APOSTROPHES)) return
-        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn)
+        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn, last.around)
     }
 
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */

@@ -264,6 +264,20 @@ class LearnOwnLanguageTest {
     }
 
     @Test
+    fun `a word finished after one that waited keeps its own words before it`() {
+        val k = Keyboard("en", "es")
+        repeat(3) {
+            k.loading += "en"
+            k.type("hello lluvia zor")
+            k.loading -= "en" // it came while the word was typed: the word is checked, and waits for those before it
+            k.type("bix ").send()
+        }
+        assertEquals(Triple(3.0, true, true), k["es"].has("zorbix"))
+        assertEquals(NOTHING, k["en"].has("zorbix"))
+        assertEquals(3.0, k["en"].model.wordCount("hello"), 0.0)
+    }
+
+    @Test
     fun `a word of a message that ended before the dictionary came is learned in its own language`() {
         val k = Keyboard("ru", "en", "es").switchTo("en")
         repeat(3) {
