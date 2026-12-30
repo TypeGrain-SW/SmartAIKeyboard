@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
  * Format 4 added, in spelling.tsv, a slip made only after one letter ("ци<TAB>цы", #906).
  * Format 5 added the manifest field layoutOnly (#965).
  * Format 6 added the rule letterMarks (#994).
+ * Format 7 added the rules nounCapitals, compoundJoints, digraphs and offeredLetters (#1033).
  * tools/packs/catalog.py asks the same of a pack before it lists it: change its format.json too.
  * A format 1 app refuses the new files and field, and would read the new marks wrong without saying so.
  */
@@ -31,6 +32,7 @@ object PackFormat {
      */
     fun needed(source: LanguageSource, listed: Set<String> = emptySet()): Int {
         var needed = when {
+            source.rules.run { nounCapitals || compoundJoints != null || digraphs.isNotEmpty() || offeredLetters.isNotEmpty() } -> 7
             source.rules.letterMarks.isNotEmpty() -> 6
             (source as? PackSource)?.manifest?.layoutOnly == true -> 5
             source.rules.gluedParticles.isNotEmpty() -> 3

@@ -61,6 +61,22 @@ RUDE_ENDINGS = {
            ('ий', 'ому'), ('ий', 'им'), ('ий', 'их'), ('ий', 'ими'), ('ий', 'у'), ('ти', 'в'), ('ти', 'ла'), ('ти', 'ли'),
            ('ь', 'і'), ('ь', 'ю'), ('ь', 'ей'), ('ь', 'ям'), ('ь', 'ями'), ('ь', 'ях'), ('о', 'а'), ('о', 'у'), ('о', 'ом'),
            ('й', 'я'), ('й', 'ю'), ('й', 'ї'), ('й', 'єм'), ('й', 'їв'), ('й', 'ями'), ('й', 'ям'), ('й', 'ях')],
+    'fr': [('', 's'), ('', 'e'), ('', 'es'), ('er', 'e'), ('er', 'es'), ('er', 'é'), ('er', 'és'), ('er', 'ée'), ('er', 'ées'), ('er', 'ent'),
+           ('er', 'ez'), ('er', 'ait'), ('er', 'ant'), ('é', 'er'), ('eur', 'euse'), ('eux', 'euse'), ('eux', 'euses')],
+    # No "-are" to "-o" or "-a", and no "-o" to "-a": "scopo" is a purpose, "cessa" is "stops".
+    'it': [('o', 'i'), ('a', 'e'), ('e', 'i'), ('ca', 'che'), ('ga', 'ghe'), ('co', 'chi'), ('io', 'i'), ('are', 'ato'), ('are', 'ata'),
+           ('are', 'ati'), ('are', 'ate'), ('are', 'ano'), ('are', 'ando'), ('ere', 'e'), ('ere', 'ono'), ('ere', 'uto'), ('ere', 'uta'),
+           ('ere', 'uti'), ('ere', 'endo'), ('arsi', 'are'), ('arsi', 'ato'), ('arsi', 'ata'), ('arsi', 'ati'), ('arsi', 'ate')],
+    'pt': [('', 's'), ('ao', 'ão'), ('ao', 'ões'), ('ão', 'ões'), ('oes', 'ões'), ('oes', 'ão'), ('ar', 'a'), ('ar', 'am'), ('ar', 'ou'), ('ar', 'ado'),
+           ('ar', 'ada'), ('ar', 'ando'), ('er', 'e'), ('er', 'em'), ('er', 'eu'), ('er', 'ido'), ('er', 'ida'), ('er', 'idos'),
+           ('er', 'endo'), ('ro', 'ros')],
+    'pl': [('', 'a'), ('', 'u'), ('', 'y'), ('', 'i'), ('', 'e'), ('', 'em'), ('', 'om'), ('', 'owi'), ('', 'ów'), ('', 'ami'), ('', 'ach'),
+           ('a', 'y'), ('a', 'i'), ('a', 'ę'), ('a', 'ą'), ('a', 'o'), ('a', 'ie'), ('a', ''), ('a', 'ami'), ('a', 'ach'), ('a', 'om'),
+           ('ek', 'ka'), ('ek', 'ki'), ('ek', 'kiem'), ('ek', 'kowi'), ('ek', 'ków'), ('ka', 'ek'), ('ka', 'ce'), ('o', 'a'), ('o', 'em'),
+           ('y', 'a'), ('y', 'ą'), ('y', 'e'), ('y', 'ego'), ('y', 'emu'), ('y', 'ej'), ('y', 'ych'), ('y', 'ym'), ('y', 'ymi'),
+           ('ić', 'i'), ('ić', 'ił'), ('ić', 'iła'), ('ić', 'ili'), ('ić', 'ę'), ('ić', 'isz'), ('ić', 'ą'), ('yć', 'y'), ('yć', 'ył'),
+           ('yć', 'yła'), ('yć', 'ę'), ('yć', 'ą'), ('ać', 'a'), ('ać', 'ał'), ('ać', 'ała'), ('ać', 'ali'), ('ać', 'am'), ('ać', 'ają'),
+           ('ać', 'ie'), ('ać', 'ią'), ('ać', 'ię'), ('ąć', 'ął'), ('ąć', 'ęła')],
 }
 
 
@@ -144,6 +160,11 @@ def read_all(lang, others, downloads, work, jobs):
 
 # --- the files of the pack ---
 
+def base(lang):
+    """The language without its region: both kinds of Portuguese share the sentences of Tatoeba and the lists of rude words."""
+    return lang.split('-')[0]
+
+
 def rude_words(paths, words, lang):
     """The entries of the lists that are one word, and their forms among the pack's words."""
     letters = make_words.Letters(lang, make_words.table_letters(lang))
@@ -152,19 +173,21 @@ def rude_words(paths, words, lang):
         with open(path, encoding='utf-8') as f:
             entries |= {letters.lowered(line.strip()) for line in f}
     with open(NOT_RUDE, encoding='utf-8') as f:
-        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == lang}
+        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == base(lang)}
     entries = {w for w in entries - fine if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
-    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(lang, ()) if w.endswith(cut) and len(w) > 2}
+    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(base(lang), ()) if w.endswith(cut) and len(w) > 2}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
         umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
         forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
     if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
-    return sorted(entries | {w for w in forms - fine if w in words})
+    forms = entries | forms - fine
+    forms |= {e + "'" + w for w in forms for e in pack_words.ELIDED.get(base(lang), ())}  # also where the pack has no "w" alone
+    return sorted(entries | {w for w in forms if w in words})
 
 
 def rude_files(downloads, lang):
-    found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, lang)) for name in sorted(RUDE_LISTS)}
+    found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, base(lang))) for name in sorted(RUDE_LISTS)}
     return {name: path for name, path in found.items() if os.path.isfile(path)}
 
 
@@ -286,7 +309,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
                                  hidden_letters(lang))
-    words = cleaner.clean()
+    words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]
     kept = set(order)
@@ -296,14 +319,26 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     glued = cleaner.glued(words, pack_pairs.by_words(wiki_pairs, order, pack_words.GLUED_RANK))
     cleaner.drop(words, glued)
     rows = [(w, n) for w, n in rows if w not in glued]
+    # The elided parts come in as words. Those they push out go before the names and the pairs are made.
+    heads = pack_words.ELIDED.get(base(lang), ())
+    whole = pack_words.with_elided(rows, heads)[:options.max_words]
+    room = {w for w, _ in whole}
+    pushed = {w: 'cut' for w, _ in rows if w not in room}
+    cleaner.drop(words, pushed)
+    rows = [(w, n) for w, n in rows if w in room]
     names = {w for w in order if cleaner.is_talked_name(w)}
-    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
+    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, {**glued, **pushed}, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
                            options.max_pairs)
+    written = cleaner.names([w for w, _ in rows])  # before the elided parts come in: a lone "L" is a letter's name
+    rows = whole
+    short = cleaner.short_forms({w for w, _ in rows})
+    for w, _ in rows:
+        cleaner.dropped.pop(w, None)  # "l" was left out as a letter
     files = {
         'words.tsv': lines('%s\t%d' % row for row in rows),
         'bigrams.tsv': lines('%s %s\t%d' % pair for pair in pairs),
-        'names.tsv': lines(cleaner.names([w for w, _ in rows])),
-        'abbrev.tsv': lines(cleaner.short_forms()),
+        'names.tsv': lines(written),
+        'abbrev.tsv': lines(short),
     }
     whole = talk.count + wiki.count
     dropped = lines('%s\t%d\t%s' % (w, whole[w], why) for w, why in sorted(cleaner.dropped.items(), key=lambda x: (-whole[x[0]], x[0]))
@@ -341,7 +376,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.version < 1:
         parser.error('--version starts at 1')
-    others = [x for x in (OTHERS if args.others is None else args.others) if x != args.lang]
+    others = [x for x in (OTHERS if args.others is None else args.others) if base(x) != base(args.lang)]
     try:
         layout_row(args.lang)
         rules_of(args.lang)
