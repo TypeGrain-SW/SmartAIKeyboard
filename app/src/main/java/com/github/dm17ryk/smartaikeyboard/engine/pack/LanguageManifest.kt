@@ -71,7 +71,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 7
+        const val FORMAT = 8
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -267,6 +267,7 @@ data class LanguageManifest(
                 compoundJoints = obj.stringList("compoundJoints", 16, 4),
                 digraphs = digraphs(obj),
                 offeredLetters = letters(obj, "offeredLetters", 16),
+                elidedParts = obj.stringList("elidedParts", 128, 16) { if (it.all(Char::isLetter) && it == it.lowercase()) null else "not small letters" }.orEmpty(),
             )
             if (rules.compoundJoints != null && !rules.nounCapitals) obj.fail("compoundJoints", "needs nounCapitals")
             if (rules.offeredLetters.any { it.toString() !in rules.digraphs.values }) obj.fail("offeredLetters", "has a letter that is not in digraphs")

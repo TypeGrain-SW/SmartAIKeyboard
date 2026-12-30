@@ -119,6 +119,8 @@
     <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>
     <string name="learned_add_title">הוספת מילה ל-%1$s</string>
     <string name="learned_already">„%1$s” כבר נמצאת במילים שלכם.</string>
+    <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
+    <string name="learned_no_language">לאף שפה פעילה אין אותיות כאלה. הפעילו קודם את השפה בדף „שפות”.</string>
     <plurals name="learned_uses">
         <item quantity="one">שימוש אחד</item>
         <item quantity="two">שני שימושים</item>

@@ -21,7 +21,7 @@ cgg	Chiga	Latn	qwerty		unchecked		no table names the language; plain QWERTY is a
 cs	Czech	Latn	qwertz qwerty	a=á|c=č|d=ď|e=ě é|i=í|n=ň|o=ó|r=ř|s=š|t=ť|u=ů ú|y=ý|z=ž	checked	CLDR 42 android, CLDR 42 windows	
 cv	Chuvash	Cyrl	jcuken-ru	а=ӑ|е=ӗ|с=ҫ|у=ӳ	unchecked		no table names the language
 cy	Welsh	Latn	qwerty	a=á à â ä|e=é è ê ë|i=í ì î ï|o=ó ò ô ö|u=ú ù û ü|w=ẃ ẁ ŵ ẅ|y=ý ỳ ŷ ÿ	unchecked		no table names the language; plain QWERTY is assumed
-da	Danish	Latn	qwerty-da	a=å æ|o=ø	checked	CLDR 42 android, CLDR 42 windows	
+da	Danish	Latn	qwerty-da	a=å æ|e=é|o=ø	checked	CLDR 42 android, CLDR 42 windows	
 dav	Taita	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 de	German	Latn	qwertz qwertz-de	a=ä|o=ö|s=ß|u=ü	checked	CLDR 42 android, CLDR 42 windows	
 dje	Zarma	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed

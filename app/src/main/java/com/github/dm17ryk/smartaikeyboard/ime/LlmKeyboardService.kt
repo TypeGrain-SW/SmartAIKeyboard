@@ -31,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
+import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
@@ -705,6 +706,7 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
+        session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
         session.undoneWasDictated = learner::undoneWasDictated
         // Before the first dictionary loads, so it never offers one of them (#45).
@@ -3859,6 +3861,7 @@ class LlmKeyboardService : InputMethodService() {
                 val touches = session.currentTouches()
                 val autoCapital = session.autoCapital
                 val ownCapital = session.ownCapital
+                val elided = session.elided
                 val lang = typedIn ?: currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
@@ -3870,7 +3873,8 @@ class LlmKeyboardService : InputMethodService() {
                 lettersAsked = letters
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
+                    val result = if (elided != null) corrector.correctBehind(elided, checked, touches, autoCapital, ownCapital)
+                        else corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the

@@ -294,6 +294,14 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms('', 'hu'), forms('', 'hu'), .5, own=pack_words.OWN_WORDS['hu'])
         self.assertEqual(cleaner.accents({'torok': 1, 'török': 900, 'viz': 1, 'víz': 900}), {'viz': 'accent víz'})
 
+    def test_a_word_of_its_own_is_not_foreign_and_no_code(self):
+        for own in (pack_words.OWN_WORDS['da'], ()):
+            why = {'films': 'foreign', 'house': 'foreign', 'ask': 'code', 'ddr': 'code', 'mag': 'rare'}
+            cleaner = pack_words.Cleaner(forms('en', 'da'), forms('en ' + ' '.join(why), 'da'), .5, own=own)
+            cleaner.reason = why.get
+            self.assertEqual(sorted(cleaner.clean()), ['ask', 'en', 'films'] if own else ['en'])
+            self.assertEqual(cleaner.dropped, {w: r for w, r in why.items() if not own or w not in ('films', 'ask')})
+
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):
             counts = pack_words.Counts()

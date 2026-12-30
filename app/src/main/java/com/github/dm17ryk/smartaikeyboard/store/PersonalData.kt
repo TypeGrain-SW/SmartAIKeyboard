@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
@@ -249,6 +250,28 @@ class PersonalData @VisibleForTesting internal constructor(
                 !change(data.words) -> Edited.UNCHANGED
                 store.broken -> Edited.NOT_KEPT
                 store.save(lang, data.words, data.model) -> Edited.SAVED
+                else -> {
+                    saver.changed() // the changes were given back: the timer writes them
+                    Edited.NOT_SAVED
+                }
+            }
+        }, done)
+
+    /**
+     * [word] of [from], edited on a page to [to], whose letters are of the language [home] (#1086): it goes there with
+     * its uses and marks, and on the Removed list of [from], which does not say what it became: deleting the word in
+     * [home] clears such notes in its own language only (#750), and the spelling would stay here. The new list is written first: when that fails, the word
+     * stays in the old one too, so a stop before the next save never loses it. [done] hears what it came to, or the error.
+     */
+    fun moveWord(from: String, word: String, home: String, to: String, now: Long, done: (Result<Edited>) -> Unit) =
+        with(home, { target ->
+            val source = load(from) // before any change: it may not be readable
+            fun leave() = source.words.remove(word, RemovedReason.EDITED, now)
+            val entry = source.words.get(word)
+            when {
+                entry == null || !target.words.takeIn(entry, to) -> Edited.UNCHANGED
+                store.broken -> Edited.NOT_KEPT.also { leave() }
+                store.save(home, target.words, target.model) && leave() && store.save(from, source.words, source.model) -> Edited.SAVED
                 else -> {
                     saver.changed() // the changes were given back: the timer writes them
                     Edited.NOT_SAVED

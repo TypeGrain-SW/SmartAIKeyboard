@@ -172,6 +172,11 @@ class PackSourceTest {
     }
 
     @Test
+    fun `parts written onto the next word need format 8 (#1051)`() {
+        assertEquals(8, PackFormat.needed(source(emptyMap(), LanguageRules(elidedParts = listOf("l")))))
+    }
+
+    @Test
     fun `a slip after one letter needs format 4 (#906)`() {
         for (line in listOf("ци\tцы\t0.3", "ци\tцы\t0.3\tkeys")) assertEquals(line, 4, needed(LanguageEntry.SPELLING, line))
     }
@@ -224,8 +229,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 9, "minFormat": 8}""")
-        assertEquals(ManifestResult.TooNew(8), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 10, "minFormat": 9}""")
+        assertEquals(ManifestResult.TooNew(9), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }
