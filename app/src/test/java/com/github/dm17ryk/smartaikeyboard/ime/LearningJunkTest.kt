@@ -265,6 +265,22 @@ class LearningJunkTest {
         assertEquals("что и что т ", editor.toString())
     }
 
+    /** The third field in which it is kept learns the word; the user then fixes it by hand before sending. */
+    @Test
+    fun `a word learned by picking it back is forgotten when it is fixed after all (#918)`() {
+        repeat(2) {
+            type("клавиаткрв ")
+            undoKept()
+            send(readable = false)
+        }
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        learner.onReplaced(CommittedWord("клавиатура", "клавиаткрв", corrected = false, touches = null, picked = true), "", fieldStart = true, fix = "клавиатура" to "клавиаткрв")
+        assertTrue(ru.isKnown("клавиаткрв"))
+        send() // the text reads "клавиатура"
+        assertFalse(ru.isKnown("клавиаткрв"))
+    }
+
     @Test
     fun `an undo kept in a second message learns the word`() {
         repeat(2) {
