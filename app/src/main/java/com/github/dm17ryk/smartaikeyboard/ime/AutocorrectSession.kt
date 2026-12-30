@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.ElidedPart
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
@@ -10,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.SharedLetters
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -104,9 +106,9 @@ class AutocorrectSession(
     /** The languages with the letters of this page whose words are at hand (#980); null with fewer than two: the page's corrector answers alone. */
     var shared: () -> SharedLetters? = { null }
 
-    /** [shared] after what stands [around] the word, to correct it with; null as there. [chosen]: see [pageChosen]. */
+    /** [shared] after what stands [around] the word, to correct it with; null as there, and behind an elided part ("l'", #1051), which is of the page's language. [chosen]: see [pageChosen]. */
     fun reading(around: WordBefore, chosen: Boolean = pageChosen): SharedLetters.Reading? =
-        if (typedIn != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen)
+        if (typedIn != null || elided != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen)
 
     /** The corrector of a language while it is kept ready (#976): the user's words are added to the one of their own language (#979). */
     var correctorOf: (lang: String) -> Corrector? = { null }
@@ -254,6 +256,8 @@ class AutocorrectSession(
         val journaled: String? = null,
         val lastJournaled: Boolean = true,
         val unasked: Long? = null,
+        /** Of a word behind an elided part, which has no journal entry ([undoneBehind], #1051). */
+        val behind: Boolean = false,
     )
 
     /** The undo of a re-check the last word just made (#495), until the mark that ended it is in ([onSeparator]). */
@@ -420,6 +424,7 @@ class AutocorrectSession(
     fun fieldStarted() {
         leftWord = null
         wordStart = null
+        undoneBehind.clear()
     }
 
     /**
@@ -575,6 +580,17 @@ class AutocorrectSession(
      * the word is known, so it is neither corrected nor merged.
      */
     private var attached = false
+    /**
+     * The elided part of the language that the word being typed is [attached] to ("l'" of "l'homme", #1051): its letters
+     * are a word to correct like any other. Null behind any other apostrophe ("didn't", "o'clock"). Like every word behind
+     * an apostrophe it is not journaled (FinalEditLearner), nor joined with the words around it.
+     */
+    var elided: ElidedPart? = null
+        private set
+    /** The word being typed is only a part of one, which nothing can be told of. */
+    private val fragment: Boolean get() = attached && elided == null
+    /** The corrections behind an elided part that were undone in this field (#410): these words have no journal entry to tell. */
+    private val undoneBehind = HashSet<Pair<String, String>>()
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -843,6 +859,7 @@ class AutocorrectSession(
             val inQuoted = text.firstOrNull()?.let { it in HEBREW_LETTERS } == true && afterInnerQuote()
             restoreBeforeInnerQuote(inQuoted)
             attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true || inQuoted
+            elided = if (attached && !inQuoted) elidedBefore() else null
             if (attached) noWordAtMark()
         }
         word.append(text)
@@ -853,6 +870,15 @@ class AutocorrectSession(
         // Left unfinished ([reset]), it is learned by what stands before it: the cursor may be elsewhere by then (#979).
         if (fresh && learningEnabled && (corrector() == null || languagesNow() != null)) wordBefore()
         onWordChanged(currentWord)
+    }
+
+    /** The elided part right before the cursor ([elided]); null in a language that has none. */
+    private fun elidedBefore(): ElidedPart? {
+        val parts = corrector()?.elidedParts?.takeIf { it.isNotEmpty() } ?: return null
+        val asked = CONTEXT_CHARS + ElidedPart.READ
+        val before = target.textBefore(asked)?.toString() ?: return null
+        val part = ElidedPart.endOf(before, atFieldStart = before.length < asked, parts) ?: return null
+        return ElidedPart(part, previousWordOf(before.dropLast(part.length + 1), atFieldStart = before.length < asked))
     }
 
     /**
@@ -947,7 +973,7 @@ class AutocorrectSession(
      * [word] as the corrector should see it: in one alphabet when look-alike letters allow it (#245).
      * A fragment ([continuesText]) is only part of a word, so it is left as it is.
      */
-    fun unmixed(word: String): String = if (attached) word else ScriptNormalizer.normalize(word, typedIn.let { if (it != null) it.script else script })
+    fun unmixed(word: String): String = if (fragment) word else ScriptNormalizer.normalize(word, typedIn.let { if (it != null) it.script else script })
 
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
@@ -985,6 +1011,7 @@ class AutocorrectSession(
         word.append(existing)
         touches.addAll(touchesBack(existing))
         attached = false
+        elided = null
         replacesUndone = restored?.lastJournaled == true
         editRestored()
         trace("pick_up", listOf("word" to existing, "undone" to replacesUndone))
@@ -1285,6 +1312,7 @@ class AutocorrectSession(
                 // went (edits) is worked out by WordFree.extra, only when the event is recorded.
                 "len" to u.original.length,
             ))
+            if (u.behind) undoneBehind += u.original.lowercase() to u.committed.trimEnd().lowercase()
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
             restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled)
@@ -1526,6 +1554,7 @@ class AutocorrectSession(
             return
         }
         val asTyped = currentWord
+        val behind = elided?.takeIf { corrector() != null }
         if (pending != null && attached && finishContraction(pending, asTyped, trailing, inLink)) return
         // Acronyms and transliterations ("צה״ל", "צ׳רלי") and letters chosen with a stress mark or
         // dagesh ("за́мок", "בּ") are not in the dictionary: keep them as typed. Not a mark the language writes like
@@ -1536,7 +1565,7 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        val checkable = correctionEnabled && !cut && !attached && !hasUncheckedMark(asTyped) && emojiCodeAt() == null && !emoticon
+        val checkable = correctionEnabled && !cut && (!attached || behind != null) && !hasUncheckedMark(asTyped) && emojiCodeAt() == null && !emoticon
         // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
         // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",
         // "как - то", "по- моему"): joined with the words beside it, as typed, never corrected ([hyphenParts]).
@@ -1554,7 +1583,7 @@ class AutocorrectSession(
         val context = around.word
         // "shооt" typed across a language switch is checked, and committed, as "shoot" (#245).
         val typed = if (correctable) unmixed(asTyped) else asTyped
-        val fixedFragment = if (correctionEnabled && !cut && attached) unmixFragment(asTyped) else null
+        val fixedFragment = if (correctionEnabled && !cut && fragment) unmixFragment(asTyped) else null
         val touched = touches.toList()
         val capital = autoCapital
         val own = ownCapital
@@ -1564,7 +1593,7 @@ class AutocorrectSession(
         touches.clear()
         onWordChanged("")
         // Of the languages with these letters, the one of the last words leads (#980).
-        val reading = if (correctable && !address) corrector()?.let { reading(around, chosen) } else null
+        val reading = if (correctable && !address && behind == null) corrector()?.let { reading(around, chosen) } else null
         val c = if (correctable) reading?.lead?.corrector ?: corrector() else null
         // A word left open at a hyphen is only joined: the corrector never reads it on its own.
         val joiner = if (joinable) corrector() else null
@@ -1594,7 +1623,8 @@ class AutocorrectSession(
         }
 
         val answer = reading?.correct(typed, touched, capital, own)
-        val result = if (address) null else answer?.result ?: c?.correct(typed, context, touched, capital, around.cue, own, around.said)
+        val result = if (address) null else if (behind != null) c?.correctBehind(behind, typed, touched, capital, own)
+            else answer?.result ?: c?.correct(typed, context, touched, capital, around.cue, own, around.said)
         // What its own corrector goes on with: the words of the other languages are for the strip only.
         val answered = answer?.own ?: result
         val ofLead = answer == null || answer.part === reading.lead
@@ -1605,7 +1635,9 @@ class AutocorrectSession(
         val suggested = result?.let { autoCorrection(it, typed, identifier) }
             ?.takeIf { autoCorrectEnabled && !shortForm && !cutShort && !keepAsTyped && elsewhere == null }
         // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
-        if (apostrophe != null && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
+        // Nor behind an elided part, or for one: what follows it is a word of its own (#1051).
+        val waits = behind == null && c?.elidedParts?.contains(typed.lowercase()) != true
+        if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
@@ -1660,7 +1692,7 @@ class AutocorrectSession(
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
                 replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence, pickedUp = madeFrom))
-        } else if ((correctable || joinable) && late == null) {
+        } else if ((correctable || joinable) && late == null && behind == null) {
             // A word left open at a hyphen too: a join with the words after it takes its entry's place.
             // The word before changed: its entry, still the journal's last, is now the correction.
             if (recheck != null) {
@@ -1679,6 +1711,7 @@ class AutocorrectSession(
         undo = when {
             split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
             recheck != null -> recheckUndo(recheck, out, trailing, if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null)
+            auto != null && behind != null -> Undo(out + trailing, asTyped, learnWord = null, journaled = "", lastJournaled = false, behind = true)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
             else -> null
         }
@@ -1692,7 +1725,7 @@ class AutocorrectSession(
         // A word of an address is never merged with the words before it either; nor the words of a split.
         // A word left open at a hyphen stays there too: for a join ([hyphenParts]), and so a word before it
         // finished while the corrector loaded is still checked once it is there ([checkLate], #796).
-        val mergeable = trailing == " " && (correctable || joinable) && !address
+        val mergeable = trailing == " " && (correctable || joinable) && !address && behind == null
         val before = when {
             split != null -> emptyList()
             // The word before as it is now, never read again.
@@ -1704,7 +1737,9 @@ class AutocorrectSession(
             said = if (answer != null) reading?.saidIn(answer.part) else around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
-        if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
+        if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) {
+            correctedAtMark = if (behind == null) CorrectedAtMark(typed, out, next, id, entry) else CorrectedAtMark(typed, out, next, id, entry, journal = emptyList())
+        }
         if (late != null || waiting.isNotEmpty()) addWaiting(finished, lastEntry)
         // The corrector came while the words before this one were being typed.
         merger?.let(::checkLate)
@@ -1811,7 +1846,7 @@ class AutocorrectSession(
         // Typed while the dictionary loaded, or in another language: "col·legi" is no typo of an English word (#994).
         if (typed.any { it in WordMarks.letters } && hasUncheckedMark(typed)) return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
-        if (rejectedHere(typed, auto)) return null
+        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
@@ -1880,7 +1915,7 @@ class AutocorrectSession(
         at.journal.forEach { onCommitted(it.copy(address = true)) }
         // What the letter starts may still turn out to be no address (#774). Not after a one-letter word:
         // "не т.е" and "at e.g" are the abbreviations of #377, and so are "т.е" and "и.о" typed alone.
-        if (letter && !casing && at.mark == PERIOD && at.typed.substringAfterLast(' ').length > 1) keptAtMark = KeptAtMark(at, undo)
+        if (letter && !casing && at.mark == PERIOD && at.journal.isNotEmpty() && at.typed.substringAfterLast(' ').length > 1) keptAtMark = KeptAtMark(at, undo)
     }
 
     /**
@@ -2196,7 +2231,7 @@ class AutocorrectSession(
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
         !correctionEnabled -> "off"
         cut -> "cut"
-        attached -> "fragment"
+        fragment -> "fragment"
         hasUncheckedMark(typed) -> "marks"
         emoticon -> "emoticon"
         hyphenAtEnd(typed) -> "hyphen"

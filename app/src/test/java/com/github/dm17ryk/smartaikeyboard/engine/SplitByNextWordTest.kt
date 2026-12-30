@@ -77,6 +77,27 @@ class SplitByNextWordTest {
     }
 
     @Test
+    fun `a name of the list typed with its capital stays whole (#1081)`() {
+        // Rare beside its two halves, as the Czech pack counts them: "Včera jsem viděl Toma v parku".
+        val words = Lexicon.load("tom\t24000000\na\t30000000\nv\t20000000\nviděl\t200000\ntoma\t8311\nparku\t30000\n".reader().buffered())
+        val pairs = BigramModel.load("tom a\t9000\na v\t90000\nv parku\t5000\nviděl tom\t50\n".reader().buffered(), words)
+        val cs = Languages.buildCorrector(LanguageRules.DEFAULT, words, TestData.letterRows("en"), true, bigrams = pairs,
+            properNouns = ProperNouns.load("Toma\n".reader().buffered()))
+        assertEquals("tom a", made(cs, "toma", "viděl", "v"))
+        assertNull(made(cs, "Toma", "viděl", "v"))
+        // At the start of a sentence every word has a capital.
+        assertEquals("Tom a", made(cs, "Toma", BigramModel.START, "v"))
+        // Names of the English and Russian lists.
+        val enNames = TestData.corrector("en", withNames = true)
+        val ruNames = TestData.corrector("ru", withNames = true)
+        for ((c, word, around) in listOf(Triple(enNames, "Justin", "what" to "the"), Triple(enNames, "Isis", "what" to "the"),
+            Triple(ruNames, "Нина", "его" to "втором"), Triple(ruNames, "Яна", "что" to "день"))) {
+            assertTrue(word, made(c, word.lowercase(), around.first, around.second) != null)
+            assertNull(word, made(c, word, around.first, around.second))
+        }
+    }
+
+    @Test
     fun `a word the user kept is never split`() {
         val c = TestData.corrector("ru")
         assertEquals("так ты", made(c, "такты", null, "думаешь"))

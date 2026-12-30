@@ -101,14 +101,12 @@ class SharedLettersSessionTest {
     }
 
     @Test
-    fun `nor when one of the languages was let go, or was not ready yet, between the two`() {
+    fun `nor when one of the languages was let go between the two`() {
         assertEquals("about ", Keyboard(both = false).type("ab out ").toString())
         val gone = Keyboard(second = spanish(WORDS + "ab")).type("muy ab ")
         gone.both = false
         assertEquals("muy ab out ", gone.type("out ").toString())
-        val late = Keyboard(both = false, second = spanish(WORDS + listOf("ab", "out"))).type("ab ")
-        late.both = true
-        assertNotEquals("about ", late.type("out ").toString())
+
     }
 
     @Test

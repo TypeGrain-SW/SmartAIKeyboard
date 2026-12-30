@@ -132,6 +132,15 @@ class Pack(unittest.TestCase):
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
         self.assertEqual(make_pack.manifest_of('el', 1, {}, [])['rules'], {'finalForms': {'ς': 'σ'}})
+        self.assertIn('dell', make_pack.manifest_of('it', 1, {}, [])['rules']['elidedParts'])
+        self.assertEqual(make_pack.manifest_of('fr', 1, {}, [])['minFormat'], 8)  # an older app would refuse the rule
+
+    def test_the_german_pack_says_how_its_nouns_are_written(self):
+        german = make_pack.manifest_of('de', 1, {}, [])
+        self.assertEqual(german['rules'], {'nounCapitals': True, 'compoundJoints': ['s', 'n', 'en', 'es'], 'offeredLetters': 'ß',
+                                           'digraphs': {'ae': 'ä', 'oe': 'ö', 'ue': 'ü', 'ss': 'ß'}})
+        self.assertEqual((german['format'], german['minFormat']), (7, 7))
+        self.assertLess(make_pack.manifest_of('es', 1, {}, [])['minFormat'], 7)
 
     def test_the_elided_letter_is_a_word_but_no_name(self):
         with tempfile.TemporaryDirectory() as root:
@@ -338,6 +347,14 @@ class Pack(unittest.TestCase):
                 rows['es'] = {'letters': 'a b ñ'}
                 self.assertNotEqual(make_pack.state('es', path, None), spanish)
                 self.assertEqual(make_pack.state('fr', path, None), french)
+
+    def test_a_damaged_entry_is_read_when_the_pack_has_the_word(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('ѣѣѡѯ\nkotka\n')  # "туся", and a word of other letters
+            self.assertEqual(make_pack.rude_words([path], {'туся': 1, 'мята': 1}, 'bg'), ['туся'])
+            self.assertEqual(make_pack.rude_words([path], {}, 'bg'), [])
 
     def test_an_ordinary_word_of_a_rude_list_is_offered(self):
         with tempfile.TemporaryDirectory() as root:

@@ -100,6 +100,10 @@ class MarksAndApostropheLetters(unittest.TestCase):
         self.assertEqual(['și', 'țară'], self.words('ro', 'şi Ţară'))
         self.assertEqual(['scène', 'enquête', 'à', 'één', 'coördinatie', 'ijsland'], self.words('nl', 'scène enquête à één coördinatie IJsland'))
 
+    def test_danish_has_its_accent_and_bulgarian_its_pronoun(self):
+        self.assertEqual(['én', 'idé', 'på', 'får'], self.words('da', 'én idé på får'))
+        self.assertEqual(['й', 'ѝ', 'ѝ'], self.words('bg', 'й ѝ и\u0300'))
+
     def test_turned_comma_letter(self):
         self.assertEqual(['oʻzbek'] * 4 + ['bogʻ', 'maʼno'], self.words('uz', "oʻzbek o‘zbek o'zbek o’zbek bog‘ ma'no"))
         self.assertEqual(['ʻokina', 'hawaiʻi', 'hawaiʻi'], self.words('haw', "ʻokina Hawai‘i Hawai'i"))

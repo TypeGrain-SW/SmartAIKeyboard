@@ -32,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
+import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
@@ -3862,7 +3863,7 @@ class LlmKeyboardService : InputMethodService() {
                 val touches = session.currentTouches()
                 val autoCapital = session.autoCapital
                 val ownCapital = session.ownCapital
-
+                val elided = session.elided
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 // A dictated word was not typed on any letters (#947).
@@ -3879,7 +3880,8 @@ class LlmKeyboardService : InputMethodService() {
                 lettersAsked = letters
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = ask()
+                    val result = if (elided != null) corrector.correctBehind(elided, checked, touches, autoCapital, ownCapital)
+                        else ask()
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
