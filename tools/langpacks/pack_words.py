@@ -49,10 +49,22 @@ CODE_SHARE, CODE_INSIDE = 0.8, 0.4
 NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
-HOME_LOWER, HOME_SHARE = 0.9, 0.5
+# A word another language has too stays: (written small so often, beside words of the language so often), one is enough.
+AT_HOME = ((0.9, 0.5), (0.5, 0.65), (0.3, 0.9))
 ACCENT_RATIO, ACCENT_RATIO_KNOWN, ACCENT_RATIO_FORM = 40, 100, 110
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
+# Words of their own that look like a slip of a much commoner one ("kokken" are cooks, "koken" is to cook) or like one
+# without its accents ("torok" is a throat, "török" a Turk). Found by reading dropped.tsv.
+OWN_WORDS = {
+    'cs': {'cela', 'diva', 'hodnoceni', 'narozeni', 'postaveni', 'potvrzeni', 'propojeni', 'rozbit', 'rozhodnuti', 'spojeni', 'statu',
+           'tyrani', 'vedeni', 'vesel', 'vesla', 'vola'},
+    'hu': {'agyak', 'agyra', 'anyanyelvet', 'aranyban', 'bejelentettek', 'elhalasztottak', 'felni', 'hattal', 'karos', 'kimutattak',
+           'mezon', 'omlik', 'peremen', 'rajon', 'termes', 'tettel', 'torok', 'utalja'},
+    'nl': {'kokken', 'latten', 'schol', 'strek'},
+    'ro': {'chelie'},
+    'sv': {'ide', 'iden', 'matten'},
+}
 KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
@@ -63,6 +75,8 @@ NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, s
 FRAME, MAX_FRAME = 4, 1000
 # What a language writes with an apostrophe onto the next word (with_elided). It is a list, since names have one, too: "O'Brien".
 ELIDED = {
+    'nl': ['d', 'm', 'z'],  # "m'n", "z'n", "d'r"; what stands behind the sign ("'s", "'t") the app leaves as it is
+    'el': 'μ σ τ θ γι απ παρ μετ κατ αφ εφ υπ κι ν ούτ τίποτ'.split(),  # "σ'αγαπώ", "απ'το"
     'pt': ['d'],  # "copo d'água"
     'fr': 'c d j l m n s t qu jusqu lorsqu puisqu quoiqu quelqu presqu aujourd'.split(),
     'it': 'c d l m n s t v un all dell nell dall sull coll quell quest cos dov com quand anch dev gl gliel qualcos nient bell sant grand '
@@ -236,10 +250,11 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None):
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=()):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
         self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
+        self.own = own  # OWN_WORDS
         self.dropped = {}
 
     def capital_share(self, word, sources=None):
@@ -285,9 +300,15 @@ class Cleaner:
         return any(o.count[word] >= FOREIGN_MIN and o.share(word) >= FOREIGN_RATIO * own for o in self.foreign)
 
     def doubtful(self):
-        """The words left out as foreign that are written small: "lire" is French, but also the money of Italy."""
-        return {w for w, why in self.dropped.items() if why == 'foreign' and self.wiki.lower[w] >= HOME_LOWER * (self.wiki.lower[w] + self.wiki.capital[w])
-                and self.wiki.lower[w]}
+        """The words left out as foreign that are often written small, and how often each must stand among words of the
+        language: "lire" is French, but also the money of Italy, and Romanian has "studio" and "premier"."""
+        out = {}
+        for word, why in self.dropped.items():
+            small = self.wiki.lower[word]
+            need = [share for least, share in AT_HOME if small and small >= least * (small + self.wiki.capital[word])]
+            if why == 'foreign' and need:
+                out[word] = min(need)
+        return out
 
     def clean(self, at_home=None):
         """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted.
@@ -324,7 +345,7 @@ class Cleaner:
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
                     if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
                         ratio = ACCENT_RATIO_FORM
-                    if word == plain and words[word] * ratio <= words[best]:
+                    if word == plain and words[word] * ratio <= words[best] and word not in self.own:
                         out[word] = 'accent ' + best
         return out
 
@@ -338,7 +359,7 @@ class Cleaner:
         out = {}
         least = min(SLIP_RATIO.values())
         for word in order:
-            if len(word) < SLIP_MIN_LENGTH or self.talk.count[word] >= KNOWN:
+            if len(word) < SLIP_MIN_LENGTH or self.talk.count[word] >= KNOWN or word in self.own:
                 continue
             for meant in dict.fromkeys(m for key in sorted(deletions(word) | {word}) for m in near.get(key, ())):
                 if words[meant] < least * words[word]:
@@ -391,19 +412,19 @@ class Cleaner:
         return sorted(out)
 
 def at_home(paths, words, kept, lowered):
-    """Those of [words] that mostly stand between words of the language: a foreign one stands in a title or a quotation,
-    beside others of its kind ("with", "und")."""
+    """Those of [words] (word: share) that stand between words of the language that often: a foreign one stands in a title
+    or a quotation, beside others of its kind ("with", "und")."""
     seen, home = collections.Counter(), collections.Counter()
     for line in lines_of(paths):  # the same sentences the words were counted from
         line = line.split()
-        if words.isdisjoint(line):
+        if words.keys().isdisjoint(line):
             continue
         for i, word in enumerate(line):
             if word in words:
                 beside = [w for w in line[max(0, i - 1):i] + line[i + 1:i + 2] if w != PART]
                 seen[word] += 1
                 home[word] += bool(beside) and all(lowered(w) in kept for w in beside)
-    return {w for w, n in home.items() if n >= HOME_SHARE * seen[w]}
+    return {w for w, n in home.items() if n >= words[w] * seen[w]}
 
 
 def ranked(words, limit):
