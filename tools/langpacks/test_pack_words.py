@@ -215,6 +215,13 @@ class Words(unittest.TestCase):
         text = '\n'.join(['o Tomun evi'] * 9 + ['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9 + ['bu bir-biri idi'] * 3 + ['bu birbiri idi'] * 9)
         cleaner = pack_words.Cleaner(forms(text, 'az'), forms('', 'az'), .5, lang='az')
         self.assertEqual(cleaner.joined(['tom', 'tom-un', 'tomun', 'bir-biri', 'birbiri']), {'tom-un': 'joined tomun'})
+        # Left out as a name of too few pages, the joined form comes back; one that Tatoeba hardly has does not count.
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (True, False))
+        text = '\n'.join(['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9)
+        cleaner = pack_words.Cleaner(forms(text, 'az'), forms('\n'.join(['o Tomun evi'] * 100), 'az'), .5, lang='az')
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (False, True))
 
     def test_an_azerbaijani_word_without_its_letters(self):
         words = {'ile': 1, 'ilə': 200, 'artiq': 1, 'artıq': 200, 'cin': 1, 'çin': 200}

@@ -432,7 +432,12 @@ class Cleaner:
         for word in sorted(back.union(at_home(self.doubtful(), kept) if at_home else ())):
             kept[word] = self.frequency(word)
             del self.dropped[word]
-        for rule in (self.joined, self.accents, self.slips):
+        joined = self.joined(kept)
+        for word in sorted({why.split(' ')[1] for why in joined.values()} - set(kept)):
+            kept[word] = self.frequency(word)
+            del self.dropped[word]
+        self.drop(kept, joined)
+        for rule in (self.accents, self.slips):
             self.drop(kept, rule(kept))
         return kept
 
@@ -443,11 +448,13 @@ class Cleaner:
 
     def joined(self, words):
         """Tatoeba writes "Tomun" and sometimes "Tom-un": beside the commoner joined form of a name the other goes. A name of
-        Tatoeba counts by its share in Wikipedia, and one that is not there would keep a far too high count."""
+        Tatoeba counts by its share in Wikipedia, and one that is not there would keep a far too high count. The joined form
+        must be one of the [words] or KNOWN in Tatoeba: [clean] then takes it back, so that one of the two always stays."""
         def count(word):
             return self.talk.count[word] + self.wiki.count[word]
         return {word: 'joined ' + word.replace('-', '') for word in words
-                if '-' in word and self.is_talked_name(word.split('-')[0]) and count(word.replace('-', '')) >= JOINED_RATIO * count(word)}
+                if '-' in word and (word.replace('-', '') in words or self.talk.count[word.replace('-', '')] >= KNOWN)
+                and self.is_talked_name(word.split('-')[0]) and count(word.replace('-', '')) >= JOINED_RATIO * count(word)}
 
     def accents(self, words):
         groups = collections.defaultdict(list)
