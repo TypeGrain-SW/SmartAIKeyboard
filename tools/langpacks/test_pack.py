@@ -145,7 +145,9 @@ class Pack(unittest.TestCase):
     def test_packs_without_noun_capitals_name_their_joints(self):
         dutch = make_pack.manifest_of('nl', 1, {}, [])
         self.assertEqual((dutch['rules'], dutch['format'], dutch['minFormat']), ({'compoundJoints': ['s', 'en', 'e']}, 9, 9))
-        self.assertEqual([lang for lang in ('da', 'fi', 'hu', 'nb', 'sv') if 'compoundJoints' in make_pack.rules_of(lang)], ['da', 'nb', 'sv'])
+        self.assertEqual([lang for lang in ('cs', 'da', 'en', 'fi', 'hu', 'nb', 'ru', 'sv') if 'compoundJoints' in make_pack.rules_of(lang)],
+                         ['da', 'fi', 'hu', 'nb', 'sv'])
+        self.assertEqual(make_pack.manifest_of('hu', 1, {}, [])['minFormat'], 9)  # no joint is a rule, too
         self.assertEqual(make_pack.manifest_of('de', 1, {}, [])['minFormat'], 7)  # as before
 
     def test_the_elided_letter_is_a_word_but_no_name(self):
