@@ -81,23 +81,25 @@ class SameLettersEvalTest {
         if (only == null) time()
     }
 
-    /** `SAME_ASK=en-es:say hello to|jow,...`: what each language and both together answer, to see why. */
+    /** `SAME_ASK=en-es:say hello to|jow,...;en-fr:i|dont`: what each language and both together answer, to see why. */
     @Test
     fun `explain single words (opt in)`() {
         val ask = System.getenv("SAME_ASK")
         assumeTrue("set SAME_ASK, TYPEGRAIN_PACKS and TYPEGRAIN_TEXTS", ask != null && packs != null)
-        load("es", "qwerty")
-        load("uk", "jcuken-uk")
-        val (languages, before, typed) = Regex("([a-z-]+):([^|]*)\\|(.*)").matchEntire(ask!!)!!.destructured
-        val parts = languages.split('-').map { SharedLetters.Part(it, SimLanguage.load(it).corrector) }
-        val words = before.split(' ').filter { it.isNotEmpty() }.asReversed()
-        val previous = words.firstOrNull() ?: BigramModel.START
-        fun show(r: com.github.dm17ryk.smartaikeyboard.engine.Corrector.Result) =
-            "${r.autoCorrection} kept=${r.kept} known=${r.typedIsKnown} " + r.suggestions.take(4).map { "${it.text} %.1f".format(Locale.ROOT, it.score) }
-        for (word in typed.split(',')) {
-            println("ASK $word")
-            for (p in parts) println("ASK   ${p.lang}: " + show(p.corrector.correct(word, previous)))
-            SharedLetters(parts).reading(previous, previous, words, words).correct(word).let { println("ASK   both, ${it.part.lang}: " + show(it.result)) }
+        for (one in ask!!.split(';')) {
+            val (languages, before, typed) = Regex("([a-z-]+):([^|]*)\\|(.*)").matchEntire(one)!!.destructured
+            println("ASK == $one")
+            for (lang in languages.split('-')) if (lang !in TestData.shippedLanguages) load(lang, if (lang == "uk") "jcuken-uk" else "qwerty")
+            val parts = languages.split('-').map { SharedLetters.Part(it, SimLanguage.load(it).corrector) }
+            val words = before.split(' ').filter { it.isNotEmpty() }.asReversed()
+            val previous = words.firstOrNull() ?: BigramModel.START
+            fun show(r: com.github.dm17ryk.smartaikeyboard.engine.Corrector.Result) =
+                "${r.autoCorrection} kept=${r.kept} known=${r.typedIsKnown} " + r.suggestions.take(4).map { "${it.text} %.1f".format(Locale.ROOT, it.score) }
+            for (word in typed.split(',')) {
+                println("ASK $word")
+                for (p in parts) println("ASK   ${p.lang}: " + show(p.corrector.correct(word, previous)))
+                SharedLetters(parts).reading(previous, previous, words, words).correct(word).let { println("ASK   both, ${it.part.lang}: " + show(it.result)) }
+            }
         }
     }
 

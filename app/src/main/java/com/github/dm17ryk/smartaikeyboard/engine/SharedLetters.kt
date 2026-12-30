@@ -140,14 +140,22 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             return typed >= rules.common || typed - behind[i] >= meant - rules.rarer
         }
 
-        private fun score(i: Int, s: Corrector.Suggestion) = s.score - behind[i]
+        /**
+         * What a suggestion of the language [i] counts in the choice. The word that language puts in counts as the best of its
+         * words, also when a table or a rule chose it ("don't" for "dont") and its own score is low.
+         */
+        private fun score(i: Int, r: Corrector.Result, s: Corrector.Suggestion): Double {
+            if (!isFix(r, s)) return s.score - behind[i]
+            val best = r.suggestions.filter { !it.offeredOnly && it.kind != Corrector.Kind.COMPLETION }.maxOfOrNull { it.score } ?: s.score
+            return maxOf(best, s.score) + AHEAD - behind[i]
+        }
 
         /** The suggestions of all [results]: [typed] with its accents, then the best first, no more of them than one language gives. */
         private fun merged(typed: String, results: List<Pair<Int, Corrector.Result>>): List<Corrector.Suggestion> =
-            results.flatMap { (i, r) -> r.suggestions.filter(::scored).map { score(i, it) to it } }
+            results.flatMap { (i, r) -> r.candidates().filter { counts(r, it) }.map { score(i, r, it) to it } }
                 .sortedWith(compareByDescending<Pair<Double, Corrector.Suggestion>> { onlyMarksDiffer(it.second.text, typed) }.thenByDescending { it.first })
-                .map { it.second }.distinctBy { it.text.lowercase(Locale.ROOT) }.take(results.maxOf { (_, r) -> r.suggestions.count(::scored) })
-                .let { list -> results.flatMap { (_, r) -> r.suggestions.filterNot(::scored) }.firstOrNull()?.let { list.take(1) + it + list.drop(1) } ?: list }
+                .map { it.second }.distinctBy { it.text.lowercase(Locale.ROOT) }.take(results.maxOf { (_, r) -> r.suggestions.count { counts(r, it) } })
+                .let { list -> results.flatMap { (_, r) -> r.suggestions.filterNot { counts(r, it) } }.firstOrNull()?.let { list.take(1) + it + list.drop(1) } ?: list }
 
         /** The answer for a word that no language knows, from the [results] of all, the leading one first. */
         private fun bestOf(typed: String, results: List<Pair<Int, Corrector.Result>>): Answer {
@@ -155,10 +163,8 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             class Fix(val at: Int, val result: Corrector.Result, val text: String, val score: Double)
             val fixes = results.mapNotNull { (i, r) ->
                 val text = r.autoCorrection?.takeIf { fitsPage(parts[i], it, typed) } ?: return@mapNotNull null
-                // What a language puts in counts as the best of its words, also when a table or a rule chose it ("I'm" for
-                // "im") and its score in the list is low, or it is not in the list.
-                val scores = r.candidates().filter(::scored).filter { it.kind != Corrector.Kind.COMPLETION || it.text.equals(text, ignoreCase = true) }.map { it.score }
-                Fix(i, r, text, (scores.maxOrNull() ?: rules.missing) - behind[i])
+                val shown = r.candidates().firstOrNull { isFix(r, it) } // none: a rule wrote it, and the list does not have it
+                Fix(i, r, text, score(i, r, shown ?: Corrector.Suggestion(text, rules.missing, 0.0, Corrector.Kind.CORRECTION)))
             }
             // "manana" is "mañana" with the accents left out, however near "banana" is: such a word goes before all others,
             // and when its language only offers it, no other language's word goes in.
@@ -166,7 +172,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             val best = (if (twins.isEmpty()) fixes else fixes.filter { onlyMarksDiffer(it.text, typed) || it.at in twins }).maxByOrNull { it.score }
                 ?: return results[0].let { (i, r) -> Answer(r.copy(suggestions = suggestions, autoCorrection = null, kept = r.kept ?: Corrector.Kept.OFFERED, capitalized = false, nameCue = false), parts[i], r) }
             val rival = results.filter { it.first != best.at }.flatMap { (i, r) ->
-                r.suggestions.filter { scored(it) && it.kind != Corrector.Kind.COMPLETION && !it.text.equals(best.text, ignoreCase = true) }.map { score(i, it) }
+                r.suggestions.filter { counts(r, it) && it.kind != Corrector.Kind.COMPLETION && !it.text.equals(best.text, ignoreCase = true) }.map { score(i, r, it) }
             }.maxOrNull()
             if (rival != null && !onlyMarksDiffer(best.text, typed) && best.score - rival < rules.margin) {
                 return Answer(best.result.copy(suggestions = suggestions, autoCorrection = null, kept = Corrector.Kept.MARGIN, capitalized = false, nameCue = false), parts[best.at], best.result)
@@ -202,8 +208,14 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
         /** "manana" and "mañana". */
         fun onlyMarksDiffer(a: String, b: String) = a.length == b.length && !sameLetters(a, b) && plain(a) == plain(b)
 
+        /** Puts the word a language puts in before its next best one. */
+        const val AHEAD = 1e-6
+
+        /** [s] is the word the language of [r] puts in. */
+        fun isFix(r: Corrector.Result, s: Corrector.Suggestion) = s.text.equals(r.autoCorrection, ignoreCase = true)
+
         /** Not a short form offered beside the words ("thu." for "thu"): that has a place on the strip, second, and no score. */
-        fun scored(s: Corrector.Suggestion) = !s.offeredOnly
+        fun counts(r: Corrector.Result, s: Corrector.Suggestion) = !s.offeredOnly || isFix(r, s)
 
         fun sameLetters(a: String, b: String) = a.equals(b, ignoreCase = true)
     }

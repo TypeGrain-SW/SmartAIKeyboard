@@ -162,6 +162,18 @@ class SharedLettersTest {
         assertEquals(listOf(null, "casa"), parts.map(reading::saidIn))
     }
 
+    @Test
+    fun `what the leading language would put in is offered first when the word stays`() {
+        // French "dont" is a right word, so it stays in an English text too; "don't" is one tap away.
+        val shipped = TestData.corrector("en")
+        val french = corrector("dont" to 90_000, "sont" to 90_000, "font" to 50_000)
+        assertEquals("don't", shipped.correct("dont", "i", cue = "i").autoCorrection)
+        val answer = after(SharedLetters(listOf(SharedLetters.Part("en", shipped), SharedLetters.Part("fr", french))), "i").correct("dont")
+        assertNull(answer.result.autoCorrection)
+        assertEquals("fr", answer.part.lang)
+        assertEquals("${answer.result.suggestions}", "don't", answer.result.suggestions[0].text)
+    }
+
     private companion object {
         /** So that a count of one is rare. */
         val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }
