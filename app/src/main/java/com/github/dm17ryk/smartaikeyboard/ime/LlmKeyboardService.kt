@@ -658,7 +658,11 @@ class LlmKeyboardService : InputMethodService() {
         }
 
         correctors = CorrectorRepository(this)
-        correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) }
+        correctors.onLoaded = { lang, loaded, ms ->
+            // The keys went to another language meanwhile: only the words left waiting for this one are learned (#1003).
+            if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) else learner.onLoaded(lang, loaded)
+        }
+        correctors.onLoadedAhead = { lang, loaded -> learner.onLoaded(lang, loaded) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
@@ -687,6 +691,10 @@ class LlmKeyboardService : InputMethodService() {
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
+        // A word left before its dictionary is loaded waits for it (#1003).
+        learner.language = { session.typedInLanguage ?: currentLangCode() }
+        learner.loading = correctors::isLoading
+        learner.languagesFrom = { c -> languages.firstOrNull { it.id == c.personal?.lang }?.let { wrongLetterLists.languages(it, languages, c) } }
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
@@ -3292,18 +3300,21 @@ class LlmKeyboardService : InputMethodService() {
         val stored = keyboardLanguages.stored()
         if (stored == languagesStored) return false
         languagesStored = stored
+        val before = languages.getOrNull(currentLangIndex)
+        val pages = keyboardLanguages.pages()
+        val now = before?.all.orEmpty().firstNotNullOfOrNull { was -> pageOf(was.id, pages) } ?: 0
+        // While the language is still the one the words were typed in (#1003).
+        if (pages[now] != before) session.reset()
         val wordsChanged = correctors.packsChanged()
         forgetLanguageFiles()
-        val before = languages.getOrNull(currentLangIndex)
-        languages = keyboardLanguages.pages()
-        currentLangIndex = before?.all.orEmpty().firstNotNullOfOrNull { was -> pageOf(was.id) } ?: 0
+        languages = pages
+        currentLangIndex = now
         if (languages[currentLangIndex] == before) {
             keepLanguagesReady()
             // The same keys with other words: only the words are loaded again.
             if (wordsChanged) requestCorrector()
             return false
         }
-        session.reset()
         requestCorrector()
         return true
     }
@@ -3387,6 +3398,7 @@ class LlmKeyboardService : InputMethodService() {
             val text = if (lang in KeyboardLanguage.BUNDLED_IDS) R.string.corrections_unavailable else R.string.corrections_unavailable_pack
             Toast.makeText(this, getString(text, name), Toast.LENGTH_LONG).show()
         }
+        learner.onLoaded(lang, loaded) // before the late check, whose words come after those already left
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
     }
@@ -3415,6 +3427,11 @@ class LlmKeyboardService : InputMethodService() {
     /** Checks the words finished while the corrector loaded (AutocorrectSession.onCorrectorReady). True when the text changed. */
     private fun checkLateWords(): Boolean {
         val ic = connection ?: return false
+        // A panel works on the text it read when it opened: nothing changes under it (#1003).
+        if (panelReadText()) {
+            lateCheckDue = true
+            return false
+        }
         ic.beginBatchEdit()
         // Its fixes go before the word being typed: one a report let pass is checked against the field first (#763).
         val moved = try { settleWord(ic, mark = true); session.onCorrectorReady() } finally { ic.endBatchEdit(); bindCorrection() } ?: return false
@@ -3423,6 +3440,17 @@ class LlmKeyboardService : InputMethodService() {
         // may come: the next one would be the user's own move, which must still end the correction's undo.
         if (moved != 0) awaitingCursor = true
         return true
+    }
+
+    /** Fix & style, Translate or Draw me is open, or its line is being typed: it has read the field's text. */
+    private fun panelReadText(): Boolean =
+        styleOpen || styleSearching || translateOpen || translateTyping || artOpen && artTool == Tool.DRAW_ME
+
+    /** The late check that waited for a panel to close (#1003); with a report still to come, that runs it. */
+    private val lateCheckAfterPanel = Runnable {
+        if (destroyed || !lateCheckDue || awaitingCursor) return@Runnable
+        lateCheckDue = false
+        if (checkLateWords()) showSuggestions(session.currentWord)
     }
 
     private val typingPrefs by lazy { TypingPrefs(this) }
@@ -3442,6 +3470,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun reloadDictionaryIfChanged() {
         if (correctors.reloadIfChanged(typingPrefs.dictionaryChangedAt)) {
             learner.finish(null, stays = true) // the words journaled so far belong to what was just removed
+            learner.forgetWaiting()
             requestCorrector()
         }
     }
@@ -4275,6 +4304,8 @@ class LlmKeyboardService : InputMethodService() {
             artPanel?.close()
         }
         markActive()
+        // After the call that closed it: that one may open another panel, or put its result in.
+        if (lateCheckDue) mainHandler.post(lateCheckAfterPanel)
     }
 
     /** Highlights the toolbar button of the open panel. */
@@ -5253,7 +5284,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** The index of the page the language [id] is typed on; null when it is not on. */
-    private fun pageOf(id: String): Int? = languages.indexOfFirst { it.types(id) }.takeIf { it >= 0 }
+    private fun pageOf(id: String, pages: List<KeyboardLanguage> = languages): Int? = pages.indexOfFirst { it.types(id) }.takeIf { it >= 0 }
 
     private fun wrapIndex(i: Int): Int {
         val n = languages.size; var x = i % n; if (x < 0) x += n; return x

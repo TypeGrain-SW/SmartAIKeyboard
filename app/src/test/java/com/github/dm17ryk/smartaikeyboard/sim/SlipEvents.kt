@@ -67,6 +67,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `app_move` | IGNORED | the move to the new application id (#456): its steps in the old app, and the backup taken in the new one, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285; `ms` 0: swapped back in at once), whether another language stays loaded for a switch back (`spare`) and the heap's limit in MB (`heapMb`, #625): app health; the late checks of the words typed meanwhile are their own `word` events |
+ * | `word_deferred` | IGNORED | a word finished while the corrector loaded could not be checked once it came (#641): it stays as typed, as its own `word` event said |
  * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
  * | `lens` | IGNORED | a hold of the lens key ended (#401), typed or cancelled: the key it typed goes in as its own `key`, without a landing |
  *
@@ -111,7 +112,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download", "llm_error", "translate_failed", "translate_download_failed",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download", "language_pack", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
+            "catalog_refresh", "model_download", "language_pack", "corrector_ready", "word_deferred", "backup_saved", "backup_restored", "app_move", "long_press_first",
             "name_lowered", "image_clip", "clip_chip_settings", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
             "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }

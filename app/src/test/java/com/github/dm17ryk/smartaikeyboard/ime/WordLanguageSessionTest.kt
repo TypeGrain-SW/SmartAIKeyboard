@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LetterPlaces
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
@@ -43,8 +44,10 @@ class WordLanguageSessionTest {
     private inner class Keyboard(var page: String, private val aware: Boolean = true) {
         private val correctors = HashMap<String, Corrector>()
         fun corrector(lang: String) = correctors.getOrPut(lang) { TestData.corrector(lang) }
-        private val editor = Editor()
-        val session = AutocorrectSession(editor) { corrector(page) }
+        val editor = Editor()
+        /** The dictionary of the page is still loading: no corrector, and nothing tells the languages, as in the service. */
+        var loading = false
+        val session = AutocorrectSession(editor) { if (loading) null else corrector(page) }
         val words = ArrayList<Map<String, Any?>>()
         val rechecks = ArrayList<Map<String, Any?>>()
         val committed = ArrayList<CommittedWord>()
@@ -52,7 +55,7 @@ class WordLanguageSessionTest {
 
         init {
             session.script = scriptOf(page)
-            session.languages = { if (aware) seenFrom(page, corrector(page)) else null }
+            session.languages = { if (aware && !loading) seenFrom(page, corrector(page)) else null }
             session.trace = { event, fields -> 
                 if (event == "word") words += fields.toMap()
                 if (event == "recheck") rechecks += fields.toMap()
@@ -73,6 +76,9 @@ class WordLanguageSessionTest {
         fun type(text: String) = apply {
             for (c in text) if (c == ' ') session.onSpace() else if (c.isLetter()) session.onLetter(c.toString()) else session.onSeparator(c.toString())
         }
+
+        /** The dictionary came: the words that waited are checked. */
+        fun loaded() = apply { loading = false; session.onCorrectorReady() }
 
         fun backspace() = apply { session.onBackspace { editor.deleteBefore(1) } }
 
@@ -178,6 +184,62 @@ class WordLanguageSessionTest {
         for (text in listOf("превет как дила ", "пр ивет ", "скинь мн е ")) {
             assertEquals(text, Keyboard("ru", aware = false).type(text).toString(), Keyboard("ru").type(text).toString())
         }
+    }
+
+    // ------------------------------------------------------------------ while the dictionary loads (#1003)
+
+    /** On the English page, its dictionary not there yet, after a Russian word. */
+    private fun loadingEnglish() = Keyboard("ru").type("мне ").switchTo("en").apply { loading = true }
+
+    @Test
+    fun `a word of another language that waited is not checked, joined or learned as one of this page`() {
+        val k = loadingEnglish().type("concert d ").loaded()
+        assertEquals("мне concert d ", k.toString())
+        assertEquals("otherLanguage", k.words.last()["why"])
+        assertEquals(listOf("concert", "d"), k.committed.takeLast(2).map { it.typed })
+        assertEquals("only the wrong one teaches nothing", listOf(false, true), k.committed.takeLast(2).map { it.shortForm })
+        assertEquals("nor with the next word", "мне concert d is ", k.type("is ").toString())
+        val chosen = loadingEnglish().type("yf ").loaded()
+        assertNotEquals("the first word after the switch is meant here", "otherLanguage", chosen.words.last()["why"])
+    }
+
+    @Test
+    fun `a word of another language finished after words that wait is left alone too`() {
+        val k = loadingEnglish().type("link yf")
+        k.loading = false
+        assertEquals("мне link yf ", k.type(" ").toString())
+        assertEquals("otherLanguage", k.words.first { it["typed"] == "yf" }["why"])
+        assertEquals(listOf("link", "yf"), k.committed.takeLast(2).map { it.typed })
+        assertTrue(k.committed.last().shortForm)
+    }
+
+    @Test
+    fun `a word that waited is read after the last word of its language, as on the spot`() {
+        fun typed(wait: Boolean) = Keyboard("ru").type("скинь мне ").switchTo("en").type("link ").switchTo("ru").apply {
+            loading = wait
+            type("ня вот ")
+            loaded()
+        }.words.takeLast(2).map { it["typedScore"] to it["candidates"].toString() }
+        assertEquals(typed(wait = false), typed(wait = true))
+    }
+
+    @Test
+    fun `a word of another language left before the dictionary came is learned in none`() {
+        val k = loadingEnglish()
+        val en = k.corrector("en").also { it.personal = PersonalModel("en") }
+        val learner = FinalEditLearner { k.session.corrector() }.apply {
+            language = { "en" }
+            loading = { k.loading }
+            languagesFrom = { seenFrom("en", it) }
+        }
+        k.session.onCommitted = learner::onCommitted
+        k.type("link yf ")
+        k.session.reset()
+        learner.finish(k.toString())
+        k.loading = false
+        learner.onLoaded("en", en)
+        assertEquals(1.0, en.personal!!.wordCount("link"), 0.0)
+        assertEquals(0.0, en.personal!!.wordCount("yf"), 0.0)
     }
 
     // ------------------------------------------------------------------ after a switch with no word open
