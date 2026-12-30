@@ -61,6 +61,8 @@ SLIP_MIN_LENGTH = 5
 # an abbreviation (Bulgarian "нафта" is an oil, НАФТА a treaty).
 # Found by reading dropped.tsv.
 OWN_WORDS = {
+    'az': {'arena', 'ban', 'bas', 'beli', 'cin', 'cinli', 'cip', 'data', 'facebook', 'fut', 'ha', 'hami', 'han', 'lama', 'malta', 'mir', 'mur',
+           'nana', 'nur', 'pan', 'port', 'post', 'qus', 'set', 'seul', 'soma', 'sura', 'tala', 'tan', 'ton', 'tor'},
     'be': {'ангел', 'бланк', 'вір', 'горда', 'гром', 'губы', 'дружба', 'жар', 'кіт', 'куры', 'куча', 'лену', 'марта', 'муха', 'пане', 'правда', 'раджу',
            'раза', 'салата', 'тысяча', 'фея'},
     'bg': {'болт', 'господа', 'грани', 'едем', 'койот', 'кота', 'котето', 'кулак', 'курсор', 'луна', 'нафта', 'повлече', 'порой', 'смог',
@@ -78,8 +80,15 @@ OWN_WORDS = {
            'kreis', 'lang', 'liisa', 'link', 'loto', 'mai', 'major', 'mall', 'mono', 'no', 'online', 'paraguay', 'porti', 'post', 'press',
            'roma', 'rosa', 'salve', 'sepa', 'soon', 'super', 'tai', 'talent', 'tint', 'toll', 'tool', 'tuuli', 'uganda', 'uno', 'uruguay',
            'va', 'vint'},
+    'eu': {'ai', 'albania', 'arabia', 'bangladesh', 'bar', 'brasil', 'bulgaria', 'egien', 'estonia', 'etiopia', 'facebook', 'instagram',
+           'internet', 'irlanda', 'libano', 'libia', 'lituania', 'malta', 'mina', 'nigeria', 'norvegia', 'oi', 'pakistan', 'sala', 'siria',
+           'somalia', 'ta', 'uganda', 'vietnam', 'zelanda', 'zifren'},
     'fi': {'armas', 'aura', 'avatar', 'baby', 'basso', 'bonus', 'disco', 'gamma', 'kaski', 'lila', 'madame', 'mela', 'mintun', 'nano', 'oboe',
            'pub', 'romania', 'ska', 'sola', 'soul', 'verso'},
+    'gl': {'acabara', 'alo', 'arena', 'bangladesh', 'bolo', 'campa', 'campas', 'caron', 'casal', 'celebre', 'compre', 'conten', 'debera',
+           'deposito', 'esquecera', 'fabricas', 'fame', 'grau', 'guarda', 'led', 'libia', 'limite', 'malta', 'mas', 'maza', 'mazas', 'maña',
+           'mañas', 'mel', 'mellorara', 'natura', 'padre', 'pe', 'premier', 'quilos', 'resolvera', 'sabias', 'somalia', 'ton', 'tour', 'uganda',
+           'usaran', 'vera', 'vian', 'viso', 'viviran', 'xogara'},
     'hr': {'as', 'atelier', 'avatar', 'band', 'bas', 'beg', 'bis', 'bum', 'cargo', 'cest', 'chat', 'cista', 'ciste', 'citati', 'data', 'drum',
            'editor', 'fest', 'grijesi', 'han', 'hektar', 'hindu', 'jam', 'jet', 'joga', 'kazete', 'kokos', 'kolac', 'lanterna', 'limit', 'link',
            'major', 'medium', 'medo', 'mil', 'mirise', 'mladica', 'moneta', 'muza', 'napisi', 'oci', 'ocima', 'odjeci', 'orden', 'ordena',
@@ -113,6 +122,9 @@ OWN_WORDS = {
            'nano', 'nem', 'no', 'ok', 'oktober', 'pakistan', 'panorama', 'pasta', 'povedla', 'pro', 'rana', 'rima', 'rum', 'runde',
            'ruta', 'sad', 'salsa', 'sesti', 'siri', 'sit', 'split', 'start', 'stop', 'studia', 'super', 'tau', 'tis', 'ton', 'top',
            'tuna', 'vice', 'vietnam', 'viola', 'vojen', 'vol', 'zaceli', 'zebra'},
+    'sq': {'arabia', 'at', 'australia', 'bank', 'bit', 'estonia', 'etiopia', 'fest', 'gana', 'irlanda', 'islanda', 'libia', 'lila', 'lituania',
+           'major', 'mal', 'malta', 'mani', 'mina', 'mir', 'nigeria', 'plus', 'poli', 'portugal', 'posta', 'real', 'sala', 'siria', 'somalia',
+           'ton', 'uganda', 'vera', 'via', 'zelanda'},
     'sr': {'баг', 'вон', 'врач', 'дивана', 'жарко', 'жила', 'коридору', 'кота', 'коту', 'литра', 'машу', 'мило', 'паук', 'плавно', 'роза',
            'штука'},
     'sv': {'ide', 'iden', 'matten'},
@@ -121,6 +133,21 @@ OWN_WORDS = {
            'plaza', 'post', 'pro', 'rey', 'sac', 'saga', 'sair', 'saka', 'sari', 'seda', 'sim', 'sin', 'sok', 'soma', 'sonar', 'stand', 'sucu',
            'sunu', 'sure', 'tas', 'taslar', 'unlu', 'viola'},
 }
+# Albanian texts often lack the dots of "ë": inside a word it is a slip already where the right word is so many times commoner
+# ("eshte", "vetem"). As the last letter it makes another form of a noun ("vajzë", "vajze"), and the last
+# two letters go by the usual measure ("nisën", "nisen"). PLAIN_SLIPS are no words at all, wherever the letter is.
+PLAIN_INSIDE = {'sq': 10}
+PLAIN_SLIPS = {'sq': (5, set('''arrijne asgje asnje atehere barabarte bardhe bashke bej bere besojne blere bute cfare datojne dhame dhane dhjete dike dyte ekzistojne
+    fale fillojne filloje fitoje formojne forte fshehte ftohte gjalle gjashte gjate gje gjejne gjere gjete gjithe gjithmone gjithnje hane hyre
+    jane jashte jene jetoje jetojne jone kalojne kane kene krijojne kurre larte lashte lehte lire luaje luajne marre mbajne mbare megjithate
+    menyre mire mprehte ndare ndihmojne ndikojne ndonje ndryshojne ngushte nje njejte nxehte nxjerre pashe per pese plote poshte prane prape prere prodhojne
+    punoje punojne qene qete quajne rralle saje sakte shkaktojne shkojne shpejte shtate shtrire shume sjelle sone tane tashme tete thane
+    thelle thene thjeshte thone thote tille tjere tone tregojne trete une vazhdojne veprojne verdhe vijne vrane vrare yne zene zeze'''.split()))}
+# Bosnian and Croatian share these, and Bosnian has some more.
+OWN_WORDS['bs'] = OWN_WORDS['hr'] | {
+    'arena', 'argentina', 'arte', 'autobus', 'bon', 'brze', 'cista', 'era', 'europa', 'gama', 'gana', 'geslo', 'gladna', 'gospel',
+    'gota', 'indija', 'islanda', 'jar', 'korist', 'malta', 'mata', 'media', 'mina', 'mog', 'mon', 'obod', 'orden', 'pakistan', 'polo',
+    'posti', 'premier', 'rima', 'rum', 'sala', 'soka', 'tel', 'teze', 'tona', 'uganda', 'vis', 'zelanda'}
 KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
@@ -261,14 +288,17 @@ class Forms:
         return self.count[word] / self.total if self.total else 0.0
 
 
+PLAIN_OF = {'ı': 'i', 'ə': 'e'}  # the key they are behind; Unicode has no plain letter for them
+
+
 def plain_letters(word, marked=None):
     """The word without its accents: "también" -> "tambien"; with [marked], only without those of these letters. The breve
     of й and the dots of ї stay (Cyrillic); the dots of ё go only where [marked] has it: Belarusian always writes them.
-    The Turkish ı is an i there, too."""
+    A letter that is no plain one with a mark (PLAIN_OF) goes there, too: the Turkish ı is an i."""
     if any('\u0400' <= c <= '\u052f' for c in word):
         return word.replace('ё', 'е') if marked and 'ё' in marked else word
-    if marked and 'ı' in marked:
-        word = word.replace('ı', 'i')
+    for letter in PLAIN_OF.keys() & set(marked or ()):
+        word = word.replace(letter, PLAIN_OF[letter])
     return ''.join(c if marked is not None and c not in marked
                    else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
@@ -316,12 +346,13 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=(), least=None):
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=(), least=None, lang=None):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
         self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
         self.own = own  # OWN_WORDS
         self.min_count, self.min_pages = least or (MIN_COUNT, MIN_PAGES)
+        self.inside, (self.sure, self.sure_slips) = PLAIN_INSIDE.get(lang), PLAIN_SLIPS.get(lang, (None, ()))
         self.dropped = {}
 
     def capital_share(self, word, sources=None):
@@ -413,6 +444,13 @@ class Cleaner:
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
                     if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
                         ratio = ACCENT_RATIO_FORM
+                    if self.inside and word == plain != best:
+                        if word in self.sure_slips:
+                            ratio = self.sure
+                        elif word[:-1] == best[:-1] and best[-1] == 'ë':
+                            ratio = math.inf
+                        elif plain_letters(best[:-2], self.marked) != best[:-2]:
+                            ratio = self.inside
                     if (word == plain or english_capital(word, best)) and words[word] * ratio <= words[best] and word not in self.own:
                         out[word] = 'accent ' + best
         return out
