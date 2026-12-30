@@ -706,6 +706,7 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         session.rejectedHere = learner::rejectedHere
+        session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
         session.undoneWasDictated = learner::undoneWasDictated
         // Before the first dictionary loads, so it never offers one of them (#45).
@@ -1137,6 +1138,17 @@ class LlmKeyboardService : InputMethodService() {
     private var clipSeenAt = 0L
     private var clipSeenKey: String? = null
     private var clipWatched = false
+    /** The last look at the clipboard, drawn again at once while a new one is on its way. */
+    private var clipLook: ClipLook? = null
+    private val clipReads by lazy {
+        ClipReads({ mainHandler.post(it) }, ::inPrivateField, { ClipFound.of(primaryClip()) }) { look ->
+            clipLook = look
+            val start = SystemClock.uptimeMillis()
+            showClip(look, fresh = true)
+            if (look.copied) DebugLog.event("clip_times", "read" to look.readMs, "show" to SystemClock.uptimeMillis() - start)
+        }
+    }
+    private fun inPrivateField() = currentInputEditorInfo?.let { !FieldPrivacy.of(it).remembers } == true
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { refreshClipChip(copied = true) }
     /** Hides the chip when its copy grows too old while the keyboard stays open. */
     private val clipExpiry = Runnable {
@@ -1157,49 +1169,65 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * Updates history independently of whether the toolbar offers the copy. [copied] is
-     * true when the clipboard just reported a new copy, even of the same text as before.
+     * Looks at the clipboard again, off the main thread (#1079); [showClip] takes the result. [copied] is
+     * true when the clipboard just reported a new copy, even of the same text as before. Until then the
+     * last look is drawn by the field and the time of now: masked in a private field, gone when expired.
      */
     private fun refreshClipChip(copied: Boolean = false) {
+        if (!copied) clipLook?.let { showClip(it, fresh = false) }
+        clipReads.ask(copied, ClipStore.readAhead(this))
+    }
+
+    /** As [refreshClipChip], but waits: a tap pastes what is on the clipboard now, before the next key. */
+    private fun refreshClipNow() {
+        clipReads.ask(copied = false, ClipStore.readAhead(this))
+        clipReads.settle()
+    }
+
+    /**
+     * Updates history independently of whether the toolbar offers the copy. Only a [fresh] look saves
+     * anything. After the keyboard is destroyed its copy is still saved, and nothing is shown.
+     */
+    private fun showClip(look: ClipLook, fresh: Boolean) {
         mainHandler.removeCallbacks(clipExpiry)
-        val clip = primaryClip()
-        val primary = PrimaryCopy.read(clip)
+        val copied = fresh && look.copied
+        val primary = look.found.primary
         val text = primary.text
         val picture = primary.picture?.takeUnless { it.authority == ClipPictures.authority(this) }
         pruneClipStore() // also when the clipboard is empty
         val now = System.currentTimeMillis()
-        val desc = clip?.description
         // Android 8 and later: the clip carries the time it was made.
-        val clipTime = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc?.timestamp else null
+        val clipTime = look.found.time
         // Before Android 8 the chip times a copy from when the keyboard first saw it (now, for a copy
         // just reported), told apart in memory only by its length and first characters; never saved.
         val seenKey = if (clipTime == null) {
             text?.let { "${it.length}:${it.subSequence(0, minOf(it.length, ClipChip.SCAN_CHARS))}" }
                 ?: picture?.let { "picture:${it.hashCode()}" }
         } else null
-        if (seenKey != null && (copied || seenKey != clipSeenKey)) { clipSeenKey = seenKey; clipSeenAt = now }
+        if (seenKey != null && (copied || seenKey != clipSeenKey)) { clipSeenKey = seenKey; clipSeenAt = look.askedAt }
         val copiedAt = clipTime ?: clipSeenAt
         // EXTRA_IS_SENSITIVE (Android 13): set by password managers and code generators. In password
         // and private fields the chip is masked too, since copies from older apps carry no such mark.
-        val sensitive = primary.sensitive ||
-            currentInputEditorInfo?.let { !FieldPrivacy.of(it).remembers } == true
+        val sensitive = primary.sensitive || look.private
+        val cleared = fresh && look.cleared // a copy made since has its own look
+        val masked = sensitive || inPrivateField()
         // The history (#22) keeps every copy it sees, fresh or not, but never a sensitive one; see
         // ClipHistory.action for phones without clip times.
         val eventKey = if (clipTime != null && (text != null || picture != null)) {
             ClipHistory.eventKey(clipTime, text?.length ?: -1)
         } else null
-        if (text != null) recordClip(text, copiedAt, eventKey, copied, sensitive)
+        if (fresh && text != null) recordClip(text, copiedAt, eventKey, copied, sensitive || cleared)
         val key = eventKey ?: seenKey?.let { ClipHistory.eventKey(copiedAt, text?.length ?: -1) }
         val historyOn = typingPrefs.clipboardHistory
         clipCopiedAt = copiedAt
         clipEventKey = eventKey
         clipProgress = progressFor(key, copied)
         val offered = typingPrefs.clipChip && clipProgress != null
-        val label = if (offered && ClipChip.fits(historyOn, text?.length ?: 0)) ClipChip.label(text, sensitive) else null
-        val allowed = historyOn && !sensitive &&
+        val label = if (offered && ClipChip.fits(historyOn, text?.length ?: 0)) ClipChip.label(text, masked) else null
+        val allowed = historyOn && !sensitive && !cleared &&
             Incognito.keepCopy(copiedAt, typingPrefs.incognito, typingPrefs.incognitoEndedAt)
-        pictureOfferAt = copiedAt.takeIf { picture != null && allowed && offered }
-        if (picture != null && historyOn && (clipTime != null || copied)) {
+        pictureOfferAt = copiedAt.takeIf { picture != null && allowed && !masked && offered && clipViewActive }
+        if (fresh && picture != null && historyOn && (clipTime != null || copied)) {
             val keep = allowed && ClipChip.isFresh(copiedAt, now, typingPrefs.clipboardKeep.ms)
             ClipStore.capture(this, picture, copiedAt, keep) { image ->
                 if (destroyed) return@capture
@@ -1210,9 +1238,11 @@ class LlmKeyboardService : InputMethodService() {
                 if (pictureOfferAt == image.copiedAt) refreshClipChip()
             }
         }
+        if (destroyed) return
+        if (cleared && historyOn) return hideClipChip()
         clipPicture = pictureOfferAt?.let { at -> ClipStore.items(this).firstOrNull { it.image?.copiedAt == at }?.image }
         clipText = text.takeIf { label != null }
-        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive, resources) else null, clipPicture)
+        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, masked, resources) else null, clipPicture)
         scheduleClipExpiry()
     }
 
@@ -1281,7 +1311,7 @@ class LlmKeyboardService : InputMethodService() {
 
     /** Check again before committing: the copy may have changed or expired since drawing. */
     private fun pasteClip() {
-        refreshClipChip() // the copy may have changed or expired since the chip was drawn
+        refreshClipNow() // the copy may have changed or expired since the chip was drawn
         val text = clipText ?: return
         pasteToolbarText(text, fromChip = true)
         DebugLog.event("clip_paste", "chars" to text.length)
@@ -2625,7 +2655,7 @@ class LlmKeyboardService : InputMethodService() {
             t.onPasteClip = { pasteClip() }
             t.onPastePicture = {
                 val shown = clipPicture
-                refreshClipChip()
+                refreshClipNow()
                 if (shown != null && shown == clipPicture) pastePicture(shown)
             }
             t.onOpenClipboard = { openClipboard() }
@@ -4628,7 +4658,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun pruneClipStore() {
         mainHandler.removeCallbacks(clipStoreExpiry)
-        if (!typingPrefs.clipboardHistory) return
+        if (destroyed || !typingPrefs.clipboardHistory) return
         val keep = typingPrefs.clipboardKeep.ms
         val now = System.currentTimeMillis()
         ClipStore.prune(this, now, keep)

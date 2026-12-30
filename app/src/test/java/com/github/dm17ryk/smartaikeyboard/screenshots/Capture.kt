@@ -6,11 +6,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.ClipReads
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.robolectric.Shadows.shadowOf
 
 /** Runs what is due on the main thread: posted layout work, page builds, results of background loads. */
-fun idle() = shadowOf(Looper.getMainLooper()).idle()
+fun idle() {
+    val main = shadowOf(Looper.getMainLooper())
+    main.idle()
+    ClipReads.drain() // the clipboard is read on its own thread (#1079); what it found is shown here
+    main.idle()
+}
 
 /** Runs the main thread until [done], for work that ends on a background thread; fails after [timeoutMs]. */
 fun idleUntil(what: String, timeoutMs: Long = 20_000, done: () -> Boolean) {
