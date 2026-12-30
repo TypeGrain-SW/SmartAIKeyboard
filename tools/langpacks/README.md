@@ -194,15 +194,16 @@ holds a key for an accent, and what the typist fitted to real typing (#250) gets
 | Dump read (of all), words in sentences | 1.2 of 7.2 GB, 191 million | 1.4 of 4.4 GB, 209 million | 1.1 of 2.9 GB, 168 million | 1.1 of 2.9 GB, 88 million |
 | Tatoeba counted, words | 4.8 million | 5.2 million | 3.1 million | 0.6 million |
 | Words, pairs | 150,000, 400,000 | 150,000, 400,000 | 137,000, 400,000 | 150,000, 400,000 |
-| Pack | 3.4 MB | 3.3 MB | 3.3 MB | 3.4 MB |
+| Pack | 3.4 MB | 3.3 MB | 3.2 MB | 3.4 MB |
 | Held-out words known | 99.1% | 99.4% | 99.2% | 96.9% |
 | Bits per word, with the pairs | 10.5, 9.1 | 10.6, 9.1 | 10.4, 9.3 | 11.6, 10.9 |
 | Right words changed | 0.6% | 0.4% | 0.4% | 0.8% |
 | Words typed without accents that came back | 58% | 45% | 71% | 81% |
-| Slips put right (two typists) | 76%, 74% | 87%, 88% | 90%, 90% | 89%, 89% |
+| Slips put right (two typists) | 76%, 74% | 87%, 88% | 90%, 91% | 89%, 89% |
 
 French and Italian get fewer slips put right because the app does not correct what stands behind an apostrophe ("l'hommr", #1051);
-the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less.
+the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
+helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,000 commonest words in common.
 
 **Portuguese: one pack for Portugal and Brazil.** Its words come from the same Wikipedia and the same Tatoeba, so
 `--lang pt-BR` and `--lang pt-PT` differ only in the id. Articles told apart by spellings only one kind has ("económico",
