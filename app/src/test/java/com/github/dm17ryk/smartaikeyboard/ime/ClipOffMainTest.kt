@@ -54,6 +54,7 @@ class SlowClipboard : ShadowClipboardManager() {
         else {
             workerReads.incrementAndGet()
             gate?.await(20, TimeUnit.SECONDS)
+            if (readsLate) return super.getPrimaryClip()
         }
         return if (refused) throw SecurityException("not the current keyboard") else clip
     }
@@ -61,6 +62,8 @@ class SlowClipboard : ShadowClipboardManager() {
     companion object {
         @Volatile var counting = false
         @Volatile var refused = false
+        /** A read finds what is on the clipboard when it ends, not when it starts. */
+        @Volatile var readsLate = false
         @Volatile var gate: CountDownLatch? = null
         val mainReads = AtomicInteger()
         val workerReads = AtomicInteger()
@@ -106,6 +109,7 @@ class ClipOffMainTest {
         release()
         SlowClipboard.counting = false
         SlowClipboard.refused = false
+        SlowClipboard.readsLate = false
         if (!closed) keyboard.close()
         book(null)
     }
@@ -137,6 +141,41 @@ class ClipOffMainTest {
     }
 
     @Test
+    fun `two copies behind a slow read are both kept`() {
+        hold()
+        call("refreshClipChip", false)
+        awaitReads(1)
+        copy("blue kettle", ago = 2_000)
+        awaitReads(2)
+        copy("red kettle", ago = 1_000)
+        awaitReads(3)
+        release()
+        idle()
+        assertEquals(listOf("red kettle", "blue kettle"), cards())
+        assertEquals("red kettle", chipLabel())
+    }
+
+    @Test
+    fun `a copy on its way when the history is cleared does not come back`() {
+        keyboard.useTool(Tool.CLIPBOARD)
+        idle()
+        hold()
+        copy("blue kettle")
+        ClipStore.clear(app)
+        release()
+        idle()
+        assertTrue(cards().isEmpty())
+        assertNull(chipLabel())
+        call("refreshClipChip", false)
+        idle()
+        assertTrue("back at the next look", cards().isEmpty())
+        copy("red kettle", ago = 0)
+        idle()
+        assertEquals(listOf("red kettle"), cards())
+        assertEquals("red kettle", chipLabel())
+    }
+
+    @Test
     fun `a sensitive copy is masked and not kept`() {
         hold()
         copy("open sesame", sensitive = true)
@@ -160,10 +199,10 @@ class ClipOffMainTest {
 
     @Test
     fun `a copy made in a password field while an older read waits is not kept`() {
+        SlowClipboard.readsLate = true // the plain field's read finds the copy made after it
         hold()
         call("refreshClipChip", true)
         awaitReads(1)
-        call("refreshClipChip", true) // asked in the plain field; its read waits behind the first one
         openField(PASSWORD)
         copy("open sesame", ago = -1_000)
         openField(InputType.TYPE_CLASS_TEXT)

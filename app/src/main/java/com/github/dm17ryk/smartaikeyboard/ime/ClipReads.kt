@@ -4,9 +4,9 @@ import android.content.ClipData
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
-import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What one read of the clipboard found. [time] is when the clip was made (Android 8 and later). */
 internal class ClipFound(val primary: PrimaryCopy, val time: Long?) {
@@ -25,7 +25,10 @@ internal class ClipFound(val primary: PrimaryCopy, val time: Long?) {
  * One look at the clipboard, asked for at [askedAt]. [copied] is true when the clipboard had just reported
  * a new copy. Its fields are read on the main thread, once the read is done.
  */
-internal class ClipLook(val copied: Boolean, val askedAt: Long, private val askedPrivate: Boolean) {
+internal class ClipLook(val copied: Boolean, val askedAt: Long, private val askedPrivate: Boolean, private val generation: Int) {
+    /** The history was cleared or turned off after this look was asked for: its copy must not come back. */
+    val cleared: Boolean get() = generation != ClipStore.generation
+
     lateinit var found: ClipFound
     /** How long the read took on its own thread. */
     var readMs = 0L
@@ -43,11 +46,12 @@ internal class ClipLook(val copied: Boolean, val askedAt: Long, private val aske
 
 /**
  * Reads the clipboard off the main thread (#1079): the call into the system can take a third of a second.
- * One thread reads for the whole app, so the results come in the order they were asked for, and each
- * reported copy gets its own look. Android lets the current keyboard read the clipboard from any thread
- * and also when it is hidden; a read it refuses finds nothing, like an empty clipboard.
+ * Each look starts its read at once, also while an older one still waits: the system keeps only the last
+ * clip, so a read that queued would miss the copy it was asked for. The looks are delivered in the order
+ * they were asked for. Android lets the current keyboard read the clipboard from any thread and also when
+ * it is hidden; a read it refuses finds nothing, like an empty clipboard.
  *
- * Used on the main thread; [read] runs on the reading thread, [arrived] on the main one. A look is
+ * Used on the main thread; [read] runs on a reading thread, [arrived] on the main one. A look is
  * delivered also after the keyboard is hidden or destroyed: its copy was made while the keyboard was shown.
  */
 internal class ClipReads(
@@ -56,8 +60,10 @@ internal class ClipReads(
     private val read: () -> ClipFound,
     private val arrived: (ClipLook) -> Unit,
 ) {
+    private class Result(val found: ClipFound, val ms: Long, val takeHistory: (() -> Unit)?)
+
     private class Pending(val look: ClipLook) {
-        lateinit var result: Future<Pair<ClipFound, Long>>
+        val result = CompletableFuture<Result>()
     }
 
     private val pending = ArrayDeque<Pending>()
@@ -66,53 +72,69 @@ internal class ClipReads(
     fun ask(copied: Boolean, history: (() -> () -> Unit)? = null) {
         val private = privateNow()
         if (private) pending.forEach { it.look.laterPrivate = true }
-        val next = Pending(ClipLook(copied, System.currentTimeMillis(), private))
+        val next = Pending(ClipLook(copied, System.currentTimeMillis(), private, ClipStore.generation))
         pending.addLast(next)
-        next.result = reader.submit(Callable {
-            val start = SystemClock.uptimeMillis()
-            val found = try {
-                read()
-            } catch (_: RuntimeException) {
-                ClipFound.NOTHING // its message could hold the copy: never logged
-            } catch (_: OutOfMemoryError) {
-                ClipFound.NOTHING
+        running.incrementAndGet()
+        readers.execute {
+            try {
+                next.result.complete(readNow(history))
+            } catch (e: Throwable) {
+                next.result.complete(Result(ClipFound.NOTHING, 0, null)) // the looks after it must not wait for it
+                throw e
+            } finally {
+                post(::deliverReady)
+                running.decrementAndGet()
             }
-            val ms = SystemClock.uptimeMillis() - start
-            val loaded = history?.invoke()
-            post {
-                loaded?.invoke()
-                settle(next)
-            }
-            found to ms
-        })
+        }
+    }
+
+    private fun readNow(history: (() -> () -> Unit)?): Result {
+        val start = SystemClock.uptimeMillis()
+        val found = try {
+            read()
+        } catch (_: RuntimeException) {
+            ClipFound.NOTHING // its message could hold the copy: never logged
+        } catch (_: OutOfMemoryError) {
+            ClipFound.NOTHING
+        }
+        return Result(found, SystemClock.uptimeMillis() - start, history?.invoke())
     }
 
     /**
      * Waits for the looks still on their way and delivers them now, in order: a tap that pastes needs the
      * copy before the next key.
      */
-    fun settle() = settle(null)
+    fun settle() {
+        while (pending.isNotEmpty()) deliver(pending.removeFirst())
+    }
 
-    private fun settle(last: Pending?) {
-        if (last != null && last !in pending) return // a tap did not wait for this post
-        while (true) {
-            val next = pending.removeFirstOrNull() ?: return
-            val (found, ms) = next.result.get()
-            next.look.found = found
-            next.look.readMs = ms
-            if (privateNow()) next.look.laterPrivate = true
-            arrived(next.look)
-            if (next === last) return
-        }
+    /** Delivers what is read, up to the first look still on its way. */
+    private fun deliverReady() {
+        while (pending.firstOrNull()?.result?.isDone == true) deliver(pending.removeFirst())
+    }
+
+    private fun deliver(next: Pending) {
+        val result = next.result.get()
+        result.takeHistory?.invoke()
+        next.look.found = result.found
+        next.look.readMs = result.ms
+        if (privateNow()) next.look.laterPrivate = true
+        arrived(next.look)
     }
 
     companion object {
-        private val reader = Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-read").apply { isDaemon = true } }
+        /** One thread nearly always; more only while a read is slow and another copy comes. */
+        private val readers = Executors.newCachedThreadPool { r -> Thread(r, "clipboard-read").apply { isDaemon = true } }
+        private val running = AtomicInteger()
 
         /** Waits until the reads asked for so far are done; their results are then posted. For tests. */
         @VisibleForTesting
         internal fun drain() {
-            reader.submit {}.get()
+            val end = System.currentTimeMillis() + 20_000
+            while (running.get() > 0) {
+                check(System.currentTimeMillis() < end) { "a clipboard read did not end" }
+                Thread.sleep(1)
+            }
         }
     }
 }

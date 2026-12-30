@@ -135,7 +135,9 @@ object ClipStore {
 
     fun saveChip(context: Context, progress: ClipChip.Progress?) = book(context).saveChip(progress)
 
-    private var generation = 0
+    /** Goes up when the history is cleared or forgotten: what was on its way then is not kept. */
+    internal var generation = 0
+        private set
 
     /** Clear also cancels pictures whose stream was still being copied. */
     fun clear(context: Context) {

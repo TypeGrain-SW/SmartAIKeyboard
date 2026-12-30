@@ -1207,13 +1207,14 @@ class LlmKeyboardService : InputMethodService() {
         // EXTRA_IS_SENSITIVE (Android 13): set by password managers and code generators. In password
         // and private fields the chip is masked too, since copies from older apps carry no such mark.
         val sensitive = primary.sensitive || look.private
+        val cleared = fresh && look.cleared // a copy made since has its own look
         val masked = sensitive || inPrivateField()
         // The history (#22) keeps every copy it sees, fresh or not, but never a sensitive one; see
         // ClipHistory.action for phones without clip times.
         val eventKey = if (clipTime != null && (text != null || picture != null)) {
             ClipHistory.eventKey(clipTime, text?.length ?: -1)
         } else null
-        if (fresh && text != null) recordClip(text, copiedAt, eventKey, copied, sensitive)
+        if (fresh && text != null) recordClip(text, copiedAt, eventKey, copied, sensitive || cleared)
         val key = eventKey ?: seenKey?.let { ClipHistory.eventKey(copiedAt, text?.length ?: -1) }
         val historyOn = typingPrefs.clipboardHistory
         clipCopiedAt = copiedAt
@@ -1221,7 +1222,7 @@ class LlmKeyboardService : InputMethodService() {
         clipProgress = progressFor(key, copied)
         val offered = typingPrefs.clipChip && clipProgress != null
         val label = if (offered && ClipChip.fits(historyOn, text?.length ?: 0)) ClipChip.label(text, masked) else null
-        val allowed = historyOn && !sensitive &&
+        val allowed = historyOn && !sensitive && !cleared &&
             Incognito.keepCopy(copiedAt, typingPrefs.incognito, typingPrefs.incognitoEndedAt)
         pictureOfferAt = copiedAt.takeIf { picture != null && allowed && !masked && offered && clipViewActive }
         if (fresh && picture != null && historyOn && (clipTime != null || copied)) {
@@ -1236,6 +1237,7 @@ class LlmKeyboardService : InputMethodService() {
             }
         }
         if (destroyed) return
+        if (cleared && historyOn) return hideClipChip()
         clipPicture = pictureOfferAt?.let { at -> ClipStore.items(this).firstOrNull { it.image?.copiedAt == at }?.image }
         clipText = text.takeIf { label != null }
         toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, masked, resources) else null, clipPicture)
