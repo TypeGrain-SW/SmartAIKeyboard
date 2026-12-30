@@ -11,8 +11,17 @@ import java.util.Locale
  */
 class WordLanguage(private val here: Page, private val others: List<Page>, private val hereLogProb: (String) -> Double?) {
 
-    /** A language's letters, and its words when its list is at hand. [touched]: its page as the phone draws it, when known. */
-    class Page(val lang: String, val places: LetterPlaces, val touched: TouchedPage? = null, val lexicon: Lexicon? = null)
+    /**
+     * A language's letters, and its words when its list is at hand. [touched]: its page as the phone draws it, when known.
+     * [holds]: the user's own lists of that language say something of a word: learned there, or deleted there (#979).
+     * [taught]: only the first of the two.
+     */
+    class Page(
+        val lang: String, val places: LetterPlaces, val touched: TouchedPage? = null, val lexicon: Lexicon? = null,
+        val holds: (String) -> Boolean = { false }, val taught: (String) -> Boolean = { false },
+    ) {
+        fun knows(word: String): Boolean = lexicon?.contains(word) == true || holds(word)
+    }
 
     private val pages = listOf(here) + others
 
@@ -27,9 +36,19 @@ class WordLanguage(private val here: Page, private val others: List<Page>, priva
         if (most == 0) return null
         val same = letters.filter { it.second == most }.map { it.first }
         if (same.size == 1) return same[0].lang
-        val known = same.filter { p -> if (p === here) hereLogProb(lower) != null else p.lexicon?.contains(lower) == true }
+        val known = same.filter { p -> p.knows(lower) || p === here && hereLogProb(lower) != null }
         val possible = known.ifEmpty { same }
         return (possible.firstOrNull { it.lang == before } ?: possible.first()).lang
+    }
+
+    /**
+     * The language with the letters of this page that the user taught [word] to, when it is no word of this one (#979):
+     * it is a word there, so it is not put right here.
+     */
+    fun taughtIn(word: String): String? {
+        val lower = word.lowercase(Locale.ROOT)
+        if (others.none { it.taught(lower) } || hereLogProb(lower) != null) return null
+        return others.firstOrNull { it.taught(lower) && it.places.hasLettersOf(here.places) }?.lang
     }
 
     /** The languages of [words], the nearest first, each read after the one before it in the text. */

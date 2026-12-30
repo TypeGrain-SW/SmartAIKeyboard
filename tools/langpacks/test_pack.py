@@ -131,6 +131,63 @@ class Pack(unittest.TestCase):
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
 
+    def test_the_elided_letter_is_a_word_but_no_name(self):
+        with tempfile.TemporaryDirectory() as root:
+            talk, wiki = os.path.join(root, 'talk.txt'), os.path.join(root, 'wiki.txt')
+            with open(talk, 'w', encoding='utf-8') as f:
+                f.write("il voit l'eau et le point L ici\n" * 40)
+            with open(wiki, 'w', encoding='utf-8') as f:
+                f.write("elle voit l'eau et le point L ici\n#\n" * 40)
+            options = argparse.Namespace(weight=.7, max_words=100, max_pairs=100, pair_share=.3)
+            files, dropped, words, pairs = make_pack.word_files('fr', talk, [wiki], [], options, say=lambda text: None)
+        self.assertEqual(words['l'], words["l'eau"])
+        self.assertIn(('voit', "l'eau"), [p[:2] for p in pairs])
+        self.assertNotIn('l', [w for p in pairs for w in p[:2]])  # with "voit l" the app reads "leau" as "l eau"
+        self.assertNotIn('L', files['names.tsv'].decode('utf-8').split())
+        self.assertNotIn('l\t', dropped.decode('utf-8'))
+
+    def test_an_abbreviation_spelled_like_an_elided_word_stays(self):
+        with tempfile.TemporaryDirectory() as root:
+            talk, wiki = os.path.join(root, 'talk.txt'), os.path.join(root, 'wiki.txt')
+            with open(talk, 'w', encoding='utf-8') as f:
+                f.write("vedo ch'io sono qui\nvedo la targa CH qui\n" * 40)
+            with open(wiki, 'w', encoding='utf-8') as f:
+                f.write("vedo ch'io sono qui\nvedo la targa CH qui\n#\n" * 400)
+            options = argparse.Namespace(weight=.7, max_words=100, max_pairs=100, pair_share=.3)
+            files, _, words, _ = make_pack.word_files('it', talk, [wiki], [], options, say=lambda text: None)
+        self.assertIn('ch', words)
+        self.assertEqual(files['abbrev.tsv'], b'CH ?\n')  # an offer only: "ch'io" is no "CH'io"
+
+    def test_a_word_pushed_out_by_an_elided_one_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write("il voit l'eau ici\n#\n" * 60 + "il voit Zorro ici\n#\n" * 40)
+            options = argparse.Namespace(weight=.5, max_words=5, max_pairs=100, pair_share=.5)
+            files, dropped, words, pairs = make_pack.word_files('fr', path, [path], [], options, say=lambda text: None)
+        self.assertEqual(sorted(words), ['ici', 'il', 'l', "l'eau", 'voit'])
+        self.assertEqual(files['names.tsv'], b'')
+        self.assertFalse([p for p in pairs if 'zorro' in p])
+        self.assertIn('zorro\t80\tcut\n', dropped.decode('utf-8'))
+
+    def test_the_limit_does_not_take_the_elided_part_with_its_word(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('il voit ici demain\n#\n' * 60 + "il voit ici l'eau\n#\n" * 40)
+            options = argparse.Namespace(weight=.5, max_words=5, max_pairs=100, pair_share=.5)
+            _, dropped, words, _ = make_pack.word_files('fr', path, [path], [], options, say=lambda text: None)
+        self.assertEqual(sorted(words), ['demain', 'ici', 'il', 'l', 'voit'])
+        self.assertIn("l'eau\t80\tcut\n", dropped.decode('utf-8'))
+
+    def test_a_portuguese_plural_of_a_rude_word(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('limão\n')
+            for lang in ('pt-BR', 'pt-PT'):
+                self.assertEqual(make_pack.rude_words([path], {'limões': 1, 'limão': 1}, lang), ['limão', 'limões'])
+
     def test_a_pack_of_a_language_of_the_app_has_the_lists_of_the_app(self):
         own = make_pack.app_files('ru')
         self.assertEqual(sorted(own), ['abbrev.tsv', 'emoji.tsv', 'misspell.tsv', 'misspell_endings.tsv', 'names.tsv', 'phrases.tsv',
@@ -232,6 +289,33 @@ class Pack(unittest.TestCase):
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(entry + '\n')
                 self.assertEqual(make_pack.rude_words([path], dict.fromkeys(there, 1), lang), there)
+
+    def test_a_rude_word_behind_an_elided_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'list.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('arbre\n')
+            words = dict.fromkeys(["l'arbre", "d'arbres", 'arbres', "l'arbuste"], 1)
+            self.assertEqual(make_pack.rude_words([path], words, 'fr'), ['arbre', 'arbres', "d'arbres", "l'arbre"])
+            self.assertEqual(make_pack.rude_words([path], words, 'pt-BR'), ['arbre', 'arbres', "d'arbres"])  # "d'água"
+            self.assertEqual(make_pack.rude_words([path], words, 'es'), ['arbre', 'arbres'])
+
+    def test_a_rude_form_that_only_stands_behind_an_elided_word(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'list.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('arbre\n')
+            self.assertEqual(make_pack.rude_words([path], {"d'arbres": 1, "d'arbustes": 1}, 'fr'), ['arbre', "d'arbres"])
+
+    def test_both_kinds_of_portuguese_use_the_same_lists(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'rude'))
+            path = os.path.join(root, 'rude', 'ldnoobw_pt.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('gato\naranha\n')
+            for lang in ('pt-BR', 'pt-PT'):
+                self.assertEqual(make_pack.rude_files(root, lang), {'ldnoobw': path})
+                self.assertEqual(make_pack.rude_words([path], {'gatos': 1}, lang), ['gato', 'gatos'])
 
     def test_an_ordinary_word_of_a_rude_list_is_offered(self):
         with tempfile.TemporaryDirectory() as root:
