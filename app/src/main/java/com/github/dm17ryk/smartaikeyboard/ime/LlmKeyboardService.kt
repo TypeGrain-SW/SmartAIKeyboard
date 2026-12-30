@@ -2632,6 +2632,13 @@ class LlmKeyboardService : InputMethodService() {
         //KeyboardLoader.initialize(this)
     }
 
+    /**
+     * Never Android's full-screen text box on a tablet (#1118): turned sideways it still has room for the
+     * app and its field above the keys. A phone keeps Android's own choice.
+     */
+    override fun onEvaluateFullscreenMode(): Boolean =
+        !KeyboardWindow.isTablet(resources.configuration) && super.onEvaluateFullscreenMode()
+
     @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInputView(): View {
         val view = LayoutInflater.from(this).inflate(R.layout.ime_keyboard, null)
