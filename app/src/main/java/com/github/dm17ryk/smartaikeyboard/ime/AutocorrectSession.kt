@@ -211,6 +211,12 @@ class AutocorrectSession(
      */
     var rejectedHere: (typed: String, corrected: String) -> Boolean = { _, _ -> false }
 
+    /**
+     * The correction of [typed] was undone and the word then edited or deleted (FinalEditLearner.takenBack, #1078): nothing is
+     * learned from it, but typed so again in this field it stays.
+     */
+    var onTakenBack: (typed: String) -> Unit = {}
+
     /** Whether this word of the field was dictated (FinalEditLearner.wasDictated, #947): what the user makes of it is never saved. */
     var wasDictated: (word: String) -> Boolean = { false }
 
@@ -832,7 +838,7 @@ class AutocorrectSession(
             this.autoCapital = autoCapital && sentenceStartsAtCursor()
             ownCapital = !autoCapital && text.firstOrNull()?.isUpperCase() == true
         }
-        restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
+        editRestored() // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) {
             val inQuoted = text.firstOrNull()?.let { it in HEBREW_LETTERS } == true && afterInnerQuote()
             restoreBeforeInnerQuote(inQuoted)
@@ -980,13 +986,19 @@ class AutocorrectSession(
         touches.addAll(touchesBack(existing))
         attached = false
         replacesUndone = restored?.lastJournaled == true
-        restored = null
+        editRestored()
         trace("pick_up", listOf("word" to existing, "undone" to replacesUndone))
         return existing.length
     }
 
     /** How many journal entries the word being committed replaces (see [replacesUndone]); clears it. */
     private fun takeReplaces(): Int = (if (replacesUndone) 1 else 0).also { replacesUndone = false }
+
+    /** The text an undo restored is edited: it teaches nothing, but the word it was is not corrected again here ([onTakenBack]). */
+    private fun editRestored() {
+        restored?.learnWord?.let(onTakenBack)
+        restored = null
+    }
 
     /** The text an undo restored is kept: learn the word now, when that confirms it (see [onUndone], [learnConfirmed]). */
     private fun keepRestored() {
@@ -1203,7 +1215,7 @@ class AutocorrectSession(
         if (selectedLate || unseen) undo = null
         if (takeBack()) return
         if (backspaceIntoWord(if (selectedLate) true else selected)) return
-        restored = null // deleting restored text edits it
+        editRestored() // deleting restored text edits it
         deleteOne()
     }
 

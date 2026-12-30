@@ -625,6 +625,14 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      */
     private val rejectedHere = HashSet<Pair<String, String>>()
 
+    /** The words, in lower case, whose correction was undone in this field: no other word goes in for them either (#1078). */
+    private val undoneHere = HashSet<String>()
+
+    /** The correction of [typed] was undone, and the word then edited: nothing to learn, but typed so again here it stays (#1078). */
+    fun takenBack(typed: String) {
+        undoneHere += typed.lowercase()
+    }
+
     /** Typed words already counted as kept over a correction in this field: (language, word). */
     private val keptHere = HashSet<Pair<String, String>>()
 
@@ -635,8 +643,15 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun firstConfirmation(model: PersonalModel, typed: String, final: String): Boolean =
         confirmedHere.add(Triple(model.lang, typed, final))
 
-    /** The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. */
-    fun rejectedHere(typed: String, corrected: String): Boolean = (typed.lowercase() to corrected.lowercase()) in rejectedHere
+    /**
+     * The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. After an undo
+     * no other word goes in either (#1078); a capital still may.
+     */
+    fun rejectedHere(typed: String, corrected: String): Boolean {
+        val word = typed.lowercase()
+        val other = corrected.lowercase()
+        return (word to other) in rejectedHere || word != other && word in undoneHere
+    }
 
     /** Another field: the corrections rejected in the last one may be made again, and its dictated words are forgotten. */
     fun newField() {
@@ -646,6 +661,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     private fun forgetRejected() {
         rejectedHere.clear()
+        undoneHere.clear()
         keptHere.clear()
         confirmedHere.clear()
     }
@@ -666,6 +682,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         undone.fixer.learnRejectedCorrection(typed, corrected)
         if (undone.fixer !== undone.page) onModelChanged(undone.fixer)
         rejectedHere += typed to corrected
+        if (kept && source == WordSource.UNDO && typed != corrected) undoneHere += typed
         var count: Double? = null
         var added = false
         val keptWord = kept && LearnRule.looksLikeWord(typed)

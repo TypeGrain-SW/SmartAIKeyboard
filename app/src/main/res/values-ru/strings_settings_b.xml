@@ -119,6 +119,8 @@
     <string name="learned_change_failed">Не удалось изменить слово.</string>
     <string name="learned_add_title">Добавить слово в язык %1$s</string>
     <string name="learned_already">«%1$s» уже есть в ваших словах.</string>
+    <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
+    <string name="learned_no_language">Ни в одном включённом языке нет таких букв. Сначала включите нужный язык на странице «Языки».</string>
     <plurals name="learned_uses">
         <item quantity="one">%d использование</item>
         <item quantity="few">%d использования</item>
