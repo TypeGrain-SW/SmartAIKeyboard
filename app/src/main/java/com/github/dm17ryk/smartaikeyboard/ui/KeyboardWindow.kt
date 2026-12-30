@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -46,6 +47,12 @@ object KeyboardWindow {
 
     private fun isTablet(widthPx: Int, heightPx: Int, context: Context): Boolean =
         (minOf(widthPx, heightPx) / context.resources.displayMetrics.density).roundToInt() >= TABLET_MIN_DP
+
+    /** The smallest width in dp from which a window is a tablet's: Android's own line (sw600dp). */
+    const val TABLET_MIN_DP = 600
+
+    /** Whether [config] is a tablet's, whichever way it is turned (#1118). */
+    fun isTablet(config: Configuration): Boolean = config.smallestScreenWidthDp >= TABLET_MIN_DP
 
     /** The area for [context]: an activity, or the input method service. */
     fun area(context: Context): Area = largestWindow(context) ?: displayArea(context)
