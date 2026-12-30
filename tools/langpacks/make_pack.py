@@ -42,7 +42,10 @@ RUDE_LISTS = {
                 'https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words'),
     'censor-text': ('censor-text profanity list', 'the contributors of censor-text', 'Unlicense',
                     'https://github.com/censor-text/profanity-list'),
+    'ldnoobw-v2': ('LDNOOBW V2', 'the contributors of LDNOOBW V2', 'CC0-1.0',
+                   'https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2'),
 }
+SPARE_LIST = 'ldnoobw-v2'  # partly translated by a machine: only for a language the others lack (Romanian, Greek)
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
 ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
 BUNDLED = os.path.join(ASSETS, 'langpacks')
@@ -50,6 +53,8 @@ BUNDLED = os.path.join(ASSETS, 'langpacks')
 APP_FILES = {'misspell.tsv': 'misspell/%s.txt', 'misspell_endings.tsv': 'misspell/%s.endings', 'spelling.tsv': 'spelling/%s.txt',
              'abbrev.tsv': 'abbrev/%s.txt', 'names.tsv': 'names/%s.txt', 'phrases.tsv': 'phrases/%s.txt', 'emoji.tsv': 'emoji/%s.txt',
              'rules.txt': 'rules/%s.txt', 'rude.txt': 'rude/%s.txt'}
+# Rules of a language the app does not have yet. The two forms of the Greek s are one letter: "λογοσ" is "λόγος".
+RULES = {'el': {'finalForms': {'ς': 'σ'}}}
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
@@ -77,6 +82,29 @@ RUDE_ENDINGS = {
            ('ić', 'i'), ('ić', 'ił'), ('ić', 'iła'), ('ić', 'ili'), ('ić', 'ę'), ('ić', 'isz'), ('ić', 'ą'), ('yć', 'y'), ('yć', 'ył'),
            ('yć', 'yła'), ('yć', 'ę'), ('yć', 'ą'), ('ać', 'a'), ('ać', 'ał'), ('ać', 'ała'), ('ać', 'ali'), ('ać', 'am'), ('ać', 'ają'),
            ('ać', 'ie'), ('ać', 'ią'), ('ać', 'ię'), ('ąć', 'ął'), ('ąć', 'ęła')],
+    'nl': [('', 'en'), ('', 's'), ('', 'je'), ('', 'jes'), ('', 'e'), ('', 'ig'), ('', 'ige'), ('en', ''), ('en', 't'), ('en', 'te'),
+           ('en', 'ten'), ('en', 'de'), ('en', 'den'), ('en', 'end'), ('en', 'ende'), ('kken', 'k'), ('kken', 'kt'), ('ffen', 'f'),
+           ('ffen', 'ft'), ('ppen', 'pt'), ('t', 'tten'), ('l', 'llen'), ('k', 'kken'), ('f', 'ven')],
+    'ro': [('', 'ul'), ('', 'ului'), ('', 'ule'), ('', 'i'), ('', 'ii'), ('', 'ilor'), ('', 'a'), ('', 'ă'), ('', 'e'), ('', 'uri'),
+           ('ă', 'a'), ('ă', 'e'), ('ă', 'ei'), ('ă', 'ele'), ('ă', 'elor'), ('ă', 'i'), ('at', 'ată'), ('at', 'ați'), ('at', 'ate'),
+           ('at', 'atul'), ('ar', 'ară'), ('ar', 'arul'), ('ar', 'ari'), ('ar', 'arii')],
+    'cs': [('', 'a'), ('', 'u'), ('', 'y'), ('', 'i'), ('', 'e'), ('', 'em'), ('', 'ů'), ('', 'ům'), ('', 'ech'), ('', 'ové'), ('a', 'y'),
+           ('a', 'u'), ('a', 'ou'), ('a', 'o'), ('a', 'ě'), ('a', ''), ('a', 'ám'), ('a', 'ami'), ('a', 'ách'), ('ka', 'ce'), ('ka', 'ek'),
+           ('o', 'a'), ('o', 'u'), ('o', 'em'), ('ec', 'ce'), ('ec', 'ci'), ('ec', 'cem'), ('ec', 'ců'), ('ek', 'ku'), ('ek', 'ky'),
+           ('at', 'á'), ('at', 'ám'), ('at', 'áš'), ('at', 'ají'), ('at', 'al'), ('at', 'ala'), ('at', 'ali'), ('at', 'aný'),
+           ('it', 'í'), ('it', 'ím'), ('it', 'il'), ('it', 'ila'), ('it', 'ili'), ('it', 'ený'), ('ý', 'á'), ('ý', 'é'), ('ý', 'ého')],
+    'sv': [('', 'en'), ('', 'ar'), ('', 'arna'), ('', 'er'), ('', 's'), ('', 'et'), ('', 'n'), ('a', 'an'), ('a', 'or'), ('a', 'orna'),
+           ('a', 'ade'), ('a', 'ar'), ('a', 'at'), ('a', 'ad'), ('er', 'rar'), ('er', 'ern'), ('ger', 'gern'), ('ger', 'grar'), ('e', 'ar')],
+    # Not a lone "-t" or "-k" behind every vowel only: Hungarian puts more than one ending on a word, these are the first.
+    'hu': [('', 't'), ('', 'k'), ('', 'ok'), ('', 'ot'), ('', 'ek'), ('', 'et'), ('', 'ök'), ('', 'öt'), ('', 'a'), ('', 'e'), ('', 'ja'),
+           ('', 'je'), ('', 'om'), ('', 'em'), ('', 'od'), ('', 'ed'), ('', 'ba'), ('', 'be'), ('', 'ban'), ('', 'ben'), ('', 'nak'),
+           ('', 'nek'), ('', 'ra'), ('', 're'), ('', 'ról'), ('', 'ről'), ('', 'tól'), ('', 'től'), ('', 'os'), ('', 'es'), ('', 'ik'),
+           ('', 'ni'), ('', 'ott'), ('', 'ett'), ('a', 'ák'), ('a', 'át'), ('a', 'ája'), ('a', 'ám'), ('a', 'ád'), ('a', 'ának'),
+           ('a', 'ában'), ('a', 'ába'), ('a', 'ával'), ('a', 'ás'), ('a', 'ára'), ('ik', 'ni'), ('ik', 'ott'), ('ik', 'ol'), ('ik', 'nak')],
+    'el': [('α', 'ες'), ('α', 'ας'), ('α', 'ων'), ('ας', 'α'), ('ας', 'ες'), ('ης', 'η'), ('ης', 'ες'), ('ης', 'ηδες'), ('ος', 'ου'),
+           ('ος', 'ο'), ('ος', 'οι'), ('ος', 'ους'), ('ος', 'ε'), ('ος', 'η'), ('ος', 'ης'), ('ος', 'α'), ('ο', 'α'), ('ο', 'ου'),
+           ('ό', 'ά'), ('ό', 'ού'), ('ό', 'ών'), ('ί', 'ιά'), ('ί', 'ιού'), ('ί', 'ιών'), ('ή', 'ές'), ('ή', 'ής'), ('ώ', 'άς'), ('ώ', 'άει'),
+           ('ώ', 'άμε'), ('ώ', 'άνε'), ('ώ', 'ήσω'), ('ώ', 'ήσει'), ('ώ', 'ήσε')],
 }
 
 
@@ -105,10 +133,11 @@ def wiki_dumps(downloads, lang):
 
 # --- the sentences ---
 
-def state(source, common):
+def state(lang, source, common):
     """What the sentences of [source] depend on: another state, and they are read again."""
-    files = [source, os.path.join(HERE, 'read_text.py'), os.path.join(HERE, 'make_words.py'), make_words.TABLE] + ([common] if common else [])
-    return '\n'.join('%s %s' % (os.path.basename(p), text_sha(p)) for p in files) + '\n'
+    files = [source, os.path.join(HERE, 'read_text.py'), os.path.join(HERE, 'make_words.py')] + ([common] if common else [])
+    row = json.dumps(make_words.table_row(lang), sort_keys=True)  # not the whole table: another language's row changes nothing
+    return '\n'.join(['%s %s' % (os.path.basename(p), text_sha(p)) for p in files] + ['row ' + row]) + '\n'
 
 
 def text_sha(path):
@@ -127,7 +156,7 @@ def read(lang, source, folder, common=None):
         outputs = ['tatoeba.%s.txt' % part for part in read_text.PARTS]
     outputs = [os.path.join(folder, name) for name in outputs]
     note = outputs[0] + '.state'
-    now = state(source, common)
+    now = state(lang, source, common)
     if all(map(os.path.isfile, outputs)) and os.path.isfile(note):
         with open(note, encoding='utf-8') as f:
             if f.read() == now:
@@ -188,7 +217,8 @@ def rude_words(paths, words, lang):
 
 def rude_files(downloads, lang):
     found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, base(lang))) for name in sorted(RUDE_LISTS)}
-    return {name: path for name, path in found.items() if os.path.isfile(path)}
+    found = {name: path for name, path in found.items() if os.path.isfile(path)}
+    return {name: path for name, path in found.items() if name != SPARE_LIST or len(found) == 1}
 
 
 def credits_of(dumps, rude, own=()):
@@ -244,7 +274,7 @@ def rules_of(lang):
         raise Missing('no %s: run the tool in a whole copy of the repository' % BUNDLED)
     path = os.path.join(BUNDLED, lang, 'manifest.json')
     if not os.path.isfile(path):
-        return {}
+        return RULES.get(lang, {})
     with open(path, encoding='utf-8') as f:
         return json.load(f).get('rules', {})
 
