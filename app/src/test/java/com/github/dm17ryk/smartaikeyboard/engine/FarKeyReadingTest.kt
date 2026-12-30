@@ -108,6 +108,21 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `with fewer corrections set the nearer word must lead the typed one as any does (#923)`() {
+        val gentle = TestData.corrector("ru")
+        var kept = 0
+        for (step in 1..40) {
+            gentle.strength = -step / 4.0
+            val r = gentle.correct("чеоно", null, beside("чеоно", 2, -0.4f))
+            assertNotEquals("at ${gentle.strength}: $r", "верно", r.autoCorrection)
+            val near = r.candidates().first { it.text == "черно" }
+            if (r.autoCorrection == null) kept++
+            else assertTrue("at ${gentle.strength}: $r", near.score - r.typedScore >= -gentle.strength)
+        }
+        assertTrue("kept $kept times", kept in 1..39) // both sides of the bar are seen
+    }
+
+    @Test
     fun `a common word that leads by far still goes in over a neighbour key (#923)`() {
         assertEquals("очень", ru.correct("осннь", "она", beside("осннь", 3, 0.4f)).autoCorrection) // not "осень"
         assertEquals("нужно", ru.correct("нудго", "мне", beside("нудго", 3, 0.3f)).autoCorrection) // not "нудно"

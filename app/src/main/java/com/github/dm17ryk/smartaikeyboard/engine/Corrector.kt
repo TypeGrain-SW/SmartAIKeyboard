@@ -1696,7 +1696,11 @@ class Corrector(
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
                 val oneSlip = if (bySpelling != null || lastLost != null || !touched || learned.isNotEmpty()) null
                 else neighbourSlipBefore(lower, byKeys.text, ranked)
-                val usualVerdict = (bySpelling ?: lastLost ?: oneSlip)?.let { Pick(it.text) } ?: byKeys
+                val usualVerdict = when {
+                    // For a user who wants fewer corrections it must lead the typed word as any correction (#923).
+                    oneSlip != null && boldness < 0 && oneSlip.score < typedScore - boldness -> Pick(null, Kept.TYPED, offer = oneSlip.text)
+                    else -> (bySpelling ?: lastLost ?: oneSlip)?.let { Pick(it.text) } ?: byKeys
+                }
                 // A verb's forms are one reading, and the word before picks the form (#805).
                 val verdict = verbForm(lower, usualVerdict, pickable, previous?.lower(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
@@ -4022,7 +4026,8 @@ class Corrector(
      * ([SLIP_BEFORE_COMMON_COST]) and leads by less than [SLIP_BEFORE_COMMON_LEAD] only for being more common
      * (#923): "чеоно" is "черно" (о for р), not "верно" (ч for в as well), and "miseum"
      * is "museum", not the start of "museums". Counted with the touches of the typed letters
-     * known, so only then. Null where [picked] stays.
+     * known, so only then. It may score below the typed word: [picked] was going in there, and was the word meant
+     * in none of 82 such cases, this one in 75. Null where [picked] stays.
      */
     private fun neighbourSlipBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
         val dear = ranked.firstOrNull { it.text == picked && it.kind != Kind.SPLIT } ?: return null
