@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
@@ -68,7 +69,6 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.hintLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.letterLegend
-import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -691,9 +691,10 @@ class DynamicKeyboardView(
     private fun dp(v: Int) = (context.resources.displayMetrics.density * v).toInt()
 
     // ---------- регистр ----------
-    private val locale: Locale = Locale.getDefault()
-    private fun toUpper(s: String) = s.uppercase(locale)
-    private fun toLower(s: String) = s.lowercase(locale)
+    /** The capital and small letters of the keyboard's language, never of the phone's (#1100): set before the page is built. */
+    var casing: Casing = Casing.PLAIN
+    private fun toUpper(s: String) = casing.upper(s)
+    private fun toLower(s: String) = casing.lower(s)
     /** Whether the shown page has letter case; symbol pages keep π, θ and µ as written. */
     private var cased = true
     /**

@@ -77,7 +77,15 @@ class Corrector(
     private val nounRules: NounRules? = null,
     /** [LanguageRules.elidedParts]: what stands behind one and its apostrophe is a word of its own (#1051). */
     val elidedParts: Set<String> = emptySet(),
+    /** The capital and small letters of this language (#1100): every word asked here is cased by it. */
+    val casing: Casing = Casing.PLAIN,
 ) {
+    private fun String.lower(): String = casing.lower(this)
+    private fun Char.lower(): Char = casing.lower(this)
+
+    /** [candidate] with the capitals of [typed], those of this language. */
+    private fun matchCase(typed: String, candidate: String): String = Companion.matchCase(typed, candidate, casing)
+
     data class Config(
         val alpha: Double = 3.0,
         val maxResults: Int = 3,
@@ -729,6 +737,8 @@ class Corrector(
         val nameCue: Boolean = false,
         /** [autoCorrection] as a candidate, with its score, where [suggestions] has no room for it (debug info, #924). */
         val unlisted: Suggestion? = null,
+        /** The capitals of the language that answered, not always that of the page (#1100). */
+        val casing: Casing = Casing.PLAIN,
     ) {
         /** [suggestions] and, last, the word that goes in when it is not one of them: the debug log's `candidates` (#924). */
         fun candidates(): List<Suggestion> {
@@ -826,11 +836,12 @@ class Corrector(
      * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
      */
     internal fun withheld(text: String, typed: String? = null): Boolean {
-        if (blocked.hits(text)) return true
+        if (blocked.hits(text, casing)) return true
         if (offerRude || rude.isEmpty) return false
-        val found = rude.rudeIn(text)
-        if (found.isEmpty() || (typed != null && BlockedWords.key(text) == BlockedWords.key(typed))) return false
-        return !isTaught(text.lowercase()) && found.any { !isTaught(it) }
+        val asKey = casing.forPlain(text) // the list compares by the plain rules
+        val found = rude.rudeIn(asKey)
+        if (found.isEmpty() || (typed != null && BlockedWords.key(asKey) == BlockedWords.key(casing.forPlain(typed)))) return false
+        return !isTaught(text.lower()) && found.any { !isTaught(it) }
     }
 
     /** Whether [word] (lower case) is one of the user's own: learned, kept, or typed often enough. */
@@ -865,7 +876,7 @@ class Corrector(
     fun isCapitalOnly(word: String): Boolean = nameRules.isCapitalOnly(word)
 
     /** The rule of both, shared with the Learned words page (#811). */
-    private val nameRules = NameRules(lexicon, properNouns)
+    private val nameRules = NameRules(lexicon, properNouns, casing)
 
     /**
      * The names this user writes with a capital (#679), counted by [FinalEditLearner]; null: none, as in
@@ -907,7 +918,7 @@ class Corrector(
         }
         val read = answerFolded(typed, previous, touches, autoCapital, cue, ownCapital, said)
         if (!hasGeresh) return read
-        val fixes = habits?.fixesOf(typed.lowercase()).orEmpty().filterTo(HashSet()) { '׳' in it }
+        val fixes = habits?.fixesOf(typed.lower()).orEmpty().filterTo(HashSet()) { '׳' in it }
         if (userWords.isEmpty() && keptWords.isEmpty() && fixes.isEmpty()) return read
         // A word the user taught with the sign (U+05F3), or fixed a word to with it, comes back with their own mark, not
         // the list's apostrophe (#761). Searched and scored folded: the user's mark is put back only here, at the end.
@@ -955,9 +966,9 @@ class Corrector(
     private fun withoutBlocked(result: Result, computed: Result): Result {
         if (!withholds) return result
         val checked = if (result.suggestions === computed.suggestions) null
-        else computed.suggestions.mapTo(HashSet()) { it.text.lowercase() }
+        else computed.suggestions.mapTo(HashSet()) { it.text.lower() }
         val suggestions = if (checked == null) result.suggestions
-        else result.suggestions.filterNot { it.text.lowercase() !in checked && withheld(it.text, result.typed) }
+        else result.suggestions.filterNot { it.text.lower() !in checked && withheld(it.text, result.typed) }
         val auto = result.autoCorrection?.takeUnless { withheld(it, result.typed) }
         if (auto == result.autoCorrection && suggestions.size == result.suggestions.size) return result
         return result.copy(
@@ -982,7 +993,7 @@ class Corrector(
      */
     internal fun trustedFix(typed: String, target: String): Boolean {
         val model = habits ?: return false
-        if (!model.confirmedFix(typed, target) || typed in blocked || blocked.hits(target)) return false
+        if (!model.confirmedFix(typed, target) || blocked.contains(typed, casing) || blocked.hits(target, casing)) return false
         return !inDictionary(typed) && (!isKnown(typed) || (typedOften.holds(typed) && mayForget(typed)))
     }
 
@@ -1020,7 +1031,7 @@ class Corrector(
 
     /** The known misspellings of each right form ([misspellings], #404), for [farSlipsLead]. */
     private val misspellingsOf: Map<String, List<String>> =
-        misspellings.words.groupBy { misspellings.fixOf(it)!!.lowercase() }
+        misspellings.words.groupBy { misspellings.fixOf(it)!!.lower() }
 
     /** The same text for spellings of one word that differ only in [equivalentLetters] ("всё", "все"). Lower case. */
     private fun spellingKey(word: String): String = LanguageRules.spellingKey(word, equivalentLetters)
@@ -1036,7 +1047,7 @@ class Corrector(
      * ("Кто", "то" -> "Кто-то"); null when the dictionary has none or prefers the joined spelling.
      */
     fun hyphenWord(parts: List<String>): String? =
-        hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless { withheld(it) }
+        hyphens.ofParts(parts.map { it.lower() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless { withheld(it) }
 
     /**
      * The dictionary's word for [parts] typed with a hyphen between each two and a space beside it ("кто",
@@ -1049,7 +1060,7 @@ class Corrector(
      */
     fun typedHyphenWord(parts: List<String>): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
-        val lower = parts.map { it.lowercase() }
+        val lower = parts.map { it.lower() }
         if (lower.distinct().size == 1) return null
         val word = lower.joinToString("-")
         if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
@@ -1067,14 +1078,14 @@ class Corrector(
      * the message is finished, so this use is not counted anywhere yet.
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
-        val w = word.lowercase()
+        val w = word.lower()
         if (userWords.holds(w) && source in INSISTED && (typedOften.dropBoth(w) or learnedEarlier.dropBoth(w))) {
             changes.incrementAndGet()
             onWordLearned(w, source, inUse)
             return true
         }
         // A Never suggest word is never learned (#45).
-        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || w in blocked) return false
+        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
@@ -1093,7 +1104,7 @@ class Corrector(
      * saved (#753). Returns whether that changed anything.
      */
     fun keepWhileHere(word: String): Boolean {
-        val w = word.lowercase()
+        val w = word.lower()
         val changed = userWords.holds(w) && (typedOften.dropBoth(w) or learnedEarlier.dropBoth(w))
         if (changed) changes.incrementAndGet()
         return changed
@@ -1127,16 +1138,16 @@ class Corrector(
 
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
-        val w = word.lowercase()
-        if ((userWords.holds(w) || keptWords.holds(w)) && w !in blocked) onWordUsed(w)
+        val w = word.lower()
+        if ((userWords.holds(w) || keptWords.holds(w)) && !blocked.contains(w, casing)) onWordUsed(w)
     }
 
     /** Whether [word] is one of the user's own here: added ([addUserWord]), or a word of the dictionary they keep as typed (#979). */
-    fun isOwnWord(word: String): Boolean = word.lowercase().let { userWords.holds(it) || keptWords.holds(it) }
+    fun isOwnWord(word: String): Boolean = word.lower().let { userWords.holds(it) || keptWords.holds(it) }
 
     /** Forget a word added with [addUserWord] that turned out to be a typo. Returns true when it was there. */
     fun removeUserWord(word: String): Boolean {
-        val w = word.lowercase()
+        val w = word.lower()
         if (!mayForget(w)) return false
         val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
         if (removed) {
@@ -1189,7 +1200,7 @@ class Corrector(
      */
     fun stretchedBase(word: String): String? =
         if (abbreviations.isAbbreviation(word)) null
-        else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+        else Stretch.baseOf(word.lower(), ::isKnown, lexicon::rank, ::isCommon)
 
     /**
      * Whether [text] spells one of the language's known abbreviations, whatever its case or marks
@@ -1206,7 +1217,7 @@ class Corrector(
      * and "בצה" before the quote of "צה"ל"): the word is then left as typed until the letters after the quote
      * are, and not changed to another word at the quote ("מה", #873).
      */
-    fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lowercase()).any(abbreviations::opens)
+    fun opensAbbreviation(head: String): Boolean = withoutPrefixes(head.lower()).any(abbreviations::opens)
 
     /**
      * Whether [typed], a word ending with a geresh, is a known short form written with it ("רח'" for "רח.", also behind a
@@ -1214,7 +1225,7 @@ class Corrector(
      * language that writes a geresh: the apostrophe of "др'" is a slip, not the period of "др.".
      */
     fun keepsAtGeresh(typed: String): Boolean = hasGeresh && typed.length > 1 && (typed.length == 2 && typed[0] in 'א'..'ת' && typed[1] in "'׳’" ||
-        withoutPrefixes(typed.lowercase().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
+        withoutPrefixes(typed.lower().dropLast(1)).any { abbreviations.shortFormAtGeresh(it + typed.last()) != null })
 
     /**
      * Whether [typed] is a known abbreviation as it is written, with the plain mark (`"`, `'`) or its own sign (״ ׳), also
@@ -1248,12 +1259,12 @@ class Corrector(
      * 15380 (he); without the longer word it would be over ten times as many. Never against a known misspelling or a fix the user makes by hand.
      */
     fun isCutShort(result: Result): Boolean {
-        val typed = result.typed.lowercase()
-        val fix = result.autoCorrection?.lowercase() ?: return false
+        val typed = result.typed.lower()
+        val fix = result.autoCorrection?.lower() ?: return false
         if (typed.length !in CUT_SHORT_LENGTHS || fix.startsWith(typed)) return false
         if (!isOneEdit(typed, fix) || misspellings.fixOf(typed) != null || trustedFix(typed, fix)) return false
         val candidates = result.candidates()
-        val score = candidates.firstOrNull { it.text.equals(fix, ignoreCase = true) }?.score ?: return false
+        val score = candidates.firstOrNull { casing.same(it.text, fix) }?.score ?: return false
         return candidates.any { it.kind == Kind.COMPLETION && it.cost < COST_EPSILON && it.score >= score && it.text.startsWith(typed, ignoreCase = true) }
     }
 
@@ -1269,7 +1280,7 @@ class Corrector(
     val hasDictionary: Boolean get() = lexicon.size > 0
 
     /** Whether the built-in dictionary has [word], whatever the user's own words are. */
-    fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
+    fun inDictionary(word: String): Boolean = lexicon.contains(word.lower())
 
     /**
      * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
@@ -1285,7 +1296,7 @@ class Corrector(
      * before the rest is there: a whole word listed is left as typed (#761).
      */
     fun isListedWhole(word: String): Boolean {
-        val w = word.lowercase().let { if (hasGeresh) Lexicon.folded(it) else it }
+        val w = word.lower().let { if (hasGeresh) Lexicon.folded(it) else it }
         return lexicon.contains(w) || userWords.holds(w)
     }
 
@@ -1306,7 +1317,7 @@ class Corrector(
     }
 
     fun isKnown(word: String): Boolean {
-        val w = word.lowercase()
+        val w = word.lower()
         if (userWords.holds(w)) return true
         // A word of the dictionary is spelled right whatever letter ends it: Hebrew's rule that a regular
         // letter (כ מ נ פ צ) never ends a word is for the typos of the word with the final form ("כספ"),
@@ -1387,13 +1398,13 @@ class Corrector(
         }
 
     private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean, said: String?): Result {
-        val lower = typed.lowercase()
+        val lower = typed.lower()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
         val context = (said ?: previous)?.let { bigrams?.contextId(it) }
         fun lp(id: Int): Double = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
         val me = habits
-        val prevLower = (said ?: previous)?.lowercase()
+        val prevLower = (said ?: previous)?.lower()
         // Keep weak evidence out of every auto-correction score, even for a candidate
         // the normal search found on its own. Add its bonus only after deciding on Space.
         // Targets learned with the sign (U+05F3) are searched as the dictionary's word with the apostrophe, so both
@@ -1685,7 +1696,7 @@ class Corrector(
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
                 val usualVerdict = (bySpelling ?: lastLost)?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
-                val verdict = verbForm(lower, usualVerdict, pickable, previous?.lowercase(), nameLike) { asOne ->
+                val verdict = verbForm(lower, usualVerdict, pickable, previous?.lower(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                         noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
@@ -1840,9 +1851,9 @@ class Corrector(
         val paired = if (known) null else nearPair(lower, typing, context, unblocked)?.takeUnless { withheld(it.text, typed) }
         val offers = if (paired == null) unblocked else unblocked.take(OFFERED_AT) + paired + unblocked.drop(OFFERED_AT).filter { it.text != paired.text }
         val shown = offers.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
-        val unlisted = auto?.takeIf { a -> shown.none { it.text.equals(a, ignoreCase = true) } }?.let { a -> listed.firstOrNull { it.text == a } }
+        val unlisted = auto?.takeIf { a -> shown.none { casing.same(it.text, a) } }?.let { a -> listed.firstOrNull { it.text == a } }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
-            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept, unlisted = unlisted)
+            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept, unlisted = unlisted, casing = casing)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
         // or a short one is a slip of another word in its context or at a sentence start (below): then
@@ -1891,7 +1902,7 @@ class Corrector(
         val suggestions =
             if (sure) (listOf(offered) + rest).take(config.maxResults)
             else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
-        return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null }, unlisted = unlisted.takeIf { !sure })
+        return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null }, unlisted = unlisted.takeIf { !sure }, casing = casing)
     }
 
     /**
@@ -2600,7 +2611,7 @@ class Corrector(
      */
     private fun particleWord(typed: String, picked: String?, ranked: List<Suggestion>, scored: (String) -> Suggestion): ParticleWord? {
         fun found(word: String) = ranked.firstOrNull { it.text == word } ?: scored(word)
-        val lower = typed.lowercase()
+        val lower = typed.lower()
         // The particle's first letter doubled (#1018): the same word as with the letter once, unless another word goes in.
         hyphens.ofJoinedDoubled(lower)?.takeUnless { withheld(it, typed) }
             ?.takeIf { picked == null || picked.replace(' ', '-') == it }?.let { return ParticleWord(found(it), sure = true) }
@@ -2719,7 +2730,7 @@ class Corrector(
      */
     private fun isNameParticle(word: String, previous: String?): Boolean {
         if (word !in NAME_PARTICLES || previous == null || previous == BigramModel.START || previous.none(Char::isLetter)) return false
-        val before = previous.lowercase()
+        val before = previous.lower()
         return !lexicon.contains(before) || properNouns.isName(before) || (before in NAME_PARTICLES && before != "да") ||
             (previous.first().isUpperCase() && properNouns.lookup(before) != null)
     }
@@ -3223,9 +3234,9 @@ class Corrector(
     private fun isNearExact(typed: String, s: Suggestion): Boolean =
         s.kind == Kind.CORRECTION && slipsOf(s) < config.nearExactCost && s.text.length == typed.length &&
             typed.indices.none { i ->
-                val meant = s.text[i].lowercaseChar()
-                val typedCh = typed[i].lowercaseChar()
-                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh, typed.getOrNull(i - 1)?.lowercaseChar()) != null)
+                val meant = s.text[i].lower()
+                val typedCh = typed[i].lower()
+                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh, typed.getOrNull(i - 1)?.lower()) != null)
             }
 
     /**
@@ -3383,8 +3394,8 @@ class Corrector(
      * ([misspellingSlips], #404): "tommorpw" is one slip from "tommorow", not three from "tomorrow".
      */
     private fun farSlipsLead(typed: String, word: Suggestion): Double {
-        val lowerTyped = typed.lowercase()
-        val lowerWord = word.text.lowercase()
+        val lowerTyped = typed.lower()
+        val lowerWord = word.text.lower()
         val prefix = word.kind == Kind.COMPLETION
         var slips = slipCount(lowerTyped, lowerWord, prefix, equivalentLetters)
         if (slips > config.nearSlips && lowerWord.length >= config.doubleSlipMinLength) {
@@ -3445,8 +3456,8 @@ class Corrector(
      */
     fun splitBack(word: String, context: String?, next: String): SplitBack? {
         val model = bigrams ?: return null
-        val w = word.lowercase()
-        val n = next.lowercase()
+        val w = word.lower()
+        val n = next.lower()
         if (!lexicon.contains(w) || keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
         val start = context?.let { model.contextId(it) }
         val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
@@ -3488,10 +3499,10 @@ class Corrector(
      */
     fun recheckBack(result: Result, current: String, scoredAfter: String?, context: String?, next: String): RecheckBack? {
         val model = bigrams ?: return null
-        val cur = current.lowercase()
-        val typed = result.typed.lowercase()
+        val cur = current.lower()
+        val typed = result.typed.lower()
         if (keptWords.holds(cur) || userWords.holds(cur) || keptWords.holds(typed) || userWords.holds(typed)) return null
-        val nextId = lexicon.rank(next.lowercase()) ?: return null
+        val nextId = lexicon.rank(next.lower()) ?: return null
         val readings = recheckReadings(result, typed, cur, scoredAfter)
         if (readings.size < 2) return null
         fun lp(word: String, left: String?): Double? {
@@ -3522,7 +3533,7 @@ class Corrector(
         }
         val found = best ?: return null
         // A name keeps its capitals ("Paris"); any other word takes the case of the word in the text.
-        val word = if (found.shown != found.shown.lowercase()) found.shown else matchCase(current, found.text)
+        val word = if (found.shown != found.shown.lower()) found.shown else matchCase(current, found.text)
         if (word == current) return null
         // An acronym or a name typed so ("TH", "Th" after a word) is kept, as [keepName] keeps it: offered only.
         val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context) &&
@@ -3548,13 +3559,13 @@ class Corrector(
         val single = result.suggestions.filter {
             // An offered short form ("наб.", #795) is no reading of the word: it never goes in without its period.
             (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && '.' !in it.text &&
-                it.text.lowercase() != typed
+                it.text.lower() != typed
         }
         val readings = ArrayList<RecheckReading>()
         readings += RecheckReading(typed, typed, lp(typed) ?: result.typedScore)
-        single.take(config.recheckCandidates).forEach { readings += RecheckReading(it.text.lowercase(), it.text, it.score) }
+        single.take(config.recheckCandidates).forEach { readings += RecheckReading(it.text.lower(), it.text, it.score) }
         if (readings.none { it.text == cur }) {
-            val s = single.firstOrNull { it.text.lowercase() == cur }
+            val s = single.firstOrNull { it.text.lower() == cur }
             // A split ("Ты видимо" for "Тывидимо") is no reading of one word, and the dictionary has no score
             // for it: on the typed letters' score any other reading would beat it and drop a word (#920).
             val score = s?.score ?: lp(cur) ?: return emptyList()
@@ -3595,12 +3606,12 @@ class Corrector(
 
     private fun merged(parts: List<String>, context: String?, committed: List<String>?): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
-        val lower = parts.map { it.lowercase() }
+        val lower = parts.map { it.lower() }
         val start = context?.let { bigrams?.contextId(it) }
         hyphenMerge(lower, start)?.let { return matchCase(parts.joinToString(""), it) }
         val tokens = lower.mapIndexed { i, typed ->
             // A correction of one word that is a word of letters ("по", not a split "привет как").
-            val fixed = committed?.getOrNull(i)?.lowercase()
+            val fixed = committed?.getOrNull(i)?.lower()
                 ?.takeIf { it != typed && it.isNotEmpty() && it.all(Char::isLetter) }
             Token(typed, listOfNotNull(fixed, typed))
         }
@@ -5123,11 +5134,11 @@ class Corrector(
             word.firstOrNull(Char::isLetter)?.let { Character.UnicodeScript.of(it.code) }
 
         /** [hyphenated] (lower case) with the case of each letter of [typed], its letters without the hyphens. */
-        private fun hyphenatedLike(typed: String, hyphenated: String): String {
+        private fun hyphenatedLike(typed: String, hyphenated: String, casing: Casing): String {
             var i = 0
             return buildString {
                 for (ch in hyphenated) {
-                    if (ch == '-') append(ch) else append(if (typed[i++].isUpperCase()) ch.uppercaseChar() else ch)
+                    if (ch == '-') append(ch) else append(if (typed[i++].isUpperCase()) casing.upper(ch) else ch)
                 }
             }
         }
@@ -5135,14 +5146,14 @@ class Corrector(
         /** Whether [typed] is two letters or more, every one a capital ("ID"). */
         private fun isAllCaps(typed: String): Boolean = typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() }
 
-        /** Give [candidate] the capitalisation pattern of what the user typed. */
+        /** Give [candidate] the capitalisation pattern of what the user typed, with the capitals of its language ([casing]). */
 
-        fun matchCase(typed: String, candidate: String): String = when {
+        fun matchCase(typed: String, candidate: String, casing: Casing = Casing.PLAIN): String = when {
             // The same letters with hyphens put in keep each letter's case: "НьюЙорк" -> "Нью-Йорк".
-            candidate.length > typed.length && candidate.replace("-", "") == typed.lowercase() ->
-                hyphenatedLike(typed, candidate)
-            typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } -> candidate.uppercase()
-            typed.firstOrNull()?.isUpperCase() == true -> candidate.replaceFirstChar { it.uppercaseChar() }
+            candidate.length > typed.length && candidate.replace("-", "") == casing.lower(typed) ->
+                hyphenatedLike(typed, candidate, casing)
+            typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } -> casing.upper(candidate)
+            typed.firstOrNull()?.isUpperCase() == true -> candidate.replaceFirstChar(casing::upper)
             else -> candidate
         }
     }

@@ -25,6 +25,8 @@ class BigramModel private constructor(
     internal val pairs: PairTable,
     /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
     internal val endings: Endings,
+    /** That of the language, for the word before ([contextId]). */
+    private val casing: Casing,
 ) {
     private val startId get() = lexicon.size
 
@@ -33,7 +35,7 @@ class BigramModel private constructor(
 
     /** Context id for [previous] ([START] at a sentence start); null when the word is unknown. */
     fun contextId(previous: String): Int? =
-        if (previous == START) startId else lexicon.rank(previous.lowercase())
+        if (previous == START) startId else lexicon.rank(casing.lower(previous))
 
     /**
      * [contextId] of [previous], already looked up in [dictionary] as [id] ([WordIndex.ABSENT]: not
@@ -176,13 +178,13 @@ class BigramModel private constructor(
          * The pairs and endings compiled into [lexicon]'s file (#644 stage 2), read through its map;
          * null when [lexicon] is not mapped or its file holds no pairs (the caller reads the text).
          */
-        fun compiled(lexicon: Lexicon): BigramModel? {
+        fun compiled(lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel? {
             val compiled = (lexicon.store as? MappedLexiconStore)?.compiledPairs() ?: return null
-            return BigramModel(lexicon, compiled.pairs, compiled.endings)
+            return BigramModel(lexicon, compiled.pairs, compiled.endings, casing)
         }
 
         /** Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. */
-        fun load(reader: BufferedReader, lexicon: Lexicon): BigramModel {
+        fun load(reader: BufferedReader, lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel {
             val contexts = lexicon.size + 1 // the extra slot is START
             val total = IntArray(contexts)
             val types = IntArray(contexts)
@@ -202,7 +204,7 @@ class BigramModel private constructor(
                 total[a] += count
                 types[a]++
             }
-            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total))
+            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total), casing)
         }
 
         internal fun key(a: Int, b: Int): Long = (a.toLong() shl 32) or b.toLong()

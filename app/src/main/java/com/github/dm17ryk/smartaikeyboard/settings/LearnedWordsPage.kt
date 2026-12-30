@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.ime.NameDictionaries
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
@@ -176,6 +177,12 @@ private class LearnedWordsScreen(private val ctx: Context) {
         word, lang, LanguagesUi.languages(ctx).enabled().map { WordHome.Language(it.id, it.letters()) },
     )
 
+    /** The word [typed] in the small letters of its language, and that language ([homeOf]), null for none or for no word (#1100). */
+    private fun wordAndHome(typed: String): Pair<String, String?> {
+        val home = LearnedWords.normalize(typed).takeIf(LearnedWords::isValid)?.let(::homeOf)
+        return LearnedWords.normalize(Casing.of(home ?: lang).lower(typed)) to home
+    }
+
     /** The form the user writes a name with is only shown: deleting the word deletes it too (#679). */
     private fun loadForms() {
         data.capitalForms(known) { result ->
@@ -245,7 +252,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         })
 
         never = NeverSuggest(ctx).blocked()
-        val shown = words.list(query, sort)
+        val shown = words.list(Casing.of(lang).lower(query), sort)
         val offered = listedNames(words)
         when {
             // A search that finds only names has something to show: no word is missing then.
@@ -264,7 +271,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             if (offered.size > MAX_ROWS) namesList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, offered.size)))
         }
 
-        val removed = words.removedList(query)
+        val removed = words.removedList(Casing.of(lang).lower(query))
         if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
         removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word) }) }) }
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
@@ -276,7 +283,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
      */
     private fun listedNames(words: LearnedWords): List<LearnedCapitals.Listed> {
         // A name on the Removed list is offered none, whatever rows an older build counted: it is listed there, not here.
-        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, query) && words.get(it.word) == null && !words.isRemoved(it.word) }
+        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, Casing.of(lang).lower(query)) && words.get(it.word) == null && !words.isRemoved(it.word) }
     }
 
     /** The one action on a name: delete it, so that the keyboard stops offering it and its counts start again. */
@@ -404,8 +411,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
     /** Changes [word] of the shown language to another; its letters may put it in another language (#1086). */
     private fun editWord(word: String) = wordDialog(ctx.getString(R.string.learned_edit_title), word, ctx.getString(R.string.learned_save)) { typed, report ->
-        val to = LearnedWords.normalize(typed)
-        val home = if (LearnedWords.isValid(to)) homeOf(to) else null
+        val (to, home) = wordAndHome(typed)
         when {
             !LearnedWords.isValid(to) -> report(ctx.getString(R.string.never_suggest_not_one_word))
             to == word -> report(null)
@@ -429,8 +435,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private fun addWord() = wordDialog(
         ctx.getString(R.string.learned_add_title, languageName(ctx, lang, inText = true)), "", ctx.getString(R.string.never_suggest_add_action),
     ) { typed, report ->
-        val w = LearnedWords.normalize(typed)
-        val home = if (LearnedWords.isValid(w)) homeOf(w) else null
+        val (w, home) = wordAndHome(typed)
         if (!LearnedWords.isValid(w)) {
             report(ctx.getString(R.string.never_suggest_not_one_word))
         } else if (home == null) {

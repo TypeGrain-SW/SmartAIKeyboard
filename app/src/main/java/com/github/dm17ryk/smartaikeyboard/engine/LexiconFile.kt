@@ -497,14 +497,14 @@ object LexiconFile {
      * without any) into [target], the same bytes as [write] gives. In two steps, as the words and the pairs
      * on the heap together, with the file, take twice the memory: the words go into [part] first, and
      * the pairs are read over that file, mapped. [begin] is told the size of each file before it is written.
-     * The caller deletes [part].
+     * The caller deletes [part]. [casing]: that of the list's language.
      */
     fun compile(
         words: () -> BufferedReader, pairs: (() -> BufferedReader)?, exclude: Set<String>,
-        part: File, target: File, begin: (bytes: Long) -> Unit = {},
+        part: File, target: File, casing: Casing = Casing.PLAIN, begin: (bytes: Long) -> Unit = {},
     ) {
         // The list on the heap is let go when this call ends.
-        write(if (pairs == null) target else part, words().use { Lexicon.load(it, exclude) }, exclude, begin = begin)
+        write(if (pairs == null) target else part, words().use { Lexicon.load(it, exclude, casing) }, exclude, begin = begin)
         if (pairs == null) return
         val lexicon = open(map(part), exclude, checkBody = false)
         write(target, lexicon, exclude, pairs().use { BigramModel.load(it, lexicon) }, begin)

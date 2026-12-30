@@ -36,6 +36,8 @@ class ProperNouns(
     cues: Map<String, Set<Char>> = emptyMap(),
     /** The forms marked " ^", in lower case (see the class). */
     private val capitalOnly: Set<String> = emptySet(),
+    /** That of the names' language. */
+    private val casing: Casing = Casing.PLAIN,
 ) {
 
     /**
@@ -45,7 +47,7 @@ class ProperNouns(
      */
     data class Entry(val form: String, val ambiguous: Boolean, val person: Char? = null, val offered: Boolean = true)
 
-    private val byKey: Map<String, Entry> = entries.associateBy { it.form.lowercase() }
+    private val byKey: Map<String, Entry> = entries.associateBy { casing.lower(it.form) }
 
     /** The cue classes of each word (lower case) after which a marked name is the person. */
     private val cues: Map<String, Set<Char>> = cues
@@ -53,7 +55,7 @@ class ProperNouns(
     val size: Int get() = byKey.size
 
     /** The name [word] spells, whatever its case; null if none. */
-    fun lookup(word: String): Entry? = byKey[word.lowercase()]
+    fun lookup(word: String): Entry? = byKey[casing.lower(word)]
 
     /**
      * Whether [word] (any case) is only ever written as a name: listed, and not also an ordinary word
@@ -62,7 +64,7 @@ class ProperNouns(
     fun isName(word: String): Boolean = lookup(word)?.ambiguous == false
 
     /** Whether [word] (any case) is marked " ^": a name only where the user typed its capital (see the class). */
-    fun isCapitalOnly(word: String): Boolean = word.lowercase() in capitalOnly
+    fun isCapitalOnly(word: String): Boolean = casing.lower(word) in capitalOnly
 
     /**
      * [result] with its proper nouns written as names. [kept]: whether the user keeps a word (lower
@@ -86,15 +88,15 @@ class ProperNouns(
         val typed = result.typed
         val auto = result.autoCorrection
         // The correction is a name the user keeps in lower case: the fix goes in, the name is offered.
-        val keptName = auto?.takeIf { kept(it.lowercase()) }?.let { named(it, previous) }
+        val keptName = auto?.takeIf { kept(casing.lower(it)) }?.let { named(it, previous) }
         val named = auto?.takeIf { keptName == null }?.let { named(it, previous) }
-        val own = if (auto == null) lookup(typed)?.takeIf { written(typed, it) != null } else null
-        val sure = own?.takeIf { putIn(it, previous) && !kept(typed.lowercase()) }?.let { written(typed, it) }
+        val own = if (auto == null) lookup(typed)?.takeIf { written(typed, it, casing) != null } else null
+        val sure = own?.takeIf { putIn(it, previous) && !kept(casing.lower(typed)) }?.let { written(typed, it, casing) }
         val suggestions = result.suggestions.map { s -> named(s.text, previous, kept)?.let { s.copy(text = it) } ?: s }
             .distinctBy { it.text }
         val shown = when {
             sure != null -> (listOf(Corrector.Suggestion(sure, 0.0, 0.0, Corrector.Kind.CORRECTION)) + suggestions.filter { it.text != sure })
-            own != null && own.offered -> offered(suggestions, written(typed, own)!!)
+            own != null && own.offered -> offered(suggestions, written(typed, own, casing)!!)
             keptName != null -> offered(suggestions, keptName)
             else -> suggestions
         }.take(maxResults)
@@ -119,17 +121,17 @@ class ProperNouns(
     /** Whether [previous] is a cue for [entry], a person's name that is also an ordinary word (see the class). */
     internal fun afterCue(entry: Entry, previous: String?): Boolean {
         val person = entry.person ?: return false
-        val classes = previous?.let { cues[it.lowercase()] } ?: return false
+        val classes = previous?.let { cues[casing.lower(it)] } ?: return false
         return CUE_ANY in classes || person in classes || (person == DATIVE && classes.any { it in GENDERS })
     }
 
     /** [word] written as the name it is, when it is one that is put in by itself after [previous]; null otherwise. */
     private fun named(word: String, previous: String?): String? =
-        lookup(word)?.takeIf { putIn(it, previous) }?.let { written(word, it) }
+        lookup(word)?.takeIf { putIn(it, previous) }?.let { written(word, it, casing) }
 
     /** [named], unless the user keeps [word] in lower case ([kept]): then [word] stays as it is. */
     private fun named(word: String, previous: String?, kept: (String) -> Boolean): String? =
-        named(word, previous)?.takeIf { !kept(word.lowercase()) }
+        named(word, previous)?.takeIf { !kept(casing.lower(word)) }
 
     /**
      * The name [word], written after [previous], is put in as by itself, for text no correction runs on
@@ -167,15 +169,15 @@ class ProperNouns(
          * a capital (the start of a sentence: "Youtube" -> "YouTube"); null when [word] already is
          * the form, has capitals of its own, or has a period in it (an abbreviation: "i.e.").
          */
-        internal fun written(word: String, entry: Entry): String? {
+        internal fun written(word: String, entry: Entry, casing: Casing = Casing.PLAIN): String? {
             if ('.' in word) return null
             val rest = word.drop(1)
             val plain = word.firstOrNull()?.isLowerCase() == true || rest.isNotEmpty()
-            if (!plain || rest != rest.lowercase() || word == entry.form) return null
+            if (!plain || rest != casing.lower(rest) || word == entry.form) return null
             return entry.form
         }
 
-        fun load(reader: BufferedReader): ProperNouns {
+        fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): ProperNouns {
             val entries = ArrayList<Entry>()
             val cues = HashMap<String, MutableSet<Char>>()
             val capitalOnly = HashSet<String>()
@@ -183,12 +185,12 @@ class ProperNouns(
                 val parts = line.split(Regex("\\s+"))
                 if (parts[0] == CUE_LINE) {
                     val cls = parts.getOrNull(1)?.singleOrNull() ?: continue
-                    for (word in parts.drop(2)) cues.getOrPut(word.lowercase()) { HashSet() } += cls
+                    for (word in parts.drop(2)) cues.getOrPut(casing.lower(word)) { HashSet() } += cls
                     continue
                 }
                 val mark = parts.getOrNull(1)
                 if (mark == CAPITAL_ONLY) {
-                    capitalOnly += parts[0].lowercase()
+                    capitalOnly += casing.lower(parts[0])
                     continue
                 }
                 val ambiguous = mark?.firstOrNull() == AMBIGUOUS || mark?.firstOrNull() == CUE_ONLY
@@ -198,7 +200,7 @@ class ProperNouns(
                     offered = mark?.firstOrNull() != CUE_ONLY,
                 )
             }
-            return ProperNouns(entries, cues, capitalOnly)
+            return ProperNouns(entries, cues, capitalOnly, casing)
         }
     }
 }
