@@ -278,6 +278,24 @@ class LearnOwnLanguageTest {
     }
 
     @Test
+    fun `a word left unfinished is learned by the words before it`() {
+        for (loading in listOf(false, true)) {
+            val k = Keyboard("en", "es")
+            repeat(3) {
+                if (loading) k.loading += "en"
+                k.type("lluvia zorbix")
+                k.session.reset() // the keyboard is hidden
+                k.learner.finish(k.editor.text.toString())
+                k.learner.newField()
+                k.editor.text.setLength(0)
+                if (loading) k.loaded("en")
+            }
+            assertEquals("loading $loading", Triple(3.0, true, true), k["es"].has("zorbix"))
+            assertEquals("loading $loading", NOTHING, k["en"].has("zorbix"))
+        }
+    }
+
+    @Test
     fun `a word of a message that ended before the dictionary came is learned in its own language`() {
         val k = Keyboard("ru", "en", "es").switchTo("en")
         repeat(3) {

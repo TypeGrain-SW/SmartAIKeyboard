@@ -830,6 +830,8 @@ class AutocorrectSession(
         if (picked > 0) target.composeBefore(picked, word) else target.setComposing(word)
         wordStart = target.cursorKept()?.minus(word.length)
         noteWordKind()
+        // Left unfinished ([reset]), it is learned by what stands before it: the cursor may be elsewhere by then (#979).
+        if (fresh && learningEnabled && (corrector() == null || languagesNow() != null)) wordBefore()
         onWordChanged(currentWord)
     }
 
@@ -1433,7 +1435,7 @@ class AutocorrectSession(
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && !hasUncheckedMark(typed) && !code) {
                 onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped, pickedUp = pickedUp,
-                    unread = if (corrector() == null) Unread(mark = "") else null))
+                    unread = if (corrector() == null) Unread(mark = "", before = around.words, chosen = pageChosen) else null))
             }
         }
         beforeLetters = false
