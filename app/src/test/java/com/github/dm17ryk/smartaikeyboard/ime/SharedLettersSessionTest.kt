@@ -43,18 +43,20 @@ class SharedLettersSessionTest {
     }
 
     private val english = TestData.corrector("en").also { it.personal = PersonalModel("en") }
-    private val spanish = Languages.buildCorrector(
-        TestData.source("en").rules, Lexicon.build(WORDS.withIndex().associate { (i, w) -> w to 9_000L - i * 100 }), TestData.letterRows("en"), true,
+    private val spanish = spanish(WORDS)
+
+    private fun spanish(words: List<String>) = Languages.buildCorrector(
+        TestData.source("en").rules, Lexicon.build(words.withIndex().associate { (i, w) -> w to 9_000L - i * 100 }), TestData.letterRows("en"), true,
     ).also { it.personal = PersonalModel("es") }
 
-    private inner class Keyboard(private val both: Boolean = true, var loading: Boolean = false) {
+    private inner class Keyboard(var both: Boolean = true, var loading: Boolean = false, private val second: Corrector = spanish) {
         val editor = Editor()
         val words = ArrayList<Map<String, Any?>>()
         val learner = FinalEditLearner { corrector() }
         val session = AutocorrectSession(editor) { corrector() }.apply {
             script = ScriptNormalizer.mainScript(TestData.letterRows("en").flatten())
             languages = { corrector()?.let { WordLanguage(page("en", english), listOf(page("es", spanish)), it::logProbOf) } }
-            shared = { corrector()?.takeIf { both }?.let { SharedLetters(listOf(SharedLetters.Part("en", it), SharedLetters.Part("es", spanish))) } }
+            shared = { corrector()?.takeIf { both }?.let { SharedLetters(listOf(SharedLetters.Part("en", it), SharedLetters.Part("es", second))) } }
             correctorOf = { if (it == "es") spanish else corrector() }
             trace = { event, fields -> if (event == "word") words += fields.toMap() }
             onCommitted = learner::onCommitted
@@ -96,6 +98,17 @@ class SharedLettersSessionTest {
     fun `words of the other language are not joined into one of this`() {
         assertEquals("muy a ver ", Keyboard().type("muy a ver ").toString())
         assertEquals("the same halves of an English word still are", "about ", Keyboard().type("ab out ").toString())
+    }
+
+    @Test
+    fun `nor when one of the languages was let go, or was not ready yet, between the two`() {
+        assertEquals("ab about ", Keyboard(both = false).type("ab ab out ").toString())
+        val gone = Keyboard(second = spanish(WORDS + "ab")).type("muy ab ")
+        gone.both = false
+        assertEquals("muy ab out ", gone.type("out ").toString())
+        val late = Keyboard(both = false, second = spanish(WORDS + listOf("ab", "out"))).type("ab ")
+        late.both = true
+        assertEquals("ab out ", late.type("out ").toString())
     }
 
     @Test

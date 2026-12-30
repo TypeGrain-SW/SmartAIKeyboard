@@ -91,6 +91,9 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             if (of.isEmpty() || of[0] == i) null else of.indexOf(i).takeIf { it >= 0 }?.let(sentence::get)
         }
 
+        /** The language of the page. */
+        val page: Part get() = parts[0]
+
         /** The word the language of [part] was read after instead of the word before, as [Corrector.correct] takes it. */
         fun saidIn(part: Part): String? = said[parts.indexOf(part)]
 

@@ -1561,7 +1561,12 @@ class AutocorrectSession(
         if (c != null || joiner != null) previousWords = previousWords.drop(previousWords.indexOfLast(::waitsElsewhere) + 1)
 
         // Nor is one of another language with the same letters joined with a word of this one, nor read again after it (#980).
-        if (reading != null) previousWords = previousWords.drop(previousWords.indexOfLast { it.lang != null && it.lang != reading.lead.lang } + 1)
+        // Also when only one of them is ready now, or was then: a word without [Previous.lang] is of the page.
+        if (c != null) {
+            val lang = reading?.lead?.lang ?: c.personal?.lang
+            val page = reading?.page?.lang ?: lang
+            previousWords = previousWords.drop(previousWords.indexOfLast { (it.lang ?: page) != lang } + 1)
+        }
         val joins = elsewhere == null && reading?.isElsewhere(typed) != true
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
