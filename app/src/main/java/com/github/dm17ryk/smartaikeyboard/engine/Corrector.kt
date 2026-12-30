@@ -73,6 +73,8 @@ class Corrector(
     private val gluedParticles: String = "",
     /** [LanguageRules.letterMarks]: the marks with which a word is still one of this language to check (#994). */
     val letterMarks: String = "",
+    /** The rules for nouns with a capital, words made of nouns and letters typed out, where the language has them (#1033). */
+    private val nounRules: NounRules? = null,
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -913,7 +915,9 @@ class Corrector(
 
     private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean, said: String?): Result {
         val computed = compute(typed, previous, touches, autoCapital, ownCapital, said)
-        return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
+        // The other spelling is offered after [compute] left the blocked words out, so [withoutBlocked] looks at it too.
+        val offered = nounRules?.withOffer(computed) ?: computed
+        return withShortForm(withoutBlocked(named(offered, cue, previous), computed), typed, ownCapital)
     }
 
     /**
@@ -1283,6 +1287,7 @@ class Corrector(
         if (lexicon.contains(w)) return true
         // A known misspelling can read as a prefix and a word ("כלכך" as "כ" and "לכך"): the list wins (#984).
         if (misspellingFix(w) != null) return false
+        if (nounRules?.isCompound(w) == true) return true
         return wordPrefixes.any { pre ->
             // A misspelling the user keeps is a word behind a prefix too ("אכשיו" kept, "ואכשיו" typed).
             w.length - pre.length >= 2 && w.startsWith(pre) &&
@@ -1501,7 +1506,7 @@ class Corrector(
         // A word of its own is one only where the word before says so ("think were" -> "we're", #921), and never typed in
         // capitals ("ID").
         val misspelled = if (keepsMisspelling(lower)) null
-        else misspellingFix(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous)
+        else misspellingFix(lower) ?: if (kept || isAllCaps(typed)) null else misspellings.fixAfter(lower, previous) ?: nounRules?.spellingOf(lower)
         // The letters of a hyphenated word the dictionary prefers ("ктото" -> "кто-то", even though
         // "ктото" itself is a rare subtitle typo in it): the same word, so it leads the suggestions,
         // and replaces the input when [hyphenReplaces] says so. Its score is the usual one (it can
@@ -2632,6 +2637,8 @@ class Corrector(
      */
     private fun looksLikeName(typed: String, previous: String?): Boolean {
         if (isAcronym(typed)) return true
+        // Where nouns have a capital it tells a name only of a word the list marks as one ([ProperNouns.isCapitalOnly]).
+        if (nounRules?.capitals == true && !properNouns.isCapitalOnly(typed)) return false
         return typed.firstOrNull(Char::isLetter)?.isUpperCase() == true && previous != BigramModel.START
     }
 
@@ -3446,7 +3453,8 @@ class Corrector(
         val word = if (found.shown != found.shown.lowercase()) found.shown else matchCase(current, found.text)
         if (word == current) return null
         // An acronym or a name typed so ("TH", "Th" after a word) is kept, as [keepName] keeps it: offered only.
-        val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context)
+        val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context) &&
+            nounRules?.onlyOffers(typed, word) != true
         return RecheckBack(word, bestLead, bestEvidence, made = made)
     }
 
