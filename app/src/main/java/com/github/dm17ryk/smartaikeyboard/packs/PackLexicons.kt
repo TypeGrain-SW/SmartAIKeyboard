@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.packs
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
@@ -94,7 +95,7 @@ internal class PackLexicons(
         try {
             LexiconFile.compile(
                 { text(LanguageEntry.WORDS) }, if (pack.has(LanguageEntry.BIGRAMS)) ({ text(LanguageEntry.BIGRAMS) }) else null,
-                exclude, part, whole,
+                exclude, part, whole, Casing.of(pack.id),
             ) { bytes ->
                 if (stopped()) throw Stopped()
                 val room = usableSpace(pack.dir)

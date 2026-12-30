@@ -1,7 +1,5 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
-import java.util.Locale
-
 /**
  * A word typed on the wrong letters (#908): "ghbdtn" with the English page on the screen, where the same keys
  * of the Russian page spell "привет". [offer] finds it for the suggestion strip, which only offers it: Space
@@ -22,6 +20,8 @@ object WrongLetters {
         val lang: String, val places: LetterPlaces, val lexicon: Lexicon, val rude: RudeWords = RudeWords.EMPTY,
         val touched: TouchedPage? = null, val learned: LearnedWords? = null,
     ) {
+        internal val casing = Casing.of(lang)
+
         internal fun has(word: String): Boolean = lexicon.contains(word) || learned?.get(word) != null
     }
 
@@ -43,16 +43,16 @@ object WrongLetters {
         typed: String, here: LetterPlaces, others: List<Page>, corrector: Corrector, result: Corrector.Result,
         touches: List<Touch?> = emptyList(), drawn: TouchedPage? = null,
     ): Offer? {
-        val lower = typed.lowercase(Locale.ROOT)
+        val lower = corrector.casing.lower(typed)
         if (typed.length < MIN_LENGTH || writtenLikeCode(typed)) return null
         // Right in a language that is on, with the same letters: left alone.
-        if (others.any { it.has(lower) }) return null
+        if (others.any { it.has(if (it.casing === corrector.casing) lower else it.casing.lower(typed)) }) return null
         val pages = others.filterNot { it.places.hasLettersOf(here) }
         val corrected = result.autoCorrection != null
         val found = (if (drawn != null) byTouch(lower, touches, drawn, pages, corrected, corrector) else null)
             ?: byPlace(lower, here, pages, corrected, corrector) ?: return null
         if (meansSomething(typed, lower, corrector, result)) return null
-        return Offer(found.lang, withCapitals(typed, found.text))
+        return Offer(found.lang, withCapitals(typed, found.text, Casing.of(found.lang)))
     }
 
     private fun byTouch(
@@ -79,7 +79,7 @@ object WrongLetters {
     }
 
     private fun allowed(word: String, page: Page, corrector: Corrector): Boolean =
-        !corrector.blocked.hits(word) && (corrector.offerRude || word !in page.rude)
+        !corrector.blocked.hits(word, Casing.of(page.lang)) && (corrector.offerRude || word !in page.rude)
 
     private fun limit(plain: IntArray, ifCorrected: IntArray, typed: String, corrected: Boolean): Int =
         (if (corrected) ifCorrected else plain).let { it[minOf(typed.length, it.lastIndex)] }
@@ -87,16 +87,16 @@ object WrongLetters {
     /** Whether [typed] is something in the language on the screen, or on the way to it. */
     internal fun meansSomething(typed: String, lower: String, corrector: Corrector, result: Corrector.Result): Boolean =
         result.typedIsKnown || corrector.isKnown(typed) || corrector.spellsAbbreviation(typed) ||
-            result.suggestions.any { it.text.lowercase(Locale.ROOT).startsWith(lower) }
+            result.suggestions.any { corrector.casing.lower(it.text).startsWith(lower) }
 
     /** A capital after a small letter, or capitals and then small letters: a name in a program, not a word. */
     private fun writtenLikeCode(typed: String): Boolean =
         typed.drop(1).any(Char::isUpperCase) && !typed.all { it.isUpperCase() || !it.isLowerCase() }
 
-    private fun withCapitals(typed: String, word: String): String = when {
+    private fun withCapitals(typed: String, word: String, casing: Casing): String = when {
         !typed[0].isUpperCase() -> word
-        typed.length > 1 && typed.all(Char::isUpperCase) -> word.uppercase(Locale.ROOT)
-        else -> word.replaceFirstChar { it.titlecase(Locale.ROOT) }
+        typed.length > 1 && typed.all(Char::isUpperCase) -> casing.upper(word)
+        else -> word.replaceFirstChar(casing::title)
     }
 
     private const val MIN_LENGTH = 3

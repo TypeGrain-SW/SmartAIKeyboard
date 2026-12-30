@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.ElidedPart
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
@@ -1070,7 +1071,7 @@ class AutocorrectSession(
      */
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
         val c = languageOf(word)?.let(correctorOf) ?: corrector() ?: return false
-        val usesBefore = c.personal?.wordCount(word.lowercase()) ?: 0.0
+        val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
         return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
     }
 
@@ -1887,7 +1888,7 @@ class AutocorrectSession(
         if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain(typed, auto)) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
-        return withoutNameCapitals(typed, auto).takeIf { it != typed }
+        return withoutNameCapitals(typed, auto, result.casing).takeIf { it != typed }
     }
 
     /** The corrector would put a space into [typed]; not done in an identifier, where the word then teaches none (#986). */
@@ -1902,7 +1903,7 @@ class AutocorrectSession(
             else -> return emptySet()
         }
         return result.suggestions.asSequence().filter { it.kind == Corrector.Kind.CORRECTION }
-            .map { it.text.lowercase() }.filter(c::inDictionary).toSet()
+            .map { c.casing.lower(it.text) }.filter(c::inDictionary).toSet()
     }
 
     /**
@@ -1924,10 +1925,11 @@ class AutocorrectSession(
     /**
      * [committed], the corrector's word for [typed] written as a name, without the name's capitals:
      * the spelling correction stays ("parsi" -> "paris"), and a first capital typed stays ("Youtube").
+     * [casing] is of the language the word is from, which may be another one of the page (#1100).
      */
-    private fun withoutNameCapitals(typed: String, committed: String): String {
-        val lower = committed.lowercase()
-        return if (typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
+    private fun withoutNameCapitals(typed: String, committed: String, casing: Casing): String {
+        val lower = casing.lower(committed)
+        return if (typed.first().isUpperCase()) lower.replaceFirstChar(casing::upper) else lower
     }
 
     /**

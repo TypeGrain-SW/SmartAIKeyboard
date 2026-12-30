@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
@@ -2045,7 +2046,7 @@ class LlmKeyboardService : InputMethodService() {
         // With the separate Redo button on, Redo already has its own key and is not repeated here.
         val redo = historyAllowed && history.canRedo && !typingPrefs.separateRedo
         val report = quickFix?.reportable(field?.text)
-        val menu = UndoMenu(field, redo, paste, correction != null, report != null)
+        val menu = UndoMenu(field, redo, paste, correction != null, report != null, Casing.of(currentLangCode()))
         return menu.items.map { item ->
             val title = getString(item.label)
             val label = if (item == UndoItem.UNDO_FIX && correction != null) {
@@ -2744,6 +2745,7 @@ class LlmKeyboardService : InputMethodService() {
         fitRowsToWindow()
         // The widest the keys may be follows the rows just fitted and the style (#264).
         oneHand.layOut()
+        dyn.casing = Casing.of(currentLangCode())
         when (mode) {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
@@ -3572,7 +3574,7 @@ class LlmKeyboardService : InputMethodService() {
     /** Phrase lists per language (its source's phrases, #476), loaded on first use. */
     private val phrases = languageCache { lang, source ->
         try {
-            source.open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
+            source.open(LanguageEntry.PHRASES)?.use { Phrases.load(it, Casing.of(lang)) } ?: Phrases.EMPTY
         } catch (e: Exception) { // whatever is wrong with a pack's file, typing goes on
             android.util.Log.w(TAG, "cannot read the phrase list of $lang", e)
             Phrases.EMPTY
@@ -3887,8 +3889,9 @@ class LlmKeyboardService : InputMethodService() {
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
                     // user's Never suggest words (#45).
-                    val phrase = wordsBefore?.let { Phrases.complete(listOf((reading?.lead?.corrector ?: corrector).learnedPhrases(), phrasesFor(lang)), it, word) }
-                        ?.takeUnless(corrector.blocked::hits)
+                    val leading = reading?.lead?.corrector ?: corrector
+                    val phrase = wordsBefore?.let { Phrases.complete(listOf(leading.learnedPhrases(), phrasesFor(lang)), it, word, leading.casing) }
+                        ?.takeUnless { corrector.blocked.hits(it, leading.casing) }
                     val meant = letters?.meant(result)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase, meant)

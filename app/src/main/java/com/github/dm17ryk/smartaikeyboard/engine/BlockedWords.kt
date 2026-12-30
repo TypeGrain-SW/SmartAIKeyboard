@@ -45,6 +45,24 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
     }
 
     /**
+     * [hits] for a text of a language with the capitals of [casing] (#1100). The list knows no language: a capital "I" typed
+     * into it was read as "i", so a Turkish word that starts with "ı" is looked up that way too ("Işık" is on it as "işık").
+     */
+    fun hits(text: String, casing: Casing): Boolean = !isEmpty && inForms(text, casing) { hits(it) }
+
+    /** [contains] for a word of a language with the capitals of [casing], as [hits] has it. */
+    fun contains(word: String, casing: Casing): Boolean = !isEmpty && inForms(word, casing) { it in this }
+
+    private inline fun inForms(text: String, casing: Casing, listed: (String) -> Boolean): Boolean {
+        val lower = casing.forPlain(text)
+        if (listed(lower)) return true
+        if (casing === Casing.PLAIN || 'ı' !in lower) return false
+        val typed = StringBuilder(lower)
+        for (i in lower.indices) if (lower[i] == 'ı' && (i == 0 || !isWordChar(lower[i - 1]))) typed.setCharAt(i, 'i')
+        return listed(typed.toString())
+    }
+
+    /**
      * Whether [text], the word being typed, is the start of a word of the list ("dam" for "damn"), or
      * the whole word: the debug log hides such a word while it is typed, key by key (#45).
      */
@@ -176,7 +194,7 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
 
         /**
          * The form a word is compared in: composed (NFC), without the punctuation and spaces around it,
-         * lower case by the language-free rules (Locale.ROOT), "ё" as "е" (as the dictionary compares
+         * lower case by the language-free rules (Locale.ROOT; the Turkish "İ" as "i", not as "i" and a dot), "ё" as "е" (as the dictionary compares
          * them), Greek's final sigma as sigma, the typographic apostrophe and the Hebrew geresh as the plain one.
          */
         fun key(word: String): String {
@@ -184,7 +202,7 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
             val bare = if (composed.isNotEmpty() && isWordChar(composed.first()) && isWordChar(composed.last())) composed
             else composed.replace(EDGES, "")
             // The Hebrew geresh (׳) is the apostrophe too: a word blocked either way is blocked both ways (#761).
-            return bare.lowercase(Locale.ROOT).replace('ё', 'е').replace('ς', 'σ').replace('’', '\'').replace('׳', '\'')
+            return bare.lowercase(Locale.ROOT).replace("i\u0307", "i").replace('ё', 'е').replace('ς', 'σ').replace('’', '\'').replace('׳', '\'')
         }
 
         /** Whether [word] can be on the list: one word, at most [MAX_WORD_LENGTH] characters, with a letter or a digit. */

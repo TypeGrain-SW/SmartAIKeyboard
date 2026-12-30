@@ -23,6 +23,7 @@ class NounRules private constructor(
     private val joints: List<String>?,
     private val digraphs: Map<String, String>,
     private val offeredLetters: String,
+    private val casing: Casing,
 ) {
     private val floor = if (lexicon.size == 0) 0.0 else lexicon.floorLogProb
 
@@ -112,8 +113,8 @@ class NounRules private constructor(
      * "weiss"): both are right, so it is only offered, whatever the words around it say.
      */
     fun onlyOffers(typed: String, text: String): Boolean {
-        val word = typed.lowercase()
-        val other = text.lowercase()
+        val word = casing.lower(typed)
+        val other = casing.lower(text)
         return other.count { it in offeredLetters } > word.count { it in offeredLetters } && typedOut(other) == typedOut(word) && lexicon.contains(word)
     }
 
@@ -128,12 +129,12 @@ class NounRules private constructor(
     }
 
     private fun offered(result: Corrector.Result): Corrector.Result {
-        val word = result.typed.lowercase()
+        val word = casing.lower(result.typed)
         val own = (if (digraphs.isEmpty()) null else lexicon.logProb(word)) ?: return result
         val (spelling, logProb) = best(word) ?: return result
         if (!hasOfferedLetter(spelling) || logProb < own + OFFER_LEAD) return result
-        val text = Corrector.matchCase(result.typed, spelling)
-        if (text == result.typed || text == result.typed.uppercase()) return result
+        val text = Corrector.matchCase(result.typed, spelling, casing)
+        if (text == result.typed || text == casing.upper(result.typed)) return result
         val others = result.suggestions.filterNot { it.text.equals(text, ignoreCase = true) }
         val offer = Corrector.Suggestion(text, logProb, 0.0, Corrector.Kind.CORRECTION)
         return result.copy(
@@ -165,9 +166,9 @@ class NounRules private constructor(
 
     companion object {
         /** The rules [rules] switch on for a language of these lists; null when it has none of them. */
-        fun of(rules: LanguageRules, lexicon: Lexicon, names: ProperNouns, bigrams: BigramModel?): NounRules? =
+        fun of(rules: LanguageRules, lexicon: Lexicon, names: ProperNouns, bigrams: BigramModel?, casing: Casing = Casing.PLAIN): NounRules? =
             if (!rules.nounCapitals && rules.compoundJoints == null && rules.digraphs.isEmpty()) null
-            else NounRules(lexicon, names, bigrams, rules.nounCapitals, rules.compoundJoints, rules.digraphs, rules.offeredLetters)
+            else NounRules(lexicon, names, bigrams, rules.nounCapitals, rules.compoundJoints, rules.digraphs, rules.offeredLetters, casing)
 
         private const val MAX_PARTS = 3
         private const val MIN_PART = 4

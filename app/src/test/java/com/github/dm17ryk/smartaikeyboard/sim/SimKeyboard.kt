@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -24,6 +25,8 @@ internal class SimKeyboard(
     private val edgeKeysAsLetters: Boolean = false,
     /** The width a typist's scatter is measured in for every key (null: the key's own width). */
     private val scatterUnit: Double? = null,
+    /** That of the page's language: "İ" is typed on the Turkish key i (#1100). */
+    val casing: Casing = Casing.PLAIN,
 ) {
 
     sealed interface Hit {
@@ -72,9 +75,9 @@ internal class SimKeyboard(
     val shift: Pair<Double, Double>? = if (shiftKey) lastRowStart / 2 to rows.lastIndex * ROW_HEIGHT else null
     val delete: Pair<Double, Double> = (lastRowEnd + width) / 2 to rows.lastIndex * ROW_HEIGHT
 
-    fun center(ch: Char): Pair<Double, Double>? = centers[ch.lowercaseChar()]
+    fun center(ch: Char): Pair<Double, Double>? = centers[casing.lower(ch)]
 
-    fun slot(ch: Char): Slot? = slots[ch.lowercaseChar()]
+    fun slot(ch: Char): Slot? = slots[casing.lower(ch)]
 
     /** Width of the key of [ch] (keys of the last row are narrower), in key widths of a full row. */
     fun keyWidth(ch: Char): Double? = slot(ch)?.let { keyWidth(it.row) }
@@ -85,7 +88,7 @@ internal class SimKeyboard(
     /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
     fun neighbours(ch: Char): List<Char> {
         val (x, y) = center(ch) ?: return emptyList()
-        return centers.filter { (c, p) -> c != ch.lowercaseChar() && hypot(p.first - x, p.second - y) <= NEIGHBOUR_DISTANCE }
+        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot(p.first - x, p.second - y) <= NEIGHBOUR_DISTANCE }
             .keys.toList()
     }
 

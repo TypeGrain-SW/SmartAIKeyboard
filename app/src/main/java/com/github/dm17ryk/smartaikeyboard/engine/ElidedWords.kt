@@ -39,7 +39,7 @@ data class ElidedPart(
 fun Corrector.correctBehind(
     elided: ElidedPart, typed: String, touches: List<Touch?>? = null, autoCapital: Boolean = false, ownCapital: Boolean = false,
 ): Corrector.Result {
-    val rest = typed.lowercase()
+    val rest = casing.lower(typed)
     val lead = elided.part + "'"
     // A word never to suggest is told with its part and without: "l'homme" and "homme" are two words to that list (#45, #907).
     fun offered(text: String) = !withheld(text, typed) && !withheld(lead + text, lead + typed)

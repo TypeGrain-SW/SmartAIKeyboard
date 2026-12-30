@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
@@ -34,18 +35,20 @@ fun main(args: Array<String>) {
     val misspellings = Languages.misspellings(source)
     val lexicon = checkNotNull(Languages.lexicon(source, misspellings) { _, _ -> }) { "the pack has no words" }
     val rude = Languages.rudeWords(source)
+    val casing = Casing.of(source.id)
     val corrector: Corrector = Languages.buildCorrector(
         source.rules, lexicon, rows, shift,
         bigrams = Languages.bigrams(source, lexicon),
-        abbreviations = source.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY,
+        abbreviations = source.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it, casing) } ?: Abbreviations.EMPTY,
         misspellings = misspellings,
         properNouns = Languages.properNouns(source),
-        spellingSlips = source.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY,
+        spellingSlips = source.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it, casing) } ?: SpellingSlips.EMPTY,
+        casing = casing,
     ).also { it.rude = rude }
     val all = File(args[2]).readLines().filter { line -> '|' !in line && '·' !in line && line.count { it == ' ' } in 3..13 }
     val most = args.getOrNull(3)?.toInt() ?: 1500
     val sentences = all.filterIndexed { i, _ -> i % maxOf(1, all.size / most) == 0 }.take(most)
-    val keyboard = SimKeyboard(rows, shift)
+    val keyboard = SimKeyboard(rows, shift, casing = casing)
     println("pack ${source.id}: ${lexicon.size} words, $rude, ${sentences.size} sentences of ${all.size}")
 
     fun typed(sentence: String, typist: SimTypist) =
@@ -62,7 +65,7 @@ fun main(args: Array<String>) {
         val meant = TypingSimulator.words(sentence)
         TypingSimulator.align(meant, TypingSimulator.words(typed(sentence, exact))).forEachIndexed { i, got ->
             words++
-            if (!lexicon.contains(meant[i].lowercase(Locale.ROOT))) unknown++
+            if (!lexicon.contains(casing.lower(meant[i]))) unknown++
             if (got != meant[i]) { changed++; examples.merge("${meant[i]}>$got", 1, Int::plus) }
         }
         val bare = meant.map { word -> plainKeys(word, keyboard) }
@@ -76,7 +79,7 @@ fun main(args: Array<String>) {
         if (signless != meant) alignTyped(signless, TypingSimulator.words(typed(signless.joinToString(" "), exact))).forEachIndexed { i, got ->
             when {
                 signless[i] == meant[i] -> { signOther++; if (got != meant[i]) signBroken++ }
-                lexicon.contains(signless[i].lowercase(Locale.ROOT)) -> isWord++
+                lexicon.contains(casing.lower(signless[i])) -> isWord++
                 else -> {
                     signs++
                     if (got == meant[i]) signBack++ else signLost.merge("${meant[i]}>$got", 1, Int::plus)

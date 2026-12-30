@@ -5,13 +5,13 @@ package com.github.dm17ryk.smartaikeyboard.engine
  * rule of the keyboard ([Corrector.isOrdinaryWord]) and of the Learned words page (#811), kept in one place so
  * that the page lists what the keyboard offers and nothing else.
  */
-class NameRules(private val lexicon: Lexicon, private val properNouns: ProperNouns) {
+class NameRules(private val lexicon: Lexicon, private val properNouns: ProperNouns, private val casing: Casing = Casing.PLAIN) {
 
     /**
      * Whether the dictionary has [word] as an ordinary word, not only as a name: "will" and "rose" are, "Anna"
      * is not. The user's own counts say nothing of it.
      */
-    fun isOrdinaryWord(word: String): Boolean = lexicon.contains(word.lowercase()) && !properNouns.isName(word)
+    fun isOrdinaryWord(word: String): Boolean = lexicon.contains(casing.lower(word)) && !properNouns.isName(word)
 
     /**
      * Whether [word] (any case) is a name the list keeps only where the user typed its capital by hand

@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
@@ -32,7 +33,7 @@ internal class SimLanguage(
 
     val corrector: Corrector by lazy(buildCorrector)
 
-    fun keyboard() = SimKeyboard(letterRows, shiftKey)
+    fun keyboard() = SimKeyboard(letterRows, shiftKey, casing = Casing.of(code))
 
     companion object {
         val testDir: File = File(TestData.resourceDir, "sim/lang")
