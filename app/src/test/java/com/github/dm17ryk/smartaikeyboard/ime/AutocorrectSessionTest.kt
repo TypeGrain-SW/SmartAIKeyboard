@@ -818,7 +818,10 @@ class AutocorrectSessionTest {
         for (ch in "a tеh ") if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
         assertEquals("a teh ", editor.toString())
         ready = en
+        var now = 0L
+        session.clock = { now }
         session.onCorrectorReady()
+        now += 1500
         assertEquals("a the ", editor.toString())
         session.onBackspace { editor.deleteBefore(1) }
         assertEquals("the letters as typed, the Russian \"е\" with them", "a tеh", editor.toString())

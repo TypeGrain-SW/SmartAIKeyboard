@@ -68,7 +68,8 @@ interface TextTarget {
  * - The word before the one just finished is read again with the word after it ("th" + "violin" ->
  *   "the violin", [recheckBefore], #495): changed as a correction is, or the change offered on the strip.
  * - Backspace right after an auto-correction restores what was typed; the word is remembered once
- *   the user keeps it, if an earlier message confirmed it ([LearnRule], #89).
+ *   the user keeps it, if an earlier message confirmed it ([LearnRule], #89). A correction that came by
+ *   itself is given back so only after [UNSEEN_MS]: a Backspace before that only deletes (#1056).
  * - A letter or Backspace right at the end of a word already in the field picks the whole word up
  *   again, so it is suggested for and corrected like a typed word.
  * - The word before the current one (read from the editor) is passed to the corrector as context.
@@ -204,6 +205,8 @@ class AutocorrectSession(
      * [journaled]: of a late correction, the words of [original] that have a journal entry, a space between them and
      * none of the marks around them. A word never checked for its marks (#994) or typed where nothing is learned has
      * none. Only these entries are taken back, and none when it is empty. [lastJournaled]: the last word has one (#1003).
+     * [unasked]: when ([clock]) a correction came by itself, of a word the user had already left: a late check
+     * once the corrector came, or the word before the last read again. Null for one the user's key made of its own word.
      */
     private data class Undo(
         val committed: String,
@@ -216,6 +219,7 @@ class AutocorrectSession(
         val entriesAfter: Int? = null,
         val journaled: String? = null,
         val lastJournaled: Boolean = true,
+        val unasked: Long? = null,
     )
 
     /** The undo of a re-check the last word just made (#495), until the mark that ended it is in ([onSeparator]). */
@@ -433,6 +437,9 @@ class AutocorrectSession(
      */
     var writingLate = false
         private set
+
+    /** The time in ms, for how long ago a correction came by itself ([Undo.unasked]). A test moves its own. */
+    var clock: () -> Long = { System.nanoTime() / NANOS_PER_MS }
 
     /** The word [finishWord] just committed, what was typed and what went in; null when it committed none so. */
     private var lastFinished: Previous? = null
@@ -1105,7 +1112,9 @@ class AutocorrectSession(
         // Text selected since the correction, its report late (#838): the selection goes, not the correction,
         // as with the report in, which ends the correction's undo. Also when the caller found it (Shift + Delete).
         val selectedLate = undo != null && (selected == true || selected == false && target.selectionShown() == true)
-        if (selectedLate) undo = null
+        // Pressed before the user can have seen the correction: meant for the text as it was, so it only deletes (#1056).
+        val unseen = undo?.unasked?.let { clock() - it < UNSEEN_MS } == true
+        if (selectedLate || unseen) undo = null
         if (takeBack()) return
         if (backspaceIntoWord(if (selectedLate) true else selected)) return
         restored = null // deleting restored text edits it
@@ -1586,7 +1595,7 @@ class AutocorrectSession(
     private fun recheckUndo(recheck: RecheckDone, out: String, trailing: String, own: Undo?): Undo {
         val e = recheck.earlier
         val changed = recheck.fix + " " + out + trailing
-        if (own == null) return Undo(changed, e.asTyped + " " + out, learnWord = e.typed)
+        if (own == null) return Undo(changed, e.asTyped + " " + out, learnWord = e.typed, unasked = clock())
         return own.copy(whole = Undo(changed, e.asTyped + " " + own.original, learnWord = null))
     }
 
@@ -1948,7 +1957,8 @@ class AutocorrectSession(
             // The word just finished was corrected on the spot: its own undo stays Backspace's.
             made != null -> if (whole != null) made.copy(whole = whole) else made
             else -> Undo(last.committed + tail, last.asTyped + kept, learnWord = last.typed.takeIf { lastFixed && words.last().learn }, whole = whole,
-                byBackspace = lastFixed && tail == " ", journaled = journaled(now.lastIndex), lastJournaled = lastEntered)
+                byBackspace = lastFixed && tail == " ", journaled = journaled(now.lastIndex), lastJournaled = lastEntered,
+                unasked = clock())
         }
         // The mark that ends the word just finished is not in yet: the toolbar's Undo keeps it ([onSeparator]).
         if (whole != null) recheckMade = undo
@@ -2259,6 +2269,12 @@ class AutocorrectSession(
         /** Characters read for the marks and spaces after each of them. */
         private const val MAX_GAP = 12
         private const val NANOS_PER_MS = 1_000_000L
+        /**
+         * How long after a correction that came by itself Backspace only deletes (#1056). In the logs one came 0.33 s
+         * after it, meant for the slip seen before. Seeing a change nobody asked for, deciding and reaching the key takes
+         * well over half a second; keys typed on in rhythm are 0.2 to 0.4 s apart. Longer, and a real undo would be lost.
+         */
+        internal const val UNSEEN_MS = 700L
         /** Word numbers ([takeWordId]) run from 1 to this, then start again: far more than a journal holds. */
         private const val MAX_WORD_ID = 9999
         /** At most this many tokens are joined into one word. */
