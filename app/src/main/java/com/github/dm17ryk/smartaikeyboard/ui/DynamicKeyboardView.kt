@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
+import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
+import com.github.dm17ryk.smartaikeyboard.engine.KeyHalf
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
@@ -36,6 +38,7 @@ import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
+import com.github.dm17ryk.smartaikeyboard.layout.SplitLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropDrawable
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
@@ -288,8 +291,28 @@ class DynamicKeyboardView(
      */
     var cursorLines: Boolean = true
 
+    /**
+     * The split keyboard (#1123): every row in two halves at the edges. Null for rows across the whole width.
+     * Takes effect on the next build.
+     */
+    var split: SplitLayout.Choice? = null
+
+    /** The half the keys being built stand on; null while the keyboard is not split. */
+    private var buildHalf: KeyHalf? = null
+
+    /** One half's width: never so wide that its letters turn into bars (#264), however wide the screen. */
+    private fun halfPx(choice: SplitLayout.Choice): Int = SplitLayout.halfPx(rowWidthPx(), density, choice.gapPct)
+        .coerceAtMost(KeyboardSize.maxKeysWidthPx(style, density, rowFit) / 2)
+
+    /** The split keyboard as drawn now, for the corrector's key places; null while it is not split. */
+    fun splitPlaces(): KeyGeometry.SplitPlaces? = split?.let { choice ->
+        val half = halfPx(choice)
+        KeyGeometry.SplitPlaces((rowWidthPx() - 2 * half) / half.toDouble(), choice.doubleMiddle)
+    }
+
     /** The width of one letter's cell in a full row of keys. */
-    private fun letterCellPx(): Int = rowWidthPx() / KeyboardSize.LETTERS_PER_ROW
+    private fun letterCellPx(): Int =
+        split?.let { halfPx(it) / SPLIT_LETTERS_PER_HALF } ?: (rowWidthPx() / KeyboardSize.LETTERS_PER_ROW)
 
     private fun rowWidthPx(): Int = keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
 
@@ -306,7 +329,7 @@ class DynamicKeyboardView(
      */
     fun letterPage(standard: KeyboardSpec): KeyboardSpec {
         if (!standard.digitRow || standard.rows.size < 2) return standard
-        val large = if (style.largeKeysLayout) {
+        val large = if (style.largeKeysLayout && split == null) {
             LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = style.numberRowShown(large = true))
                 .takeIf { fitsLargeKeys(LargeKeysLayout.keysAcross(it)) }
         } else null
@@ -619,7 +642,7 @@ class DynamicKeyboardView(
     var langLabel: String = "En"
         set(value) {
             field = value
-            spaceBar?.setLanguageName(value)
+            spaceBars.forEach { it.setLanguageName(value) }
             specialTextButtons[SpecialKey.SPACE]?.text = value // на случай, если SpaceBarView ещё не создан
         }
 
@@ -726,7 +749,8 @@ class DynamicKeyboardView(
     private fun outputFor(base: String): String = if (shifted()) toUpper(base) else base
 
     // ---------- UI build ----------
-    private var spaceBar: SpaceBarView? = null
+    /** The space bar, or both of the split keyboard (#1123). */
+    private val spaceBars = mutableListOf<SpaceBarView>()
 
     fun buildInto(container: LinearLayout, spec: KeyboardSpec, letterRows: Int = spec.rows.size) {
         val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size, letterRows = letterRows)
@@ -748,7 +772,7 @@ class DynamicKeyboardView(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            numbers.keys.forEachIndexed { i, k ->
+            addKeys(row0, numbers.keys, doubleMiddle = false) { i, k ->
                 // The row in the digits' place is the digit row on every page: a skin's digit colors carry
                 // over to the symbols there (#593).
                 val cell = makeKeyCell(
@@ -761,6 +785,7 @@ class DynamicKeyboardView(
                 }
                 row0.addView(cell.root, lp); letterViews.add(cell)
             }
+            shareHalves(row0)
             container.addView(row0)
         }
         buildLetterRows(container, spec, rowTop, keyH, halfGap, large)
@@ -935,7 +960,8 @@ class DynamicKeyboardView(
         legendShades.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
-        spaceBar = null
+        spaceBars.clear()
+        buildHalf = null
         cased = spec.cased
         letterPage = spec.cased || spec.lang.isNotEmpty()
         largeKeysShown = spec.largeKeys
@@ -976,6 +1002,7 @@ class DynamicKeyboardView(
                 gravity = Gravity.CENTER
             }
             if (isLastRow) {
+                buildHalf = KeyHalf.LEFT.takeIf { split != null }
                 // либо {&=}/123 (toggle), либо стандартный Shift
                 val leftEdge = when {
                     leftEdgeToggle != null && !leftEdgeLabel.isNullOrEmpty() -> {
@@ -986,7 +1013,7 @@ class DynamicKeyboardView(
                     // starts with its letters, which take the room.
                     else -> 0f
                 }
-                row.keys.forEachIndexed { i, k ->
+                addKeys(rowView, row.keys) { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
                     val width = row.keys.size + leftEdge + EDGE_KEY_WIDTHS
                     val palette = letterPalette(buildRow, leftEdge + i + 0.5f, width)
@@ -998,7 +1025,7 @@ class DynamicKeyboardView(
                 }
                 addDeleteColumn(rowView, halfGap)
             } else {
-                row.keys.forEachIndexed { i, k ->
+                addKeys(rowView, row.keys) { i, k ->
                     val palette = letterPalette(buildRow, i + 0.5f, row.keys.size.toFloat())
                     val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i, hue = skinHue(i + 0.5f, row.keys.size.toFloat()))
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -1007,9 +1034,53 @@ class DynamicKeyboardView(
                     rowView.addView(cell.root, lp); letterViews.add(cell)
                 }
             }
+            shareHalves(rowView)
             container.addView(rowView)
         }
     }
+
+    /**
+     * Adds a row's [keys] by [add], each with its place in the whole row. Split (#1123), the left half's, the gap
+     * and the right half's, the middle letters on both with [doubleMiddle] (of the letters only, never of digits or signs).
+     */
+    private fun addKeys(row: LinearLayout, keys: List<KeySpec>, doubleMiddle: Boolean = letterPage, add: (Int, KeySpec) -> Unit) {
+        val choice = split ?: return keys.forEachIndexed(add)
+        val halves = SplitLayout.halves(keys.indices.toList(), doubleMiddle && choice.doubleMiddle)
+        buildHalf = KeyHalf.LEFT
+        halves.left.forEach { add(it, keys[it]) }
+        addSplitGap(row)
+        buildHalf = KeyHalf.RIGHT
+        halves.right.forEach { add(it, keys[it]) }
+        buildHalf = null
+    }
+
+    /** The room between the halves: no key, and nothing for a screen reader. It takes what the halves leave. */
+    private fun addSplitGap(row: LinearLayout) {
+        val gap = View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        row.addView(gap, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+    }
+
+    /**
+     * Gives the keys of a split [row] their widths: both halves [halfPx] wide, a key with a weight an equal share
+     * of what the keys of a width of their own leave there. To the pixel, so the halves' edges line up down the page.
+     */
+    private fun shareHalves(row: LinearLayout) {
+        val half = halfPx(split ?: return)
+        val keys = (0 until row.childCount).map { row.getChildAt(it) }
+        val gap = keys.indexOfFirst { isSplitGap(it) }
+        for (side in listOf(keys.take(gap), keys.drop(gap + 1))) {
+            val params = side.map { it.layoutParams as LinearLayout.LayoutParams }
+            val shared = params.filter { it.weight > 0f }
+            val room = half - params.filter { it.weight <= 0f }.sumOf { it.width + it.leftMargin + it.rightMargin }
+            shared.forEachIndexed { i, lp ->
+                lp.width = (room * (i + 1) / shared.size - room * i / shared.size - lp.leftMargin - lp.rightMargin).coerceAtLeast(1)
+                lp.weight = 0f
+            }
+        }
+    }
+
+    /** A plain view in a row is the gap between the halves: every key is a cell, a button or the space bar. */
+    private fun isSplitGap(v: View): Boolean = v.javaClass == View::class.java
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
         // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]
@@ -1024,8 +1095,13 @@ class DynamicKeyboardView(
         // A key turned off (#119) is not built at all: the space bar, the one key with a weight, takes its room.
         if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
+        if (split != null) {
+            addSplitGap(bottom)
+            addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
+        }
         if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = 64, leftM = halfGap, rightM = halfGap)
+        shareHalves(bottom)
         container.addView(bottom)
     }
 
@@ -1056,7 +1132,7 @@ class DynamicKeyboardView(
             }
             val keys = (0 until row.childCount).map { row.getChildAt(it) }
             row.removeAllViews()
-            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom, fitted || material != null)) }
+            keys.forEach { key -> row.addView(if (isSplitGap(key)) key else wrapInGap(key, top, bottom, fitted || material != null)) }
         }
     }
 
@@ -1301,6 +1377,7 @@ class DynamicKeyboardView(
             typeShown = typeTapped,
         ) { typeTapped(labelForTap()) }
         var touch: Touch? = null
+        val half = buildHalf
         // When this key went down. Not MotionEvent.downTime: with two fingers on two keys, the
         // second key's events keep the downTime of the whole gesture, the first finger's press.
         var pressedAt = 0L
@@ -1311,7 +1388,7 @@ class DynamicKeyboardView(
                     pressedAt = ev.eventTime
                     buttonBg.isPressed = true
                     val w = buttonBg.width.toFloat()
-                    touch = if (w > 0f) Touch((ev.x - w / 2) / w, (ev.y - buttonBg.height / 2f) / w) else null
+                    touch = if (w > 0f) Touch((ev.x - w / 2) / w, (ev.y - buttonBg.height / 2f) / w, half = half) else null
 
                     handler.removeCallbacks(hidePopupRunnable)
                     longTriggered = false; options = emptyList()
@@ -1512,8 +1589,7 @@ class DynamicKeyboardView(
      * Кастомный пробел со стрелками «◀ … ▶» и центровым label, который двигается между стрелками.
      */
     private fun addSpaceBar(parent: LinearLayout, weight: Float, leftM: Int, rightM: Int) {
-        spaceBar = null
-        spaceBar = SpaceBarView(context).also {
+        val bar = SpaceBarView(context).also {
             it.setLanguageName(langLabel)
             // The letter colors, or a skin's own for the space bar (#494).
             val space = style.theme.paletteFor(KeyRole.SPACE, style.theme.letter)
@@ -1529,7 +1605,7 @@ class DynamicKeyboardView(
         }
 
         val controller = SpaceSwipeController(
-            spaceView = spaceBar as View,
+            spaceView = bar,
             langBubble = langBubble,
             peekProvider = { langPeekProvider?.invoke() },
             onSwitchLang = { step ->
@@ -1561,12 +1637,11 @@ class DynamicKeyboardView(
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply {
             leftMargin = leftM; rightMargin = rightM
         }
-        parent.addView(spaceBar, lp)
+        parent.addView(bar, lp)
+        spaceBars += bar
         // Picked with the lens (#401): a tap on its middle, so it is never taken for a slip off a letter (#304).
-        spaceBar?.let { bar ->
-            lensTargets += LensTarget(bar, character = false, label = { context.getString(R.string.key_name_space) }, nameRes = R.string.key_name_space) {
-                onKey(KeyEvent(special = SpecialKey.SPACE, touch = lensTouch))
-            }
+        lensTargets += LensTarget(bar, character = false, label = { context.getString(R.string.key_name_space) }, nameRes = R.string.key_name_space) {
+            onKey(KeyEvent(special = SpecialKey.SPACE, touch = lensTouch))
         }
         // на случай старых обращений по карте:
         specialTextButtons[SpecialKey.SPACE] = Button(context).apply { text = langLabel }
@@ -3012,6 +3087,8 @@ class DynamicKeyboardView(
         const val WORD_STEP_DP = 28
         /** Bottom row: the mode switch ("123") and the emoji key next to it. */
         const val MODE_KEY_DP = 48
+        /** A half of the split keyboard (#1123) has about this many letters across, for the gaps and the vibration. */
+        private const val SPLIT_LETTERS_PER_HALF = 6
         const val EMOJI_KEY_DP = 40
         /** The comma and period keys beside the space bar. */
         const val PUNCT_KEY_DP = 32
@@ -3160,7 +3237,7 @@ class DynamicKeyboardView(
         // Shift may change the page's label size: a typewriter key's capital may need a smaller one (#598).
         if (legends.isNotEmpty() && legends.all { it.fit != null || laidOutEmpty(it.main) }) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }
-        spaceBar?.setLanguageName(langLabel)
+        spaceBars.forEach { it.setLanguageName(langLabel) }
     }
     private fun applyShiftVisual(shiftBtn: AppCompatImageButton) {
         (shiftBtn.background as? KeycapDrawable)?.let { cap ->

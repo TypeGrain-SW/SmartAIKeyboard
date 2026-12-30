@@ -21,9 +21,11 @@ class KeyboardModeTest {
     }
 
     @Test
-    fun `a mode that is not built shows as Standard`() {
-        for (mode in KeyboardMode.entries) {
-            assertEquals(if (mode in KeyboardModes.BUILT) mode else KeyboardMode.STANDARD, KeyboardModes.shown(mode))
+    fun `a mode that is not built, or too wide for the window, shows as Standard`() {
+        for (mode in KeyboardMode.entries) for (width in listOf(411f, 599f, 600f, 1280f)) {
+            val fits = mode in KeyboardModes.BUILT && (mode != KeyboardMode.SPLIT || width >= 600f)
+            assertEquals("$mode at $width", if (fits) mode else KeyboardMode.STANDARD, KeyboardModes.shown(mode, width))
+            assertEquals("$mode at $width", fits, mode in KeyboardModes.offered(width))
         }
     }
 

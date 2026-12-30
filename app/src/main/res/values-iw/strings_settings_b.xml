@@ -28,6 +28,9 @@
     <string name="typing_mode_upright">מסך זקוף</string>
     <string name="typing_mode_sideways">מסך לרוחב</string>
     <string name="typing_mode_note">„שמאל” ו„ימין” מצרים את המקשים ומזיזים אותם לקצה אחד, להקלדה באגודל אחד. הכפתורים לידם מעבירים את המקשים לצד השני או מחזירים אותם לרוחב מלא. זמין גם בחלונית הכלים.</string>
+    <string name="split_gap">הרווח בין החצאים</string>
+    <string name="split_double_middle">האותיות האמצעיות בשני החצאים</string>
+    <string name="split_note">המצב המפוצל מחלק את המקשים לשני חצאים בקצות המסך, בהישג יד של שני האגודלים. הוא זמין במסך ברוחב 600 dp לפחות: בטאבלט, או בטלפון שהופנה לרוחב.</string>
     <string name="typing_toolbar_section">סרגל הכלים</string>
     <string name="typing_group_tools">קיבוץ הכלים</string>
     <string name="typing_group_tools_note">מופעל: בסרגל שמעל המקשים מוצג לחצן רשת; הקישו עליו כדי לראות את הכלים שלכם. בזמן ההקלדה ההצעות והרשת חולקות את הסרגל. כבוי: הכלים המוצמדים תמיד בסרגל.</string>

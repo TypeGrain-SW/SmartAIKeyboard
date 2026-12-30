@@ -9,6 +9,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
+import com.github.dm17ryk.smartaikeyboard.layout.SplitLayout
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
@@ -240,6 +241,14 @@ class TypingPrefs(context: Context) {
         edit.apply()
     }
 
+    /** The split keyboard's gap and doubled middle letters (#1123), the same for both turns of the screen. */
+    var split: SplitLayout.Choice
+        get() = SplitLayout.Choice(
+            prefs.getInt(KEY_SPLIT_GAP, SplitLayout.DEFAULT_GAP_PCT).coerceIn(SplitLayout.GAP_RANGE),
+            prefs.getBoolean(KEY_SPLIT_DOUBLE, true),
+        )
+        set(v) = prefs.edit().putInt(KEY_SPLIT_GAP, v.gapPct).putBoolean(KEY_SPLIT_DOUBLE, v.doubleMiddle).apply()
+
     private fun modeKey(turn: ScreenTurn) = when (turn) {
         ScreenTurn.UPRIGHT -> KEY_MODE_UPRIGHT
         ScreenTurn.SIDEWAYS -> KEY_MODE_SIDEWAYS
@@ -278,6 +287,8 @@ class TypingPrefs(context: Context) {
         const val KEY_SHARED_PAGE = "shared_letter_page"
         const val KEY_MODE_UPRIGHT = "keyboard_mode_upright"
         const val KEY_MODE_SIDEWAYS = "keyboard_mode_sideways"
+        const val KEY_SPLIT_GAP = "split_gap"
+        const val KEY_SPLIT_DOUBLE = "split_double_middle"
         /** The one-handed setting of before the modes (#1123), for both turns: only read, until a mode is chosen. */
         const val KEY_ONE_HANDED = "one_handed"
         const val KEY_ONE_HANDED_SIDE = "one_handed_side"

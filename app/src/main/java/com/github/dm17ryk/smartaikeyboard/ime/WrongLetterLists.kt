@@ -129,7 +129,7 @@ internal class WrongLetterLists(
         val keys = keysOf(language)
         val made = Letters(
             LetterPlaces.of(language.id, language.spec.letterRows.map { row -> row.keys.map { it.label } }),
-            TouchedPage(keys.letterRows, keys.shiftKey, keys.standardKeysAcross, keys.rowStretch),
+            TouchedPage(keys.letterRows, keys.shiftKey, keys.standardKeysAcross, keys.rowStretch, keys.split),
         )
         letters[language.id] = language to made
         return made

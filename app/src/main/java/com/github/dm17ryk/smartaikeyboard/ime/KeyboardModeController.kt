@@ -25,11 +25,20 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
     private val turn: ScreenTurn
         get() = context.resources.displayMetrics.let { ScreenTurn.of(it.widthPixels, it.heightPixels) }
 
+    private val widthDp: Float
+        get() = context.resources.displayMetrics.let { it.widthPixels / it.density }
+
+    /** The modes to choose from in this window. */
+    val offered: List<KeyboardMode> get() = KeyboardModes.offered(widthDp)
+
+    /** The split keyboard's gap and middle letters as the keys were last built with. */
+    private var split = prefs.split
+
     /** The mode the keyboard is laid out in: the one saved for this turn of the screen, where it can be shown. */
     var mode: KeyboardMode = savedMode()
         private set
 
-    private fun savedMode(): KeyboardMode = KeyboardModes.shown(prefs.keyboardMode(turn))
+    private fun savedMode(): KeyboardMode = KeyboardModes.shown(prefs.keyboardMode(turn), widthDp)
 
     /** A strip button changed the mode: the keys must be rebuilt for the new width. */
     var onChanged: () -> Unit = {}
@@ -54,6 +63,7 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
             s.feedback = { v -> feedback(v) }
             s.applyTheme(theme)
         }
+        split = prefs.split
         mode = savedMode()
         layOut()
     }
@@ -65,7 +75,10 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
     /** Picks up a change made in the settings, or a turn of the screen. True when it changed: the caller rebuilds the keys. */
     fun reload(): Boolean {
         val saved = savedMode()
-        if (saved == mode) return false
+        val savedSplit = prefs.split
+        val same = saved == mode && (saved != KeyboardMode.SPLIT || savedSplit == split)
+        split = savedSplit
+        if (same) return false
         mode = saved
         layOut()
         return true
@@ -109,7 +122,10 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
         // less its padding. The strip shares the row by weight, so the layout follows its real width.
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
-        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit)
+        // Split (#1123), the halves are at the edges of the whole row, however wide it is.
+        keys.split = split.takeIf { mode == KeyboardMode.SPLIT }
+        val maxKeys = if (mode == KeyboardMode.SPLIT) Int.MAX_VALUE
+        else KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit)
         val split = OneHanded.split(mode.side, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale

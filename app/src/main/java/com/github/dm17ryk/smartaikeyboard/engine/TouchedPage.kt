@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.layout.SplitLayout
 import java.util.Locale
 
 /**
@@ -10,14 +11,18 @@ import java.util.Locale
  * Places are in shares of the keyboard's width and in rows, so both pages lie on each other as on the screen.
  *
  * [standardKeysAcross]: of the large keys layout, the keys of the standard page's widest row, null for the
- * standard page; [rowStretch]: how much farther apart than usual the rows are drawn (as [KeyGeometry] takes them).
+ * standard page; [rowStretch]: how much farther apart than usual the rows are drawn (as [KeyGeometry] takes them);
+ * [split]: the split keyboard's halves (#1123), whose middle letters have a key on each.
  */
-class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int? = null, rowStretch: Double = 1.0) {
+class TouchedPage(
+    rows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int? = null, rowStretch: Double = 1.0,
+    split: KeyGeometry.SplitPlaces? = null,
+) {
 
-    private class Key(val char: Char, val x: Double, val row: Int, val width: Double)
+    private class Key(val char: Char, val x: Double, val row: Int, val width: Double, val half: KeyHalf? = null)
 
     private val keys: List<Key>
-    private val byChar: Map<Char, Key>
+    private val byChar: Map<Char, List<Key>>
     /** Between two rows, in shares of the width: a row's usual height is measured in the standard page's keys. */
     private val rowHeight: Double
 
@@ -27,11 +32,23 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
             val last = r == letters.lastIndex && letters.size > 1
             // DynamicKeyboardView draws Shift and Delete, beside the last row, as wide as its letters.
             val left = if (last && shiftKey) 1 else 0
+            if (split != null) return@flatMapIndexed halves(row, r, left, if (last) 1 else 0, split)
             val across = (row.size + left + if (last) 1 else 0).toDouble()
             row.mapIndexed { i, c -> Key(c, (left + i + 0.5) / across, r, 1 / across) }
         }
-        byChar = keys.associateBy { it.char }
-        rowHeight = ROW_HEIGHT * rowStretch / (standardKeysAcross ?: letters.maxOfOrNull { it.size } ?: 1)
+        byChar = keys.groupBy { it.char }
+        // Split, a row's usual height is measured in the narrowest of its keys, as KeyGeometry.split has it.
+        rowHeight = if (split != null) ROW_HEIGHT * rowStretch * (keys.minOfOrNull { it.width } ?: 1.0)
+        else ROW_HEIGHT * rowStretch / (standardKeysAcross ?: letters.maxOfOrNull { it.size } ?: 1)
+    }
+
+    private fun halves(row: List<Char>, r: Int, shift: Int, delete: Int, split: KeyGeometry.SplitPlaces): List<Key> {
+        val half = 1 / (2 + split.gapPerHalf)
+        val parts = SplitLayout.halves(row, split.doubleMiddle)
+        val left = half / (parts.left.size + shift)
+        val right = half / (parts.right.size + delete)
+        return parts.left.mapIndexed { i, c -> Key(c, (shift + i + 0.5) * left, r, left, KeyHalf.LEFT) } +
+            parts.right.mapIndexed { i, c -> Key(c, 1 - half + (i + 0.5) * right, r, right, KeyHalf.RIGHT) }
     }
 
     /** A letter a touch may have meant, and what it costs against the nearest one. */
@@ -42,7 +59,8 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
 
     /** The letters of this page near a [touch] on the key of [typed] of the page [shown]; null when that has no such key. */
     private fun near(typed: Char, touch: Touch, shown: TouchedPage, most: Double): List<Near>? {
-        val key = shown.byChar[typed] ?: return null
+        val copies = shown.byChar[typed] ?: return null
+        val key = copies.firstOrNull { it.half == touch.half } ?: copies.first()
         val x = key.x + touch.dx * key.width
         val y = key.row + touch.dy * key.width / shown.rowHeight
         val far = keys.map { k ->
@@ -51,7 +69,8 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
             k to (dx * dx + dy * dy) / (2 * SCATTER * SCATTER)
         }
         val least = far.minOf { it.second }
-        return far.filter { it.second - least <= most }.map { (k, cost) -> Near(k.char, cost - least) }
+        // Of a letter on both halves the nearer key counts: the list is asked for its first of a letter.
+        return far.filter { it.second - least <= most }.sortedBy { it.second }.map { (k, cost) -> Near(k.char, cost - least) }
     }
 
     companion object {

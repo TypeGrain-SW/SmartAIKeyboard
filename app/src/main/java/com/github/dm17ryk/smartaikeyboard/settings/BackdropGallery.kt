@@ -260,7 +260,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         // One-handed mode (#30) narrows the keys, and the background behind them, to one side; the mode is
         // the one kept for the way the screen is held (#1123).
-        val side = KeyboardModes.shown(typing.keyboardMode(ScreenTurn.of(window.widthPx, window.heightPx))).side
+        val side = KeyboardModes.shown(typing.keyboardMode(ScreenTurn.of(window.widthPx, window.heightPx)), window.widthPx / dm.density).side
         return if (s.largeKeysLayout && s.largeNumberRow) {
             KeyboardSize.backdropAspect(s, window, dm.density, ownNav, side, largeKeysAcross())
         } else KeyboardSize.backdropAspect(s, window, dm.density, ownNav, side)

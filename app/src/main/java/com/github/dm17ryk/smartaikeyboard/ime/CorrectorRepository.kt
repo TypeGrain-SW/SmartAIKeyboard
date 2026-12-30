@@ -339,17 +339,20 @@ class CorrectorRepository(
      * On the large keys layout (#387) [standardKeysAcross] is the number of keys in the widest letter row of
      * the standard layout, which its wider keys are measured against; null on the standard layout.
      * [rowStretch]: how much farther apart than usual the rows are drawn (a page without its digit row
-     * shares that row's room among its letter rows; DynamicKeyboardView.rowStretch).
+     * shares that row's room among its letter rows; DynamicKeyboardView.rowStretch). [split]: the split
+     * keyboard's halves (#1123); null on every other layout.
      */
     data class Keys(
         val letterRows: List<List<String>>,
         val shiftKey: Boolean,
         val standardKeysAcross: Int? = null,
         val rowStretch: Double = 1.0,
+        val split: KeyGeometry.SplitPlaces? = null,
     ) {
         val large: Boolean get() = standardKeysAcross != null
 
-        fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it, rowStretch) }
+        fun geometry(): KeyGeometry = split?.let { KeyGeometry.split(letterRows, shiftKey, it, rowStretch) }
+            ?: standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it, rowStretch) }
             ?: KeyGeometry.standard(letterRows, shiftKey, rowStretch)
     }
 

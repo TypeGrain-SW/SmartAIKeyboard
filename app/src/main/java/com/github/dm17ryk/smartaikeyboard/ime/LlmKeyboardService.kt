@@ -3573,7 +3573,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun letterKeys(standard: KeyboardSpec, shown: KeyboardSpec): CorrectorRepository.Keys {
         val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown))
+        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown), dyn.splitPlaces())
     }
 
 
@@ -4411,7 +4411,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun openModes() {
         openTools()
         val panel = toolsPanel ?: return
-        panel.showModes(KeyboardModes.BUILT, layoutModes.mode)
+        panel.showModes(layoutModes.offered, layoutModes.mode)
         panel.showNote(getString(if (layoutModes.sideways) R.string.modes_for_sideways else R.string.modes_for_upright))
         markActive()
     }

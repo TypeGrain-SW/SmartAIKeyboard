@@ -1032,7 +1032,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             // lens (#401) were not hit by a finger: they teach nothing about where it lands.
             val touches = w.touches
             if (touches != null && touches.size == word.length) {
-                word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { entry.page.learnTouch(ch, it, entry.largeKeys) } }
+                word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked && it.half == null }?.let { entry.page.learnTouch(ch, it, entry.largeKeys) } }
             }
         } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted) &&
             // A name kept only for the user's own Shift ("Юля", #743) is no word typed in lower case: use
