@@ -2726,6 +2726,7 @@ class LlmKeyboardService : InputMethodService() {
             dyn.applyBottomInset(v, nav.bottom)
             insets // не CONSUMED — прокидываем дальше
         }
+        window?.window?.let { NavBarIcons.follow(it, container, { dyn.style.theme.deck }, { dyn.bottomInsetPx }) }
 
         return view
     }
