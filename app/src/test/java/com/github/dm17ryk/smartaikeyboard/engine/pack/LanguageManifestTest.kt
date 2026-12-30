@@ -121,6 +121,13 @@ class LanguageManifestTest {
     }
 
     @Test
+    fun `the parts written onto the next word are read (#1051)`() {
+        assertEquals(listOf("l", "dell"), ok(manifest(""""rules": {"elidedParts": ["l", "dell"]}""")).rules.elidedParts)
+        assertTrue(broken(manifest(""""rules": {"elidedParts": ["l'"]}""")).contains("not small letters"))
+        assertTrue(broken(manifest(""""rules": {"elidedParts": ["L"]}""")).contains("not small letters"))
+    }
+
+    @Test
     fun `hyphen particles - absent is none, null is no hyphens put back`() {
         assertEquals(HyphenParticles.NONE, ok(manifest(""""rules": {}""")).rules.hyphenParticles)
         assertSame(LanguageRules.DEFAULT, ok(manifest(""""rules": {}""")).rules)
@@ -192,8 +199,8 @@ class LanguageManifestTest {
     @Test
     fun `a manifest for a newer app is too new, read no further`() {
         // Its other fields may be anything: an older app never reads them.
-        assertEquals(ManifestResult.TooNew(8), LanguageManifest.read("""{"format": 8, "kind": "keyboard-theme", "shiny": true}"""))
-        assertEquals(ManifestResult.TooNew(8), LanguageManifest.read(manifest(format = "\"format\": 9, \"minFormat\": 8")))
+        assertEquals(ManifestResult.TooNew(9), LanguageManifest.read("""{"format": 9, "kind": "keyboard-theme", "shiny": true}"""))
+        assertEquals(ManifestResult.TooNew(9), LanguageManifest.read(manifest(format = "\"format\": 10, \"minFormat\": 9")))
         // A newer schema that an older app can still read says so with minFormat.
         val m = ok(manifest(format = "\"format\": 2, \"minFormat\": 1"))
         assertEquals(2, m.format)
@@ -207,7 +214,8 @@ class LanguageManifestTest {
         assertTrue(LanguageManifest.canRead(5))
         assertTrue(LanguageManifest.canRead(6))
         assertTrue(LanguageManifest.canRead(7))
-        assertFalse(LanguageManifest.canRead(8))
+        assertTrue(LanguageManifest.canRead(8))
+        assertFalse(LanguageManifest.canRead(9))
         assertFalse(LanguageManifest.canRead(0))
     }
 
@@ -272,7 +280,8 @@ class LanguageManifestTest {
                 "rareSpellingSlipLength" + // format 2
                 "gluedParticles" + // format 3
                 "letterMarks" + // format 6
-                setOf("nounCapitals", "compoundJoints", "digraphs", "offeredLetters"), // format 7
+                setOf("nounCapitals", "compoundJoints", "digraphs", "offeredLetters") + // format 7
+                "elidedParts", // format 8
             fields(LanguageRules::class.java),
         )
         // The tool that makes the catalogue (#936) refuses a field it does not know.

@@ -75,6 +75,8 @@ class Corrector(
     val letterMarks: String = "",
     /** The rules for nouns with a capital, words made of nouns and letters typed out, where the language has them (#1033). */
     private val nounRules: NounRules? = null,
+    /** [LanguageRules.elidedParts]: what stands behind one and its apostrophe is a word of its own (#1051). */
+    val elidedParts: Set<String> = emptySet(),
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -813,7 +815,7 @@ class Corrector(
      * word the user did not teach the keyboard ([rude], #907). The word [typed] itself written another way
      * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
      */
-    private fun withheld(text: String, typed: String? = null): Boolean {
+    internal fun withheld(text: String, typed: String? = null): Boolean {
         if (blocked.hits(text)) return true
         if (offerRude || rude.isEmpty) return false
         val found = rude.rudeIn(text)
@@ -3440,7 +3442,7 @@ class Corrector(
             val b = w.substring(i)
             val idA = lexicon.rank(a) ?: continue
             val idB = lexicon.rank(b) ?: continue
-            if (a in wordPrefixes || b in wordPrefixes || !model.hasPair(idA, idB)) continue
+            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || !model.hasPair(idA, idB)) continue
             val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
                 logProbInContext(idB, n)!! - config.alpha * config.splitCost
             if (score > bestScore) { bestScore = score; best = "$a $b" }
@@ -3900,6 +3902,7 @@ class Corrector(
             val left = lexicon.word(a)
             val right = lexicon.word(b)
             if ((minOf(left.length, right.length) < MIN_EXACT_HALF) != oneLetter || left in wordPrefixes || right in wordPrefixes) continue
+            if (isElided(left, right)) continue
             val glued = left + right
             if (oneLetter && glued.length < MIN_SLIP_SPLIT) continue
             if (lexicon.contains(glued)) continue
@@ -4176,12 +4179,20 @@ class Corrector(
      * counts as without context.
      */
     private fun splitLogProb(context: Int?, left: String, right: String): Double? {
+        if (isElided(left, right)) return null
         // [left] is looked up once, for its own probability and as the context of [right] (#644 stage 1b).
         val leftId = lexicon.idOf(left)
         val first = logProbInContext(context, left, leftId) ?: return null
         val second = logProbInContext(bigrams?.contextId(left, leftId, lexicon), right) ?: return null
         return first + second
     }
+
+    /**
+     * [left] is written onto [right] with an apostrophe ([elidedParts], "l'ami"): with it left out they are no two words
+     * (#1051). A longer part may be a word as well (Italian "un amico", "un'amica"): there the list says which.
+     */
+    private fun isElided(left: String, right: String): Boolean =
+        left in elidedParts && (left.length == 1 || lexicon.contains("$left'$right"))
 
     private fun split(left: String, right: String, logProb: Double, cost: Double) =
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
