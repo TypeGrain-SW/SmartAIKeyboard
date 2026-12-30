@@ -208,6 +208,17 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaner.accents(words), {'cok': 'accent çok', 'aldi': 'accent aldı', 'ılk': 'accent ilk', 'ısım': 'accent isim'})
         self.assertEqual(pack_words.plain_letters('ışı', {'ş'}), 'ısı')  # only where the language's letters have it
 
+    def test_an_azerbaijani_word_without_its_letters(self):
+        words = {'ile': 1, 'ilə': 200, 'artiq': 1, 'artıq': 200, 'cin': 1, 'çin': 200}
+        cleaner = pack_words.Cleaner(forms('', 'az'), forms('', 'az'), .5, marked=make_pack.hidden_letters('az'), own=pack_words.OWN_WORDS['az'], lang='az')
+        self.assertEqual(cleaner.accents(words), {'ile': 'accent ilə', 'artiq': 'accent artıq'})
+
+    def test_an_albanian_word_without_its_dots(self):
+        words = {'eshte': 10, 'është': 200, 'nje': 10, 'një': 200, 'vajze': 1, 'vajzë': 200, 'nisen': 10, 'nisën': 200, 'boten': 1, 'botën': 200, 'te': 10, 'të': 200, 'per': 10, 'për': 200}
+        cleaner = pack_words.Cleaner(forms('', 'sq'), forms('', 'sq'), .5, marked=make_pack.hidden_letters('sq'), lang='sq')
+        # "vajze" is a form of "vajzë" and "nisen" one of the same verb, "te" is a word; "nje" is none
+        self.assertEqual(cleaner.accents(words), {'eshte': 'accent është', 'nje': 'accent një', 'boten': 'accent botën', 'per': 'accent për'})
+
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
 

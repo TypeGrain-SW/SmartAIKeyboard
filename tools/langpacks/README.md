@@ -135,6 +135,15 @@ And these with the fourth (Catalan, Belarusian, Slovenian, Lithuanian, Latvian, 
   a rude word stays, so that the app leaves it as typed.
 - **The English capital** of the Turkish i: "Ilk" for "İlk" is read as "ılk" and dropped like a word without its accent. Names of other languages keep theirs ("Intel").
 
+And these with the fifth (Azerbaijani, Albanian, Bosnian, Galician, Basque):
+
+- **Azerbaijani and Albanian** are often typed without their letters, too, so they are in `PLAIN_TYPED`. The plain letter of "ə" is "e" (`PLAIN_OF`).
+- **Albanian texts** themselves often lack the dots of "ë": the Wikipedia has one "eshte" for 26 "është". Inside a word a tenth as common is enough to drop it (`PLAIN_INSIDE`).
+  At the end "e" makes another form of a noun ("vajzë", "vajze"), and the last two letters go by the usual measure, since "nisen" and "nisën" are
+  two forms of a verb. Words read by hand that are none ("nje", "shume", `PLAIN_SLIPS`) go wherever the letter is.
+- **Galician** has pairs like "acabara" and "acabará", both real: the commonest are in `OWN_WORDS`.
+- **Rude words:** the Azerbaijani list is written in English letters ("sh" for "ş", `TRANSCRIBED`), and each reading that is a word of the pack counts. Bosnian has no list and takes the Croatian one (`LIST_OF`).
+
 Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
@@ -174,7 +183,7 @@ The downloads folder holds, under the names they have at their source:
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
   line; `pt` for both kinds of Portuguese, and the lists' `no` is saved as `nb`. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
-  Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian and Macedonian are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
+  Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian, Azerbaijani, Albanian, Galician and Basque are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
   CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
@@ -326,6 +335,30 @@ Measured on `qwerty-cedilla.xml` (Catalan), `jcuken-be.xml`, `qwerty.xml` (Slove
 - **Is a list enough for so many endings?** The commonest 10,000 words know 81% of the held-out words, 50,000 93%, and all of them 96%: better than Finnish (94%). Most right words that change
   are a form the list lacks beside one it has ("edemedik", "edemedim"). A rule for endings would help more than a longer list.
 - **Names with an ending** ("Tom'a", "Mary'ye") typed without their apostrophe rarely come back (14%): few of these forms are in the list.
+
+The fifth wave, its first five languages:
+
+| | Azerbaijani | Albanian | Bosnian | Galician | Basque |
+|---|---|---|---|---|---|
+| Dump read (all of it), words in sentences | 0.35 GB, 20 million | 0.17 GB, 30 million | 0.19 GB, 18 million | 0.39 GB, 60 million | 0.42 GB, 33 million |
+| Tatoeba counted, words | 0.05 million | 0.01 million | 0.01 million | 0.06 million | 0.03 million |
+| Words, pairs | 106,566, 400,000 | 64,668, 400,000 | 109,715, 400,000 | 84,247, 400,000 | 94,341, 400,000 |
+| Pack | 2.9 MB | 2.5 MB | 2.7 MB | 2.8 MB | 2.8 MB |
+| Held-out words known | **90.3%** | 95.6% | 94.3% | 95.4% | 95.3% |
+| Bits per word, with the pairs | 12.1, 11.4 | 10.1, 9.6 | 11.1, 11.7 | 10.6, 10.4 | 11.2, 11.4 |
+| Sentences (words) measured | 626 (3,347) | 192 (1,230) | 117 (672) | 705 (4,976) and 235 (2,494) | 421 (2,372) |
+| Right words changed | 2.8% | 3.7% | 2.2% | 1.1% and 0.8% | 2.1% |
+| Words typed without accents that came back | 81% | 49% | 74% | 48% and 69% | has none |
+| Slips put right (two typists) | 81%, 81% | 80%, 79% | 77%, 84% | 85%, 85% and 86%, 86% | 84%, 85% |
+
+Measured on `qwerty-az.xml`, `qwertz-sq.xml`, `qwertz-hr.xml` (Bosnian) and `qwerty-es.xml` (Galician, Basque); Azerbaijani and Albanian without their letters on `qwerty.xml`.
+
+- **The test sentences** are the test part and the tuning part of Tatoeba together; nothing was chosen on the tuning part. They are few: the numbers of Albanian and Bosnian can be off by
+  some points. The second numbers of Galician are from [UD_Galician-PUD](https://github.com/UniversalDependencies/UD_Galician-PUD) (CC BY-SA 4.0: news, Wikipedia), used for this test only, in no pack.
+- **Azerbaijani is the weakest pack:** one word in ten is unknown. Its Wikipedia is formal and its Tatoeba small, so the forms of everyday talk are missing ("düşünmürdüm"). It needs more
+  everyday text before it is published. 12 of its 93 changed words are one name ("Tomun" becomes "Tom-un"). With its letters left out 68% came back before the rules above, 81% with them.
+- **Albanian:** with the rules above 49% of the words typed without "ë" and "ç" come back, before them 9%. The price: 46 right words changed, before them 36. Some of the test sentences lack
+  the dots themselves ("Eshte" becomes "Është"), and that counts as a change. Most words that stay as typed are words, too: "te" and "të", "ne" and "në".
 
 **The first packs, built again** with the reader of the second wave, and German with its rules (format 7: `nounCapitals`, `compoundJoints`, `digraphs`,
 `offeredLetters`, #1033), old and new measured with the same engine and the same 800 sentences:

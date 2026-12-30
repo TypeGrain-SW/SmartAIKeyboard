@@ -389,6 +389,22 @@ class Pack(unittest.TestCase):
                 self.assertEqual(make_pack.rude_files(root, lang), {'ldnoobw': path})
                 self.assertEqual(make_pack.rude_words([path], {'gatos': 1}, lang), ['gato', 'gatos'])
 
+    def test_a_language_without_a_list_takes_its_neighbours(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'rude'))
+            path = os.path.join(root, 'rude', 'ldnoobw-v2_hr.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('mačka\nabortus\n')
+            self.assertEqual(make_pack.rude_files(root, 'bs'), {'ldnoobw-v2': path})
+            self.assertEqual(make_pack.rude_words([path], {'mačke': 1, 'mačkama': 1}, 'bs'), ['mačka', 'mačkama', 'mačke'])  # "abortus" is ordinary
+
+    def test_an_azerbaijani_list_in_english_letters(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('qushchu\nqara\n')
+            self.assertEqual(set(make_pack.rude_words([path], {'quşçu': 1, 'quşçular': 1, 'qar': 1}, 'az')) & {'quşçu', 'quşçular', 'qar'}, {'quşçu', 'quşçular'})
+
     def test_the_spare_list_is_for_languages_the_others_lack(self):
         with tempfile.TemporaryDirectory() as root:
             os.mkdir(os.path.join(root, 'rude'))

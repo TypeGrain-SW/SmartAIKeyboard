@@ -39,7 +39,7 @@ OTHERS = ['en', 'fr', 'it', 'es', 'de', 'pt-BR', 'ru']  # whose words are looked
 # A language whose neighbour is often quoted in its Wikipedia has the words of that one looked for, too.
 NEIGHBOURS = {'be': ['uk'], 'da': ['sv', 'nb'], 'et': ['fi'], 'fi': ['sv'], 'mk': ['bg', 'sr'], 'nb': ['sv', 'da'], 'sk': ['cs'], 'sl': ['hr']}
 # Many write these on a plain keyboard or without a look at their letters, though those have keys: "cok" for "çok".
-PLAIN_TYPED = {'tr'}
+PLAIN_TYPED = {'az', 'sq', 'tr'}
 LICENSE = 'CC-BY-SA-4.0'
 LEAST = 3  # a word of Wikipedia seen less often is not looked at
 RUDE_LISTS = {
@@ -52,7 +52,11 @@ RUDE_LISTS = {
 }
 SPARE_LIST = 'ldnoobw-v2'  # partly translated by a machine: only for a language the others lack
 # Its Bulgarian file lost letters: old ones stand for those of today, "ѣ" for two. The reading that is a word of the pack counts.
-DAMAGED = {'bg': {'ѣ': 'ту', 'ѡ': 'с', 'ѧ': 'ц', 'ѯ': 'я', 'ѫ': 'ъ', 'ѥ': 'ф', 'ѩ': 'ш'}}
+DAMAGED = {'bg': {'ѣ': 'ту', 'ѡ': 'с', 'ѧ': 'ц', 'ѯ': 'я', 'ѫ': 'ъ', 'ѥ': 'ф', 'ѩ': 'ш'},
+           # The Azerbaijani one is in English letters: "sh" is "ş" (TRANSCRIBED), "e" is "e" or "ə".
+           'az': {'e': 'eə', 'i': 'iı', 'o': 'oö', 'u': 'uü', 'y': 'yı'}}
+TRANSCRIBED = {'az': (('gh', 'ğ'), ('sh', 'ş'), ('ch', 'ç'), ('kh', 'x'))}
+LIST_OF = {'bs': 'hr'}  # Bosnian has no list: it takes the Croatian one, with its endings and its ordinary words
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
 ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
 BUNDLED = os.path.join(ASSETS, 'langpacks')
@@ -167,6 +171,11 @@ RUDE_ENDINGS = {
     'lv': [('s', x) for x in 'a am u i iem us os ā'.split()] + [('a', x) for x in 'as ai u ā ām ās'.split()]
           + [('e', x) for x in 'es ei i ē ēm ēs u'.split()] + [('t', x) for x in 'ts ta ti ja'.split()],
     'et': [('', x) for x in 'i d t s st sse l le lt ks ga de te id a e u ni ta'.split()] + [('ma', x) for x in 'da b n nud s takse tud'.split()],
+    'az': [('', x) for x in 'ı i u ü a ə da də dan dən ın in un ün lar lər ları ləri ım im um üm sı si su sü'.split()]
+          + [('mək', x) for x in 'ir irəm irlər di dim ib im iş işmək əcək əcəm'.split()],
+    'eu': [('a', x) for x in ('', 'k', 'ak', 'aren', 'ari', 'en', 'ek')] + [('', x) for x in ('a', 'ak', 'k', 'aren', 'en', 'ek')],
+    'gl': [('', 's'), ('er', 'e'), ('er', 'en'), ('er', 'eu'), ('er', 'ido'), ('er', 'ida'), ('er', 'idos'), ('er', 'endo'), ('er', 'eron')],
+    'sq': [('ë', x) for x in ('a', 'ën', 'ës', 'at', 'ave')] + [('a', x) for x in ('ën', 'ës', 'at', 'ave')] + [('', x) for x in ('i', 'in', 'it')],
     # Behind "k", "t" or a vowel; the list has most forms itself. "sikke" (a coin) and "siklet" (a weight) are no such forms.
     'tr': [('', x) for x in 'ı i u ü a e ya ye yı yi yu yü da de ta te dan den tan ten ın in un ün nın nin nun nün lar ler ları leri ların lerin '
                             'lara lere ım im um üm ımı imi umu ümü ıma ime uma üme sı si su sü sını sini sunu sünü ına ine una üne ını ini '
@@ -269,17 +278,20 @@ def base(lang):
 def rude_words(paths, words, lang):
     """The entries of the lists that are one word, and their forms among the pack's [words]; every form when that is None."""
     letters = make_words.Letters(lang, make_words.table_letters(lang))
+    listed = LIST_OF.get(base(lang), base(lang))
     entries = set()
     for path in paths:
         with open(path, encoding='utf-8') as f:
             entries |= {letters.lowered(line.strip()) for line in f}
     with open(NOT_RUDE, encoding='utf-8') as f:
-        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == base(lang)}
-    damaged = DAMAGED.get(base(lang), {})
+        fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == listed}
+    for old, new in TRANSCRIBED.get(listed, ()):
+        entries |= {w.replace(old, new) for w in entries}
+    damaged = DAMAGED.get(listed, {})
     entries |= {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
                 for x in itertools.product(*(damaged.get(c, c) for c in w)) if words is None or ''.join(x) in words}
     entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
-    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(base(lang), ()) if w.endswith(cut) and len(w) > 2}
+    forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(listed, ()) if w.endswith(cut) and len(w) > 2}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
         umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
         forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
@@ -291,7 +303,7 @@ def rude_words(paths, words, lang):
 
 
 def rude_files(downloads, lang):
-    found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, base(lang))) for name in sorted(RUDE_LISTS)}
+    found = {name: os.path.join(downloads, 'rude', '%s_%s.txt' % (name, LIST_OF.get(base(lang), base(lang)))) for name in sorted(RUDE_LISTS)}
     found = {name: path for name, path in found.items() if os.path.isfile(path)}
     return {name: path for name, path in found.items() if name != SPARE_LIST or len(found) == 1}
 
@@ -414,7 +426,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print, own=())
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
                                  hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), set()).union(own),
-                                 pack_words.limits(wiki.total))
+                                 pack_words.limits(wiki.total), base(lang))
     words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]
