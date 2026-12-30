@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AtomicFile
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -17,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The clipboard history (#22) on the phone: one list for the whole app (the keyboard and the settings
  * screen run in the same process), saved in the app's private files and left out of backups.
- * Read and changed on the main thread; saves go to a background thread. The rules live in [ClipBook].
+ * Read and changed on the main thread; saves, with the making of the saved text, go to a background
+ * thread. The rules live in [ClipBook].
  */
 object ClipStore {
     /** The folder under the app's files; excluded from backup and device transfer. */
@@ -78,6 +81,24 @@ object ClipStore {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Null when the history is in memory. Else a read of its file for a background thread, which gives what
+     * takes the result on the main thread, so a copy that comes first does not wait for the disk there.
+     */
+    internal fun readAhead(context: Context): (() -> () -> Unit)? {
+        val book = book(context)
+        if (book.inMemory) return null
+        val storage = book.storage
+        return {
+            val read = try {
+                Result.success(storage.read())
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+            { book.preloaded(read) }
         }
     }
 
@@ -227,13 +248,22 @@ object ClipStore {
             null // nothing saved yet
         }
 
-        override fun write(text: String) = saver.execute {
+        override fun write(text: String) = save { text }
+
+        override fun save(text: () -> String) = saver.execute {
+            val start = SystemClock.uptimeMillis()
+            writeNow(text())
+            // Only how long it took (#1079), never what was saved.
+            DebugLog.event("clip_saved", "ms" to SystemClock.uptimeMillis() - start)
+        }
+
+        private fun writeNow(text: String) {
             file.baseFile.parentFile?.mkdirs()
             val out = try {
                 file.startWrite()
             } catch (e: IOException) {
                 Log.w(TAG, "clipboard history not saved", e)
-                return@execute
+                return
             }
             try {
                 out.write(text.toByteArray(Charsets.UTF_8))
@@ -256,6 +286,8 @@ interface ClipStorage {
     /** The saved text, or null when nothing is saved; throws [IOException] when it cannot be read. */
     fun read(): String?
     fun write(text: String)
+    /** Writes what [text] gives. The phone calls it on the save thread, so it must read nothing that changes. */
+    fun save(text: () -> String) = write(text())
     fun delete()
     fun exists(image: ClipImage): Boolean = true
     fun remove(image: ClipImage) {}
@@ -268,6 +300,8 @@ interface ClipStorage {
  */
 class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) -> Unit = {}) {
     private var loaded = false
+    /** Whether the saved history was read, or needs no read any more. */
+    val inMemory: Boolean get() = loaded
     private var items = emptyList<ClipItem>()
     /**
      * The last copy the keyboard saw on Android 8 and later, recorded or skipped ([ClipHistory.eventKey]:
@@ -508,7 +542,8 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
             val unpinned = it.unpinnedAt?.let { at -> " $at" }.orEmpty()
             "$CHIP${it.key} ${it.firstShown ?: "-"} ${it.pastes}$unpinned\n"
         }.orEmpty()
-        storage.write(header + picture + chip + ClipHistory.encode(items))
+        val cards = items // the list itself never changes: a later change makes a new one
+        storage.save { header + picture + chip + ClipHistory.encode(cards) }
     }
 
     private companion object {
