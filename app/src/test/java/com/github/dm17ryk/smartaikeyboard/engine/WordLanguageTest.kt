@@ -48,6 +48,20 @@ class WordLanguageTest {
     }
 
     @Test
+    fun `the words the user taught or deleted in a language are of that language`() {
+        val en = list("hello")
+        val es = WordLanguage.Page("es", places("es", "en"), holds = { it == "zorbix" || it == "gone" }, taught = { it == "zorbix" || it == "hello" })
+        val ru = WordLanguage.Page("ru", places("ru"), holds = { true }, taught = { true })
+        val languages = WordLanguage(WordLanguage.Page("en", places("en"), lexicon = en), listOf(ru, es)) { en.logProb(it) }
+        assertEquals("es", languages.of("Zorbix", before = "en"))
+        assertEquals("deleted there", "es", languages.of("gone", before = "en"))
+        assertEquals("es", languages.taughtIn("Zorbix"))
+        assertNull("deleted is not taught", languages.taughtIn("gone"))
+        assertNull("a word of this page too", languages.taughtIn("hello"))
+        assertNull("other letters", WordLanguage(WordLanguage.Page("en", places("en")), listOf(ru)) { null }.taughtIn("zorbix"))
+    }
+
+    @Test
     fun `each word is read after the one before it`() {
         assertEquals("the nearest word first", listOf("es", "es", "es", "en"), latin.ofAll(listOf("xyzzy", "no", "hola", "hello")))
     }
