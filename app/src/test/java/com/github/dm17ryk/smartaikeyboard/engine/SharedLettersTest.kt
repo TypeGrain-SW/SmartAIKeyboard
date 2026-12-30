@@ -157,8 +157,9 @@ class SharedLettersTest {
 
     @Test
     fun `each language is read after the last word of its own`() {
-        val reading = after(both, "casa", "the")
-        assertEquals(listOf(null, "casa"), both.parts.map(reading::saidIn))
+        val parts = listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish))
+        val reading = after(SharedLetters(parts), "casa", "the")
+        assertEquals(listOf(null, "casa"), parts.map(reading::saidIn))
     }
 
     private companion object {
