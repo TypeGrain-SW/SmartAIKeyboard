@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LetterPlaces
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
@@ -10,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import com.github.dm17ryk.smartaikeyboard.engine.RudeWords
 import com.github.dm17ryk.smartaikeyboard.engine.TouchedPage
+import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
@@ -22,8 +24,8 @@ import java.util.concurrent.ConcurrentHashMap
  * wrong letters ([WrongLetters], #908). Only the keyboard's own checked copy of a list is mapped, off the
  * heap, or that of an installed pack once it is compiled (#993): a language not used yet in this install, or
  * whose list had to be read into memory, takes no part, so no list is copied, compiled or loaded for an offer.
- * The words the user taught the keyboard in that language count too ([learned], #982). All calls but [asked] and
- * [redrawn] are blocking: off the main thread.
+ * The words the user taught the keyboard in that language count too ([learned], #982). All calls but [asked],
+ * [languages] and [redrawn] are blocking: off the main thread.
  *
  * [keysOf]: a language's letter keys as drawn now, asked on the main thread.
  */
@@ -49,6 +51,17 @@ internal class WrongLetterLists(
     fun asked(here: KeyboardLanguage, pages: List<KeyboardLanguage>): Asked? {
         val others = pages.filter { it.id != here.id }.flatMap { it.all }.map { it.id to letters(it) }
         return if (others.isEmpty()) null else Asked(letters(here), others)
+    }
+
+    /**
+     * The languages that are on, seen from the page [here] with its [corrector], to tell the language of each word (#978).
+     * On the main thread: nothing is read, a language whose list no offer asked for yet ([pages]) has its letters only.
+     */
+    fun languages(here: KeyboardLanguage, pages: List<KeyboardLanguage>, corrector: Corrector): WordLanguage? {
+        val others = here.shares + pages.filter { it.id != here.id }.flatMap { it.all }
+        if (others.isEmpty()) return null
+        fun page(language: KeyboardLanguage) = letters(language).let { WordLanguage.Page(language.id, it.places, it.touched, words[language.id]?.lexicon) }
+        return WordLanguage(page(here), others.map(::page), corrector::logProbOf)
     }
 
     /** The pages of [asked] whose word lists can be looked in now. */

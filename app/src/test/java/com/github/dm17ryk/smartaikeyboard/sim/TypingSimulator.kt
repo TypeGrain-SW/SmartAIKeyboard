@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.AutocorrectSession
 import com.github.dm17ryk.smartaikeyboard.ime.TextTarget
 
@@ -160,12 +161,16 @@ internal object TypingSimulator {
     /**
      * [replay] with several languages (#977): the page of [first] is on the screen until a [Stroke.Page], and
      * [correctorOf] gives the corrector of a page's language. A null [first]: one language, its page unknown.
+     * [languagesOf]: the languages seen from a page, as the keyboard tells the session (#978).
      */
-    fun replay(strokes: List<Stroke>, first: String?, correct: Boolean, correctorOf: (String) -> Corrector): Outcome {
+    fun replay(
+        strokes: List<Stroke>, first: String?, correct: Boolean, languagesOf: (String) -> WordLanguage? = { null }, correctorOf: (String) -> Corrector,
+    ): Outcome {
         val editor = SimEditor()
         var page = first
         val session = AutocorrectSession(editor) { correctorOf(page.orEmpty()) }.apply {
             script = first?.let(::scriptOf)
+            languages = { page?.let(languagesOf) }
             correctionEnabled = correct
             learningEnabled = false
         }

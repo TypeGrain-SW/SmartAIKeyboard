@@ -15,6 +15,9 @@ class LetterPlaces private constructor(private val places: Map<Char, Int>) {
         return out.toString()
     }
 
+    /** Whether the lower-case [letter] has a key on this page. */
+    internal fun has(letter: Char): Boolean = letter in places
+
     /** Whether the page has mostly the letters of [other]: German's and English's, Ukrainian's and Russian's. */
     internal fun hasLettersOf(other: LetterPlaces): Boolean = places.keys.count { it in other.places } * 2 > places.size
 
