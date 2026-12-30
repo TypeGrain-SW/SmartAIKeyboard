@@ -211,16 +211,14 @@ helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,0
 
 | | | none | **words** | words, a tenth of the pairs | words and pairs |
 |---|---|---|---|---|---|
-| French | Right words changed | 2.85% | 0.89% | 0.69% | 0.70% |
-| | Without their apostrophe (755): came back | 76.4% | 74.6% | 71.3% | 66.2% |
-| | became two words | 0.1% | 0.0% | 0.8% | 0.8% |
-| | Other words changed in those sentences | 0.93% | 1.23% | 1.82% | 2.18% |
+| French | Right words changed | 2.87% | 0.93% | 0.69% | 0.70% |
+| | Without their apostrophe (755): came back | 76.4% | 75.1% | 73.0% | 66.6% |
+| | became two words | 0.8% | 0.9% | 6.4% | 11.0% |
 | | Slips put right (two typists) | 74.1%, 73.7% | 75.1%, 74.3% | 75.4%, 74.5% | 75.4%, 74.5% |
-| Italian | Right words changed | 0.53% | 0.37% | 0.32% | 0.32% |
-| | Without their apostrophe (187): came back | 68.4% | 66.3% | 60.4% | 55.1% |
-| | became two words | 0.0% | 0.0% | 1.1% | 2.1% |
-| | Other words changed in those sentences | 0.69% | 0.77% | 1.72% | 2.32% |
-| | Slips put right (two typists) | 87.4%, 86.9% | 87.3%, 86.8% | 87.3%, 86.9% | 87.3%, 86.9% |
+| Italian | Right words changed | 0.52% | 0.37% | 0.33% | 0.32% |
+| | Without their apostrophe (187): came back | 68.4% | 67.4% | 63.1% | 55.1% |
+| | became two words | 1.1% | 1.6% | 6.4% | 13.4% |
+| | Slips put right (two typists) | 87.4%, 86.9% | 87.3%, 86.9% | 87.3%, 86.9% | 87.3%, 86.9% |
 
 **Portuguese: one pack for Portugal and Brazil.** Its words come from the same Wikipedia and the same Tatoeba, so
 `--lang pt-BR` and `--lang pt-PT` differ only in the id. Articles told apart by spellings only one kind has ("económico",
