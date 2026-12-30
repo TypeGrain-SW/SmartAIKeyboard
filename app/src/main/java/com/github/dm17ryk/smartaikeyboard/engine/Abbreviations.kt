@@ -26,16 +26,16 @@ import java.io.BufferedReader
  * (PackFormat, #852): a build before #795 reads "др." as an abbreviation that is always put in, so every "др"
  * typed became "др.", and "Вл. ^" made every "вл" "Вл.".
  */
-class Abbreviations(entries: List<Entry>) {
+class Abbreviations(entries: List<Entry>, /** That of the language. */ private val casing: Casing = Casing.PLAIN) {
 
     /** [capitalOnly]: a short form marked " ^", which stays only with the user's own capital (see the class). */
     data class Entry(val form: String, val ambiguous: Boolean, val capitalOnly: Boolean = false, val lowerAfter: Boolean = false) {
-        /** How it is typed without its capitals and marks: "usa" for "USA", "צהל" for "צה״ל". */
-        val typed: String get() = keyOf(form)
-
         /** A short form, written with its period ("др."): only read at a typed period. */
         val isShortForm: Boolean get() = form.endsWith('.')
     }
+
+    /** [word] without its capitals and marks, as it is typed: "usa" for "USA", "צהל" for "צה״ל". */
+    internal fun keyOf(word: String): String = casing.lower(unmarked(word))
 
     /** The abbreviations, short forms left out. */
     val entries: List<Entry> = entries.filterNot { it.isShortForm }
@@ -104,8 +104,6 @@ class Abbreviations(entries: List<Entry>) {
         private const val CAPITAL_ONLY = "^"
         private const val LOWER_AFTER = "~"
 
-        internal fun keyOf(word: String): String = unmarked(word).lowercase()
-
         /** Whether [a] and [b] are the same text when the plain quote is read as the gershayim and the plain apostrophe as the geresh (#873). */
         internal fun sameWritten(a: String, b: String): Boolean = signs(a) == signs(b)
 
@@ -113,7 +111,7 @@ class Abbreviations(entries: List<Entry>) {
 
         private fun unmarked(word: String): String = word.filterNot { it in MARKS }
 
-        fun load(reader: BufferedReader): Abbreviations = Abbreviations(
+        fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): Abbreviations = Abbreviations(
             reader.lineSequence()
                 .map { it.substringBefore('#').trim() }
                 .filter { it.isNotEmpty() }
@@ -123,6 +121,7 @@ class Abbreviations(entries: List<Entry>) {
                     Entry(parts[0], ambiguous = AMBIGUOUS in marks, capitalOnly = CAPITAL_ONLY in marks, lowerAfter = LOWER_AFTER in marks)
                 }
                 .toList(),
+            casing,
         )
     }
 }

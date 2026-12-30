@@ -11,13 +11,13 @@ import java.io.BufferedReader
  * a capital typed at the start of the word carries over to what is offered. The phrases the user
  * typed often ([PersonalModel.learnedPhrases]) are a list of this kind too.
  */
-class Phrases(lines: List<String>) {
+class Phrases(lines: List<String>, /** That of the phrases' language. */ private val casing: Casing = Casing.PLAIN) {
 
     private val phrases: List<List<String>> =
         lines.map { line -> line.split(' ').filter { it.isNotEmpty() } }.filter { it.size >= 2 }
 
     /** Each phrase's words as compared ([bare]), worked out once: a key press only compares them. */
-    private val bareWords: List<List<String>> = phrases.map { phrase -> phrase.map(::bare) }
+    private val bareWords: List<List<String>> = phrases.map { phrase -> phrase.map { bare(it, casing) } }
 
     val size: Int get() = phrases.size
 
@@ -28,7 +28,7 @@ class Phrases(lines: List<String>) {
      * then the order of the list decides. A phrase is offered from its first word only once
      * [MIN_FIRST] letters are typed, so "i" or "no" alone does not bring up a phrase.
      */
-    fun complete(before: List<String>, typed: String): String? = complete(listOf(this), before, typed)
+    fun complete(before: List<String>, typed: String): String? = complete(listOf(this), before, typed, casing)
 
     /**
      * The phrase of this list that matches exactly the [k] words before ([typedWords], as compared) and
@@ -40,8 +40,8 @@ class Phrases(lines: List<String>) {
             if (words.size <= k || !words[k].startsWith(lower)) continue
             if ((0 until k).any { j -> typedWords[j] != words[j] }) continue
             val rest = phrases[i].drop(k).joinToString(" ")
-            if (fold(rest) == lower) continue // nothing to add
-            return if (typed[0].isUpperCase()) rest.replaceFirstChar { it.uppercaseChar() } else rest
+            if (fold(rest, casing) == lower) continue // nothing to add
+            return if (typed[0].isUpperCase()) rest.replaceFirstChar(casing::upper) else rest
         }
         return null
     }
@@ -70,24 +70,24 @@ class Phrases(lines: List<String>) {
         /**
          * [complete] over several [lists] at once, as if they were one list in this order: a phrase that
          * matches more of the words before wins whatever list it is in, then the first list's phrases come
-         * first. Used for the user's own phrases before the shipped list.
+         * first. Used for the user's own phrases before the shipped list. All [lists] are of one language, with its [casing].
          */
-        fun complete(lists: List<Phrases>, before: List<String>, typed: String): String? {
+        fun complete(lists: List<Phrases>, before: List<String>, typed: String, casing: Casing = Casing.PLAIN): String? {
             if (typed.isEmpty()) return null
-            val lower = fold(typed)
+            val lower = fold(typed, casing)
             for (k in minOf(before.size, MAX_BEFORE) downTo 0) {
                 if (k == 0 && typed.length < MIN_FIRST) return null
-                val typedWords = before.takeLast(k).map(::fold)
+                val typedWords = before.takeLast(k).map { fold(it, casing) }
                 for (list in lists) list.completeAt(k, typedWords, lower, typed)?.let { return it }
             }
             return null
         }
 
         /** A word as compared: lowercase, "ё" as "е" (often typed without the dots), one kind of apostrophe. */
-        private fun fold(word: String) = word.lowercase().replace('ё', 'е').replace('’', '\'').replace('׳', '\'')
+        private fun fold(word: String, casing: Casing) = casing.lower(word).replace('ё', 'е').replace('’', '\'').replace('׳', '\'')
 
         /** A phrase's word as compared, without the punctuation that ends it. */
-        private fun bare(word: String) = fold(word).trimEnd { it in TRAILING }
+        private fun bare(word: String, casing: Casing) = fold(word, casing).trimEnd { it in TRAILING }
 
         /**
          * The words of the current sentence in [text], the text right before the word being typed,
@@ -114,8 +114,9 @@ class Phrases(lines: List<String>) {
         /** [word] can be one word of a phrase: letters, and the marks inside words ([inWord]). */
         fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all(::inWord)
 
-        fun load(reader: BufferedReader): Phrases = Phrases(
+        fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): Phrases = Phrases(
             reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList(),
+            casing,
         )
     }
 }

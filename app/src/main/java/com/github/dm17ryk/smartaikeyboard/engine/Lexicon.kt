@@ -5,7 +5,7 @@ import java.util.BitSet
 import kotlin.math.ln
 
 // Compiled into buildSrc as well (the dictionary compiler, #644): this file, WordIndex.kt,
-// LexiconFile.kt, Misspellings.kt and, for the word pairs (stage 2), BigramModel.kt, Endings.kt,
+// LexiconFile.kt, Misspellings.kt, Casing.kt and, for the word pairs (stage 2), BigramModel.kt, Endings.kt,
 // LongIntMap.kt and CompiledPairs.kt use only the Kotlin and Java libraries and one another, never
 // Android or another engine type.
 
@@ -191,8 +191,8 @@ class Lexicon internal constructor(
          */
         const val ADDED_MARKER = "#added"
 
-        /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
-        fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
+        /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]); [casing]: that of the list's language. */
+        fun load(reader: BufferedReader, exclude: Set<String> = emptySet(), casing: Casing = Casing.PLAIN): Lexicon {
             val counts = LinkedHashMap<String, Long>()
             val leftOut = HashSet<String>()
             // Words first met after a marker come after every word in [counts] before it.
@@ -207,7 +207,7 @@ class Lexicon internal constructor(
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
                 // A geresh sign in a list line is the apostrophe the lists spell it with: two lines that fold to one word add up.
-                val word = folded(line.substring(0, tab).trim().lowercase())
+                val word = folded(casing.lower(line.substring(0, tab).trim()))
                 val count = line.substring(tab + 1).trim().toLongOrNull() ?: return@forEachLine
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count

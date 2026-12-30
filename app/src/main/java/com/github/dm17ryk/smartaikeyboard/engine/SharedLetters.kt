@@ -20,7 +20,10 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
      * A language and its [corrector]. [ownPage]: it has another page than the one on the screen (Ukrainian beside
      * Russian); [fits]: whether that page can write a letter of it. A word with a letter that does not fit is only offered.
      */
-    class Part(val lang: String, val corrector: Corrector, val ownPage: Boolean = false, val fits: (Char) -> Boolean = { true })
+    class Part(val lang: String, val corrector: Corrector, val ownPage: Boolean = false, val fits: (Char) -> Boolean = { true }) {
+        /** [word] in the small letters of this language; [plain]: those by the plain rules (#1100). */
+        internal fun lower(word: String, plain: String): String = corrector.casing.lower(word, plain)
+    }
 
     /** All in the natural logarithm of a probability, as the scores of a [Corrector.Suggestion]. */
     class Rules(
@@ -97,7 +100,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
          * has its letters, and what was typed is not right in another language already ([isRightIn]).
          */
         fun mayPutIn(text: String, typed: List<String>): Boolean = typed.size == 1 && sameLetters(text, typed[0]) ||
-            fitsPage(lead, text, typed.joinToString("")) && !typed.all { word -> word.lowercase(Locale.ROOT).let { lower -> order.drop(1).any { parts[it].corrector.isKnown(lower) && isRightIn(it, lower, text) } } }
+            fitsPage(lead, text, typed.joinToString("")) && !typed.all { word -> word.lowercase(Locale.ROOT).let { plain -> order.drop(1).any { i -> parts[i].lower(word, plain).let { parts[i].corrector.isKnown(it) && isRightIn(i, it, text) } } } }
 
         /** [typed] with a period is a short form of any of the languages, and stays ([Corrector.keepsAtPeriod]). */
         fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean = parts.any { it.corrector.keepsAtPeriod(typed, ownCapital) }
@@ -110,20 +113,21 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
 
         /** [word], unknown to the language that leads, is a word of another one. */
         fun isElsewhere(word: String): Boolean {
-            val lower = word.lowercase(Locale.ROOT)
-            return !lead.corrector.isKnown(lower) && order.drop(1).any { parts[it].corrector.isKnown(lower) }
+            val plain = word.lowercase(Locale.ROOT)
+            return !lead.corrector.isKnown(lead.lower(word, plain)) && order.drop(1).any { parts[it].corrector.isKnown(parts[it].lower(word, plain)) }
         }
 
         fun correct(typed: String, touches: List<Touch?>? = null, autoCapital: Boolean = false, ownCapital: Boolean = false): Answer {
             fun ask(i: Int) = parts[i].corrector.correct(typed, previous, touches, autoCapital, cue, ownCapital, said[i])
-            val lower = typed.lowercase(Locale.ROOT)
+            val plain = typed.lowercase(Locale.ROOT)
+            fun lower(i: Int) = parts[i].lower(typed, plain)
             val first = ask(order[0])
             val fix = first.autoCorrection
             // The usual word: known, and it stays. No other language is searched.
             if (first.typedIsKnown && (fix == null || sameLetters(fix, typed))) return Answer(first, lead)
-            val owners = order.drop(1).filter { parts[it].corrector.isKnown(lower) }.sortedByDescending { (parts[it].corrector.logProbOf(lower) ?: rules.missing) - behind[it] }
+            val owners = order.drop(1).filter { parts[it].corrector.isKnown(lower(it)) }.sortedByDescending { (parts[it].corrector.logProbOf(lower(it)) ?: rules.missing) - behind[it] }
             // A stray of one language is no reason to change a right word of a third.
-            val owner = owners.firstOrNull { fix == null || isRightIn(it, lower, fix) }
+            val owner = owners.firstOrNull { fix == null || isRightIn(it, lower(it), fix) }
             if (owner != null) {
                 val part = parts[owner]
                 val own = ask(owner)
@@ -150,7 +154,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             val of = parts[i].corrector
             if (of.isOwnWord(lower)) return true
             val typed = of.logProbOf(lower) ?: return true // a prefix and a word, say: right by the language's rules
-            val meant = fix.lowercase(Locale.ROOT).split(' ').minOf { lead.corrector.logProbOf(it) ?: rules.missing }
+            val meant = lead.corrector.casing.lower(fix).split(' ').minOf { lead.corrector.logProbOf(it) ?: rules.missing }
             return typed >= rules.common || typed - behind[i] >= meant - rules.rarer
         }
 
@@ -204,8 +208,8 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
 
     /** How common [word] is in each language; null when none has it. */
     private fun commonness(word: String): DoubleArray? {
-        val lower = word.lowercase(Locale.ROOT)
-        val found = parts.map { it.corrector.logProbOf(lower) }
+        val plain = word.lowercase(Locale.ROOT)
+        val found = parts.map { it.corrector.logProbOf(it.lower(word, plain)) }
         if (found.all { it == null }) return null
         return DoubleArray(parts.size) { maxOf(found[it] ?: rules.missing, rules.missing) }
     }
@@ -213,7 +217,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
     /** The page can write [text]: its letters have a key, are a key's letter with an accent, or stand in [typed]. */
     private fun fitsPage(part: Part, text: String, typed: String): Boolean {
         if (!part.ownPage) return true
-        return text.lowercase(Locale.ROOT).all { c -> !c.isLetter() || part.fits(c) || part.fits(base(c)) || typed.contains(c, ignoreCase = true) }
+        return part.corrector.casing.lower(text).all { c -> !c.isLetter() || part.fits(c) || part.fits(base(c)) || typed.contains(c, ignoreCase = true) }
     }
 
     private companion object {
