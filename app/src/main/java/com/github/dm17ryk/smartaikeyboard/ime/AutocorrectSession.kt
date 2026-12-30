@@ -1878,8 +1878,7 @@ class AutocorrectSession(
             val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val free = gapAfter(i).startsWith(' ') && before.getOrNull(startOf(i) - 1)?.let(::endsWord) != false
-            val cutShort = late.mark == PERIOD && c.isCutShort(result)
-            val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { free && autoCorrectEnabled && !cutShort && it != p.committed }
+            val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { free && autoCorrectEnabled && it != p.committed }
                 ?: p.committed
             val corrected = out != p.committed
             trace("word", listOf(
@@ -1900,7 +1899,7 @@ class AutocorrectSession(
                 "ms" to correctMs,
                 "late" to if (corrected) "fixed" else "kept",
             ))
-            val keptForMark = cutShort || late.unread.keptForMark(c, p.typed)
+            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && c.isCutShort(result)
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,

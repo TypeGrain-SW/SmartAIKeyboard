@@ -195,20 +195,27 @@ class ShortFormsTest {
     }
 
     @Test
-    fun `a word cut short with a period teaches no word (#1055)`() {
-        val me = PersonalModel("ru")
-        val c = corrector("ru").also { it.personal = me }
-        val learner = FinalEditLearner { c }
-        repeat(3) {
-            val editor = Editor()
-            val session = AutocorrectSession(editor) { c }
-            session.onCommitted = { learner.onCommitted(it) }
-            for (ch in "черная кож. ") if (ch == ' ') session.onSpace() else if (ch.isLetter()) session.onLetter(ch.toString()) else session.onSeparator(ch.toString())
-            learner.finish(editor.toString())
-            assertEquals("черная кож. ", editor.toString())
+    fun `a word cut short with a period teaches no word, also when it is checked late (#1055)`() {
+        for (late in listOf(false, true)) {
+            val me = PersonalModel("ru")
+            val c = corrector("ru").also { it.personal = me }
+            val learner = FinalEditLearner { c }
+            repeat(3) {
+                var ready = !late
+                val editor = Editor()
+                val session = AutocorrectSession(editor) { c.takeIf { ready } }
+                session.onCommitted = { learner.onCommitted(it) }
+                for (ch in "черная кож. ") if (ch == ' ') session.onSpace() else if (ch.isLetter()) session.onLetter(ch.toString()) else session.onSeparator(ch.toString())
+                if (late) {
+                    ready = true
+                    session.onCorrectorReady()
+                }
+                learner.finish(editor.toString())
+                assertEquals("черная кож. ", editor.toString())
+            }
+            assertEquals("late $late", 0.0, me.wordCount("кож"), 0.0)
+            assertTrue("late $late", me.wordCount("черная") > 0.0)
         }
-        assertEquals(0.0, me.wordCount("кож"), 0.0)
-        assertTrue(me.wordCount("черная") > 0.0)
     }
 
     @Test
