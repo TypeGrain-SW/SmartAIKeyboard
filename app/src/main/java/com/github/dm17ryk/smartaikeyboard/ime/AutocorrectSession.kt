@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.ElidedPart
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
@@ -1070,7 +1071,7 @@ class AutocorrectSession(
      */
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
         val c = languageOf(word)?.let(correctorOf) ?: corrector() ?: return false
-        val usesBefore = c.personal?.wordCount(word.lowercase()) ?: 0.0
+        val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
         return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
     }
 
@@ -1902,7 +1903,7 @@ class AutocorrectSession(
             else -> return emptySet()
         }
         return result.suggestions.asSequence().filter { it.kind == Corrector.Kind.CORRECTION }
-            .map { it.text.lowercase() }.filter(c::inDictionary).toSet()
+            .map { c.casing.lower(it.text) }.filter(c::inDictionary).toSet()
     }
 
     /**
@@ -1926,8 +1927,9 @@ class AutocorrectSession(
      * the spelling correction stays ("parsi" -> "paris"), and a first capital typed stays ("Youtube").
      */
     private fun withoutNameCapitals(typed: String, committed: String): String {
-        val lower = committed.lowercase()
-        return if (typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
+        val casing = corrector()?.casing ?: Casing.PLAIN
+        val lower = casing.lower(committed)
+        return if (typed.first().isUpperCase()) lower.replaceFirstChar(casing::upper) else lower
     }
 
     /**

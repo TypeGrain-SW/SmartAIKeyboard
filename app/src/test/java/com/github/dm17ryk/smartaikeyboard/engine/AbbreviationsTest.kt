@@ -64,9 +64,10 @@ class AbbreviationsTest {
     fun `an entry that is also a dictionary word is marked ambiguous unless reviewed`() {
         val clashing = reviewedDictionaryWords.keys.associateWith { lang ->
             val lexicon = TestData.lexicon(lang)
-            TestData.abbreviations(lang).entries
-                .filter { !it.ambiguous && lexicon.contains(it.typed) }
-                .map { it.typed }
+            val abbreviations = TestData.abbreviations(lang)
+            abbreviations.entries
+                .filter { !it.ambiguous && lexicon.contains(abbreviations.keyOf(it.form)) }
+                .map { abbreviations.keyOf(it.form) }
                 .toSet()
         }
         assertEquals(reviewedDictionaryWords, clashing)

@@ -8,6 +8,7 @@ import android.os.Process
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
@@ -775,13 +776,14 @@ class CorrectorRepository(
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
-        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
+        val casing = Casing.of(lang)
+        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it, casing) } ?: Abbreviations.EMPTY
         val properNouns = Languages.properNouns(language)
-        val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
+        val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it, casing) } ?: SpellingSlips.EMPTY
         stopIfCancelled()
         val built = Languages.buildCorrector(
             language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
-            misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips,
+            misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips, casing = casing,
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         stopIfCancelled()

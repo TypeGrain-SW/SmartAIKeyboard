@@ -206,7 +206,7 @@ class PersonalModel(val lang: String) {
         val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT && !without.hits(it.key) }
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
             .take(MAX_OFFERED_PHRASES)
-        val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key })
+        val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key }, Casing.of(lang))
         offeredPhrases = OfferedPhrases(at, without, list)
         return list
     }

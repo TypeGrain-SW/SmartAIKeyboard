@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.SharedLetters
@@ -112,12 +113,12 @@ internal object TypingSimulator {
         strokes: MutableList<Stroke>, slips: MutableList<Slip>,
     ) {
         // Both pages fill the same screen: x goes by the share of the width, y by the rows, which are as high on both.
-        touches.points.forEach { (x, y) -> stroke(shown.hit(x * (shown.width / keyboard.width), y), aimed.isUpperCase())?.let(strokes::add) }
+        touches.points.forEach { (x, y) -> stroke(shown.hit(x * (shown.width / keyboard.width), y), aimed.isUpperCase(), shown.casing)?.let(strokes::add) }
         val primary = touches.primary?.let { (x, y) -> keyboard.hit(x, y) }
         if (primary == null) {
             slips += Slip(word, if (aimed == ' ') Slip.Kind.MISSED_SPACE else Slip.Kind.LOST, aimed, "")
         } else {
-            slipOf(primary, aimed, word)?.let(slips::add)
+            slipOf(primary, aimed, word, keyboard.casing)?.let(slips::add)
         }
         for ((x, y) in touches.extras) {
             val got = got(keyboard.hit(x, y))
@@ -126,10 +127,10 @@ internal object TypingSimulator {
         }
     }
 
-    private fun slipOf(hit: SimKeyboard.Hit, aimed: Char, word: Int): Slip? = when (hit) {
+    private fun slipOf(hit: SimKeyboard.Hit, aimed: Char, word: Int, casing: Casing): Slip? = when (hit) {
         is SimKeyboard.Hit.Key -> when {
             aimed == ' ' -> Slip(word, Slip.Kind.LETTER_FOR_SPACE, aimed, hit.ch.toString())
-            hit.ch != aimed.lowercaseChar() -> Slip(word, Slip.Kind.SUBSTITUTED, aimed, hit.ch.toString())
+            hit.ch != casing.lower(aimed) -> Slip(word, Slip.Kind.SUBSTITUTED, aimed, hit.ch.toString())
             else -> null
         }
         SimKeyboard.Hit.Space -> if (aimed == ' ') null else Slip(word, Slip.Kind.SPACE_FOR_LETTER, aimed, " ")
@@ -142,9 +143,9 @@ internal object TypingSimulator {
         SimKeyboard.Hit.Off -> ""
     }
 
-    private fun stroke(hit: SimKeyboard.Hit, upper: Boolean): Stroke? = when (hit) {
+    private fun stroke(hit: SimKeyboard.Hit, upper: Boolean, casing: Casing): Stroke? = when (hit) {
         is SimKeyboard.Hit.Key -> {
-            val text = if (upper) hit.ch.uppercase() else hit.ch.toString()
+            val text = if (upper) casing.upper(hit.ch.toString()) else hit.ch.toString()
             if (isWordPart(hit.ch)) Stroke.Letter(text, hit.touch) else Stroke.Mark(text)
         }
         SimKeyboard.Hit.Space -> Stroke.Space

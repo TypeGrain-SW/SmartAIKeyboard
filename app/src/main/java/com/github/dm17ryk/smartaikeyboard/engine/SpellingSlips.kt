@@ -104,34 +104,35 @@ class SpellingSlips(
 
         private class Slip(val typed: Char, val meant: Char, val cost: Double, val keys: Boolean)
 
-        fun load(reader: BufferedReader): SpellingSlips {
+        /** [casing]: that of the language. */
+        fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): SpellingSlips {
             val lines = reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList()
-            val slips = lines.mapNotNull(::parse)
+            val slips = lines.mapNotNull { parse(it, casing) }
             val (out, written) = slips.partition { it.typed == LEFT_OUT }
             return SpellingSlips(
                 written.associate { (it.typed to it.meant) to it.cost },
                 out.associate { it.meant to it.cost },
                 slips.filter { it.keys }.mapTo(HashSet()) { it.typed to it.meant },
-                lines.filter { l -> l.length > 1 && l.all(Char::isLetter) }.mapTo(HashSet()) { it.lowercase() },
-                lines.mapNotNull(::parseAfter),
+                lines.filter { l -> l.length > 1 && l.all(Char::isLetter) }.mapTo(HashSet()) { casing.lower(it) },
+                lines.mapNotNull { parseAfter(it, casing) },
             )
         }
 
         /** Whether [line] is a slip made only after one letter ("ци<TAB>цы<TAB>0.3"): pack format 4. */
-        internal fun isAfterLetter(line: String): Boolean = parseAfter(line) != null
+        internal fun isAfterLetter(line: String): Boolean = parseAfter(line, Casing.PLAIN) != null
 
-        private fun parseAfter(line: String): After? {
-            val parts = line.lowercase().split('\t').map(String::trim)
+        private fun parseAfter(line: String, casing: Casing): After? {
+            val parts = casing.lower(line).split('\t').map(String::trim)
             if (parts.size < 3 || parts[0].length != 2 || parts[1].length != 2 || parts[0][0] != parts[1][0] || !parts[0][0].isLetter()) return null
-            val slip = parse((listOf(parts[0].substring(1), parts[1].substring(1)) + parts.drop(2)).joinToString("\t")) ?: return null
+            val slip = parse((listOf(parts[0].substring(1), parts[1].substring(1)) + parts.drop(2)).joinToString("\t"), casing) ?: return null
             return if (slip.typed == LEFT_OUT) null else After(parts[0][0], slip.typed, slip.meant, slip.cost, slip.keys)
         }
 
-        private fun parse(line: String): Slip? {
+        private fun parse(line: String, casing: Casing): Slip? {
             val parts = line.split('\t').map(String::trim)
             if (parts.size != 3 && !(parts.size == 4 && parts[3] == KEYS)) return null
-            val typed = parts[0].singleOrNull()?.lowercaseChar() ?: return null
-            val meant = parts[1].singleOrNull()?.lowercaseChar() ?: return null
+            val typed = parts[0].singleOrNull()?.let(casing::lower) ?: return null
+            val meant = parts[1].singleOrNull()?.let(casing::lower) ?: return null
             val cost = parts[2].toDoubleOrNull() ?: return null
             if (typed == meant || !(typed.isLetter() || typed == LEFT_OUT) || !meant.isLetter() || cost <= MIN_COST || cost > MAX_COST) return null
             return Slip(typed, meant, cost, keys = parts.size == 4)
