@@ -27,6 +27,11 @@ data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
  * its lowest counts dropped down to 90% of the cap ([prune]).
  */
 class PersonalModel(val lang: String) {
+    private val casing = Casing.of(lang)
+
+    /** Whether [word] of this language is on the Never suggest list. */
+    internal fun isBlocked(word: String): Boolean = blocked.contains(word, casing)
+
     private val words = ConcurrentHashMap<String, Double>()
     private val pairs = ConcurrentHashMap<String, Double>()
     /** "typed\tintended" -> how many times the user turned the one into the other. */
@@ -203,10 +208,10 @@ class PersonalModel(val lang: String) {
         val at = phraseChanges.get()
         val without = blocked
         offeredPhrases?.let { if (it.at == at && it.blocked === without) return it.list }
-        val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT && !without.hits(it.key) }
+        val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT && !without.hits(it.key, casing) }
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
             .take(MAX_OFFERED_PHRASES)
-        val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key }, Casing.of(lang))
+        val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key }, casing)
         offeredPhrases = OfferedPhrases(at, without, list)
         return list
     }
@@ -258,13 +263,13 @@ class PersonalModel(val lang: String) {
      * how many times they ever did, so it stays at a bound only while that keeps happening.
      */
     fun learnWord(previous: String?, word: String) {
-        if (word.isEmpty() || word in blocked) return
+        if (word.isEmpty() || isBlocked(word)) return
         changing {
             setBoldness(boldness * (1 - BOLDNESS_DRIFT))
             val row = rowKey(words, word)
             words.merge(row, 1.0, Double::plus)
             changed(WORD, row)
-            val pair = if (previous != null && previous !in blocked) pairKeysIn(pairs, previous, word).firstOrNull()
+            val pair = if (previous != null && !isBlocked(previous)) pairKeysIn(pairs, previous, word).firstOrNull()
                 ?.let { (a, b) -> pairKey(a, b) } ?: pairKey(previous, word) else null
             if (pair != null) {
                 pairs.merge(pair, 1.0, Double::plus)
@@ -282,7 +287,7 @@ class PersonalModel(val lang: String) {
      */
     fun learnPhrase(phrase: String) {
         if (!isPhrase(phrase)) return
-        if (blocked.hits(phrase)) return
+        if (blocked.hits(phrase, casing)) return
         changing {
             val row = rowKey(phrases, phrase)
             phrases.merge(row, 1.0, Double::plus)
@@ -299,7 +304,7 @@ class PersonalModel(val lang: String) {
      * completion: never a typo to make a habit of, nothing is learned from either.
      */
     fun learnFix(typed: String, intended: String) {
-        if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
+        if (typed.isEmpty() || intended.isEmpty() || typed == intended || isBlocked(typed) || isBlocked(intended)) return
         if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
             // Under the spellings of a row that is there already: one fix is one row however its marks were written.
@@ -468,7 +473,7 @@ class PersonalModel(val lang: String) {
      */
     fun learnKeptOverCorrection(typed: String): Double {
         if (typed.isEmpty()) return 0.0
-        if (typed in blocked) return keptOverCorrectionCount(typed)
+        if (isBlocked(typed)) return keptOverCorrectionCount(typed)
         changing {
             val row = rowKey(keptOverCorrection, typed)
             keptOverCorrection.merge(row, 1.0, Double::plus)

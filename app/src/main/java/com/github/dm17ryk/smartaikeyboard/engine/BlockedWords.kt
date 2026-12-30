@@ -45,6 +45,24 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
     }
 
     /**
+     * [hits] for a text of a language with the capitals of [casing] (#1100). The list knows no language: a capital "I" typed
+     * into it was read as "i", so a Turkish word that starts with "ı" is looked up that way too ("Işık" is on it as "işık").
+     */
+    fun hits(text: String, casing: Casing): Boolean = !isEmpty && inForms(text, casing) { hits(it) }
+
+    /** [contains] for a word of a language with the capitals of [casing], as [hits] has it. */
+    fun contains(word: String, casing: Casing): Boolean = !isEmpty && inForms(word, casing) { it in this }
+
+    private inline fun inForms(text: String, casing: Casing, listed: (String) -> Boolean): Boolean {
+        val lower = casing.forPlain(text)
+        if (listed(lower)) return true
+        if (casing === Casing.PLAIN || 'ı' !in lower) return false
+        val typed = StringBuilder(lower)
+        for (i in lower.indices) if (lower[i] == 'ı' && (i == 0 || !isWordChar(lower[i - 1]))) typed.setCharAt(i, 'i')
+        return listed(typed.toString())
+    }
+
+    /**
      * Whether [text], the word being typed, is the start of a word of the list ("dam" for "damn"), or
      * the whole word: the debug log hides such a word while it is typed, key by key (#45).
      */

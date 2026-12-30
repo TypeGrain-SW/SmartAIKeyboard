@@ -881,7 +881,7 @@ class CorrectorRepository(
      * language's list, when it is loaded.
      */
     fun noteUsed(lang: String, word: String) {
-        if (word in blocked) return
+        if (blocked.contains(word, Casing.of(lang))) return
         val learned = learnedWords[lang] ?: return
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }

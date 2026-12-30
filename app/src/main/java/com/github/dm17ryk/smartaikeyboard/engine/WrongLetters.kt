@@ -79,7 +79,7 @@ object WrongLetters {
     }
 
     private fun allowed(word: String, page: Page, corrector: Corrector): Boolean =
-        !corrector.blocked.hits(word) && (corrector.offerRude || word !in page.rude)
+        !corrector.blocked.hits(word, Casing.of(page.lang)) && (corrector.offerRude || word !in page.rude)
 
     private fun limit(plain: IntArray, ifCorrected: IntArray, typed: String, corrected: Boolean): Int =
         (if (corrected) ifCorrected else plain).let { it[minOf(typed.length, it.lastIndex)] }

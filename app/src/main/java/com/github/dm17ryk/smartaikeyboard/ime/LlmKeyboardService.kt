@@ -3889,8 +3889,9 @@ class LlmKeyboardService : InputMethodService() {
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
                     // user's Never suggest words (#45).
-                    val phrase = wordsBefore?.let { (reading?.lead?.corrector ?: corrector).let { of -> Phrases.complete(listOf(of.learnedPhrases(), phrasesFor(lang)), it, word, of.casing) } }
-                        ?.takeUnless(corrector.blocked::hits)
+                    val leading = reading?.lead?.corrector ?: corrector
+                    val phrase = wordsBefore?.let { Phrases.complete(listOf(leading.learnedPhrases(), phrasesFor(lang)), it, word, leading.casing) }
+                        ?.takeUnless { corrector.blocked.hits(it, leading.casing) }
                     val meant = letters?.meant(result)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase, meant)

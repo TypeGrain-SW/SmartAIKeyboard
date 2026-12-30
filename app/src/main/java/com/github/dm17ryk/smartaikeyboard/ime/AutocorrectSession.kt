@@ -1888,7 +1888,7 @@ class AutocorrectSession(
         if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain(typed, auto)) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
-        return withoutNameCapitals(typed, auto).takeIf { it != typed }
+        return withoutNameCapitals(typed, auto, result.casing).takeIf { it != typed }
     }
 
     /** The corrector would put a space into [typed]; not done in an identifier, where the word then teaches none (#986). */
@@ -1925,9 +1925,9 @@ class AutocorrectSession(
     /**
      * [committed], the corrector's word for [typed] written as a name, without the name's capitals:
      * the spelling correction stays ("parsi" -> "paris"), and a first capital typed stays ("Youtube").
+     * [casing] is of the language the word is from, which may be another one of the page (#1100).
      */
-    private fun withoutNameCapitals(typed: String, committed: String): String {
-        val casing = corrector()?.casing ?: Casing.PLAIN
+    private fun withoutNameCapitals(typed: String, committed: String, casing: Casing): String {
         val lower = casing.lower(committed)
         return if (typed.first().isUpperCase()) lower.replaceFirstChar(casing::upper) else lower
     }

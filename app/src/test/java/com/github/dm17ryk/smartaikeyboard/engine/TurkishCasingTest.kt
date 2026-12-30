@@ -139,6 +139,18 @@ class TurkishCasingTest {
     }
 
     @Test
+    fun `a word put on the Never suggest list with a capital I is held back`() {
+        val tr = Turkish.corrector().apply { blocked = BlockedWords.of(listOf("Işık")) }
+        for (text in listOf("ışık", "Işık", "IŞIK", "var ışık")) assertTrue(text, tr.withheld(text))
+        assertFalse("nor learned", tr.apply { blocked = BlockedWords.of(listOf("Irmakçı")) }.addUserWord("ırmakçı"))
+        val model = PersonalModel("tr").apply { blocked = BlockedWords.of(listOf("Irmak")) }
+        model.learnWord(null, "ırmak")
+        assertEquals(0.0, model.wordCount("ırmak"), 0.0)
+        val other = Turkish.corrector().apply { blocked = BlockedWords.of(listOf("kitip")) }
+        assertFalse("only a first letter was read otherwise", other.withheld("kıtıp"))
+    }
+
+    @Test
     fun `a rude word is no reason to hold back the word with the other i`() {
         val tr = Turkish.corrector().apply { rude = RudeWords.load("kitip\nkıtıp\n".reader()) }
         for (text in listOf("kitip", "Kitip", "KİTİP", "KITIP")) assertTrue(text, tr.withheld(text))

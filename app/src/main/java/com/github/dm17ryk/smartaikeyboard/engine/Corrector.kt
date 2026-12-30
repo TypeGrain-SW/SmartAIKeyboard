@@ -737,6 +737,8 @@ class Corrector(
         val nameCue: Boolean = false,
         /** [autoCorrection] as a candidate, with its score, where [suggestions] has no room for it (debug info, #924). */
         val unlisted: Suggestion? = null,
+        /** The capitals of the language that answered, not always that of the page (#1100). */
+        val casing: Casing = Casing.PLAIN,
     ) {
         /** [suggestions] and, last, the word that goes in when it is not one of them: the debug log's `candidates` (#924). */
         fun candidates(): List<Suggestion> {
@@ -834,9 +836,9 @@ class Corrector(
      * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
      */
     internal fun withheld(text: String, typed: String? = null): Boolean {
-        val asKey = casing.forPlain(text) // both lists compare by the plain rules
-        if (blocked.hits(asKey)) return true
+        if (blocked.hits(text, casing)) return true
         if (offerRude || rude.isEmpty) return false
+        val asKey = casing.forPlain(text) // the list compares by the plain rules
         val found = rude.rudeIn(asKey)
         if (found.isEmpty() || (typed != null && BlockedWords.key(asKey) == BlockedWords.key(casing.forPlain(typed)))) return false
         return !isTaught(text.lower()) && found.any { !isTaught(it) }
@@ -991,7 +993,7 @@ class Corrector(
      */
     internal fun trustedFix(typed: String, target: String): Boolean {
         val model = habits ?: return false
-        if (!model.confirmedFix(typed, target) || typed in blocked || blocked.hits(target)) return false
+        if (!model.confirmedFix(typed, target) || blocked.contains(typed, casing) || blocked.hits(target, casing)) return false
         return !inDictionary(typed) && (!isKnown(typed) || (typedOften.holds(typed) && mayForget(typed)))
     }
 
@@ -1083,7 +1085,7 @@ class Corrector(
             return true
         }
         // A Never suggest word is never learned (#45).
-        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || w in blocked) return false
+        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
@@ -1137,7 +1139,7 @@ class Corrector(
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
         val w = word.lower()
-        if ((userWords.holds(w) || keptWords.holds(w)) && w !in blocked) onWordUsed(w)
+        if ((userWords.holds(w) || keptWords.holds(w)) && !blocked.contains(w, casing)) onWordUsed(w)
     }
 
     /** Whether [word] is one of the user's own here: added ([addUserWord]), or a word of the dictionary they keep as typed (#979). */
@@ -1851,7 +1853,7 @@ class Corrector(
         val shown = offers.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
         val unlisted = auto?.takeIf { a -> shown.none { casing.same(it.text, a) } }?.let { a -> listed.firstOrNull { it.text == a } }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
-            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept, unlisted = unlisted)
+            ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept, unlisted = unlisted, casing = casing)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
         // or a short one is a slip of another word in its context or at a sentence start (below): then
@@ -1900,7 +1902,7 @@ class Corrector(
         val suggestions =
             if (sure) (listOf(offered) + rest).take(config.maxResults)
             else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
-        return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null }, unlisted = unlisted.takeIf { !sure })
+        return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null }, unlisted = unlisted.takeIf { !sure }, casing = casing)
     }
 
     /**

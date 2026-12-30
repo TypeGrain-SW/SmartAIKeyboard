@@ -51,6 +51,23 @@ class TurkishLearningTest {
     }
 
     @Test
+    fun `one spelling typed in two languages is counted in each`() {
+        for (first in listOf(turkish, english)) {
+            turkish.personal = PersonalModel("tr")
+            english.personal = PersonalModel("en")
+            page = first
+            type("Irak")
+            page = if (first === turkish) english else turkish
+            type("Irak")
+            learner.finish("Irak Irak")
+            assertEquals(1.0, turkish.personal!!.wordCount("ırak"), 0.0)
+            assertEquals(1.0, english.personal!!.wordCount("irak"), 0.0)
+            assertEquals(0.0, turkish.personal!!.wordCount("irak"), 0.0)
+            assertEquals(0.0, english.personal!!.wordCount("ırak"), 0.0)
+        }
+    }
+
+    @Test
     fun `a phrase is learned with a small first letter and offered with its capital`() {
         repeat(3) {
             type("Işık var")
