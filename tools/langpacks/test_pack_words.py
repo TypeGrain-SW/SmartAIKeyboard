@@ -257,6 +257,16 @@ class Words(unittest.TestCase):
             kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
             self.assertEqual(pack_words.at_home([path], {'lire', 'with'}, kept, pack_words.lowering('it')), {'lire'})
 
+    def test_a_sentence_of_two_parts_of_a_dump_says_once_where_a_word_is_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [os.path.join(folder, name) for name in ('1.txt', '2.txt')]
+            good = ['%s with costa\n' % ('il ' * n + 'film') for n in range(1, 13)]
+            for path, text in zip(paths, (good + ['%s with · ora\n' % ('il ' * n + 'film') for n in range(1, 14)], good)):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(''.join(text))
+            kept = {w: 1 for w in 'costa il film ora'.split()}
+            self.assertEqual(pack_words.at_home(paths, {'with'}, kept, pack_words.lowering('it')), set())
+
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):
             counts = pack_words.Counts()

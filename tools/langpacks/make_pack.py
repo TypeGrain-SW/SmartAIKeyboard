@@ -67,7 +67,7 @@ RUDE_ENDINGS = {
     'it': [('o', 'i'), ('a', 'e'), ('e', 'i'), ('ca', 'che'), ('ga', 'ghe'), ('co', 'chi'), ('io', 'i'), ('are', 'ato'), ('are', 'ata'),
            ('are', 'ati'), ('are', 'ate'), ('are', 'ano'), ('are', 'ando'), ('ere', 'e'), ('ere', 'ono'), ('ere', 'uto'), ('ere', 'uta'),
            ('ere', 'uti'), ('ere', 'endo'), ('arsi', 'are'), ('arsi', 'ato'), ('arsi', 'ata'), ('arsi', 'ati'), ('arsi', 'ate')],
-    'pt': [('', 's'), ('ao', 'ão'), ('ao', 'ões'), ('oes', 'ões'), ('oes', 'ão'), ('ar', 'a'), ('ar', 'am'), ('ar', 'ou'), ('ar', 'ado'),
+    'pt': [('', 's'), ('ao', 'ão'), ('ao', 'ões'), ('ão', 'ões'), ('oes', 'ões'), ('oes', 'ão'), ('ar', 'a'), ('ar', 'am'), ('ar', 'ou'), ('ar', 'ado'),
            ('ar', 'ada'), ('ar', 'ando'), ('er', 'e'), ('er', 'em'), ('er', 'eu'), ('er', 'ido'), ('er', 'ida'), ('er', 'idos'),
            ('er', 'endo'), ('ro', 'ros')],
     'pl': [('', 'a'), ('', 'u'), ('', 'y'), ('', 'i'), ('', 'e'), ('', 'em'), ('', 'om'), ('', 'owi'), ('', 'ów'), ('', 'ami'), ('', 'ach'),
@@ -321,7 +321,8 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     rows = [(w, n) for w, n in rows if w not in glued]
     # The elided parts come in as words. Those they push out go before the names and the pairs are made.
     heads = pack_words.ELIDED.get(base(lang), ())
-    room = {w for w, _ in pack_words.with_elided(rows, heads)[:options.max_words]}
+    whole = pack_words.with_elided(rows, heads)[:options.max_words]
+    room = {w for w, _ in whole}
     pushed = {w: 'cut' for w, _ in rows if w not in room}
     cleaner.drop(words, pushed)
     rows = [(w, n) for w, n in rows if w in room]
@@ -329,7 +330,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, {**glued, **pushed}, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
                            options.max_pairs)
     written = cleaner.names([w for w, _ in rows])  # before the elided parts come in: a lone "L" is a letter's name
-    rows = pack_words.with_elided(rows, heads)[:options.max_words]
+    rows = whole
     short = cleaner.short_forms({w for w, _ in rows})
     for w, _ in rows:
         cleaner.dropped.pop(w, None)  # "l" was left out as a letter
