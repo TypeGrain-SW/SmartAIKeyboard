@@ -276,11 +276,9 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaner.dropped['music'], 'foreign')
 
     def test_the_elided_part_is_a_word_of_its_own_too(self):
-        rows, pairs = pack_words.with_elided([('il', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)],
-                                             [('il', "s'est", 3), ('il', "s'agit", 2), ('eau', 'il', 1)], ['s', 'l'])
+        rows = pack_words.with_elided([('il', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)], ['s', 'l'])
         self.assertEqual(rows, [('il', 9), ('s', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)])
-        self.assertEqual(pairs, [('il', 's', 5), ('il', "s'est", 3), ('il', "s'agit", 2), ('eau', 'il', 1)])
-        self.assertEqual(pack_words.with_elided([('a', 1)], [], ()), ([('a', 1)], []))
+        self.assertEqual(pack_words.with_elided([('a', 1)], ()), [('a', 1)])
 
     def test_a_name_with_an_apostrophe_is_a_name(self):
         cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)

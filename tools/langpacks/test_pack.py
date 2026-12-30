@@ -140,9 +140,35 @@ class Pack(unittest.TestCase):
                 f.write("elle voit l'eau et le point L ici\n#\n" * 40)
             options = argparse.Namespace(weight=.7, max_words=100, max_pairs=100, pair_share=.3)
             files, dropped, words, pairs = make_pack.word_files('fr', talk, [wiki], [], options, say=lambda text: None)
-        self.assertEqual((words['l'], [p for p in pairs if p[1] == 'l'][0][:2]), (words["l'eau"], ('voit', 'l')))
+        self.assertEqual(words['l'], words["l'eau"])
+        self.assertIn(('voit', "l'eau"), [p[:2] for p in pairs])
+        self.assertNotIn('l', [w for p in pairs for w in p[:2]])  # with "voit l" the app reads "leau" as "l eau"
         self.assertNotIn('L', files['names.tsv'].decode('utf-8').split())
         self.assertNotIn('l\t', dropped.decode('utf-8'))
+
+    def test_an_abbreviation_spelled_like_an_elided_word_stays(self):
+        with tempfile.TemporaryDirectory() as root:
+            talk, wiki = os.path.join(root, 'talk.txt'), os.path.join(root, 'wiki.txt')
+            with open(talk, 'w', encoding='utf-8') as f:
+                f.write("vedo ch'io sono qui\n" * 40)
+            with open(wiki, 'w', encoding='utf-8') as f:
+                f.write("vedo ch'io sono qui\nvedo la targa CH qui\n#\n" * 400)
+            options = argparse.Namespace(weight=.7, max_words=100, max_pairs=100, pair_share=.3)
+            files, _, words, _ = make_pack.word_files('it', talk, [wiki], [], options, say=lambda text: None)
+        self.assertIn('ch', words)
+        self.assertEqual(files['abbrev.tsv'], b'CH ?\n')  # an offer only: "ch'io" is no "CH'io"
+
+    def test_a_word_pushed_out_by_an_elided_one_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write("il voit l'eau ici\n#\n" * 60 + "il voit Zorro ici\n#\n" * 40)
+            options = argparse.Namespace(weight=.5, max_words=5, max_pairs=100, pair_share=.5)
+            files, dropped, words, pairs = make_pack.word_files('fr', path, [path], [], options, say=lambda text: None)
+        self.assertEqual(sorted(words), ['ici', 'il', 'l', "l'eau", 'voit'])
+        self.assertEqual(files['names.tsv'], b'')
+        self.assertFalse([p for p in pairs if 'zorro' in p])
+        self.assertIn('zorro\t80\tcut\n', dropped.decode('utf-8'))
 
     def test_a_pack_of_a_language_of_the_app_has_the_lists_of_the_app(self):
         own = make_pack.app_files('ru')

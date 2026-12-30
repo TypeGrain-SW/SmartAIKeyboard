@@ -373,8 +373,9 @@ class Cleaner:
             out.append(form if share >= NAME_SHARE else form + ' ?')
         return out
 
-    def short_forms(self):
-        """The common abbreviations as written ("ONU"), " ?" behind one that is also typed as a word or is very short."""
+    def short_forms(self, words=()):
+        """The common abbreviations as written ("ONU"), " ?" behind one that is also typed as a word, is one of the pack's
+        [words] ("CH" beside "ch'io") or is very short."""
         out = []
         for word, why in self.dropped.items():
             talk, wiki = self.talk.upper[word], self.wiki.upper[word]
@@ -383,7 +384,7 @@ class Cleaner:
             if talk < KNOWN and (self.wiki.pages[word] < SHORT_FORM_PAGES or ROMAN.fullmatch(word)):
                 continue
             inside = sum(s.lower[word] + s.capital[word] for s in (self.talk, self.wiki))
-            sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2)
+            sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2) and word not in words
             form = max(s.best[word] for s in (self.talk, self.wiki) if word in s.best)[1]  # as written: "İTÜ"
             if form.isupper():
                 out.append(form + ('' if sure else ' ?'))
@@ -414,24 +415,20 @@ def ranked(words, limit):
     return [(w, max(1, round(words[w] / total * SCALE))) for w in order]
 
 
-def with_elided(rows, pairs, heads):
-    """(rows, pairs) with the [heads] as words of their own, too: "l" of "l'eau", "s" of "s'est". The app takes a word as
-    finished at its apostrophe, and a part that is no word is glued to the word before it ("il s'est" -> "ils'est")."""
+def with_elided(rows, heads):
+    """The rows with the [heads] as words of their own, too: "l" of "l'eau", "s" of "s'est". The app takes a word as
+    finished at its apostrophe, and a part that is no word is glued to the word before it ("il s'est" -> "ils'est").
+    They get no pairs: with "avec l" from "avec l'ami" the app reads "lami" as "l ami" (README.md has the numbers)."""
     heads = set(heads)
-    counts, follow = collections.Counter(), collections.Counter()
+    counts = collections.Counter()
     for word, n in rows:
         head, sign, _ = word.partition("'")
         if sign and head in heads:
             counts[head] += n
-    for a, b, n in pairs:
-        head, sign, _ = b.partition("'")
-        if sign and head in heads:
-            follow[a, head] += n
     if not counts:
-        return rows, pairs
+        return rows
     counts.update(dict(rows))
-    follow.update({(a, b): n for a, b, n in pairs})
-    return (sorted(counts.items(), key=lambda x: (-x[1], x[0])), sorted(((a, b, n) for (a, b), n in follow.items()), key=lambda x: (-x[2], x[0], x[1])))
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
 
 
 def read_counts(paths, lowered):

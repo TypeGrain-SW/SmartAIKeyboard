@@ -319,19 +319,25 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     glued = cleaner.glued(words, pack_pairs.by_words(wiki_pairs, order, pack_words.GLUED_RANK))
     cleaner.drop(words, glued)
     rows = [(w, n) for w, n in rows if w not in glued]
+    # The elided parts come in as words. Those they push out go before the names and the pairs are made.
+    heads = pack_words.ELIDED.get(base(lang), ())
+    room = {w for w, _ in pack_words.with_elided(rows, heads)[:options.max_words]}
+    pushed = {w: 'cut' for w, _ in rows if w not in room}
+    cleaner.drop(words, pushed)
+    rows = [(w, n) for w, n in rows if w in room]
     names = {w for w in order if cleaner.is_talked_name(w)}
-    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, glued, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
+    pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, {**glued, **pushed}, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
                            options.max_pairs)
     written = cleaner.names([w for w, _ in rows])  # before the elided parts come in: a lone "L" is a letter's name
-    rows, pairs = pack_words.with_elided(rows, pairs, pack_words.ELIDED.get(base(lang), ()))
-    rows, pairs = rows[:options.max_words], pairs[:options.max_pairs]
+    rows = pack_words.with_elided(rows, heads)[:options.max_words]
+    short = cleaner.short_forms({w for w, _ in rows})
     for w, _ in rows:
         cleaner.dropped.pop(w, None)  # "l" was left out as a letter
     files = {
         'words.tsv': lines('%s\t%d' % row for row in rows),
         'bigrams.tsv': lines('%s %s\t%d' % pair for pair in pairs),
         'names.tsv': lines(written),
-        'abbrev.tsv': lines(cleaner.short_forms()),
+        'abbrev.tsv': lines(short),
     }
     whole = talk.count + wiki.count
     dropped = lines('%s\t%d\t%s' % (w, whole[w], why) for w, why in sorted(cleaner.dropped.items(), key=lambda x: (-whole[x[0]], x[0]))
