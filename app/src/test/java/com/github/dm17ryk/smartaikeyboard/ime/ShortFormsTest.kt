@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
+import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
@@ -177,6 +178,43 @@ class ShortFormsTest {
             }
         }
         assertEquals(failed.joinToString("\n"), 0, failed.size)
+    }
+
+    @Test
+    fun `a word cut short with a period is not replaced by another word (#1055)`() {
+        for ((c, text) in listOf(ru to "черная кож.", ru to "сумка кож.", en to "phone ext.", he to "איז.")) {
+            assertEquals(text, type(c, text))
+            assertEquals(text, type(c, "$text ").trimEnd())
+            // The other word is still offered while the word is typed, and goes in without the period.
+            val typed = text.dropLast(1).substringAfterLast(' ')
+            val previous = if (' ' in text) text.substringBefore(' ') else BigramModel.START
+            val r = c.correct(typed, previous)
+            assertTrue("$text: $r", r.autoCorrection != null && r.candidates().any { it.text == r.autoCorrection })
+            assertNotEquals(text.dropLast(1), type(c, text.dropLast(1) + " ").trimEnd())
+        }
+    }
+
+    @Test
+    fun `a word cut short with a period teaches no word (#1055)`() {
+        val me = PersonalModel("ru")
+        val c = corrector("ru").also { it.personal = me }
+        val learner = FinalEditLearner { c }
+        repeat(3) {
+            val editor = Editor()
+            val session = AutocorrectSession(editor) { c }
+            session.onCommitted = { learner.onCommitted(it) }
+            for (ch in "черная кож. ") if (ch == ' ') session.onSpace() else if (ch.isLetter()) session.onLetter(ch.toString()) else session.onSeparator(ch.toString())
+            learner.finish(editor.toString())
+            assertEquals("черная кож. ", editor.toString())
+        }
+        assertEquals(0.0, me.wordCount("кож"), 0.0)
+        assertTrue(me.wordCount("черная") > 0.0)
+    }
+
+    @Test
+    fun `a slip before a period is put right where no longer word speaks for it (#1055)`() {
+        for ((c, typed, right) in listOf(Triple(ru, "семидесяти лат.", "семидесяти лет."), Triple(ru, "между строу.", "между строк."),
+            Triple(en, "want mire.", "want more."), Triple(en, "of hum.", "of him."), Triple(he, "בחצי דעה.", "בחצי שעה."))) assertEquals(typed, right, type(c, typed))
     }
 
     @Test

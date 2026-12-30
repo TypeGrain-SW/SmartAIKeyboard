@@ -157,4 +157,6 @@ ru-sound-22 | для | месяци | fix | месяцы | pass | #1019, no glue
 ru-hyphen-lost-3 | и | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
 ru-hyphen-lost-4 | - | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
 ru-hyphen-lost-5 | - | почемут | fix | почему | pass | #1018, почему-то is second on the strip
+ru-period-1 | черная | кож. | suggest | код | pass | #1055, a word cut short with a period, not replaced by "код"
+ru-period-2 | сумка | кож. | suggest | код | pass | #1055
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

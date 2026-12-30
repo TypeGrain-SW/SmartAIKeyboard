@@ -23,3 +23,4 @@ he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he
 he-rare-4 | - | אולקון | keep | - | pass | heldout_he
+he-period-1 | ^ | איז. | suggest | איש | pass | #1055, a word cut short with a period, not replaced by "איש"

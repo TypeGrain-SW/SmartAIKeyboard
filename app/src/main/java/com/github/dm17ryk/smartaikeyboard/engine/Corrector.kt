@@ -1219,6 +1219,23 @@ class Corrector(
         abbreviations.shortForm(typed, ownCapital)?.ambiguous == false
 
     /**
+     * Whether the word of [result], followed by a period, is read as a word cut short ("кож." for "кожа", "кожаный", #1055),
+     * so that the correction, another word one error away ("код"), is only offered. It has
+     * [CUT_SHORT_LENGTHS] letters, in the dictionary or not, and a word it begins scores no lower than the correction. Of the
+     * right corrections of a sentence's last word with one error this holds back 9 in 26795 (ru), 47 in 23909 (en) and 11 in
+     * 15380 (he); without the longer word it would be over ten times as many. Never against a known misspelling or a fix the user makes by hand.
+     */
+    fun isCutShort(result: Result): Boolean {
+        val typed = result.typed.lowercase()
+        val fix = result.autoCorrection?.lowercase() ?: return false
+        if (typed.length !in CUT_SHORT_LENGTHS || fix.startsWith(typed)) return false
+        if (!isOneEdit(typed, fix) || misspellings.fixOf(typed) != null || trustedFix(typed, fix)) return false
+        val candidates = result.candidates()
+        val score = candidates.firstOrNull { it.text.equals(fix, ignoreCase = true) }?.score ?: return false
+        return candidates.any { it.kind == Kind.COMPLETION && it.cost < COST_EPSILON && it.score >= score && it.text.startsWith(typed, ignoreCase = true) }
+    }
+
+    /**
      * Whether [typed], followed by a period, is a short form that stays as typed and that a lower-case word
      * follows far more often than a capital one ("тыс.", "approx.", #801): Shift stays off after it. [ownCapital]
      * as in [keepsAtPeriod]. Any other form leaves Shift as after any period ([Abbreviations]).
@@ -4593,6 +4610,8 @@ class Corrector(
         private const val MAX_SHORT_WORD_COST = 1.2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */
         private const val OFFERED_AT = 1
+        /** Letters of a word that a period may have cut short ([isCutShort], #1055). */
+        private val CUT_SHORT_LENGTHS = 3..5
         /** Bottom-row letters sit about 1.45 key widths above the space bar. */
         private const val NEAR_SPACE = 2.0
         /**
