@@ -45,6 +45,15 @@ data class KeyboardLanguage(
     fun types(id: String?): Boolean = this.id == id || shares.any { it.id == id }
 
     companion object {
+        /**
+         * The languages of [pages] in the order they are kept ready in (#976), the page at [current] first: the next
+         * switch needs a page's own language, so those that share a page come last (#979).
+         */
+        fun readyOrder(pages: List<KeyboardLanguage>, current: Int): List<String> {
+            val order = pages.drop(current) + pages.take(current)
+            return (order + order.flatMap { it.shares }).map { it.id }.distinct()
+        }
+
         /** The languages bundled with the app, each with its own compiled layout and that layout's id. */
         private val BUNDLED = listOf(
             Bundled("en", "qwerty", "QWERTY", R.xml.layout_en_qwerty),

@@ -1119,6 +1119,9 @@ class Corrector(
         if ((userWords.holds(w) || keptWords.holds(w)) && w !in blocked) onWordUsed(w)
     }
 
+    /** Whether [word] is one of the user's own here: added ([addUserWord]), or a word of the dictionary they keep as typed (#979). */
+    fun isOwnWord(word: String): Boolean = word.lowercase().let { userWords.holds(it) || keptWords.holds(it) }
+
     /** Forget a word added with [addUserWord] that turned out to be a typo. Returns true when it was there. */
     fun removeUserWord(word: String): Boolean {
         val w = word.lowercase()

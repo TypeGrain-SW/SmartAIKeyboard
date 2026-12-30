@@ -77,6 +77,12 @@ class ReadText(unittest.TestCase):
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
 
+    def test_a_template_in_italics_behind_an_apostrophe_loses_no_text(self):
+        wiki = "Il lit l'''{{lang|el|Iliade}}'' de son père. Il est à Paris, ''Titre'' est de lui."
+        got = read_text.article(wiki, letters('fr'), {'est', 'de', 'il', 'à'}, {})
+        self.assertEqual(len(got), 2)
+        self.assertIn('Il est à Paris', got[1])
+
     def test_a_sentence_may_end_with_any_closing_quote(self):
         for text in ('Dijo ‘la casa es de Ana.’', 'Dijo «la casa es de Ana. »', 'Dijo »la casa es de Ana.«', 'Dijo “la casa es de Ana.”'):
             self.assertEqual(len(read_text.article(text, letters('es'), {'la', 'es', 'de'}, {})), 1, text)
@@ -234,6 +240,55 @@ class Words(unittest.TestCase):
                     f.write('La casa es de Ana\n%s\n#\n' % own)
             found = pack_words.forms_of(paths, pack_words.lowering('es'))
         self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
+
+    def test_a_polish_ending_without_its_hook_is_another_form(self):
+        def dropped(plain, accented, lang):
+            text = ('to jest %s tutaj\n' % accented * 70 + 'to jest %s tutaj\n#\n' % plain) * 20
+            return cleaned('to jest tutaj\n' * 50, text, lang=lang)[1].get(plain)
+        self.assertIsNone(dropped('realista', 'realistą', 'pl'))
+        self.assertEqual(dropped('wiec', 'więc', 'pl'), 'accent więc')
+        self.assertEqual(dropped('citta', 'città', 'it'), 'accent città')
+
+    def test_a_word_that_another_language_has_too_stays_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('costa mille lire in tutto\nil film Gone with the wind\ncosta lire | oggi\nLire\n#\n')
+            kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
+            self.assertEqual(pack_words.at_home([path], {'lire', 'with'}, kept, pack_words.lowering('it')), {'lire'})
+
+    def test_a_sentence_of_two_parts_of_a_dump_says_once_where_a_word_is_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [os.path.join(folder, name) for name in ('1.txt', '2.txt')]
+            good = ['%s with costa\n' % ('il ' * n + 'film') for n in range(1, 13)]
+            for path, text in zip(paths, (good + ['%s with · ora\n' % ('il ' * n + 'film') for n in range(1, 14)], good)):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(''.join(text))
+            kept = {w: 1 for w in 'costa il film ora'.split()}
+            self.assertEqual(pack_words.at_home(paths, {'with'}, kept, pack_words.lowering('it')), set())
+
+    def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
+        def of(text):
+            counts = pack_words.Counts()
+            counts.add([line + '\n' for line in text], pack_words.lowering('it'))
+            return pack_words.Forms(counts, pack_words.lowering('it'))
+        text = ['costa mille lire in tutto', '#', 'la Music costa mille in tutto', '#'] * 30 + ['costa mille in tutto'] * 300
+        french = of(['a lire Music'] * 40)
+        asked = []
+
+        def at_home(words, kept):
+            asked.append(words)
+            return words
+        cleaner = pack_words.Cleaner(of(['costa mille in tutto la'] * 30), of(text), .7, [french])
+        self.assertIn('lire', cleaner.clean(at_home))
+        self.assertEqual(asked, [{'lire'}])
+        self.assertNotIn('lire', cleaner.dropped)
+        self.assertEqual(cleaner.dropped['music'], 'foreign')
+
+    def test_the_elided_part_is_a_word_of_its_own_too(self):
+        rows = pack_words.with_elided([('il', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)], ['s', 'l'])
+        self.assertEqual(rows, [('il', 9), ('s', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)])
+        self.assertEqual(pack_words.with_elided([('a', 1)], ()), [('a', 1)])
 
     def test_a_name_with_an_apostrophe_is_a_name(self):
         cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)

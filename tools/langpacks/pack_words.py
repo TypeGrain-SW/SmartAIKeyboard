@@ -49,7 +49,8 @@ CODE_SHARE, CODE_INSIDE = 0.8, 0.4
 NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
-ACCENT_RATIO, ACCENT_RATIO_KNOWN = 40, 100
+HOME_LOWER, HOME_SHARE = 0.9, 0.5
+ACCENT_RATIO, ACCENT_RATIO_KNOWN, ACCENT_RATIO_FORM = 40, 100, 110
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
 KNOWN = 3  # as often in Tatoeba: a word of its own
@@ -60,6 +61,13 @@ PRONOUN = {'i', "i'm", "i'll", "i've", "i'd", 'anda'}  # English "I", Indonesian
 ROMAN = re.compile('m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})')
 NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, so a capital makes no name
 FRAME, MAX_FRAME = 4, 1000
+# What a language writes with an apostrophe onto the next word (with_elided). It is a list, since names have one, too: "O'Brien".
+ELIDED = {
+    'pt': ['d'],  # "copo d'água"
+    'fr': 'c d j l m n s t qu jusqu lorsqu puisqu quoiqu quelqu presqu aujourd'.split(),
+    'it': 'c d l m n s t v un all dell nell dall sull coll quell quest cos dov com quand anch dev gl gliel qualcos nient bell sant grand '
+          'mezz senz quant tutt nessun ch sott trent vent quarant cinquant sessant settant ottant novant cent'.split(),
+}
 MANY = 1200000  # forms held at once; above it those seen once are forgotten
 
 
@@ -191,6 +199,12 @@ def plain_letters(word, marked=None):
                    else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
 
+def other_ending(word, accented):
+    """Whether only the hook of the last letter differs: "realista" and "realistą" are two forms of the Polish word, as a
+    rule, while "wiec" is "więc" without its hook. The last letter of Italian "citta" is no other form."""
+    return word[:-1] == accented[:-1] and unicodedata.normalize('NFD', accented[-1:]) == word[-1:] + '\u0328'
+
+
 def deletions(word):
     return {word[:i] + word[i + 1:] for i in range(len(word))}
 
@@ -270,8 +284,14 @@ class Cleaner:
         own = self.frequency(word)
         return any(o.count[word] >= FOREIGN_MIN and o.share(word) >= FOREIGN_RATIO * own for o in self.foreign)
 
-    def clean(self):
-        """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted."""
+    def doubtful(self):
+        """The words left out as foreign that are written small: "lire" is French, but also the money of Italy."""
+        return {w for w, why in self.dropped.items() if why == 'foreign' and self.wiki.lower[w] >= HOME_LOWER * (self.wiki.lower[w] + self.wiki.capital[w])
+                and self.wiki.lower[w]}
+
+    def clean(self, at_home=None):
+        """word -> frequency of the words that stay; [glued] comes after it, when the pairs are counted.
+        [at_home](words, kept): those of the words that stand among the kept ones (at_home below)."""
         kept = {}
         for word in sorted(set(self.talk.count) | set(self.wiki.count)):
             why = self.reason(word)
@@ -279,6 +299,9 @@ class Cleaner:
                 self.dropped[word] = why
             else:
                 kept[word] = self.frequency(word)
+        for word in sorted(at_home(self.doubtful(), kept)) if at_home else ():
+            kept[word] = self.frequency(word)
+            del self.dropped[word]
         for rule in (self.accents, self.slips):
             self.drop(kept, rule(kept))
         return kept
@@ -299,6 +322,8 @@ class Cleaner:
                 for word in same:
                     # Only the word without: nobody writes "centró" by leaving something out of "centro".
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
+                    if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
+                        ratio = ACCENT_RATIO_FORM
                     if word == plain and words[word] * ratio <= words[best]:
                         out[word] = 'accent ' + best
         return out
@@ -348,8 +373,9 @@ class Cleaner:
             out.append(form if share >= NAME_SHARE else form + ' ?')
         return out
 
-    def short_forms(self):
-        """The common abbreviations as written ("ONU"), " ?" behind one that is also typed as a word or is very short."""
+    def short_forms(self, words=()):
+        """The common abbreviations as written ("ONU"), " ?" behind one that is also typed as a word, is one of the pack's
+        [words] ("CH" beside "ch'io") or is very short."""
         out = []
         for word, why in self.dropped.items():
             talk, wiki = self.talk.upper[word], self.wiki.upper[word]
@@ -358,17 +384,49 @@ class Cleaner:
             if talk < KNOWN and (self.wiki.pages[word] < SHORT_FORM_PAGES or ROMAN.fullmatch(word)):
                 continue
             inside = sum(s.lower[word] + s.capital[word] for s in (self.talk, self.wiki))
-            sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2)
+            sure = talk + wiki >= NAME_SHARE * inside and (talk >= KNOWN or len(word) > 2) and word not in words
             form = max(s.best[word] for s in (self.talk, self.wiki) if word in s.best)[1]  # as written: "İTÜ"
             if form.isupper():
                 out.append(form + ('' if sure else ' ?'))
         return sorted(out)
+
+def at_home(paths, words, kept, lowered):
+    """Those of [words] that mostly stand between words of the language: a foreign one stands in a title or a quotation,
+    beside others of its kind ("with", "und")."""
+    seen, home = collections.Counter(), collections.Counter()
+    for line in lines_of(paths):  # the same sentences the words were counted from
+        line = line.split()
+        if words.isdisjoint(line):
+            continue
+        for i, word in enumerate(line):
+            if word in words:
+                beside = [w for w in line[max(0, i - 1):i] + line[i + 1:i + 2] if w != PART]
+                seen[word] += 1
+                home[word] += bool(beside) and all(lowered(w) in kept for w in beside)
+    return {w for w, n in home.items() if n >= HOME_SHARE * seen[w]}
+
 
 def ranked(words, limit):
     """[(word, count)], the most used first; every count is 1 or more."""
     total = sum(words.values())
     order = sorted(words, key=lambda w: (-words[w], w))[:limit]
     return [(w, max(1, round(words[w] / total * SCALE))) for w in order]
+
+
+def with_elided(rows, heads):
+    """The rows with the [heads] as words of their own, too: "l" of "l'eau", "s" of "s'est". The app takes a word as
+    finished at its apostrophe, and a part that is no word is glued to the word before it ("il s'est" -> "ils'est").
+    They get no pairs: with "avec l" from "avec l'ami" the app reads "lami" as "l ami" (README.md has the numbers)."""
+    heads = set(heads)
+    counts = collections.Counter()
+    for word, n in rows:
+        head, sign, _ = word.partition("'")
+        if sign and head in heads:
+            counts[head] += n
+    if not counts:
+        return rows
+    counts.update(dict(rows))
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
 
 
 def read_counts(paths, lowered):
