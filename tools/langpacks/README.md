@@ -209,7 +209,7 @@ holds a key for an accent, how many when nobody types the apostrophe inside a wo
 |---|---|---|---|---|
 | Dump read (of all), words in sentences | 1.2 of 7.2 GB, 191 million | 1.4 of 4.4 GB, 209 million | 1.1 of 2.9 GB, 168 million | 1.1 of 2.9 GB, 88 million |
 | Tatoeba counted, words | 4.8 million | 5.2 million | 3.1 million | 0.6 million |
-| Words, pairs | 150,000, 400,000 | 150,000, 400,000 | 137,000, 400,000 | 150,000, 400,000 |
+| Words, pairs | 150,000, 400,000 | 150,000, 400,000 | 138,000, 400,000 | 150,000, 400,000 |
 | Pack | 3.5 MB | 3.4 MB | 3.3 MB | 3.4 MB |
 | Held-out words known | 99.1% | 99.4% | 99.2% | 96.9% |
 | Bits per word, with the pairs | 10.5, 9.0 | 10.6, 9.1 | 10.4, 9.3 | 11.6, 10.9 |
@@ -278,6 +278,7 @@ In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081
 | French | 0.87%, now 0.87% | 58.7%, now 58.7% | 75.7% and 73.5%, now the same |
 | Italian | 0.46%, now 0.44% | 45.4%, now 45.4% | 86.7% and 88.0%, now the same |
 | Polish | 0.81%, now 0.81% | 80.8%, now 80.8% | 89.5% and 89.2%, now the same |
+| Portuguese | 0.38%, now 0.38% | 71.4%, now 71.4% | 90.3% and 90.6%, now the same |
 
 **The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
 
