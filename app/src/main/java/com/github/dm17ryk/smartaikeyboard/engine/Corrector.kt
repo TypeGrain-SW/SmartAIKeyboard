@@ -1470,7 +1470,7 @@ class Corrector(
             splits(lower, context).forEach(::offer)
             // Two errors are looked for only where one does not explain the word (#293).
             if (search.corrections.values.none { it <= config.oneSlipCost }) {
-                slipSplitList = slipSplits(lower, typing, context) + phraseSlips(lower, typing, context)
+                slipSplitList = slipSplits(lower, typing, context) + phraseSlips(lower, typing, context) + letterSlipSplits(lower, typing, context)
                 slipSplitList.forEach(::offer)
                 if (best.values.none { it.kind == Kind.SPLIT && isKnownPair(it.text) }) {
                     phraseReadings = phraseReadings(lower, typing, context)
@@ -3858,6 +3858,32 @@ class Corrector(
     }
 
     /**
+     * [slipSplits] for a word of one letter glued before or after the word with the slip (#414): "вболен" is "в более" and
+     * "вдорогк" "в дороге", where the word pair data has the two words. Before, the letter was dropped with the slip
+     * ("дорогу"), and a lost word is easily missed. The frequent pairs are read by [phraseSlips]. The slip is a near key.
+     */
+    private fun letterSlipSplits(typed: String, typing: Typing, context: Int?): List<Suggestion> {
+        val pairs = bigrams
+        if (pairs == null || typed.length < MIN_LETTER_SLIP_SPLIT) return emptyList()
+        val out = ArrayList<Suggestion>()
+        fun consider(letter: String, rest: String, first: Boolean) {
+            val letterId = lexicon.rank(letter)?.takeIf { it < GLUED_FIRST_WORDS && letter !in wordPrefixes } ?: return
+            for (id in oneEditWords(rest)) {
+                val word = lexicon.word(id)
+                if (word.length != rest.length || !(if (first) pairs.hasPair(letterId, id) else pairs.hasPair(id, letterId))) continue
+                val left = if (first) letter else word
+                val right = if (first) word else letter
+                val cost = weightedCost(left + right, typing)
+                if (cost > config.oneSlipCost) continue
+                splitLogProb(context, left, right)?.let { out += split(left, right, it, config.splitCost + config.slipSplitCost + cost) }
+            }
+        }
+        consider(typed.take(1), typed.drop(1), first = true)
+        consider(typed.takeLast(1), typed.dropLast(1), first = false)
+        return out
+    }
+
+    /**
      * Glued words with one slip in one of them (#293): "длятелефога" -> "для телефона", "ofthw" ->
      * "of the". One half is a dictionary word as typed; the other, of [MIN_SLIPPED_HALF] letters or
      * more, is a dictionary word one edit away ([oneEditWords]). The slip costs what it costs in any
@@ -4064,6 +4090,7 @@ class Corrector(
                 }
             }
         }
+        pairReadings(typed, typing) { left, right, cost -> add(cost, left, right) }
         // The word beside the pair, typed right: whether the pair data has it there, or null for one too rare to guess.
         fun beside(word: String, id: Int, paired: Boolean): Boolean? = when {
             paired -> true
@@ -4091,6 +4118,37 @@ class Corrector(
             }
         }
         return PhraseReadings(all, offeredOnly)
+    }
+
+    /**
+     * The first two kinds of [phraseReadings] for any two words the pair data has together, frequent or not (#414): a near
+     * key in each word ("немеюкагда" -> "немею когда"), and a letter hit for the space with a near key in one of the words
+     * ("этусчоду" -> "эту воду"). The halves are looked up in the dictionary itself, so no table of the pairs is kept.
+     */
+    private fun pairReadings(typed: String, typing: Typing, found: (left: String, right: String, cost: Double) -> Unit) {
+        val pairs = bigrams ?: return
+        class Half(val id: Int, val slips: Int, val cost: Double)
+        fun halves(s: String, from: Int, leftOutAt: Int): List<Half> {
+            val out = ArrayList<Half>()
+            nearKeyWalk(lexicon, s, typing, from, 1, leftOutAt) { id, end, slips, cost -> if (end == s.length) out += Half(id, slips, cost) }
+            return out
+        }
+        fun pair(i: Int, rest: String, leftOutAt: Int, slips: Int, cost: Double) {
+            val lefts = halves(typed.substring(0, i), 0, Int.MAX_VALUE)
+            if (lefts.isEmpty()) return
+            for (r in halves(rest, i, leftOutAt)) for (l in lefts) {
+                if (l.slips + r.slips != slips || !pairs.hasPair(l.id, r.id)) continue
+                val left = lexicon.word(l.id)
+                val right = lexicon.word(r.id)
+                if (left !in wordPrefixes && right !in wordPrefixes && !isElided(left, right)) found(left, right, cost + config.slipSplitCost + l.cost + r.cost)
+            }
+        }
+        for (i in MIN_EXACT_HALF..typed.length - MIN_EXACT_HALF) {
+            pair(i, typed, Int.MAX_VALUE, slips = 2, config.splitCost)
+            if (i == typed.length - MIN_EXACT_HALF) break
+            val space = spaceSubCost(typed[i])
+            if (space <= config.oneSlipCost) pair(i, typed.removeRange(i, i + 1), i, slips = 1, space)
+        }
     }
 
     /**
@@ -4830,6 +4888,8 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** As [MIN_SLIP_SPLIT], for a word of one letter in a pair that is not frequent ([letterSlipSplits]): "вскде" is as well "все же" as "в суде". */
+        private const val MIN_LETTER_SLIP_SPLIT = 6
         /** As [MIN_SLIP_SPLIT], for a frequent pair against two words never seen together (#756): both of [MIN_EXACT_HALF]. */
         private const val MIN_PHRASE_RIVAL = 4
         /** How much commoner than the joined word a word and an abbreviation must be to stay apart ([areTwoWords], #897): twice, as a log. */

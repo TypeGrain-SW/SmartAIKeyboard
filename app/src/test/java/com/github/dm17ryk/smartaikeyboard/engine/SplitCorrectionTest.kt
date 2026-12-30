@@ -148,6 +148,29 @@ class SplitCorrectionTest {
     }
 
     @Test
+    fun `nor is it dropped in a pair that is not frequent (#414)`() {
+        assertAuto(ru, "я вызову", "яввзову", BigramModel.START) // в for ы; was "вызову"
+        assertAuto(ru, "и луной", "илуноц", "солнцем") // the slip at the end
+        assertAuto(ru, "новостью о", "ноаостьюо", "удивлён") // the letter after the word
+        assertAuto(en, "a traveller", "atravellrr", "of")
+        // Three readings are close: none goes in, and the two words are on the strip.
+        val r = ru.correct("вдорогк", BigramModel.START)
+        assertNull(r.toString(), r.autoCorrection)
+        assertTrue(r.toString(), r.suggestions.any { it.text == "в дороге" })
+    }
+
+    @Test
+    fun `two slips in a pair that is not frequent are read (#414)`() {
+        assertAuto(en, "this flower", "tjisglower", BigramModel.START) // a near key in each word
+        assertAuto(en, "will answer", "willvsnswer", "i") // a letter for the space and a near key
+        val r = ru.correct("этусчоду", BigramModel.START) // too many errors to go in without the touches
+        assertEquals(r.toString(), "эту воду", r.suggestions.first().text)
+        assertNull(r.toString(), r.autoCorrection)
+        // Two words the pair data does not have together are no reading of so many slips.
+        assertAuto(ru, null, "самамвыздлравливай", BigramModel.START)
+    }
+
+    @Test
     fun `one long unknown word is not read as three (#414)`() {
         assertAuto(ru, null, "автоинспекция")
         assertAuto(en, null, "pupusas")

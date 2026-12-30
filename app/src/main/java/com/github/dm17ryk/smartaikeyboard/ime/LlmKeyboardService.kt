@@ -2765,6 +2765,8 @@ class LlmKeyboardService : InputMethodService() {
         // The widest the keys may be follows the rows just fitted and the style (#264).
         oneHand.layOut()
         dyn.casing = Casing.of(currentLangCode())
+        // The space bar names the language on every page: a swipe on it switches on 123 and the signs too (#1111).
+        languages.getOrNull(currentLangIndex)?.let { dyn.langLabel = it.name.ifBlank { it.label.ifBlank { ".." } } }
         when (mode) {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
@@ -2773,7 +2775,6 @@ class LlmKeyboardService : InputMethodService() {
                 // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
                 val spec = letterSpec(standard)
                 useLetterKeys(currentLangCode(), standard, spec)
-                dyn.langLabel = lang.name.ifBlank { lang.label.ifBlank { ".." } }
 
                 // В буквенном режиме: нижний левый — "123", слева в последней строке — обычный Shift
                 dyn.bottomModeLabel = "123"
