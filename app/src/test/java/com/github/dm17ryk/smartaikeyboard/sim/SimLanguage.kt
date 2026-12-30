@@ -45,6 +45,9 @@ internal class SimLanguage(
         fun testOnly(): List<String> =
             testDir.listFiles { f -> File(f, "layout.xml").isFile }?.map { it.name }?.sorted().orEmpty()
 
+        /** A language whose words are not in the app: from a pack (#980). */
+        fun add(language: SimLanguage) { loaded[language.code] = language }
+
         fun load(code: String): SimLanguage = loaded.getOrPut(code) {
             if (code in TestData.shippedLanguages) shipped(code) else testOnly(code)
         }

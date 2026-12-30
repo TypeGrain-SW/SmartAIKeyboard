@@ -642,7 +642,8 @@ class Corrector(
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
 
-    data class Suggestion(val text: String, val score: Double, val cost: Double, val kind: Kind)
+    /** [offeredOnly]: a short form that has a place on the strip and no score of its own ([withShortForm]). */
+    data class Suggestion(val text: String, val score: Double, val cost: Double, val kind: Kind, val offeredOnly: Boolean = false)
 
     /** Why the typed word is kept ([Result.autoCorrection] is null); [tag] names it in the debug log. */
     enum class Kept(val tag: String) {
@@ -697,6 +698,8 @@ class Corrector(
          * spelling slip ("несколька", #829, [Config.formSpellingSlipCheck]).
          */
         OFFERED("offered"),
+        /** It is a right word in another language with the same letters ([SharedLetters], #980). */
+        OTHER_LANGUAGE("otherLanguage"),
     }
 
     data class Result(
@@ -931,7 +934,7 @@ class Corrector(
         val entry = abbreviations.shortForm(typed, ownCapital)?.takeIf { it.ambiguous } ?: return result
         val form = matchCase(typed, entry.form)
         if (withheld(form, typed) || result.suggestions.any { it.text == form }) return result
-        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
+        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION, offeredOnly = true)
         // Nothing is cut off the end: the re-check reads the last candidate too ("לפ שנים", #809 review).
         val suggestions = result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)
         return result.copy(suggestions = suggestions)
@@ -1835,7 +1838,7 @@ class Corrector(
         // or a short one is a slip of another word in its context or at a sentence start (below): then
         // it is only offered, second. The strip shows the first two suggestions next to the word itself
         // (see LlmKeyboardService.renderSuggestions), so second is always in view.
-        val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION)
+        val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION, offeredOnly = true)
         val others = shown.filter { it.text != abbreviation.form }
         // A short one the dictionary also has as a word was judged above as that word, in its context
         // (#508): where a word one slip away replaces it ("что тв" is "что ты", в and ы are

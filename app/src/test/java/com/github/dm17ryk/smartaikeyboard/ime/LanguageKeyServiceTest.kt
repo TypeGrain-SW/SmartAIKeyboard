@@ -121,7 +121,8 @@ class LanguageKeyServiceTest {
     @Test
     fun `the language key does not step between languages of one page`() {
         spanish()
-        assertEquals("kept ready too, after those of the next switches (#979)", listOf("he", "ru", "en", "es"), KeyboardLanguage.readyOrder(languages.pages(), 1))
+        assertEquals("on another page: after those of the next switches (#979)", listOf("he", "ru", "en", "es"), KeyboardLanguage.readyOrder(languages.pages(), 1))
+        assertEquals("on this page: each word is read in it too (#980)", listOf("en", "es", "he", "ru"), KeyboardLanguage.readyOrder(languages.pages(), 0))
         start("en")
         assertEquals(listOf("he", "ru", "en"), List(3) { press(SpecialKey.LANG_NEXT) })
         assertEquals(Triple("Русский", "English", "עברית"), peek())
