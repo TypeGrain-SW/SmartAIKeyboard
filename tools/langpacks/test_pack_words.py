@@ -134,6 +134,12 @@ class Words(unittest.TestCase):
         self.assertIn('choza', cleaned('la casa\nla casa', 'la casa\nuna choza')[0])
         self.assertEqual(dropped, {})
 
+    def test_a_small_wikipedia_needs_a_word_less_often(self):
+        self.assertEqual((pack_words.limits(29 * 10 ** 6), pack_words.limits(22 * 10 ** 6)), ((12, 5), (6, 3)))
+        wiki = forms('sage ' * 2 + '\n#\n' + 'sage ' * 2 + '\n#\n' + 'sage ' * 3 + '\n#\n')
+        for least, why in ((None, 'rare'), ((6, 3), None), ((8, 3), 'rare'), ((6, 4), 'rare')):
+            self.assertEqual(pack_words.Cleaner(forms(''), wiki, .5, least=least).reason('sage'), why, least)
+
     def test_a_single_letter_that_is_no_word(self):
         kept, dropped = cleaned('sol y mar\nel plan B', 'sol y mar')
         self.assertIn('y', kept)
@@ -189,6 +195,12 @@ class Words(unittest.TestCase):
         words = {'far': 1, 'får': 200, 'ide': 1, 'idé': 200}
         cleaner = pack_words.Cleaner(forms('', 'sv'), forms('', 'sv'), .5, marked=make_pack.hidden_letters('sv'))
         self.assertEqual(cleaner.accents(words), {'ide': 'accent idé'})
+
+    def test_a_belarusian_word_without_the_dots_of_its_letter(self):
+        words = {'сення': 1, 'сёння': 200, 'лес': 100, 'лёс': 200, 'мой': 1, 'мои': 200}
+        cleaner = pack_words.Cleaner(forms('', 'be'), forms('', 'be'), .5, marked=make_pack.hidden_letters('be'))
+        self.assertEqual(cleaner.accents(words), {'сення': 'accent сёння'})
+        self.assertEqual(pack_words.plain_letters('ёй', make_pack.hidden_letters('bg')), 'ёй')
 
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
@@ -263,6 +275,11 @@ class Words(unittest.TestCase):
         self.assertEqual(dropped('wiec', 'więc', 'pl'), 'accent więc')
         self.assertEqual(dropped('citta', 'città', 'it'), 'accent città')
 
+    def test_a_latvian_ending_without_its_macron_is_another_form(self):
+        self.assertTrue(pack_words.other_ending('kopuma', 'kopumā'))  # "of the total", "in the total"
+        self.assertFalse(pack_words.other_ending('vel', 'vēl'))
+        self.assertFalse(pack_words.other_ending('lidz', 'līdz'))
+
     def test_a_word_that_another_language_has_too_stays_at_home(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, 'x.txt')
@@ -293,6 +310,9 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaner.slips(words), {'makken': 'slip double: maken'})
         cleaner = pack_words.Cleaner(forms('', 'hu'), forms('', 'hu'), .5, own=pack_words.OWN_WORDS['hu'])
         self.assertEqual(cleaner.accents({'torok': 1, 'török': 900, 'viz': 1, 'víz': 900}), {'viz': 'accent víz'})
+        # Lithuanian "saule" is "with the sun", "saulė" the sun; "galbut" is only "galbūt" without its sign.
+        cleaner = pack_words.Cleaner(forms('', 'lt'), forms('', 'lt'), .5, own=pack_words.OWN_WORDS['lt'])
+        self.assertEqual(cleaner.accents({'saule': 1, 'saulė': 900, 'galbut': 1, 'galbūt': 900}), {'galbut': 'accent galbūt'})
 
     def test_a_word_of_its_own_is_not_foreign_and_no_code(self):
         for own in (pack_words.OWN_WORDS['da'], ()):
@@ -301,6 +321,13 @@ class Words(unittest.TestCase):
             cleaner.reason = why.get
             self.assertEqual(sorted(cleaner.clean()), ['ask', 'en', 'films'] if own else ['en'])
             self.assertEqual(cleaner.dropped, {w: r for w, r in why.items() if not own or w not in ('films', 'ask')})
+
+    def test_estonian_words_that_other_languages_have_too_stay(self):
+        # "tool" is a chair, "king" a shoe and "mai" the month; "house" is English only.
+        why = dict.fromkeys(['tool', 'king', 'mai', 'house'], 'foreign')
+        cleaner = pack_words.Cleaner(forms('ja', 'et'), forms('ja ' + ' '.join(why), 'et'), .5, own=pack_words.OWN_WORDS['et'])
+        cleaner.reason = why.get
+        self.assertEqual((sorted(cleaner.clean()), cleaner.dropped), (['ja', 'king', 'mai', 'tool'], {'house': 'foreign'}))
 
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):

@@ -37,7 +37,7 @@ import read_text  # noqa: E402
 
 OTHERS = ['en', 'fr', 'it', 'es', 'de', 'pt-BR', 'ru']  # whose words are looked for among the language's own
 # A language whose neighbour is often quoted in its Wikipedia has the words of that one looked for, too.
-NEIGHBOURS = {'da': ['sv', 'nb'], 'fi': ['sv'], 'nb': ['sv', 'da'], 'sk': ['cs']}
+NEIGHBOURS = {'be': ['uk'], 'da': ['sv', 'nb'], 'et': ['fi'], 'fi': ['sv'], 'mk': ['bg', 'sr'], 'nb': ['sv', 'da'], 'sk': ['cs'], 'sl': ['hr']}
 LICENSE = 'CC-BY-SA-4.0'
 LEAST = 3  # a word of Wikipedia seen less often is not looked at
 RUDE_LISTS = {
@@ -67,8 +67,11 @@ RULES = {
 }
 # Compounds without capitals (#1087): what may stand between two words of one, besides nothing.
 RULES.update({lang: {'compoundJoints': joints} for lang, joints in (
-    ('da', ['s', 'e']), ('nb', ['s', 'e']), ('sv', ['s']), ('nl', ['s', 'en', 'e']), ('fi', ['n']), ('hu', []))})
-RULES.update({lang: {'elidedParts': pack_words.ELIDED[lang]} for lang in ('fr', 'it')})  # #1051: what stands behind one is corrected
+    ('da', ['s', 'e']), ('nb', ['s', 'e']), ('sv', ['s']), ('nl', ['s', 'en', 'e']), ('fi', ['n']), ('hu', []), ('et', []))})
+RULES['ca'] = {'wordMarks': '·', 'letterMarks': '·'}  # #994: "col·legi" is one word
+for lang in ('ca', 'fr', 'it'):
+    RULES.setdefault(lang, {})['elidedParts'] = pack_words.ELIDED[lang]  # #1051: what stands behind one is corrected
+PARTS_WITH_PAIRS = {'ca'}  # languages whose elided parts have the pairs of pack_pairs.before_parts
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
@@ -146,6 +149,24 @@ RUDE_ENDINGS = {
            ('ати', 'али'),
            ('ати', 'ам'), ('ати', 'аш'), ('ати', 'ан'), ('ати', 'ана'), ('ати', 'ано'), ('ати', 'е'), ('ати', 'у'), ('ен', 'ена'),
            ('ен', 'ени'), ('ен', 'ено')],
+    # Not "o" to "a", as in Italian: "polla" and "pollo" are two things.
+    'ca': [('', 's'), ('', 'os'), ('', 'es'), ('a', 'es'), ('ca', 'ques'), ('ga', 'gues'), ('ó', 'ons'), ('ó', 'ona'), ('ó', 'ones'),
+           ('ar', 'a'), ('ar', 'o'), ('ar', 'en'), ('ar', 'at'), ('ar', 'ada'), ('ar', 'ant'), ('ar', 'ava'), ('t', 'da'), ('t', 'des')],
+    'be': [('', 'а'), ('', 'у'), ('', 'ы'), ('', 'і'), ('', 'ом'), ('', 'аў'), ('', 'оў'), ('', 'амі'), ('', 'ам'), ('', 'ах'), ('а', 'ы'),
+           ('а', 'у'), ('а', 'і'), ('а', 'ай'), ('а', ''), ('а', 'ам'), ('а', 'амі'), ('а', 'ах'), ('ы', 'ая'), ('ы', 'ае'), ('ы', 'ыя'),
+           ('ы', 'ага'), ('ы', 'аму'), ('ы', 'ым'), ('ы', 'ых'), ('ы', 'ымі'), ('ы', 'ую'), ('ць', 'ў'), ('ць', 'ла'), ('ць', 'лі'),
+           ('ь', 'і'), ('ь', 'ю'), ('ь', 'яў'), ('ь', 'ям'), ('ь', 'ямі'), ('ь', 'ях')],
+    'sl': [('a', 'e'), ('a', 'i'), ('a', 'o'), ('a', 'ah'), ('a', 'am'), ('a', 'ami'), ('a', ''), ('', 'a'), ('', 'u'), ('', 'i'), ('', 'e'),
+           ('', 'om'), ('', 'ov'), ('', 'ih'), ('ec', 'ca'), ('ec', 'ci'), ('ec', 'cem'), ('ec', 'cev'), ('ati', 'am'), ('ati', 'a'),
+           ('ati', 'al'), ('ati', 'ala'), ('ati', 'ali'), ('iti', 'im'), ('iti', 'i'), ('iti', 'il'), ('iti', 'ila'), ('iti', 'ili')],
+    'lt': [('as', x) for x in 'o ui ą e ai ų ams us ais uose'.split()] + [('is', x) for x in 'io iui į iai ių ius iais'.split()]
+          + [('a', x) for x in 'os ą ai oje ų oms as'.split()] + [('ė', x) for x in 'ės ę ei ių es ėms ėje'.split()]
+          + [('ti', x) for x in 'a o ta tas ti'.split()],
+    'lv': [('s', x) for x in 'a am u i iem us os ā'.split()] + [('a', x) for x in 'as ai u ā ām ās'.split()]
+          + [('e', x) for x in 'es ei i ē ēm ēs u'.split()] + [('t', x) for x in 'ts ta ti ja'.split()],
+    'et': [('', x) for x in 'i d t s st sse l le lt ks ga de te id a e u ni ta'.split()] + [('ma', x) for x in 'da b n nud s takse tud'.split()],
+    'mk': [('', 'от'), ('', 'и'), ('', 'ите'), ('', 'ови'), ('', 'овите'), ('', 'а'), ('а', 'ата'), ('а', 'и'), ('а', 'ите'), ('о', 'а'),
+           ('о', 'ото'), ('о', 'ата'), ('е', 'ето'), ('е', 'иња'), ('к', 'ци'), ('к', 'ците'), ('а', 'ам'), ('а', 'аш'), ('а', 'аат')],
 }
 RUDE_ENDINGS['sk'] = RUDE_ENDINGS['cs'] + [('ať', 'á'), ('ať', 'al'), ('ať', 'ala'), ('ať', 'ali'), ('a', 'ách'), ('', 'ov'), ('', 'och'), ('ec', 'cov'), ('o', 'á')]
 
@@ -310,7 +331,7 @@ def spelling(lang, cost=PLAIN_COST):
     """Many never hold a key and write "despues", "fur": the plain letter stands for the one behind its long press, also
     for one with a key of its own on the usual layout, since another layout may lack it."""
     return ['%s\t%s\t%s\tkeys' % (plain, letter, cost) for plain, more in long_press_of(lang).items() for letter in more
-            if len(plain) == len(letter) == 1]
+            if len(plain) == len(letter) == 1 and letter.isalpha()]  # not Catalan "·", which is no other "l"
 
 
 def rules_of(lang):
@@ -383,7 +404,8 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     witnesses = [forms for x, forms in others if x not in pack_words.NOUN_CAPITALS] if lang in pack_words.NOUN_CAPITALS else None
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
-                                 hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), ()))
+                                 hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), ()),
+                                 pack_words.limits(wiki.total))
     words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]
@@ -404,6 +426,13 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     names = {w for w in order if cleaner.is_talked_name(w)}
     pairs = pack_pairs.mix(talk_pairs, wiki_pairs, order, names, {**glued, **pushed}, pack_pairs.factor_of(talk.total, wiki.total, options.pair_share),
                            options.max_pairs)
+    if lang in PARTS_WITH_PAIRS:
+        factor = pack_pairs.factor_of(talk.total, wiki.total, options.pair_share)
+        parts = pack_pairs.before_parts(wiki_texts, room, set(heads), lowered)
+        for pair, n in pack_pairs.before_parts([train], room, set(heads), lowered).items():
+            parts[pair] += factor * n
+        more = sorted(((a, b, n) for (a, b), n in parts.items() if n >= pack_pairs.MIN_PAIR), key=lambda p: (-p[2], p))
+        pairs = sorted(pairs + more, key=lambda p: -p[2])[:options.max_pairs]
     written = cleaner.names([w for w, _ in rows])  # before the elided parts come in: a lone "L" is a letter's name
     rows = whole
     short = cleaner.short_forms({w for w, _ in rows})

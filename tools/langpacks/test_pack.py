@@ -43,6 +43,15 @@ class Pairs(unittest.TestCase):
     def test_a_name_has_no_pairs_from_tatoeba(self):
         self.assertEqual(self.mixed('es tom\n', '', names={'tom'}, factor=10), [('<s>', 'es', 10)])
 
+    def test_an_elided_part_has_a_pair_where_it_would_join(self):
+        # "al" and "del" are words, "perl" is none; "d'ell" has no word before it and "d" is not asked for.
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'a.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write("Vaig a l'escola de l'home\nD'ell | l'home\nA L'escola per l'aigua a d'ell\n#\n")
+            words = {'vaig', 'a', 'al', 'de', 'del', 'per', 'ad', "l'escola", "l'home"}
+            self.assertEqual(pack_pairs.before_parts([path], words, {'l'}, str.lower), {('a', 'l'): 2, ('de', 'l'): 1})
+
     def test_a_dropped_word_has_no_pairs(self):
         self.assertEqual(self.mixed('la casa\n', '', gone={'casa'}, factor=10), [('<s>', 'la', 10)])
 
@@ -135,6 +144,23 @@ class Pack(unittest.TestCase):
         self.assertIn('dell', make_pack.manifest_of('it', 1, {}, [])['rules']['elidedParts'])
         self.assertEqual(make_pack.manifest_of('fr', 1, {}, [])['minFormat'], 8)  # an older app would refuse the rule
 
+    def test_the_catalan_pack_names_its_mark_and_its_elided_parts(self):
+        catalan = make_pack.manifest_of('ca', 1, {}, [])
+        self.assertEqual(catalan['rules'], {'wordMarks': '·', 'letterMarks': '·', 'elidedParts': ['d', 'l', 'm', 'n', 's', 't']})
+        self.assertEqual((catalan['minFormat'], catalan['longPress']['l']), (8, '·'))
+        rows = make_pack.spelling('ca')
+        self.assertIn('c\tç\t0.3\tkeys', rows)
+        self.assertFalse([row for row in rows if '·' in row])  # "collegi" is short of a sign, no "l" stands for it
+
+    def test_belarusian_yo_is_behind_a_long_press(self):
+        self.assertEqual(make_pack.spelling('be'), ['е\tё\t0.3\tkeys'])  # "сення" is "сёння"
+
+    def test_the_neighbours_are_read_and_have_a_table_row(self):
+        for lang, others in make_pack.NEIGHBOURS.items():
+            for other in [lang, *others]:
+                self.assertTrue(make_pack.make_words.known(make_pack.make_words.table_row(other), 'iso639_3'), other)
+            self.assertFalse(set(others) & {lang, *make_pack.OTHERS}, lang)
+
     def test_the_german_pack_says_how_its_nouns_are_written(self):
         german = make_pack.manifest_of('de', 1, {}, [])
         self.assertEqual(german['rules'], {'nounCapitals': True, 'compoundJoints': ['s', 'n', 'en', 'es'], 'offeredLetters': 'ß',
@@ -145,8 +171,8 @@ class Pack(unittest.TestCase):
     def test_packs_without_noun_capitals_name_their_joints(self):
         dutch = make_pack.manifest_of('nl', 1, {}, [])
         self.assertEqual((dutch['rules'], dutch['format'], dutch['minFormat']), ({'compoundJoints': ['s', 'en', 'e']}, 9, 9))
-        self.assertEqual([lang for lang in ('cs', 'da', 'en', 'fi', 'hu', 'nb', 'ru', 'sv') if 'compoundJoints' in make_pack.rules_of(lang)],
-                         ['da', 'fi', 'hu', 'nb', 'sv'])
+        self.assertEqual([lang for lang in ('cs', 'da', 'en', 'et', 'fi', 'hu', 'nb', 'ru', 'sv') if 'compoundJoints' in make_pack.rules_of(lang)],
+                         ['da', 'et', 'fi', 'hu', 'nb', 'sv'])
         self.assertEqual(make_pack.manifest_of('hu', 1, {}, [])['minFormat'], 9)  # no joint is a rule, too
         self.assertEqual(make_pack.manifest_of('de', 1, {}, [])['minFormat'], 7)  # as before
 

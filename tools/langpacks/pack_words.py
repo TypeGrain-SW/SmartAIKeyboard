@@ -11,7 +11,7 @@ A sentence is left out of the count when MAX_FRAME others have the same FRAME wo
 two: the articles a bot wrote about every village ("Монтеро — муніципалітет у Франції, у регіоні ...").
 
 What is left out, one rule after another (Cleaner.dropped keeps the reason, for a person to read):
-  rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia
+  rare     seen too seldom: once in Tatoeba, or below MIN_COUNT or MIN_PAGES in Wikipedia (half of it in a small one)
   letter   a single letter that is no word of its own (a Korean sign is a syllable, not a letter)
   code     written in capitals nearly always: abbreviations, codes and Roman numbers (the common abbreviations go into
            abbrev.tsv, short_forms)
@@ -42,6 +42,7 @@ WEIGHT = 0.7
 MAX_WORDS = 150000
 SCALE = 10 ** 9  # the counts of words.tsv add up to about this
 MIN_COUNT, MIN_PAGES = 12, 5
+SMALL_WIKI, SMALL_COUNT, SMALL_PAGES = 25 * 10 ** 6, 6, 3  # below so many words, a rare word is worth its place (README.md)
 MIN_TATOEBA = 2
 MIN_NAME_PAGES = 25
 LETTER_SHARE = 1e-4
@@ -59,14 +60,23 @@ SLIP_MIN_LENGTH = 5
 # an abbreviation (Bulgarian "нафта" is an oil, НАФТА a treaty).
 # Found by reading dropped.tsv.
 OWN_WORDS = {
+    'be': {'ангел', 'бланк', 'вір', 'горда', 'гром', 'губы', 'дружба', 'жар', 'кіт', 'куры', 'куча', 'лену', 'марта', 'муха', 'пане', 'правда', 'раджу',
+           'раза', 'салата', 'тысяча', 'фея'},
     'bg': {'болт', 'господа', 'грани', 'едем', 'койот', 'кота', 'котето', 'кулак', 'курсор', 'луна', 'нафта', 'повлече', 'порой', 'смог',
            'токова', 'тома'},
+    'ca': {'angles', 'ant', 'app', 'arena', 'as', 'bangladesh', 'bis', 'bonus', 'box', 'capita', 'cargo', 'comes', 'cover', 'elf', 'equador',
+           'giro', 'gras', 'hub', 'islam', 'led', 'malta', 'match', 'metros', 'mono', 'mora', 'pack', 'pin', 'poli', 'post', 'pro', 'reality',
+           'salve', 'serves', 'sheriff', 'sos', 'super', 'tendim', 'top', 'tronar', 'twist', 'uganda', 'ver', 'vos', 'western'},
     'cs': {'cela', 'diva', 'hodnoceni', 'narozeni', 'postaveni', 'potvrzeni', 'propojeni', 'rozbit', 'rozhodnuti', 'spojeni', 'statu',
            'tyrani', 'vedeni', 'vesel', 'vesla', 'vola'},
     'da': {'allé', 'aller', 'ask', 'aura', 'auto', 'bit', 'bolle', 'box', 'brandy', 'brude', 'bureau', 'camping', 'chili', 'corps', 'ego',
            'event', 'farm', 'films', 'folden', 'fonds', 'fort', 'franc', 'gamma', 'goal', 'gros', 'lage', 'legal', 'level', 'mag', 'manege',
            'mix', 'monitor', 'ordens', 'pan', 'pars', 'performance', 'pro', 'ranger', 'rare', 'sheriff', 'speed', 'sports', 'ton', 'trip',
            'truck', 'visa', 'web'},
+    'et': {'alas', 'anni', 'ball', 'dollari', 'ella', 'facebook', 'farmer', 'fort', 'gala', 'golf', 'hein', 'homo', 'internet', 'kai', 'karate', 'king',
+           'kreis', 'lang', 'liisa', 'link', 'loto', 'mai', 'major', 'mall', 'mono', 'no', 'online', 'paraguay', 'porti', 'post', 'press',
+           'roma', 'rosa', 'salve', 'sepa', 'soon', 'super', 'tai', 'talent', 'tint', 'toll', 'tool', 'tuuli', 'uganda', 'uno', 'uruguay',
+           'va', 'vint'},
     'fi': {'armas', 'aura', 'avatar', 'baby', 'basso', 'bonus', 'disco', 'gamma', 'kaski', 'lila', 'madame', 'mela', 'mintun', 'nano', 'oboe',
            'pub', 'romania', 'ska', 'sola', 'soul', 'verso'},
     'hr': {'as', 'atelier', 'avatar', 'band', 'bas', 'beg', 'bis', 'bum', 'cargo', 'cest', 'chat', 'cista', 'ciste', 'citati', 'data', 'drum',
@@ -76,6 +86,15 @@ OWN_WORDS = {
            'strasno', 'sume', 'sumo', 'sure', 'via', 'viola', 'vir', 'visak', 'vodka', 'zebra', 'zelja', 'znaci', 'zvuci'},
     'hu': {'agyak', 'agyra', 'anyanyelvet', 'aranyban', 'bejelentettek', 'elhalasztottak', 'felni', 'hattal', 'karos', 'kimutattak',
            'mezon', 'omlik', 'peremen', 'rajon', 'termes', 'tettel', 'torok', 'utalja'},
+    'lt': {'angelo', 'damos', 'doleriu', 'fraze', 'gyvate', 'gyventoju', 'ilgesnes', 'indo', 'italu', 'kariuomenes', 'karta', 'kinu',
+           'kuriu', 'lama', 'lietuviu', 'ligonine', 'manos', 'mergaite', 'metru', 'mina', 'norui', 'pamate', 'paskutine', 'rase',
+           'saule', 'savaite', 'seimai', 'seras', 'siamo', 'siek', 'super', 'taisykle', 'take', 'upes', 'virtuves', 'visuomenes',
+           'vyresne', 'vyriausybes'},
+    'lv': {'amerika', 'apsi', 'atradusi', 'atstatu', 'baka', 'bordo', 'boss', 'cehu', 'euro', 'forti', 'izjuta', 'kapam', 'krusu',
+           'lava', 'led', 'malta', 'manta', 'metros', 'novembri', 'oktobri', 'panika', 'sajuta', 'sakas', 'sakta', 'super',
+           'trimda', 'valka', 'varna'},
+    'mk': {'ага', 'бити', 'вали', 'врач', 'дам', 'диван', 'док', 'евро', 'ели', 'епа', 'каза', 'кота', 'мина', 'наполнил', 'офис', 'пас',
+           'пуста', 'рождество', 'сида', 'смс', 'стена', 'ту', 'чак'},
     'nb': {'allé', 'app', 'ask', 'aula', 'baby', 'basket', 'bed', 'chips', 'coach', 'do', 'due', 'ego', 'el', 'event', 'fang', 'faster', 'fe',
            'føret', 'giro', 'hand', 'heler', 'helts', 'hospital', 'hr', 'id', 'label', 'lade', 'li', 'linker', 'mag', 'manen', 'mani',
            'metro', 'museums', 'pan', 'performance', 'pro', 'ride', 'simple', 'skjede', 'software', 'strand', 'support', 'team', 'tiger',
@@ -87,6 +106,12 @@ OWN_WORDS = {
            'modernu', 'mys', 'nezmyselne', 'nonstop', 'nota', 'obchodne', 'oliva', 'os', 'party', 'peso', 'polis', 'pot', 'pripadne', 'pro',
            'rad', 'rum', 'set', 'software', 'sud', 'sude', 'sudu', 'tag', 'update', 'vecne', 'via', 'vid', 'viola', 'vola', 'vtipne',
            'zasadne', 'zlu'},
+    'sl': {'alt', 'amerika', 'arena', 'argentina', 'as', 'banda', 'bande', 'bar', 'bikini', 'bio', 'bis', 'bruno', 'bum', 'cigar',
+           'covid', 'deva', 'dur', 'ego', 'facebook', 'farm', 'firma', 'flash', 'front', 'fuga', 'gabriel', 'gin', 'holding', 'lama',
+           'lana', 'lema', 'lila', 'lip', 'lord', 'lune', 'maestro', 'major', 'male', 'malta', 'metro', 'mil', 'mira', 'miss', 'mono',
+           'nano', 'nem', 'no', 'ok', 'oktober', 'pakistan', 'panorama', 'pasta', 'povedla', 'pro', 'rana', 'rima', 'rum', 'runde',
+           'ruta', 'sad', 'salsa', 'sesti', 'siri', 'sit', 'split', 'start', 'stop', 'studia', 'super', 'tau', 'tis', 'ton', 'top',
+           'tuna', 'vice', 'vietnam', 'viola', 'vojen', 'vol', 'zaceli', 'zebra'},
     'sr': {'баг', 'вон', 'врач', 'дивана', 'жарко', 'жила', 'коридору', 'кота', 'коту', 'литра', 'машу', 'мило', 'паук', 'плавно', 'роза',
            'штука'},
     'sv': {'ide', 'iden', 'matten'},
@@ -101,6 +126,7 @@ NOUN_CAPITALS = {'de', 'gsw', 'ksh', 'lb', 'nds'}  # every noun has a capital, s
 FRAME, MAX_FRAME = 4, 1000
 # What a language writes with an apostrophe onto the next word (with_elided). It is a list, since names have one, too: "O'Brien".
 ELIDED = {
+    'ca': ['d', 'l', 'm', 'n', 's', 't'],
     'nl': ['d', 'm', 'z'],  # "m'n", "z'n", "d'r"; what stands behind the sign ("'s", "'t") the app leaves as it is
     'el': 'μ σ τ θ γι απ παρ μετ κατ αφ εφ υπ κι ν ούτ τίποτ'.split(),  # "σ'αγαπώ", "απ'το"
     'pt': ['d'],  # "copo d'água"
@@ -232,17 +258,18 @@ class Forms:
 
 def plain_letters(word, marked=None):
     """The word without its accents: "también" -> "tambien"; with [marked], only without those of these letters. The breve
-    of й and the dots of ї stay (Cyrillic)."""
+    of й and the dots of ї stay (Cyrillic); the dots of ё go only where [marked] has it: Belarusian always writes them."""
     if any('\u0400' <= c <= '\u052f' for c in word):
-        return word
+        return word.replace('ё', 'е') if marked and 'ё' in marked else word
     return ''.join(c if marked is not None and c not in marked
                    else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
 
 def other_ending(word, accented):
-    """Whether only the hook of the last letter differs: "realista" and "realistą" are two forms of the Polish word, as a
-    rule, while "wiec" is "więc" without its hook. The last letter of Italian "citta" is no other form."""
-    return word[:-1] == accented[:-1] and unicodedata.normalize('NFD', accented[-1:]) == word[-1:] + '\u0328'
+    """Whether only the hook or the macron of the last letter differs: "realista" and "realistą" are two forms of the Polish
+    word, as a rule, "kopuma" and "kopumā" of the Latvian one, while "wiec" is "więc" without its hook. The last letter
+    of Italian "citta" is no other form."""
+    return word[:-1] == accented[:-1] and unicodedata.normalize('NFD', accented[-1:]) in (word[-1:] + '\u0328', word[-1:] + '\u0304')
 
 
 def deletions(word):
@@ -276,11 +303,12 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=()):
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=(), least=None):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
         self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
         self.own = own  # OWN_WORDS
+        self.min_count, self.min_pages = least or (MIN_COUNT, MIN_PAGES)
         self.dropped = {}
 
     def capital_share(self, word, sources=None):
@@ -313,7 +341,7 @@ class Cleaner:
         # How a word is written at the start of a sentence is not counted: one that mostly stands there is no code.
         if inside and talk.lower[word] < KNOWN and upper >= max(CODE_SHARE * inside, CODE_INSIDE * (talk.count[word] + wiki.count[word])):
             return 'code'
-        if talk.count[word] < MIN_TATOEBA and (wiki.count[word] < MIN_COUNT or wiki.pages[word] < MIN_PAGES):
+        if talk.count[word] < MIN_TATOEBA and (wiki.count[word] < self.min_count or wiki.pages[word] < self.min_pages):
             return 'rare'
         if self.is_name(word) and word not in PRONOUN and wiki.pages[word] < MIN_NAME_PAGES and talk.lower[word] < MIN_TATOEBA:
             return 'name'
@@ -437,6 +465,12 @@ class Cleaner:
             if form.isupper():
                 out.append(form + ('' if sure else ' ?'))
         return sorted(out)
+
+
+def limits(wiki_words):
+    """(count, pages) a word needs in a Wikipedia of so many words."""
+    return (SMALL_COUNT, SMALL_PAGES) if wiki_words < SMALL_WIKI else (MIN_COUNT, MIN_PAGES)
+
 
 def at_home(paths, words, kept, lowered):
     """Those of [words] (word: share) that stand between words of the language that often: a foreign one stands in a title

@@ -55,6 +55,7 @@ ru-rare-word-4 | keys | ге | fix | не | pass | #657, debug log 2026-12-22: a
 ru-particle-1 | кожебрюн | де | keep | - | pass | #899, a particle of a name after a word the dictionary lacks | learned: жн>же
 ru-particle-2 | так | де | fix | же | pass | #899, a slip after an ordinary word is still fixed | learned: жн>же
 ru-rare-word-5 | keys | фа | keep | - | pass | #657, a rare two-letter word (a note) after an English word stays
+ru-rare-word-6 | бета | бету | keep | - | pass | #918, a rare word stays, another form of it before | learned: берк>беру
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
