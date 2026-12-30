@@ -143,5 +143,6 @@ object Languages {
         gluedParticles = rules.gluedParticles,
         letterMarks = rules.letterMarks,
         nounRules = NounRules.of(rules, lexicon, properNouns, bigrams),
+        elidedParts = rules.elidedParts.toSet(),
     )
 }

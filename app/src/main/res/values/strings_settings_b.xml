@@ -119,6 +119,8 @@
     <string name="learned_change_failed">Could not change the word.</string>
     <string name="learned_add_title">Add a word to %1$s</string>
     <string name="learned_already">\"%1$s\" is already in your words.</string>
+    <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
+    <string name="learned_no_language">No language that is on has these letters. Turn the language on under Languages first.</string>
     <plurals name="learned_uses">
         <item quantity="one">%d use</item>
         <item quantity="other">%d uses</item>

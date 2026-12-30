@@ -255,19 +255,35 @@ class LearnedWords {
             setWord(written, e.copy(word = written))
             return true
         }
-        val merged = words[to]?.let { t ->
-            t.copy(
-                count = t.count + e.count,
-                added = listOf(t.added, e.added).filter { it > 0 }.minOrNull() ?: 0L,
-                lastUsed = max(t.lastUsed, e.lastUsed),
-                kept = t.kept || e.kept,
-            )
-        } ?: e.copy(word = to)
+        val merged = joined(e, to)
         remove(from, RemovedReason.EDITED, now, note = to)
         unsetRemoved(removedKey(to))
         setWord(to, merged)
         return true
     }
+
+    /**
+     * Takes in [e] of another language's list, edited to [word] (#1086): with its uses and marks, as [rename] keeps them.
+     * Returns false when [word] is no word.
+     */
+    @Synchronized fun takeIn(e: LearnedWord, word: String): Boolean {
+        val to = wordKey(normalize(word))
+        if (!isValid(to)) return false
+        val merged = joined(e, to)
+        unsetRemoved(removedKey(to))
+        setWord(to, merged)
+        return true
+    }
+
+    /** [e] as the word [to], together with what the list has of [to] already. */
+    private fun joined(e: LearnedWord, to: String): LearnedWord = words[to]?.let { t ->
+        t.copy(
+            count = t.count + e.count,
+            added = listOf(t.added, e.added).filter { it > 0 }.minOrNull() ?: 0L,
+            lastUsed = max(t.lastUsed, e.lastUsed),
+            kept = t.kept || e.kept,
+        )
+    } ?: e.copy(word = to)
 
     /** Marks the word checked (or not). Returns false when it is not a learned word or already so. */
     @Synchronized fun setKept(word: String, kept: Boolean): Boolean {
