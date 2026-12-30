@@ -78,8 +78,9 @@ data class CommittedWord(
 /**
  * What a word finished while the dictionary loaded was ended by ([mark]), and whether its capital is the user's own or
  * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
+ * [context]: the word before it, which a word cut short is read after ([Corrector.isCutShort], #1055).
  */
-data class Unread(val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false) {
+data class Unread(val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false, val context: String? = null) {
     /** [typed] was kept only for the mark after it, as the check on the spot tells it (#795, #873). */
     fun keptForMark(c: Corrector, typed: String): Boolean = when (mark) {
         "." -> c.keepsAtPeriod(typed, ownCapital)
@@ -88,9 +89,9 @@ data class Unread(val mark: String, val ownCapital: Boolean = false, val identif
         else -> false
     }
 
-    /** As [keptForMark], or a part of an identifier that the corrector would split (#986). */
-    fun teachesNoWord(c: Corrector, typed: String): Boolean =
-        keptForMark(c, typed) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
+    /** As [keptForMark], or a word cut short with a period (#1055), or a part of an identifier that the corrector would split (#986). */
+    fun teachesNoWord(c: Corrector, typed: String, touches: List<Touch?>? = null): Boolean =
+        keptForMark(c, typed) || mark == "." && c.isCutShort(c.correct(typed, context, touches)) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
 }
 
 /**
@@ -252,7 +253,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun settled(w: CommittedWord, c: Corrector): CommittedWord? {
         val unread = w.unread ?: return w
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
-        return w.copy(shortForm = w.shortForm || unread.teachesNoWord(c, w.typed), unread = null)
+        return w.copy(shortForm = w.shortForm || unread.teachesNoWord(c, w.typed, w.touches), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
