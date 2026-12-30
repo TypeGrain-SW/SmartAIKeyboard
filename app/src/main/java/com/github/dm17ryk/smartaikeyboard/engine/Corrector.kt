@@ -3427,6 +3427,8 @@ class Corrector(
      * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
      * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
+     * A name of the list typed with its capital inside a sentence is that name (#1081): the Czech "Toma" is no "Tom a", however
+     * common "tom" and "a" are. Never [SplitBack.made] then.
      */
     fun splitBack(word: String, context: String?, next: String): SplitBack? {
         val model = bigrams ?: return null
@@ -3449,7 +3451,8 @@ class Corrector(
         }
         val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
-        return SplitBack(split, lead, made = lead > config.splitBackMargin)
+        val asName = word[0].isUpperCase() && context != BigramModel.START && properNouns.lookup(w) != null
+        return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
     }
 
     /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
