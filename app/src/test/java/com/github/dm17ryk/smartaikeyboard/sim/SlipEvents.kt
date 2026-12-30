@@ -61,7 +61,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `style_own` | IGNORED | the Fix & style panel ran the user's own instruction (#328): its answer is only shown; Insert or Add puts it in later, with the panel in place of the keys |
  * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286), with the animator's and the keys' window's state (#331): app health, the keys are in place after it |
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
- * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
+ * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed`, `skin_card_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
  * | `backup_saved`, `backup_restored` | IGNORED | a backup file saved or restored in Settings (#58), outside any text field; after a restore the keyboard reads its words again |
  * | `home_tip_show`, `home_tip_close`, `home_news_open`, `home_news_close` | IGNORED | a tip or announcement card on the Settings home followed or closed (#181), outside any text field |
@@ -112,7 +112,7 @@ internal object SlipEvents {
             "skin_pick", "skin_geometry",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download", "llm_error", "translate_failed", "translate_download_failed",
             "style_own", "log_upload", "update_check", "update_install",
-            "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
+            "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed", "skin_card_failed",
             "catalog_refresh", "model_download", "language_pack", "corrector_ready", "word_deferred", "backup_saved", "backup_restored", "app_move", "long_press_first",
             "name_lowered", "image_clip", "clip_times", "clip_saved", "clip_chip_settings", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
             "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
