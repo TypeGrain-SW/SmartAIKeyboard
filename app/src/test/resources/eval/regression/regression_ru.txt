@@ -139,6 +139,7 @@ ru-lost-7 | - | отлични | fix | отлично | pass | #895, a far key t
 ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
 ru-farkey-5 | - | благодатя | fix | благодаря | pass | #895, no rare longer word
 ru-farkey-6 | - | прято | fix | прямо | pass | #895, no rare longer word
+ru-farkey-7 | - | дкзайну | fix | дизайну | pass | #1114, the next words need a slip more
 ru-hyphen-lost-1 | и | чтотто | fix | что-то | pass | #895, a doubled letter in a word with a particle
 ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle with its last letter lost
 ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away

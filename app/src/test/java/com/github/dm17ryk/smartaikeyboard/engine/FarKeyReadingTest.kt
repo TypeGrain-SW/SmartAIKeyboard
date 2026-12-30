@@ -219,4 +219,30 @@ class FarKeyReadingTest {
         assertEquals(listOf(first, put), result.candidates())
         assertEquals(listOf(first), result.copy(autoCorrection = null).candidates())
     }
+
+    @Test
+    fun `a long word with one far key goes in where the next words need a slip more (#1114)`() {
+        val cases = listOf(
+            "ru" to listOf(Triple("дкзайну", null, "дизайну"), Triple("экзахен", "сдал", "экзамен"), Triple("срмдство", "одно", "средство")),
+            "en" to listOf(Triple("tezcher", "our", "teacher"), Triple("valujble", "leave", "valuable")),
+            "he" to listOf(Triple("משסמשים", "אתם", "משתמשים")),
+        )
+        for ((language, words) in cases) for ((typed, context, meant) in words) for (touches in listOf(null, centred(typed))) {
+            val r = RegressionSet.corrector(language).correct(typed, context, touches)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a far key is only offered where another word is one slip away too, or the word is short (#1114)`() {
+        for ((typed, context, first) in listOf(
+            Triple("отэуда", BigramModel.START, "откуда"), // or "оттуда"
+            Triple("хорошде", "занял", "хорошие"), // or "хорошее"
+            Triple("школж", "все", "школы"), // five letters
+        )) {
+            val r = ru.correct(typed, context, centred(typed))
+            assertNull("$typed after $context: $r", r.autoCorrection)
+            assertEquals("$typed after $context: $r", first, r.suggestions.first().text)
+        }
+    }
 }
