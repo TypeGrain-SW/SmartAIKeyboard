@@ -197,13 +197,13 @@ holds a key for an accent, how many when nobody types the apostrophe inside a wo
 |---|---|---|---|
 | Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
 | Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
-| Words, pairs | 113,510, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Words, pairs | 113,807, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
 | Pack | 3.0 MB | 3.9 MB | 3.8 MB |
 | Held-out words known | 98.8% | 98.8% | 98.0% |
 | Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
-| Right words changed | 0.7% | 0.7% | 0.9% |
-| Words typed without accents that came back | 55% | 61% | has none |
-| Slips put right (two typists) | 91%, 90% | 82%, 82% | 91%, 88% |
+| Right words changed | 0.7% | 0.6% | 0.9% |
+| Words typed without accents that came back | 55% | 65% | has none |
+| Slips put right (two typists) | 91%, 90% | 89%, 90% | 91%, 89% |
 
 | | French | Italian | Portuguese | Polish |
 |---|---|---|---|---|
@@ -238,6 +238,46 @@ Measured on `qwerty.xml` (Romanian, Dutch), `qwertz.xml` (Czech, Hungarian), `gr
 on a word, so 150,000 words cover less; more text helps little: two of the five parts (24 million words) know 94.8%. In Romanian most of
 the words that stay without their accents are words without them, too: "să" and "sa", "că" and "ca". In Czech 14 of the 56
 changed words are forms of the name Tom in the Tatoeba sentences: "Toma" becomes "Tom a".
+
+| | Danish | Finnish | Norwegian | Slovak | Bulgarian | Croatian | Serbian |
+|---|---|---|---|---|---|---|---|
+| Dump read (of all), words in sentences | 0.5 of 0.5 GB, 58 million | 0.8 of 1.0 GB, 31 million | 0.6 of 0.9 GB, 78 million | 0.4 of 0.4 GB, 29 million | 0.5 of 0.5 GB, 61 million | 0.4 of 0.4 GB, 40 million | 0.8 of 1.2 GB, 50 million |
+| Tatoeba counted, words | 0.4 million | 0.7 million | 0.1 million | 0.1 million | 0.1 million | 0.03 million | 0.1 million |
+| Words, pairs | 107,780, 400,000 | 142,170, 400,000 | 130,940, 400,000 | 107,069, 400,000 | 120,641, 400,000 | 117,636, 400,000 | 132,279, 400,000 |
+| Pack | 3.0 MB | 3.3 MB | 3.2 MB | 3.0 MB | 3.5 MB | 2.9 MB | 3.5 MB |
+| Held-out words known | 98.3% | 93.7% | 98.3% | 95.5% | 96.9% | 96.5% | 96.2% |
+| Bits per word, with the pairs | 10.0, 8.7 | 12.1, 10.6 | 9.8, 9.1 | 11.0, 9.9 | 10.4, 9.6 | 11.0, 11.1 | 10.6, 10.2 |
+| Right words changed | 1.1% | 1.3% | 1.0% | 0.9% | 1.6% | 0.8% | 1.8% |
+| Words typed without accents that came back | has few | has few | has few | 82% | has few | 75% | has none |
+| Slips put right (two typists) | 87%, 87% | 87%, 87% | 86%, 86% | 86%, 86% | 87%, 86% | 84%, 79% | 83%, 83% |
+
+Measured on `qwerty-da.xml`, `qwerty-sv.xml` (Finnish), `qwerty-nb.xml`, `qwerty.xml` (Slovak), `bulgarian-phonetic.xml`, `qwertz.xml` (Croatian) and
+`serbian-cyrillic.xml`. Croatian has only 305 held-out sentences (1,265 words), so its numbers can be off by some points.
+In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081): "Тому" becomes "То му".
+
+- **Slovak, Bulgarian and Croatian** have small Wikipedias, read whole. Taking words that stand there 6 times and not 12 gives Slovak
+  150,000 words and 96.4% known, but as many right words changed (1.1%) and 0.3 points more slips put right on the tuning part: not worth the rare words.
+- **Finnish** puts so many endings on a word that no list holds them: the 100,000 commonest words know 93.6% (with words that stand there 3
+  times), 150,000 94.3%, 200,000 94.6%, 300,000 95.0% and 400,000 95.2%. A longer list is no answer; a rule for endings would be.
+- **Danish and Norwegian** write compounds as one word, and about half of their unknown words of 6 letters or more are such ones. The rule
+  `compoundJoints` is only for nouns with a capital (#1087).
+- **Croatian or Serbian:** the Croatian Wikipedia is Croatian: "vrijeme" 43,540 times and "vreme" 23 times, "također" 33,876 and "takođe" 39 times.
+- **Bulgarian** has "ѝ" as a word of its own (79,333 times, with its pairs), behind the long press of "и".
+- **Serbian in Latin letters** is not built. `sources.tsv` would need a row `sr-Latn` with the Latin letters, and the reader a step that writes Cyrillic
+  sentences in Latin letters (each has one: "љ" is "lj", "њ" "nj", "џ" "dž"), so that both scripts of the Wikipedia and of Tatoeba count. The way back has two readings
+  ("injekcija" has "n" and "j"), so the Cyrillic pack cannot use the Latin sentences by itself. A list of rude words can be turned the same way, and the layout is there.
+
+**The first packs, built again** with the reader of the second wave, and German with its rules (format 7: `nounCapitals`, `compoundJoints`, `digraphs`,
+`offeredLetters`, #1033), old and new measured with the same engine and the same 800 sentences:
+
+| | Right words changed | Without accents, came back | Slips put right (two typists) |
+|---|---|---|---|
+| Spanish | 0.69%, now 0.69% | 54.7%, now 54.7% | 90.7% and 90.5%, now the same |
+| **German** | 0.69%, now **0.58%** | 60.6%, now **65.0%** | 82.0% and 81.5%, now **89.0% and 89.8%** |
+| Ukrainian | 0.90%, now 0.90% | has none | 90.6% and 88.6%, now the same |
+| French | 0.87%, now 0.87% | 58.7%, now 58.7% | 75.7% and 73.5%, now the same |
+| Italian | 0.46%, now 0.44% | 45.4%, now 45.4% | 86.7% and 88.0%, now the same |
+| Polish | 0.81%, now 0.81% | 80.8%, now 80.8% | 89.5% and 89.2%, now the same |
 
 **The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
 
