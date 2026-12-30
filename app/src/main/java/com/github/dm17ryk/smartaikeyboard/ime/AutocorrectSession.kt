@@ -437,7 +437,7 @@ class AutocorrectSession(
         val before: List<String>,
         val chosen: Boolean,
     ) {
-        val unread: Unread get() = Unread(mark, ownCapital, identifier, before, chosen)
+        val unread: Unread get() = Unread(mark, ownCapital, identifier, before, chosen, context)
     }
 
     /**
@@ -1559,7 +1559,10 @@ class AutocorrectSession(
         val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own, around.said)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
-        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm && !keepAsTyped && elsewhere == null }
+        // A word cut short with a period stays too, though no list has it ("кож.", not "код.", #1055).
+        val cutShort = next == PERIOD && !shortForm && elsewhere == null && result != null && c?.isCutShort(result) == true
+        val suggested = result?.let { autoCorrection(it, typed, identifier) }
+            ?.takeIf { autoCorrectEnabled && !shortForm && !cutShort && !keepAsTyped && elsewhere == null }
         // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
         if (apostrophe != null && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
@@ -1604,7 +1607,7 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital, own, madeFrom, mark = next, around.words, chosen) else null
         // On the wrong page it is no word of this language. Kept only for the mark after it: "עמ" of "עמ'" and "צה" before the quote of "צה"ל" teach no word either (#873).
-        val keptForMark = shortForm || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
+        val keptForMark = shortForm || cutShort || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom)
@@ -1997,7 +2000,7 @@ class AutocorrectSession(
                 "ms" to correctMs,
                 "late" to if (corrected) "fixed" else "kept",
             ))
-            val keptForMark = late.unread.keptForMark(c, p.typed)
+            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && !apart && c.isCutShort(result)
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,

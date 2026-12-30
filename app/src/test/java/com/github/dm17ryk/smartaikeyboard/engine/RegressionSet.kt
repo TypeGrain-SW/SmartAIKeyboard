@@ -13,6 +13,8 @@ import java.io.File
  * - previous: `-` for no word before, `^` for a sentence start, otherwise the word before. Where the
  *   capital of a sentence start came from is marked (#605): `^auto` when auto caps put it in,
  *   `^shift` when the user typed it with Shift; plain `^` reads as `^shift`.
+ * - typed: the word; with a period at its end ("кож.") it is judged as ended by one: a short form or a word cut
+ *   short stays ([Corrector.keepsAtPeriod], [Corrector.isCutShort], #1055).
  * - action: [Action.FIX] auto-corrects to the target, [Action.SUGGEST] keeps the word and shows the
  *   target on the strip, [Action.KEEP] leaves the word as typed, [Action.MERGE] joins the two parts
  *   of `left+right` into the target.
@@ -150,8 +152,10 @@ object RegressionSet {
                 else -> Result(case, Outcome.LEFT, "-")
             }
         }
-        val r = corrector.correct(case.typed, case.previous, autoCapital = case.autoCapital)
-        val auto = r.autoCorrection
+        val word = case.typed.removeSuffix(".")
+        val r = corrector.correct(word, case.previous, autoCapital = case.autoCapital)
+        val held = word != case.typed && (corrector.keepsAtPeriod(word, ownCapital = false) || corrector.isCutShort(r))
+        val auto = r.autoCorrection.takeUnless { held }
         val got = auto ?: "-"
         return when (case.action) {
             Action.FIX -> when {
