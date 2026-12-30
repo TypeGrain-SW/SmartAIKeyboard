@@ -21,6 +21,8 @@ import kotlin.random.Random
  * The sentences are lines of read_text.py; those with a sign inside or a foreign word are left out. Printed:
  *   exact    every key hit right: how many right words the keyboard changed;
  *   accents  the same, with every long-press letter typed as its plain key: how many words came back;
+ *   signs    the same, with the apostrophes inside words left out ("lami"): how many words came back, how many became two
+ *            ("l ami") or stayed. A form that is a word itself ("la" for "l'a") is only counted;
  *   touch    the typist fitted to real typing (#250): slips made, put right, and right words changed.
  */
 fun main(args: Array<String>) {
@@ -54,6 +56,8 @@ fun main(args: Array<String>) {
     val examples = HashMap<String, Int>()
     var plain = 0; var back = 0; var plainOther = 0; var plainBroken = 0
     val lost = HashMap<String, Int>()
+    var signs = 0; var signBack = 0; var two = 0; var asTyped = 0; var isWord = 0; var signOther = 0; var signBroken = 0
+    val signLost = HashMap<String, Int>()
     for (sentence in sentences) {
         val meant = TypingSimulator.words(sentence)
         TypingSimulator.align(meant, TypingSimulator.words(typed(sentence, exact))).forEachIndexed { i, got ->
@@ -68,11 +72,29 @@ fun main(args: Array<String>) {
                 if (got == meant[i]) back++ else lost.merge("${meant[i]}>$got", 1, Int::plus)
             } else { plainOther++; if (got != meant[i]) plainBroken++ }
         }
+        val signless = meant.map { word -> word.replace(INNER_APOSTROPHE, "") }
+        if (signless != meant) alignTyped(signless, TypingSimulator.words(typed(signless.joinToString(" "), exact))).forEachIndexed { i, got ->
+            when {
+                signless[i] == meant[i] -> { signOther++; if (got != meant[i]) signBroken++ }
+                lexicon.contains(signless[i].lowercase(Locale.ROOT)) -> isWord++
+                else -> {
+                    signs++
+                    if (got == meant[i]) signBack++ else signLost.merge("${meant[i]}>$got", 1, Int::plus)
+                    if (got != null && ' ' in got) two++
+                    if (got == signless[i]) asTyped++
+                }
+            }
+        }
     }
     println("exact: %d words, %.2f%% not in the list, %d right words changed (%.2f%%)".format(Locale.ROOT, words, 100.0 * unknown / words, changed, 100.0 * changed / words))
     println("  most changed: ${top(examples, rude)}")
     println("accents: %d words typed without theirs, %.1f%% came back; %.2f%% of the others changed".format(Locale.ROOT, plain, 100.0 * back / maxOf(1, plain), 100.0 * plainBroken / plainOther))
     println("  not back: ${top(lost, rude)}")
+    if (signs + isWord > 0) {
+        println("signs: %d words typed without their apostrophe, %.1f%% came back, %.1f%% became two words, %.1f%% stayed as typed; %d more are words without it; %.2f%% of the others in these sentences changed".format(
+            Locale.ROOT, signs, 100.0 * signBack / maxOf(1, signs), 100.0 * two / maxOf(1, signs), 100.0 * asTyped / maxOf(1, signs), isWord, 100.0 * signBroken / maxOf(1, signOther)))
+        println("  not back: ${top(signLost, rude)}")
+    }
     val language = SimLanguage(source.id, rows, shift, sentences, null) { corrector }
     for (seed in 1..2) {
         val t = SimRun.run(language, seed, sentences.size, SimTypists.fitted(language))
@@ -82,6 +104,8 @@ fun main(args: Array<String>) {
         println("  a word is judged in %.1f ms (median), %.1f ms (95%%)".format(Locale.ROOT, ms[ms.size / 2] / 1e6, ms[ms.size * 95 / 100] / 1e6))
     }
 }
+
+private val INNER_APOSTROPHE = Regex("(?<=\\p{L})'(?=\\p{L})")
 
 private val EXACT = TypistProfile("exact", aim = 0.0, travel = 0.0, overshoot = 0.0, low = 0.0, lost = 0.0, double = 0.0)
 
@@ -93,6 +117,30 @@ private fun plainKeys(word: String, keyboard: SimKeyboard): String = buildString
         c == 'ґ' -> append('г')
         else -> append(Normalizer.normalize(c.toString(), Normalizer.Form.NFD).first())
     }
+}
+
+/**
+ * What became of each word of [typed]. [TypingSimulator.align] gives the "l" of "vois l ami" to the word before it; here
+ * two words that have the letters of one typed word together are that word.
+ */
+private fun alignTyped(typed: List<String>, output: List<String>): List<String?> {
+    fun same(a: String, b: String) = a.replace("'", "").equals(b.replace("'", ""), ignoreCase = true)
+    val n = typed.size
+    val m = output.size
+    val cost = Array(n + 1) { i -> IntArray(m + 1) { j -> if (i == 0) 3 * j else if (j == 0) 3 * i else Int.MAX_VALUE } }
+    fun one(i: Int, j: Int) = cost[i - 1][j - 1] + if (same(typed[i - 1], output[j - 1])) 0 else 2
+    fun two(i: Int, j: Int) = if (j < 2) Int.MAX_VALUE else cost[i - 1][j - 2] + if (same(typed[i - 1], output[j - 2] + output[j - 1])) 1 else 4
+    for (i in 1..n) for (j in 1..m) cost[i][j] = minOf(minOf(one(i, j), two(i, j)), cost[i - 1][j] + 3, cost[i][j - 1] + 3)
+    val out = arrayOfNulls<String>(n)
+    var i = n
+    var j = m
+    while (i > 0 && j > 0) when (cost[i][j]) {
+        one(i, j) -> { i--; j--; out[i] = output[j] }
+        two(i, j) -> { i--; j -= 2; out[i] = output[j] + " " + output[j + 1] }
+        cost[i - 1][j] + 3 -> i--
+        else -> j--
+    }
+    return out.asList()
 }
 
 /** The commonest of [map], never a rude word: this is printed. */

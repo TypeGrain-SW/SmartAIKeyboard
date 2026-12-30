@@ -97,7 +97,17 @@ people write to each other. `read_text.py` turns both into sentences:
 `pack_words.py` mixes and cleans them. It is a module without a command of its own: `make_pack.py`
 (below) runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
-out goes to `dropped.tsv` with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
+out goes to `dropped.tsv` with the reason. Three rules came with the second wave of languages:
+
+- **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, but one
+  without pairs. The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est". With pairs ("avec l"
+  from "avec l'ami") it read a left-out apostrophe as a left-out space: "lami" became "l ami". The numbers are below.
+- **A word another language has as well** ("lire", French "to read" and the money of Italy) is not foreign when it is
+  written small and mostly stands between words of the language.
+- **Another ending** (Polish "realista", "realistą"): a word that differs only in the hook of its last letter is a form of
+  its own, unless it is 110 times rarer.
+
+Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
 (bits, the lower the better) with Spanish's 150,000 words at most:
@@ -132,7 +142,7 @@ The downloads folder holds, under the names they have at their source:
   eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
 - `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
-  line. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
+  line; `pt` for both kinds of Portuguese. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
@@ -166,19 +176,54 @@ the simulator in `app/src/test/.../sim`), then run it with the working directory
         <work>/pack/es tools/langpacks/layouts/qwerty-es.xml <work>/text/es/tatoeba.test.txt 800
 
 It prints how many right words the keyboard changes when every key is hit right, how many words come back when nobody
-holds a key for an accent, and what the typist fitted to real typing (#250) gets put right.
+holds a key for an accent, how many when nobody types the apostrophe inside a word ("lami"), and what the typist fitted to real typing (#250) gets put right.
 
 | | Spanish | German | Ukrainian |
 |---|---|---|---|
 | Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
 | Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
-| Words, pairs | 113,313, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Words, pairs | 113,510, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
 | Pack | 3.0 MB | 3.9 MB | 3.8 MB |
 | Held-out words known | 98.8% | 98.8% | 98.0% |
 | Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
 | Right words changed | 0.7% | 0.7% | 0.9% |
 | Words typed without accents that came back | 55% | 61% | has none |
 | Slips put right (two typists) | 91%, 90% | 82%, 82% | 91%, 88% |
+
+| | French | Italian | Portuguese | Polish |
+|---|---|---|---|---|
+| Dump read (of all), words in sentences | 1.2 of 7.2 GB, 191 million | 1.4 of 4.4 GB, 209 million | 1.1 of 2.9 GB, 168 million | 1.1 of 2.9 GB, 88 million |
+| Tatoeba counted, words | 4.8 million | 5.2 million | 3.1 million | 0.6 million |
+| Words, pairs | 150,000, 400,000 | 150,000, 400,000 | 137,000, 400,000 | 150,000, 400,000 |
+| Pack | 3.5 MB | 3.4 MB | 3.3 MB | 3.4 MB |
+| Held-out words known | 99.1% | 99.4% | 99.2% | 96.9% |
+| Bits per word, with the pairs | 10.5, 9.0 | 10.6, 9.1 | 10.4, 9.3 | 11.6, 10.9 |
+| Right words changed | 0.9% | 0.5% | 0.4% | 0.8% |
+| Words typed without accents that came back | 59% | 45% | 71% | 81% |
+| Words typed without their apostrophe that came back | 75% | 68% | has few | has none |
+| Slips put right (two typists) | 76%, 74% | 87%, 88% | 90%, 91% | 89%, 89% |
+
+French and Italian get fewer slips put right because the app does not correct what stands behind an apostrophe ("l'hommr", #1051);
+the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
+helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,000 commonest words in common.
+
+**The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
+
+| | | none | **words** | words, a tenth of the pairs | words and pairs |
+|---|---|---|---|---|---|
+| French | Right words changed | 2.87% | 0.93% | 0.69% | 0.70% |
+| | Without their apostrophe (755): came back | 76.4% | 75.1% | 73.0% | 66.6% |
+| | became two words | 0.8% | 0.9% | 6.4% | 11.0% |
+| | Slips put right (two typists) | 74.1%, 73.7% | 75.1%, 74.3% | 75.4%, 74.5% | 75.4%, 74.5% |
+| Italian | Right words changed | 0.52% | 0.37% | 0.33% | 0.32% |
+| | Without their apostrophe (187): came back | 68.4% | 67.4% | 63.1% | 55.1% |
+| | became two words | 1.1% | 1.6% | 6.4% | 13.4% |
+| | Slips put right (two typists) | 87.4%, 86.9% | 87.3%, 86.9% | 87.3%, 86.9% | 87.3%, 86.9% |
+
+**Portuguese: one pack for Portugal and Brazil.** Its words come from the same Wikipedia and the same Tatoeba, so
+`--lang pt-BR` and `--lang pt-PT` differ only in the id. Articles told apart by spellings only one kind has ("económico",
+"econômico"; 2,957 of Portugal, 18,547 of Brazil): the pack knows 97.4% of the words of both. On 500 sentences of each, the
+app changed 0.8% of the right words of Portugal and 0.6% of Brazil; about three of 5,177 words became the other kind's ("equipa", "equipe").
 
 Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typing slips in the Tatoeba sentences ("завджи").
 
