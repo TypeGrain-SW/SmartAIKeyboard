@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import com.github.dm17ryk.smartaikeyboard.engine.RudeWords
+import com.github.dm17ryk.smartaikeyboard.engine.SharedLetters
 import com.github.dm17ryk.smartaikeyboard.engine.TouchedPage
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
@@ -68,6 +69,21 @@ internal class WrongLetterLists(
             )
         }
         return WordLanguage(page(here, corrector), others.map { page(it, loaded(it.id)) }, corrector::logProbOf)
+    }
+
+    /**
+     * The languages with the letters of the page [here] that are kept ready ([loaded]), after its own [corrector] (#980); null
+     * when there are none. Those with a page of their own (Ukrainian beside Russian) take part too. On the main thread.
+     */
+    fun shared(here: KeyboardLanguage, pages: List<KeyboardLanguage>, corrector: Corrector, loaded: (String) -> Corrector?): SharedLetters? {
+        val others = pages.filter { it.id != here.id }
+        if (here.shares.isEmpty() && others.isEmpty()) return null
+        val places = letters(here).places
+        fun parts(of: List<KeyboardLanguage>, ownPage: Boolean) = of.mapNotNull { l ->
+            loaded(l.id)?.takeIf { it.hasDictionary }?.let { SharedLetters.Part(l.id, it, ownPage, places::has) }
+        }
+        val parts = parts(here.shares, ownPage = false) + parts(others.filter { letters(it).places.hasLettersOf(places) }.flatMap { it.all }, ownPage = true)
+        return if (parts.isEmpty()) null else SharedLetters(listOf(SharedLetters.Part(here.id, corrector)) + parts)
     }
 
     /** The pages of [asked] whose word lists can be looked in now. */

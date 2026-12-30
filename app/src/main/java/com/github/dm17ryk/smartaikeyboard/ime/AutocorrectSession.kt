@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.engine.SharedLetters
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.LogMask
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
@@ -99,6 +100,13 @@ class AutocorrectSession(
      * with one language, or when they are not known: every word then is in the language of the keys.
      */
     var languages: () -> WordLanguage? = { null }
+
+    /** The languages with the letters of this page whose words are at hand (#980); null with fewer than two: the page's corrector answers alone. */
+    var shared: () -> SharedLetters? = { null }
+
+    /** [shared] after what stands [around] the word, to correct it with; null as there. [chosen]: see [pageChosen]. */
+    fun reading(around: WordBefore, chosen: Boolean = pageChosen): SharedLetters.Reading? =
+        if (typedIn != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen)
 
     /** The corrector of a language while it is kept ready (#976): the user's words are added to the one of their own language (#979). */
     var correctorOf: (lang: String) -> Corrector? = { null }
@@ -288,6 +296,8 @@ class AutocorrectSession(
         val id: Int = 0,
         val locked: Boolean = false,
         val said: String? = null,
+        /** Of several languages with the same letters, the one that answered for the word (#980). */
+        val lang: String? = null,
     ) {
         /** The word this one is read after when [before] stands before it: the last word of its own language, as when it was finished. */
         fun readAfter(before: String?): String? = if (said != null && before == scoredAfter) said else before
@@ -752,9 +762,10 @@ class AutocorrectSession(
     private fun wordBefore(text: String, atFieldStart: Boolean): WordBefore {
         val word = previousWordOf(text, atFieldStart)
         val languages = languagesNow()
-        val said = languages?.let { WordsBefore.said(WordsBefore.of(text, atFieldStart), it) }
+        val sentence = if (languages != null) WordsBefore.of(text, atFieldStart) else emptyList()
+        val said = languages?.let { WordsBefore.said(sentence, it) }
         val words = if (languages != null || corrector() == null) WordsBefore.all(text, atFieldStart) else emptyList()
-        return WordBefore(word, word ?: cueWordOf(text, atFieldStart), said, languages?.ofAll(words).orEmpty(), words)
+        return WordBefore(word, word ?: cueWordOf(text, atFieldStart), said, languages?.ofAll(words).orEmpty(), words, sentence)
     }
 
     /** [wordBefore] as last read: the text before the word being typed stays while it is typed. */
@@ -779,9 +790,12 @@ class AutocorrectSession(
     /**
      * The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]).
      * [said]: the last word in the language of the keys, when [word] is in another one (#978); [langs]: the languages of
-     * [words], the words before, the nearest first, also of an earlier sentence.
+     * [words], the words before, the nearest first, also of an earlier sentence; [sentence]: only those of this one.
      */
-    data class WordBefore(val word: String?, val cue: String?, val said: String? = null, val langs: List<String?> = emptyList(), val words: List<String> = emptyList()) {
+    data class WordBefore(
+        val word: String?, val cue: String?, val said: String? = null, val langs: List<String?> = emptyList(),
+        val words: List<String> = emptyList(), val sentence: List<String> = emptyList(),
+    ) {
         companion object { val NONE = WordBefore(null, null) }
     }
 
@@ -1537,12 +1551,18 @@ class AutocorrectSession(
         word.setLength(0)
         touches.clear()
         onWordChanged("")
-        val c = if (correctable) corrector() else null
+        // Of the languages with these letters, the one of the last words leads (#980).
+        val reading = if (correctable && !address) corrector()?.let { reading(around, chosen) } else null
+        val c = if (correctable) reading?.lead?.corrector ?: corrector() else null
         // A word left open at a hyphen is only joined: the corrector never reads it on its own.
         val joiner = if (joinable) corrector() else null
         if (!correctable && !joinable) previousWords = emptyList()
         // Words that wait are read here first by the merges: one of another language is none of their parts, as on the spot (#978).
         if (c != null || joiner != null) previousWords = previousWords.drop(previousWords.indexOfLast(::waitsElsewhere) + 1)
+
+        // Nor is one of another language with the same letters joined with a word of this one, nor read again after it (#980).
+        if (reading != null) previousWords = previousWords.drop(previousWords.indexOfLast { it.lang != null && it.lang != reading.lead.lang } + 1)
+        val joins = elsewhere == null && reading?.isElsewhere(typed) != true
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
@@ -1550,13 +1570,15 @@ class AutocorrectSession(
         // before it ("и гр.", not "игр.").
         val shortForm = next == PERIOD && c?.keepsAtPeriod(typed, own) == true
         val merger = c ?: joiner
-        if (merger != null && autoCorrectEnabled && !address && !shortForm && elsewhere == null && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own, madeFrom) ||
-            c != null && autoCorrectEnabled && !address && elsewhere == null && joinWrongDash(c, typed, asTyped, trailing, dashed, madeFrom)) {
+        if (merger != null && autoCorrectEnabled && !address && !shortForm && joins && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own, madeFrom) ||
+            c != null && autoCorrectEnabled && !address && joins && joinWrongDash(c, typed, asTyped, trailing, dashed, madeFrom)) {
             checkLate(merger ?: return) // the words before the joined ones
             return
         }
 
-        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue, own, around.said)
+        val answer = reading?.correct(typed, touched, capital, own)
+        val result = if (address) null else answer?.result ?: c?.correct(typed, context, touched, capital, around.cue, own, around.said)
+        val ofLead = answer == null || answer.part === reading.lead
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled && !shortForm && !keepAsTyped && elsewhere == null }
@@ -1598,7 +1620,7 @@ class AutocorrectSession(
         ownCapitalWord = out.takeIf { own && it.firstOrNull() == asTyped.firstOrNull() }
         // The word before, read again now that this one, kept as typed, shows it was two words (#190).
         // Not when this word goes on as an identifier, a contraction or a hyphenated word.
-        val split = if (c != null && autoCorrectEnabled && elsewhere == null && auto == null && replaces == 0 && apostrophe == null && !identifier && !address &&
+        val split = if (c != null && autoCorrectEnabled && elsewhere == null && ofLead && auto == null && replaces == 0 && apostrophe == null && !identifier && !address &&
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
@@ -1606,10 +1628,10 @@ class AutocorrectSession(
         // On the wrong page it is no word of this language. Kept only for the mark after it: "עמ" of "עמ'" and "צה" before the quote of "צה"ל" teach no word either (#873).
         val keptForMark = shortForm || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
-            heldBack = heldBack(c, result), address = inLink || AddressToken.isAddress(asTyped),
+            heldBack = heldBack(answer?.part?.corrector ?: c, result), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
-        val recheck = if (split == null && c != null && result != null && elsewhere == null && replaces == 0 && apostrophe == null && !identifier &&
+        val recheck = if (split == null && c != null && result != null && elsewhere == null && ofLead && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
         if (split != null) {
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
@@ -1656,7 +1678,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said)
+            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
@@ -1973,7 +1995,8 @@ class AutocorrectSession(
             val apart = wrongPage || languagesNow()?.taughtIn(p.asTyped) != null
             if (apart) elsewhere += p
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital, said)
+            val answer = reading(around.copy(word = context, cue = cue), late.chosen)?.correct(p.typed, late.touches, late.autoCapital, late.ownCapital)
+            val result = answer?.result ?: c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital, said)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val free = gapAfter(i).startsWith(' ') && before.getOrNull(startOf(i) - 1)?.let(::endsWord) != false
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { free && !apart && autoCorrectEnabled && it != p.committed }
@@ -2001,14 +2024,14 @@ class AutocorrectSession(
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
-                    heldBack = heldBack(c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp,
+                    heldBack = heldBack(answer?.part?.corrector ?: c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp,
                     shortForm = !corrected && (wrongPage || keptForMark || late.identifier && splits(result, p.typed))))
                 // A plain quote may turn out to be inside the word, as when it is checked on the spot (#873).
                 if (i == words.lastIndex && late.mark == "\"" && gapAfter(i) == "\"" && !keptForMark && !wrongPage && p.typed.last() in HEBREW_LETTERS) {
                     head = Head(p.typed, out, late.mark, p.asTyped, startOfSentence = context == BigramModel.START)
                 }
             }
-            now[i] = now[i].copy(committed = out, said = said)
+            now[i] = now[i].copy(committed = out, said = said, lang = answer?.part?.lang)
         }
         // A word of another language is never joined with the next one, nor are the words before it (#978).
         val after = previousWords.indexOfLast { p -> elsewhere.any { it === p } } + 1

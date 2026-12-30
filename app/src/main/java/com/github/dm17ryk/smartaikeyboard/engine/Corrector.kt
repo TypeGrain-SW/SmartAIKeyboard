@@ -693,6 +693,8 @@ class Corrector(
          * spelling slip ("несколька", #829, [Config.formSpellingSlipCheck]).
          */
         OFFERED("offered"),
+        /** It is a right word in another language with the same letters ([SharedLetters], #980). */
+        OTHER_LANGUAGE("otherLanguage"),
     }
 
     data class Result(

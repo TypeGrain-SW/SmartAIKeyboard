@@ -46,12 +46,13 @@ data class KeyboardLanguage(
 
     companion object {
         /**
-         * The languages of [pages] in the order they are kept ready in (#976), the page at [current] first: the next
-         * switch needs a page's own language, so those that share a page come last (#979).
+         * The languages of [pages] in the order they are kept ready in (#976), the page at [current] first: with it those
+         * that share it, as each word is read in them too (#980), then the own language of each other page, for the next
+         * switch, then those that share one of these (#979).
          */
         fun readyOrder(pages: List<KeyboardLanguage>, current: Int): List<String> {
             val order = pages.drop(current) + pages.take(current)
-            return (order + order.flatMap { it.shares }).map { it.id }.distinct()
+            return (order.take(1).flatMap { it.all } + order + order.flatMap { it.shares }).map { it.id }.distinct()
         }
 
         /** The languages bundled with the app, each with its own compiled layout and that layout's id. */

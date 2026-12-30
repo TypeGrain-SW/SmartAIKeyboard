@@ -1,0 +1,98 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The answers of several languages with the same letters become one (#980). Both word lists here are small made-up ones. */
+class SharedLettersTest {
+
+    private val rows = TestData.letterRows("en")
+
+    private fun corrector(vararg words: Pair<String, Long>): Corrector =
+        Languages.buildCorrector(TestData.source("en").rules, Lexicon.build(FILLER + words), rows, true)
+
+    private val english = corrector(
+        "the" to 90_000, "house" to 9_000, "very" to 9_000, "nice" to 8_000, "banana" to 3_000, "no" to 9_000, "hand" to 5_000, "dia" to 1,
+        "form" to 5_000, "from" to 50_000, "where" to 9_000, "solo" to 900,
+    )
+    private val spanish = corrector(
+        "casa" to 9_000, "muy" to 9_000, "bonita" to 8_000, "mañana" to 9_000, "también" to 9_000, "no" to 9_000, "día" to 50_000, "teh" to 1,
+        "cuchara" to 900, "sólo" to 9_000, "mesa" to 5_000,
+    )
+    private val both = SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish)))
+
+    private fun after(shared: SharedLetters, vararg words: String, chosen: Boolean = false): SharedLetters.Reading {
+        val nearest = words.reversed()
+        return shared.reading(nearest.firstOrNull() ?: BigramModel.START, nearest.firstOrNull(), nearest, nearest, chosen)
+    }
+
+    private fun fix(typed: String, vararg before: String) = after(both, *before).correct(typed).result.autoCorrection
+
+    @Test
+    fun `a right word of either language is left alone`() {
+        assertNull(fix("cuchara"))
+        val kept = after(both, "the", "house").correct("cuchara")
+        assertEquals(Corrector.Kept.OTHER_LANGUAGE to "es", (kept.result.kept ?: Corrector.Kept.OTHER_LANGUAGE) to kept.part.lang)
+        assertTrue("a known word, so no offer from another page (#982)", kept.result.typedIsKnown)
+        assertNull(fix("house", "casa", "muy"))
+        assertNull("known in both", fix("no", "casa"))
+    }
+
+    @Test
+    fun `a slip is put right in the language it was meant in`() {
+        assertEquals("house", fix("houze"))
+        assertEquals("cuchara", fix("cuchsra"))
+        assertEquals("cuchara", fix("cuchsra", "casa", "muy"))
+        assertEquals("house", fix("houze", "casa", "muy"))
+    }
+
+    @Test
+    fun `a word without its accent gets it, and becomes no word of the other language`() {
+        assertEquals("mañana", fix("manana", "casa"))
+        assertEquals("también", fix("tambien", "casa"))
+        assertNull("an English word is not given a Spanish accent", fix("solo", "the", "very"))
+    }
+
+    @Test
+    fun `a stray of a long list does not hold a correction up`() {
+        assertEquals("the", fix("teh", "very"))
+        assertEquals("día", fix("dia", "muy", "casa"))
+    }
+
+    @Test
+    fun `the last words choose the language that leads`() {
+        assertEquals("en", after(both).lead.lang)
+        assertEquals("en", after(both, "casa", "muy", "the", "house").lead.lang)
+        assertEquals("es", after(both, "the", "house", "casa", "muy").lead.lang)
+        assertEquals("a word of both says nothing", "es", after(both, "casa", "no").lead.lang)
+        assertEquals("a word of neither says nothing", "es", after(both, "casa", "zzxq").lead.lang)
+        assertEquals("the page was switched for this word", "en", after(both, "casa", "muy", chosen = true).lead.lang)
+        assertTrue(after(both, "the").isElsewhere("casa"))
+        assertFalse(after(both, "the").isElsewhere("no"))
+    }
+
+    @Test
+    fun `a word the leading language knows is that language's answer alone`() {
+        val alone = english.correct("house", "very", cue = "very")
+        assertSame(alone, after(both, "very").correct("house").result)
+    }
+
+    @Test
+    fun `the letters of another page are only offered`() {
+        val apart = SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("xx", corrector("cuchжra" to 900), ownPage = true) { it != 'ж' }))
+        val answer = after(apart).correct("cuchzra").result
+        assertNull(answer.autoCorrection)
+        assertTrue("$answer", answer.suggestions.any { it.text == "cuchжra" })
+        val fits = SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish, ownPage = true) { it in 'a'..'z' }))
+        assertEquals("an accent is no other letter", "mañana", after(fits).correct("manana").result.autoCorrection)
+    }
+
+    private companion object {
+        /** So that a count of one is rare. */
+        val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }
+    }
+}

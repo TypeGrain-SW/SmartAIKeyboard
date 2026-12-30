@@ -97,8 +97,8 @@ internal object FrozenEval {
     /** The languages the name evals have inputs for. */
     val NAME_EVAL_LANGUAGES = listOf("en", "ru")
 
-    /** The files of the mixed messages (#977), `eval/mixed/<name>.txt`: a language mark after every word. */
-    val MIXED_FILES = listOf("tuning_ru-en", "frozen_ru-en", "tuning_he-en", "frozen_he-en")
+    /** The files of the mixed messages (#977, #980), `eval/mixed/<name>.txt`: a language mark after every word. */
+    val MIXED_FILES = listOf("tuning_ru-en", "frozen_ru-en", "tuning_he-en", "frozen_he-en", "tuning_en-es", "frozen_en-es", "tuning_ru-uk", "frozen_ru-uk")
     private val LANGUAGE_MARK = Regex("~(\\p{L}+|-)")
 
     /** Every word, lower case, of [text]. */
