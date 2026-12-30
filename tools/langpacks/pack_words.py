@@ -54,15 +54,41 @@ AT_HOME = ((0.9, 0.5), (0.5, 0.65), (0.3, 0.9))
 ACCENT_RATIO, ACCENT_RATIO_KNOWN, ACCENT_RATIO_FORM = 40, 100, 110
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
-# Words of their own that look like a slip of a much commoner one ("kokken" are cooks, "koken" is to cook) or like one
-# without its accents ("torok" is a throat, "török" a Turk). Found by reading dropped.tsv.
+# Words of their own that look like a slip of a much commoner one ("kokken" are cooks, "koken" is to cook), like one
+# without its accents ("torok" is a throat, "török" a Turk), a word of another language (Danish "films", "allé") or
+# an abbreviation (Bulgarian "нафта" is an oil, НАФТА a treaty).
+# Found by reading dropped.tsv.
 OWN_WORDS = {
+    'bg': {'болт', 'господа', 'грани', 'едем', 'койот', 'кота', 'котето', 'кулак', 'курсор', 'луна', 'нафта', 'повлече', 'порой', 'смог',
+           'токова', 'тома'},
     'cs': {'cela', 'diva', 'hodnoceni', 'narozeni', 'postaveni', 'potvrzeni', 'propojeni', 'rozbit', 'rozhodnuti', 'spojeni', 'statu',
            'tyrani', 'vedeni', 'vesel', 'vesla', 'vola'},
+    'da': {'allé', 'aller', 'ask', 'aura', 'auto', 'bit', 'bolle', 'box', 'brandy', 'brude', 'bureau', 'camping', 'chili', 'corps', 'ego',
+           'event', 'farm', 'films', 'folden', 'fonds', 'fort', 'franc', 'gamma', 'goal', 'gros', 'lage', 'legal', 'level', 'mag', 'manege',
+           'mix', 'monitor', 'ordens', 'pan', 'pars', 'performance', 'pro', 'ranger', 'rare', 'sheriff', 'speed', 'sports', 'ton', 'trip',
+           'truck', 'visa', 'web'},
+    'fi': {'armas', 'aura', 'avatar', 'baby', 'basso', 'bonus', 'disco', 'gamma', 'kaski', 'lila', 'madame', 'mela', 'mintun', 'nano', 'oboe',
+           'pub', 'romania', 'ska', 'sola', 'soul', 'verso'},
+    'hr': {'as', 'atelier', 'avatar', 'band', 'bas', 'beg', 'bis', 'bum', 'cargo', 'cest', 'chat', 'cista', 'ciste', 'citati', 'data', 'drum',
+           'editor', 'fest', 'grijesi', 'han', 'hektar', 'hindu', 'jam', 'jet', 'joga', 'kazete', 'kokos', 'kolac', 'lanterna', 'limit', 'link',
+           'major', 'medium', 'medo', 'mil', 'mirise', 'mladica', 'moneta', 'muza', 'napisi', 'oci', 'ocima', 'odjeci', 'orden', 'ordena',
+           'performance', 'pero', 'posto', 'postu', 'pot', 'pro', 'proteze', 'pub', 'rima', 'ring', 'rum', 'salama', 'sef', 'sefa', 'siri',
+           'strasno', 'sume', 'sumo', 'sure', 'via', 'viola', 'vir', 'visak', 'vodka', 'zebra', 'zelja', 'znaci', 'zvuci'},
     'hu': {'agyak', 'agyra', 'anyanyelvet', 'aranyban', 'bejelentettek', 'elhalasztottak', 'felni', 'hattal', 'karos', 'kimutattak',
            'mezon', 'omlik', 'peremen', 'rajon', 'termes', 'tettel', 'torok', 'utalja'},
+    'nb': {'allé', 'app', 'ask', 'aula', 'baby', 'basket', 'bed', 'chips', 'coach', 'do', 'due', 'ego', 'el', 'event', 'fang', 'faster', 'fe',
+           'føret', 'giro', 'hand', 'heler', 'helts', 'hospital', 'hr', 'id', 'label', 'lade', 'li', 'linker', 'mag', 'manen', 'mani',
+           'metro', 'museums', 'pan', 'performance', 'pro', 'ride', 'simple', 'skjede', 'software', 'strand', 'support', 'team', 'tiger',
+           'undre', 'vreden', 'western'},
     'nl': {'kokken', 'latten', 'schol', 'strek'},
     'ro': {'chelie'},
+    'sk': {'asymetricky', 'bar', 'bit', 'boss', 'cela', 'cele', 'chod', 'display', 'diva', 'drsne', 'euro', 'fan', 'gala', 'gang', 'gender',
+           'geste', 'golf', 'hole', 'hrach', 'hub', 'image', 'kladu', 'korku', 'kriku', 'label', 'log', 'lord', 'magickou', 'major', 'masa',
+           'modernu', 'mys', 'nezmyselne', 'nonstop', 'nota', 'obchodne', 'oliva', 'os', 'party', 'peso', 'polis', 'pot', 'pripadne', 'pro',
+           'rad', 'rum', 'set', 'software', 'sud', 'sude', 'sudu', 'tag', 'update', 'vecne', 'via', 'vid', 'viola', 'vola', 'vtipne',
+           'zasadne', 'zlu'},
+    'sr': {'баг', 'вон', 'врач', 'дивана', 'жарко', 'жила', 'коридору', 'кота', 'коту', 'литра', 'машу', 'мило', 'паук', 'плавно', 'роза',
+           'штука'},
     'sv': {'ide', 'iden', 'matten'},
 }
 KNOWN = 3  # as often in Tatoeba: a word of its own
@@ -320,7 +346,8 @@ class Cleaner:
                 self.dropped[word] = why
             else:
                 kept[word] = self.frequency(word)
-        for word in sorted(at_home(self.doubtful(), kept)) if at_home else ():
+        back = {w for w in self.own if self.dropped.get(w) in ('foreign', 'code')}
+        for word in sorted(back.union(at_home(self.doubtful(), kept) if at_home else ())):
             kept[word] = self.frequency(word)
             del self.dropped[word]
         for rule in (self.accents, self.slips):

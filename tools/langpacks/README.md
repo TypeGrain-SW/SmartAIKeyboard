@@ -151,12 +151,13 @@ The downloads folder holds, under the names they have at their source:
 - `eswiki-<date>-pages-articles-multistream*.bz2` from `https://dumps.wikimedia.org/eswiki/<date>/`: the whole dump or some
   numbered parts. Take one file at a time, with a neutral client name, and compare the SHA-1 with the dump's `dumpstatus.json`.
 - `<code>_sentences.tsv.bz2` from `https://downloads.tatoeba.org/exports/per_language/<code>/`: the language's own, and
-  eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
+  eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that). Danish, Finnish,
+  Norwegian and Slovak also need their neighbours' (swe, nob, dan, ces), which their Wikipedias quote (`NEIGHBOURS`).
 - `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
-  line; `pt` for both kinds of Portuguese. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
+  line; `pt` for both kinds of Portuguese, and the lists' `no` is saved as `nb`. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
-  Romanian and Greek are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
+  Romanian, Greek, Slovak, Bulgarian, Croatian and Serbian are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
   CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
