@@ -39,6 +39,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowClipboardManager
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -299,6 +300,27 @@ class ClipOffMainTest {
             DebugLog.setEnabled(keyboard.service, false)
         }
     }
+    @Test
+    fun `the history is not read beside a save on its way`() {
+        val reads = AtomicInteger()
+        book(ClipBook(object : ClipStorage by saved {
+            override fun read(): String? = null.also { reads.incrementAndGet() }
+        }))
+        val readAhead = checkNotNull(ClipStore.readAhead(app))
+        val saver = ClipStore::class.java.getDeclaredField("saver").apply { isAccessible = true }.get(null) as ExecutorService
+        val saving = CountDownLatch(1)
+        saver.execute { saving.await(20, TimeUnit.SECONDS) }
+        val look = thread { readAhead() }
+        try {
+            look.join(500)
+            assertEquals("read while a save was on its way", 0, reads.get())
+        } finally {
+            saving.countDown()
+        }
+        look.join(10_000)
+        assertEquals(1, reads.get())
+    }
+
     @Test
     fun `the saved text is made only when it is written and later changes stay out of it`() {
         val waiting = mutableListOf<() -> String>()

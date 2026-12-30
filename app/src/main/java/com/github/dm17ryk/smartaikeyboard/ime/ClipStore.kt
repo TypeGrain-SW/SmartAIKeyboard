@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 
@@ -87,18 +88,23 @@ object ClipStore {
     /**
      * Null when the history is in memory. Else a read of its file for a background thread, which gives what
      * takes the result on the main thread, so a copy that comes first does not wait for the disk there.
+     * The file itself is read on the save thread, as in [preload]: another look may have loaded the history
+     * and queued saves by then, and a read beside a write can delete the file being written.
      */
     internal fun readAhead(context: Context): (() -> () -> Unit)? {
         val book = book(context)
         if (book.inMemory) return null
         val storage = book.storage
         return {
-            val read = try {
-                Result.success(storage.read())
-            } catch (e: IOException) {
-                Result.failure(e)
-            }
-            { book.preloaded(read) }
+            val read = saver.submit(Callable {
+                try {
+                    Result.success(storage.read())
+                } catch (e: IOException) {
+                    Result.failure(e)
+                }
+            }).get()
+            val take: () -> Unit = { book.preloaded(read) }
+            take
         }
     }
 
