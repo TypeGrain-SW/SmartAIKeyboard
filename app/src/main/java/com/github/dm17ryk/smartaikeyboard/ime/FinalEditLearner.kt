@@ -198,12 +198,13 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         val own: PersonalModel? = read?.let { ownModel(word.committed, it) },
         val ownTyped: PersonalModel? = if (word.typed == word.committed) own else read?.let { ownModel(word.typed, it) },
     ) {
-        /** The capitals of the language of the word that went in (#1100). */
+        /** The capitals of the language of the word that went in, and of the word as typed (#1100). */
         val casing: Casing get() = Casing.of(own?.lang ?: lang)
+        val typedCasing: Casing get() = Casing.of(ownTyped?.lang ?: lang)
 
         /** The word that went in, and the word as typed, in the small letters of its own language (#1100). */
         val committedLower: String get() = casing.lower(word.committed)
-        val typedLower: String get() = Casing.of(ownTyped?.lang ?: lang).lower(word.typed)
+        val typedLower: String get() = typedCasing.lower(word.typed)
 
         val waits: Boolean get() = read == null
 
@@ -748,16 +749,22 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     /**
      * Makes the small letters of a word at its place in [finalText] (#1100): those of the language that very word was typed
-     * in, by [entries], so that both read alike and "Irak" may stand in two languages in one message. A word not typed as it
-     * is goes by its own language ([languageOf]) or the page's. [dictatedAt]: words that are none of the typed ones.
+     * in, or the word it replaces, by [entries], so that both read alike and "Irak" may stand in two languages in one message.
+     * Any other word goes by its own language ([languageOf]) or the page's. [dictatedAt]: words that are none of the typed ones.
      */
     private fun lowerIn(finalText: String, entries: List<Entry>, dictatedAt: Set<Int>): (String, Int) -> String {
         val page = corrector()?.casing ?: Casing.PLAIN
-        if (page === Casing.PLAIN && entries.all { it.casing === Casing.PLAIN }) return PLAIN_LOWER
-        val typed = entries.flatMap { e -> WORD.findAll(e.word.committed).map { it.value to e.casing } }
+        if (page === Casing.PLAIN && entries.all { it.casing === Casing.PLAIN && it.typedCasing === Casing.PLAIN }) return PLAIN_LOWER
+        val typed = entries.flatMap { e -> WORD.findAll(e.word.committed).map { it.value.lowercase() to e } }
         val words = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
-        val casingAt = align(typed.map { it.first.lowercase() }, words.mapIndexed { fi, w -> if (fi in dictatedAt) DICTATED else w.value.lowercase() })
-            .associate { (ti, fi) -> words[fi].range.first to typed[ti].second }
+        val finals = words.mapIndexed { fi, w -> if (fi in dictatedAt) DICTATED else w.value.lowercase() }
+        val same = align(typed.map { it.first }, finals)
+        val casingAt = HashMap<Int, Casing>()
+        for ((ti, fi) in same) casingAt[words[fi].range.first] = typed[ti].second.casing
+        // A word edited by hand is learned in the language of the one it stands for ([Entry.modelOf]).
+        for ((ti, fi) in replacements(same, typed.size, finals.size)) if (fi !in dictatedAt) {
+            casingAt[words[fi].range.first] = typed[ti].second.let { e -> if (e.word.corrected && finals[fi] == e.word.typed.lowercase()) e.typedCasing else e.casing }
+        }
         return { word, at -> (casingAt[at] ?: languageOf(word)?.let(Casing::of) ?: page).lower(word) }
     }
 

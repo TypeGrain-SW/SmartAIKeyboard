@@ -68,6 +68,18 @@ class TurkishLearningTest {
     }
 
     @Test
+    fun `a word edited by hand goes by the language of the one it replaces`() {
+        type("Irmak")
+        page = english
+        type("Ilinois")
+        page = turkish
+        learner.finish("Irmak Illinois")
+        assertEquals("the page on the screen says nothing", 1.0, english.personal!!.wordCount("illinois"), 0.0)
+        assertEquals(0.0, english.personal!!.wordCount("ıllinois"), 0.0)
+        assertEquals(1.0, turkish.personal!!.wordCount("ırmak"), 0.0)
+    }
+
+    @Test
     fun `a phrase is learned with a small first letter and offered with its capital`() {
         repeat(3) {
             type("Işık var")
