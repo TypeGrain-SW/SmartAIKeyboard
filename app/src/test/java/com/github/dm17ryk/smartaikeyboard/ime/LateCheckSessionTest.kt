@@ -42,7 +42,8 @@ class LateCheckSessionTest {
     private val ru = TestData.corrector("ru")
     /** Null while the dictionary loads. */
     private var corrector: Corrector? = null
-    private val session = AutocorrectSession(editor) { corrector }
+    private var now = 0L
+    private val session = AutocorrectSession(editor) { corrector }.also { it.clock = { now } }
     private val events = ArrayList<Pair<String, Map<String, Any?>>>()
     private val committed = ArrayList<CommittedWord>()
 
@@ -121,8 +122,52 @@ class LateCheckSessionTest {
     fun `backspace right after a late correction puts back what was typed`() {
         type("привкт ")
         ready()
+        now += 1500
         session.onBackspace { editor.deleteBefore(1) }
         assertEquals("привкт", editor.toString())
+    }
+
+    @Test
+    fun `backspace too soon to have seen a late correction only deletes, and nothing is learned (#1056)`() {
+        for (after in listOf(300L, AutocorrectSession.UNSEEN_MS - 1)) {
+            editor.text.setLength(0)
+            session.reset()
+            corrector = null
+            events.clear()
+            val undone = ArrayList<String>()
+            session.onUndone = { restored, _, _ -> undone += restored }
+            type("привкт ")
+            assertTrue(ready())
+            now += after
+            session.onBackspace { editor.deleteBefore(1) }
+            assertEquals("$after ms", "привет", editor.toString())
+            now += 1500
+            assertNull("the undo is over", session.correctionToTakeBack)
+            type(" как ")
+            assertEquals("привет как ", editor.toString())
+            assertTrue(undone.isEmpty())
+            assertTrue(events.none { it.first == "undo" || it.first == "undo_kept" })
+        }
+    }
+
+    @Test
+    fun `the toolbar takes a late correction back at once (#1056)`() {
+        type("привкт ")
+        ready()
+        assertEquals("привет " to "привкт", session.correctionToTakeBack)
+        editor.deleteBefore("привет ".length) // the caller selects what the correction put in
+        assertTrue(session.undoCorrection())
+        assertEquals("привкт", editor.toString())
+    }
+
+    @Test
+    fun `the user's own correction after a late one is Backspace's at once (#1056)`() {
+        type("привкт пожлуйс")
+        assertFalse(ready())
+        type("та ")
+        assertEquals("привет пожалуйста ", editor.toString())
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("привет пожлуйста", editor.toString())
     }
 
     @Test
@@ -130,6 +175,7 @@ class LateCheckSessionTest {
         type("привкт пожлуйста ")
         assertTrue(ready())
         assertEquals("привет пожалуйста ", editor.toString())
+        now += 1500
         session.onBackspace { editor.deleteBefore(1) }
         assertEquals("привет пожлуйста", editor.toString())
     }
