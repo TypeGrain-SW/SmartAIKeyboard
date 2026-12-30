@@ -2,11 +2,16 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.engine.Languages
+import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +70,20 @@ class WrongLetterListsTest {
         fun others(here: KeyboardLanguage) = lists().asked(here, listOf(shared, bulgarian))!!.others.map { it.first }
         assertEquals(listOf("en", "es"), others(bulgarian))
         assertEquals(listOf("bg"), others(shared))
+    }
+
+    @Test
+    fun `a language that shares the letters is read on the keys of this page`() {
+        val rows = english.spec.letterRows.map { row -> row.keys.map { it.label } }
+        fun corrector(rows: List<List<String>>) = Languages.buildCorrector(TestData.source("en").rules, Lexicon.build(mapOf("zeit" to 5L)), rows, true)
+        val page = corrector(rows)
+        val other = corrector(rows.reversed())
+        val shared = english.copy(shares = listOf(english.copy(id = "de")))
+        assertNotSame(page.keyGeometry, other.keyGeometry)
+        assertEquals(null, lists().shared(shared, listOf(shared), page) { null })
+        assertEquals("en", lists().shared(shared, listOf(shared), page) { other }!!.reading("", null, emptyList(), emptyList()).lead.lang)
+        assertSame(page.keyGeometry, other.keyGeometry)
+        assertEquals("other letters", null, lists().shared(english, listOf(english, bulgarian), page) { other })
     }
 
     @Test

@@ -74,6 +74,8 @@ data class CommittedWord(
      * again; null for a word typed from its first letter. Made from a dictated word, it teaches nothing (#947).
      */
     val pickedUp: String? = null,
+    /** The language that answered for the word when several share the page (#980): what is told of its corrections goes there; null: the page's. */
+    val by: String? = null,
 )
 
 /**
@@ -199,6 +201,11 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
         /** These only of an entry that no longer [waits]. */
         val page: PersonalModel get() = checkNotNull(read) { "the dictionary is still loading" }
+
+        /** The model of the language that corrected the word, or left it alone: it becomes gentler or bolder (#980). */
+        val fixer: PersonalModel get() = answered ?: page
+        /** Looked up now, as [own] is: that language may be let go before the field ends. */
+        private val answered: PersonalModel? = word.by?.takeIf { read != null && it != read.lang }?.let(correctorOf)?.personal
         val model: PersonalModel get() = checkNotNull(own) { "the dictionary is still loading" }
         val typedModel: PersonalModel get() = checkNotNull(ownTyped) { "the dictionary is still loading" }
 
@@ -677,7 +684,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         val typed = undone.word.typed.lowercase()
         val corrected = undone.word.committed.lowercase()
         if (CapitalUses.capitalAdded(undone.word) && !undone.word.startOfSentence && corrected == typed) undoCapital(undone)
-        undone.page.learnRejectedCorrection(typed, corrected)
+        undone.fixer.learnRejectedCorrection(typed, corrected)
+        if (undone.fixer !== undone.page) onModelChanged(undone.fixer)
         rejectedHere += typed to corrected
         if (kept && source == WordSource.UNDO && typed != corrected) undoneHere += typed
         var count: Double? = null
@@ -802,7 +810,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val (token, entry) = typedTokens[ti]
             val final = finalTokens[fi]
             val model = entry.modelOf(final)
-            if (fix(entry, token, final, finalCapital[fi], previousIn(model, fi, modelAt), model, usesBefore(model, final), learnPair = true)) changed += listOf(model, entry.page)
+            if (fix(entry, token, final, finalCapital[fi], previousIn(model, fi, modelAt), model, usesBefore(model, final), learnPair = true)) changed += listOf(model, entry.page, entry.fixer)
         }
         // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = matches.mapTo(HashSet()) { it.first } + replaced.map { it.first }
@@ -824,7 +832,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val model = entry.modelOf(final)
             // The retyped word was already counted as kept.
             val uses = usesBefore(model, final)
-            if (fix(entry, token, final, finalCapital[fi], previous = null, model = model, usesBefore = uses, learnPair = false)) changed += listOf(model, entry.page)
+            if (fix(entry, token, final, finalCapital[fi], previous = null, model = model, usesBefore = uses, learnPair = false)) changed += listOf(model, entry.page, entry.fixer)
         }
         // The words this message typed, by their place in the final text: kept as typed, or a typo fixed by
         // hand (a word rewritten into another may have been pasted).
@@ -1032,7 +1040,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         if (w.corrected && final == typed) {
             // Reverted the keyboard's correction: the typed word was right. A dictionary word is kept
             // as typed at once; an unknown one joins once confirmed.
-            entry.page.learnRejectedCorrection(typed, token)
+            entry.fixer.learnRejectedCorrection(typed, token)
             val added = c != null && (confirmed || c.isKnown(final)) && c.addUserWord(final, WordSource.UNDO)
             trace("learn_revert", withFlag(w, listOf("typed" to typed, "corrected" to token, "added" to added) + about))
         } else {
@@ -1042,7 +1050,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val missed = notTypo == null && !w.corrected && !w.picked && final in w.heldBack
             if (notTypo == null) {
                 model.learnFix(typed, final)
-                if (missed) entry.page.learnMissedCorrection()
+                if (missed) entry.fixer.learnMissedCorrection()
             }
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true

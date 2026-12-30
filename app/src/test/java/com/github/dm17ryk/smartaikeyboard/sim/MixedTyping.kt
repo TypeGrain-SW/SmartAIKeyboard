@@ -18,12 +18,8 @@ internal data class MixedPair(val main: String, val other: String) {
         /** The pairs with messages. */
         val ALL = listOf(MixedPair("ru", "en"), MixedPair("he", "en"))
 
-        /**
-         * English with Spanish waits for the Spanish words (#965): then its files are written
-         * (`<set>_en-es.txt`) and the pair moves to [ALL]. Both languages have the same letters, so
-         * [MixedMessages.byLetters] can tell none of its words: that is what #978 and #980 must do better.
-         */
-        val PLANNED = listOf(MixedPair("en", "es"))
+        /** The pairs with the same letters (#980): their words are in packs, so [SameLettersEvalTest] measures them. */
+        val SAME_LETTERS = listOf(MixedPair("en", "es"), MixedPair("ru", "uk"))
     }
 }
 
@@ -144,7 +140,7 @@ internal object MixedRun {
             for (message in messages) {
                 val typed = type(message, pair, habit, keyboards, typists)
                 val raw = TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf = correctorOf)
-                val fixed = TypingSimulator.replay(typed.strokes, pair.main, correct = true, { MixedLanguages.seenFrom(it, pair, correctorOf(it)) }, correctorOf)
+                val fixed = TypingSimulator.replay(typed.strokes, pair.main, correct = true, { MixedLanguages.seenFrom(it, pair, correctorOf(it)) }, correctorOf = correctorOf)
                 count(tallies, pair, message, typed, raw.text, fixed.text, correctorOf)
             }
         }
