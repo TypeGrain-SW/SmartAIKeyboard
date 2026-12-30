@@ -142,5 +142,6 @@ object Languages {
         rareSpellingSlipLength = rules.rareSpellingSlipLength,
         gluedParticles = rules.gluedParticles,
         letterMarks = rules.letterMarks,
+        nounRules = NounRules.of(rules, lexicon, properNouns, bigrams),
     )
 }
