@@ -22,7 +22,9 @@ import androidx.annotation.RequiresApi
  * - every edit of the keyboard goes through [guard], which ends the mark first, whoever sends the edit;
  * - the service ends it ([clear]) before it handles a key, a pick, a tool, a field change or its hiding, and with
  *   the offer itself;
- * - a report of the cursor anywhere else ends it ([reported]).
+ * - a report of the cursor anywhere else ends it ([reported]);
+ * - an editor that refuses to end it gets it moved off the word ([end]); one that refuses that too gets no text
+ *   and no delete until it does ([Guard.atCursor]), as they would go to the word.
  *
  * It is put only between keys, [DELAY_MS] after the offer, so quick typing never meets it and no key does more
  * for it than end it; and only where all is sure: every report of the keyboard's edits is in, no text is
@@ -49,11 +51,14 @@ internal class OfferMark(
         /** Runs [read], its reads of the editor limited in time. */
         fun limited(read: () -> Unit)
 
+        /** One read of the editor: null, and the editor not asked, when the reads before it took too long. */
+        fun <T> read(ask: () -> T?): T?
+
         /** The mark was set or ended: the report to come is the keyboard's, not the user's. */
         fun marked()
     }
 
-    /** The word marked, and the cursor then; null with no mark. */
+    /** The word marked, also while the editor refuses to end it, and the cursor then; null with no mark. */
     private var mark: Pair<Int, Int>? = null
     private var cursor = -1
 
@@ -89,8 +94,9 @@ internal class OfferMark(
         if (editor != null) end(editor) else mark = null
     }
 
-    /** Another field: what is known of the last editor says nothing of this one. */
-    fun fieldStarted() {
+    /** Another field, or the same one again ([restarting]): what is known of the last editor says nothing of this one. */
+    fun fieldStarted(restarting: Boolean) {
+        if (!restarting) mark = null // went with its field
         clear()
         ended = null
         distrusted = false
@@ -103,8 +109,9 @@ internal class OfferMark(
     fun reported(start: Int, end: Int, composing: Pair<Int, Int>?) {
         val now = mark
         if (now != null) {
-            if (start != cursor || end != cursor || composing != null && composing != now) clear()
-            return
+            if (start == cursor && end == cursor && (composing == null || composing == now)) return
+            if (end >= 0) cursor = end
+            return clear()
         }
         if (composing != null && composing == ended && expected.openStates == 0) {
             distrusted = true
@@ -134,26 +141,33 @@ internal class OfferMark(
 
     /** Whether the editor's cursor is at [at] right now, with [text] right before it, no letter glued to its start. */
     private fun holds(editor: InputConnection, at: Int, text: String): Boolean {
-        val field = timing.editorCall(read = true) { editor.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 1 }, 0) } ?: return false
+        val field = host.read { editor.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 1 }, 0) } ?: return false
         if (field.selectionStart < 0 || field.selectionStart != field.selectionEnd || field.startOffset + field.selectionStart != at) return false
-        val before = timing.editorCall(read = true) { editor.getTextBeforeCursor(text.length + 1, 0) }?.toString() ?: return false
+        val before = host.read { editor.getTextBeforeCursor(text.length + 1, 0) }?.toString() ?: return false
         if (!before.endsWith(text)) return false
         val glued = before.getOrNull(before.length - text.length - 1) ?: return at == text.length
         return !glued.isLetterOrDigit()
     }
 
-    /** Ends the mark in [editor]: the text and the cursor stay as they are. */
-    private fun end(editor: InputConnection) {
-        ended = mark ?: return
-        mark = null
+    /**
+     * Ends the mark in [editor]: the text and the cursor stay as they are. An editor that refuses is asked to
+     * make the region an empty one at the cursor, and gets no other mark. False when it refuses that too: the
+     * mark is still on its word, and the next edit tries again.
+     */
+    private fun end(editor: InputConnection): Boolean {
+        ended = mark ?: return true
         if (timing.editorCall(read = false) { editor.finishComposingText() }) {
+            mark = null
             expected.finishedComposing()
             cursorText.finishedComposing()
         } else {
+            distrusted = true
+            if (timing.editorCall(read = false) { editor.setComposingRegion(cursor, cursor) }) mark = null
             expected.unknown()
             cursorText.unknownEdit()
         }
         host.marked()
+        return mark == null
     }
 
     /** [editor], with the mark ended before anything that may change its text or move its cursor. */
@@ -165,23 +179,26 @@ internal class OfferMark(
             return edit()
         }
 
-        override fun commitText(text: CharSequence?, newCursorPosition: Int) = unmarked { super.commitText(text, newCursorPosition) }
-        override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = unmarked { super.setComposingText(text, newCursorPosition) }
+        /** An edit that goes to the composing text where there is some: not sent, as refused, while the mark cannot be ended. */
+        private inline fun atCursor(edit: () -> Boolean): Boolean = (mark == null || end(editor)) && edit()
+
+        override fun commitText(text: CharSequence?, newCursorPosition: Int) = atCursor { super.commitText(text, newCursorPosition) }
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = atCursor { super.setComposingText(text, newCursorPosition) }
         override fun setComposingRegion(start: Int, end: Int) = unmarked { super.setComposingRegion(start, end) }
         override fun finishComposingText() = unmarked { super.finishComposingText() }
-        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = unmarked { super.deleteSurroundingText(beforeLength, afterLength) }
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = atCursor { super.deleteSurroundingText(beforeLength, afterLength) }
         override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int) =
-            unmarked { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
+            atCursor { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
         override fun sendKeyEvent(event: KeyEvent?) = unmarked { super.sendKeyEvent(event) }
         override fun setSelection(start: Int, end: Int) = unmarked { super.setSelection(start, end) }
         override fun performEditorAction(editorAction: Int) = unmarked { super.performEditorAction(editorAction) }
         override fun performContextMenuAction(id: Int) = unmarked { super.performContextMenuAction(id) }
         override fun performPrivateCommand(action: String?, data: Bundle?) = unmarked { super.performPrivateCommand(action, data) }
-        override fun commitCompletion(text: CompletionInfo?) = unmarked { super.commitCompletion(text) }
+        override fun commitCompletion(text: CompletionInfo?) = atCursor { super.commitCompletion(text) }
         override fun commitCorrection(correctionInfo: CorrectionInfo?) = unmarked { super.commitCorrection(correctionInfo) }
         @RequiresApi(Build.VERSION_CODES.N_MR1)
         override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?) =
-            unmarked { super.commitContent(inputContentInfo, flags, opts) }
+            atCursor { super.commitContent(inputContentInfo, flags, opts) }
     }
 
     companion object {

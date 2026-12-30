@@ -34,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -387,6 +388,74 @@ class OfferMarkServiceTest {
         assertEquals("in th morning cat ", text())
     }
 
+    @Test
+    fun `an editor that refuses to end the mark gets it moved off the word, and no other in this field`() {
+        marking()
+        editor.refusesEnd = true
+        editor.met.clear()
+        key("c")
+        assertEquals("in th morning c", text())
+        assertEquals(emptyList<String>(), editor.met)
+        reportAll()
+        type("at ")
+        assertEquals("in th morning cat ", text())
+        assertEquals("marked once", 1, editor.regions)
+    }
+
+    @Test
+    fun `while the mark cannot be ended at all no letter or delete reaches the word`() {
+        for (typed in listOf("cat", "\b\b\b", " ", ",")) {
+            fresh()
+            marking()
+            editor.refusesEnd = true
+            editor.refusesRegion = true
+            type(typed)
+            // A Delete sent as a key goes to the cursor, mark or not.
+            assertEquals(typed.map { it.code }.toString(), if (typed[0] == '\b') "in th morning" else "in th morning ", text())
+            assertEquals("th", marked())
+        }
+    }
+
+    @Test
+    fun `once the editor ends the mark after all, typing goes on at the cursor`() {
+        marking()
+        editor.refusesEnd = true
+        editor.refusesRegion = true
+        type("c") // refused, as by an editor that takes no edit at all
+        editor.refusesEnd = false
+        editor.refusesRegion = false
+        type("at ")
+        assertEquals("in th morning at ", text())
+        assertNull(marked().takeIf { it == "th" })
+    }
+
+    @Test
+    fun `a mark that could not be ended does not stop the typing in the next field`() {
+        marking()
+        editor.refusesEnd = true
+        editor.refusesRegion = true
+        type("c")
+        fresh()
+        editor.refusesEnd = true
+        type("cat")
+        assertEquals("cat", text())
+    }
+
+    @Test
+    fun `a slow editor is asked once and gets no mark`() {
+        type("in th morning ")
+        settle()
+        assertNotNull(offer())
+        val limit = field("readLimit") as ReadLimit
+        val cuts = limit.cuts
+        editor.slowMs = 1000
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(OfferMark.DELAY_MS + 10))
+        assertEquals("the mark's first read", 1, editor.slowReads)
+        assertEquals("and no other", 0, editor.readsAfterSlow)
+        assertEquals("the read is cut, as a key's is", cuts + 1, limit.cuts)
+        assertEquals(0, editor.regions)
+    }
+
     // ------------------------------------------------------------------ cost and log
 
     @Test
@@ -425,6 +494,12 @@ class OfferMarkServiceTest {
         var noText = false
         var noExtracted = false
         var refusesRegion = false
+        /** The composing text stays when told to end. */
+        var refusesEnd = false
+        /** How long the mark's first read takes it, and the reads that came after such a slow one. */
+        var slowMs = 0L
+        var slowReads = 0
+        var readsAfterSlow = 0
         private var markOn = false
 
         private fun edit(name: String) {
@@ -436,12 +511,26 @@ class OfferMarkServiceTest {
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { edit("commit"); return super.commitText(text, newCursorPosition) }
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { edit("compose"); return super.setComposingText(text, newCursorPosition) }
         override fun setComposingRegion(start: Int, end: Int): Boolean {
+            if (refusesRegion) { calls++; return false }
+            if (start == end) markOn = false // an empty region is an end too
             edit("region")
-            if (refusesRegion) return false
             if (session().currentWord.isEmpty() && end < edit.selectionStart) { regions++; markOn = true }
             return super.setComposingRegion(start, end)
         }
-        override fun finishComposingText(): Boolean { calls++; markOn = false; return super.finishComposingText() }
+        override fun finishComposingText(): Boolean {
+            calls++
+            if (refusesEnd) return false
+            markOn = false
+            return super.finishComposingText()
+        }
+
+        private fun read(slow: Boolean = false) {
+            calls++
+            if (slowReads > 0) readsAfterSlow++
+            if (!slow || slowMs == 0L) return
+            slowReads++
+            ShadowSystemClock.advanceBy(Duration.ofMillis(slowMs))
+        }
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean { edit("delete"); return super.deleteSurroundingText(beforeLength, afterLength) }
         override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
             edit("delete code points"); return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
@@ -463,12 +552,12 @@ class OfferMarkServiceTest {
             return true
         }
 
-        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { calls++; return if (noText) null else super.getTextBeforeCursor(n, flags) }
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { read(); return if (noText) null else super.getTextBeforeCursor(n, flags) }
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { calls++; return if (noText) null else super.getTextAfterCursor(n, flags) }
         override fun getSelectedText(flags: Int): CharSequence? { calls++; return super.getSelectedText(flags) }
         override fun getCursorCapsMode(reqModes: Int): Int { calls++; return super.getCursorCapsMode(reqModes) }
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
-            calls++; return if (noExtracted) null else super.getExtractedText(request, flags)
+            read(slow = request?.hintMaxChars == 1); return if (noExtracted) null else super.getExtractedText(request, flags)
         }
         override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
             calls++; return if (noText) null else super.getSurroundingText(beforeLength, afterLength, flags)

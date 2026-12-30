@@ -626,6 +626,7 @@ class LlmKeyboardService : InputMethodService() {
             get() = if (historyAllowed && !fieldHadIncognito && rememberAllowed(currentInputEditorInfo) && session.correctionEnabled &&
                 selectionFresh && !selectionUnsure && !composingNotOurs && selStart == selEnd) selEnd else -1
         override fun limited(read: () -> Unit) = readLimit.during(SNAPSHOT_KIND) { if (!readLimit.refusing) read() }
+        override fun <T> read(ask: () -> T?): T? = readLimit.read(null) { keyTiming.editorCall(read = true) { ask() } }
         override fun marked() { editedSinceReport = true }
     })
 
@@ -1630,7 +1631,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        offerMark.fieldStarted()
+        offerMark.fieldStarted(restarting)
         cancelLens()
         // Another field: the microphone goes off (#947). The same one restarted (some apps do that after every text) goes on.
         val sameField = restarting && FieldKey.of(attribute).let { it != null && it == fieldKey }
