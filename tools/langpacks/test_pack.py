@@ -142,6 +142,12 @@ class Pack(unittest.TestCase):
         self.assertEqual((german['format'], german['minFormat']), (7, 7))
         self.assertLess(make_pack.manifest_of('es', 1, {}, [])['minFormat'], 7)
 
+    def test_packs_without_noun_capitals_name_their_joints(self):
+        dutch = make_pack.manifest_of('nl', 1, {}, [])
+        self.assertEqual((dutch['rules'], dutch['format'], dutch['minFormat']), ({'compoundJoints': ['s', 'en', 'e']}, 9, 9))
+        self.assertEqual([lang for lang in ('da', 'fi', 'hu', 'nb', 'sv') if 'compoundJoints' in make_pack.rules_of(lang)], ['da', 'nb', 'sv'])
+        self.assertEqual(make_pack.manifest_of('de', 1, {}, [])['minFormat'], 7)  # as before
+
     def test_the_elided_letter_is_a_word_but_no_name(self):
         with tempfile.TemporaryDirectory() as root:
             talk, wiki = os.path.join(root, 'talk.txt'), os.path.join(root, 'wiki.txt')
