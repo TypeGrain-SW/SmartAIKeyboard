@@ -39,7 +39,7 @@ class NounRules private constructor(
      * a letter away from a common word, which is a slip of it far more often ([hasCommonNeighbour]).
      */
     fun isCompound(word: String): Boolean {
-        if (joints == null || word.length !in 2 * MIN_SHORT..MAX_COMPOUND || !word.all(Char::isLetter)) return false
+        if (joints == null || word.length !in 2 * MIN_SHORT..MAX_WORD || !word.all(Char::isLetter)) return false
         last?.let { (asked, answer) -> if (asked == word) return answer }
         val answer = parts(word, MAX_PARTS, MIN_SHORT) && !isJoinedPair(word) && !hasCommonNeighbour(word)
         last = word to answer
@@ -101,21 +101,38 @@ class NounRules private constructor(
         return text.takeIf { logProb >= own + LISTED_LEAD && !hasOfferedLetter(it) }
     }
 
-    /** [result] with the spelling [spellingOf] holds back offered second ("weiß" for "weiss"), and never put in. */
+    /**
+     * Whether [text] is the word [typed] of the list with one of the [offeredLetters] for letters typed out ("weiß" for
+     * "weiss"): both are right, so it is only offered, whatever the words around it say.
+     */
+    fun onlyOffers(typed: String, text: String): Boolean {
+        val word = typed.lowercase()
+        val other = text.lowercase()
+        return other.count { it in offeredLetters } > word.count { it in offeredLetters } && typedOut(other) == typedOut(word) && lexicon.contains(word)
+    }
+
+    /** [word] with its letters typed out ("weiß" as "weiss"). */
+    private fun typedOut(word: String): String = digraphs.entries.fold(word) { text, (typed, letter) -> text.replace(letter, typed) }
+
+    /** [result] with the spelling [spellingOf] holds back offered second ("weiß" for "weiss"), and never put in ([onlyOffers]). */
     fun withOffer(result: Corrector.Result): Corrector.Result {
+        val fix = result.autoCorrection
+        return if (fix == null || !onlyOffers(result.typed, fix)) offered(result)
+        else offered(result.copy(autoCorrection = null, kept = result.kept ?: Corrector.Kept.OFFERED, capitalized = false))
+    }
+
+    private fun offered(result: Corrector.Result): Corrector.Result {
         val word = result.typed.lowercase()
         val own = (if (digraphs.isEmpty()) null else lexicon.logProb(word)) ?: return result
         val (spelling, logProb) = best(word) ?: return result
         if (!hasOfferedLetter(spelling) || logProb < own + OFFER_LEAD) return result
         val text = Corrector.matchCase(result.typed, spelling)
         if (text == result.typed || text == result.typed.uppercase()) return result
-        val auto = result.autoCorrection?.takeUnless { it.equals(text, ignoreCase = true) }
         val others = result.suggestions.filterNot { it.text.equals(text, ignoreCase = true) }
         val offer = Corrector.Suggestion(text, logProb, 0.0, Corrector.Kind.CORRECTION)
         return result.copy(
             suggestions = (others.take(OFFERED_AT) + offer + others.drop(OFFERED_AT)).take(maxOf(result.suggestions.size, OFFERED_AT + 1)),
-            autoCorrection = auto,
-            kept = if (auto == null) result.kept ?: Corrector.Kept.OFFERED else result.kept,
+            kept = if (result.autoCorrection == null) result.kept ?: Corrector.Kept.OFFERED else result.kept,
         )
     }
 
@@ -123,7 +140,7 @@ class NounRules private constructor(
 
     /** The commonest word of the list that [word] is with some of its [digraphs] read as their letter. */
     private fun best(word: String): Pair<String, Double>? {
-        if (digraphs.isEmpty() || digraphs.keys.none { it in word }) return null
+        if (word.length > MAX_WORD || digraphs.keys.none { it in word }) return null
         var found: Pair<String, Double>? = null
         fun read(at: Int, made: String, changes: Int) {
             if (at == word.length) {
@@ -149,7 +166,8 @@ class NounRules private constructor(
         private const val MAX_PARTS = 3
         private const val MIN_PART = 4
         private const val MIN_SHORT = 3
-        private const val MAX_COMPOUND = 40
+        /** No longer word is looked at: [best] goes one call deeper with each letter. */
+        private const val MAX_WORD = 40
         private const val LETTER_WORDS = 3000
         private const val MAX_CHANGES = 3
         private const val OFFERED_AT = 1

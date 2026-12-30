@@ -2629,7 +2629,9 @@ class Corrector(
      */
     private fun looksLikeName(typed: String, previous: String?): Boolean {
         if (isAcronym(typed)) return true
-        return nounRules?.capitals != true && typed.firstOrNull(Char::isLetter)?.isUpperCase() == true && previous != BigramModel.START
+        // Where nouns have a capital it tells a name only of a word the list marks as one ([ProperNouns.isCapitalOnly]).
+        if (nounRules?.capitals == true && !properNouns.isCapitalOnly(typed)) return false
+        return typed.firstOrNull(Char::isLetter)?.isUpperCase() == true && previous != BigramModel.START
     }
 
     /**
@@ -3443,7 +3445,8 @@ class Corrector(
         val word = if (found.shown != found.shown.lowercase()) found.shown else matchCase(current, found.text)
         if (word == current) return null
         // An acronym or a name typed so ("TH", "Th" after a word) is kept, as [keepName] keeps it: offered only.
-        val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context)
+        val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context) &&
+            nounRules?.onlyOffers(typed, word) != true
         return RecheckBack(word, bestLead, bestEvidence, made = made)
     }
 

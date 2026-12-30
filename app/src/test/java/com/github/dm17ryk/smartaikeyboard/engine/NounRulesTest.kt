@@ -20,8 +20,8 @@ class NounRulesTest {
     private val pairs = BigramModel.load(PAIRS.reader().buffered(), lexicon)
     private val slips = SpellingSlips.load("a\tä\t0.3\tkeys\no\tö\t0.3\tkeys\ns\tß\t0.3\tkeys\nu\tü\t0.3\tkeys\n".reader().buffered())
 
-    private fun corrector(rules: LanguageRules) =
-        Languages.buildCorrector(rules, lexicon, TestData.letterRows("en"), true, bigrams = pairs, properNouns = names, spellingSlips = slips)
+    private fun corrector(rules: LanguageRules, words: Lexicon = lexicon, bigrams: BigramModel = pairs, properNouns: ProperNouns = names) =
+        Languages.buildCorrector(rules, words, TestData.letterRows("en"), true, bigrams = bigrams, properNouns = properNouns, spellingSlips = slips)
 
     private val de = corrector(german)
     private val before = corrector(LanguageRules.DEFAULT)
@@ -78,6 +78,34 @@ class NounRulesTest {
         val girl = own.correct("Maedchen", "das")
         assertNotEquals("Mädchen", girl.autoCorrection)
         assertFalse(girl.suggestions.any { it.text.equals("Mädchen", ignoreCase = true) })
+    }
+
+    @Test
+    fun `the Swiss spelling stays when the next word speaks for the other one`() {
+        val more = BigramModel.load((PAIRS + "ich weiß\t90000\nweiß nicht\t90000\n").reader().buffered(), lexicon)
+        val own = corrector(german, bigrams = more)
+        val result = own.correct("weiss", "ich")
+        assertNull(result.autoCorrection)
+        val again = own.recheckBack(result, "weiss", "ich", "ich", "nicht")
+        assertEquals("weiß", again?.word)
+        assertFalse(again!!.made)
+    }
+
+    @Test
+    fun `a name the list marks as one keeps its capital`() {
+        val words = Lexicon.load((WORDS + "danke 30000\n".replace(' ', '\t')).reader().buffered())
+        val marked = ProperNouns.load((NAMES + "Anke ^\n").reader().buffered())
+        val more = BigramModel.load(PAIRS.reader().buffered(), words)
+        for (rules in listOf(LanguageRules.DEFAULT, german)) {
+            assertNull(corrector(rules, words, more, marked).correct("Anke", "ich", ownCapital = true).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a very long word is left alone`() {
+        val long = "x".repeat(3000) + "ae"
+        assertNull(de.correct(long, "die").autoCorrection)
+        assertFalse(de.isKnown(long))
     }
 
     @Test
