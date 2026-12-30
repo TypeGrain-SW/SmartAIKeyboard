@@ -417,22 +417,15 @@ private class LearnedWordsScreen(private val ctx: Context) {
         }
     }
 
-    /**
-     * [word] of the shown language becomes [to] in the list of [home]. Both changes are asked for at once, so the page
-     * may go meanwhile; the owner makes them in order, and the word leaves its list only once the other one has it.
-     */
-    private fun move(word: String, to: String, home: String, report: (String?) -> Unit) {
-        val from = lang
-        val entry = stores?.get(from)?.get(word) ?: return report(ctx.getString(R.string.learned_change_failed))
-        var taken = false // read and written on the owner's thread only
-        change({ words -> words.takeIn(entry, to).also { taken = it } }, home)
-        change({ taken && it.remove(word, RemovedReason.EDITED, now(), note = to) }, from) { edited ->
+    /** [word] of the shown language becomes [to] in the list of [home], which is shown then ([PersonalData.moveWord]). */
+    private fun move(word: String, to: String, home: String, report: (String?) -> Unit) =
+        moveLearnedWord(ctx, lang, word, home, to) { edited ->
             val failed = edited == null || edited == PersonalData.Edited.UNCHANGED
+            render()
+            reloadCapitals()
             if (!failed) show(home)
             report(if (failed) ctx.getString(R.string.learned_change_failed) else null)
         }
-    }
-
     private fun addWord() = wordDialog(
         ctx.getString(R.string.learned_add_title, languageName(ctx, lang, inText = true)), "", ctx.getString(R.string.never_suggest_add_action),
     ) { typed, report ->

@@ -226,6 +226,21 @@ class LearnedWordsPageTest {
     }
 
     @Test
+    fun `a word edited into another language stays in the old list too when the new one is not saved (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            PersonalStore.of(app).failingSaves = 1
+            submit("שלום")
+            assertEquals(activity.getString(R.string.learned_change_not_saved), ShadowToast.getTextOfLatestToast())
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            // What a phone that stops now has at its next start: the word is not lost.
+            assertTrue("zorbly" in PersonalStore.of(app).loadWords("en")!!)
+            assertTrue("zorbly" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
     fun `a word edited to letters of no language that is on stays as it was (#1086)`() {
         writeWords("en", listOf("zorbly"))
         withPage { activity ->
