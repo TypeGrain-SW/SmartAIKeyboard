@@ -36,7 +36,7 @@ class NounRulesTest {
 
     @Test
     fun `a noun typed without its umlaut is put right and keeps its capital`() {
-        for ((typed, meant) in listOf("Stadte" to "Städte", "Madchen" to "Mädchen", "Tur" to "Tür", "stadte" to "städte")) {
+        for ((typed, meant) in listOf("Stadte" to "Städte", "Madchen" to "Mädchen", "Tur" to "Tür", "stadte" to "Städte")) {
             assertEquals(typed, meant, de.correct(typed, "die").autoCorrection)
         }
     }
