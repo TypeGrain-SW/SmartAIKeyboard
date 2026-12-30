@@ -1856,6 +1856,18 @@ class UndoRedoTest {
     }
 
     @Test
+    fun aWordUndoneDeletedAndTypedAgainStays() {
+        start(corrects = true, separate = false)
+        type("a fsr ")
+        assertEquals("a far ", text())
+        choose("Undo the fix  far → fsr")
+        repeat(3) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
+        assertEquals("a ", text())
+        type("fsr ")
+        assertEquals("a fsr ", text())
+    }
+
+    @Test
     fun menuFixAndRedo() {
         start(corrects = true, separate = false)
         type("a fsr ")
