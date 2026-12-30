@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.View.MeasureSpec
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -32,6 +31,9 @@ class KeyPopup(private val context: Context) {
      */
     var textScale: Float = 1f
 
+    /** The keys the previews' window lies over; without it, the whole window of the tapped key. */
+    var keys: View? = null
+
     /** Colors of the bubble, its text and the picked option (from the keyboard theme). */
     fun setColors(background: Int, text: Int, selected: Int = selectedColor) {
         this.background = background
@@ -42,6 +44,11 @@ class KeyPopup(private val context: Context) {
     private fun rounded(color: Int, radiusDp: Int) = popupTile(color, dp(radiusDp))
 
     // ---- state ----
+    /** The previews, in turns: the last key's may still be fading out as the next one's comes (#894). */
+    private val previews = List(2) { PreviewBubble(context) }
+    private var previewAt = 0
+    private val stage = PreviewStage(context)
+    /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
     private var grid: LinearLayout? = null
     /** Option views by grid position: rows[0] is the row right above the key. */
@@ -54,19 +61,19 @@ class KeyPopup(private val context: Context) {
     fun showSingle(anchor: View, text: String) {
         hideAll()
         val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
-        val box = LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = rounded(this@KeyPopup.background, 10)
-            addView(tile)
-        }
-        box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        val w = maxOf(box.measuredWidth, anchor.width)
-        val h = maxOf(box.measuredHeight, (anchor.height * 1.3f).toInt())
+        previewAt = (previewAt + 1) % previews.size
+        val bubble = previews[previewAt]
+        val (wantW, wantH) = bubble.fill(tile, rounded(background, 10), dp(4))
+        val w = maxOf(wantW, anchor.width)
+        val h = maxOf(wantH, (anchor.height * 1.3f).toInt())
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
-        show(box, anchor, w, h, xOff = left - loc[0])
+        // The bubble stands on the key's top edge, in the coordinates of the keyboard's window.
+        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+        val top = at[1] - h
+        stage.open(keys ?: anchor.rootView, upTo = top - dp(SHADOW_DP))
+        bubble.show(stage.floor, x = at[0] + left - loc[0], y = top - stage.top, w, h, elevation = dp(4).toFloat())
     }
 
     /**
@@ -151,6 +158,15 @@ class KeyPopup(private val context: Context) {
     fun hideAll() {
         popup?.dismiss(); popup = null
         grid = null; rows = emptyList(); cells = emptyList()
+        previews.forEach { it.hide() }
+        stage.rest()
+    }
+
+    /** The keyboard goes away: every bubble goes at once. */
+    fun release() {
+        hideAll()
+        previews.forEach { it.drop() }
+        stage.close()
     }
 
     // ---- helpers ----
@@ -210,6 +226,8 @@ class KeyPopup(private val context: Context) {
         private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
         private const val PREVIEW_SP = 26f
+        /** The room the preview's shadow has above it. */
+        private const val SHADOW_DP = 8
         const val OPTION_SP = 22f
         /** The picked option's color, also in lens mode's extra characters (#401). */
         const val SELECTED_COLOR = 0xFF3D7BFF.toInt()
