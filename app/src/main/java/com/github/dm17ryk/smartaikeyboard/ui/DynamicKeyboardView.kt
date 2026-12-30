@@ -289,8 +289,9 @@ class DynamicKeyboardView(
     /** The cells a row of [evenKeys] has at least; 0 = the row's keys fill it. */
     private val evenCells: Int get() = if (evenKeys) KeyboardSize.LETTERS_PER_ROW else 0
 
+    /** Not on the large keys layout (#387): its fewer keys fill the row, as the corrector has them. */
     private fun LinearLayout.keepEven(keys: Int) {
-        if (keys < evenCells) weightSum = evenCells.toFloat()
+        if (!largeKeysShown && keys < evenCells) weightSum = evenCells.toFloat()
     }
 
     /** The page [spec] has a second Shift (#1124): on a tablet, where its last row's keys keep [TABLET_KEY_MIN_DP]. */

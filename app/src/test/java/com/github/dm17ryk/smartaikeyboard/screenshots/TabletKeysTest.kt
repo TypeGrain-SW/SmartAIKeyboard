@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
@@ -172,6 +173,28 @@ class TabletKeysTest {
             assertTrue("the other turns them off", shown("q"))
         }
         assertEquals("the view is a tablet's", true, view.onTablet)
+    }
+
+    /** A tall keyboard on a sideways tablet may have room for the large keys layout (#387): its keys fill the row. */
+    @Test
+    fun `the large keys layout fills its rows on a tablet`() {
+        applyScreen(Device.TABLET10_LAND, Look.LIGHT)
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(keys)
+        val large = LargeKeysLayout.reflow(TestData.spec("ru"), LargeKeysLayout.Arrangement.EVEN_WIDTH)
+        DynamicKeyboardView(activity) { }.apply {
+            style = KeyboardStyle(entrance = false)
+            onTablet = true
+            evenKeys = true
+            buildInto(keys, large)
+            assertNull("the corrector has the large layout's own places", tabletKeys(large))
+        }
+        idle()
+        rows(keys).dropLast(1).forEachIndexed { r, row ->
+            assertTrue("row $r starts at the left edge", row.getChildAt(0).left <= 1)
+            assertTrue("row $r ends at the right edge", row.getChildAt(row.childCount - 1).right >= row.width - ROUNDING_PX)
+        }
     }
 
     private fun press(v: View, action: Int) {
