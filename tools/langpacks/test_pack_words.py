@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_pack  # noqa: E402
 import make_words  # noqa: E402
 import pack_words  # noqa: E402
 import read_text  # noqa: E402
@@ -76,6 +77,14 @@ class ReadText(unittest.TestCase):
         got = read_text.article("Homère est l'auteur de l'''Iliade'' et de poèmes. Il est né en Grèce.<ref>''Vie</ref> Il est de Paris.",
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
+
+    def test_bold_inside_a_word_is_no_italics(self):
+        for wiki, want in (("a H'''2'''O b ''Troya'' c", 'a H2O b  @  c'), ("de w'''oor'''d is", 'de woord is')):
+            self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
+
+    def test_a_closing_curly_quote_parts(self):
+        self.assertEqual(read_text.sentence('Dijo ‘Hola’ Ana y se fue.', letters('es'), {}), 'Dijo | Hola | Ana y se fue')
+        self.assertEqual(read_text.sentence('Hij kijkt ’s avonds foto’s', letters('nl'), {}), "Hij kijkt 's avonds foto's")
 
     def test_a_template_in_italics_behind_an_apostrophe_loses_no_text(self):
         wiki = "Il lit l'''{{lang|el|Iliade}}'' de son père. Il est à Paris, ''Titre'' est de lui."
@@ -175,6 +184,11 @@ class Words(unittest.TestCase):
         self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5).clean())
         self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'ö'}).clean())
         self.assertIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'é'}).clean())
+
+    def test_a_swedish_letter_with_a_key_is_no_accent(self):
+        words = {'far': 1, 'får': 200, 'ide': 1, 'idé': 200}
+        cleaner = pack_words.Cleaner(forms('', 'sv'), forms('', 'sv'), .5, marked=make_pack.hidden_letters('sv'))
+        self.assertEqual(cleaner.accents(words), {'ide': 'accent idé'})
 
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])

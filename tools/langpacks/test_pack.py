@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -130,6 +131,7 @@ class Pack(unittest.TestCase):
         self.assertGreaterEqual(manifest['minFormat'], 3)  # what its particles need
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
+        self.assertEqual(make_pack.manifest_of('el', 1, {}, [])['rules'], {'finalForms': {'ς': 'σ'}})
 
     def test_the_elided_letter_is_a_word_but_no_name(self):
         with tempfile.TemporaryDirectory() as root:
@@ -298,6 +300,26 @@ class Pack(unittest.TestCase):
             for lang in ('pt-BR', 'pt-PT'):
                 self.assertEqual(make_pack.rude_files(root, lang), {'ldnoobw': path})
                 self.assertEqual(make_pack.rude_words([path], {'gatos': 1}, lang), ['gato', 'gatos'])
+
+    def test_the_spare_list_is_for_languages_the_others_lack(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'rude'))
+            for name in ('ldnoobw-v2_ro', 'ldnoobw-v2_nl', 'ldnoobw_nl'):
+                with open(os.path.join(root, 'rude', name + '.txt'), 'w', encoding='utf-8') as f:
+                    f.write('gato\n')
+            self.assertEqual([list(make_pack.rude_files(root, x)) for x in ('ro', 'nl')], [['ldnoobw-v2'], ['ldnoobw']])
+
+    def test_another_row_of_the_table_leaves_the_sentences(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('la casa')
+            rows = {'es': {'letters': 'a b'}, 'fr': {'letters': 'a'}}
+            with unittest.mock.patch.object(make_pack.make_words, 'table_row', lambda lang: rows[lang]):
+                spanish, french = make_pack.state('es', path, None), make_pack.state('fr', path, None)
+                rows['es'] = {'letters': 'a b ñ'}
+                self.assertNotEqual(make_pack.state('es', path, None), spanish)
+                self.assertEqual(make_pack.state('fr', path, None), french)
 
     def test_an_ordinary_word_of_a_rude_list_is_offered(self):
         with tempfile.TemporaryDirectory() as root:
