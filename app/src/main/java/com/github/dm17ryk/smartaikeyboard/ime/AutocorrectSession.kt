@@ -112,7 +112,7 @@ class AutocorrectSession(
 
     /** [shared] after what stands [around] the word, to correct it with; null as there, and behind an elided part ("l'", #1051), which is of the page's language. [chosen]: see [pageChosen]. */
     fun reading(around: WordBefore, chosen: Boolean = pageChosen): SharedLetters.Reading? =
-        if (typedIn != null || elided != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen)
+        if (typedIn != null || elided != null) null else shared()?.reading(around.word, around.cue, around.sentence, around.words, chosen, around.sentenceLangs)
 
     /** The corrector of a language while it is kept ready (#976): the user's words are added to the one of their own language (#979). */
     var correctorOf: (lang: String) -> Corrector? = { null }
@@ -791,7 +791,7 @@ class AutocorrectSession(
         val sentence = if (languages != null) WordsBefore.of(text, atFieldStart) else emptyList()
         val said = languages?.let { WordsBefore.said(sentence, it) }
         val words = if (languages != null || corrector() == null) WordsBefore.all(text, atFieldStart) else emptyList()
-        return WordBefore(word, word ?: cueWordOf(text, atFieldStart), said, languages?.ofAll(words).orEmpty(), words, sentence)
+        return WordBefore(word, word ?: cueWordOf(text, atFieldStart), said, languages?.ofAll(words).orEmpty(), words, sentence, languages?.ofAll(sentence).orEmpty())
     }
 
     /** [wordBefore] as last read: the text before the word being typed stays while it is typed. */
@@ -816,11 +816,11 @@ class AutocorrectSession(
     /**
      * The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]).
      * [said]: the last word in the language of the keys, when [word] is in another one (#978); [langs]: the languages of
-     * [words], the words before, the nearest first, also of an earlier sentence; [sentence]: only those of this one.
+     * [words], the words before, the nearest first, also of an earlier sentence; [sentence]: only those of this one, with [sentenceLangs].
      */
     data class WordBefore(
         val word: String?, val cue: String?, val said: String? = null, val langs: List<String?> = emptyList(),
-        val words: List<String> = emptyList(), val sentence: List<String> = emptyList(),
+        val words: List<String> = emptyList(), val sentence: List<String> = emptyList(), val sentenceLangs: List<String?> = emptyList(),
     ) {
         companion object { val NONE = WordBefore(null, null) }
     }

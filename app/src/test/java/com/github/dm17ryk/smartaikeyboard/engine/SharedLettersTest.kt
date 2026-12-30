@@ -185,6 +185,15 @@ class SharedLettersTest {
         assertTrue("only one half is", reading(also).mayPutIn("house", listOf("al", "use")))
     }
 
+    @Test
+    fun `a word of a language that takes no part is no context for these`() {
+        val parts = listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish))
+        fun said(langs: List<String?>) = SharedLetters(parts).reading("ссылка", "ссылка", listOf("ссылка", "casa"), listOf("ссылка", "casa"), langs = langs).let { r -> parts.map(r::saidIn) }
+        assertEquals(listOf(null, "casa"), said(listOf("ru", "es")))
+        assertEquals("a name no list has may be of any", listOf(null, null), said(listOf("en", "es")))
+        assertEquals(listOf(null, null), said(emptyList()))
+    }
+
     private companion object {
         /** So that a count of one is rare. */
         val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }

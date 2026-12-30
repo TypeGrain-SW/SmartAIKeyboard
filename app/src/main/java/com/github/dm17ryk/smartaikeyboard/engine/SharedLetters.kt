@@ -55,13 +55,14 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
     /**
      * What stands before the word: the word right before it ([previous], as [Corrector.correct] takes it), the word a name
      * is read after ([cue]), the words of the sentence and all the last [words], the nearest first. [chosen]: the page was
-     * switched just now, so the word is meant in its language.
+     * switched just now, so the word is meant in its language. [langs]: the languages of the words of the sentence, as far as
+     * known: one of a language that takes no part here ("link" between Russian words) is no word of these.
      */
-    fun reading(previous: String?, cue: String?, sentence: List<String>, words: List<String>, chosen: Boolean = false) =
-        Reading(previous, cue, sentence, words, chosen)
+    fun reading(previous: String?, cue: String?, sentence: List<String>, words: List<String>, chosen: Boolean = false, langs: List<String?> = emptyList()) =
+        Reading(previous, cue, sentence, words, chosen, langs)
 
     inner class Reading internal constructor(
-        private val previous: String?, private val cue: String?, sentence: List<String>, words: List<String>, chosen: Boolean,
+        private val previous: String?, private val cue: String?, sentence: List<String>, words: List<String>, chosen: Boolean, langs: List<String?>,
     ) {
         /** How far each language is from that of the last words. */
         private val behind: DoubleArray = run {
@@ -87,7 +88,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
 
         /** The word each language is read after: the word before when it is of that language or of none, else the last one of its own in the sentence. */
         private val said: List<String?> = parts.indices.map { i ->
-            val of = sentence.map { word -> commonness(word)?.let { c -> i.takeIf { c[i] == c.max() } ?: -1 } ?: i }
+            val of = sentence.mapIndexed { at, word -> commonness(word)?.let { c -> i.takeIf { c[i] == c.max() } ?: -1 } ?: if (isOutside(langs.getOrNull(at))) -1 else i }
             if (of.isEmpty() || of[0] == i) null else of.indexOf(i).takeIf { it >= 0 }?.let(sentence::get)
         }
 
@@ -198,6 +199,8 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
     private fun kept(result: Corrector.Result, suggestions: List<Corrector.Suggestion>) = result.copy(
         suggestions = suggestions, autoCorrection = null, typedIsKnown = true, kept = Corrector.Kept.OTHER_LANGUAGE, capitalized = false, nameCue = false, unlisted = null,
     )
+
+    private fun isOutside(lang: String?) = lang != null && parts.none { it.lang == lang }
 
     /** How common [word] is in each language; null when none has it. */
     private fun commonness(word: String): DoubleArray? {
