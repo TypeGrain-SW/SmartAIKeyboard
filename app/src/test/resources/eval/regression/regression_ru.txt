@@ -31,6 +31,10 @@ ru-glued-8 | ^ | самамвыздлравливай | fix | сама вызд�
 ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
 ru-glued-10 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
 ru-glued-11 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
+ru-glued-12 | ^ | теже | fix | те же | pass | #1062, all keys right, not "тебе" with a far key
+ru-glued-13 | говорит | теже | fix | те же | pass | #1062, after a verb
+ru-glued-14 | ^ | таже | fix | та же | pass | #1062
+ru-glued-15 | ^ | туже | keep | - | pass | #1062, a word
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08

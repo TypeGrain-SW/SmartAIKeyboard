@@ -14,6 +14,7 @@ he-basic-2 | - | תודנ | fix | תודה | pass | synthetic, neighbour key
 # --- a line of the misspellings table and its neighbours (#1010)
 he-line-1 | - | נוהבת | fix | נוהגת | pass | #1010, one key from the line for a common word
 he-line-2 | - | עוהבת | fix | אוהבת | pass | #1010, the line itself
+he-glued-1 | על | האםכל | fix | האם כל | pass | #1062, all keys right, not "האוכל" with a far key
 he-line-3 | - | בלוקך | keep | - | pass | #1010, a word with an ending behind a prefix
 he-line-4 | - | שלוקך | keep | - | pass | #1010, a word with an ending behind a prefix
 # --- clean and rare valid words stay as typed

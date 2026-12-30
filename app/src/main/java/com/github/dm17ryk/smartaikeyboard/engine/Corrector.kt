@@ -202,6 +202,8 @@ class Corrector(
          * with any lead, seven English ones with a near key were lost, and near keys are far more common.
          */
         val farSplitLead: Double = 3.0,
+        /** Lead up to which a word that needs a far key gives way to a frequent pair with every letter as pressed ([farKeyRivals], #1062). */
+        val farKeyOverPair: Double = 3.0,
         /**
          * Most typing cost of a next key hit near its edge ([edgeDoubt], #570); a slip on the border costs 0.5, one in the
          * middle of the wrong key 0.9.
@@ -1608,7 +1610,8 @@ class Corrector(
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
-                val aside = farSlipSplitTexts + phraseReadings.offeredOnly + firstLetterOut?.readings.orEmpty()
+                val aside = farSlipSplitTexts + phraseReadings.offeredOnly + firstLetterOut?.readings.orEmpty() +
+                    farKeyRivals(lower, ranked)
                 val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
                 // The right form of a hyphen for a space more than one slip away (#621) stays among the
                 // readings, so a word it outscores or nearly ties is mostly not put in; it never goes in
@@ -1803,7 +1806,9 @@ class Corrector(
             known || hyphenWord != null -> ordered.asSequence().filterNot { withheld(it.text, typed) }.take(config.maxResults).toList()
             else -> withOneSlipWord(lower, ordered.filterNot { withheld(it.text, typed) })
         }
-        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
+        val paired = if (known) null else nearPair(lower, typing, context, unblocked)?.takeUnless { withheld(it.text, typed) }
+        val offers = if (paired == null) unblocked else unblocked.take(OFFERED_AT) + paired + unblocked.drop(OFFERED_AT).filter { it.text != paired.text }
+        val shown = offers.take(config.maxResults).map { it.copy(text = matchCase(typed, misspellings.written(it.text))) }
         val unlisted = auto?.takeIf { a -> shown.none { it.text.equals(a, ignoreCase = true) } }?.let { a -> listed.firstOrNull { it.text == a } }
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { withheld(it.form, typed) }
             ?: return Result(typed, shown, auto?.let { matchCase(typed, misspellings.written(it)) }, known, typedScore, pick.kept, unlisted = unlisted)
@@ -3856,6 +3861,41 @@ class Corrector(
     }
 
     /**
+     * The words of [ranked] that need one key far from the one pressed where [typed], every letter as pressed, is a
+     * frequent pair without its space ([gluedPairs]): they are no rivals of the pair (#1062). "теже" is "те же", not
+     * "тебе" (ж for б), which scored higher only for being one word: two words cost two probabilities. Never a word
+     * more than [Config.farKeyOverPair] ahead, a spelling slip, or a fix the user makes by hand ([trustedFix]).
+     */
+    private fun farKeyRivals(typed: String, ranked: List<Suggestion>): Set<String> {
+        if (gluedPairs?.words?.contains(typed) != true) return emptySet()
+        val pair = ranked.firstOrNull { it.kind == Kind.SPLIT && it.text.replace(" ", "") == typed && isKnownPair(it.text) } ?: return emptySet()
+        return ranked.filter {
+            it.kind == Kind.CORRECTION && it.cost > config.oneSlipCost && it.score - pair.score <= config.farKeyOverPair &&
+                isOneFarKey(typed, it.text) && !isSpellingSlipOf(typed, it.text) && !trustedFix(typed, it.text)
+        }.mapTo(HashSet()) { it.text }
+    }
+
+    /**
+     * The frequent pair one key from [typed], a word of [MIN_PHRASE_RIVAL] letters with its space missed as well, that is
+     * offered second where the word that leads [strip] needs a farther key than the pair does (#1062): "теде" goes in as "тебе",
+     * with "те же" (ж next to д) in view. Longer words are read so by [slipSplits] and [phraseSlips]. Null when there is none.
+     */
+    private fun nearPair(typed: String, typing: Typing, context: Int?, strip: List<Suggestion>): Suggestion? {
+        val first = strip.firstOrNull()?.takeIf { it.kind == Kind.CORRECTION && it.text.length == typed.length } ?: return null
+        if (typed.length != MIN_PHRASE_RIVAL) return null
+        val spaceCost = config.splitCost + config.slipSplitCost
+        return phraseSlips(typed, typing, context, MIN_PHRASE_RIVAL).filter { it.text.length == typed.length + 1 && it.cost - spaceCost < first.cost }
+            .maxByOrNull { it.score }?.takeIf { it.cost - spaceCost <= config.oneSlipCost }
+    }
+
+    /** Whether [word] is [typed] with one letter typed on a key more than [FAR_KEY_DISTANCE] away from its own. */
+    private fun isOneFarKey(typed: String, word: String): Boolean {
+        if (word.length != typed.length) return false
+        val at = typed.indices.singleOrNull { typed[it] != word[it] } ?: return false
+        return (geometry.neighbourDistance(typed[at], word[at]) ?: Double.MAX_VALUE) > FAR_KEY_DISTANCE
+    }
+
+    /**
      * Glued words with one slip that [slipSplits] does not look for (#414), when the two words are
      * a frequent pair ([gluedPairs]): the slip may fall in a word of two letters ("ьоесть" -> "то
      * есть", ь next to т) or be a key far from the right one ("хотабы" -> "хотя бы", а for я), up to
@@ -4570,6 +4610,9 @@ class Corrector(
          * ([KeyGeometry.neighbourDistance]): stretched rows keep their neighbours (#514).
          */
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
+
+        /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
+        private const val FAR_KEY_DISTANCE = 1.8
 
         /**
          * [areNeighbourKeys] for the keys of [geometry] alone. The personal model keeps this test, and a
