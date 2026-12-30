@@ -34,6 +34,8 @@ enum class KeyboardScreen(
     /** The comma and period keys beside the space bar (#119), as set in Typing. */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
+    /** A tablet's second Shift and arrow keys (#1124), as set in Typing. */
+    val tabletKeys: Boolean = true,
     /** The keyboard's height and whether the keys follow it (#25), as set in Keys & look or by the grabber. */
     val heightPct: Int = 100,
     val responsiveKeys: Boolean = true,
@@ -154,6 +156,8 @@ enum class KeyboardScreen(
     /** The usual layout with its Number row off: three letter rows, taller, the digits in the top keys' corners. */
     NO_NUMBER_ROW_EN("no_number_row_en", numberRow = false),
     NO_NUMBER_ROW_HE("no_number_row_he", language = "he", numberRow = false),
+    /** A tablet with its extra keys off (#1124): one Shift, no arrow keys. */
+    TABLET_NO_EXTRA_KEYS("tablet_no_extra_keys", tabletKeys = false),
     /** The 123 page typing Russian, its currency key Automatic (#41): ₽ between # and _. */
     DIGITS_RU("digits_ru", language = "ru"),
     /** The 123 page typing Hebrew, Automatic (#41): ₪. */
@@ -205,7 +209,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         }
         val screen = case.screen
         val style = KeyboardStyle(
-            commaKey = screen.commaKey, periodKey = screen.periodKey,
+            commaKey = screen.commaKey, periodKey = screen.periodKey, tabletKeys = screen.tabletKeys,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
             largeKeysLayout = screen.largeKeysLayout, numberRow = screen.numberRow, largeNumberRow = screen.largeNumberRow,
         ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
@@ -396,11 +400,20 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 // The letters of several languages on one page (#981).
                 listOf(Look.LIGHT, Look.LARGEST_FONT, Look.RTL).map { KeyboardCase(KeyboardScreen.SHARED_EN, Device.PHONE, it) } +
                 KeyboardCase(KeyboardScreen.SHARED_RU, Device.PHONE, Look.DARK)
+            // A tablet's own keys (#1124): the 8.7-inch one both ways in each language, Russian on the 10-inch one,
+            // the 123 page, and the extra keys off.
+            val tabletKeys = listOf(Device.TABLET8, Device.TABLET8_LAND).flatMap { d ->
+                listOf(
+                    KeyboardCase(KeyboardScreen.LETTERS_EN, d, Look.LIGHT), KeyboardCase(KeyboardScreen.LETTERS_RU, d, Look.DARK),
+                    KeyboardCase(KeyboardScreen.LETTERS_HE, d, Look.RTL), KeyboardCase(KeyboardScreen.DIGITS, d, Look.LIGHT),
+                    KeyboardCase(KeyboardScreen.TABLET_NO_EXTRA_KEYS, d, Look.LIGHT),
+                )
+            } + listOf(Device.TABLET10, Device.TABLET10_LAND).map { KeyboardCase(KeyboardScreen.LETTERS_RU, it, Look.LARGE_FONT) }
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.STYLE_FAILED_RU, KeyboardScreen.TRANSLATE_PACK_HE,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
-                KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU,
+                KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU, KeyboardScreen.TABLET_NO_EXTRA_KEYS,
             ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
                 large.map { it.screen } + largeLayout.map { it.screen } + currency.map { it.screen } + lens.map { it.screen }

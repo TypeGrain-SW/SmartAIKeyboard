@@ -342,6 +342,8 @@
     <string name="comma_key_switch">Comma key</string>
     <string name="period_key_switch">Period key</string>
     <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
+    <string name="tablet_keys_switch">Tablet keys: second Shift and arrows</string>
+    <string name="tablet_keys_note">On a tablet: a second Shift at the right end of the letters and arrow keys that move the cursor. Turn it off and the letters and the space bar take their room.</string>
     <!-- The spaces the keyboard adds by itself (#40), on Typing; values-ru and values-iw have them too -->
     <string name="auto_space_section">Automatic space</string>
     <string name="auto_space_comma">After a comma, ! and ?</string>
@@ -377,6 +379,8 @@
     <!-- Key names the lens says aloud (#401) -->
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">Delete</string>
+    <string name="key_name_cursor_left">Cursor left</string>
+    <string name="key_name_cursor_right">Cursor right</string>
     <string name="key_name_space">Space</string>
     <string name="key_name_enter">Enter</string>
     <string name="key_name_emoji">Emoji</string>

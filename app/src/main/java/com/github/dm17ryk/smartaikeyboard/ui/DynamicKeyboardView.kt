@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
+import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
@@ -275,6 +277,41 @@ class DynamicKeyboardView(
 
     /** One-handed mode (#30): how much the fixed-width bottom-row keys shrink (1 = not at all). */
     var bottomKeyScale: Float = 1f
+
+    /** The keyboard is a tablet's, both hands on it (#1124): it may have [tabletKeys]. Takes effect on the next build. */
+    var onTablet: Boolean = false
+
+    /**
+     * No key of a letter or digit is wider than a tenth of the row (#1124, a tablet turned sideways): a row of
+     * fewer keys stays in the middle, so the wide keys of all rows are the same.
+     */
+    var evenKeys: Boolean = false
+
+    /** The cells a row of [evenKeys] has at least; 0 = the row's keys fill it. */
+    private val evenCells: Int get() = if (evenKeys) KeyboardSize.LETTERS_PER_ROW else 0
+
+    private fun LinearLayout.keepEven(keys: Int) {
+        if (keys < evenCells) weightSum = evenCells.toFloat()
+    }
+
+    /** The page [spec] has a second Shift (#1124): on a tablet, where its last row's keys keep [TABLET_KEY_MIN_DP]. */
+    private fun secondShift(spec: KeyboardSpec): Boolean {
+        if (!onTablet || !style.tabletKeys || !spec.cased || spec.largeKeys) return false
+        val keys = (spec.letterRows.lastOrNull()?.keys?.size ?: return false) + 3 // Shift, Delete, Shift
+        return innerRowPx() / maxOf(keys, evenCells) >= TABLET_KEY_MIN_DP * density
+    }
+
+    /** The width the keys of a row share: [rowWidthPx] less the case frame and, where the row is the whole screen, its padding. */
+    private fun innerRowPx(): Int = rowWidthPx() - 2 * caseFramePx() -
+        if (keysWidthPx > 0) 0 else 2 * (KeyboardSize.SIDE_PADDING_DP * density).roundToInt()
+
+    /** Where a tablet's letter keys of the page [spec] are unlike a phone's, for the corrector (#1124); null on a phone. */
+    fun tabletKeys(spec: KeyboardSpec): TabletKeys? {
+        if (!onTablet || spec.largeKeys) return null
+        val cells = maxOf(spec.letterRows.maxOfOrNull { it.keys.size } ?: return null, evenCells)
+        val step = KeyboardSize.keyRowPx(style, density, rowFit) + KeyboardSize.rowGapPx(style, density)
+        return TabletKeys(secondShift(spec), evenCells, KeyGeometry.keyWidthOf(innerRowPx().toDouble() / cells, step.toDouble()))
+    }
 
     /**
      * The share of their height the rows keep in a short window (#263, [KeyboardSize.windowFit]); 1 = all
@@ -676,6 +713,8 @@ class DynamicKeyboardView(
     private val legendShades = HashMap<TextView, Pair<KeycapDrawable, Float>>()
     private val specialTextButtons = mutableMapOf<SpecialKey, Button>()
     private val specialIconButtons = mutableMapOf<SpecialKey, AppCompatImageButton>()
+    /** A tablet's second Shift (#1124), next to the one in [specialIconButtons]. */
+    private var shiftAgain: AppCompatImageButton? = null
 
     // popup для символов
     private val popup = KeyPopup(context)
@@ -761,6 +800,7 @@ class DynamicKeyboardView(
                 }
                 row0.addView(cell.root, lp); letterViews.add(cell)
             }
+            row0.keepEven(numbers.keys.size)
             container.addView(row0)
         }
         buildLetterRows(container, spec, rowTop, keyH, halfGap, large)
@@ -935,6 +975,7 @@ class DynamicKeyboardView(
         legendShades.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
+        shiftAgain = null
         spaceBar = null
         cased = spec.cased
         letterPage = spec.cased || spec.lang.isNotEmpty()
@@ -986,9 +1027,10 @@ class DynamicKeyboardView(
                     // starts with its letters, which take the room.
                     else -> 0f
                 }
+                val shiftAfter = leftEdgeToggle == null && secondShift(spec)
                 row.keys.forEachIndexed { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
-                    val width = row.keys.size + leftEdge + EDGE_KEY_WIDTHS
+                    val width = row.keys.size + leftEdge + EDGE_KEY_WIDTHS * if (shiftAfter) 2 else 1
                     val palette = letterPalette(buildRow, leftEdge + i + 0.5f, width)
                     val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i, hue = skinHue(leftEdge + i + 0.5f, width))
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -997,6 +1039,8 @@ class DynamicKeyboardView(
                     rowView.addView(cell.root, lp); letterViews.add(cell)
                 }
                 addDeleteColumn(rowView, halfGap)
+                if (shiftAfter) addShiftColumn(rowView, halfGap)
+                rowView.keepEven(rowView.childCount)
             } else {
                 row.keys.forEachIndexed { i, k ->
                     val palette = letterPalette(buildRow, i + 0.5f, row.keys.size.toFloat())
@@ -1006,6 +1050,7 @@ class DynamicKeyboardView(
                     }
                     rowView.addView(cell.root, lp); letterViews.add(cell)
                 }
+                rowView.keepEven(row.keys.size)
             }
             container.addView(rowView)
         }
@@ -1023,7 +1068,10 @@ class DynamicKeyboardView(
         if (emojiKey) addSpecialFixedIcon(bottom, SpecialKey.EMOJI, R.drawable.ic_tb_emoji, fixedDp = EMOJI_KEY_DP, leftM = halfGap, rightM = halfGap)
         // A key turned off (#119) is not built at all: the space bar, the one key with a weight, takes its room.
         if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
+        val arrows = onTablet && style.tabletKeys
+        if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_LEFT, halfGap)
         addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
+        if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_RIGHT, halfGap)
         if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = 64, leftM = halfGap, rightM = halfGap)
         container.addView(bottom)
@@ -1386,7 +1434,8 @@ class DynamicKeyboardView(
             }; true
         }
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = halfGap; rightMargin = halfGap }
-        row.addView(b, lp); specialIconButtons[SpecialKey.SHIFT] = b
+        // A tablet's second Shift (#1124) shows the same state as the first.
+        row.addView(b, lp); if (SpecialKey.SHIFT in specialIconButtons) shiftAgain = b else specialIconButtons[SpecialKey.SHIFT] = b
         // Picked with the lens (#401): as a tap.
         lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_shift) }, nameRes = R.string.key_name_shift) {
             setShiftMode(if (shiftMode == ShiftMode.OFF) ShiftMode.ONE_SHOT else ShiftMode.OFF)
@@ -1590,6 +1639,45 @@ class DynamicKeyboardView(
         specialIconButtons[which] = b
         // Enter and the emoji key picked with the lens (#401), as a tap: emoji open from the lens too.
         val name = if (enter) R.string.key_name_enter else R.string.key_name_emoji
+        lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
+    }
+
+    /** A tablet's arrow key beside the space bar (#1124): moves the cursor one letter, held on and on. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addArrowKey(parent: LinearLayout, which: SpecialKey, halfGap: Int) {
+        val left = which == SpecialKey.CURSOR_LEFT
+        val name = if (left) R.string.key_name_cursor_left else R.string.key_name_cursor_right
+        val b = iconButton(which).apply {
+            setKeyIcon(if (left) R.drawable.ic_key_arrow_left else R.drawable.ic_key_arrow_right)
+            contentDescription = context.getString(name)
+        }
+        val repeat = object : Runnable {
+            override fun run() {
+                if (vibrates() && style.cursorTicks) haptics.tick()
+                onKey(KeyEvent(special = which))
+                handler.postDelayed(this, ARROW_REPEAT_MS)
+            }
+        }
+        b.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    onKey(KeyEvent(special = which))
+                    handler.postDelayed(repeat, DeleteHold.INITIAL_DELAY_MS)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; handler.removeCallbacks(repeat) }
+            }
+            true
+        }
+        // The page may be built again under the finger: the repeats end with the key.
+        b.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) = handler.removeCallbacks(repeat)
+        })
+        parent.addView(b, LinearLayout.LayoutParams(bottomKeyWidth(ARROW_KEY_DP), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            leftMargin = halfGap; rightMargin = halfGap
+        })
+        specialIconButtons[which] = b
         lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
     }
 
@@ -3015,6 +3103,11 @@ class DynamicKeyboardView(
         const val EMOJI_KEY_DP = 40
         /** The comma and period keys beside the space bar. */
         const val PUNCT_KEY_DP = 32
+        /** A tablet's arrow keys beside the space bar (#1124), and how fast one held repeats. */
+        const val ARROW_KEY_DP = 48
+        const val ARROW_REPEAT_MS = 50L
+        /** A tablet's second Shift (#1124) leaves its row's keys at least this wide. */
+        const val TABLET_KEY_MIN_DP = 48
         const val CORNER_ICON_DP = 12
         /**
          * Whether the comma key shows a microphone in its corner. Off until voice input exists (#53, #692): the
@@ -3160,6 +3253,7 @@ class DynamicKeyboardView(
         // Shift may change the page's label size: a typewriter key's capital may need a smaller one (#598).
         if (legends.isNotEmpty() && legends.all { it.fit != null || laidOutEmpty(it.main) }) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }
+        shiftAgain?.let { applyShiftVisual(it) }
         spaceBar?.setLanguageName(langLabel)
     }
     private fun applyShiftVisual(shiftBtn: AppCompatImageButton) {

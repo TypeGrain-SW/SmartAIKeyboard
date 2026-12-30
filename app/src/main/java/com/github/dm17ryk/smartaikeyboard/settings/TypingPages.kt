@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -116,6 +117,10 @@ private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
     addView(ctx.switch(ctx.getString(R.string.comma_key_switch), host.style.commaKey) { host.update(host.style.copy(commaKey = it)) })
     addView(ctx.switch(ctx.getString(R.string.period_key_switch), host.style.periodKey) { host.update(host.style.copy(periodKey = it)) })
     addView(ctx.note(ctx.getString(R.string.space_keys_note)))
+    // Only a tablet has them (#1124): a phone's settings do not speak of keys it never shows.
+    if (!KeyboardWindow.area(ctx).tablet) return
+    addView(ctx.switch(ctx.getString(R.string.tablet_keys_switch), host.style.tabletKeys) { host.update(host.style.copy(tabletKeys = it)) })
+    addView(ctx.note(ctx.getString(R.string.tablet_keys_note)))
 }
 
 /**

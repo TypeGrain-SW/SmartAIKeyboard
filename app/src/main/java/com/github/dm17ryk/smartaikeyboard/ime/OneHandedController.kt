@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
@@ -93,10 +94,14 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         // less its padding. The strip shares the row by weight, so the layout follows its real width.
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
-        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit)
+        val window = KeyboardWindow.area(context)
+        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit, window)
         val split = OneHanded.split(mode, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale
+        // A tablet's own keys (#1124), not in the narrow one-handed keyboard.
+        keys.onTablet = window.tablet && mode == OneHandedMode.OFF
+        keys.evenKeys = window.wideTablet && mode == OneHandedMode.OFF
         strip.place(row, body, split)
     }
 }

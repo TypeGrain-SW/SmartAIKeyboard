@@ -305,10 +305,25 @@ object KeyboardSize {
         return keysAcross > 0 && widthPx.toFloat() / keysAcross <= MAX_LETTER_ASPECT * letterHeight
     }
 
-    fun maxKeysWidthPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int {
-        val letterHeight = keyRowPx(style, density, fit) + rowGapPx(style, density)
-        return (LETTERS_PER_ROW * MAX_LETTER_ASPECT * letterHeight).roundToInt() + 2 * caseFramePx(style, density)
+    fun maxKeysWidthPx(style: KeyboardStyle, density: Float, fit: Float = 1f, window: KeyboardWindow.Area? = null): Int {
+        val row = keyRowPx(style, density, fit)
+        val gap = rowGapPx(style, density)
+        val usual = (LETTERS_PER_ROW * MAX_LETTER_ASPECT * (row + gap)).roundToInt()
+        val frame = 2 * caseFramePx(style, density)
+        if (window?.wideTablet != true) return usual + frame
+        // The digit row has only half a gap: its keys are the first to get too wide for their height.
+        val wide = (LETTERS_PER_ROW * TABLET_KEY_ASPECT * (row + gap / 2)).toInt() + frame
+        return maxOf(usual + frame, minOf(wide, (window.widthPx * TABLET_WIDTH_SHARE).toInt()))
     }
+
+    /**
+     * On a tablet turned sideways (#1124) no key of a letter or digit is wider than a tenth of the row
+     * (DynamicKeyboardView.evenKeys), so all may be as wide as the screenshot layout checks allow for their height.
+     */
+    const val TABLET_KEY_ASPECT = 1.7f
+
+    /** The keys never take more of a sideways tablet's width than this (#1124). */
+    const val TABLET_WIDTH_SHARE = 0.85f
 
     /** The side padding in px, rounded as Android rounds a layout's dp padding. */
     private fun sidePaddingPx(density: Float) = layoutPx(SIDE_PADDING_DP, density)
@@ -336,7 +351,7 @@ object KeyboardSize {
         oneHanded: OneHandedMode = OneHandedMode.OFF,
     ): Int = backdropWidthPx(
         window.widthPx, density, oneHanded,
-        maxKeysWidthPx(style, density, windowFit(style, density, window.heightPx)),
+        maxKeysWidthPx(style, density, windowFit(style, density, window.rowsPx), window),
     )
 
     /**
@@ -369,13 +384,13 @@ object KeyboardSize {
         oneHanded: OneHandedMode = OneHandedMode.OFF, largeKeysAcross: Int = PREVIEW_KEYS_ACROSS,
     ): Int {
         val large = if (style.largeKeysLayout && style.largeNumberRow) {
-            val fit = windowFit(style, density, window.heightPx)
+            val fit = windowFit(style, density, window.rowsPx)
             // Match OneHandedController and DynamicKeyboardView: an unconstrained row uses the display width.
-            val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density, maxKeysWidthPx(style, density, fit))
+            val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density, maxKeysWidthPx(style, density, fit, window))
             val width = split.keysWidthPx.takeIf { it > 0 } ?: window.widthPx
             largeKeysFit(style, density, fit, width, largeKeysAcross)
         } else false
-        return backdropHeightPx(style, density, window.heightPx, window.navBottomPx ?: ownNavBottomPx, large)
+        return backdropHeightPx(style, density, window.rowsPx, window.navBottomPx ?: ownNavBottomPx, large)
     }
 
     /** Width over height of the area behind the keys in the keyboard's [window]; [ownNavBottomPx] as for [backdropHeightPx]. */

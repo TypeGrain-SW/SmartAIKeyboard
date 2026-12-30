@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
@@ -346,10 +347,13 @@ class CorrectorRepository(
         val shiftKey: Boolean,
         val standardKeysAcross: Int? = null,
         val rowStretch: Double = 1.0,
+        /** What a tablet draws unlike a phone (#1124); null on a phone and on the large keys layout. */
+        val tablet: TabletKeys? = null,
     ) {
         val large: Boolean get() = standardKeysAcross != null
 
         fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it, rowStretch) }
+            ?: tablet?.let { KeyGeometry.tablet(letterRows, shiftKey, it, rowStretch) }
             ?: KeyGeometry.standard(letterRows, shiftKey, rowStretch)
     }
 

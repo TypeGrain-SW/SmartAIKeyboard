@@ -10,9 +10,12 @@ import java.util.Locale
  * Places are in shares of the keyboard's width and in rows, so both pages lie on each other as on the screen.
  *
  * [standardKeysAcross]: of the large keys layout, the keys of the standard page's widest row, null for the
- * standard page; [rowStretch]: how much farther apart than usual the rows are drawn (as [KeyGeometry] takes them).
+ * standard page; [rowStretch]: how much farther apart than usual the rows are drawn (as [KeyGeometry] takes them);
+ * [tablet]: the keys a tablet draws (#1124).
  */
-class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int? = null, rowStretch: Double = 1.0) {
+class TouchedPage(
+    rows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int? = null, rowStretch: Double = 1.0, tablet: TabletKeys? = null,
+) {
 
     private class Key(val char: Char, val x: Double, val row: Int, val width: Double)
 
@@ -27,11 +30,14 @@ class TouchedPage(rows: List<List<String>>, shiftKey: Boolean, standardKeysAcros
             val last = r == letters.lastIndex && letters.size > 1
             // DynamicKeyboardView draws Shift and Delete, beside the last row, as wide as its letters.
             val left = if (last && shiftKey) 1 else 0
-            val across = (row.size + left + if (last) 1 else 0).toDouble()
-            row.mapIndexed { i, c -> Key(c, (left + i + 0.5) / across, r, 1 / across) }
+            val keysInRow = row.size + left + if (last) (if (tablet?.secondShift == true) 2 else 1) else 0
+            val across = maxOf(keysInRow, tablet?.cells ?: 0).toDouble()
+            val start = (across - keysInRow) / 2 + left
+            row.mapIndexed { i, c -> Key(c, (start + i + 0.5) / across, r, 1 / across) }
         }
         byChar = keys.associateBy { it.char }
-        rowHeight = ROW_HEIGHT * rowStretch / (standardKeysAcross ?: letters.maxOfOrNull { it.size } ?: 1)
+        val widest = maxOf(letters.maxOfOrNull { it.size } ?: 1, tablet?.cells ?: 0)
+        rowHeight = ROW_HEIGHT * rowStretch / (standardKeysAcross?.toDouble() ?: (widest * (tablet?.keyWidth ?: 1.0)))
     }
 
     /** A letter a touch may have meant, and what it costs against the nearest one. */

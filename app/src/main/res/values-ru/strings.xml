@@ -249,6 +249,8 @@
     <string name="comma_key_switch">Клавиша с запятой</string>
     <string name="period_key_switch">Клавиша с точкой</string>
     <string name="space_keys_note">Если выключить клавишу, пробел станет шире и займёт её место. Запятая и точка остаются на странице 123 вместе с символами по долгому нажатию.</string>
+    <string name="tablet_keys_switch">Клавиши планшета: второй Shift и стрелки</string>
+    <string name="tablet_keys_note">На планшете: второй Shift справа от букв и стрелки, которые двигают курсор. Если выключить, их место займут буквы и пробел.</string>
     <string name="auto_space_section">Автоматический пробел</string>
     <string name="auto_space_comma">После запятой, ! и ?</string>
     <string name="auto_space_period">После точки</string>
@@ -279,6 +281,8 @@
     <!-- Key names the lens says aloud (#401) -->
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">Удалить</string>
+    <string name="key_name_cursor_left">Курсор влево</string>
+    <string name="key_name_cursor_right">Курсор вправо</string>
     <string name="key_name_space">Пробел</string>
     <string name="key_name_enter">Ввод</string>
     <string name="key_name_emoji">Эмодзи</string>

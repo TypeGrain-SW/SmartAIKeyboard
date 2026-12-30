@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -27,6 +28,8 @@ internal class SimKeyboard(
     private val scatterUnit: Double? = null,
     /** That of the page's language: "İ" is typed on the Turkish key i (#1100). */
     val casing: Casing = Casing.PLAIN,
+    /** The keys a tablet draws (#1124), laid out as [com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry.tablet] has them; null on a phone. */
+    private val tablet: TabletKeys? = null,
 ) {
 
     sealed interface Hit {
@@ -44,7 +47,7 @@ internal class SimKeyboard(
         .map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
         .filter { it.isNotEmpty() }
 
-    val width: Double = physicalWidth ?: rows.maxOf { it.size }.toDouble()
+    val width: Double = physicalWidth ?: tablet?.let { maxOf(rows.maxOf { r -> r.size }, it.cells) * it.keyWidth } ?: rows.maxOf { it.size }.toDouble()
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->
@@ -109,12 +112,18 @@ internal class SimKeyboard(
     }
 
     private fun isLast(r: Int) = r == rows.lastIndex && rows.size > 1
-    private fun left(r: Int) = when {
+    /** The keys of row [r] on a tablet: its letters, Shift, Delete and the second Shift. */
+    private fun tabletRow(r: Int, tablet: TabletKeys) =
+        rows[r].size + if (!isLast(r)) 0 else (if (shiftKey) 1 else 0) + (if (tablet.secondShift) 2 else 1)
+
+    private fun left(r: Int): Double = when {
+        tablet != null -> (width - tabletRow(r, tablet) * keyWidth(r)) / 2 + if (isLast(r) && shiftKey) keyWidth(r) else 0.0
         !isLast(r) || !shiftKey -> 0.0
         edgeKeysAsLetters -> keyWidth(r)
         else -> EDGE_KEYS_WIDTH
     }
-    private fun keyWidth(r: Int) = when {
+    private fun keyWidth(r: Int): Double = when {
+        tablet != null -> width / maxOf(tabletRow(r, tablet), tablet.cells)
         !isLast(r) -> width / rows[r].size
         // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
         shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)

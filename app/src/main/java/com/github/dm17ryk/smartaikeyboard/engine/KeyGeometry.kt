@@ -5,6 +5,13 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * What a tablet draws unlike a phone (#1124). [secondShift]: another Shift, after Delete. [cells]: a row of
+ * fewer keys than this stays in the middle, its keys a [cells]th of the row wide; 0 = every row fills the width.
+ * [keyWidth]: how wide a key is where the rows are [KeyGeometry]'s usual row height apart.
+ */
+data class TabletKeys(val secondShift: Boolean, val cells: Int, val keyWidth: Double)
+
+/**
  * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
  *
  * Mirrors how DynamicKeyboardView lays keys out: every letter row stretches across the full
@@ -28,9 +35,14 @@ class KeyGeometry(
      * the large keys layout ([large]), measured in the standard layout's key widths, as a finger's scatter is.
      */
     val keyWidth: Double = 1.0,
+    /** The keys a tablet draws (#1124); null on a phone. */
+    tablet: TabletKeys? = null,
 ) {
 
     private data class Pos(val x: Double, val y: Double)
+
+    /** What [neighbourDistance] counts keys side by side in: a tablet's wide keys (#1124) are still next to each other. */
+    private val besideUnit: Double = if (tablet != null) keyWidth else 1.0
 
     private val positions: Map<Char, Pos>
     private val spaceLeft: Double
@@ -41,11 +53,18 @@ class KeyGeometry(
         val rows = letterRows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
             .filter { it.isNotEmpty() }
         // Without a layout there are no neighbours. A merge can still remove an extra space.
-        val widest = rows.maxOfOrNull { it.size }?.toDouble() ?: 0.0
+        val widest = rows.maxOfOrNull { maxOf(it.size, tablet?.cells ?: 0) }?.toDouble() ?: 0.0
         val map = HashMap<Char, Pos>()
         rows.forEachIndexed { r, row ->
             val isLast = r == rows.lastIndex && rows.size > 1
             val (left, keyWidth) = when {
+                tablet != null -> {
+                    val before = if (isLast && shiftKey) 1 else 0
+                    val after = if (!isLast) 0 else if (tablet.secondShift) 2 else 1
+                    val keys = before + row.size + after
+                    val cell = widest / maxOf(keys, tablet.cells)
+                    (widest - keys * cell) / 2 + before * cell to cell
+                }
                 !isLast -> 0.0 to widest / row.size
                 shiftKey && edgeKeysAsLetters -> (widest / (row.size + 2)).let { it to it }
                 // Shift and Delete take about 1.5 key widths each on the last letter row.
@@ -82,7 +101,7 @@ class KeyGeometry(
     fun neighbourDistance(a: Char, b: Char): Double? {
         val pa = positions[a] ?: return null
         val pb = positions[b] ?: return null
-        return hypot(pa.x - pb.x, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
+        return hypot((pa.x - pb.x) / besideUnit, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
     }
 
     /** Centre of the key of [ch] (x, y) in key widths; null when the key is not on the layout. */
@@ -126,5 +145,12 @@ class KeyGeometry(
          */
         fun standard(letterRows: List<List<String>>, shiftKey: Boolean, rowStretch: Double = 1.0): KeyGeometry =
             KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch)
+
+        /** The standard layout's keys as a [tablet] draws them (#1124); [rowStretch] as for [standard]. */
+        fun tablet(letterRows: List<List<String>>, shiftKey: Boolean, tablet: TabletKeys, rowStretch: Double = 1.0): KeyGeometry =
+            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, keyWidth = tablet.keyWidth, tablet = tablet)
+
+        /** How wide a key [widthPx] wide is where rows are [rowStepPx] apart ([TabletKeys.keyWidth]). */
+        fun keyWidthOf(widthPx: Double, rowStepPx: Double): Double = widthPx / rowStepPx * ROW_HEIGHT
     }
 }
