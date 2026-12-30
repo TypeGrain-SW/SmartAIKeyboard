@@ -39,7 +39,7 @@ internal class SkinGallery(private val host: SettingsHost) {
     private val switches = ctx.column()
 
     /** A card's sample keys, which are drawn again in place when its font comes or the keys turn mechanical. */
-    private class Card(val view: View, val keys: List<SampleKey>)
+    private class Card(val view: View, val keys: List<SampleKey>, val row: SampleRow)
 
     /**
      * Each skin's card, built once with the page (#622). A card shows its own skin, whatever skin is on: a
@@ -58,6 +58,9 @@ internal class SkinGallery(private val host: SettingsHost) {
         addView(switches)
         addView(ctx.note(ctx.getString(R.string.skins_note)))
     }
+
+    /** Draws the cards that are on the screen or near it (#632). */
+    private val pictures = SkinCardPictures(view, cards.values.map { it.row }, ctx.lifecycle)
 
     /** The outlined card's skin and the outline's color. */
     private var outlined: Skin? = null
@@ -130,7 +133,7 @@ internal class SkinGallery(private val host: SettingsHost) {
         val look = s.withSkin(skin)
         val samples = ArrayList<SampleKey>()
         // Laid out only: [drawKeys] draws them below.
-        val keys = ctx.skinSampleKeys(skin, look, samples)
+        val keys = ctx.skinSampleKeys(skin, look, samples, inGallery = true)
         val label = ctx.getString(skin.name)
         // Not chosen yet: [outline] marks the chosen card.
         val view = ctx.column {
@@ -163,7 +166,7 @@ internal class SkinGallery(private val host: SettingsHost) {
                 }
             }
         }
-        return Card(view, samples).also { drawKeys(skin, it, look) }
+        return Card(view, samples, keys).also { drawKeys(skin, it, look) }
     }
 
     /**
@@ -171,7 +174,7 @@ internal class SkinGallery(private val host: SettingsHost) {
      * the phone (then [fontsArrived] draws them again once it is).
      */
     private fun drawKeys(skin: Skin, card: Card, look: KeyboardStyle) {
-        ctx.drawSampleKeys(card.keys, look)
+        ctx.drawSampleKeys(card.keys, look, card.row)
         // Only a typeface read from its file is kept: none kept means the fallback was drawn.
         if (look.font.downloadable && LegendTypefaces.cached(look.font, look.legendWeight) == null) withoutFont += skin
         else withoutFont -= skin
@@ -228,31 +231,41 @@ private const val SKIN_SAMPLE_ROW = 1
  */
 internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
     val samples = ArrayList<SampleKey>()
-    return skinSampleKeys(skin, look, samples).also { drawSampleKeys(samples, look) }
+    return skinSampleKeys(skin, look, samples).also { drawSampleKeys(samples, look, it) }
 }
 
 /** A sample key: its view and what it is drawn from. */
 private class SampleKey(val view: TextView, val palette: KeyPalette, val role: KeyRole, val label: String)
 
-/** Draws the sample [keys] in [look]: their keycaps and font (#622: a card's are drawn again in place). */
-private fun Context.drawSampleKeys(keys: List<SampleKey>, look: KeyboardStyle) {
+/**
+ * Draws the sample [keys] of [row] in [look]: their font and keycaps (#622: a card's are drawn again in place). The
+ * keycaps of a card that is not shown are made when it is (#632).
+ */
+private fun Context.drawSampleKeys(keys: List<SampleKey>, look: KeyboardStyle, row: SampleRow) {
     val density = resources.displayMetrics.density
     val face = LegendTypefaces.get(this, look.font, look.legendWeight, look.legendItalic)
-    keys.forEach { k ->
-        k.view.typeface = face
-        k.view.background = look.keycap(k.palette, density, k.role, k.label.hashCode())
-    }
+    keys.forEach { it.view.typeface = face }
+    row.caps = { keys.forEach { k -> k.view.background = look.keycap(k.palette, density, k.role, k.label.hashCode()) } }
 }
 
-/** [skinSample]'s keys laid out on the deck and put in [samples], not drawn yet. */
-private fun Context.skinSampleKeys(skin: Skin, look: KeyboardStyle, samples: MutableList<SampleKey>): LinearLayout {
+/**
+ * [skinSample]'s keys laid out on the deck and put in [samples], not drawn yet. [inGallery]: one card of many,
+ * whose deck [SkinCardPictures] renders off the main thread.
+ */
+private fun Context.skinSampleKeys(
+    skin: Skin, look: KeyboardStyle, samples: MutableList<SampleKey>, inGallery: Boolean = false,
+): SampleRow {
     val t = look.theme
     val density = resources.displayMetrics.density
-    val keys = LinearLayout(this).apply {
+    val keys = SampleRow(this, skin.deck?.middle ?: t.deck).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         setPadding(dp(6), dp(8), dp(6), dp(8))
-        background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
+        if (inGallery) {
+            shown = false
+            deck = skin.deck?.let { CardDeck(it, density) }
+        }
+        background = skin.deck?.let { (deck ?: DeckDrawable(it, density)).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
             ?: android.graphics.drawable.ColorDrawable(t.deck)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }

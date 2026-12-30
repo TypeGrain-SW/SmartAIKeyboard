@@ -1,12 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
 import android.app.Activity
+import android.graphics.Rect
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipReads
+import com.github.dm17ryk.smartaikeyboard.settings.SampleRow
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.robolectric.Shadows.shadowOf
 
@@ -34,7 +36,20 @@ fun capture(activity: Activity, name: String) {
     val decor = activity.window.decorView
     stabilizeTexts(decor)
     idle()
+    awaitSkinCards(decor)
     decor.captureRoboImage("$name.png", screenshotOptions)
+}
+
+/** Waits until the skin cards on the screen show their skins (#632): each is drawn once its deck is rendered. */
+fun awaitSkinCards(root: View) {
+    val rows = descendants(root).filterIsInstance<SampleRow>().toList()
+    if (rows.isEmpty()) return
+    val at = Rect()
+    idleUntil("the skin cards") {
+        root.viewTreeObserver.dispatchOnPreDraw() // the test's window draws no frame by itself
+        idle()
+        rows.none { it.getGlobalVisibleRect(at) && !it.shown }
+    }
 }
 
 /**

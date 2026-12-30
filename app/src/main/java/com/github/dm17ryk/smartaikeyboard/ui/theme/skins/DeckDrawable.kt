@@ -162,8 +162,10 @@ class DeckDrawable(
             return bmp
         }
 
-        private fun render(key: Key): Bitmap {
-            val (look, w, h, density) = key
+        private fun render(key: Key): Bitmap = render(key.look, key.w, key.h, key.density)
+
+        /** [look] as a picture of [w] x [h] px, made now on this thread and not kept. */
+        internal fun render(look: DeckLook, w: Int, h: Int, density: Float): Bitmap {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
             look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
