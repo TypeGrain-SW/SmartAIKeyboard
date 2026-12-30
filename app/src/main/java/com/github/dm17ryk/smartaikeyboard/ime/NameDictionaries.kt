@@ -29,7 +29,7 @@ internal object NameDictionaries {
     fun open(file: File, source: LanguageSource): NameRules? = try {
         val misspellings = Languages.misspellings(source)
         // Checked whole by the keyboard before it was marked so ([LexiconCopies.checkedCopy]).
-        val lexicon = LexiconFile.open(LexiconFile.map(file), misspellings.words, checkBody = false)
+        val lexicon = LexiconFile.open(LexiconFile.map(file), misspellings.leftOut, checkBody = false)
         NameRules(lexicon, Languages.properNouns(source))
     } catch (e: IOException) {
         null

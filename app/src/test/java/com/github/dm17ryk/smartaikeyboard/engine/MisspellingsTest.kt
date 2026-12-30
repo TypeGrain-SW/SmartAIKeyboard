@@ -28,6 +28,7 @@ class MisspellingsTest {
             вобщем	в общем
             Сдесь	Здесь   # case does not matter
             broken line without a tab
+            Анкэье   # no word: no right form
             	no wrong word
             alot	a lot
             """.trimIndent().reader().buffered(),
@@ -38,6 +39,10 @@ class MisspellingsTest {
         assertEquals("здесь", table.fixOf("сдесь"))
         assertEquals("a lot", table.fixOf("alot"))
         assertNull(table.fixOf("здесь"))
+        assertEquals(setOf("анкэье"), table.noWords)
+        assertNull(table.fixOf("анкэье"))
+        assertEquals(setOf("вобщем", "сдесь", "alot", "анкэье"), table.leftOut)
+        assertEquals(table.leftOut, table.withEndings("жте\tжьте".reader().buffered()).leftOut)
     }
 
     @Test
@@ -77,7 +82,7 @@ class MisspellingsTest {
             val raw = TestData.rawLexicon(lang)
             val lexicon = TestData.lexicon(lang)
             val reportedHere = reported[lang].orEmpty() + belowMark(lang)
-            for (wrong in TestData.misspellings(lang).words) {
+            for (wrong in TestData.misspellings(lang).leftOut) {
                 if (wrong in reportedHere) {
                     assertFalse("$lang $wrong is in the dictionary file: not a reported word", raw.contains(wrong))
                 } else {
@@ -106,7 +111,7 @@ class MisspellingsTest {
         for (lang in langs) {
             val wrongs = TestData.source(lang).open(LanguageEntry.MISSPELLINGS)!!.use { reader ->
                 reader.lineSequence().map { it.substringBefore('#').trim() }
-                    .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.first()?.trim()?.lowercase() }
+                    .mapNotNull { line -> line.split('\t').takeIf { it.size <= 2 }?.first()?.trim()?.lowercase() }
                     .filter { it.isNotEmpty() }.toList()
             }
             val twice = wrongs.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
@@ -748,5 +753,50 @@ class MisspellingsTest {
         val NEVER_WRITTEN = setOf(
             "כלכך", "כלמיני", "באמצא", "מהשלומך", "מהשלומכם", "כושב", "כושבת", "כושבים", "לוכח", "כודם", "כולנוע", "בכיצור", "מואדון",
         )
+    }
+
+    // ------------------------------------------------------------ words with no right form (#1052)
+
+    /** "анкэье" is "больше" garbled in the subtitles, "хбюмнбмю" is "ивановна". */
+    @Test
+    fun `garbled words are no known words and real words like them stay`() {
+        val garbled = TestData.misspellings("ru").noWords
+        assertTrue("${garbled.size}", garbled.size in 900..1000)
+        assertTrue(garbled.containsAll(listOf("анкэье", "хбюмнбмю", "йюй", "ёмили")))
+        assertEquals(emptyList<String>(), garbled.filter { ru.isKnown(it) })
+        for (word in listOf("декс", "кхан", "люлю", "мерс", "вепр")) assertTrue(word, ru.isKnown(word))
+    }
+
+    @Test
+    fun `a garbled word is never offered`() {
+        val garbled = TestData.misspellings("ru").noWords
+        val offered = garbled.flatMap { listOf(it, it.dropLast(1), it + it.last()) }.distinct().filter { it.length > 1 }.flatMap { typed ->
+            val result = ru.correct(typed)
+            (result.suggestions.map { it.text } + listOfNotNull(result.autoCorrection)).map { it.lowercase() }
+                .filter { it in garbled && it != typed }.map { "$typed: $it" }
+        }
+        assertEquals(emptyList<String>(), offered)
+    }
+
+    /** Without them the scores of other rare words move ("ое" after "мы" became "он"): each still teaches the letter model. */
+    @Test
+    fun `the garbled words still teach the letter model`() {
+        val table = TestData.misspellings("ru")
+        assertEquals(emptySet<String>(), table.noWords - TestData.lexicon("ru").leftOut)
+        val whole = CharModel.train(TestData.rawLexicon("ru").countedWords())
+        val model = Languages.charModel(TestData.lexicon("ru"), table)
+        for (word in listOf("анкэье", "ое", "эдмондс", "больше")) assertEquals(word, whole.logProb(word), model.logProb(word), 1e-9)
+    }
+
+    @Test
+    fun `a garbled word the user taught the keyboard stays theirs`() {
+        for (source in WordSource.entries) {
+            val c = TestData.corrector("ru")
+            assertTrue("$source", c.addUserWord("анкэье", source))
+            assertTrue("$source", c.isKnown("анкэье"))
+            assertNull("$source", c.correct("анкэье").autoCorrection)
+            assertTrue("$source", c.correct("анкэь").suggestions.any { it.text == "анкэье" })
+            assertEquals("$source", listOf("анкэье"), c.learnedWords())
+        }
     }
 }
