@@ -20,6 +20,8 @@ class WordLanguage(private val here: Page, private val others: List<Page>, priva
         val lang: String, val places: LetterPlaces, val touched: TouchedPage? = null, val lexicon: Lexicon? = null,
         val holds: (String) -> Boolean = { false }, val taught: (String) -> Boolean = { false },
     ) {
+        internal val casing = Casing.of(lang)
+
         fun knows(word: String): Boolean = lexicon?.contains(word) == true || holds(word)
     }
 
@@ -30,13 +32,13 @@ class WordLanguage(private val here: Page, private val others: List<Page>, priva
 
     /** The language of [word], typed after a word in the language [before]; null when it has no letters of any page. */
     fun of(word: String, before: String? = null): String? {
-        val lower = word.lowercase(Locale.ROOT)
-        val letters = pages.map { p -> p to lower.count(p.places::has) }
+        val plain = word.lowercase(Locale.ROOT)
+        val letters = pages.map { p -> p to p.casing.lower(word, plain).count(p.places::has) }
         val most = letters.maxOf { it.second }
         if (most == 0) return null
         val same = letters.filter { it.second == most }.map { it.first }
         if (same.size == 1) return same[0].lang
-        val known = same.filter { p -> p.knows(lower) || p === here && hereLogProb(lower) != null }
+        val known = same.filter { p -> val lower = p.casing.lower(word, plain); p.knows(lower) || p === here && hereLogProb(lower) != null }
         val possible = known.ifEmpty { same }
         return (possible.firstOrNull { it.lang == before } ?: possible.first()).lang
     }
@@ -46,9 +48,9 @@ class WordLanguage(private val here: Page, private val others: List<Page>, priva
      * it is a word there, so it is not put right here.
      */
     fun taughtIn(word: String): String? {
-        val lower = word.lowercase(Locale.ROOT)
-        if (others.none { it.taught(lower) } || hereLogProb(lower) != null) return null
-        return others.firstOrNull { it.taught(lower) && it.places.hasLettersOf(here.places) }?.lang
+        val plain = word.lowercase(Locale.ROOT)
+        if (others.none { it.taught(it.casing.lower(word, plain)) } || hereLogProb(here.casing.lower(word, plain)) != null) return null
+        return others.firstOrNull { it.taught(it.casing.lower(word, plain)) && it.places.hasLettersOf(here.places) }?.lang
     }
 
     /** The languages of [words], the nearest first, each read after the one before it in the text. */
@@ -65,7 +67,7 @@ class WordLanguage(private val here: Page, private val others: List<Page>, priva
      * far less common than that. Null when it is a word, or a slip, of this page.
      */
     fun meantIn(typed: String, touches: List<Touch?>, before: List<String?>): String? {
-        val lower = typed.lowercase(Locale.ROOT)
+        val lower = here.casing.lower(typed)
         if (lower.isEmpty() || !lower.all(Char::isLetter)) return null
         val limit = RANK_LIMITS[minOf(lower.length, RANK_LIMITS.lastIndex)]
         var best: Pair<String, Double>? = null

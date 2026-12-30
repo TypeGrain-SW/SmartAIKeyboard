@@ -78,7 +78,7 @@ object Languages {
                 readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
             }
         }
-        val text = source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.leftOut) }
+        val text = source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.leftOut, Casing.of(source.id)) }
         if (text == null && unread != null) throw unread
         return text
     }
@@ -89,16 +89,17 @@ object Languages {
      * those of the text, with the same counts. Null when the language has no pairs.
      */
     fun bigrams(source: LanguageSource, lexicon: Lexicon): BigramModel? =
-        BigramModel.compiled(lexicon) ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
+        BigramModel.compiled(lexicon, Casing.of(source.id))
+            ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon, Casing.of(source.id)) }
 
     /** The misspellings of [source] with their endings; [Misspellings.EMPTY] when it has none. */
     fun misspellings(source: LanguageSource): Misspellings =
-        (source.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY)
+        (source.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it, Casing.of(source.id)) } ?: Misspellings.EMPTY)
             .let { table -> source.open(LanguageEntry.MISSPELLED_ENDINGS)?.use(table::withEndings) ?: table }
 
     /** The proper nouns of [source]; [ProperNouns.EMPTY] when it has none. */
     fun properNouns(source: LanguageSource): ProperNouns =
-        source.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
+        source.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it, Casing.of(source.id)) } ?: ProperNouns.EMPTY
 
     /** The rude words of [source] (#907), with the prefixes its language attaches; [RudeWords.EMPTY] when it has none. */
     fun rudeWords(source: LanguageSource): RudeWords =
@@ -124,6 +125,8 @@ object Languages {
         geometry: KeyGeometry? = null,
         /** Letters written for others by their sound (#497); [SpellingSlips.EMPTY] for a language without a file. */
         spellingSlips: SpellingSlips = SpellingSlips.EMPTY,
+        /** The language's capital and small letters (#1100); the lists above must be loaded with it. */
+        casing: Casing = Casing.PLAIN,
     ): Corrector = Corrector(
         lexicon = lexicon,
         geometry = geometry ?: KeyGeometry(letterRows, shiftKey),
@@ -143,7 +146,8 @@ object Languages {
         rareSpellingSlipLength = rules.rareSpellingSlipLength,
         gluedParticles = rules.gluedParticles,
         letterMarks = rules.letterMarks,
-        nounRules = NounRules.of(rules, lexicon, properNouns, bigrams),
+        nounRules = NounRules.of(rules, lexicon, properNouns, bigrams, casing),
         elidedParts = rules.elidedParts.toSet(),
+        casing = casing,
     )
 }

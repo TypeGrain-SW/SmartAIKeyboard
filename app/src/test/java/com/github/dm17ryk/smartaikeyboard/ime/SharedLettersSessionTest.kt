@@ -5,9 +5,11 @@ import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LetterPlaces
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.SharedLetters
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.Turkish
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -92,6 +94,25 @@ class SharedLettersSessionTest {
         assertEquals("bonita", k.onSpace())
         assertEquals("la lluvia muy bonita ", k.type(" ").toString())
         assertEquals("la lluvia muy bonita the ", k.type("teh ").toString())
+    }
+
+    @Test
+    fun `a name of the other language in an identifier keeps its letters on a Turkish page`() {
+        val turkish = Turkish.corrector()
+        val iceland = Languages.buildCorrector(
+            TestData.source("en").rules, Lexicon.build(mapOf("iceland" to 9_000L, "the" to 9_000L)), TestData.letterRows("en"), true,
+            properNouns = ProperNouns.load("Iceland\n".reader().buffered()),
+        )
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { turkish }.apply {
+            script = ScriptNormalizer.mainScript(TestData.letterRows("en").flatten())
+            shared = { SharedLetters(listOf(SharedLetters.Part("tr", turkish), SharedLetters.Part("en", iceland))) }
+        }
+        for (c in "user") session.onLetter(c.toString())
+        session.onSeparator("_")
+        for (c in "icelamd") session.onLetter(c.toString())
+        session.onSpace()
+        assertEquals("user_iceland ", editor.text.toString())
     }
 
     @Test
