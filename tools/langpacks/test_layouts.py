@@ -153,7 +153,7 @@ class Languages(unittest.TestCase):
 
     def test_the_grave_letters_the_word_lists_keep(self):
         # make_words.py keeps them for these languages, though the letters column does not have them.
-        for code, letters in tool.GRAVE_LETTERS.items():
+        for code, letters in tool.MORE_LETTERS.items():
             for name in tool.layouts_of(ROW[code]):
                 rows = tool.with_long_press(LAYOUTS[name], tool.long_press(ROW[code]['long_press']))
                 self.assertEqual([], tool.missing(rows, letters), name)

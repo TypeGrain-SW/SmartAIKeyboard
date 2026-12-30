@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_pack  # noqa: E402
 import make_words  # noqa: E402
 import pack_words  # noqa: E402
 import read_text  # noqa: E402
@@ -76,6 +77,14 @@ class ReadText(unittest.TestCase):
         got = read_text.article("Homère est l'auteur de l'''Iliade'' et de poèmes. Il est né en Grèce.<ref>''Vie</ref> Il est de Paris.",
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
+
+    def test_bold_inside_a_word_is_no_italics(self):
+        for wiki, want in (("a H'''2'''O b ''Troya'' c", 'a H2O b  @  c'), ("de w'''oor'''d is", 'de woord is')):
+            self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
+
+    def test_a_closing_curly_quote_parts(self):
+        self.assertEqual(read_text.sentence('Dijo ‘Hola’ Ana y se fue.', letters('es'), {}), 'Dijo | Hola | Ana y se fue')
+        self.assertEqual(read_text.sentence('Hij kijkt ’s avonds foto’s', letters('nl'), {}), "Hij kijkt 's avonds foto's")
 
     def test_a_template_in_italics_behind_an_apostrophe_loses_no_text(self):
         wiki = "Il lit l'''{{lang|el|Iliade}}'' de son père. Il est à Paris, ''Titre'' est de lui."
@@ -176,6 +185,11 @@ class Words(unittest.TestCase):
         self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'ö'}).clean())
         self.assertIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'é'}).clean())
 
+    def test_a_swedish_letter_with_a_key_is_no_accent(self):
+        words = {'far': 1, 'får': 200, 'ide': 1, 'idé': 200}
+        cleaner = pack_words.Cleaner(forms('', 'sv'), forms('', 'sv'), .5, marked=make_pack.hidden_letters('sv'))
+        self.assertEqual(cleaner.accents(words), {'ide': 'accent idé'})
+
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
 
@@ -255,7 +269,7 @@ class Words(unittest.TestCase):
             with open(path, 'w', encoding='utf-8') as f:
                 f.write('costa mille lire in tutto\nil film Gone with the wind\ncosta lire | oggi\nLire\n#\n')
             kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
-            self.assertEqual(pack_words.at_home([path], {'lire', 'with'}, kept, pack_words.lowering('it')), {'lire'})
+            self.assertEqual(pack_words.at_home([path], {'lire': .5, 'with': .5}, kept, pack_words.lowering('it')), {'lire'})
 
     def test_a_sentence_of_two_parts_of_a_dump_says_once_where_a_word_is_at_home(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -265,7 +279,20 @@ class Words(unittest.TestCase):
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(''.join(text))
             kept = {w: 1 for w in 'costa il film ora'.split()}
-            self.assertEqual(pack_words.at_home(paths, {'with'}, kept, pack_words.lowering('it')), set())
+            self.assertEqual(pack_words.at_home(paths, {'with': .5}, kept, pack_words.lowering('it')), set())
+
+    def test_a_loan_word_that_is_a_title_too_needs_more_neighbours(self):
+        cleaner = pack_words.Cleaner(forms('', 'ro'), forms('un studio mare\nla Studio mare\nun The mare\nun Premier mare\n' * 3
+                                                            + 'un Premier mare\nun premier mare\nun studio mare\n' * 3, 'ro'), .5)
+        cleaner.dropped = dict.fromkeys(['studio', 'the', 'premier'], 'foreign')
+        self.assertEqual(cleaner.doubtful(), {'studio': .65, 'premier': .9})
+
+    def test_a_word_of_its_own_is_no_slip_and_lacks_no_accent(self):
+        words = {'koken': 10 ** 7, 'kokken': 1, 'makken': 1, 'maken': 10 ** 7}
+        cleaner = pack_words.Cleaner(forms('', 'nl'), forms('', 'nl'), .5, own=pack_words.OWN_WORDS['nl'])
+        self.assertEqual(cleaner.slips(words), {'makken': 'slip double: maken'})
+        cleaner = pack_words.Cleaner(forms('', 'hu'), forms('', 'hu'), .5, own=pack_words.OWN_WORDS['hu'])
+        self.assertEqual(cleaner.accents({'torok': 1, 'török': 900, 'viz': 1, 'víz': 900}), {'viz': 'accent víz'})
 
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):
@@ -281,7 +308,7 @@ class Words(unittest.TestCase):
             return words
         cleaner = pack_words.Cleaner(of(['costa mille in tutto la'] * 30), of(text), .7, [french])
         self.assertIn('lire', cleaner.clean(at_home))
-        self.assertEqual(asked, [{'lire'}])
+        self.assertEqual(asked, [{'lire': .5}])
         self.assertNotIn('lire', cleaner.dropped)
         self.assertEqual(cleaner.dropped['music'], 'foreign')
 
