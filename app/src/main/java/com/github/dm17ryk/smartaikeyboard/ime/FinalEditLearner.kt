@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 
@@ -80,7 +81,16 @@ data class CommittedWord(
  * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
  * [context]: the word before it, which a word cut short is read after ([Corrector.isCutShort], #1055).
  */
-data class Unread(val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false, val context: String? = null) {
+data class Unread(
+    val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false,
+    /** The words before it, the nearest first, and whether the page was switched just for it: they tell its language (#978). */
+    val before: List<String> = emptyList(), val chosen: Boolean = false,
+    val context: String? = null,
+) {
+    /** [typed] is a word of another of the [languages], typed on the page of this one ([WordLanguage.meantIn]). */
+    fun onWrongPage(languages: WordLanguage, typed: String, touches: List<Touch?>): Boolean =
+        !chosen && languages.meantIn(typed, touches, languages.ofAll(before)) != null
+
     /** [typed] was kept only for the mark after it, as the check on the spot tells it (#795, #873). */
     fun keptForMark(c: Corrector, typed: String): Boolean = when (mark) {
         "." -> c.keepsAtPeriod(typed, ownCapital)
@@ -90,8 +100,8 @@ data class Unread(val mark: String, val ownCapital: Boolean = false, val identif
     }
 
     /** As [keptForMark], or a word cut short with a period (#1055), or a part of an identifier that the corrector would split (#986). */
-    fun teachesNoWord(c: Corrector, typed: String, touches: List<Touch?>? = null): Boolean =
-        keptForMark(c, typed) || mark == "." && c.isCutShort(c.correct(typed, context, touches)) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
+    fun teachesNoWord(c: Corrector, typed: String, touches: List<Touch?>? = null, said: String? = null): Boolean =
+        keptForMark(c, typed) || mark == "." && c.isCutShort(c.correct(typed, context, touches, said = said)) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
 }
 
 /**
@@ -132,6 +142,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The language of the words committed now, and whether its dictionary is still loading: its words are then kept for it (#1003). */
     var language: () -> String = { "" }
     var loading: (lang: String) -> Boolean = { false }
+
+    /** The languages that are on, seen from the page of the corrector: a word that waited may have been typed on the wrong one (#978). */
+    var languagesFrom: (Corrector) -> WordLanguage? = { null }
 
     /** Called with each model that changed, to save it. */
     var onModelChanged: (PersonalModel) -> Unit = {}
@@ -253,7 +266,10 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun settled(w: CommittedWord, c: Corrector): CommittedWord? {
         val unread = w.unread ?: return w
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
-        return w.copy(shortForm = w.shortForm || unread.teachesNoWord(c, w.typed, w.touches), unread = null)
+        val languages = languagesFrom(c)
+        val wrongPage = languages?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
+        val said = languages?.let { WordsBefore.said(unread.before, it) }
+        return w.copy(shortForm = w.shortForm || wrongPage || unread.teachesNoWord(c, w.typed, w.touches, said), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
