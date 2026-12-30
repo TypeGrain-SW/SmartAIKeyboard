@@ -72,7 +72,16 @@ class KeyPopupWindowsTest {
     private fun bottom(bubble: View) =
         (window().contentView.rootView.layoutParams as WindowManager.LayoutParams).y + bubble.y + bubble.height
 
-    private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
+    /** Lets [ms] go by frame by frame: a single jump of the clock would give an animation one frame only. */
+    private fun pass(ms: Long) {
+        val main = shadowOf(Looper.getMainLooper())
+        var left = ms
+        while (left > 0) {
+            val step = minOf(left, 16L)
+            main.idleFor(step, TimeUnit.MILLISECONDS)
+            left -= step
+        }
+    }
 
     @Test
     fun `a hundred keys open one window, each bubble whole and right above its key`() {
