@@ -396,17 +396,15 @@ def at_home(paths, words, kept, lowered):
     """Those of [words] that mostly stand between words of the language: a foreign one stands in a title or a quotation,
     beside others of its kind ("with", "und")."""
     seen, home = collections.Counter(), collections.Counter()
-    for path in paths:
-        with open(path, encoding='utf-8') as f:
-            for line in f:
-                line = line.split()
-                if words.isdisjoint(line):
-                    continue
-                for i, word in enumerate(line):
-                    if word in words:
-                        beside = [w for w in line[max(0, i - 1):i] + line[i + 1:i + 2] if w != PART]
-                        seen[word] += 1
-                        home[word] += bool(beside) and all(lowered(w) in kept for w in beside)
+    for line in lines_of(paths):  # the same sentences the words were counted from
+        line = line.split()
+        if words.isdisjoint(line):
+            continue
+        for i, word in enumerate(line):
+            if word in words:
+                beside = [w for w in line[max(0, i - 1):i] + line[i + 1:i + 2] if w != PART]
+                seen[word] += 1
+                home[word] += bool(beside) and all(lowered(w) in kept for w in beside)
     return {w for w, n in home.items() if n >= HOME_SHARE * seen[w]}
 
 
