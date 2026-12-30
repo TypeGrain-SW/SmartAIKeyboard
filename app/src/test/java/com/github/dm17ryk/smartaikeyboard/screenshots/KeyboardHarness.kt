@@ -225,6 +225,12 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
     /** The letters page again, after another page. */
     fun showLetters() = showMode("ALPHA")
 
+    /** The next language, as a swipe on the space bar switches to it; the page of keys stays. */
+    fun swipeToNextLanguage() {
+        call("switchLang", 1)
+        idle()
+    }
+
     /** The emoji panel, once the emoji list has loaded (off the main thread). */
     fun openEmoji() {
         idleUntil("the emoji list") { field("emojiGroups") != null }
