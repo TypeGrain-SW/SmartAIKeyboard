@@ -179,7 +179,7 @@ class HebrewPrefixTest {
         val rnd = Random(DictionaryEvalInputs.PREFIX_EVAL_SEED)
         val (heldOut, plain) = DictionaryEvalInputs.hebrewPrefixEval(rnd).let { it.heldOut to it.plain }
         val misspellings = TestData.misspellings("he")
-        val lex = source.open(LanguageEntry.WORDS)!!.use { Lexicon.load(it, misspellings.words + heldOut) }
+        val lex = source.open(LanguageEntry.WORDS)!!.use { Lexicon.load(it, misspellings.leftOut + heldOut) }
         val corrector = Languages.buildCorrector(source.rules, lex, TestData.letterRows("he"), TestData.shiftKey("he"),
             misspellings = misspellings)
 

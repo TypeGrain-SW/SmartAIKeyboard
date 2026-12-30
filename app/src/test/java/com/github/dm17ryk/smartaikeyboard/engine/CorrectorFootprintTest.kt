@@ -32,10 +32,10 @@ class CorrectorFootprintTest {
         for (lang in listOf("ru", "en", "he")) {
             val misspellings = TestData.misspellings(lang)
             val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
-            text.append(measure(lang, "from text") { Lexicon.load(StringReader(wordsText).buffered(), misspellings.words) })
+            text.append(measure(lang, "from text") { Lexicon.load(StringReader(wordsText).buffered(), misspellings.leftOut) })
             // The compiled file (#644): mapped, checked and opened, as the app opens it.
             val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
-            text.append(measure(lang, "mapped") { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) })
+            text.append(measure(lang, "mapped") { LexiconFile.open(LexiconFile.map(compiled), misspellings.leftOut) })
         }
         text.append("\n## Text and mapped word lists in alternating blocks\n")
         for (lang in listOf("ru", "en", "he")) text.append(alternating(lang))
@@ -59,7 +59,7 @@ class CorrectorFootprintTest {
             val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
             val kinds = listOf<Pair<String, () -> Lexicon>>(
                 "from text" to { TestData.textLexicon(lang) },
-                "mapped" to { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) },
+                "mapped" to { LexiconFile.open(LexiconFile.map(compiled), misspellings.leftOut) },
             )
             for ((how, load) in kinds) {
                 val lexicon = load()
@@ -174,8 +174,8 @@ class CorrectorFootprintTest {
             val misspellings = TestData.misspellings(lang)
             val file = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
             val kinds = listOf<Pair<String, () -> Lexicon>>(
-                "mapped" to { LexiconFile.open(LexiconFile.map(file), misspellings.words) },
-                "read into the heap" to { LexiconFile.open(file.inputStream().buffered(1 shl 16).use { LexiconFile.read(it) }, misspellings.words) },
+                "mapped" to { LexiconFile.open(LexiconFile.map(file), misspellings.leftOut) },
+                "read into the heap" to { LexiconFile.open(file.inputStream().buffered(1 shl 16).use { LexiconFile.read(it) }, misspellings.leftOut) },
             )
             text.append("\n## $lang (file ${mb(file.length())} MB)\n")
             for ((how, load) in kinds) {
@@ -205,7 +205,7 @@ class CorrectorFootprintTest {
         for (lang in listOf("ru", "en", "he")) {
             val misspellings = TestData.misspellings(lang)
             val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
-            val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+            val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.leftOut))
             val queries = evalCases(lang, WARM_CASES, seed = SEED + 2).flatMap { listOf(it.typed, it.intended, it.previous) }
             var sink = 0
             repeat(WARM_ROUNDS) {
@@ -285,7 +285,7 @@ class CorrectorFootprintTest {
     private fun alternating(lang: String): String {
         val misspellings = TestData.misspellings(lang)
         val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
-        val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+        val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.leftOut))
         val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
         val queries = evalCases(lang, CASES, seed = SEED).flatMap { listOf(it.typed, it.intended, it.previous) }
         val lookups = Array(kinds.size) { DoubleArray(AB_BLOCKS) }

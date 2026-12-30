@@ -89,7 +89,7 @@ internal class WrongLetterLists(
             else LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context)).checkedCopy(lang)?.let { file ->
                 val source = BuiltInLanguages.source(context.assets, lang)
                 // Checked whole by the keyboard before it was marked so ([LexiconCopies.checkedCopy]).
-                val lexicon = LexiconFile.open(LexiconFile.map(file), Languages.misspellings(source).words, checkBody = false)
+                val lexicon = LexiconFile.open(LexiconFile.map(file), Languages.misspellings(source).leftOut, checkBody = false)
                 Words("", lexicon, Languages.rudeWords(source))
             }
         } catch (e: IOException) {

@@ -79,7 +79,7 @@ class PackLexiconsTest {
 
     @Test
     fun `a whole language compiled in steps is the file the build makes`() {
-        val exclude = TestData.misspellings("he").words
+        val exclude = TestData.misspellings("he").leftOut
         val dict = File(TestData.moduleDir, "src/main/assets/dict")
         val file = temp.newFile()
         LexiconFile.compile(
