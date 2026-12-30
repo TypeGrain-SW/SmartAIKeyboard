@@ -6,7 +6,7 @@ asa	Asu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is ass
 ast	Asturian	Latn	qwerty-es	a=á|e=é|h=ḥ|i=í|l=ḷ|n=ñ|o=ó|u=ú ü	unchecked		FlorisBoard has plain QWERTY; taken as Spanish for its ñ
 az	Azerbaijani	Latn	qwerty-az	c=ç|e=ə|g=ğ|i=ı|o=ö|s=ş|u=ü	checked	CLDR 42 windows, AOSP	
 bas	Basaa	Latn	qwerty	a=á à â ǎ ā a᷆ a᷇|b=ɓ|e=é è ê ě ē e᷆ e᷇ ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌ ɛ̄ ɛ᷆ ɛ᷇|i=í ì î ǐ ī i᷆ i᷇|n=ń ǹ ŋ|o=ó ò ô ǒ ō o᷆ o᷇ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌ ɔ̄ ɔ᷆ ɔ᷇|u=ú ù û ǔ ū u᷆ u᷇	unchecked		no table names the language; plain QWERTY is assumed
-be	Belarusian	Cyrl	jcuken-be		checked	CLDR 42 android, CLDR 42 windows, AOSP	
+be	Belarusian	Cyrl	jcuken-be	е=ё	checked	CLDR 42 android, CLDR 42 windows, AOSP	
 bem	Bemba	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 bez	Bena	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 bg	Bulgarian	Cyrl	bulgarian-phonetic bulgarian-bds	и=ѝ	checked	CLDR 42 android, AOSP	

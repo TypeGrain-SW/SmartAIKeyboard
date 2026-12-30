@@ -102,7 +102,7 @@ out goes to `dropped.tsv` with the reason. Three rules came with the second wave
 - **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, but one
   without pairs. The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est". With pairs ("avec l"
   from "avec l'ami") it read a left-out apostrophe as a left-out space: "lami" became "l ami". The numbers are below.
-  The French and Italian manifests list the parts (rule `elidedParts`, format 8, #1051): the app then corrects what stands behind
+  The French, Italian and Catalan manifests list the parts (rule `elidedParts`, format 8, #1051): the app then corrects what stands behind
   one ("l'hommr").
 - **A word another language has as well** ("lire", French "to read" and the money of Italy) is not foreign when it is
   written small and mostly stands between words of the language.
@@ -120,6 +120,16 @@ And these with the third (Romanian, Dutch, Czech, Greek, Hungarian, Swedish):
   the language two times in three, or small in three of ten and among them nine times in ten (`AT_HOME`).
 - **Words of their own** (`OWN_WORDS`): some real words look like a slip or like a word without its accents: Dutch "kokken"
   (cooks) beside "koken", Hungarian "torok" (throat) beside "török". Read by hand from the commonest dropped words.
+
+And these with the fourth (Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian):
+
+- **A small Wikipedia** (below 25 million words read, `SMALL_WIKI`): a word needs to stand there 6 times on 3 pages, not 12 times on 5. Slips put
+  right, before and after: Estonian 83.4% and 84.0%, then 84.9% and 85.2%; Belarusian 83.2% and 83.1%, then 84.1% and 84.3%; Lithuanian 87.2% and 88.3%, then 87.6% and 89.0%.
+- **The Latvian macron** at the end of a word makes another form ("kopuma", "kopumā"), like the Polish hook.
+- **The Catalan "·"** belongs to the word ("col·legi"), and the parts before an apostrophe are words as in French. Only Catalan also has some pairs
+  with these parts (`PARTS_WITH_PAIRS`): "a l'" where "al" is a word, too. Without them "a l'escola" became "al'escola"; with them 1.6% of the right words change, not 2.6%.
+- **The Belarusian "ё"** is behind the long press of "е" and always written, so "сення" for "сёння" is dropped like a word without its accent:
+  63% of the words typed with "е" come back, 20% without the rule.
 
 Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
@@ -154,12 +164,13 @@ The downloads folder holds, under the names they have at their source:
   numbered parts. Take one file at a time, with a neutral client name, and compare the SHA-1 with the dump's `dumpstatus.json`.
 - `<code>_sentences.tsv.bz2` from `https://downloads.tatoeba.org/exports/per_language/<code>/`: the language's own, and
   eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that). Danish, Finnish,
-  Norwegian and Slovak also need their neighbours' (swe, nob, dan, ces), which their Wikipedias quote (`NEIGHBOURS`).
+  Norwegian and Slovak also need their neighbours' (swe, nob, dan, ces), which their Wikipedias quote,
+  and so do Belarusian (ukr), Estonian (fin), Macedonian (bul, srp) and Slovenian (hrv) (`NEIGHBOURS`).
 - `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
   line; `pt` for both kinds of Portuguese, and the lists' `no` is saved as `nb`. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
-  Romanian, Greek, Slovak, Bulgarian, Croatian and Serbian are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
+  Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian and Macedonian are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
   CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
@@ -268,6 +279,30 @@ In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081
   sentences in Latin letters (each has one: "љ" is "lj", "њ" "nj", "џ" "dž"), so that both scripts of the Wikipedia and of Tatoeba count. The way back has two readings
   ("injekcija" has "n" and "j"), so the Cyrillic pack cannot use the Latin sentences by itself. A list of rude words can be turned the same way, and the layout is there.
 
+The fourth wave. Turkish waits for #1100: the engine makes capitals without the rules of Turkish ("i" and "İ", "ı" and "I").
+
+| | Catalan | Belarusian | Slovenian | Lithuanian | Latvian | Estonian | Macedonian |
+|---|---|---|---|---|---|---|---|
+| Dump read (of all), words in sentences | 0.9 of 1.5 GB, 150 million | 0.35 of 0.35 GB, 23 million | 0.4 of 0.4 GB, 48 million | 0.3 of 0.3 GB, 10 million | 0.2 of 0.2 GB, 13 million | 0.3 of 0.3 GB, 16 million | 0.3 of 0.3 GB, 46 million |
+| Tatoeba counted, words | 0.07 million | 0.08 million | 0.02 million | 0.7 million | 0.1 million | 0.03 million | 0.4 million |
+| Words, pairs | 131,931, 400,000 | 132,826, 400,000 | 124,864, 400,000 | 98,818, 400,000 | 88,900, 400,000 | 130,418, 400,000 | 98,097, 400,000 |
+| Pack | 3.2 MB | 3.5 MB | 2.9 MB | 2.7 MB | 2.7 MB | 2.8 MB | 3.2 MB |
+| Held-out words known | 97.0% | 93.5% | 97.2% | 96.3% | 93.5% | 96.1% | 97.4% |
+| Bits per word, with the pairs | 10.4, 10.0 | 11.3, 11.1 | 11.1, 11.2 | 11.3, 9.5 | 11.0, 10.3 | 10.7, 10.2 | 10.3, 9.5 |
+| Sentences measured | 899 | 926 | 211 and 457 | 800 | 800 | 660 | 800 |
+| Right words changed | 1.6% | 1.1% | 1.9% and 1.3% | 0.6% | 1.2% | 0.8% | 1.1% |
+| Words typed without accents that came back | 42% | 63% | 83% and 80% | 73% | 75% | has few | has few |
+| Slips put right (two typists) | 83%, 82% | 84%, 84% | 85%, 82% and 80%, 80% | 88%, 89% | 84%, 83% | 85%, 85% | 87%, 86% |
+
+Measured on `qwerty-cedilla.xml` (Catalan), `jcuken-be.xml`, `qwerty.xml` (Slovenian, Lithuanian, Latvian), `qwerty-et.xml` and `macedonian.xml`.
+
+- **The test sentences:** the 5% of Tatoeba kept for the test are enough for Lithuanian and Macedonian. The others have few, so theirs are the test part and the tuning
+  part together; nothing was chosen on the tuning part of this wave. Slovenian has only 211 sentences (1,220 words) even so. Its second numbers are from the test part of
+  [UD_Slovenian-SSJ](https://github.com/UniversalDependencies/UD_Slovenian-SSJ) (CC BY-SA 4.0: news, books): 457 sentences, used for this test only, in no pack.
+- **The weight of Tatoeba stays 0.7** for a small one, too: with the Tatoeba of Danish and Slovak cut down to 3,200 sentences the best weights are 0.7 and 0.6, and 0.7 costs at most 0.02 bits more.
+- **Catalan:** most of the words that stay without their accents are words without them, too: "és" and "es", "més" and "mes". With the apostrophe left out 62% come back.
+- **Belarusian** has the same trouble with "ёсць" and "есць", "ўсё" and "ўсе". Of 14 words typed without their apostrophe 11 come back.
+
 **The first packs, built again** with the reader of the second wave, and German with its rules (format 7: `nounCapitals`, `compoundJoints`, `digraphs`,
 `offeredLetters`, #1033), old and new measured with the same engine and the same 800 sentences:
 
@@ -294,6 +329,8 @@ were chosen on the tuning part for Danish, Norwegian, Swedish and Dutch together
 | Dutch | s, en, e | 3,200 | 97, now 85 | 89.9%, 90.0%, now 89.8%, 89.9% | 80%, now 89% | 92%, now 87% |
 | Finnish | n | 800 | 59, now 42 | 87.4%, 86.7%, now 87.2%, 86.6% | 83%, now 87% | 94%, now 80% |
 | Hungarian | none | 800 | 57, now 42 | 84.4%, 84.2%, now the same | 83%, now 88% | 90%, now 73% |
+
+Estonian (format 9, no joints) came with the fourth wave: 26 right words changed without the rule, 20 with it (660 sentences), and the same slips put right.
 
 The price is the last column: two ordinary words of three letters or more typed without their space ("rigtigoppe") are more often left alone. A simulated typist loses 0.2% to 1% of the presses,
 so the rule still saves several times the words it costs. In Hungarian 80.8% of the words without accents come back, 81.3% before. German is the same line by line.

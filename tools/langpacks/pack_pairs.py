@@ -58,6 +58,26 @@ def count_pairs(paths, words, lowered, many=MANY):
     return counts
 
 
+def before_parts(paths, words, heads, lowered):
+    """(word, elided part) -> count, where the two without their space are a word as well: Catalan "a l'hora" and "al".
+    Without such a pair the app takes the space for a slip. All other elided parts stay without pairs (README.md)."""
+    counts, forms = collections.Counter(), {}
+    for line in lines_of(paths):
+        before = None
+        for form in line.rstrip('\n').split(' '):
+            if form not in forms:
+                word = None if form in (PART, FOREIGN, '#') else lowered(form)
+                head = word.partition("'")[0] if word and "'" in word else None
+                forms[form] = word if word in words else None, head if head in heads else None
+            word, head = forms[form]
+            if head and before and before + head in words:
+                counts[before, head] += 1
+            before = word
+        if len(forms) > 2000000:
+            forms.clear()
+    return counts
+
+
 def by_words(counts, words, rank):
     """(a, b) -> count, of the pairs of two of the first [rank] words."""
     size, rank = len(words) + 1, min(rank, len(words))
