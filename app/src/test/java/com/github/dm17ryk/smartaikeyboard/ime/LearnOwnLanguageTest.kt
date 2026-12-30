@@ -126,6 +126,7 @@ class LearnOwnLanguageTest {
 
         /** The message is sent. */
         fun send() {
+            session.onEnter(splits = false) {} // the words that wait go to the learner first
             learner.finish(editor.text.toString())
             session.reset()
             learner.newField()
