@@ -15,6 +15,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
@@ -248,7 +249,12 @@ class ClipOffMainTest {
             copy("blue kettle")
             idle()
             val lines = DebugLog.recentEvents().filter { it !in before }
-            assertTrue(lines.single { "\"clip_times\"" in it }.contains(Regex("\"read\":[0-9]+,\"show\":[0-9]+\\}")))
+            // Debug mode's log does not exist in the Play build (#180): nothing at all is logged there.
+            if (Distribution.DEBUG_MODE) {
+                assertTrue(lines.single { "\"clip_times\"" in it }.contains(Regex("\"read\":[0-9]+,\"show\":[0-9]+\\}")))
+            } else {
+                assertEquals(emptyList<String>(), lines)
+            }
             assertTrue("the text is in the log", lines.none { "kettle" in it })
         } finally {
             DebugLog.setEnabled(keyboard.service, false)
