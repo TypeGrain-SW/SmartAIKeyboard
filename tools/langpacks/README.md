@@ -107,6 +107,18 @@ out goes to `dropped.tsv` with the reason. Three rules came with the second wave
 - **Another ending** (Polish "realista", "realistą"): a word that differs only in the hook of its last letter is a form of
   its own, unless it is 110 times rarer.
 
+And these with the third (Romanian, Dutch, Czech, Greek, Hungarian, Swedish):
+
+- **Letters:** the old Romanian "ş" and "ţ" are read as "ș" and "ț", the micro sign as the Greek "μ". Dutch has "è", "ê", "ç"
+  and others of its loan words too (`MORE_LETTERS`): "scène", "enquête". The Greek pack says that "ς" is the "σ" at the end
+  of a word (`RULES` in `make_pack.py`), so "λογοσ" is one slip less from "λόγος".
+- **A word that differs from a commoner one only by an accent** is dropped only when the letter with the accent has no key on
+  the usual layout. The Swedish "å", "ä" and "ö" have keys: "far" and "får" are two words, and only four words lost their accent.
+- **A loan word that is a title as well** ("studio") stays when it is written small half the time and stands among words of
+  the language two times in three, or small in three of ten and among them nine times in ten (`AT_HOME`).
+- **Words of their own** (`OWN_WORDS`): some real words look like a slip or like a word without its accents: Dutch "kokken"
+  (cooks) beside "koken", Hungarian "torok" (throat) beside "török". Read by hand from the commonest dropped words.
+
 Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
@@ -144,6 +156,8 @@ The downloads folder holds, under the names they have at their source:
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
   line; `pt` for both kinds of Portuguese. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
+  Romanian and Greek are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
+  CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
 `abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
@@ -207,6 +221,23 @@ French and Italian get fewer slips put right because the app does not correct wh
 the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
 helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,000 commonest words in common.
 
+| | Romanian | Dutch | Czech | Greek | Hungarian | Swedish |
+|---|---|---|---|---|---|---|
+| Dump read (of all), words in sentences | 0.9 of 0.9 GB, 87 million | 0.9 of 2.2 GB, 130 million | 1.0 of 1.4 GB, 83 million | 0.7 of 0.7 GB, 91 million | 0.8 of 1.3 GB, 63 million | 0.7 of 1.8 GB, 82 million |
+| Tatoeba counted, words | 0.3 million | 1.2 million | 0.4 million | 0.2 million | 2.2 million | 0.3 million |
+| Words, pairs | 114,318, 400,000 | 149,999, 400,000 | 150,000, 400,000 | 129,220, 400,000 | 150,000, 400,000 | 149,999, 400,000 |
+| Pack | 3.1 MB | 3.4 MB | 3.4 MB | 3.9 MB | 3.4 MB | 3.3 MB |
+| Held-out words known | 98.7% | 99.1% | 97.3% | 97.8% | 95.3% | 98.6% |
+| Bits per word, with the pairs | 10.7, 9.6 | 9.9, 9.1 | 11.2, 10.7 | 10.5, 9.2 | 11.5, 11.0 | 9.9, 9.0 |
+| Right words changed | 0.7% | 0.4% | 1.2% | 0.6% | 1.2% | 0.6% |
+| Words typed without accents that came back | 64% | 82% (of 17) | 81% | 91% | 81% | has few |
+| Slips put right (two typists) | 89%, 89% | 88%, 89% | 86%, 87% | 90%, 91% | 84%, 84% | 90%, 89% |
+
+Measured on `qwerty.xml` (Romanian, Dutch), `qwertz.xml` (Czech, Hungarian), `greek.xml` and `qwerty-sv.xml`. Hungarian puts many endings
+on a word, so 150,000 words cover less; more text helps little: two of the five parts (24 million words) know 94.8%. In Romanian most of
+the words that stay without their accents are words without them, too: "să" and "sa", "că" and "ca". In Czech 14 of the 56
+changed words are forms of the name Tom in the Tatoeba sentences: "Toma" becomes "Tom a".
+
 **The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
 
 | | | none | **words** | words, a tenth of the pairs | words and pairs |
@@ -230,6 +261,11 @@ Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typ
 **Is it enough text?** Ukrainian with one numbered part (15 million words) and with two (29 million): 96% of the 10,000
 commonest words are the same, 95% of the 30,000 commonest and 82% of the 100,000 commonest. The tuning part's words known
 go from 96.8% to 97.5%, and with four parts (64 million) to 97.8%. More text only adds rare words.
+
+**Open question for the owner: the packs of Russian, Hebrew and English.** `make_pack.py` can build them with the app's own lists
+(typical mistakes, names, phrases, emoji), since the app reads none of its own beside an installed pack. Those lists are under
+PolyForm Noncommercial, the words under CC BY-SA 4.0, and one file would hold both. So these three packs are not published.
+Either the owner gives those lists a second licence, or the app keeps its own lists beside a pack.
 
 ## Building the table again
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
