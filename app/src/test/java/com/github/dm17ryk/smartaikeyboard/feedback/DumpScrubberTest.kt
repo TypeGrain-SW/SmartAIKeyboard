@@ -568,6 +568,18 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `the times of a copy keep their numbers and nothing else`() {
+        assertEquals(
+            """{"t":1,"e":"clip_times","read":320,"show":4}""",
+            DumpScrubber.event("""{"t":1,"e":"clip_times","read":320,"show":4,"text":"private"}"""),
+        )
+        assertEquals(
+            """{"t":1,"e":"clip_saved","ms":12}""",
+            DumpScrubber.event("""{"t":1,"e":"clip_saved","ms":12,"text":"private"}"""),
+        )
+    }
+
+    @Test
     fun `context, field text, shown words, phrases, the clipboard and the app never survive, even when every word is common`() {
         val everyWord = DumpScrubber.CommonWords { _, _ -> true }
         val lower = listOf(
