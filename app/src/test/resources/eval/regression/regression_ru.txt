@@ -31,6 +31,10 @@ ru-glued-8 | ^ | самамвыздлравливай | fix | сама вызд�
 ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
 ru-glued-10 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
 ru-glued-11 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
+ru-glued-12 | ^ | теже | fix | те же | pass | #1062, all keys right, not "тебе" with a far key
+ru-glued-13 | говорит | теже | fix | те же | pass | #1062, after a verb
+ru-glued-14 | ^ | таже | fix | та же | pass | #1062
+ru-glued-15 | ^ | туже | keep | - | pass | #1062, a word
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
@@ -99,6 +103,13 @@ ru-hyphen-3 | - | так-же | fix | так же | pass | #621, the hyphen alon
 ru-hyphen-4 | - | что-бы | fix | чтобы | pass | #621, almost always meant as the one word
 ru-hyphen-5 | как | всеже | fix | все же | pass | #621, two words typed together became the hyphenated misspelling
 ru-hyphen-6 | как | вмежн | suggest | всё же | pass | #621, debug log 2026-12-20: two slips; the strip offered the misspelling, it offers the two words now
+# --- families of adjectives that were missing (#1044)
+ru-adj-1 | - | заморская | keep | - | pass | #1044, no form was in the list
+ru-adj-2 | - | дубайский | keep | - | pass | #1044, no form was in the list
+ru-adj-3 | - | кобачковая | fix | кабачковая | pass | #1044
+ru-adj-4 | - | шаманское | fix | шампанское | pass | #1044, a rare adjective left out for it
+ru-adj-5 | - | падежом | keep | - | pass | #1044, not падежном
+
 # --- known gaps, each with its issue
 ru-hyphen-7 | как | вмежн | fix | всё же | gap | #621, two slips in two words typed together: one slip is the most a glued pair is searched for; on the phone "важен" went in
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context

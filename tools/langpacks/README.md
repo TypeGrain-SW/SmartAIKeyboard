@@ -9,6 +9,10 @@
 | `read_text.py` | Turns a Wikipedia dump or a Tatoeba file into plain sentences, and holds a part of Tatoeba out |
 | `pack_words.py` | Chooses the words, names and abbreviations of a language pack from those sentences |
 | `test_pack_words.py` | Tests of these two, each rule on a small made-up text |
+| `make_pack.py` | **The one command:** builds a language's pack from the downloads |
+| `pack_pairs.py` | Its word pairs |
+| `test_pack.py` | Tests of these two, with a whole pack built twice from a made-up Wikipedia and Tatoeba |
+| `eval/PackEval.kt` | Types held-out sentences on a pack with the app's own engine |
 
 Word lists and downloads are never committed here.
 
@@ -90,10 +94,10 @@ people write to each other. `read_text.py` turns both into sentences:
   same sentence counts once, and of the sentences with the same four words at their start or behind the first two only
   the first 1,000 count (bots wrote an article for every village).
 
-`pack_words.py` mixes and cleans them. It is a module without a command of its own: the pack builder, the next step of
-#989, runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
+`pack_words.py` mixes and cleans them. It is a module without a command of its own: `make_pack.py`
+(below) runs it and writes the files. Its head lists the rules: rare words, single letters, codes, words of other
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
-out is kept with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
+out goes to `dropped.tsv` with the reason. Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
 **The weight of Tatoeba is 0.7**, chosen on the tuning part. Share of its words that the list has, and the cost of a word
 (bits, the lower the better) with Spanish's 150,000 words at most:
@@ -110,8 +114,79 @@ out is kept with the reason. Names keep their capitals for `names.tsv`; common a
 
 (Measured before the cleaning rules had their last values.) Above 0.7 little is won, and the tuning part is itself Tatoeba,
 so it flatters Tatoeba. Ukrainian gives the same picture: 11.20 bits at 0.5, 11.00 at 0.7, 10.86 at 0.95.
-## Building the table again
 
+## Building a pack (#989)
+
+    python -I tools/langpacks/make_pack.py --lang es --downloads <folder> --work <folder> --out <folder>
+
+It reads the sources (kept in the work folder for the next run), chooses the words, counts the pairs and writes
+`lang-es-1.zip`, checked by `tools/packs/catalog.py`. The same downloads give the same bytes. The work folder also has the
+pack unpacked (`pack/es`) and what was left out, with the reason (`pack/es-dropped.tsv`;
+the many `rare` words are only counted). **None of it is committed.**
+
+The downloads folder holds, under the names they have at their source:
+
+- `eswiki-<date>-pages-articles-multistream*.bz2` from `https://dumps.wikimedia.org/eswiki/<date>/`: the whole dump or some
+  numbered parts. Take one file at a time, with a neutral client name, and compare the SHA-1 with the dump's `dumpstatus.json`.
+- `<code>_sentences.tsv.bz2` from `https://downloads.tatoeba.org/exports/per_language/<code>/`: the language's own, and
+  eng, fra, ita, spa, deu, por and rus, whose words are looked for among the language's (`--others` changes that).
+- `rude/ldnoobw_<lang>.txt` ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words), CC BY 4.0)
+  and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
+  line. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
+  look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
+
+What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
+`abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and
+long-press letters of `layouts/`, and the credits of every source. A pack of a language the app already has (Russian, Hebrew,
+English) takes the app's rules and all its lists but the words, since the app reads none of its own beside an installed pack. The lists are shared under CC BY-SA 4.0.
+
+One build takes 5 to 15 minutes once the sources are read, and below 1.5 GB of memory. Reading a dump takes about as many
+minutes as it has 30 MB; `--jobs 2` reads two at once. Do not run two builds with one work folder at the same time:
+they would write the same sentences.
+
+**The weight of Tatoeba's pairs:** counted together they weigh 0.3 of all Wikipedia pairs, so one of Tatoeba counts as some
+7 to 23. On the tuning part, by that share (bits per word; then what `PackEval.kt` measures, with two typists):
+
+| | 0.13 to 0.2 | **0.3** | 0.5 to 0.7 | 1 |
+|---|---|---|---|---|
+| Bits, Spanish | 9.50 | 9.33 | 9.18 | 9.17 |
+| Bits, Ukrainian | 10.17 | 9.80 | 9.79 | 9.85 |
+| Slips put right, Ukrainian | 89.0%, 90.1% | 89.2%, 89.9% | 88.0%, 88.8% | |
+| Right words changed, Ukrainian | 0.5% | 0.7% | 0.7% | |
+
+More weight makes Tatoeba's own sentences cheaper, but the engine then puts fewer slips right.
+
+### Measuring a pack
+
+`make_pack.py` prints the share of the held-out words the pack knows. `eval/PackEval.kt` types held-out sentences with the
+app's own engine and typing path. It is no part of the app or of CI. Compile it together with the app's test sources (it uses
+the simulator in `app/src/test/.../sim`), then run it with the working directory `app`:
+
+    java -cp <test classes and libraries> com.github.dm17ryk.smartaikeyboard.sim.PackEvalKt \
+        <work>/pack/es tools/langpacks/layouts/qwerty-es.xml <work>/text/es/tatoeba.test.txt 800
+
+It prints how many right words the keyboard changes when every key is hit right, how many words come back when nobody
+holds a key for an accent, and what the typist fitted to real typing (#250) gets put right.
+
+| | Spanish | German | Ukrainian |
+|---|---|---|---|
+| Dump read (of all), words in sentences | 0.6 of 5.5 GB, 106 million | 0.9 of 8.3 GB, 137 million | 0.9 of 2.9 GB, 64 million |
+| Tatoeba counted, words | 2.9 million | 5.5 million | 0.8 million |
+| Words, pairs | 113,313, 400,000 | 149,997, 400,000 | 149,999, 400,000 |
+| Pack | 3.0 MB | 3.9 MB | 3.8 MB |
+| Held-out words known | 98.8% | 98.8% | 98.0% |
+| Bits per word, with the pairs | 10.4, 9.3 | 10.5, 10.0 | 11.0, 9.7 |
+| Right words changed | 0.7% | 0.7% | 0.9% |
+| Words typed without accents that came back | 55% | 61% | has none |
+| Slips put right (two typists) | 91%, 90% | 82%, 82% | 91%, 88% |
+
+Dumps of 2026-12-01, 800 sentences each. Some of the right words changed are typing slips in the Tatoeba sentences ("завджи").
+
+**Is it enough text?** Ukrainian with one numbered part (15 million words) and with two (29 million): 96% of the 10,000
+commonest words are the same, 95% of the 30,000 commonest and 82% of the 100,000 commonest. The tuning part's words known
+go from 96.8% to 97.5%, and with four parts (64 million) to 97.8%. More text only adds rare words.
+
+## Building the table again
 `python -I tools/langpacks/make_sources_table.py <folder> <date>` reads from the folder:
 
 - `dec_aosp_locale_config.xml`: frameworks/base `core/res/res/values/locale_config.xml`; `dec_aosp_method.xml`:

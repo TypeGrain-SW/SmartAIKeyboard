@@ -21,6 +21,7 @@ What is left out, one rule after another (Cleaner.dropped keeps the reason, for 
   slip     one slip of the finger away from a word that is far more common (SLIP_RATIO), not in Tatoeba
   glued    two common words that follow each other often, without their space ("delos")
   name     a name that few articles have
+  cut      a word past the pack's limit (make_pack.py --max-words)
 """
 import collections
 import hashlib

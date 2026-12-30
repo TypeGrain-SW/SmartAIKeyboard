@@ -48,7 +48,8 @@ class RecheckSessionTest {
         val corrector: Corrector = TestData.corrector(lang).also { it.personal = PersonalModel(lang) }
         val learner = FinalEditLearner { corrector }
         val editor = Editor()
-        val session = AutocorrectSession(editor) { corrector }
+        var now = 0L
+        val session = AutocorrectSession(editor) { corrector }.also { it.clock = { now } }
         val events = ArrayList<Pair<String, Map<String, Any?>>>()
         val learned = ArrayList<Pair<String, Map<String, Any?>>>()
 
@@ -68,7 +69,11 @@ class RecheckSessionTest {
             }
         }
 
-        fun backspace() = session.onBackspace { editor.deleteBefore(1) }
+        /** Backspace [after] ms: by default long enough to have seen what came before it (#1056). */
+        fun backspace(after: Long = 1500) {
+            now += after
+            session.onBackspace { editor.deleteBefore(1) }
+        }
 
         /** The toolbar's Undo: the service selects what the correction put in, then replaces it. */
         fun toolbarUndo(): Boolean {
@@ -270,6 +275,28 @@ class RecheckSessionTest {
         en.type("of th violin ")
         assertEquals("of th violin of th violin ", en.editor.toString())
         assertNull(en.session.recheckOffered)
+    }
+
+    @Test
+    fun `Backspace too soon to have seen the change only deletes, and nothing is learned (#1056)`() {
+        for (mark in listOf(" ", ".")) {
+            val s = Setup("en")
+            s.type("of th violin$mark")
+            s.backspace(after = 300)
+            assertEquals("of the violin", s.editor.toString())
+            s.type("$mark")
+            assertEquals("of the violin$mark", s.editor.toString())
+            assertFalse(s.learner.rejectedHere("th", "the"))
+            assertTrue(s.learned.none { it.first == "learn_undo" })
+            assertTrue(s.events.none { it.first == "undo" })
+        }
+    }
+
+    @Test
+    fun `with the next word corrected too, Backspace undoes that one at once`() {
+        en.type("of th violn ")
+        en.backspace(after = 100)
+        assertEquals("of the violn", en.editor.toString())
     }
 
     @Test
