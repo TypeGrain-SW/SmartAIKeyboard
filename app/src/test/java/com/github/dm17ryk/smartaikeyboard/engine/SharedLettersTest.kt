@@ -174,6 +174,17 @@ class SharedLettersTest {
         assertEquals("${answer.result.suggestions}", "don't", answer.result.suggestions[0].text)
     }
 
+    @Test
+    fun `a word right in another language is not changed later on either`() {
+        val also = corrector("casa" to 9_000, "form" to 9_000, "al" to 9_000, "go" to 9_000)
+        fun reading(second: Corrector) = after(SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", second))), "the", "very")
+        assertEquals("en", reading(also).lead.lang)
+        assertTrue(reading(spanish).mayPutIn("from", listOf("form")))
+        assertFalse("form is right there", reading(also).mayPutIn("from", listOf("form")))
+        assertFalse("so are both halves", reading(also).mayPutIn("algo", listOf("al", "go")))
+        assertTrue("only one half is", reading(also).mayPutIn("house", listOf("al", "use")))
+    }
+
     private companion object {
         /** So that a count of one is rare. */
         val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }

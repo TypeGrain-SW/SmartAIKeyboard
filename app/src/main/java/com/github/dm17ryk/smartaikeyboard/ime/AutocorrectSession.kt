@@ -108,7 +108,7 @@ class AutocorrectSession(
 
     /** The [reading] of the word that is being finished: the words before it are joined, split and read again by the language that leads there. */
     private var leading: SharedLetters.Reading? = null
-    private fun writable(text: String, typed: String) = leading?.canWrite(text, typed) != false
+    private fun mayPutIn(text: String, typed: List<String>) = leading?.mayPutIn(text, typed) != false
 
     /** [shared] after what stands [around] the word, to correct it with; null as there, and behind an elided part ("l'", #1051), which is of the page's language. [chosen]: see [pageChosen]. */
     fun reading(around: WordBefore, chosen: Boolean = pageChosen): SharedLetters.Reading? =
@@ -1522,7 +1522,14 @@ class AutocorrectSession(
      * punctuation that ends the word, which may make it part of an emoticon still being typed.
      * [spaceTouch]: where the space that ends it landed ([onSpace]), kept with the word ([Previous]).
      */
-    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing, spaceTouch: Touch? = null, keepAsTyped: Boolean = false) {
+    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing, spaceTouch: Touch? = null, keepAsTyped: Boolean = false) =
+        try {
+            finish(trailing, apostrophe, next, spaceTouch, keepAsTyped)
+        } finally {
+            leading = null // it holds the correctors, which may be let go when memory is low
+        }
+
+    private fun finish(trailing: String, apostrophe: String?, next: String, spaceTouch: Touch?, keepAsTyped: Boolean) {
         val dashed = wordBeforeDash
         wordBeforeDash = null
         lastFinished = null
@@ -1619,7 +1626,7 @@ class AutocorrectSession(
         val started = System.nanoTime()
         // A short form typed with its period stays ("др.", not "до.", #795), also apart from the word
         // before it ("и гр.", not "игр.").
-        val shortForm = next == PERIOD && c?.keepsAtPeriod(typed, own) == true
+        val shortForm = next == PERIOD && (reading?.keepsAtPeriod(typed, own) ?: c?.keepsAtPeriod(typed, own)) == true
         val merger = c ?: joiner
         if (merger != null && autoCorrectEnabled && !address && !shortForm && joins && mergeAccidentalSpaces(merger, typed, asTyped, trailing, next, own, madeFrom) ||
             c != null && autoCorrectEnabled && !address && joins && joinWrongDash(c, typed, asTyped, trailing, dashed, madeFrom)) {
@@ -1641,7 +1648,7 @@ class AutocorrectSession(
             ?.takeIf { autoCorrectEnabled && !shortForm && !cutShort && !keepAsTyped && elsewhere == null }
         // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
         // Nor behind an elided part, or for one: what follows it is a word of its own (#1051).
-        val waits = behind == null && c?.elidedParts?.contains(typed.lowercase()) != true
+        val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
@@ -1799,7 +1806,7 @@ class AutocorrectSession(
             trace("recheck", fields + listOf("made" to false, "how" to "rejected"))
             return null
         }
-        if (!back.made || !autoCorrectEnabled || !writable(back.word, p.typed)) {
+        if (!back.made || !autoCorrectEnabled || !mayPutIn(back.word, listOf(p.typed))) {
             trace("recheck", fields + listOf("made" to false, "how" to "offer"))
             recheckOffer = RecheckOffer(p.committed, back.word, " " + out + trailing, p.typed, p.touches, p.id, last, fields,
                 startOfSentence = p.scoredAfter == BigramModel.START)
@@ -2084,7 +2091,8 @@ class AutocorrectSession(
                 "ms" to correctMs,
                 "late" to if (corrected) "fixed" else "kept",
             ))
-            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && !apart && (answer?.part?.corrector ?: c).isCutShort(result)
+            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && reading?.keepsAtPeriod(p.typed, late.ownCapital) == true ||
+                late.mark == PERIOD && !apart && (answer?.part?.corrector ?: c).isCutShort(result)
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
@@ -2326,7 +2334,7 @@ class AutocorrectSession(
             // "кто -то" is "кто-то", "e - mail" is "e-mail"; "hello - hello" and "- hello" stay as typed (#796).
             val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let(c::typedHyphenWord)
                 else c.tryMerge(tokens, parts[0].readAfter(context), parts.map { it.committed } + typed))
-                ?.takeIf { writable(it, tokens.joinToString("")) } ?: continue
+                ?.takeIf { mayPutIn(it, tokens) } ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
@@ -2375,7 +2383,7 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { writable(it.split, p.typed) } ?: return null
+        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(
@@ -2421,7 +2429,7 @@ class AutocorrectSession(
         if (start == 0 && before.length == CONTEXT_CHARS + asTyped.length) return false
         val first = head.substring(start, head.length - 1)
         if (first.isEmpty()) return false
-        val word = c.hyphenWord(listOf(first, typed))?.takeIf { writable(it, first + typed) } ?: return false
+        val word = c.hyphenWord(listOf(first, typed))?.takeIf { mayPutIn(it, listOf(first, typed)) } ?: return false
         val original = first + head.last() + typed
         // The user undid this very join in this field (#410): the dash stays.
         if (rejectedHere(original, word)) return false

@@ -42,7 +42,7 @@ class SharedLettersSessionTest {
         }
     }
 
-    private val english = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+    private val english = TestData.corrector("en", withAbbreviations = true).also { it.personal = PersonalModel("en") }
     private val spanish = spanish(WORDS)
 
     private fun spanish(words: List<String>) = Languages.buildCorrector(
@@ -116,6 +116,21 @@ class SharedLettersSessionTest {
         // As if the page had no z, typed there from elsewhere: the letters typed are always allowed, others are not.
         val slip = Keyboard(second = spanish(words), fits = { it != 'z' }).type("casa muy lluvi osa ")
         assertTrue("$slip", 'z' !in slip.toString())
+    }
+
+    @Test
+    fun `a short form of either language stays at its period`() {
+        assertTrue(english.keepsAtPeriod("vol", false))
+        val k = Keyboard(second = spanish(WORDS + "col")).type("casa muy vol")
+        k.session.onSeparator(".")
+        assertEquals("casa muy vol.", k.toString())
+    }
+
+    @Test
+    fun `a finished word leaves no language held`() {
+        val k = Keyboard().type("la lluvia muy bonota ")
+        val held = AutocorrectSession::class.java.getDeclaredField("leading").apply { isAccessible = true }
+        assertEquals(null, held.get(k.session))
     }
 
     @Test

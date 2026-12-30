@@ -91,8 +91,15 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             if (of.isEmpty() || of[0] == i) null else of.indexOf(i).takeIf { it >= 0 }?.let(sentence::get)
         }
 
-        /** Whether the page has the letters of [text], which the language that leads would put in for [typed]. */
-        fun canWrite(text: String, typed: String): Boolean = fitsPage(lead, text, typed)
+        /**
+         * Whether [text], which the language that leads would make of the [typed] word or halves later on, may go in: the page
+         * has its letters, and what was typed is not right in another language already ([isRightIn]).
+         */
+        fun mayPutIn(text: String, typed: List<String>): Boolean = sameLetters(text, typed.joinToString("")) ||
+            fitsPage(lead, text, typed.joinToString("")) && !typed.all { word -> word.lowercase(Locale.ROOT).let { lower -> order.drop(1).any { parts[it].corrector.isKnown(lower) && isRightIn(it, lower, text) } } }
+
+        /** [typed] with a period is a short form of any of the languages, and stays ([Corrector.keepsAtPeriod]). */
+        fun keepsAtPeriod(typed: String, ownCapital: Boolean): Boolean = parts.any { it.corrector.keepsAtPeriod(typed, ownCapital) }
 
         /** The language of the page. */
         val page: Part get() = parts[0]
