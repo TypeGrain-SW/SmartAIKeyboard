@@ -19,7 +19,7 @@ import org.junit.Test
 /**
  * A word is learned, counted and forgotten in the language it is written in (#979): across a switch of the letters, and
  * between two languages of one letter page. Wired as the keyboard and CorrectorRepository wire the session, the learner
- * and the saved words. "es" is a small made-up list on the English page.
+ * and the saved words. "es" is a small made-up list on the English page, of words the English list lacks.
  */
 class LearnOwnLanguageTest {
 
@@ -63,7 +63,7 @@ class LearnOwnLanguageTest {
         fun has(word: String) = Triple(model.wordCount(word), corrector.isOwnWord(word), saved.get(word) != null)
 
         private fun spanish() = Languages.buildCorrector(
-            TestData.source("en").rules, Lexicon.build(listOf("hola", "casa", "playa").associateWith { 100L }), rows("es"), true,
+            TestData.source("en").rules, Lexicon.build(listOf("lluvia", "cuchara", "pregunta").associateWith { 100L }), rows("es"), true,
         )
     }
 
@@ -172,7 +172,7 @@ class LearnOwnLanguageTest {
     fun `two languages of one page keep their words apart`() {
         fun write(k: Keyboard) = k.apply {
             repeat(3) {
-                type("hola zorbix ").send()
+                type("lluvia zorbix ").send()
                 type("hello blimpo ").send()
             }
         }
@@ -192,7 +192,7 @@ class LearnOwnLanguageTest {
         assertEquals(Triple(3.0, true, true), k["en"].has("zorbix"))
         assertEquals(NOTHING, k["es"].has("zorbix"))
         val notReady = Keyboard("en", "es", ready = setOf("en"))
-        repeat(3) { notReady.type("hola zorbix ").send() }
+        repeat(3) { notReady.type("lluvia zorbix ").send() }
         assertEquals(Triple(3.0, true, true), notReady["en"].has("zorbix"))
     }
 
@@ -201,14 +201,14 @@ class LearnOwnLanguageTest {
     @Test
     fun `an undo finds the word in its own language, and it is not corrected again`() {
         val k = Keyboard("en", "es")
-        k.type("hola teh ").send() // kept once: an earlier message confirms it
+        k.type("lluvia teh ").send() // kept once: an earlier message confirms it
         assertEquals(1.0, k["es"].model.wordCount("teh"), 0.0)
-        k.type("casa ").session.autoCorrectEnabled = true // the made-up Spanish word itself stays as typed
+        k.type("cuchara ").session.autoCorrectEnabled = true // the made-up Spanish word itself stays as typed
         k.type("teh ")
-        assertEquals("casa the ", k.editor.text.toString())
+        assertEquals("cuchara the ", k.editor.text.toString())
         k.session.onBackspace { k.editor.deleteBefore(1) }
         k.type(" ")
-        assertEquals("casa teh ", k.editor.text.toString())
+        assertEquals("cuchara teh ", k.editor.text.toString())
         k.send()
         assertTrue(k["es"].corrector.isOwnWord("teh"))
         assertEquals(NOTHING, k["en"].has("teh"))
@@ -225,12 +225,12 @@ class LearnOwnLanguageTest {
     @Test
     fun `a word learned in its own language by an undo is forgotten there when the user fixes it after all`() {
         val k = Keyboard("en", "es")
-        k.type("hola teh ").send()
-        k.type("casa ").session.autoCorrectEnabled = true // the made-up Spanish word itself stays as typed
+        k.type("lluvia teh ").send()
+        k.type("cuchara ").session.autoCorrectEnabled = true // the made-up Spanish word itself stays as typed
         k.type("teh ")
         k.session.onBackspace { k.editor.deleteBefore(1) }
         k.type(" ")
-        k.learner.finish("casa tek ")
+        k.learner.finish("cuchara tek ")
         assertFalse(k["es"].corrector.isOwnWord("teh"))
         assertEquals(NOTHING, k["en"].has("teh"))
     }
@@ -238,13 +238,13 @@ class LearnOwnLanguageTest {
     @Test
     fun `a word deleted in its language comes back in none`() {
         val k = Keyboard("en", "es")
-        repeat(3) { k.type("hola zorbix ").send() }
+        repeat(3) { k.type("lluvia zorbix ").send() }
         // As the Learned words page does it.
         k["es"].saved.forget("zorbix", 2L)
         k["es"].model.forgetWord("zorbix")
         k["es"].corrector.onWordForgotten = {}
         k["es"].corrector.removeUserWord("zorbix")
-        for (text in listOf("hola zorbix ", "hello zorbix ", "zorbix ")) repeat(3) { k.type(text).send() }
+        for (text in listOf("lluvia zorbix ", "hello zorbix ", "zorbix ")) repeat(3) { k.type(text).send() }
         assertEquals(NOTHING, k["es"].has("zorbix"))
         assertEquals(NOTHING, k["en"].has("zorbix"))
     }
@@ -256,7 +256,7 @@ class LearnOwnLanguageTest {
         val k = Keyboard("en", "es")
         repeat(3) {
             k.loading += "en"
-            k.type("hola zorbix ").loaded("en").send()
+            k.type("lluvia zorbix ").loaded("en").send()
         }
         assertEquals(Triple(3.0, true, true), k["es"].has("zorbix"))
         assertEquals(NOTHING, k["en"].has("zorbix"))
@@ -267,7 +267,7 @@ class LearnOwnLanguageTest {
         val k = Keyboard("ru", "en", "es").switchTo("en")
         repeat(3) {
             k.loading += "en"
-            k.type("hola zorbix ").send()
+            k.type("lluvia zorbix ").send()
             k.type("hello blimpo ").send()
             k.switchTo("ru").type("вот ").loaded("en").send() // the keys are in another language by now
             k.switchTo("en")

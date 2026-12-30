@@ -698,7 +698,7 @@ class LlmKeyboardService : InputMethodService() {
         // A word left before its dictionary is loaded waits for it (#1003).
         learner.language = { session.typedInLanguage ?: currentLangCode() }
         learner.loading = correctors::isLoading
-        learner.languagesFrom = { c -> languages.firstOrNull { it.id == c.personal?.lang }?.let { wrongLetterLists.languages(it, languages, c) } }
+        learner.languagesFrom = { c -> languages.firstOrNull { it.id == c.personal?.lang }?.let { wrongLetterLists.languages(it, languages, c, correctors::loaded) } }
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
