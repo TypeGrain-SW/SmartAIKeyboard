@@ -66,7 +66,7 @@ class Misspellings(
      * Every word (lower case) to take out of the dictionary when it is loaded ([Lexicon.load]): [words] and [noWords].
      * The letter model still learns from them ([Languages.charModel]).
      */
-    val leftOut: Set<String> = if (noWords.isEmpty()) this.fixes.keys else this.fixes.keys + noWords
+    val leftOut: Set<String> by lazy { if (noWords.isEmpty()) this.fixes.keys else this.fixes.keys + noWords }
 
     val size: Int get() = fixes.size
 
@@ -138,8 +138,13 @@ class Misspellings(
             val capitals = HashMap<String, String>()
             val noWords = HashSet<String>()
             for (raw in reader.lineSequence()) {
+                if (raw.indexOf('\t') < 0) {
+                    // One word or nothing: most lines of a table with [noWords], so none of them is split.
+                    val word = raw.substringBefore('#').trim()
+                    if (word.isNotEmpty() && word.indexOf(' ') < 0) noWords += word.lowercase()
+                    continue
+                }
                 val parts = raw.substringBefore('#').trim().split('\t').map(String::trim)
-                if (parts.size == 1 && parts[0].isNotEmpty() && parts[0].none(Char::isWhitespace)) noWords += parts[0].lowercase()
                 if (parts.size !in 2..3 || parts.any { it.isEmpty() }) continue
                 val right = parts[1].lowercase()
                 if (parts.size == 2) fixes[parts[0]] = right
