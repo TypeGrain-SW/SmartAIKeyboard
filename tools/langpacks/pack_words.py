@@ -17,7 +17,8 @@ What is left out, one rule after another (Cleaner.dropped keeps the reason, for 
            abbrev.tsv, short_forms)
   foreign  a word that another language uses far more often, and Tatoeba does not have in this one
   accent   the same word without its accents, far rarer than with them ("tambien"); only of letters behind a long press,
-           since nobody leaves out the dots of one that has its own key (Swedish "för" and "for")
+           since nobody leaves out the dots of one that has its own key (Swedish "för" and "for"). In Turkish many do
+           (make_pack.PLAIN_TYPED), and an English "I" for "İ" is such a word, too
   slip     one slip of the finger away from a word that is far more common (SLIP_RATIO), not in Tatoeba
   glued    two common words that follow each other often, without their space ("delos")
   name     a name that few articles have
@@ -115,6 +116,10 @@ OWN_WORDS = {
     'sr': {'баг', 'вон', 'врач', 'дивана', 'жарко', 'жила', 'коридору', 'кота', 'коту', 'литра', 'машу', 'мило', 'паук', 'плавно', 'роза',
            'штука'},
     'sv': {'ide', 'iden', 'matten'},
+    'tr': {'acar', 'akil', 'akis', 'ala', 'alanin', 'arena', 'ayinin', 'banda', 'cani', 'cem', 'dahli', 'data', 'dia', 'dondum', 'erden', 'fire',
+           'holding', 'ilik', 'im', 'influenza', 'is', 'kani', 'katli', 'kesif', 'mine', 'mono', 'mora', 'nas', 'omur', 'ora', 'peso', 'pet',
+           'plaza', 'post', 'pro', 'rey', 'sac', 'saga', 'sair', 'saka', 'sari', 'seda', 'sim', 'sin', 'sok', 'soma', 'sonar', 'stand', 'sucu',
+           'sunu', 'sure', 'tas', 'taslar', 'unlu', 'viola'},
 }
 KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
@@ -258,9 +263,12 @@ class Forms:
 
 def plain_letters(word, marked=None):
     """The word without its accents: "también" -> "tambien"; with [marked], only without those of these letters. The breve
-    of й and the dots of ї stay (Cyrillic); the dots of ё go only where [marked] has it: Belarusian always writes them."""
+    of й and the dots of ї stay (Cyrillic); the dots of ё go only where [marked] has it: Belarusian always writes them.
+    The Turkish ı is an i there, too."""
     if any('\u0400' <= c <= '\u052f' for c in word):
         return word.replace('ё', 'е') if marked and 'ё' in marked else word
+    if marked and 'ı' in marked:
+        word = word.replace('ı', 'i')
     return ''.join(c if marked is not None and c not in marked
                    else ''.join(x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x)) for c in word)
 
@@ -270,6 +278,11 @@ def other_ending(word, accented):
     word, as a rule, "kopuma" and "kopumā" of the Latvian one, while "wiec" is "więc" without its hook. The last letter
     of Italian "citta" is no other form."""
     return word[:-1] == accented[:-1] and unicodedata.normalize('NFD', accented[-1:]) in (word[-1:] + '\u0328', word[-1:] + '\u0304')
+
+
+def english_capital(word, meant):
+    """Whether [word] is [meant] with the English capital of its first i: "Ilk" for "İlk" is read as "ılk"."""
+    return word[:1] == 'ı' and meant[:1] == 'i' and word.replace('ı', 'i') == meant.replace('ı', 'i')
 
 
 def deletions(word):
@@ -400,7 +413,7 @@ class Cleaner:
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
                     if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
                         ratio = ACCENT_RATIO_FORM
-                    if word == plain and words[word] * ratio <= words[best] and word not in self.own:
+                    if (word == plain or english_capital(word, best)) and words[word] * ratio <= words[best] and word not in self.own:
                         out[word] = 'accent ' + best
         return out
 

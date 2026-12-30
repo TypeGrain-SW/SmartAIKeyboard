@@ -118,6 +118,8 @@ private fun plainKeys(word: String, keyboard: SimKeyboard): String = buildString
         keyboard.center(c) != null || !c.isLetter() -> append(c)
         c == 'ß' -> append("ss")
         c == 'ґ' -> append('г')
+        c == 'ı' -> append('i')
+        c == 'I' -> append('İ') // only Turkish has no key for it: Shift and the key i
         else -> append(Normalizer.normalize(c.toString(), Normalizer.Form.NFD).first())
     }
 }

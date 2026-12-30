@@ -130,6 +130,10 @@ And these with the fourth (Catalan, Belarusian, Slovenian, Lithuanian, Latvian, 
   with these parts (`PARTS_WITH_PAIRS`): "a l'" where "al" is a word, too. Without them "a l'escola" became "al'escola"; with them 1.6% of the right words change, not 2.6%.
 - **The Belarusian "ё"** is behind the long press of "е" and always written, so "сення" for "сёння" is dropped like a word without its accent:
   63% of the words typed with "е" come back, 20% without the rule.
+- **Turkish, typed without its letters** (`PLAIN_TYPED` in `make_pack.py`): "ç", "ğ", "ı", "ö", "ş" and "ü" have keys, but many write "cok" and "icin" all the same,
+  and so do some of the sentences of Tatoeba. Such a word is dropped beside a far commoner one with the letters. Real words among them ("sac", "sure") are in `OWN_WORDS`;
+  a rude word stays, so that the app leaves it as typed.
+- **The English capital** of the Turkish i: "Ilk" for "İlk" is read as "ılk" and dropped like a word without its accent. Names of other languages keep theirs ("Intel").
 
 Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
@@ -279,7 +283,7 @@ In Serbian at least 8 of the 89 changed words are one fault of the engine (#1081
   sentences in Latin letters (each has one: "љ" is "lj", "њ" "nj", "џ" "dž"), so that both scripts of the Wikipedia and of Tatoeba count. The way back has two readings
   ("injekcija" has "n" and "j"), so the Cyrillic pack cannot use the Latin sentences by itself. A list of rude words can be turned the same way, and the layout is there.
 
-The fourth wave. Turkish waits for #1100: the engine makes capitals without the rules of Turkish ("i" and "İ", "ı" and "I").
+The fourth wave. Turkish has a table of its own below.
 
 | | Catalan | Belarusian | Slovenian | Lithuanian | Latvian | Estonian | Macedonian |
 |---|---|---|---|---|---|---|---|
@@ -302,6 +306,26 @@ Measured on `qwerty-cedilla.xml` (Catalan), `jcuken-be.xml`, `qwerty.xml` (Slove
 - **The weight of Tatoeba stays 0.7** for a small one, too: with the Tatoeba of Danish and Slovak cut down to 3,200 sentences the best weights are 0.7 and 0.6, and 0.7 costs at most 0.02 bits more.
 - **Catalan:** most of the words that stay without their accents are words without them, too: "és" and "es", "més" and "mes". With the apostrophe left out 62% come back.
 - **Belarusian** has the same trouble with "ёсць" and "есць", "ўсё" and "ўсе". Of 14 words typed without their apostrophe 11 come back.
+
+**Turkish** (after #1100), measured on `qwerty-tr.xml`, and without the Turkish letters on `qwerty.xml`:
+
+| | First pack | With the rules for its letters | The same, the whole dump read |
+|---|---|---|---|
+| Dump read (of 1.2 GB), words in sentences | 0.4 GB, 17 million | the same | 1.2 GB, 38 million |
+| Tatoeba counted, words | 3.3 million | the same | the same |
+| Words, pairs | 143,895, 400,000 | 143,850, 400,000 | 149,569, 400,000 |
+| Pack | 3.0 MB | 3.0 MB | 3.3 MB |
+| Held-out words known | 96.0% | 96.0% | 96.6% |
+| Bits per word, with the pairs | 12.3, 11.4 | 12.3, 11.4 | 12.4, 11.7 |
+| Right words changed (800 sentences) | 0.82% | **0.82%** | 1.00% |
+| The same on the tuning part | | 0.47% | 0.72% |
+| Typed without "ç", "ğ", "ı", "ö", "ş", "ü" (1,705 words): came back | 76.6% | **86.7%** | 85.9% |
+| Slips put right (two typists) | 87%, 86% | 87%, 86% | 87%, 86% |
+
+- **The first numbered part of the dump is enough**, by the tuning part: the rest brings names and rare forms, which more often stand in for a right word that the list lacks, and no more slips are put right.
+- **Is a list enough for so many endings?** The commonest 10,000 words know 81% of the held-out words, 50,000 93%, and all of them 96%: better than Finnish (94%). Most right words that change
+  are a form the list lacks beside one it has ("edemedik", "edemedim"). A rule for endings would help more than a longer list.
+- **Names with an ending** ("Tom'a", "Mary'ye") typed without their apostrophe rarely come back (14%): few of these forms are in the list.
 
 **The first packs, built again** with the reader of the second wave, and German with its rules (format 7: `nounCapitals`, `compoundJoints`, `digraphs`,
 `offeredLetters`, #1033), old and new measured with the same engine and the same 800 sentences:
