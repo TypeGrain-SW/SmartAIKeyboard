@@ -8,7 +8,7 @@ A word you taught the keyboard in one of the two languages is not corrected in t
 
 Test:
 - With English and Russian on, use each once. Send three messages like "это zorbix вот", the middle word on the English letters. Settings, Learned words: "zorbix" is under English and not under Russian.
-- With a Spanish pack on the English page, send "hola zorbix" three times: "zorbix" is under Spanish.
+- With a Spanish pack on the English page, send "lluvia zorbix" three times: "zorbix" is under Spanish. (Not after "hola": the English list has that word too, and then the page's language counts.)
 - Delete "zorbix" there, write it three times more: it does not come back in any language.
 - Type in one language only: words are learned as before.
 
