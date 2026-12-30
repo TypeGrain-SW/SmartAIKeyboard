@@ -99,9 +99,13 @@ data class Unread(
         else -> false
     }
 
-    /** As [keptForMark], or a word cut short with a period (#1055), or a part of an identifier that the corrector would split (#986). */
-    fun teachesNoWord(c: Corrector, typed: String, touches: List<Touch?>? = null, said: String? = null): Boolean =
-        keptForMark(c, typed) || mark == "." && c.isCutShort(c.correct(typed, context, touches, said = said)) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
+    /** [typed] is a word cut short with a period (#1055), read after [said] as [Corrector.correct] reads it. */
+    fun cutShort(c: Corrector, typed: String, touches: List<Touch?>?, said: String?): Boolean =
+        mark == "." && c.isCutShort(c.correct(typed, context, touches, said = said))
+
+    /** As [keptForMark], or a part of an identifier that the corrector would split (#986). */
+    fun teachesNoWord(c: Corrector, typed: String): Boolean =
+        keptForMark(c, typed) || identifier && ' ' in c.correct(typed).autoCorrection.orEmpty()
 }
 
 /**
@@ -301,8 +305,10 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
         val languages = languagesFrom(c)
         val wrongPage = languages?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
-        val said = languages?.let { WordsBefore.said(unread.before, it) }
-        return w.copy(shortForm = w.shortForm || wrongPage || unread.teachesNoWord(c, w.typed, w.touches, said), unread = null)
+        // A word taught in another language is no word cut short in this one (#979, #1055).
+        val cutShort = languages?.taughtIn(w.typed) == null &&
+            unread.cutShort(c, w.typed, w.touches, languages?.let { WordsBefore.said(unread.before, it) })
+        return w.copy(shortForm = w.shortForm || wrongPage || cutShort || unread.teachesNoWord(c, w.typed), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */

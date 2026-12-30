@@ -1560,7 +1560,7 @@ class AutocorrectSession(
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         // A word cut short with a period stays too, though no list has it ("кож.", not "код.", #1055).
-        val cutShort = next == PERIOD && !shortForm && result != null && c?.isCutShort(result) == true
+        val cutShort = next == PERIOD && !shortForm && elsewhere == null && result != null && c?.isCutShort(result) == true
         val suggested = result?.let { autoCorrection(it, typed, identifier) }
             ?.takeIf { autoCorrectEnabled && !shortForm && !cutShort && !keepAsTyped && elsewhere == null }
         // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
@@ -2000,7 +2000,7 @@ class AutocorrectSession(
                 "ms" to correctMs,
                 "late" to if (corrected) "fixed" else "kept",
             ))
-            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && c.isCutShort(result)
+            val keptForMark = late.unread.keptForMark(c, p.typed) || late.mark == PERIOD && !apart && c.isCutShort(result)
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
