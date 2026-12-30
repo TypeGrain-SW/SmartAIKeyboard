@@ -41,6 +41,11 @@ data class KeyboardLanguage(
     /** This language and those that share its page. */
     val all: List<KeyboardLanguage> get() = listOf(this) + shares
 
+    /** The letters typed on this page, on a key or its long press: lower-case code points. */
+    fun letters(): Set<Int> = spec.rows.flatMap { it.keys }.flatMap { listOf(it.label) + it.options }
+        .filter { it.isNotEmpty() && it.codePointCount(0, it.length) == 1 }
+        .map { it.lowercase().codePointAt(0) }.filterTo(HashSet(), Character::isLetter)
+
     /** Whether the language [id] is typed on this page. */
     fun types(id: String?): Boolean = this.id == id || shares.any { it.id == id }
 

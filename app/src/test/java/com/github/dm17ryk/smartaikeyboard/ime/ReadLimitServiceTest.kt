@@ -1681,6 +1681,8 @@ class ReadLimitServiceTest {
         reportAll()
         settle()
         limit().fieldStarted()
+        // Another field, for the learner too: a word undone in the last one is corrected again (#1078).
+        (field("learner") as FinalEditLearner).newField()
         words.clear()
     }
 

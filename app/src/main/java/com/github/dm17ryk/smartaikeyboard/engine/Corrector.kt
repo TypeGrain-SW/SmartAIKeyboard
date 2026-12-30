@@ -75,6 +75,8 @@ class Corrector(
     val letterMarks: String = "",
     /** The rules for nouns with a capital, words made of nouns and letters typed out, where the language has them (#1033). */
     private val nounRules: NounRules? = null,
+    /** [LanguageRules.elidedParts]: what stands behind one and its apostrophe is a word of its own (#1051). */
+    val elidedParts: Set<String> = emptySet(),
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -813,7 +815,7 @@ class Corrector(
      * word the user did not teach the keyboard ([rude], #907). The word [typed] itself written another way
      * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
      */
-    private fun withheld(text: String, typed: String? = null): Boolean {
+    internal fun withheld(text: String, typed: String? = null): Boolean {
         if (blocked.hits(text)) return true
         if (offerRude || rude.isEmpty) return false
         val found = rude.rudeIn(text)
@@ -1709,7 +1711,8 @@ class Corrector(
                 ) {
                     heldForm = ranked.firstOrNull { it.text == verdict.text }
                     Pick(null, Kept.OFFERED)
-                } else verdict
+                } else if (verdict.text != null && verdict.text !in trusted && isUnsureEnding(lower, verdict.text, ranked)) Pick(null, Kept.OFFERED)
+                else verdict
             }
             // A learned swap alone is never context for changing a real word.
             context != null && !keptWords.holds(lower) && !nameParticle -> {
@@ -3424,6 +3427,8 @@ class Corrector(
      * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
      * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
+     * A name of the list typed with its capital inside a sentence is that name (#1081): the Czech "Toma" is no "Tom a", however
+     * common "tom" and "a" are. Never [SplitBack.made] then.
      */
     fun splitBack(word: String, context: String?, next: String): SplitBack? {
         val model = bigrams ?: return null
@@ -3439,14 +3444,15 @@ class Corrector(
             val b = w.substring(i)
             val idA = lexicon.rank(a) ?: continue
             val idB = lexicon.rank(b) ?: continue
-            if (a in wordPrefixes || b in wordPrefixes || !model.hasPair(idA, idB)) continue
+            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || !model.hasPair(idA, idB)) continue
             val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
                 logProbInContext(idB, n)!! - config.alpha * config.splitCost
             if (score > bestScore) { bestScore = score; best = "$a $b" }
         }
         val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
-        return SplitBack(split, lead, made = lead > config.splitBackMargin)
+        val asName = word[0].isUpperCase() && context != BigramModel.START && properNouns.lookup(w) != null
+        return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
     }
 
     /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
@@ -3899,6 +3905,7 @@ class Corrector(
             val left = lexicon.word(a)
             val right = lexicon.word(b)
             if ((minOf(left.length, right.length) < MIN_EXACT_HALF) != oneLetter || left in wordPrefixes || right in wordPrefixes) continue
+            if (isElided(left, right)) continue
             val glued = left + right
             if (oneLetter && glued.length < MIN_SLIP_SPLIT) continue
             if (lexicon.contains(glued)) continue
@@ -4175,12 +4182,20 @@ class Corrector(
      * counts as without context.
      */
     private fun splitLogProb(context: Int?, left: String, right: String): Double? {
+        if (isElided(left, right)) return null
         // [left] is looked up once, for its own probability and as the context of [right] (#644 stage 1b).
         val leftId = lexicon.idOf(left)
         val first = logProbInContext(context, left, leftId) ?: return null
         val second = logProbInContext(bigrams?.contextId(left, leftId, lexicon), right) ?: return null
         return first + second
     }
+
+    /**
+     * [left] is written onto [right] with an apostrophe ([elidedParts], "l'ami"): with it left out they are no two words
+     * (#1051). A longer part may be a word as well (Italian "un amico", "un'amica"): there the list says which.
+     */
+    private fun isElided(left: String, right: String): Boolean =
+        left in elidedParts && (left.length == 1 || lexicon.contains("$left'$right"))
 
     private fun split(left: String, right: String, logProb: Double, cost: Double) =
         Suggestion("$left $right", logProb - config.alpha * cost, cost, Kind.SPLIT)
@@ -4231,6 +4246,23 @@ class Corrector(
         return ranked.any {
             it.text != form && it.kind != Kind.SPLIT && lexicon.contains(it.text) &&
                 spellingKey(it.text) != formKey && it.cost <= formCost + config.formNearWordBand
+        }
+    }
+
+    /**
+     * Whether [text] is one of several words of one stem that read the keys about as well, with two letters or more in its
+     * ending that were never typed (#1078): "technologia" is no nearer to "technological" than to "technologies", and the
+     * letters typed do not say which was meant. Such a word is offered, not put in. Only where the stem itself was typed,
+     * with one wrong key at most, and the typed word does not end as [text] does: letters lost inside a word ("congrs")
+     * leave its ending clear.
+     */
+    private fun isUnsureEnding(typed: String, text: String, ranked: List<Suggestion>): Boolean {
+        if (text.length < typed.length + 2 || text.last() == typed.last()) return false
+        val chosen = ranked.firstOrNull { it.text == text && it.kind == Kind.CORRECTION } ?: return false
+        return ranked.any {
+            if (it === chosen || it.kind != Kind.CORRECTION || it.cost > chosen.cost + SAME_DISTANCE || isSameWord(it, chosen, ranked)) return@any false
+            val stem = it.text.commonPrefixWith(text)
+            stem.length >= maxOf(MIN_SHARED_STEM, typed.length - 2) && stem.indices.count { i -> typed.getOrNull(i) != stem[i] } <= 1
         }
     }
 
@@ -4718,6 +4750,9 @@ class Corrector(
          * under a slip to a neighbouring key (1.0), about what one touch's place changes.
          */
         private const val SAME_DISTANCE = 0.3
+
+        /** The letters two words share at the start, at least, to be forms of one stem ([isUnsureEnding]). */
+        private const val MIN_SHARED_STEM = 5
         /** Best dictionary candidates whose missing forms are looked for ([missingForms]). */
         private const val FORM_SOURCES = 8
         /** Most words with an attached prefix offered for one typed word ([prefixedWords], #504). */

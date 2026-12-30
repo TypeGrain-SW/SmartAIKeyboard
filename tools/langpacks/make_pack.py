@@ -19,6 +19,7 @@ import concurrent.futures
 import contextlib
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -35,6 +36,8 @@ import pack_words  # noqa: E402
 import read_text  # noqa: E402
 
 OTHERS = ['en', 'fr', 'it', 'es', 'de', 'pt-BR', 'ru']  # whose words are looked for among the language's own
+# A language whose neighbour is often quoted in its Wikipedia has the words of that one looked for, too.
+NEIGHBOURS = {'da': ['sv', 'nb'], 'fi': ['sv'], 'nb': ['sv', 'da'], 'sk': ['cs']}
 LICENSE = 'CC-BY-SA-4.0'
 LEAST = 3  # a word of Wikipedia seen less often is not looked at
 RUDE_LISTS = {
@@ -45,7 +48,9 @@ RUDE_LISTS = {
     'ldnoobw-v2': ('LDNOOBW V2', 'the contributors of LDNOOBW V2', 'CC0-1.0',
                    'https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2'),
 }
-SPARE_LIST = 'ldnoobw-v2'  # partly translated by a machine: only for a language the others lack (Romanian, Greek)
+SPARE_LIST = 'ldnoobw-v2'  # partly translated by a machine: only for a language the others lack
+# Its Bulgarian file lost letters: old ones stand for those of today, "ѣ" for two. The reading that is a word of the pack counts.
+DAMAGED = {'bg': {'ѣ': 'ту', 'ѡ': 'с', 'ѧ': 'ц', 'ѯ': 'я', 'ѫ': 'ъ', 'ѥ': 'ф', 'ѩ': 'ш'}}
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
 ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
 BUNDLED = os.path.join(ASSETS, 'langpacks')
@@ -53,26 +58,35 @@ BUNDLED = os.path.join(ASSETS, 'langpacks')
 APP_FILES = {'misspell.tsv': 'misspell/%s.txt', 'misspell_endings.tsv': 'misspell/%s.endings', 'spelling.tsv': 'spelling/%s.txt',
              'abbrev.tsv': 'abbrev/%s.txt', 'names.tsv': 'names/%s.txt', 'phrases.tsv': 'phrases/%s.txt', 'emoji.tsv': 'emoji/%s.txt',
              'rules.txt': 'rules/%s.txt', 'rude.txt': 'rude/%s.txt'}
-# Rules of a language the app does not have yet. The two forms of the Greek s are one letter: "λογοσ" is "λόγος".
-RULES = {'el': {'finalForms': {'ς': 'σ'}}}
+# Rules of a language the app does not have yet. The two forms of the Greek s are one letter: "λογοσ" is "λόγος". German
+# (#1033): nouns have capitals, two nouns make a new one, "maedchen" is "Mädchen", and "weiss" gets "weiß" as an offer only.
+RULES = {
+    'el': {'finalForms': {'ς': 'σ'}},
+    'de': {'nounCapitals': True, 'compoundJoints': ['s', 'n', 'en', 'es'], 'digraphs': {'ae': 'ä', 'oe': 'ö', 'ue': 'ü', 'ss': 'ß'},
+           'offeredLetters': 'ß'},
+}
+RULES.update({lang: {'elidedParts': pack_words.ELIDED[lang]} for lang in ('fr', 'it')})  # #1051: what stands behind one is corrected
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {
     # Not "a" to "o": that makes a harmless word of one that is rude in the other gender only.
     'es': [('', 's'), ('', 'es'), ('n', 'na'), ('n', 'nas'), ('r', 'ra'), ('r', 'ras'), ('o', 'a'), ('o', 'os'), ('o', 'as'), ('a', 'as')],
-    'de': [('', 'e'), ('', 'n'), ('', 'en'), ('', 'er'), ('', 's'), ('', 'es'), ('', 'em'), ('e', 'en'), ('en', 'e'), ('en', 't'), ('en', 'st')],
+    'de': [('', 'e'), ('', 'n'), ('', 'en'), ('', 'er'), ('', 's'), ('', 'es'), ('', 'em'), ('e', 'en'), ('en', 'e'), ('en', 't'),
+           ('en', 'st')],
     'uk': [('', 'а'), ('', 'у'), ('', 'и'), ('', 'і'), ('', 'ом'), ('', 'ів'), ('', 'ами'), ('', 'ам'), ('', 'ах'), ('а', 'и'), ('а', 'у'),
            ('а', 'і'), ('а', 'ою'), ('а', ''), ('а', 'ам'), ('а', 'ами'), ('а', 'ах'), ('ий', 'а'), ('ий', 'е'), ('ий', 'і'), ('ий', 'ого'),
            ('ий', 'ому'), ('ий', 'им'), ('ий', 'их'), ('ий', 'ими'), ('ий', 'у'), ('ти', 'в'), ('ти', 'ла'), ('ти', 'ли'),
            ('ь', 'і'), ('ь', 'ю'), ('ь', 'ей'), ('ь', 'ям'), ('ь', 'ями'), ('ь', 'ях'), ('о', 'а'), ('о', 'у'), ('о', 'ом'),
            ('й', 'я'), ('й', 'ю'), ('й', 'ї'), ('й', 'єм'), ('й', 'їв'), ('й', 'ями'), ('й', 'ям'), ('й', 'ях')],
-    'fr': [('', 's'), ('', 'e'), ('', 'es'), ('er', 'e'), ('er', 'es'), ('er', 'é'), ('er', 'és'), ('er', 'ée'), ('er', 'ées'), ('er', 'ent'),
+    'fr': [('', 's'), ('', 'e'), ('', 'es'), ('er', 'e'), ('er', 'es'), ('er', 'é'), ('er', 'és'), ('er', 'ée'), ('er', 'ées'),
+           ('er', 'ent'),
            ('er', 'ez'), ('er', 'ait'), ('er', 'ant'), ('é', 'er'), ('eur', 'euse'), ('eux', 'euse'), ('eux', 'euses')],
     # No "-are" to "-o" or "-a", and no "-o" to "-a": "scopo" is a purpose, "cessa" is "stops".
     'it': [('o', 'i'), ('a', 'e'), ('e', 'i'), ('ca', 'che'), ('ga', 'ghe'), ('co', 'chi'), ('io', 'i'), ('are', 'ato'), ('are', 'ata'),
            ('are', 'ati'), ('are', 'ate'), ('are', 'ano'), ('are', 'ando'), ('ere', 'e'), ('ere', 'ono'), ('ere', 'uto'), ('ere', 'uta'),
            ('ere', 'uti'), ('ere', 'endo'), ('arsi', 'are'), ('arsi', 'ato'), ('arsi', 'ata'), ('arsi', 'ati'), ('arsi', 'ate')],
-    'pt': [('', 's'), ('ao', 'ão'), ('ao', 'ões'), ('ão', 'ões'), ('oes', 'ões'), ('oes', 'ão'), ('ar', 'a'), ('ar', 'am'), ('ar', 'ou'), ('ar', 'ado'),
+    'pt': [('', 's'), ('ao', 'ão'), ('ao', 'ões'), ('ão', 'ões'), ('oes', 'ões'), ('oes', 'ão'), ('ar', 'a'), ('ar', 'am'),
+           ('ar', 'ou'), ('ar', 'ado'),
            ('ar', 'ada'), ('ar', 'ando'), ('er', 'e'), ('er', 'em'), ('er', 'eu'), ('er', 'ido'), ('er', 'ida'), ('er', 'idos'),
            ('er', 'endo'), ('ro', 'ros')],
     'pl': [('', 'a'), ('', 'u'), ('', 'y'), ('', 'i'), ('', 'e'), ('', 'em'), ('', 'om'), ('', 'owi'), ('', 'ów'), ('', 'ami'), ('', 'ach'),
@@ -94,7 +108,8 @@ RUDE_ENDINGS = {
            ('at', 'á'), ('at', 'ám'), ('at', 'áš'), ('at', 'ají'), ('at', 'al'), ('at', 'ala'), ('at', 'ali'), ('at', 'aný'),
            ('it', 'í'), ('it', 'ím'), ('it', 'il'), ('it', 'ila'), ('it', 'ili'), ('it', 'ený'), ('ý', 'á'), ('ý', 'é'), ('ý', 'ého')],
     'sv': [('', 'en'), ('', 'ar'), ('', 'arna'), ('', 'er'), ('', 's'), ('', 'et'), ('', 'n'), ('a', 'an'), ('a', 'or'), ('a', 'orna'),
-           ('a', 'ade'), ('a', 'ar'), ('a', 'at'), ('a', 'ad'), ('er', 'rar'), ('er', 'ern'), ('ger', 'gern'), ('ger', 'grar'), ('e', 'ar')],
+           ('a', 'ade'), ('a', 'ar'), ('a', 'at'), ('a', 'ad'), ('er', 'rar'), ('er', 'ern'), ('ger', 'gern'), ('ger', 'grar'),
+           ('e', 'ar')],
     # Not a lone "-t" or "-k" behind every vowel only: Hungarian puts more than one ending on a word, these are the first.
     'hu': [('', 't'), ('', 'k'), ('', 'ok'), ('', 'ot'), ('', 'ek'), ('', 'et'), ('', 'ök'), ('', 'öt'), ('', 'a'), ('', 'e'), ('', 'ja'),
            ('', 'je'), ('', 'om'), ('', 'em'), ('', 'od'), ('', 'ed'), ('', 'ba'), ('', 'be'), ('', 'ban'), ('', 'ben'), ('', 'nak'),
@@ -103,9 +118,33 @@ RUDE_ENDINGS = {
            ('a', 'ában'), ('a', 'ába'), ('a', 'ával'), ('a', 'ás'), ('a', 'ára'), ('ik', 'ni'), ('ik', 'ott'), ('ik', 'ol'), ('ik', 'nak')],
     'el': [('α', 'ες'), ('α', 'ας'), ('α', 'ων'), ('ας', 'α'), ('ας', 'ες'), ('ης', 'η'), ('ης', 'ες'), ('ης', 'ηδες'), ('ος', 'ου'),
            ('ος', 'ο'), ('ος', 'οι'), ('ος', 'ους'), ('ος', 'ε'), ('ος', 'η'), ('ος', 'ης'), ('ος', 'α'), ('ο', 'α'), ('ο', 'ου'),
-           ('ό', 'ά'), ('ό', 'ού'), ('ό', 'ών'), ('ί', 'ιά'), ('ί', 'ιού'), ('ί', 'ιών'), ('ή', 'ές'), ('ή', 'ής'), ('ώ', 'άς'), ('ώ', 'άει'),
+           ('ό', 'ά'), ('ό', 'ού'), ('ό', 'ών'), ('ί', 'ιά'), ('ί', 'ιού'), ('ί', 'ιών'), ('ή', 'ές'), ('ή', 'ής'), ('ώ', 'άς'),
+           ('ώ', 'άει'),
            ('ώ', 'άμε'), ('ώ', 'άνε'), ('ώ', 'ήσω'), ('ώ', 'ήσει'), ('ώ', 'ήσε')],
+    'da': [('', 'en'), ('', 'et'), ('', 'e'), ('', 'er'), ('', 's'), ('', 'ene'), ('', 'erne'), ('', 'n'), ('', 'r'), ('', 'rne'),
+           ('ik', 'ikke'), ('ik', 'ikken'), ('ik', 'ikkene')],
+    'nb': [('', 'en'), ('', 'et'), ('', 'e'), ('', 'er'), ('', 's'), ('', 'ene'), ('', 'n'), ('', 'r'), ('', 'ne'), ('a', 'e'), ('a', 'en'),
+           ('e', 'a'), ('ig', 'ige'), ('a', 'et')],
+    'fi': [('', x) for x in 'n a ä ssa ssä sta stä lla llä lta ltä lle t ja jä ksi an än en in un yn ni si kin'.split()]
+          + [('nen', x) for x in 'sen sta stä set sia siä siksi sena senä'.split()] + [('a', 'oja'), ('a', 'at'), ('ä', 'iä'), ('ta', 'n'),
+           ('ta', 't'), ('ta', 'i'), ('ta', 'taa'), ('tu', 'dun'), ('ttu', 'tun'), ('ttu', 'tuja'), ('ttu', 'tut'), ('pä', 'vän'),
+           ('ää', 'ään')],
+    'bg': [('', 'та'), ('а', 'ата'), ('а', 'и'), ('а', 'ите'), ('о', 'а'), ('о', 'ото'), ('о', 'ата'), ('', 'ът'), ('', 'а'), ('', 'и'),
+           ('', 'ите'), ('', 'ове'), ('е', 'ето'), ('е', 'ета'), ('к', 'ци'), ('к', 'ците'), ('я', 'и')],
+    'hr': [('a', 'e'), ('a', 'i'), ('a', 'u'), ('a', 'om'), ('a', 'o'), ('a', 'ama'), ('', 'a'), ('', 'u'), ('', 'i'), ('', 'om'),
+           ('', 'ovi'), ('', 'e'), ('', 'ama'),
+           ('o', 'a'), ('o', 'u'), ('o', 'ima'), ('ac', 'ca'), ('ac', 'ci'), ('ak', 'ci'), ('ak', 'ka'), ('ati', 'ao'), ('ati', 'ala'),
+           ('ati', 'ali'),
+           ('ati', 'am'), ('ati', 'aš'), ('ati', 'an'), ('ati', 'ana'), ('ati', 'ano'), ('ati', 'e'), ('ati', 'u'), ('en', 'ena'),
+           ('en', 'eni'), ('en', 'eno')],
+    'sr': [('а', 'е'), ('а', 'и'), ('а', 'у'), ('а', 'ом'), ('а', 'о'), ('а', 'ама'), ('', 'а'), ('', 'у'), ('', 'и'), ('', 'ом'),
+           ('', 'ови'), ('', 'е'), ('', 'ама'),
+           ('о', 'а'), ('о', 'у'), ('о', 'има'), ('ац', 'ца'), ('ац', 'ци'), ('ак', 'ци'), ('ак', 'ка'), ('ати', 'ао'), ('ати', 'ала'),
+           ('ати', 'али'),
+           ('ати', 'ам'), ('ати', 'аш'), ('ати', 'ан'), ('ати', 'ана'), ('ати', 'ано'), ('ати', 'е'), ('ати', 'у'), ('ен', 'ена'),
+           ('ен', 'ени'), ('ен', 'ено')],
 }
+RUDE_ENDINGS['sk'] = RUDE_ENDINGS['cs'] + [('ať', 'á'), ('ať', 'al'), ('ať', 'ala'), ('ať', 'ali'), ('a', 'ách'), ('', 'ov'), ('', 'och'), ('ec', 'cov'), ('o', 'á')]
 
 
 class Missing(Exception):
@@ -203,7 +242,10 @@ def rude_words(paths, words, lang):
             entries |= {letters.lowered(line.strip()) for line in f}
     with open(NOT_RUDE, encoding='utf-8') as f:
         fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == base(lang)}
-    entries = {w for w in entries - fine if len(w) > 1 and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
+    damaged = DAMAGED.get(base(lang), {})
+    entries |= {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
+                for x in itertools.product(*(damaged.get(c, c) for c in w)) if ''.join(x) in words}
+    entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(base(lang), ()) if w.endswith(cut) and len(w) > 2}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
         umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
@@ -406,7 +448,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.version < 1:
         parser.error('--version starts at 1')
-    others = [x for x in (OTHERS if args.others is None else args.others) if base(x) != base(args.lang)]
+    others = [x for x in (OTHERS + NEIGHBOURS.get(args.lang, []) if args.others is None else args.others) if base(x) != base(args.lang)]
     try:
         layout_row(args.lang)
         rules_of(args.lang)
