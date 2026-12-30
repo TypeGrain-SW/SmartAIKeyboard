@@ -396,6 +396,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             for (at in journal.indices) {
                 val count = entriesOf(word, at) ?: continue
                 if (!fitsAt(at, before, fieldStart)) continue
+                // The word as typed picked back over its correction: rejected, as an undo rejects it (#918).
+                val fixed = journal[at].takeIf { count == 1 && it.word.corrected && pick.committed.equals(it.word.typed, ignoreCase = true) }
+                if (fixed != null) rejected(fixed, kept = true, learnedNow = pick.pickLearned, WordSource.PICKED, listOf("restored" to fixed.word.typed, "learned" to null))
                 replaceEntries(at, count, pick, model)
                 return
             }
