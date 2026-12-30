@@ -132,6 +132,8 @@ class Pack(unittest.TestCase):
         self.assertIn('wordPrefixes', make_pack.rules_of('he'))
         self.assertEqual((make_pack.rules_of('en'), make_pack.rules_of('es')), ({}, {}))
         self.assertEqual(make_pack.manifest_of('el', 1, {}, [])['rules'], {'finalForms': {'ς': 'σ'}})
+        self.assertIn('dell', make_pack.manifest_of('it', 1, {}, [])['rules']['elidedParts'])
+        self.assertEqual(make_pack.manifest_of('fr', 1, {}, [])['minFormat'], 8)  # an older app would refuse the rule
 
     def test_the_elided_letter_is_a_word_but_no_name(self):
         with tempfile.TemporaryDirectory() as root:
