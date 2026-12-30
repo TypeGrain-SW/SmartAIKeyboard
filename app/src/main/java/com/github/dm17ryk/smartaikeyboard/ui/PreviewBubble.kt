@@ -5,33 +5,32 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.TimeInterpolator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
-import android.os.IBinder
 import android.util.Property
 import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.TextView
 
 /**
- * One window for the tapped key's preview, used again for key after key (#894). A window of its own for every tap
- * made the system open and drop a drawing surface per letter typed, which hung the emulator's graphics and is
- * wasted work on a phone. Between two taps the window stays, empty and not touchable; [release] takes it away.
+ * The preview above a tapped key, drawn inside the keyboard's own window (#894), which reaches over the app above it
+ * and takes touches on the keys alone. A popup window for every tap made the system open and drop a drawing surface
+ * per letter typed: that hung the emulator's graphics and is wasted work on a phone.
  */
 internal class PreviewBubble(context: Context) {
 
     /** The bubble itself: its background, with the letter in the middle. */
-    val box = LinearLayout(context).apply { gravity = Gravity.CENTER }
+    val box = LinearLayout(context).apply { gravity = Gravity.CENTER; visibility = View.INVISIBLE }
 
-    private var window: PopupWindow? = null
-    private var token: IBinder? = null
     private var motion: AnimatorSet? = null
 
-    /** Whether the bubble is shown, or on its way out: the window may be there without it. */
+    /** Whether the bubble is shown; false once it is on its way out. */
     var shown = false
         private set
 
@@ -45,48 +44,44 @@ internal class PreviewBubble(context: Context) {
         return box.measuredWidth to box.measuredHeight
     }
 
-    /** Shows the bubble, [w] by [h] pixels, right above [anchor], moving the window there or opening it. */
+    /** Shows the bubble, [w] by [h] pixels, right above [anchor], in the anchor's window. */
+    @SuppressLint("RtlHardcoded") // placed by its left edge in every script
     fun show(anchor: View, w: Int, h: Int, xOff: Int, elevation: Float) {
-        val yOff = -(anchor.height + h)
-        val open = window?.takeIf { it.isShowing && token === anchor.windowToken }
-        if (open != null) {
-            open.update(anchor, xOff, yOff, w, h)
+        val stage = anchor.rootView.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+        val from = IntArray(2).also { stage.getLocationInWindow(it) }
+        val place = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.LEFT)
+        if (box.parent !== stage) {
+            (box.parent as? ViewGroup)?.removeView(box)
+            stage.addView(box, place)
         } else {
-            release()
-            window = PopupWindow(box, w, h, false).apply {
-                isClippingEnabled = false
-                isOutsideTouchable = false
-                isTouchable = false
-                this.elevation = elevation
-                animationStyle = 0 // the window stays, so the bubble in it moves as the window did: see [move]
-                showAsDropDown(anchor, xOff, yOff)
-            }
-            token = anchor.windowToken
+            box.layoutParams = place
         }
-        shown = true
-        box.visibility = View.VISIBLE
+        box.translationX = (at[0] + xOff - from[0]).toFloat()
+        box.translationY = (at[1] - h - from[1]).toFloat()
+        box.elevation = elevation
         box.pivotX = w / 2f
-        box.pivotY = if (window?.isAboveAnchor == true) h.toFloat() else 0f
+        box.pivotY = 0f
+        box.visibility = View.VISIBLE
+        shown = true
         move(from = 0f, to = 1f) {}
     }
 
-    /** The bubble fades out; its window stays for the next key. */
+    /** The bubble fades out. */
     fun hide() {
         if (!shown) return
         shown = false
         move(from = 1f, to = 0f) { box.visibility = View.INVISIBLE }
     }
 
-    /** Takes the window away. */
+    /** Takes the bubble away at once. */
     fun release() {
         shown = false
         stopMotion()
-        window?.dismiss()
-        window = null
-        token = null
+        box.visibility = View.INVISIBLE
+        (box.parent as? ViewGroup)?.removeView(box)
     }
-
-    /** The system's own way in and out of a drop-down window (grow_fade_in, shrink_fade_out). */
+    /** The system's own way in and out of a popup below its anchor's top (grow_fade_in, shrink_fade_out), as the preview had. */
     private fun move(from: Float, to: Float, atEnd: () -> Unit) {
         stopMotion()
         fun part(what: Property<View, Float>, a: Float, b: Float, ms: Long, way: TimeInterpolator) =
