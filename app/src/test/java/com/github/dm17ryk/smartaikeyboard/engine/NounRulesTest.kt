@@ -70,6 +70,17 @@ class NounRulesTest {
     }
 
     @Test
+    fun `a word the user never wants suggested is not offered and not put in`() {
+        val own = corrector(german).apply { blocked = BlockedWords.of(listOf("weiß", "Mädchen")) }
+        val swiss = own.correct("weiss", "die")
+        assertNull(swiss.autoCorrection)
+        assertFalse(swiss.suggestions.any { it.text.equals("weiß", ignoreCase = true) })
+        val girl = own.correct("Maedchen", "das")
+        assertNotEquals("Mädchen", girl.autoCorrection)
+        assertFalse(girl.suggestions.any { it.text.equals("Mädchen", ignoreCase = true) })
+    }
+
+    @Test
     fun `an unknown word made of nouns stays whole`() {
         assertEquals("damen umkleide", before.correct("damenumkleide", "die").autoCorrection)
         for (word in listOf("Damenumkleide", "damenumkleide", "Gewichtseinheit", "Türnachbar", "Bananenkuchen", "Bananenkuchenfrage")) {

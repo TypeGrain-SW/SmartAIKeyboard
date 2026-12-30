@@ -914,8 +914,10 @@ class Corrector(
     }
 
     private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
-        val computed = compute(typed, previous, touches, autoCapital, ownCapital).let { nounRules?.withOffer(it) ?: it }
-        return withShortForm(withoutBlocked(named(computed, cue, previous), computed), typed, ownCapital)
+        val computed = compute(typed, previous, touches, autoCapital, ownCapital)
+        // The other spelling is offered after [compute] left the blocked words out, so [withoutBlocked] looks at it too.
+        val offered = nounRules?.withOffer(computed) ?: computed
+        return withShortForm(withoutBlocked(named(offered, cue, previous), computed), typed, ownCapital)
     }
 
     /**
