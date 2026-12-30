@@ -1707,7 +1707,8 @@ class Corrector(
                 ) {
                     heldForm = ranked.firstOrNull { it.text == verdict.text }
                     Pick(null, Kept.OFFERED)
-                } else verdict
+                } else if (verdict.text != null && verdict.text !in trusted && isUnsureEnding(lower, verdict.text, ranked)) Pick(null, Kept.OFFERED)
+                else verdict
             }
             // A learned swap alone is never context for changing a real word.
             context != null && !keptWords.holds(lower) && !nameParticle -> {
@@ -4199,6 +4200,23 @@ class Corrector(
     }
 
     /**
+     * Whether [text] is one of several words of one stem that read the keys about as well, with two letters or more in its
+     * ending that were never typed (#1078): "technologia" is no nearer to "technological" than to "technologies", and the
+     * letters typed do not say which was meant. Such a word is offered, not put in. Only where the stem itself was typed,
+     * with one wrong key at most, and the typed word does not end as [text] does: letters lost inside a word ("congrs")
+     * leave its ending clear.
+     */
+    private fun isUnsureEnding(typed: String, text: String, ranked: List<Suggestion>): Boolean {
+        if (text.length < typed.length + 2 || text.last() == typed.last()) return false
+        val chosen = ranked.firstOrNull { it.text == text && it.kind == Kind.CORRECTION } ?: return false
+        return ranked.any {
+            if (it === chosen || it.kind != Kind.CORRECTION || it.cost > chosen.cost + SAME_DISTANCE || isSameWord(it, chosen, ranked)) return@any false
+            val stem = it.text.commonPrefixWith(text)
+            stem.length >= maxOf(MIN_SHARED_STEM, typed.length - 2) && stem.indices.count { i -> typed.getOrNull(i) != stem[i] } <= 1
+        }
+    }
+
+    /**
      * Forms the dictionary lacks of the best dictionary words among [found], with the ending of
      * [typed] (#284): each word's last letters (up to [MAX_ENDING]) swapped for the typed word's
      * last letters, when that matches what was typed better and the dictionary's words change their
@@ -4679,6 +4697,9 @@ class Corrector(
          * under a slip to a neighbouring key (1.0), about what one touch's place changes.
          */
         private const val SAME_DISTANCE = 0.3
+
+        /** The letters two words share at the start, at least, to be forms of one stem ([isUnsureEnding]). */
+        private const val MIN_SHARED_STEM = 5
         /** Best dictionary candidates whose missing forms are looked for ([missingForms]). */
         private const val FORM_SOURCES = 8
         /** Most words with an attached prefix offered for one typed word ([prefixedWords], #504). */

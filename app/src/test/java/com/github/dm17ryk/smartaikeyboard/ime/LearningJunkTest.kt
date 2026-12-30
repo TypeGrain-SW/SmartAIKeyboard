@@ -140,6 +140,7 @@ class LearningJunkTest {
         s.onCommitted = { learner.onCommitted(it) }
         s.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         s.rejectedHere = learner::rejectedHere
+        s.onTakenBack = learner::takenBack
         s.wasDictated = learner::wasDictated
         s.undoneWasDictated = learner::undoneWasDictated
     }
@@ -170,6 +171,49 @@ class LearningJunkTest {
         send()
         assertFalse(ru.isKnown("клавиаткрв"))
         assertNull(store.get("клавиаткрв"))
+    }
+
+    /** The word typed in this field, its correction undone, deleted by hand to the last letter. */
+    private fun undoAndDelete(word: String) {
+        type("$word ")
+        assertFalse("$word was corrected", editor.toString() == "$word ")
+        session.onBackspace { editor.deleteBefore(1) } // undoes the correction
+        assertEquals(word, editor.toString())
+        repeat(word.length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("", editor.toString())
+    }
+
+    @Test
+    fun `a word whose correction was undone stays when it is deleted and typed again (#1078)`() {
+        undoAndDelete("клавиаткрв")
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        type("и Клавиаткрв ")
+        assertEquals("клавиаткрв и Клавиаткрв ", editor.toString())
+        // Nothing is learned from it, and another field starts afresh.
+        assertFalse(ru.isKnown("клавиаткрв"))
+        send()
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `a word whose correction was undone is not replaced by another word either (#1078)`() {
+        undoAndDelete("клавиаткрв")
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатура"))
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатуре"))
+        assertFalse(learner.rejectedHere("клавиаткрв", "Клавиаткрв"))
+        assertFalse(learner.rejectedHere("клавиаткр", "клавиатура"))
+    }
+
+    @Test
+    fun `an undo kept holds for every other word too (#1078)`() {
+        type("клавиаткрв ")
+        session.onBackspace { editor.deleteBefore(1) }
+        assertFalse("not before it is kept: Redo may still come", learner.rejectedHere("клавиаткрв", "клавиатура"))
+        type(" ")
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатура"))
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатуре"))
     }
 
     @Test
