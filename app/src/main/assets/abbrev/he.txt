@@ -29,6 +29,9 @@
 ראשל״צ
 פ״ת ?
 ב״ש ?
+# Spoken short forms (#1065): people also write them plain, so only offered.
+סופ״ש ?
+חבל״ז ?
 
 # Short forms with a period (#795): typed with its period, the word stays ("עמ." is not "עם.").
 # Each was measured against the slips of a frequent word at a sentence end (10:1 at touches 0.24-0.36).

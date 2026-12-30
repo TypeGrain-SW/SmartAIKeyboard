@@ -59,8 +59,8 @@ FINAL_FORMS = 'ךםןףץ'
 MARKS = "'׳’"
 GENERATED_MARKER = '#generated'
 ADDED_MARKER = '#added'
-ADDED_NOTE = ('#added by tools/make_he_geresh.py and tools/make_he_pe.py (#761, #868): words the corpus has and the list lacked, '
-              'with their counts; the shares of the other words are not counted from them (Lexicon)')
+ADDED_NOTE = ('#added by tools/make_he_geresh.py, tools/make_he_pe.py and tools/make_he_spoken.py (#761, #868, #1065): words the '
+              'corpus has too rarely or cut, with their counts; the shares of the other words are not counted from them (Lexicon)')
 PREFIXES = [
     'ו', 'ה', 'ב', 'כ', 'ל', 'מ', 'ש',
     'וה', 'וב', 'וכ', 'ול', 'ומ', 'וש', 'שה', 'שב', 'שכ', 'של', 'שמ', 'כש', 'מה',
