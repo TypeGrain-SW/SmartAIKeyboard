@@ -183,6 +183,8 @@ object DumpScrubber {
             // A word finished while the corrector loaded, checked once it came (#285): fixed, kept, changed.
             "late" to ID,
         ),
+        // A word finished while the corrector loaded that could not be checked once it came (#641): its length only.
+        "word_deferred" to mapOf("len" to N, "n" to N, LANG),
         // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
         "name_lowered" to mapOf("n" to N, LANG),
         // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.

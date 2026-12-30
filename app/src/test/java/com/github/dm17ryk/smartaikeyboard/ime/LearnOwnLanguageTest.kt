@@ -76,10 +76,15 @@ class LearnOwnLanguageTest {
         val learner = FinalEditLearner { session.corrector() }
         val why = ArrayList<Any?>()
 
+        /** The languages whose dictionaries are still loading (#1003). */
+        val loading = HashSet<String>()
+
         init {
             session.script = script(page)
             session.autoCorrectEnabled = false
-            session.languages = { if (marks) WordLanguage(seen(page), (kept.keys - page).map(::seen), corrector(page)!!::logProbOf) else null }
+            session.languages = { corrector(page)?.takeIf { marks }?.let { languagesOf(page, it) } }
+            learner.language = { page }
+            learner.loading = { it in loading }
             session.trace = { event, fields -> if (event == "word") why += fields.toMap()["why"] }
             session.onCommitted = learner::onCommitted
             session.onUndone = { restored, word, after -> learner.onUndone(restored, word, after) }
@@ -88,10 +93,20 @@ class LearnOwnLanguageTest {
                 session.correctorOf = ::corrector
                 learner.languageOf = session::languageOf
                 learner.correctorOf = ::corrector
+                learner.languagesFrom = { c -> c.personal?.let { languagesOf(it.lang, c) } }
             }
         }
 
-        fun corrector(lang: String): Corrector? = kept.getValue(lang).corrector.takeIf { lang in ready }
+        fun corrector(lang: String): Corrector? = kept.getValue(lang).corrector.takeIf { lang in ready && lang !in loading }
+
+        private fun languagesOf(lang: String, c: Corrector) = WordLanguage(seen(lang), (kept.keys - lang).map(::seen), c::logProbOf)
+
+        /** The dictionary of [lang] came, as the service tells it. */
+        fun loaded(lang: String) = apply {
+            loading -= lang
+            if (lang == page) session.onCorrectorReady()
+            learner.onLoaded(lang, corrector(lang))
+        }
 
         private fun seen(lang: String): WordLanguage.Page {
             val c = corrector(lang)
@@ -232,6 +247,46 @@ class LearnOwnLanguageTest {
         for (text in listOf("hola zorbix ", "hello zorbix ", "zorbix ")) repeat(3) { k.type(text).send() }
         assertEquals(NOTHING, k["es"].has("zorbix"))
         assertEquals(NOTHING, k["en"].has("zorbix"))
+    }
+
+    // ------------------------------------------------------------------ while the dictionary loads (#1003)
+
+    @Test
+    fun `a word that waited in the field is learned in its own language`() {
+        val k = Keyboard("en", "es")
+        repeat(3) {
+            k.loading += "en"
+            k.type("hola zorbix ").loaded("en").send()
+        }
+        assertEquals(Triple(3.0, true, true), k["es"].has("zorbix"))
+        assertEquals(NOTHING, k["en"].has("zorbix"))
+    }
+
+    @Test
+    fun `a word of a message that ended before the dictionary came is learned in its own language`() {
+        val k = Keyboard("ru", "en", "es").switchTo("en")
+        repeat(3) {
+            k.loading += "en"
+            k.type("hola zorbix ").send()
+            k.type("hello blimpo ").send()
+            k.switchTo("ru").type("вот ").loaded("en").send() // the keys are in another language by now
+            k.switchTo("en")
+        }
+        assertEquals(Triple(3.0, true, true), k["es"].has("zorbix"))
+        assertEquals(NOTHING, k["en"].has("zorbix"))
+        assertEquals(Triple(3.0, true, true), k["en"].has("blimpo"))
+        assertEquals(NOTHING, k["es"].has("blimpo"))
+        assertEquals(3.0, k["ru"].model.wordCount("вот"), 0.0)
+    }
+
+    @Test
+    fun `a word taught in another language of the page is not corrected when it waited`() {
+        val k = Keyboard("en", "es")
+        k["es"].corrector.addUserWord("teh")
+        k.session.autoCorrectEnabled = true
+        k.loading += "en"
+        assertEquals("teh ", k.type("teh ").loaded("en").editor.text.toString())
+        assertEquals("otherLanguage", k.why.last())
     }
 
     @Test
