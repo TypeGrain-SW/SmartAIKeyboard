@@ -291,6 +291,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         style = StylePrefs.load(this)
         shown = WeakReference(this)
         setContentView(buildScreen())
+        StatusBarIcons.fit(this)
         onBackPressedDispatcher.addCallback(this, backToHome)
         renderPreview()
         val landing = Landing.of(intent.getStringExtra(EXTRA_PAGE), intent.getStringExtra(EXTRA_HIGHLIGHT), CrashRelay.available)
