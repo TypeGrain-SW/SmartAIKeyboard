@@ -394,10 +394,11 @@ class DynamicKeyboardView(
         container.overlay.add(overlay)
     }
 
-    /** Stops the light animation while the keyboard is hidden; an open lens (#401) closes. */
+    /** Stops the light animation while the keyboard is hidden; an open lens (#401) and the keys' bubbles (#894) close. */
     fun pauseLights() {
         lights.stop()
         lens.release()
+        popup.release()
     }
 
     /** Resumes the light animation when the keyboard is shown again. */
@@ -892,6 +893,7 @@ class DynamicKeyboardView(
         container.removeAllViews()
         root = null
         root = container
+        popup.keys = container
         // Keys sit where the layout file puts them on screen, in every locale: an RTL system
         // language must not mirror the rows, the corner hints or the popups anchored to keys.
         container.layoutDirection = View.LAYOUT_DIRECTION_LTR
