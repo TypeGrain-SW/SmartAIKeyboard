@@ -79,11 +79,13 @@ data class CommittedWord(
 /**
  * What a word finished while the dictionary loaded was ended by ([mark]), and whether its capital is the user's own or
  * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
+ * [context]: the word before it, which a word cut short is read after ([Corrector.isCutShort], #1055).
  */
 data class Unread(
     val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false,
     /** The words before it, the nearest first, and whether the page was switched just for it: they tell its language (#978). */
     val before: List<String> = emptyList(), val chosen: Boolean = false,
+    val context: String? = null,
 ) {
     /** [typed] is a word of another of the [languages], typed on the page of this one ([WordLanguage.meantIn]). */
     fun onWrongPage(languages: WordLanguage, typed: String, touches: List<Touch?>): Boolean =
@@ -96,6 +98,10 @@ data class Unread(
         "'", "’" -> c.keepsAtGeresh(typed + mark)
         else -> false
     }
+
+    /** [typed] is a word cut short with a period (#1055), read after [said] as [Corrector.correct] reads it. */
+    fun cutShort(c: Corrector, typed: String, touches: List<Touch?>?, said: String?): Boolean =
+        mark == "." && c.isCutShort(c.correct(typed, context, touches, said = said))
 
     /** As [keptForMark], or a part of an identifier that the corrector would split (#986). */
     fun teachesNoWord(c: Corrector, typed: String): Boolean =
@@ -297,8 +303,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun settled(w: CommittedWord, c: Corrector): CommittedWord? {
         val unread = w.unread ?: return w
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
-        val wrongPage = languagesFrom(c)?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
-        return w.copy(shortForm = w.shortForm || wrongPage || unread.teachesNoWord(c, w.typed), unread = null)
+        val languages = languagesFrom(c)
+        val wrongPage = languages?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
+        // A word taught in another language is no word cut short in this one (#979, #1055).
+        val cutShort = languages?.taughtIn(w.typed) == null &&
+            unread.cutShort(c, w.typed, w.touches, languages?.let { WordsBefore.said(unread.before, it) })
+        return w.copy(shortForm = w.shortForm || wrongPage || cutShort || unread.teachesNoWord(c, w.typed), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
@@ -608,6 +618,14 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      */
     private val rejectedHere = HashSet<Pair<String, String>>()
 
+    /** The words, in lower case, whose correction was undone in this field: no other word goes in for them either (#1078). */
+    private val undoneHere = HashSet<String>()
+
+    /** The correction of [typed] was undone, and the word then edited: nothing to learn, but typed so again here it stays (#1078). */
+    fun takenBack(typed: String) {
+        undoneHere += typed.lowercase()
+    }
+
     /** Typed words already counted as kept over a correction in this field: (language, word). */
     private val keptHere = HashSet<Pair<String, String>>()
 
@@ -618,8 +636,15 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun firstConfirmation(model: PersonalModel, typed: String, final: String): Boolean =
         confirmedHere.add(Triple(model.lang, typed, final))
 
-    /** The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. */
-    fun rejectedHere(typed: String, corrected: String): Boolean = (typed.lowercase() to corrected.lowercase()) in rejectedHere
+    /**
+     * The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. After an undo
+     * no other word goes in either (#1078); a capital still may.
+     */
+    fun rejectedHere(typed: String, corrected: String): Boolean {
+        val word = typed.lowercase()
+        val other = corrected.lowercase()
+        return (word to other) in rejectedHere || word != other && word in undoneHere
+    }
 
     /** Another field: the corrections rejected in the last one may be made again, and its dictated words are forgotten. */
     fun newField() {
@@ -629,6 +654,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     private fun forgetRejected() {
         rejectedHere.clear()
+        undoneHere.clear()
         keptHere.clear()
         confirmedHere.clear()
     }
@@ -648,6 +674,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         if (CapitalUses.capitalAdded(undone.word) && !undone.word.startOfSentence && corrected == typed) undoCapital(undone)
         undone.page.learnRejectedCorrection(typed, corrected)
         rejectedHere += typed to corrected
+        if (kept && source == WordSource.UNDO && typed != corrected) undoneHere += typed
         var count: Double? = null
         var added = false
         val keptWord = kept && LearnRule.looksLikeWord(typed)

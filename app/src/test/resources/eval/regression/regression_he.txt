@@ -24,6 +24,7 @@ he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he
 he-rare-4 | - | אולקון | keep | - | pass | heldout_he
+he-period-1 | ^ | איז. | keep | - | pass | #1055, a word cut short with a period, not replaced by "איש"
 # --- היוש (#1065) stays, and the slips of היום next to it are fixed as before
 he-hi-1 | - | היוש | keep | - | pass | #1065
 he-hi-2 | - | היום | keep | - | pass | #1065

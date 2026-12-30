@@ -102,6 +102,8 @@ out goes to `dropped.tsv` with the reason. Three rules came with the second wave
 - **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, but one
   without pairs. The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est". With pairs ("avec l"
   from "avec l'ami") it read a left-out apostrophe as a left-out space: "lami" became "l ami". The numbers are below.
+  The French and Italian manifests list the parts (rule `elidedParts`, format 8, #1051): the app then corrects what stands behind
+  one ("l'hommr").
 - **A word another language has as well** ("lire", French "to read" and the money of Italy) is not foreign when it is
   written small and mostly stands between words of the language.
 - **Another ending** (Polish "realista", "realistą"): a word that differs only in the hook of its last letter is a form of

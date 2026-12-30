@@ -65,6 +65,7 @@ RULES = {
     'de': {'nounCapitals': True, 'compoundJoints': ['s', 'n', 'en', 'es'], 'digraphs': {'ae': 'ä', 'oe': 'ö', 'ue': 'ü', 'ss': 'ß'},
            'offeredLetters': 'ß'},
 }
+RULES.update({lang: {'elidedParts': pack_words.ELIDED[lang]} for lang in ('fr', 'it')})  # #1051: what stands behind one is corrected
 PLAIN_COST = 0.3  # of a letter behind a long press typed as its plain key, as Russian "ь" for "ъ" (assets/spelling/ru.txt)
 # Endings that make another form of a rude word: (cut off, put on). Only forms among the pack's words are taken.
 RUDE_ENDINGS = {

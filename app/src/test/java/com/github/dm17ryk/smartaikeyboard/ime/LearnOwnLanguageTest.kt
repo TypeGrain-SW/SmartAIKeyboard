@@ -323,6 +323,24 @@ class LearnOwnLanguageTest {
     }
 
     @Test
+    fun `a word taught in another language is no word cut short with a period (#1055)`() {
+        for (loading in listOf(false, true)) for (sent in listOf(false, true)) {
+            val k = Keyboard("en", "es")
+            k["es"].corrector.addUserWord("ext")
+            val before = k["es"].model.wordCount("ext")
+            repeat(3) {
+                if (loading) k.loading += "en"
+                k.type("phone ext").session.onSeparator(".")
+                k.type(" ")
+                if (loading && !sent) k.loaded("en")
+                k.send()
+                if (loading && sent) k.loaded("en")
+            }
+            assertEquals("loading $loading, sent $sent", before + 3, k["es"].model.wordCount("ext"), 0.0)
+        }
+    }
+
+    @Test
     fun `with one language nothing is different`() {
         fun run(marks: Boolean) = Keyboard("en", marks = marks).run {
             session.autoCorrectEnabled = true

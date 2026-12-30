@@ -230,6 +230,7 @@ RULE_CHECKS = {
     'compoundJoints': lambda v: is_word_list(v, 16, 4),
     'digraphs': is_digraphs,
     'offeredLetters': lambda v: is_letters(v, 16),
+    'elidedParts': lambda v: is_word_list(v, 128, 16) and all(part.isalpha() and part == part.lower() for part in v),
 }
 
 
