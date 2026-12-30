@@ -214,6 +214,21 @@ class WordLanguageSessionTest {
     }
 
     @Test
+    fun `a word of another language that waited is not used up by a merge before it is checked`() {
+        // The dictionary comes while the next word is typed: "d" (в) is no start of "doctor".
+        fun typed(wait: Boolean) = Keyboard("ru").type("мне ").switchTo("en").apply {
+            loading = wait
+            type("concert d oct")
+            loading = false
+            type("or ")
+        }
+        val k = typed(wait = true)
+        assertTrue(k.toString(), k.toString().startsWith("мне concert d "))
+        assertEquals(typed(wait = false).toString(), k.toString())
+        assertTrue(k.committed.single { it.typed == "d" }.shortForm)
+    }
+
+    @Test
     fun `a word that waited is read after the last word of its language, as on the spot`() {
         fun typed(wait: Boolean) = Keyboard("ru").type("скинь мне ").switchTo("en").type("link ").switchTo("ru").apply {
             loading = wait
