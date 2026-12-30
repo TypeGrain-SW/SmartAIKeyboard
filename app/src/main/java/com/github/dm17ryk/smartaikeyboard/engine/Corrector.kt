@@ -3853,7 +3853,7 @@ class Corrector(
      */
     private fun letterSlipSplits(typed: String, typing: Typing, context: Int?): List<Suggestion> {
         val pairs = bigrams
-        if (pairs == null || typed.length < MIN_SLIP_SPLIT) return emptyList()
+        if (pairs == null || typed.length < MIN_LETTER_SLIP_SPLIT) return emptyList()
         val out = ArrayList<Suggestion>()
         fun consider(letter: String, rest: String, first: Boolean) {
             val letterId = lexicon.rank(letter)?.takeIf { it < GLUED_FIRST_WORDS && letter !in wordPrefixes } ?: return
@@ -4877,6 +4877,8 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** As [MIN_SLIP_SPLIT], for a word of one letter in a pair that is not frequent ([letterSlipSplits]): "вскде" is as well "все же" as "в суде". */
+        private const val MIN_LETTER_SLIP_SPLIT = 6
         /** As [MIN_SLIP_SPLIT], for a frequent pair against two words never seen together (#756): both of [MIN_EXACT_HALF]. */
         private const val MIN_PHRASE_RIVAL = 4
         /** How much commoner than the joined word a word and an abbreviation must be to stay apart ([areTwoWords], #897): twice, as a log. */
