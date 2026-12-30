@@ -202,6 +202,12 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaner.accents(words), {'сення': 'accent сёння'})
         self.assertEqual(pack_words.plain_letters('ёй', make_pack.hidden_letters('bg')), 'ёй')
 
+    def test_a_turkish_word_without_its_letters_or_with_an_english_capital(self):
+        words = {'cok': 1, 'çok': 200, 'aldi': 1, 'aldı': 200, 'ılk': 1, 'ilk': 200, 'ısım': 1, 'isim': 200, 'kışı': 1, 'kişi': 200, 'sac': 1, 'saç': 200}
+        cleaner = pack_words.Cleaner(forms('', 'tr'), forms('', 'tr'), .5, marked=make_pack.hidden_letters('tr'), own=pack_words.OWN_WORDS['tr'])
+        self.assertEqual(cleaner.accents(words), {'cok': 'accent çok', 'aldi': 'accent aldı', 'ılk': 'accent ilk', 'ısım': 'accent isim'})
+        self.assertEqual(pack_words.plain_letters('ışı', {'ş'}), 'ısı')  # only where the language's letters have it
+
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
 

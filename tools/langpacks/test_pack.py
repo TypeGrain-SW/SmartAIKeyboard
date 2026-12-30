@@ -300,6 +300,33 @@ class Pack(unittest.TestCase):
         self.assertEqual(make_pack.hidden_letters('es'), set('áéíóúü'))  # "ñ" has a key
         self.assertEqual(make_pack.hidden_letters('sv') & set('åäöé'), {'é'})
 
+    def test_turkish_letters_have_keys_but_are_left_out(self):
+        self.assertEqual(make_pack.hidden_letters('tr'), set('çğıöşü'))
+
+    def test_a_form_of_a_listed_word_stays_as_the_word_itself_does(self):
+        with tempfile.TemporaryDirectory() as root:
+            path, listed = os.path.join(root, 'x.txt'), os.path.join(root, 'list.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('bir kapı\n' * 300 + 'bir kapi\nbir kapi\n')
+            with open(listed, 'w', encoding='utf-8') as f:
+                f.write('kap\n')
+            own = make_pack.rude_words([listed], None, 'tr')
+            self.assertLessEqual({'kap', 'kapi', 'kapı'}, set(own))
+            options = argparse.Namespace(weight=.5, max_words=9, pair_share=.7, max_pairs=9)
+            _, _, words, _ = make_pack.word_files('tr', path, [path], [], options, say=lambda text: None, own=own)
+        self.assertEqual(sorted(words), ['bir', 'kapi', 'kapı'])
+        self.assertEqual(make_pack.rude_words([], {}, 'tr'), [])
+
+    def test_a_word_of_its_own_stays_beside_the_one_with_accents(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('bir saç\n' * 300 + 'bir sac\nbir sac\nbir cok\nbir cok\n' + 'bir çok\n' * 300)
+            options = argparse.Namespace(weight=.5, max_words=9, pair_share=.7, max_pairs=9)
+            for own, there in (((), ['bir', 'sac', 'saç', 'çok']), (['cok'], ['bir', 'cok', 'sac', 'saç', 'çok'])):
+                _, _, words, _ = make_pack.word_files('tr', path, [path], [], options, say=lambda text: None, own=own)
+                self.assertEqual(sorted(words), there)
+
     def test_nothing_held_out_is_no_error(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'tatoeba.test.txt')

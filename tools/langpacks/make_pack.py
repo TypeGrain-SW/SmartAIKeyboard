@@ -38,6 +38,8 @@ import read_text  # noqa: E402
 OTHERS = ['en', 'fr', 'it', 'es', 'de', 'pt-BR', 'ru']  # whose words are looked for among the language's own
 # A language whose neighbour is often quoted in its Wikipedia has the words of that one looked for, too.
 NEIGHBOURS = {'be': ['uk'], 'da': ['sv', 'nb'], 'et': ['fi'], 'fi': ['sv'], 'mk': ['bg', 'sr'], 'nb': ['sv', 'da'], 'sk': ['cs'], 'sl': ['hr']}
+# Many write these on a plain keyboard or without a look at their letters, though those have keys: "cok" for "çok".
+PLAIN_TYPED = {'tr'}
 LICENSE = 'CC-BY-SA-4.0'
 LEAST = 3  # a word of Wikipedia seen less often is not looked at
 RUDE_LISTS = {
@@ -165,6 +167,13 @@ RUDE_ENDINGS = {
     'lv': [('s', x) for x in 'a am u i iem us os ā'.split()] + [('a', x) for x in 'as ai u ā ām ās'.split()]
           + [('e', x) for x in 'es ei i ē ēm ēs u'.split()] + [('t', x) for x in 'ts ta ti ja'.split()],
     'et': [('', x) for x in 'i d t s st sse l le lt ks ga de te id a e u ni ta'.split()] + [('ma', x) for x in 'da b n nud s takse tud'.split()],
+    # Behind "k", "t" or a vowel; the list has most forms itself. "sikke" (a coin) and "siklet" (a weight) are no such forms.
+    'tr': [('', x) for x in 'ı i u ü a e ya ye yı yi yu yü da de ta te dan den tan ten ın in un ün nın nin nun nün lar ler ları leri ların lerin '
+                            'lara lere ım im um üm ımı imi umu ümü ıma ime uma üme sı si su sü sını sini sunu sünü ına ine una üne ını ini '
+                            'unu ünü'.split()]
+          + [('mek', x) for x in 'er erim ersin iyor iyorum iyorlar ti tim tin tiler tiğim tiğimin miş ecek eceğim eyim ik ikler iş işme işmek '
+                                 'işiyor işti ilmek ildi ilmiş tir tirme tirin'.split()]
+          + [('mak', x) for x in 'ar arım ıyor ıyorum tı tım tın mış acak acağım ayım'.split()],
     'mk': [('', 'от'), ('', 'и'), ('', 'ите'), ('', 'ови'), ('', 'овите'), ('', 'а'), ('а', 'ата'), ('а', 'и'), ('а', 'ите'), ('о', 'а'),
            ('о', 'ото'), ('о', 'ата'), ('е', 'ето'), ('е', 'иња'), ('к', 'ци'), ('к', 'ците'), ('а', 'ам'), ('а', 'аш'), ('а', 'аат')],
 }
@@ -258,7 +267,7 @@ def base(lang):
 
 
 def rude_words(paths, words, lang):
-    """The entries of the lists that are one word, and their forms among the pack's words."""
+    """The entries of the lists that are one word, and their forms among the pack's [words]; every form when that is None."""
     letters = make_words.Letters(lang, make_words.table_letters(lang))
     entries = set()
     for path in paths:
@@ -268,7 +277,7 @@ def rude_words(paths, words, lang):
         fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == base(lang)}
     damaged = DAMAGED.get(base(lang), {})
     entries |= {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
-                for x in itertools.product(*(damaged.get(c, c) for c in w)) if ''.join(x) in words}
+                for x in itertools.product(*(damaged.get(c, c) for c in w)) if words is None or ''.join(x) in words}
     entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(base(lang), ()) if w.endswith(cut) and len(w) > 2}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
@@ -278,7 +287,7 @@ def rude_words(paths, words, lang):
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     forms = entries | forms - fine
     forms |= {e + "'" + w for w in forms for e in pack_words.ELIDED.get(base(lang), ())}  # also where the pack has no "w" alone
-    return sorted(entries | {w for w in forms if w in words})
+    return sorted(entries | {w for w in forms if words is None or w in words})
 
 
 def rude_files(downloads, lang):
@@ -321,10 +330,10 @@ def long_press_of(lang):
 
 
 def hidden_letters(lang):
-    """The letters that only a long press gives on the language's usual layout."""
+    """The letters that only a long press gives on the language's usual layout; in PLAIN_TYPED all behind one."""
     with open(os.path.join(layouts.FOLDER, layouts.layouts_of(layout_row(lang))[0] + '.xml'), 'rb') as f:
         keys = set(layouts.keys_of(layouts.parse(f.read())))
-    return {letter for more in long_press_of(lang).values() for letter in more} - keys
+    return {letter for more in long_press_of(lang).values() for letter in more} - (set() if lang in PLAIN_TYPED else keys)
 
 
 def spelling(lang, cost=PLAIN_COST):
@@ -395,8 +404,8 @@ def lines(rows):
 
 # --- all of it ---
 
-def word_files(lang, train, wiki_texts, other_texts, options, say=print):
-    """(files of the pack by name, dropped.tsv, words with their frequency)."""
+def word_files(lang, train, wiki_texts, other_texts, options, say=print, own=()):
+    """(files of the pack by name, dropped.tsv, words with their frequency). [own]: words of their own beside OWN_WORDS."""
     lowered = pack_words.lowering(lang)
     talk = pack_words.forms_of([train], lowered)
     wiki = pack_words.forms_of(wiki_texts, lowered, LEAST)
@@ -404,7 +413,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     witnesses = [forms for x, forms in others if x not in pack_words.NOUN_CAPITALS] if lang in pack_words.NOUN_CAPITALS else None
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
-                                 hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), ()),
+                                 hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), set()).union(own),
                                  pack_words.limits(wiki.total))
     words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
@@ -487,9 +496,11 @@ def main(argv=None):
         train, wiki, foreign = read_all(args.lang, others, args.downloads, args.work, args.jobs)
     except Missing as e:
         sys.exit('missing: %s' % e)
-    files, dropped, words, pairs = word_files(args.lang, train, wiki, foreign, args)
     own = app_files(args.lang)
     rude = {} if 'rude.txt' in own else rude_files(args.downloads, args.lang)
+    # A rude word that looks like another one without its accents stays: the app never puts it in, but leaves it as typed.
+    typed = rude_words(rude.values(), None, args.lang) if args.lang in PLAIN_TYPED else ()
+    files, dropped, words, pairs = word_files(args.lang, train, wiki, foreign, args, own=typed)
     if rude:
         files['rude.txt'] = lines(rude_words(rude.values(), words, args.lang))
     files['spelling.tsv'] = lines(spelling(args.lang))
