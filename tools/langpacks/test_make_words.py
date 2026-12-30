@@ -95,6 +95,11 @@ class MarksAndApostropheLetters(unittest.TestCase):
         self.assertEqual(['cʼhoar'] * 3, self.words('br', "c'hoar c’hoar cʼhoar"))
         self.assertEqual(['pʼunchay'], self.words('qu', "p'unchay"))
 
+    def test_letters_of_the_second_wave(self):
+        self.assertEqual(['ομάδα', 'οδος'], self.words('el', 'οµάδα ΟΔΟΣ'))  # the micro sign, and the s at the end
+        self.assertEqual(['și', 'țară'], self.words('ro', 'şi Ţară'))
+        self.assertEqual(['scène', 'enquête', 'à', 'één', 'coördinatie', 'ijsland'], self.words('nl', 'scène enquête à één coördinatie IJsland'))
+
     def test_turned_comma_letter(self):
         self.assertEqual(['oʻzbek'] * 4 + ['bogʻ', 'maʼno'], self.words('uz', "oʻzbek o‘zbek o'zbek o’zbek bog‘ ma'no"))
         self.assertEqual(['ʻokina', 'hawaiʻi', 'hawaiʻi'], self.words('haw', "ʻokina Hawai‘i Hawai'i"))

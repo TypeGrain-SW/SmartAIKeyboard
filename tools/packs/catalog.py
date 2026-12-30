@@ -172,6 +172,12 @@ def is_letter_map(value):
     return isinstance(value, dict) and len(value) <= 128 and all(letter(a) and letter(b) and a != b for a, b in value.items())
 
 
+def is_digraphs(value):
+    return isinstance(value, dict) and len(value) <= 32 and all(
+        length(typed) in (2, 3) and typed.isalpha() and isinstance(letter, str) and length(letter) == 1 and letter.isalpha()
+        for typed, letter in value.items())
+
+
 def is_long_press(value):
     return isinstance(value, dict) and len(value) <= 128 and all(
         len(letter) == 1 and isinstance(options, str) and options.strip() and length(options) <= 64 and not any(c < ' ' for c in options)
@@ -220,6 +226,10 @@ RULE_CHECKS = {
     'rareSpellingSlipLength': lambda v: whole(v, 1, 64),
     'gluedParticles': lambda v: is_letters(v, 16),
     'letterMarks': lambda v: is_letters(v, 16),
+    'nounCapitals': lambda v: isinstance(v, bool),
+    'compoundJoints': lambda v: is_word_list(v, 16, 4),
+    'digraphs': is_digraphs,
+    'offeredLetters': lambda v: is_letters(v, 16),
 }
 
 
@@ -239,6 +249,10 @@ def check_manifest(manifest):
     rules = manifest.get('rules', {})
     if set(rules.get('letterMarks', '')) - set(rules.get('wordMarks', '')):
         raise Refused('manifest.rules.letterMarks: has a mark that is not in wordMarks')
+    if 'compoundJoints' in rules and not rules.get('nounCapitals', False):
+        raise Refused('manifest.rules.compoundJoints: needs nounCapitals')
+    if set(rules.get('offeredLetters', '')) - set(rules.get('digraphs', {}).values()):
+        raise Refused('manifest.rules.offeredLetters: has a letter that is not in digraphs')
     if manifest.get('minFormat', 1) > manifest['format']:
         raise Refused('manifest.minFormat: above format')
     if 'defaultLayout' in manifest and manifest['defaultLayout'] not in manifest.get('layouts', []):
