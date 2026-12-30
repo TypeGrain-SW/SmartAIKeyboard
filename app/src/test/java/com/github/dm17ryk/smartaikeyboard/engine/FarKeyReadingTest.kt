@@ -95,6 +95,24 @@ class FarKeyReadingTest {
         }
     }
 
+    /** The letters of [word] hit in the middle, but the one [at], hit [dx] key widths beside it. */
+    private fun beside(word: String, at: Int, dx: Float): List<Touch?> = word.indices.map { Touch(if (it == at) dx else 0f, 0f) }
+
+    @Test
+    fun `a word one neighbour key away goes before a common one a slip farther that leads by little (#923)`() {
+        for (context in listOf(null, BigramModel.START)) for (dx in listOf(-0.4f, -0.3f)) {
+            val r = ru.correct("чеоно", context, beside("чеоно", 2, dx))
+            assertEquals("after $context: $r", "черно", r.autoCorrection) // о for р, not "верно", ч for в as well
+        }
+        assertEquals("почитать", ru.correct("почитатб", "стоит", beside("почитатб", 7, 0.4f)).autoCorrection) // not "прочитать"
+    }
+
+    @Test
+    fun `a common word that leads by far still goes in over a neighbour key (#923)`() {
+        assertEquals("очень", ru.correct("осннь", "она", beside("осннь", 3, 0.4f)).autoCorrection) // not "осень"
+        assertEquals("нужно", ru.correct("нудго", "мне", beside("нудго", 3, 0.3f)).autoCorrection) // not "нудно"
+    }
+
     @Test
     fun `touches that are not all known are no touches (#924)`() {
         // A word picked up from the text has nulls for its letters, the one typed after it has its touch.

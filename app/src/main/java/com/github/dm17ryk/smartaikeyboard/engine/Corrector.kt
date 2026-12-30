@@ -1683,7 +1683,9 @@ class Corrector(
                     // real word the dictionary lacks one slip from another, "перифразировать" (#848).
                     rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
-                val usualVerdict = (bySpelling ?: lastLost)?.let { Pick(it.text) } ?: byKeys
+                val oneSlip = if (bySpelling != null || lastLost != null || !touched || learned.isNotEmpty()) null
+                else neighbourSlipBefore(lower, byKeys.text, ranked)
+                val usualVerdict = (bySpelling ?: lastLost ?: oneSlip)?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
                 val verdict = verbForm(lower, usualVerdict, pickable, previous?.lowercase(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
@@ -3978,6 +3980,22 @@ class Corrector(
         }.maxByOrNull { it.score }
     }
 
+    /**
+     * The word one neighbour key from [typed] that goes in before [picked], which needs a whole slip more
+     * ([SLIP_BEFORE_COMMON_COST]) and leads by less than [SLIP_BEFORE_COMMON_LEAD] only for being more common
+     * (#923): "чеоно" is "черно" (о for р), not "верно" (ч for в as well), and "miseum"
+     * is "museum", not the start of "museums". Counted with the touches of the typed letters
+     * known, so only then. Null where [picked] stays.
+     */
+    private fun neighbourSlipBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
+        val dear = ranked.firstOrNull { it.text == picked && it.kind != Kind.SPLIT } ?: return null
+        val near = ranked.firstOrNull { it.kind == Kind.CORRECTION && isNeighbourSlips(typed, it.text) && isOneEdit(typed, it.text) && lexicon.contains(it.text) }
+        return near?.takeIf {
+            slipsOf(dear) - slipsOf(it) >= SLIP_BEFORE_COMMON_COST && dear.score - it.score < SLIP_BEFORE_COMMON_LEAD &&
+                spellingKey(it.text) != spellingKey(dear.text)
+        }
+    }
+
     /** Whether [word] is [typed] with one letter typed on a key more than [distance] away from its own. */
     private fun isOneFarKey(typed: String, word: String, distance: Double = FAR_KEY_DISTANCE): Boolean {
         if (word.length != typed.length) return false
@@ -4728,6 +4746,14 @@ class Corrector(
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
+
+        /**
+         * How much dearer than a word one neighbour key away a more common word must be, and by how much it may lead, for
+         * the nearer word to go in ([neighbourSlipBefore], #923). Over all kinds of slips, as often as real typing makes
+         * them, the nearer word was meant 22 times as often in Russian, 10 times in English and in Hebrew.
+         */
+        private const val SLIP_BEFORE_COMMON_COST = 1.0
+        private const val SLIP_BEFORE_COMMON_LEAD = 4.0
 
         /** The letters typed, at least, for a last letter to be read as lost over a far key's ([lostLastLetter], #895). */
         private const val MIN_LOST_LETTER = 6
