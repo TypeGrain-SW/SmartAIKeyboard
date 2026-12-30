@@ -1683,7 +1683,8 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said, lang = answer?.part?.lang)
+            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open,
+            said = if (answer != null) reading?.saidIn(answer.part) else around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
@@ -2000,7 +2001,8 @@ class AutocorrectSession(
             val apart = wrongPage || languagesNow()?.taughtIn(p.asTyped) != null
             if (apart) elsewhere += p
             val started = System.nanoTime()
-            val answer = reading(around.copy(word = context, cue = cue), late.chosen)?.correct(p.typed, late.touches, late.autoCapital, late.ownCapital)
+            val reading = reading(around.copy(word = context, cue = cue), late.chosen)
+            val answer = reading?.correct(p.typed, late.touches, late.autoCapital, late.ownCapital)
             val result = answer?.own ?: c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital, said)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val free = gapAfter(i).startsWith(' ') && before.getOrNull(startOf(i) - 1)?.let(::endsWord) != false
@@ -2036,7 +2038,7 @@ class AutocorrectSession(
                     head = Head(p.typed, out, late.mark, p.asTyped, startOfSentence = context == BigramModel.START)
                 }
             }
-            now[i] = now[i].copy(committed = out, said = said, lang = answer?.part?.lang)
+            now[i] = now[i].copy(committed = out, said = if (answer != null) reading?.saidIn(answer.part) else said, lang = answer?.part?.lang)
         }
         // A word of another language is never joined with the next one, nor are the words before it (#978).
         val after = previousWords.indexOfLast { p -> elsewhere.any { it === p } } + 1

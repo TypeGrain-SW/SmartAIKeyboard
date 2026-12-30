@@ -203,7 +203,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         val page: PersonalModel get() = checkNotNull(read) { "the dictionary is still loading" }
 
         /** The model of the language that corrected the word, or left it alone: it becomes gentler or bolder (#980). */
-        val fixer: PersonalModel by lazy { word.by?.takeIf { it != page.lang }?.let(correctorOf)?.personal ?: page }
+        val fixer: PersonalModel get() = answered ?: page
+        /** Looked up now, as [own] is: that language may be let go before the field ends. */
+        private val answered: PersonalModel? = word.by?.takeIf { read != null && it != read.lang }?.let(correctorOf)?.personal
         val model: PersonalModel get() = checkNotNull(own) { "the dictionary is still loading" }
         val typedModel: PersonalModel get() = checkNotNull(ownTyped) { "the dictionary is still loading" }
 

@@ -144,6 +144,23 @@ class SharedLettersTest {
         assertEquals(answer.result.autoCorrection to answer.result.kept, answer.own.autoCorrection to answer.own.kept)
     }
 
+    @Test
+    fun `a known word is not changed into one the page cannot write either`() {
+        val shipped = TestData.corrector("en")
+        assertEquals("how", shipped.correct("hoe", "see", cue = "see").autoCorrection)
+        fun onPageOf(fits: (Char) -> Boolean) = after(SharedLetters(listOf(SharedLetters.Part("es", spanish), SharedLetters.Part("en", shipped, ownPage = true, fits))), "see").correct("hoe")
+        assertEquals("how", onPageOf { true }.result.autoCorrection)
+        val kept = onPageOf { it != 'w' }.result
+        assertNull(kept.autoCorrection)
+        assertTrue("${kept.suggestions}", kept.suggestions.any { it.text == "how" })
+    }
+
+    @Test
+    fun `each language is read after the last word of its own`() {
+        val reading = after(both, "casa", "the")
+        assertEquals(listOf(null, "casa"), both.parts.map(reading::saidIn))
+    }
+
     private companion object {
         /** So that a count of one is rare. */
         val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }

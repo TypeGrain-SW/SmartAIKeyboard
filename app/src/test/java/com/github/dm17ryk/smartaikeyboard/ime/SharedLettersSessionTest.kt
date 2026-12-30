@@ -114,6 +114,8 @@ class SharedLettersSessionTest {
         val (page, own) = english.personal!!.boldness to spanish.personal!!.boldness
         val k = Keyboard().type("la lluvia bonota ")
         assertEquals("la lluvia bonita ", k.toString())
+        // Memory ran low meanwhile: the language is no longer kept ready.
+        k.learner.correctorOf = { null }
         k.learner.onUndone("bonota")
         assertEquals(page, english.personal!!.boldness, 0.0)
         assertTrue("${spanish.personal!!.boldness}", spanish.personal!!.boldness < own)

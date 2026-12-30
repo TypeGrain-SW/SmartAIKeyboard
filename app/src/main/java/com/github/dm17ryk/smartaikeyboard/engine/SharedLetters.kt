@@ -91,6 +91,9 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             if (of.isEmpty() || of[0] == i) null else of.indexOf(i).takeIf { it >= 0 }?.let(sentence::get)
         }
 
+        /** The word the language of [part] was read after instead of the word before, as [Corrector.correct] takes it. */
+        fun saidIn(part: Part): String? = said[parts.indexOf(part)]
+
         /** [word], unknown to the language that leads, is a word of another one. */
         fun isElsewhere(word: String): Boolean {
             val lower = word.lowercase(Locale.ROOT)
@@ -117,7 +120,10 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
                 val written = own.autoCorrection?.takeIf { sameLetters(it, typed) }
                 return Answer(if (written != null) own.copy(suggestions = offered) else kept(own, offered), part, own)
             }
-            if (first.typedIsKnown || owners.isNotEmpty()) return Answer(first, lead)
+            if (first.typedIsKnown || owners.isNotEmpty()) {
+                if (fix == null || fitsPage(lead, fix, typed)) return Answer(first, lead)
+                return Answer(first.copy(autoCorrection = null, kept = Corrector.Kept.OFFERED, capitalized = false, nameCue = false), lead)
+            }
             return bestOf(typed, order.map { it to ask(it) })
         }
 
