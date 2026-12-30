@@ -99,8 +99,9 @@ people write to each other. `read_text.py` turns both into sentences:
 languages, words without their accents, slips of the finger, glued words and names of few articles. What each rule left
 out goes to `dropped.tsv` with the reason. Three rules came with the second wave of languages:
 
-- **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, with the pairs of
-  what stands before it ("il s"). The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est".
+- **Elided words** (`ELIDED`, French, Italian and Portuguese): "s'est" stays one word, and "s" becomes a word, too, but one
+  without pairs. The app ends a word at the apostrophe; without "s" it joined "il s'est" to "ils'est". With pairs ("avec l"
+  from "avec l'ami") it read a left-out apostrophe as a left-out space: "lami" became "l ami". The numbers are below.
 - **A word another language has as well** ("lire", French "to read" and the money of Italy) is not foreign when it is
   written small and mostly stands between words of the language.
 - **Another ending** (Polish "realista", "realistą"): a word that differs only in the hook of its last letter is a form of
@@ -175,7 +176,7 @@ the simulator in `app/src/test/.../sim`), then run it with the working directory
         <work>/pack/es tools/langpacks/layouts/qwerty-es.xml <work>/text/es/tatoeba.test.txt 800
 
 It prints how many right words the keyboard changes when every key is hit right, how many words come back when nobody
-holds a key for an accent, and what the typist fitted to real typing (#250) gets put right.
+holds a key for an accent, how many when nobody types the apostrophe inside a word ("lami"), and what the typist fitted to real typing (#250) gets put right.
 
 | | Spanish | German | Ukrainian |
 |---|---|---|---|
@@ -204,6 +205,21 @@ holds a key for an accent, and what the typist fitted to real typing (#250) gets
 French and Italian get fewer slips put right because the app does not correct what stands behind an apostrophe ("l'hommr", #1051);
 the French numbers were measured on `azerty.xml`. Polish bends its words so much that 150,000 of them cover less; more text
 helps little: half of it (40 million words) knows 96.5%, and has 96% of the 30,000 commonest words in common.
+
+**The elided parts, by the numbers** (2,400 sentences of the tuning part; "l ami" for "lami" counts as two words):
+
+| | | none | **words** | words, a tenth of the pairs | words and pairs |
+|---|---|---|---|---|---|
+| French | Right words changed | 2.85% | 0.89% | 0.69% | 0.70% |
+| | Without their apostrophe (755): came back | 76.4% | 74.6% | 71.3% | 66.2% |
+| | became two words | 0.1% | 0.0% | 0.8% | 0.8% |
+| | Other words changed in those sentences | 0.93% | 1.23% | 1.82% | 2.18% |
+| | Slips put right (two typists) | 74.1%, 73.7% | 75.1%, 74.3% | 75.4%, 74.5% | 75.4%, 74.5% |
+| Italian | Right words changed | 0.53% | 0.37% | 0.32% | 0.32% |
+| | Without their apostrophe (187): came back | 68.4% | 66.3% | 60.4% | 55.1% |
+| | became two words | 0.0% | 0.0% | 1.1% | 2.1% |
+| | Other words changed in those sentences | 0.69% | 0.77% | 1.72% | 2.32% |
+| | Slips put right (two typists) | 87.4%, 86.9% | 87.3%, 86.8% | 87.3%, 86.9% | 87.3%, 86.9% |
 
 **Portuguese: one pack for Portugal and Brazil.** Its words come from the same Wikipedia and the same Tatoeba, so
 `--lang pt-BR` and `--lang pt-PT` differ only in the id. Articles told apart by spellings only one kind has ("económico",
