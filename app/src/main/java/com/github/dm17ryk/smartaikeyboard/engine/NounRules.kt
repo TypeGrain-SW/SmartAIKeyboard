@@ -7,7 +7,8 @@ import kotlin.math.ln
  * switched on by its pack's manifest ([LanguageRules]); no language has them by itself.
  *
  * - [capitals]: a capital inside a sentence tells no name, so a noun is corrected like any other word.
- * - [isCompound]: a word made of two or three nouns of the list is a word, though the list lacks it.
+ * - [isCompound]: a word made of two or three nouns of the list is a word, though the list lacks it. A language whose
+ *   nouns have no capital (Danish, Dutch, #1087) has no list of them: there any word but the commonest is a part.
  * - [spellingOf]: letters typed out on a foreign keyboard ("Maedchen", "gruen") are put right.
  *
  * The thresholds were measured on the German pack of #1009 with sentences that were never counted: of 996 unknown
@@ -34,7 +35,7 @@ class NounRules private constructor(
     @Volatile private var last: Pair<String, Boolean>? = null
 
     /**
-     * Whether [word] (lower case) is two or three nouns of the list in one, with a joint between them or none
+     * Whether [word] (lower case) is two or three nouns of the list in one (without [capitals], two or three words), with a joint between them or none
      * ("damenumkleide", "gewichtseinheit"). Not one that is two words with their space lost ([isJoinedPair]), nor one
      * a letter away from a common word, which is a slip of it far more often ([hasCommonNeighbour]).
      */
@@ -50,19 +51,24 @@ class NounRules private constructor(
     private fun parts(word: String, most: Int, shortest: Int): Boolean =
         (shortest..word.length - shortest).any { end ->
             val left = word.substring(0, end)
-            isPart(left) && (listOf("") + joints!!).any { joint ->
+            isPart(left, FRONT_FROM) && (listOf("") + joints!!).any { joint ->
                 val rest = word.substring(end)
                 // "wollen" + "wohlfahrt" is no "woll-en-wohlfahrt": with its joint the first part is another word.
-                rest.startsWith(joint) && (joint.isEmpty() || !isOtherWord(left + joint)) && rest.substring(joint.length).let { right ->
-                    (right.length >= shortest && isPart(right)) ||
+                rest.startsWith(joint) && (joint.isEmpty() || !capitals || !isOtherWord(left + joint)) && rest.substring(joint.length).let { right ->
+                    (right.length >= shortest && isPart(right, LAST_FROM)) ||
                         // Of three parts none is short: too many words can be read so.
                         (most > 2 && left.length >= MIN_PART && right.length >= 2 * MIN_PART && parts(right, most - 1, MIN_PART))
                 }
             }
         }
 
-    /** A noun of the list, not among its rarest words; a short one ("tür") only when it is common and no ordinary word too. */
-    private fun isPart(word: String): Boolean {
+    /**
+     * A noun of the list, not among its rarest words; a short one ("tür") only when it is common and no ordinary word too.
+     * Without [capitals] a word that is no name, a short one only when it is common. The words before the place [from] of the
+     * list are no parts: the commonest ones stand beside a lost space ("ikkemere").
+     */
+    private fun isPart(word: String, from: Int): Boolean {
+        if (!capitals) return (lexicon.rank(word) ?: return false) in from until (if (word.length >= MIN_PART) Int.MAX_VALUE else SHORT_RANK) && !names.isName(word)
         val name = names.lookup(word) ?: return false
         val logProb = lexicon.logProb(word) ?: return false
         return if (word.length >= MIN_PART) logProb >= floor + PART_LEAD else !name.ambiguous && logProb >= floor + SHORT_LEAD
@@ -80,7 +86,7 @@ class NounRules private constructor(
 
     /** Whether a common word is [word] with one letter changed, left out, put in, or swapped with the next. */
     private fun hasCommonNeighbour(word: String): Boolean {
-        fun common(w: String) = lexicon.logProb(w).let { it != null && it >= floor + NEIGHBOUR_LEAD }
+        fun common(w: String) = if (capitals) lexicon.logProb(w).let { it != null && it >= floor + NEIGHBOUR_LEAD } else lexicon.rank(w).let { it != null && it < NEIGHBOUR_RANK }
         return (0..word.length).any { i ->
             val before = word.substring(0, i)
             val after = word.substring(i)
@@ -176,6 +182,16 @@ class NounRules private constructor(
         private val PART_LEAD = ln(5.0)
         private val SHORT_LEAD = ln(100.0)
         private val NEIGHBOUR_LEAD = ln(20.0)
+
+        /**
+         * The same without [capitals], by the place in the list, whose rarest words are not as rare in every language: where a
+         * part before another and the last part begin, and the end for a short part and for a word whose slip this may be.
+         * Chosen for Danish, Norwegian, Swedish and Dutch on sentences never counted, and measured on others (#1087).
+         */
+        private const val FRONT_FROM = 1_000
+        private const val LAST_FROM = 200
+        private const val SHORT_RANK = 5_000
+        private const val NEIGHBOUR_RANK = 30_000
 
         /** The same for the right spelling of a word the list lacks: a rare one may be another word. */
         private val SPELLING_LEAD = ln(10.0)

@@ -172,6 +172,12 @@ class PackSourceTest {
     }
 
     @Test
+    fun `compounds without capitals need format 9, with them 7 (#1087)`() {
+        assertEquals(9, PackFormat.needed(source(emptyMap(), LanguageRules(compoundJoints = listOf("s")))))
+        assertEquals(7, PackFormat.needed(source(emptyMap(), LanguageRules(nounCapitals = true, compoundJoints = listOf("s")))))
+    }
+
+    @Test
     fun `parts written onto the next word need format 8 (#1051)`() {
         assertEquals(8, PackFormat.needed(source(emptyMap(), LanguageRules(elidedParts = listOf("l")))))
     }
@@ -229,8 +235,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 10, "minFormat": 9}""")
-        assertEquals(ManifestResult.TooNew(9), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 11, "minFormat": 10}""")
+        assertEquals(ManifestResult.TooNew(10), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }
