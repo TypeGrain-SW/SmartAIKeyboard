@@ -255,7 +255,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private val connection: InputConnection?
         get() = currentInputConnection?.let {
-            EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit, ::beforeFinishComposing)
+            EditTrackingConnection(offerMark.guard(it), keyTiming, cursorText, expected, ::beforeEdit, ::pasteText, readLimit, ::beforeFinishComposing)
         }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
@@ -619,6 +619,18 @@ class LlmKeyboardService : InputMethodService() {
     private val suggestionGeneration = AtomicInteger()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** Underlines the word a fix on the strip is offered for (#564). */
+    private val offerMark = OfferMark(expected, cursorText, keyTiming, mainHandler, object : OfferMark.Host {
+        override val editor: InputConnection? get() = currentInputConnection
+        override val offered get() = if (recheckShown) session.offeredPlace else null
+        override val sureCursor: Int
+            get() = if (historyAllowed && !fieldHadIncognito && rememberAllowed(currentInputEditorInfo) && session.correctionEnabled &&
+                selectionFresh && !selectionUnsure && !composingNotOurs && selStart == selEnd) selEnd else -1
+        override fun limited(read: () -> Unit) = readLimit.during(SNAPSHOT_KIND) { if (!readLimit.refusing) read() }
+        override fun <T> read(ask: () -> T?): T? = readLimit.read(null) { keyTiming.editorCall(read = true) { ask() } }
+        override fun marked() { editedSinceReport = true }
+    })
+
     // --- режимы: буквы / 123 / {&=} ---
     private enum class Mode { ALPHA, NUM, SYM, PAD }
     private var mode: Mode = Mode.ALPHA
@@ -923,6 +935,7 @@ class LlmKeyboardService : InputMethodService() {
      * the undo history (#367) is told here: the field changed, in a way known only for some keys.
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
+        offerMark.clear() // sent past [connection]
         editedSinceReport = true
         pickedCursor = -1
         cursorWord = null
@@ -955,6 +968,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        offerMark.clear()
         voiceIfUsed?.fieldGone()
         strip?.dismissList()
         toolbar?.dismissMenu()
@@ -1618,6 +1632,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        offerMark.fieldStarted(restarting)
         cancelLens()
         // Another field: the microphone goes off (#947). The same one restarted (some apps do that after every text) goes on.
         val sameField = restarting && FieldKey.of(attribute).let { it != null && it == fieldKey }
@@ -1788,6 +1803,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        offerMark.clear()
         voiceIfUsed?.fieldGone() // out of sight, the keyboard never listens
         clipViewActive = false
         mainHandler.removeCallbacks(clipExpiry)
@@ -1861,6 +1877,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        offerMark.clear()
         cancelLens()
         voiceIfUsed?.fieldGone()
         session.reset() // the word being typed stays as typed and joins the journal
@@ -2338,6 +2355,8 @@ class LlmKeyboardService : InputMethodService() {
         // The app answers: a pause after one slow read ends (#782). The report's reads have a limit of their own.
         readLimit.reportArrived()
         readLimit.during(REPORT_KIND) { selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd) }
+        val composing = if (candidatesStart >= 0 && candidatesStart != candidatesEnd) minOf(candidatesStart, candidatesEnd) to maxOf(candidatesStart, candidatesEnd) else null
+        offerMark.reported(newSelStart, newSelEnd, composing)
     }
 
     /** [onUpdateSelection]'s work, its reads limited as a key's are (#782). */
@@ -2900,7 +2919,13 @@ class LlmKeyboardService : InputMethodService() {
      * no longer than [readLimit] lets it (#782).
      */
     private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) =
-        readLimit.during(readKind(ev)) { cursorText.during { handleKey(ev) } }
+        readLimit.during(readKind(ev)) {
+            cursorText.during {
+                offerMark.clear()
+                handleKey(ev)
+                offerMark.offered() // still on the strip after Shift
+            }
+        }
 
     private fun handleKey(ev: DynamicKeyboardView.KeyEvent) {
         if (translateTyping && typeIntoTranslate(ev)) return
@@ -3837,6 +3862,7 @@ class LlmKeyboardService : InputMethodService() {
         // A fix for the word before the last one (#495), right after that word is finished.
         val recheck = session.recheckOffered?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
         recheckShown = false
+        if (recheck == null) offerMark.clear()
         toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord && recheck == null)))
         // A word typed before a language switch gets the suggestions of its own language (#964).
         val typedIn = session.typedInLanguage?.takeIf { word.isNotEmpty() }
@@ -3920,11 +3946,13 @@ class LlmKeyboardService : InputMethodService() {
         strip?.show(listOf(empty, item, empty))
         suggestionsWord = ""
         recheckShown = true
+        offerMark.offered()
         loggedStrip = null
     }
 
     /** The fix offered for the word before the last one was tapped: it takes that word's place (#495). */
     private fun pickRecheck() {
+        offerMark.clear()
         val ic = connection ?: return
         lastSpaceAt = 0L
         // Read live: text selected since the last selection report would be replaced by the fix too, so the
@@ -4455,6 +4483,7 @@ class LlmKeyboardService : InputMethodService() {
      * shows. A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
      */
     private fun useTool(tool: Tool) {
+        offerMark.clear()
         CrashState.lastTool = tool.name // for a crash dump (#241)
         if (tool !in Tools.SWITCHES && !tool.oneTap) toolbar?.collapse()
         // One event name per tool: the test guide (#223) counts names only, so each tool needs its own.

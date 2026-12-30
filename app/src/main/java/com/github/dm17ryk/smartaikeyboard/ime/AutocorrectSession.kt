@@ -677,6 +677,9 @@ class AutocorrectSession(
      */
     val recheckOffered: Pair<String, String>? get() = recheckOffer?.takeIf { word.isEmpty() }?.let { it.earlier to it.fix }
 
+    /** The word [recheckOffered] is for and the text from it to the cursor: where [OfferMark] underlines it (#564). */
+    val offeredPlace: Pair<String, String>? get() = recheckOffer?.takeIf { word.isEmpty() }?.let { it.earlier to it.after }
+
     /** The language of the word in [recheckOffered], when that is the last word typed, on the wrong letters (#982). */
     val offeredLetters: String? get() = recheckOffer?.takeIf { word.isEmpty() }?.letters
 
