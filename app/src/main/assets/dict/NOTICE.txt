@@ -62,7 +62,9 @@ Missing word forms (#246): ru.txt also has forms of its own words that the subti
 dictionary (https://opencorpora.org/, CC BY-SA 3.0, revision 417150, read with pymorphy3) by
 tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#generated" line, each
 with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
-The corpus lines are unchanged. CC BY-SA 3.0 lets an
+The corpus lines are unchanged. Since #1044 it also has families of adjectives the list had no form of
+("заморский"), named in tools/dict_paradigms/adjectives/ru.txt, with their forms from the same dictionary;
+Wikipedia and Tatoeba only showed which are used, no text of theirs is here. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
 
 Brand names (#678): en.txt and ru.txt end with the brand, product and company names the lists lacked

@@ -76,7 +76,9 @@ sealed interface InstallAnswer {
  * In [dir]:
  * - `<id>/<version>/` is an installed pack. It gets this name in one rename, once all of it is
  *   written and checked, so a killed process leaves the old pack or the new one, never a half one;
- *   The words compiled on this phone are put there later ([PackLexicons]);
+ *   The words compiled on this phone are put there later ([PackLexicons]). Until that is done the version
+ *   is marked `unfinished`: a process killed meanwhile may have been told to cancel (#1032), so the next
+ *   start deletes it and keeps the version before it;
  * - `.tmp/` is work in progress, emptied before the next work and at the first look after a start;
  * - `serial` is the serial of the last catalogue read ([PackCatalog.serial]).
  *
@@ -169,12 +171,17 @@ class PackStore(
                 unpack(zip, entry, folder)
                 if (PackSource.load(folder, entry.id).source?.let(canType) != true) throw broken(entry, NO_KEYS)
                 if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                write(File(folder, UNFINISHED)) {}
                 put(folder, entry)
                 val pack = usable(File(dir, entry.id), entry.version) ?: throw Stop(PackFailure.STORAGE)
                 prepare(pack, cancelled)
                 if (cancelled()) {
                     discard(pack)
                     throw Stop(PackFailure.CANCELLED)
+                }
+                if (!File(pack.dir, UNFINISHED).delete()) {
+                    discard(pack)
+                    throw Stop(PackFailure.STORAGE)
                 }
                 rescan()
                 InstallAnswer.Installed(pack)
@@ -220,7 +227,9 @@ class PackStore(
 
     private fun find(): List<PackSource> = dir.listFiles().orEmpty()
         .filter { it.isDirectory && LanguageManifest.isLanguageId(it.name) }.sortedBy { it.name }
-        .mapNotNull { folder -> versions(folder).sortedDescending().firstNotNullOfOrNull { usable(folder, it) } }
+        .mapNotNull { folder -> versions(folder).filterNot { unfinished(folder, it) }.sortedDescending().firstNotNullOfOrNull { usable(folder, it) } }
+
+    private fun unfinished(folder: File, version: Int) = File(folder, "$version/$UNFINISHED").exists()
 
     private fun versions(folder: File): List<Int> =
         folder.list().orEmpty().filter(VERSION::matches).mapNotNull(String::toIntOrNull)
@@ -249,6 +258,12 @@ class PackStore(
     /** Deletes what a killed process left, and the versions older than the ones in use. */
     private fun tidy(used: List<PackSource>) {
         tmp.deleteRecursively()
+        for (folder in dir.listFiles().orEmpty().filter { LanguageManifest.isLanguageId(it.name) }) {
+            val left = versions(folder).filter { unfinished(folder, it) }
+            if (left.isEmpty()) continue
+            left.forEach { File(folder, "$it").deleteRecursively() }
+            folder.delete() // only when it is empty
+        }
         for (pack in used) {
             val folder = File(dir, pack.id)
             versions(folder).filter { it < pack.manifest.version }.forEach { File(folder, "$it").deleteRecursively() }
@@ -441,6 +456,8 @@ class PackStore(
         private const val MAX_SIGNATURE_BYTES = 1024
         /** The files [prepare] compiles. */
         private val COMPILED = listOf(LanguageEntry.WORDS, LanguageEntry.BIGRAMS).map(LanguageManifest::fileOf)
+        /** In a version's folder from before it has that name until its install is through. */
+        private const val UNFINISHED = "unfinished"
         private const val NO_KEYS = "no layout that can be read"
         private const val BLOCK = 64 * 1024
         private const val HTTP_OK = 200
