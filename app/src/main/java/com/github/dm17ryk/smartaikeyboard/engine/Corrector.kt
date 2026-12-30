@@ -868,12 +868,12 @@ class Corrector(
     fun capitalsChanged() { changes.incrementAndGet() }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean, said: String?): Result {
         // A word typed with the geresh (׳) is the list's word with its apostrophe, and what is offered or put in for
         // it is written with the user's mark, never a mix of both in one text (#761).
         // Also a word with both marks ("ג'ורג׳ינכ"): folded whole before the search, so no part of it is cut at a mark.
         if (hasGeresh && '׳' in typed) {
-            val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital)
+            val read = answerFolded(Lexicon.folded(typed), previous?.let { Lexicon.folded(it) }, touches, autoCapital, cue?.let { Lexicon.folded(it) }, ownCapital, said?.let { Lexicon.folded(it) })
             // The user's marks go back where the letters are the same, position by position; a mark of the result
             // with no mark of the user's at its place is written as the user mostly wrote it (the sign when only
             // the sign was typed, the apostrophe otherwise).
@@ -893,7 +893,7 @@ class Corrector(
                 autoCorrection = read.autoCorrection?.let(::written),
             )
         }
-        val read = answerFolded(typed, previous, touches, autoCapital, cue, ownCapital)
+        val read = answerFolded(typed, previous, touches, autoCapital, cue, ownCapital, said)
         if (!hasGeresh) return read
         val fixes = habits?.fixesOf(typed.lowercase()).orEmpty().filterTo(HashSet()) { '׳' in it }
         if (userWords.isEmpty() && keptWords.isEmpty() && fixes.isEmpty()) return read
@@ -913,8 +913,8 @@ class Corrector(
         return Lexicon.variants(text).firstOrNull { it != text && (it in userWords || it in keptWords || it in fixes) } ?: text
     }
 
-    private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean): Result {
-        val computed = compute(typed, previous, touches, autoCapital, ownCapital)
+    private fun answerFolded(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?, ownCapital: Boolean, said: String?): Result {
+        val computed = compute(typed, previous, touches, autoCapital, ownCapital, said)
         // The other spelling is offered after [compute] left the blocked words out, so [withoutBlocked] looks at it too.
         val offered = nounRules?.withOffer(computed) ?: computed
         return withShortForm(withoutBlocked(named(offered, cue, previous), computed), typed, ownCapital)
@@ -1141,6 +1141,7 @@ class Corrector(
         val autoCapital: Boolean,
         val cue: String?,
         val ownCapital: Boolean,
+        val said: String?,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -1298,7 +1299,8 @@ class Corrector(
         else -> config.oovLogPrior + charModel.logProb(word)
     }
 
-    private fun logProbOf(w: String): Double? =
+    /** How common [w] (lower case) is; null when it is no word of the dictionary or the user. */
+    internal fun logProbOf(w: String): Double? =
         lexicon.logProb(w) ?: if (userWords.holds(w)) config.userWordLogProb else null
 
     /**
@@ -1311,6 +1313,8 @@ class Corrector(
      * [previous], or the word before an address comma ("привет, роза"), which [previous] is not.
      * [ownCapital] is true when the user's own Shift put in the first capital of [typed]: not auto caps,
      * not a field's capital for every word, not Caps Lock (#743, see [keepName]).
+     * [said]: the last word before in this language, when [previous] is in another one (#978): the word pairs are
+     * then read after it. Everything else still looks at [previous].
      */
     fun correct(
         typed: String,
@@ -1319,10 +1323,11 @@ class Corrector(
         autoCapital: Boolean = false,
         cue: String? = previous,
         ownCapital: Boolean = false,
+        said: String? = null,
     ): Result {
         val me = personal
         val request =
-            Request(typed, previous, touches?.toList(), autoCapital, cue, ownCapital, changes.get(), me, me?.version ?: 0L, geometry)
+            Request(typed, previous, touches?.toList(), autoCapital, cue, ownCapital, said, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -1330,11 +1335,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches, autoCapital, cue, ownCapital)
+                    return answer(typed, previous, touches, autoCapital, cue, ownCapital, said)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue, ownCapital) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue, ownCapital, said) }
         latest = request to task
         task.run()
         return await(task)
@@ -1349,14 +1354,14 @@ class Corrector(
             throw e.cause ?: e
         }
 
-    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean): Result {
+    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean, said: String?): Result {
         val lower = typed.lowercase()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
-        val context = previous?.let { bigrams?.contextId(it) }
+        val context = (said ?: previous)?.let { bigrams?.contextId(it) }
         fun lp(id: Int): Double = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
         val me = habits
-        val prevLower = previous?.lowercase()
+        val prevLower = (said ?: previous)?.lowercase()
         // Keep weak evidence out of every auto-correction score, even for a candidate
         // the normal search found on its own. Add its bonus only after deciding on Space.
         // Targets learned with the sign (U+05F3) are searched as the dictionary's word with the apostrophe, so both
@@ -1645,7 +1650,7 @@ class Corrector(
                     rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
-                val verdict = verbForm(lower, usualVerdict, pickable, prevLower, nameLike) { asOne ->
+                val verdict = verbForm(lower, usualVerdict, pickable, previous?.lowercase(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                         noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)

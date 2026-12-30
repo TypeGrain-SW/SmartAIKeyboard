@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 
@@ -79,7 +80,15 @@ data class CommittedWord(
  * What a word finished while the dictionary loaded was ended by ([mark]), and whether its capital is the user's own or
  * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
  */
-data class Unread(val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false) {
+data class Unread(
+    val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false,
+    /** The words before it, the nearest first, and whether the page was switched just for it: they tell its language (#978). */
+    val before: List<String> = emptyList(), val chosen: Boolean = false,
+) {
+    /** [typed] is a word of another of the [languages], typed on the page of this one ([WordLanguage.meantIn]). */
+    fun onWrongPage(languages: WordLanguage, typed: String, touches: List<Touch?>): Boolean =
+        !chosen && languages.meantIn(typed, touches, languages.ofAll(before)) != null
+
     /** [typed] was kept only for the mark after it, as the check on the spot tells it (#795, #873). */
     fun keptForMark(c: Corrector, typed: String): Boolean = when (mark) {
         "." -> c.keepsAtPeriod(typed, ownCapital)
@@ -131,6 +140,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The language of the words committed now, and whether its dictionary is still loading: its words are then kept for it (#1003). */
     var language: () -> String = { "" }
     var loading: (lang: String) -> Boolean = { false }
+
+    /** The languages that are on, seen from the page of the corrector: a word that waited may have been typed on the wrong one (#978). */
+    var languagesFrom: (Corrector) -> WordLanguage? = { null }
 
     /** Called with each model that changed, to save it. */
     var onModelChanged: (PersonalModel) -> Unit = {}
@@ -252,7 +264,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun settled(w: CommittedWord, c: Corrector): CommittedWord? {
         val unread = w.unread ?: return w
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
-        return w.copy(shortForm = w.shortForm || unread.teachesNoWord(c, w.typed), unread = null)
+        val wrongPage = languagesFrom(c)?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
+        return w.copy(shortForm = w.shortForm || wrongPage || unread.teachesNoWord(c, w.typed), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
