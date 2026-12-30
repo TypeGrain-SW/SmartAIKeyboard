@@ -73,7 +73,9 @@ RULES = {
 }
 # Compounds without capitals (#1087): what may stand between two words of one, besides nothing.
 RULES.update({lang: {'compoundJoints': joints} for lang, joints in (
-    ('da', ['s', 'e']), ('nb', ['s', 'e']), ('sv', ['s']), ('nl', ['s', 'en', 'e']), ('fi', ['n']), ('hu', []), ('et', []))})
+    ('da', ['s', 'e']), ('nb', ['s', 'e']), ('sv', ['s']), ('nl', ['s', 'en', 'e']), ('fi', ['n']), ('hu', []), ('et', []), ('is', []))})
+# "ի՞նչ" (what?) has its question mark inside, and is one word, left as typed. The stress and the exclamation stand there, too.
+RULES['hy'] = {'wordMarks': '՛՜՞'}
 RULES['ca'] = {'wordMarks': '·', 'letterMarks': '·'}  # #994: "col·legi" is one word
 for lang in ('ca', 'fr', 'it'):
     RULES.setdefault(lang, {})['elidedParts'] = pack_words.ELIDED[lang]  # #1051: what stands behind one is corrected
@@ -175,6 +177,10 @@ RUDE_ENDINGS = {
           + [('mək', x) for x in 'ir irəm irlər di dim ib im iş işmək əcək əcəm'.split()],
     'eu': [('a', x) for x in ('', 'k', 'ak', 'aren', 'ari', 'en', 'ek')] + [('', x) for x in ('a', 'ak', 'k', 'aren', 'en', 'ek')],
     'gl': [('', 's'), ('er', 'e'), ('er', 'en'), ('er', 'eu'), ('er', 'ido'), ('er', 'ida'), ('er', 'idos'), ('er', 'endo'), ('er', 'eron')],
+    'hy': [('', x) for x in 'ը ի ին ն ներ ները ների ներին ով ից'.split()],
+    'is': [('ur', x) for x in ' i s inn inum ar a um'.split(' ')] + [('a', x) for x in 'an u ur um una unnar unni'.split()] + [('ss', 'ss' + x) for x in 'i a ar um inum ins'.split()]
+          + [('t', 't' + x) for x in 'i s inu ið'.split()],
+    'cy': [('', x) for x in 's io od iau iaid'.split()],
     'sq': [('ë', x) for x in ('a', 'ën', 'ës', 'at', 'ave')] + [('a', x) for x in ('ën', 'ës', 'at', 'ave')] + [('', x) for x in ('i', 'in', 'it')],
     # Behind "k", "t" or a vowel; the list has most forms itself. "sikke" (a coin) and "siklet" (a weight) are no such forms.
     'tr': [('', x) for x in 'ı i u ü a e ya ye yı yi yu yü da de ta te dan den tan ten ın in un ün nın nin nun nün lar ler ları leri ların lerin '
@@ -275,6 +281,11 @@ def base(lang):
     return lang.split('-')[0]
 
 
+# A Welsh word changes its first letter behind many others: "cath", "gath", "chath", "nghath".
+RUDE_STARTS = {'cy': [('p', x) for x in ('b', 'ph', 'mh')] + [('t', x) for x in ('d', 'th', 'nh')] + [('c', x) for x in ('g', 'ch', 'ngh')]
+                     + [('b', x) for x in 'fm'] + [('d', 'dd'), ('d', 'n'), ('g', ''), ('g', 'ng'), ('m', 'f')]}
+
+
 def rude_words(paths, words, lang):
     """The entries of the lists that are one word, and their forms among the pack's [words]; every form when that is None."""
     letters = make_words.Letters(lang, make_words.table_letters(lang))
@@ -292,6 +303,7 @@ def rude_words(paths, words, lang):
                 for x in itertools.product(*(damaged.get(c, c) for c in w)) if words is None or ''.join(x) in words}
     entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(listed, ()) if w.endswith(cut) and len(w) > 2}
+    forms |= {put + w[len(cut):] for w in entries | forms for cut, put in RUDE_STARTS.get(listed, ()) if w.startswith(cut) and len(w) > 2 and not w.startswith('ch')}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
         umlauts = {re.sub('(au|a|o|u)([^aeiouäöü]*)$', lambda m: {'au': 'äu', 'a': 'ä', 'o': 'ö', 'u': 'ü'}[m[1]] + m[2], w) for w in entries}
         forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
@@ -319,6 +331,8 @@ def credits_of(dumps, rude, own=()):
         {'name': 'Unicode CLDR', 'by': 'Unicode, Inc.', 'license': 'Unicode-3.0', 'link': 'https://www.unicode.org/license.txt',
          'note': 'Letters, names of languages and long-press letters.'},
     ]
+    if not rude and 'rude.txt' not in own:  # Irish, Georgian: whoever installs the pack can read it there
+        out[0]['note'] += ' No open list of rude words was found for this language: the pack marks none.'
     for name in rude:
         title, by, terms, link = RUDE_LISTS[name]
         out.append({'name': title, 'by': by, 'license': terms, 'link': link,

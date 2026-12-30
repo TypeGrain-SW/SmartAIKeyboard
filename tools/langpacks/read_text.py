@@ -34,6 +34,9 @@ PARTS = {'test': range(0, 5), 'tune': range(5, 10), 'train': range(10, 100)}
 MIN_WORDS = 4
 COMMON_WORDS = 200
 MIN_COMMON = 0.2  # of the words of a sentence
+# Georgian words have so many endings that the 200 commonest are few: 0.2 threw 71% of its words away, nearly all in good
+# sentences. Hardly another language has its letters, so little is needed to know it.
+MIN_COMMON_OF = {'ka': 0.05}
 MAX_FOREIGN = 0.25
 # Of every script a language of sources.tsv is written in: Arabic, Armenian, Syriac, N'Ko, Indian, Tibetan, Burmese,
 # Ethiopic, Canadian, Khmer, Mongolian, Balinese, Santali, Chinese, Lisu, Vai, Bamum, Javanese and Meitei ones.
@@ -161,7 +164,7 @@ def is_prose(line, letters, common):
         return False
     if sum(w.isupper() and len(w) > 1 for w in words) * 2 > len(words):
         return False
-    return sum(letters.lowered(w) in common for w in words) >= MIN_COMMON * len(words)
+    return sum(letters.lowered(w) in common for w in words) >= MIN_COMMON_OF.get(letters.lang, MIN_COMMON) * len(words)
 
 
 def article(wikitext, letters, common, cache):

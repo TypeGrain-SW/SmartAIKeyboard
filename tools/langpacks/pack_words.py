@@ -76,6 +76,8 @@ OWN_WORDS = {
            'event', 'farm', 'films', 'folden', 'fonds', 'fort', 'franc', 'gamma', 'goal', 'gros', 'lage', 'legal', 'level', 'mag', 'manege',
            'mix', 'monitor', 'ordens', 'pan', 'pars', 'performance', 'pro', 'ranger', 'rare', 'sheriff', 'speed', 'sports', 'ton', 'trip',
            'truck', 'visa', 'web'},
+    'cy': {'algeria', 'arena', 'cu', 'doctor', 'euro', 'fai', 'ffon', 'film', 'germania', 'gwbod', 'libia', 'lot', 'malta', 'metro', 'niger', 'po',
+           'sais', 'somalia', 'studio', 'tan'},
     'et': {'alas', 'anni', 'ball', 'dollari', 'ella', 'facebook', 'farmer', 'fort', 'gala', 'golf', 'hein', 'homo', 'internet', 'kai', 'karate', 'king',
            'kreis', 'lang', 'liisa', 'link', 'loto', 'mai', 'major', 'mall', 'mono', 'no', 'online', 'paraguay', 'porti', 'post', 'press',
            'roma', 'rosa', 'salve', 'sepa', 'soon', 'super', 'tai', 'talent', 'tint', 'toll', 'tool', 'tuuli', 'uganda', 'uno', 'uruguay',
@@ -85,6 +87,8 @@ OWN_WORDS = {
            'somalia', 'ta', 'uganda', 'vietnam', 'zelanda', 'zifren'},
     'fi': {'armas', 'aura', 'avatar', 'baby', 'basso', 'bonus', 'disco', 'gamma', 'kaski', 'lila', 'madame', 'mela', 'mintun', 'nano', 'oboe',
            'pub', 'romania', 'ska', 'sola', 'soul', 'verso'},
+    'ga': {'ait', 'art', 'bheann', 'ceanna', 'chead', 'cheanna', 'choir', 'con', 'fine', 'gcead', 'leamh', 'libia', 'lon', 'mionna', 'oir', 'olann',
+           'rithe', 'siria'},
     'gl': {'acabara', 'alo', 'arena', 'bangladesh', 'bolo', 'campa', 'campas', 'caron', 'casal', 'celebre', 'compre', 'conten', 'debera',
            'deposito', 'esquecera', 'fabricas', 'fame', 'grau', 'guarda', 'led', 'libia', 'limite', 'malta', 'mas', 'maza', 'mazas', 'maña',
            'mañas', 'mel', 'mellorara', 'natura', 'padre', 'pe', 'premier', 'quilos', 'resolvera', 'sabias', 'somalia', 'ton', 'tour', 'uganda',
@@ -96,6 +100,11 @@ OWN_WORDS = {
            'strasno', 'sume', 'sumo', 'sure', 'via', 'viola', 'vir', 'visak', 'vodka', 'zebra', 'zelja', 'znaci', 'zvuci'},
     'hu': {'agyak', 'agyra', 'anyanyelvet', 'aranyban', 'bejelentettek', 'elhalasztottak', 'felni', 'hattal', 'karos', 'kimutattak',
            'mezon', 'omlik', 'peremen', 'rajon', 'termes', 'tettel', 'torok', 'utalja'},
+    'hy': {'ապրվում', 'կարմրի', 'կորող', 'սիրվում'},
+    'is': {'app', 'ara', 'atti', 'ball', 'banana', 'bati', 'byr', 'fat', 'fell', 'gong', 'goða', 'goðar', 'goðum', 'grand', 'gripa', 'grund', 'hatta',
+           'holl', 'internet', 'lek', 'logum', 'mala', 'pall', 'peru', 'port', 'rifa', 'roð', 'sinu', 'siðar', 'skola', 'skornir', 'sport', 'stoð',
+           'stoðin', 'þora'},
+    'ka': {'კითხვაა', 'მერსი'},
     'lt': {'angelo', 'damos', 'doleriu', 'fraze', 'gyvate', 'gyventoju', 'ilgesnes', 'indo', 'italu', 'kariuomenes', 'karta', 'kinu',
            'kuriu', 'lama', 'lietuviu', 'ligonine', 'manos', 'mergaite', 'metru', 'mina', 'norui', 'pamate', 'paskutine', 'rase',
            'saule', 'savaite', 'seimai', 'seras', 'siamo', 'siek', 'super', 'taisykle', 'take', 'upes', 'virtuves', 'visuomenes',
@@ -149,6 +158,7 @@ OWN_WORDS['bs'] = OWN_WORDS['hr'] | {
     'gota', 'indija', 'islanda', 'jar', 'korist', 'malta', 'mata', 'media', 'mina', 'mog', 'mon', 'obod', 'orden', 'pakistan', 'polo',
     'posti', 'premier', 'rima', 'rum', 'sala', 'soka', 'tel', 'teze', 'tona', 'uganda', 'vis', 'zelanda'}
 KNOWN = 3  # as often in Tatoeba: a word of its own
+JOINED_RATIO = 3
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
@@ -422,7 +432,7 @@ class Cleaner:
         for word in sorted(back.union(at_home(self.doubtful(), kept) if at_home else ())):
             kept[word] = self.frequency(word)
             del self.dropped[word]
-        for rule in (self.accents, self.slips):
+        for rule in (self.joined, self.accents, self.slips):
             self.drop(kept, rule(kept))
         return kept
 
@@ -430,6 +440,14 @@ class Cleaner:
         for word, why in reasons.items():
             self.dropped[word] = why
             del words[word]
+
+    def joined(self, words):
+        """Tatoeba writes "Tomun" and sometimes "Tom-un": beside the commoner joined form of a name the other goes. A name of
+        Tatoeba counts by its share in Wikipedia, and one that is not there would keep a far too high count."""
+        def count(word):
+            return self.talk.count[word] + self.wiki.count[word]
+        return {word: 'joined ' + word.replace('-', '') for word in words
+                if '-' in word and self.is_talked_name(word.split('-')[0]) and count(word.replace('-', '')) >= JOINED_RATIO * count(word)}
 
     def accents(self, words):
         groups = collections.defaultdict(list)
