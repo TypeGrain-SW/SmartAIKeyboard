@@ -256,6 +256,13 @@ class Pack(unittest.TestCase):
             self.assertEqual(make_pack.rude_words([path], words, 'pt-BR'), ['arbre', 'arbres', "d'arbres"])  # "d'água"
             self.assertEqual(make_pack.rude_words([path], words, 'es'), ['arbre', 'arbres'])
 
+    def test_a_rude_form_that_only_stands_behind_an_elided_word(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'list.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('arbre\n')
+            self.assertEqual(make_pack.rude_words([path], {"d'arbres": 1, "d'arbustes": 1}, 'fr'), ['arbre', "d'arbres"])
+
     def test_both_kinds_of_portuguese_use_the_same_lists(self):
         with tempfile.TemporaryDirectory() as root:
             os.mkdir(os.path.join(root, 'rude'))

@@ -181,8 +181,9 @@ def rude_words(paths, words, lang):
         forms |= {w + put for w in umlauts - entries for put in ('', 'e', 'en', 'er', 'ern')}
     if lang == 'es':  # one more syllable, and the accent goes: "ladrón", "ladrones"
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
-    forms = {w for w in forms - fine if w in words}
-    return sorted(entries | forms | {e + "'" + w for w in entries | forms for e in pack_words.ELIDED.get(base(lang), ()) if e + "'" + w in words})
+    forms = entries | forms - fine
+    forms |= {e + "'" + w for w in forms for e in pack_words.ELIDED.get(base(lang), ())}  # also where the pack has no "w" alone
+    return sorted(entries | {w for w in forms if w in words})
 
 
 def rude_files(downloads, lang):
