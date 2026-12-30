@@ -285,12 +285,14 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms('', 'ro'), forms('un studio mare\nla Studio mare\nun The mare\nun Premier mare\n' * 3
                                                             + 'un Premier mare\nun premier mare\nun studio mare\n' * 3, 'ro'), .5)
         cleaner.dropped = dict.fromkeys(['studio', 'the', 'premier'], 'foreign')
-        self.assertEqual(cleaner.doubtful(), {'studio': .8, 'premier': .9})
+        self.assertEqual(cleaner.doubtful(), {'studio': .65, 'premier': .9})
 
-    def test_a_word_of_its_own_is_no_slip(self):
+    def test_a_word_of_its_own_is_no_slip_and_lacks_no_accent(self):
         words = {'koken': 10 ** 7, 'kokken': 1, 'makken': 1, 'maken': 10 ** 7}
-        cleaner = pack_words.Cleaner(forms('', 'nl'), forms('', 'nl'), .5, no_slips=pack_words.NO_SLIPS['nl'])
+        cleaner = pack_words.Cleaner(forms('', 'nl'), forms('', 'nl'), .5, own=pack_words.OWN_WORDS['nl'])
         self.assertEqual(cleaner.slips(words), {'makken': 'slip double: maken'})
+        cleaner = pack_words.Cleaner(forms('', 'hu'), forms('', 'hu'), .5, own=pack_words.OWN_WORDS['hu'])
+        self.assertEqual(cleaner.accents({'torok': 1, 'török': 900, 'viz': 1, 'víz': 900}), {'viz': 'accent víz'})
 
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):

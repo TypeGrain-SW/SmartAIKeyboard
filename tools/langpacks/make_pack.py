@@ -338,7 +338,7 @@ def word_files(lang, train, wiki_texts, other_texts, options, say=print):
     witnesses = [forms for x, forms in others if x not in pack_words.NOUN_CAPITALS] if lang in pack_words.NOUN_CAPITALS else None
     say('%s: %d words of Tatoeba and %d of Wikipedia read' % (lang, talk.total, wiki.total))
     cleaner = pack_words.Cleaner(talk, wiki, options.weight, [forms for _, forms in others], witnesses,
-                                 hidden_letters(lang), pack_words.NO_SLIPS.get(base(lang), ()))
+                                 hidden_letters(lang), pack_words.OWN_WORDS.get(base(lang), ()))
     words = cleaner.clean(lambda doubtful, kept: pack_words.at_home(wiki_texts, doubtful, kept, lowered))
     rows = pack_words.ranked(words, options.max_words)
     order = [w for w, _ in rows]

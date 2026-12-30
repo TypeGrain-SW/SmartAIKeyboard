@@ -50,12 +50,21 @@ NAME_SHARE, OFFER_SHARE = 0.97, 0.6
 MIN_CAPITALS = 5
 FOREIGN_RATIO, FOREIGN_MIN = 10, 20
 # A word another language has too stays: (written small so often, beside words of the language so often), one is enough.
-AT_HOME = ((0.9, 0.5), (0.5, 0.8), (0.3, 0.9))
+AT_HOME = ((0.9, 0.5), (0.5, 0.65), (0.3, 0.9))
 ACCENT_RATIO, ACCENT_RATIO_KNOWN, ACCENT_RATIO_FORM = 40, 100, 110
 SLIP_RATIO = {'swap': 2000, 'double': 2000, 'left out': 10000, 'extra': 10000, 'other': 50000}
 SLIP_MIN_LENGTH = 5
-# Words of their own that look like a slip of a much commoner one, found by reading dropped.tsv.
-NO_SLIPS = {'nl': {'kokken', 'latten', 'schol', 'strek'}, 'ro': {'chelie'}}
+# Words of their own that look like a slip of a much commoner one ("kokken" are cooks, "koken" is to cook) or like one
+# without its accents ("torok" is a throat, "török" a Turk). Found by reading dropped.tsv.
+OWN_WORDS = {
+    'cs': {'cela', 'diva', 'hodnoceni', 'narozeni', 'postaveni', 'potvrzeni', 'propojeni', 'rozbit', 'rozhodnuti', 'spojeni', 'statu',
+           'tyrani', 'vedeni', 'vesel', 'vesla', 'vola'},
+    'hu': {'agyak', 'agyra', 'anyanyelvet', 'aranyban', 'bejelentettek', 'elhalasztottak', 'felni', 'hattal', 'karos', 'kimutattak',
+           'mezon', 'omlik', 'peremen', 'rajon', 'termes', 'tettel', 'torok', 'utalja'},
+    'nl': {'kokken', 'latten', 'schol', 'strek'},
+    'ro': {'chelie'},
+    'sv': {'ide', 'iden', 'matten'},
+}
 KNOWN = 3  # as often in Tatoeba: a word of its own
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
@@ -241,11 +250,11 @@ def slip_kind(typed, meant):
 class Cleaner:
     """The rules above. [talk] and [wiki] are the Forms of the two sources, [weight] of the first."""
 
-    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, no_slips=()):
+    def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=()):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
         self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
-        self.no_slips = no_slips
+        self.own = own  # OWN_WORDS
         self.dropped = {}
 
     def capital_share(self, word, sources=None):
@@ -336,7 +345,7 @@ class Cleaner:
                     ratio = ACCENT_RATIO if self.talk.count[word] < KNOWN else ACCENT_RATIO_KNOWN
                     if other_ending(word, best) and self.wiki.count[word] >= KNOWN:
                         ratio = ACCENT_RATIO_FORM
-                    if word == plain and words[word] * ratio <= words[best]:
+                    if word == plain and words[word] * ratio <= words[best] and word not in self.own:
                         out[word] = 'accent ' + best
         return out
 
@@ -350,7 +359,7 @@ class Cleaner:
         out = {}
         least = min(SLIP_RATIO.values())
         for word in order:
-            if len(word) < SLIP_MIN_LENGTH or self.talk.count[word] >= KNOWN or word in self.no_slips:
+            if len(word) < SLIP_MIN_LENGTH or self.talk.count[word] >= KNOWN or word in self.own:
                 continue
             for meant in dict.fromkeys(m for key in sorted(deletions(word) | {word}) for m in near.get(key, ())):
                 if words[meant] < least * words[word]:
