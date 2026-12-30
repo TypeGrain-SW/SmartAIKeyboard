@@ -57,7 +57,7 @@ class LogMaskFieldsTest {
             "tool" to setOf("DrawMeModel.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt"),
             "error" to setOf(
                 "BackdropDrawable.kt", "BackdropPhoto.kt", "FontDownloads.kt", "FontPreviews.kt", "LegendTypefaces.kt",
-                "LlmKeyboardService.kt", "PicturePickActivity.kt", "TextCheckController.kt", "VoiceSession.kt",
+                "LlmKeyboardService.kt", "PicturePickActivity.kt", "SkinCardPictures.kt", "TextCheckController.kt", "VoiceSession.kt",
             ), // exception class names; VoiceSession: a SpeechError
             "why" to setOf("AutocorrectSession.kt", "LlmClient.kt", "LlmKeyboardService.kt"),
             "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt", "VoiceSession.kt"), // GithubLinks: a field of a GitHub issue form, no log event
