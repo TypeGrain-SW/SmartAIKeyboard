@@ -762,6 +762,12 @@ class AutocorrectSession(
     /** The language with the same letters that the user taught [typed] to (#979): it stays as typed here too. */
     private fun taughtIn(typed: String): String? = if (attached) null else languagesNow()?.taughtIn(typed)
 
+    /** [p] still waits for its check, and is of another language: typed on the wrong page (#978), or taught there (#979). */
+    private fun waitsElsewhere(p: Previous): Boolean {
+        val late = p.late?.takeIf { waiting.any { it.word === p } } ?: return false
+        return languagesNow()?.let { late.unread.onWrongPage(it, p.asTyped, late.touches) || it.taughtIn(p.asTyped) != null } == true
+    }
+
     /**
      * The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]).
      * [said]: the last word in the language of the keys, when [word] is in another one (#978); [langs]: the languages of
@@ -1523,6 +1529,8 @@ class AutocorrectSession(
         // A word left open at a hyphen is only joined: the corrector never reads it on its own.
         val joiner = if (joinable) corrector() else null
         if (!correctable && !joinable) previousWords = emptyList()
+        // Words that wait are read here first by the merges: one of another language is none of their parts, as on the spot (#978).
+        if (c != null || joiner != null) previousWords = previousWords.drop(previousWords.indexOfLast(::waitsElsewhere) + 1)
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
