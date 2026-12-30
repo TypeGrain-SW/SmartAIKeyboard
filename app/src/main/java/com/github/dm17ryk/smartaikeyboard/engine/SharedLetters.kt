@@ -45,7 +45,12 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
     )
 
     /** What one word gets: the [result], and the language [part] it is from. */
-    class Answer(val result: Corrector.Result, val part: Part)
+    class Answer(val result: Corrector.Result, val part: Part, from: Corrector.Result = result) {
+        /** [result] with the words and scores of [part] alone, for what its corrector reads later: the strip's are of all languages. */
+        val own: Corrector.Result = if (from === result) result else from.copy(
+            autoCorrection = result.autoCorrection, typedIsKnown = result.typedIsKnown, kept = result.kept, capitalized = result.capitalized, nameCue = result.nameCue,
+        )
+    }
 
     /**
      * What stands before the word: the word right before it ([previous], as [Corrector.correct] takes it), the word a name
@@ -104,12 +109,13 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             val owner = owners.firstOrNull { fix == null || isRightIn(it, lower, fix) }
             if (owner != null) {
                 val part = parts[owner]
-                if (first.typedIsKnown) return Answer(kept(first, first.suggestions), part)
+                val own = ask(owner)
+                if (first.typedIsKnown) return Answer(kept(first, first.suggestions), part, own)
                 // The strip still offers what the language that leads would have made of it.
-                val own = ask(owner).let { r -> r.copy(suggestions = merged(typed, listOf(order[0] to first, owner to r))) }
+                val offered = merged(typed, listOf(order[0] to first, owner to own))
                 // Its own capital ("haus" is "Haus") is no other word.
                 val written = own.autoCorrection?.takeIf { sameLetters(it, typed) }
-                return Answer(if (written != null) own else kept(own, own.suggestions), part)
+                return Answer(if (written != null) own.copy(suggestions = offered) else kept(own, offered), part, own)
             }
             if (first.typedIsKnown || owners.isNotEmpty()) return Answer(first, lead)
             return bestOf(typed, order.map { it to ask(it) })
@@ -152,15 +158,15 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             // and when its language only offers it, no other language's word goes in.
             val twins = results.filter { (_, r) -> r.suggestions.any { it.kind != Corrector.Kind.COMPLETION && onlyMarksDiffer(it.text, typed) } }.map { it.first }
             val best = (if (twins.isEmpty()) fixes else fixes.filter { onlyMarksDiffer(it.text, typed) || it.at in twins }).maxByOrNull { it.score }
-                ?: return results[0].let { (i, r) -> Answer(r.copy(suggestions = suggestions, autoCorrection = null, kept = r.kept ?: Corrector.Kept.OFFERED, capitalized = false, nameCue = false), parts[i]) }
+                ?: return results[0].let { (i, r) -> Answer(r.copy(suggestions = suggestions, autoCorrection = null, kept = r.kept ?: Corrector.Kept.OFFERED, capitalized = false, nameCue = false), parts[i], r) }
             val rival = results.filter { it.first != best.at }.flatMap { (i, r) ->
                 r.suggestions.filter { scored(it) && it.kind != Corrector.Kind.COMPLETION && !it.text.equals(best.text, ignoreCase = true) }.map { score(i, it) }
             }.maxOrNull()
             if (rival != null && !onlyMarksDiffer(best.text, typed) && best.score - rival < rules.margin) {
-                return Answer(best.result.copy(suggestions = suggestions, autoCorrection = null, kept = Corrector.Kept.MARGIN, capitalized = false, nameCue = false), parts[best.at])
+                return Answer(best.result.copy(suggestions = suggestions, autoCorrection = null, kept = Corrector.Kept.MARGIN, capitalized = false, nameCue = false), parts[best.at], best.result)
             }
             val listed = suggestions.any { it.text.equals(best.text, ignoreCase = true) }
-            return Answer(best.result.copy(suggestions = suggestions, unlisted = if (listed) null else best.result.candidates().firstOrNull { it.text.equals(best.text, ignoreCase = true) }), parts[best.at])
+            return Answer(best.result.copy(suggestions = suggestions, unlisted = if (listed) null else best.result.candidates().firstOrNull { it.text.equals(best.text, ignoreCase = true) }), parts[best.at], best.result)
         }
     }
 
@@ -191,7 +197,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
         fun onlyMarksDiffer(a: String, b: String) = a.length == b.length && !sameLetters(a, b) && plain(a) == plain(b)
 
         /** Not a short form offered beside the words ("thu." for "thu"): that has a place on the strip, second, and no score. */
-        fun scored(s: Corrector.Suggestion) = s.score < 0.0
+        fun scored(s: Corrector.Suggestion) = !s.offeredOnly
 
         fun sameLetters(a: String, b: String) = a.equals(b, ignoreCase = true)
     }

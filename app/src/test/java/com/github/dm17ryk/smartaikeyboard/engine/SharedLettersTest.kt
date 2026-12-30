@@ -111,15 +111,37 @@ class SharedLettersTest {
     fun `a short form that is only offered keeps its place and does not count as the best word`() {
         val shipped = TestData.corrector("en", withAbbreviations = true)
         val alone = shipped.correct("thu", BigramModel.START)
-        val at = alone.suggestions.indexOfFirst { it.score >= 0.0 }
+        val at = alone.suggestions.indexOfFirst { it.offeredOnly }
         assertTrue("$alone", at >= 0)
         val answer = after(SharedLetters(listOf(SharedLetters.Part("en", shipped), SharedLetters.Part("es", spanish)))).correct("thu").result
         assertEquals(alone.suggestions[at].text, answer.suggestions[1].text)
-        assertEquals(alone.suggestions.first { it.score < 0.0 }.text, answer.suggestions[0].text)
+        assertEquals(alone.suggestions.first { !it.offeredOnly }.text, answer.suggestions[0].text)
         // Spanish has a clearly better word: the short form of English does not hold it back.
         val tuvo = corrector("thuy" to 900_000)
         val other = after(SharedLetters(listOf(SharedLetters.Part("es", tuvo), SharedLetters.Part("en", shipped))), "thuy").correct("thu").result
-        assertTrue("$other", other.suggestions[0].score < 0.0)
+        assertTrue("$other", !other.suggestions[0].offeredOnly)
+    }
+
+    @Test
+    fun `a word the user taught well counts, however high its score`() {
+        val taught = corrector("cuchara" to 900_000).also { c ->
+            c.personal = PersonalModel("es").apply { repeat(60) { learnWord(null, "cuchara"); learnFix("cuchsra", "cuchara") } }
+        }
+        val alone = taught.correct("cuchsra", BigramModel.START)
+        assertTrue("$alone", alone.suggestions.first { it.text == "cuchara" }.score >= 0.0)
+        val answer = after(SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", taught)))).correct("cuchsra")
+        assertEquals("cuchara" to "es", answer.result.autoCorrection to answer.part.lang)
+        assertEquals("cuchara", answer.result.suggestions[0].text)
+    }
+
+    @Test
+    fun `the answering language keeps its own words apart from those of the strip`() {
+        val near = corrector("houzes" to 9_000, "houzer" to 8_000)
+        val answer = after(SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("xx", near)))).correct("houze")
+        assertEquals("en", answer.part.lang)
+        assertTrue("${answer.result.suggestions}", answer.result.suggestions.any { it.text.startsWith("houze") })
+        assertEquals(english.correct("houze", BigramModel.START).suggestions, answer.own.suggestions)
+        assertEquals(answer.result.autoCorrection to answer.result.kept, answer.own.autoCorrection to answer.own.kept)
     }
 
     private companion object {

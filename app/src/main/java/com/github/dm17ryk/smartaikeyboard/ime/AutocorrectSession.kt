@@ -1578,11 +1578,13 @@ class AutocorrectSession(
 
         val answer = reading?.correct(typed, touched, capital, own)
         val result = if (address) null else answer?.result ?: c?.correct(typed, context, touched, capital, around.cue, own, around.said)
+        // What its own corrector goes on with: the words of the other languages are for the strip only.
+        val answered = answer?.own ?: result
         val ofLead = answer == null || answer.part === reading.lead
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         // A word cut short with a period stays too, though no list has it ("кож.", not "код.", #1055).
-        val cutShort = next == PERIOD && !shortForm && elsewhere == null && result != null && (answer?.part?.corrector ?: c)?.isCutShort(result) == true
+        val cutShort = next == PERIOD && !shortForm && elsewhere == null && answered != null && (answer?.part?.corrector ?: c)?.isCutShort(answered) == true
         val suggested = result?.let { autoCorrection(it, typed, identifier) }
             ?.takeIf { autoCorrectEnabled && !shortForm && !cutShort && !keepAsTyped && elsewhere == null }
         // Not when the correction has an apostrophe of its own: "shell's" is no "she'll's" (#921).
@@ -1631,7 +1633,7 @@ class AutocorrectSession(
         // On the wrong page it is no word of this language. Kept only for the mark after it: "עמ" of "עמ'" and "צה" before the quote of "צה"ל" teach no word either (#873).
         val keptForMark = shortForm || cutShort || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
-            heldBack = heldBack(answer?.part?.corrector ?: c, result), address = inLink || AddressToken.isAddress(asTyped),
+            heldBack = heldBack(answer?.part?.corrector ?: c, answered), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom, by = answer?.part?.lang)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && elsewhere == null && ofLead && replaces == 0 && apostrophe == null && !identifier &&
@@ -1681,7 +1683,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said, lang = answer?.part?.lang)
+            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, said = around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id, entry)
@@ -1999,7 +2001,7 @@ class AutocorrectSession(
             if (apart) elsewhere += p
             val started = System.nanoTime()
             val answer = reading(around.copy(word = context, cue = cue), late.chosen)?.correct(p.typed, late.touches, late.autoCapital, late.ownCapital)
-            val result = answer?.result ?: c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital, said)
+            val result = answer?.own ?: c.correct(p.typed, context, late.touches, late.autoCapital, cue, late.ownCapital, said)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val free = gapAfter(i).startsWith(' ') && before.getOrNull(startOf(i) - 1)?.let(::endsWord) != false
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { free && !apart && autoCorrectEnabled && it != p.committed }
