@@ -24,3 +24,9 @@ he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he
 he-rare-4 | - | אולקון | keep | - | pass | heldout_he
+# --- היוש (#1065) stays, and the slips of היום next to it are fixed as before
+he-hi-1 | - | היוש | keep | - | pass | #1065
+he-hi-2 | - | היום | keep | - | pass | #1065
+he-hi-3 | - | היופ | fix | היום | pass | #1065, neighbour key, fixed before the word came in
+he-hi-4 | - | היןם | fix | היום | pass | #1065, neighbour key, fixed before the word came in
+he-hi-5 | אז | היוך | suggest | היום | pass | #1065, neighbour key, offered before the word came in

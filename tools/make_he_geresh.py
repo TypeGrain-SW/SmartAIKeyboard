@@ -72,8 +72,8 @@ ABBREVIATIONS = {"ד'ר", "ד'ש", "ט'ש", "רח'", "מח'", "גב'", "מס'", 
 # Words the subtitles lack at the corpus's cut and people write: foods, places of Israel. Counted as the cut.
 HAND_WORDS = {"צ'ולנט": 20, "סח'נין": 20, "מע'אר": 20, "בז'": 20, "ברוגז'": 20, "ג'מוס": 20}
 ADDED_MARKER = '#added'
-ADDED_NOTE = ('#added by tools/make_he_geresh.py and tools/make_he_pe.py (#761, #868): words the corpus has and the list lacked, '
-              'with their counts; the shares of the other words are not counted from them (Lexicon)')
+ADDED_NOTE = ('#added by tools/make_he_geresh.py, tools/make_he_pe.py and tools/make_he_spoken.py (#761, #868, #1065): words the '
+              'corpus has too rarely or cut, with their counts; the shares of the other words are not counted from them (Lexicon)')
 MARKS = "'׳’"
 GENERATED_MARKER = '#generated'
 MAX_MARKS = 3
