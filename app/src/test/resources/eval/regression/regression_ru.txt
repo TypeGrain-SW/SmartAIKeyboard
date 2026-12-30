@@ -132,6 +132,8 @@ ru-junk-1 | - | делаешы | fix | делаешь | pass | #1016, a misspell
 ru-junk-2 | что | ёто | fix | это | pass | #1016, э read as ё in the source text
 ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
 ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-lost-6 | что | приехат | fix | приехать | pass | #895, a last letter lost, over a far key that leads by little
+ru-lost-7 | - | отлични | fix | отлично | pass | #895, a far key that leads by more stays the fix
 ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
 ru-farkey-5 | - | благодатя | fix | благодаря | pass | #895, no rare longer word
 ru-farkey-6 | - | прято | fix | прямо | pass | #895, no rare longer word
