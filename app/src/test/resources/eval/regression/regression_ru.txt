@@ -29,6 +29,9 @@ ru-glued-6 | ^ | чтотыпредлагаешь | fix | что ты предл
 ru-glued-7 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
 ru-glued-8 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
 ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
+ru-glued-414a | ^ | яввзову | fix | я вызову | pass | #414, a one-letter word glued to a word with a slip, the pair is not frequent
+ru-glued-414b | ^ | вдорогк | suggest | в дороге | pass | #414, the pair is offered
+ru-glued-414c | ^ | этусчоду | suggest | эту воду | pass | #414, a letter for the space and a slip in a pair that is not frequent
 ru-glued-10 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
 ru-glued-11 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
 ru-glued-12 | ^ | теже | fix | те же | pass | #1062, all keys right, not "тебе" with a far key
