@@ -3,9 +3,12 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.ElidedPart
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import java.io.File
@@ -158,5 +161,31 @@ class PackElidedWordsTest {
         session.onSpace()
         assertEquals("l'hommr l'hommr ", type("l'hommr "))
         assertTrue(corrector.personal!!.fixesOf("hommr").isEmpty())
+        assertFalse(corrector.isKnown("hommr"))
+    }
+
+    @Test
+    fun `an undone accent teaches nothing`() {
+        for (c in "jusqu'a ") if (c == ' ') session.onSpace() else if (c == '\'') session.onSeparator("'") else session.onLetter(c.toString())
+        assertEquals("jusqu'\u00E0 ", editor.text.toString())
+        session.onBackspace { editor.text.setLength(editor.text.length - 1) }
+        session.onSpace()
+        assertEquals("jusqu'a ", editor.text.toString())
+        session.reset()
+        assertFalse(corrector.isOwnWord("a"))
+    }
+
+    @Test
+    fun `a word never to suggest is not put in behind a part`() {
+        for (blocked in listOf("\u00E0", "jusqu'\u00E0")) {
+            corrector.blocked = BlockedWords.of(listOf(blocked))
+            assertEquals(blocked, "jusqu'a ", type("jusqu'a "))
+        }
+        for (blocked in listOf("homme", "l'homme")) {
+            corrector.blocked = BlockedWords.of(listOf(blocked))
+            assertEquals(blocked, "l'hommr ", type("l'hommr "))
+            val offers = corrector.correctBehind(ElidedPart("l", null), "hommr").suggestions
+            assertFalse(blocked, offers.any { it.text == "homme" })
+        }
     }
 }

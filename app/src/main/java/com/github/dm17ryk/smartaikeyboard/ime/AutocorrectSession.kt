@@ -1670,7 +1670,7 @@ class AutocorrectSession(
         undo = when {
             split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
             recheck != null -> recheckUndo(recheck, out, trailing, if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null)
-            auto != null && behind != null -> Undo(out + trailing, asTyped, learnWord = typed, journaled = "", lastJournaled = false, behind = true)
+            auto != null && behind != null -> Undo(out + trailing, asTyped, learnWord = null, journaled = "", lastJournaled = false, behind = true)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
             else -> null
         }

@@ -39,9 +39,15 @@ data class ElidedPart(
 fun Corrector.correctBehind(
     elided: ElidedPart, typed: String, touches: List<Touch?>? = null, autoCapital: Boolean = false, ownCapital: Boolean = false,
 ): Corrector.Result {
-    val alone = correct(typed, null, touches, autoCapital, null, ownCapital)
     val rest = typed.lowercase()
     val lead = elided.part + "'"
+    // A word never to suggest is told with its part and without: "l'homme" and "homme" are two words to that list (#45, #907).
+    fun offered(text: String) = !withheld(text, typed) && !withheld(lead + text, lead + typed)
+    val alone = correct(typed, null, touches, autoCapital, null, ownCapital).let { read ->
+        val kept = read.copy(suggestions = read.suggestions.filter { offered(it.text) })
+        if (read.autoCorrection?.let(::offered) != false) kept
+        else kept.copy(autoCorrection = null, kept = Corrector.Kept.BLOCKED, capitalized = false, nameCue = false, unlisted = null)
+    }
     if (rest.isEmpty() || isOwnWord(rest)) return alone
     if (isListedWhole(lead + rest)) {
         // Right as it is ("aujourd'hui", though "hui" is no word), but for a name's capital ("l'europe").
@@ -52,10 +58,10 @@ fun Corrector.correctBehind(
     if (typed != rest) return alone
     val whole = correct(lead + rest, elided.context, touches?.let { List<Touch?>(lead.length) { null } + it })
     fun behind(text: String): String? = text.takeIf { it.length > lead.length && it.startsWith(lead, ignoreCase = true) && ' ' !in it }?.substring(lead.length)
-    val fix = whole.autoCorrection?.let(::behind) ?: return alone
+    val fix = whole.autoCorrection?.let(::behind)?.takeIf(::offered) ?: return alone
     // A word that is right alone changes only its accents: "jusqu'a", but no rare word the list lacks with this part.
     if (isKnown(rest) && plainLetters(fix) != plainLetters(rest)) return alone
-    val offers = whole.suggestions.mapNotNull { s -> behind(s.text)?.let { s.copy(text = it) } }
+    val offers = whole.suggestions.mapNotNull { s -> behind(s.text)?.takeIf(::offered)?.let { s.copy(text = it) } }
     return alone.copy(
         suggestions = (offers + alone.suggestions).distinctBy { it.text }.take(maxOf(alone.suggestions.size, whole.suggestions.size)),
         autoCorrection = fix, kept = null, capitalized = whole.capitalized, nameCue = false,

@@ -815,7 +815,7 @@ class Corrector(
      * word the user did not teach the keyboard ([rude], #907). The word [typed] itself written another way
      * (a capital, "ё" for "е") is the user's own, not an offer of a rude word.
      */
-    private fun withheld(text: String, typed: String? = null): Boolean {
+    internal fun withheld(text: String, typed: String? = null): Boolean {
         if (blocked.hits(text)) return true
         if (offerRude || rude.isEmpty) return false
         val found = rude.rudeIn(text)
