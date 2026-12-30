@@ -61,6 +61,20 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `a lost last letter goes before a far key that leads by little (#895)`() {
+        for ((context, typed, meant) in listOf(
+            Triple("что", "приехат", "приехать"), // not "приехал", л for т
+            Triple("что", "преподават", "преподавать"),
+        )) for (touches in listOf(null, centred(typed))) {
+            val r = ru.correct(typed, context, touches)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+        // The word before asks for the other word by far: it stays.
+        assertEquals("сказал", ru.correct("сказат", "том").autoCorrection)
+        assertEquals("больше", ru.correct("большу", "гораздо").autoCorrection)
+    }
+
+    @Test
     fun `a common word one far key away stays the fix where a rare longer word is near (#895)`() {
         for (touches in listOf(false, true)) for ((typed, meant, contexts) in listOf(
             Triple("отлични", "отлично", listOf(null, BigramModel.START, "и", "на")), // not "отличник"
