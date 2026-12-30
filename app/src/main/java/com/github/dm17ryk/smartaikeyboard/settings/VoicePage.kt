@@ -5,7 +5,6 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
-import android.widget.RadioButton
 import android.widget.TextView
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
@@ -19,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechSupport
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSupportCheck
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 
@@ -34,6 +34,7 @@ internal fun voicePage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val prefs = VoicePrefs(ctx)
     val languages = VoiceLanguageRows(ctx, prefs)
+    val engine = VoiceEngineSection(ctx, prefs) { languages.ask() }
     val microphone = ctx.column()
 
     fun showMicrophone() {
@@ -53,9 +54,7 @@ internal fun voicePage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.note(R.string.voice_intro))
 
-        addView(ctx.section(R.string.voice_engine_section))
-        addView(ctx.engine(R.string.voice_engine_phone, chosen = true))
-        addView(ctx.engine(R.string.voice_engine_own, chosen = false))
+        addView(engine.view)
 
         addView(ctx.section(R.string.voice_microphone_section))
         addView(microphone)
@@ -76,16 +75,9 @@ internal fun voicePage(host: SettingsHost): PageContent {
     languages.ask()
     return PageContent(root, onStart = {
         showMicrophone() // Android's own settings may have changed it meanwhile
+        engine.show()
         languages.ask()
     })
-}
-
-/** One speech engine to choose; the one not there yet cannot be. */
-private fun Context.engine(@StringRes label: Int, chosen: Boolean) = RadioButton(this).apply {
-    setText(label)
-    isChecked = chosen
-    isEnabled = chosen
-    minHeight = dp(48)
 }
 
 /** Off only after the user agreed to the warning; back on at once. */
@@ -162,7 +154,7 @@ private class VoiceLanguageRows(private val ctx: Context, private val prefs: Voi
         val default = answers.getValue(SpeechSource.DEFAULT)
         for ((code, line) in lines) {
             val route = VoiceRoute.choose(code, here, default, !prefs.onlyOnPhone, regionOf = AndroidSpeechService::regionOf)
-            line.text = rowText(code, voiceLanguageText(route))
+            line.text = rowText(code, if (OwnVoice.listensTo(ctx, code)) R.string.voice_lang_own else voiceLanguageText(route))
         }
     }
 

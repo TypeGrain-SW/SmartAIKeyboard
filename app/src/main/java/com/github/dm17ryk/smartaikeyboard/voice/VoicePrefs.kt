@@ -22,9 +22,15 @@ class VoicePrefs(context: Context) {
         get() = prefs.getBoolean(KEY_ONLY_ON_PHONE, true)
         set(value) = prefs.edit().putBoolean(KEY_ONLY_ON_PHONE, value).apply()
 
+    /** Typegrain's own recognition, for the languages whose model is on the phone (#999); the phone's own one until the user chooses. */
+    var ownEngine: Boolean
+        get() = prefs.getBoolean(KEY_OWN_ENGINE, false)
+        set(value) = prefs.edit().putBoolean(KEY_OWN_ENGINE, value).apply()
+
     companion object {
         const val FILE = "voice_typing"
         const val KEY_DISCLOSURE = "disclosure_accepted"
         const val KEY_ONLY_ON_PHONE = "only_on_phone"
+        const val KEY_OWN_ENGINE = "own_engine"
     }
 }

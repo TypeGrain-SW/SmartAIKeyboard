@@ -15,30 +15,26 @@ import com.github.dm17ryk.smartaikeyboard.settings.note
 import com.github.dm17ryk.smartaikeyboard.settings.section
 import com.github.dm17ryk.smartaikeyboard.settings.statusLine
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
-import java.io.File
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
  * Own speech recognition, to be tried on a phone (#998). Only the debug build has this file; the release and
- * Play builds have the stand-in of src/notDebug, so there is nothing to choose there and nothing that uses the
- * engine. Its text is English, like the rest of the Debug page.
+ * Play builds have the stand-in of src/notDebug, where only the choice in Settings > Voice typing counts ([OwnVoice]).
+ * A choice made here goes before that one, and its numbers go to the log. Its text is English, like the rest of the
+ * Debug page.
  */
 object OwnSpeechTry {
-    internal enum class Choice(val label: String, val model: String?, val languages: Set<String>) {
-        OFF("Off", null, emptySet()),
-        RUSSIAN_ENGLISH("Russian and English", ModelFiles.GIGAAM, setOf("ru", "en")),
-        HEBREW("Hebrew", ModelFiles.HEBREW, setOf("he")),
+    internal enum class Choice(val label: String, val model: SpeechModel?) {
+        OFF("Off", null),
+        RUSSIAN_ENGLISH("Russian and English", SpeechModel.RUSSIAN_ENGLISH),
+        HEBREW("Hebrew", SpeechModel.HEBREW),
     }
 
     private const val KEY = "own_speech"
     private val main = Handler(Looper.getMainLooper())
-    private val files = ModelFiles()
 
     /** Reads the files' checksums for the row. */
     private val looks = Executors.newSingleThreadExecutor { r -> Thread(r, "own-speech-look").apply { isDaemon = true } }
-
-    private var engine: OwnSpeech? = null
 
     /** Where the numbers go: the keyboard's debug log. On the main thread. */
     private var log: (List<Pair<String, Any?>>) -> Unit = {}
@@ -65,6 +61,10 @@ object OwnSpeechTry {
         }
     }
 
+    init {
+        OwnVoice.meter = meter
+    }
+
     private fun prefs(context: Context) = context.getSharedPreferences(DebugPrefs.FILE, Context.MODE_PRIVATE)
 
     internal fun choice(context: Context): Choice =
@@ -72,26 +72,14 @@ object OwnSpeechTry {
 
     internal fun choose(context: Context, choice: Choice) {
         prefs(context).edit().putString(KEY, choice.name).apply()
-        engine?.release()
+        OwnVoice.release()
     }
 
-    private fun model(context: Context, choice: Choice): OwnModel? = choice.model?.let { name ->
-        val dir = File(File(context.applicationContext.noBackupFilesDir, ModelFiles.DIR), name)
-        if (choice == Choice.HEBREW) OwnModel.hebrew(dir) else OwnModel.gigaAm(dir)
-    }
+    private fun model(context: Context, choice: Choice): OwnModel? = choice.model?.files(OwnVoice.folder(context))
 
     /** The model for [language] ("ru-RU"), when it was chosen. */
     internal fun modelFor(context: Context, language: String): OwnModel? =
-        choice(context).takeIf { code(language) in it.languages }?.let { model(context, it) }
-
-    private fun code(language: String) = when (val code = Locale.forLanguageTag(language).language) {
-        "iw" -> "he" // the old code, which Android still gives
-        else -> code
-    }
-
-    @Synchronized
-    private fun engine(context: Context): OwnSpeech =
-        engine ?: ownSpeechOfThisPhone(context, files, meter).also { engine = it }
+        choice(context).takeIf { it.model != null && it.model == SpeechModel.of(language) }?.let { model(context, it) }
 
     /** The keyboard's speech service: [phone]'s own, with ours in front for the languages chosen. */
     fun service(
@@ -101,18 +89,12 @@ object OwnSpeechTry {
         log: (List<Pair<String, Any?>>) -> Unit,
     ): SpeechService {
         this.log = log
-        return OwnSpeechService(phone, { modelFor(context, it) }) {
-            OwnRecognition(engine(context), phoneMicrophone(context), { modelFor(context, it) }, { hints(code(it)) })
-        }
+        return OwnVoice.service(context, phone, hints) { modelFor(context, it) ?: OwnVoice.modelFor(context, it) }
     }
 
-    /** From the keyboard's onTrimMemory. */
-    fun onTrimMemory(level: Int) = engine?.onTrimMemory(level) ?: Unit
-
-    /** The keyboard is gone: the model goes, and its log with it. */
+    /** The keyboard is gone, and its log with it. */
     fun onDestroy() {
         log = {}
-        engine?.release()
     }
 
     /** The row on the Debug page. */
@@ -127,7 +109,7 @@ object OwnSpeechTry {
             }
             status.text = OwnSpeechReport.LOOKING
             looks.execute {
-                val text = OwnSpeechReport.text(files.look(model), engine(ctx).refusal(model), last, unloadedMb)
+                val text = OwnSpeechReport.text(OwnVoice.look(model), OwnVoice.engine(ctx).refusal(model), last, unloadedMb)
                 ctx.runOnUiThread { if (model(ctx, choice(ctx)) == model) status.text = text }
             }
         }

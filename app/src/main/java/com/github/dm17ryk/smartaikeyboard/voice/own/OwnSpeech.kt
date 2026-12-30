@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Typegrain's own speech recognition (#998): sound in, [SpeechEvent]s out, all on the phone. It knows
- * nothing of the microphone, the keyboard or the settings; nothing uses it yet.
+ * nothing of the microphone, the keyboard or the settings.
  *
  * - All work is on the [worker]'s one thread, the models themselves run on two. The model is loaded by the
  *   first [listen]; the sound that comes meanwhile waits.
@@ -288,6 +288,6 @@ class OwnSpeech internal constructor(
         /** ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW: deprecated, but older phones send it. */
         private const val RUNNING_LOW = 10
 
-        private fun isTooSmall(memory: Memory, model: OwnModel) = memory.smallPhone || memory.total < model.phoneMb
+        internal fun isTooSmall(memory: Memory, model: OwnModel) = memory.smallPhone || memory.total < model.phoneMb
     }
 }

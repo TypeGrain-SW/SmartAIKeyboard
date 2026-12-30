@@ -46,9 +46,15 @@ class SpeechLibrary internal constructor(
         outcome ?: tryLoad().also { outcome = it }
     }
 
+    /** Why this phone cannot have the library, as far as that is known without loading it; null when nothing speaks against it. */
+    fun unfit(): Outcome? = outcome?.takeIf { it != Outcome.READY } ?: when {
+        PROCESSOR !in processors() -> Outcome.WRONG_PROCESSOR
+        !isInstalled() -> Outcome.MISSING
+        else -> null
+    }
+
     private fun tryLoad(): Outcome {
-        if (PROCESSOR !in processors()) return Outcome.WRONG_PROCESSOR
-        if (!isInstalled()) return Outcome.MISSING
+        unfit()?.let { return it }
         return try {
             loadIt()
             Outcome.READY

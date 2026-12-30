@@ -33,7 +33,7 @@
     <string name="voice_intro">Удерживайте клавишу запятой и выберите микрофон или нажмите «Голосовой ввод» в инструментах. Сказанное появится там, где стоит курсор.</string>
     <string name="voice_engine_section">Распознавание речи</string>
     <string name="voice_engine_phone">Распознавание речи этого телефона</string>
-    <string name="voice_engine_own">Собственная модель Typegrain (скоро)</string>
+    <string name="voice_engine_own">Распознавание Typegrain</string>
     <string name="voice_privacy_section">Приватность</string>
     <string name="voice_only_phone">Только на этом телефоне</string>
     <string name="voice_only_phone_note">Включено: сказанное не покидает телефон. Некоторые языки могут быть недоступны. В режиме инкогнито и в приватных полях так всегда.</string>
@@ -46,7 +46,7 @@
     <string name="voice_microphone_off">Микрофон пока не разрешён для голосового ввода.</string>
     <string name="voice_microphone_stop">Отключить голосовой ввод</string>
     <string name="voice_languages_section">Ваши языки на этом телефоне</string>
-    <string name="voice_languages_note">Что распознавание речи этого телефона сообщает о языках вашей клавиатуры.</string>
+    <string name="voice_languages_note">Что голосовой ввод умеет с языками вашей клавиатуры.</string>
     <string name="voice_lang_checking">проверяется…</string>
     <string name="voice_lang_ready">готов, на этом телефоне</string>
     <string name="voice_lang_download">можно скачать</string>
@@ -68,4 +68,24 @@
     <string name="voice_consent_done">Голосовой ввод готов. Нажмите на микрофон и говорите.</string>
     <string name="voice_consent_refused">Android не даёт Typegrain доступ к микрофону. Разрешить его можно в разрешениях приложения.</string>
     <string name="voice_consent_app_settings">Открыть разрешения приложения</string>
+
+    <string name="voice_own_note">Распознавание Typegrain работает только на этом телефоне: звук его не покидает. Для языков без модели используется распознавание речи телефона.</string>
+    <string name="voice_own_not_yet">Модели Typegrain пока нельзя скачать. Используется распознавание речи телефона.</string>
+    <string name="voice_own_unfit">Модели Typegrain не работают на этом телефоне. Используется распознавание речи телефона.</string>
+    <string name="voice_models_section">Модели Typegrain</string>
+    <string name="voice_model_ru_en">Русский и английский</string>
+    <string name="voice_model_he">Иврит (бета)</string>
+    <string name="voice_model_ru_en_does">Пишет после каждой паузы, со знаками препинания.</string>
+    <string name="voice_model_he_does">Показывает слова, пока вы говорите, знаков препинания мало. Ошибок пока много.</string>
+    <string name="voice_model_size">Размер: %1$s</string>
+    <string name="voice_model_here">Готова, на этом телефоне</string>
+    <string name="voice_model_not_yet">Пока нельзя скачать</string>
+    <string name="voice_model_removing">Удаляется…</string>
+    <string name="voice_model_processor">Недоступно: модель не работает на процессоре этого телефона. Нужен 64-битный процессор ARM.</string>
+    <string name="voice_model_memory">Недоступно: на этом телефоне мало оперативной памяти. Нужно около %1$s.</string>
+    <string name="voice_model_gb">%1$d ГБ</string>
+    <string name="voice_model_remove_title">Удалить модель «%1$s»?</string>
+    <string name="voice_model_remove_text">Освободится %1$s. Для этих языков будет использоваться распознавание речи телефона.</string>
+    <string name="voice_lang_own">готов, с моделью Typegrain</string>
+    <string name="voice_own_offer">Модель Typegrain (%1$s)</string>
 </resources>

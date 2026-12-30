@@ -9,6 +9,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.voicePageService
+import com.github.dm17ryk.smartaikeyboard.settings.voiceSize
 import com.github.dm17ryk.smartaikeyboard.ui.VoicePanelView
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
@@ -17,7 +18,13 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State
+import com.github.dm17ryk.smartaikeyboard.voice.own.FakeSpeechModels
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels
+import org.junit.Before
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,8 +43,14 @@ class VoiceScreenshotTest {
     @get:Rule
     val relay = RelayShown()
 
+    private val models = FakeSpeechModels()
+
+    @Before
+    fun setUp() = OwnVoice.use(models)
+
     @After
     fun tearDown() {
+        OwnVoice.use(null)
         voicePageService = { AndroidSpeechService(it) }
     }
 
@@ -70,6 +83,31 @@ class VoiceScreenshotTest {
     @Test fun settingsRussian() = page("page", SettingsPage.VOICE, "ru", Look.LIGHT)
     @Test fun settingsHebrew() = page("page", SettingsPage.VOICE, "he", Look.RTL)
 
+    // Typegrain's own models (#999), with a catalogue as #997 will bring it.
+    @Test fun ownEnglish() = ownPage("en", Look.LIGHT) {
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+    }
+    @Test fun ownRussian() = ownPage("ru", Look.DARK) {
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Downloading(100_000_000, SpeechModel.RUSSIAN_ENGLISH.bytes)
+    }
+    @Test fun ownHebrew() = ownPage("he", Look.RTL) { states[SpeechModel.HEBREW] = SpeechModels.State.Installed() }
+    @Test fun ownLargest() = ownPage("ru", Look.LARGEST_FONT, "own_largest") {
+        states[SpeechModel.HEBREW] = SpeechModels.State.Absent(SpeechModels.Problem.NO_SPACE)
+    }
+    @Test fun unfitEnglish() = ownPage("en", Look.LIGHT, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.PROCESSOR } }
+    @Test fun unfitRussian() = ownPage("ru", Look.LIGHT, "own_unfit") { unfits[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.Unfit.MEMORY }
+    @Test fun unfitHebrew() = ownPage("he", Look.RTL, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.MEMORY } }
+    @Test fun ownOffer() = panel("own_offer", "en", Look.LIGHT, State.Off, offer = SpeechModel.RUSSIAN_ENGLISH)
+    @Test fun ownOfferHebrew() = panel("own_offer", "he", Look.RTL, State.Unavailable(VoiceRoute.NoLanguage), offer = SpeechModel.HEBREW)
+    @Test fun ownOfferLargest() = panel("own_offer_largest", "ru", Look.LARGEST_FONT, State.Failed(SpeechError.NOTHING_HEARD), offer = SpeechModel.RUSSIAN_ENGLISH)
+
+    private fun ownPage(language: String, look: Look, name: String = "own", prepare: FakeSpeechModels.() -> Unit) {
+        VoicePrefs(ApplicationProvider.getApplicationContext()).ownEngine = true
+        SpeechModel.entries.forEach { models.offers[it] = it.bytes }
+        models.prepare()
+        page(name, SettingsPage.VOICE, language, look)
+    }
+
     private fun language(running: Boolean = false, asked: Boolean = false) =
         State.Unavailable(VoiceRoute.Download(SpeechSource.ON_DEVICE, "xx", running, asked))
 
@@ -81,14 +119,14 @@ class VoiceScreenshotTest {
         }
     }
 
-    private fun panel(name: String, language: String, look: Look, state: State) {
+    private fun panel(name: String, language: String, look: Look, state: State, offer: SpeechModel? = null) {
         screen(language, look)
         KeyboardHarness(look).use { keyboard ->
             keyboard.start(language)
             keyboard.service.speechService = { FakeSpeechService() }
             keyboard.useTool(Tool.VOICE)
             val panel = descendants(keyboard.keysContainer).filterIsInstance<VoicePanelView>().single()
-            panel.show(state, mapOf("en" to "English", "ru" to "русский", "he" to "עברית").getValue(language), onlyHere = false, online = false)
+            panel.show(state, mapOf("en" to "English", "ru" to "русский", "he" to "עברית").getValue(language), onlyHere = false, online = false, offer?.let { keyboard.service.voiceSize(it.bytes) })
             idle()
             val problems = LayoutChecks.fitsWindow(keyboard.input) + LayoutChecks.clipped(keyboard.keysContainer) +
                 LayoutChecks.texts(keyboard.keysContainer)

@@ -36,7 +36,7 @@
     <string name="voice_intro">Hold the comma key and choose the microphone, or tap Voice typing in the tools. What you say is written where the cursor is.</string>
     <string name="voice_engine_section">Speech engine</string>
     <string name="voice_engine_phone">This phone\'s speech recognition</string>
-    <string name="voice_engine_own">Typegrain\'s own model (coming soon)</string>
+    <string name="voice_engine_own">Typegrain\'s own recognition</string>
     <string name="voice_privacy_section">Privacy</string>
     <string name="voice_only_phone">Only on this phone</string>
     <string name="voice_only_phone_note">On: what you say never leaves this phone. Some languages may not be available. In incognito and in private fields it is always so.</string>
@@ -49,7 +49,7 @@
     <string name="voice_microphone_off">The microphone is not allowed for voice typing yet.</string>
     <string name="voice_microphone_stop">Turn off voice typing</string>
     <string name="voice_languages_section">Your languages on this phone</string>
-    <string name="voice_languages_note">What this phone\'s speech recognition says about the languages of your keyboard.</string>
+    <string name="voice_languages_note">What voice typing can do with the languages of your keyboard.</string>
     <string name="voice_lang_checking">checking…</string>
     <string name="voice_lang_ready">ready, on this phone</string>
     <string name="voice_lang_download">can be downloaded</string>
@@ -72,4 +72,29 @@
     <string name="voice_consent_done">Voice typing is ready. Tap the microphone to speak.</string>
     <string name="voice_consent_refused">Android does not allow the microphone for Typegrain. You can allow it in the app\'s permissions.</string>
     <string name="voice_consent_app_settings">Open the app\'s permissions</string>
+
+    <!-- Typegrain's own speech recognition and its models (#999). -->
+    <string name="voice_own_note">Typegrain\'s recognition works only on this phone: no audio leaves it. For languages without a model, this phone\'s speech recognition is used.</string>
+    <string name="voice_own_not_yet">Typegrain\'s models cannot be downloaded yet. This phone\'s speech recognition is used.</string>
+    <string name="voice_own_unfit">Typegrain\'s models do not run on this phone. This phone\'s speech recognition is used.</string>
+    <string name="voice_models_section">Typegrain\'s models</string>
+    <string name="voice_model_ru_en">Russian and English</string>
+    <string name="voice_model_he">Hebrew (beta)</string>
+    <string name="voice_model_ru_en_does">Writes after each pause, with punctuation.</string>
+    <string name="voice_model_he_does">Shows the words while you speak, with little punctuation. It still makes many mistakes.</string>
+    <!-- %1$s: a size ("248 MB"). -->
+    <string name="voice_model_size">Size: %1$s</string>
+    <string name="voice_model_here">Ready, on this phone</string>
+    <string name="voice_model_not_yet">Cannot be downloaded yet</string>
+    <string name="voice_model_removing">Removing…</string>
+    <string name="voice_model_processor">Not available: this phone\'s processor is of a type the model does not run on. It needs a 64-bit ARM processor.</string>
+    <!-- %1$s: "4 GB". -->
+    <string name="voice_model_memory">Not available: this phone does not have enough memory. It needs about %1$s of RAM.</string>
+    <string name="voice_model_gb">%1$d GB</string>
+    <!-- %1$s: a model's languages ("Russian and English"). -->
+    <string name="voice_model_remove_title">Remove the model \"%1$s\"?</string>
+    <string name="voice_model_remove_text">This frees %1$s. This phone\'s speech recognition is then used for its languages.</string>
+    <string name="voice_lang_own">ready, with Typegrain\'s model</string>
+    <!-- A button under the microphone; %1$s: a size ("248 MB"). It opens the settings, where the download is. -->
+    <string name="voice_own_offer">Get Typegrain\'s model (%1$s)</string>
 </resources>

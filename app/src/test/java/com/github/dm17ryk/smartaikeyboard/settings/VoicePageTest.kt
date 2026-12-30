@@ -18,6 +18,12 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.own.FakeSpeechModels
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.Problem
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.State
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.Unfit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,8 +44,11 @@ class VoicePageTest {
     private val prefs = VoicePrefs(app)
     private val speech = FakeSpeechService(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT)
 
+    private val models = FakeSpeechModels()
+
     @Before
     fun setUp() {
+        OwnVoice.use(models)
         FirstRunHelp.step(app).markShown()
         voicePageService = { speech }
     }
@@ -47,6 +56,7 @@ class VoicePageTest {
     @After
     fun tearDown() {
         voicePageService = { AndroidSpeechService(it) }
+        OwnVoice.use(null)
     }
 
     private fun open(page: SettingsPage, fromKeyboard: Boolean = false): SettingsActivity {
@@ -113,10 +123,89 @@ class VoicePageTest {
         assertTrue(row("Hebrew", R.string.voice_lang_online_maybe) in rows)
     }
 
+    private fun SettingsActivity.engines() = descendants(window.decorView).filterIsInstance<RadioButton>().toList()
+    private fun SettingsActivity.shown() = texts().map { it.text.toString() }.toList()
+    private fun text(id: Int, vararg values: Any) = app.getString(id, *values)
+
     @Test
-    fun `Typegrain's own model is shown and cannot be chosen yet`() {
-        val engines = descendants(open(SettingsPage.VOICE).window.decorView).filterIsInstance<RadioButton>().toList()
-        assertEquals(listOf(true, false), engines.map { it.isChecked })
-        assertEquals(listOf(true, false), engines.map { it.isEnabled })
+    fun `without a catalogue own recognition is shown, cannot be chosen, and has no Download`() {
+        val page = open(SettingsPage.VOICE)
+        assertEquals(listOf(true, false), page.engines().map { it.isChecked })
+        assertEquals(listOf(true, false), page.engines().map { it.isEnabled })
+        val shown = page.shown()
+        assertTrue(shown.toString(), text(R.string.voice_own_not_yet) in shown)
+        for (name in listOf(R.string.voice_model_ru_en, R.string.voice_model_he)) assertTrue(text(name) in shown)
+        assertTrue(text(R.string.voice_model_size, app.size(SpeechModel.HEBREW.bytes)) in shown)
+        assertFalse(text(R.string.packs_download) in shown)
+    }
+
+    @Test
+    fun `a model that a catalogue has can be downloaded, stopped and tried again`() {
+        models.offers[SpeechModel.HEBREW] = 72_000_000
+        val page = open(SettingsPage.VOICE)
+        assertTrue(page.engines().all { it.isEnabled })
+        assertTrue("the other one says it itself", text(R.string.voice_model_not_yet) in page.shown())
+        page.tap(R.string.packs_download)
+        models.set(SpeechModel.HEBREW, State.Downloading(0, 72_000_000))
+        assertTrue(text(R.string.packs_downloading) in page.shown())
+        models.set(SpeechModel.HEBREW, State.Downloading(36_000_000, 72_000_000))
+        assertTrue(page.shown().toString(), text(R.string.downloads_figures, app.size(36_000_000), app.size(72_000_000), 50) in page.shown())
+        page.tap(R.string.common_cancel)
+        models.set(SpeechModel.HEBREW, State.Absent(Problem.NETWORK))
+        assertTrue(text(R.string.language_packs_network) in page.shown())
+        page.tap(R.string.downloads_retry)
+        assertEquals(listOf("download HEBREW", "cancel HEBREW", "download HEBREW"), models.calls)
+    }
+
+    @Test
+    fun `own recognition is used only once chosen, and only for the languages of its models`() {
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = State.Installed()
+        val page = open(SettingsPage.VOICE)
+        assertFalse("the phone's own is the default", page.engines()[1].isChecked || OwnVoice.listensTo(app, "ru"))
+        page.engines()[1].performClick()
+        idle()
+        assertEquals(listOf(false, true), page.engines().map { it.isChecked })
+        assertEquals(listOf(true, true, false), listOf("ru", "en-US", "he").map { OwnVoice.listensTo(app, it) })
+        speech.questions.takeLast(2).forEach { it(SupportAnswer.Languages(SpeechLanguages())) }
+        idle()
+        val own = text(R.string.voice_lang_own)
+        assertTrue(page.shown().toString(), text(R.string.voice_lang_row, "Russian", own) in page.shown())
+        assertFalse(text(R.string.voice_lang_row, "Hebrew", own) in page.shown())
+        assertTrue("it changes nothing about staying on the phone", prefs.onlyOnPhone)
+        page.engines()[0].performClick()
+        assertFalse(OwnVoice.listensTo(app, "ru"))
+    }
+
+    @Test
+    fun `a model is removed after a question, and its languages go back to the phone's recognizer`() {
+        prefs.ownEngine = true
+        models.states[SpeechModel.HEBREW] = State.Installed()
+        val page = open(SettingsPage.VOICE)
+        page.tap(R.string.language_packs_remove)
+        assertEquals(emptyList<String>(), models.calls)
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(listOf("remove HEBREW"), models.calls)
+        models.set(SpeechModel.HEBREW, State.Removing)
+        assertTrue(text(R.string.voice_model_removing) in page.shown())
+        models.set(SpeechModel.HEBREW, State.Absent())
+        assertEquals(listOf(true, false), page.engines().map { it.isChecked })
+        assertFalse(OwnVoice.listensTo(app, "he"))
+    }
+
+    @Test
+    fun `a phone that cannot run it is told why`() {
+        SpeechModel.entries.forEach { models.unfits[it] = Unfit.PROCESSOR; models.offers[it] = it.bytes }
+        val processor = open(SettingsPage.VOICE)
+        assertEquals(listOf(true, false), processor.engines().map { it.isEnabled })
+        assertTrue(text(R.string.voice_own_unfit) in processor.shown())
+        assertEquals(2, processor.shown().count { it == text(R.string.voice_model_processor) })
+        assertFalse(text(R.string.packs_download) in processor.shown())
+        models.unfits.clear()
+        models.unfits[SpeechModel.RUSSIAN_ENGLISH] = Unfit.MEMORY
+        val memory = open(SettingsPage.VOICE)
+        assertEquals("Hebrew runs on it", listOf(true, true), memory.engines().map { it.isEnabled })
+        assertTrue(text(R.string.voice_model_memory, "4 GB") in memory.shown())
+        assertEquals(1, memory.shown().count { it == text(R.string.packs_download) })
     }
 }

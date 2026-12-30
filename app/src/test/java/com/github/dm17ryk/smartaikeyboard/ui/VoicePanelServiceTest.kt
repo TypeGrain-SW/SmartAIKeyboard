@@ -26,6 +26,10 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.own.FakeSpeechModels
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +60,10 @@ class VoicePanelServiceTest {
     }
 
     @After
-    fun tearDown() = keyboard.close()
+    fun tearDown() {
+        keyboard.close()
+        OwnVoice.use(null)
+    }
 
     private val panel: VoicePanelView? get() = descendants(keyboard.keysContainer).filterIsInstance<VoicePanelView>().firstOrNull()
 
@@ -95,6 +102,38 @@ class VoicePanelServiceTest {
         ShadowLooper.idleMainLooper(Duration.ofMillis(1500).toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
         touch(key, MotionEvent.ACTION_UP)
         idle()
+    }
+
+    @Test
+    fun `own recognition without its model offers it, and the phone's recognizer goes on working`() {
+        allow()
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        models.offers[SpeechModel.RUSSIAN_ENGLISH] = 248_000_000
+        val offer = app.getString(R.string.voice_own_offer, "248 MB")
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        tap(R.string.voice_stop)
+        speech.recognition.listener.onFinal("")
+        idle()
+        assertFalse("only for who chose own recognition", offer in shown())
+
+        VoicePrefs(app).ownEngine = true
+        tap(R.string.voice_start)
+        speech.recognition.listener.onReady()
+        assertFalse("not while listening", offer in shown())
+        speech.recognition.listener.onPartial("hello")
+        assertTrue("hello" in shown())
+        tap(R.string.voice_stop)
+        speech.recognition.listener.onFinal("")
+        idle()
+        assertTrue(shown().toString(), offer in shown())
+        descendants(panel!!).filterIsInstance<TextView>().first { it.text.toString() == offer }.performClick()
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(SettingsPage.VOICE.name, opened.getStringExtra(SettingsActivity.EXTRA_PAGE))
+        assertEquals("no download without a tap on Download", emptyList<String>(), models.calls)
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+        assertNull(OwnVoice.offerFor(app, "en"))
     }
 
     @Test

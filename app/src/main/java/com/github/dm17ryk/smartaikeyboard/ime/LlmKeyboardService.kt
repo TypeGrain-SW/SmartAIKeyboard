@@ -53,6 +53,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.AiReportOpener
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.voiceSize
 import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.LogMask
@@ -80,6 +81,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
 import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechTry
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
 import java.text.BreakIterator
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -802,6 +804,7 @@ class LlmKeyboardService : InputMethodService() {
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
             correctors.shutdown() // the saves queued so far are still written
             OwnSpeechTry.onDestroy()
+            OwnVoice.release()
             stylePanel?.destroy()
             quickFix?.destroy()
             textCheck?.destroy()
@@ -821,7 +824,7 @@ class LlmKeyboardService : InputMethodService() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        OwnSpeechTry.onTrimMemory(level)
+        OwnVoice.onTrimMemory(level)
         val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         val critical = level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
@@ -5087,7 +5090,7 @@ class LlmKeyboardService : InputMethodService() {
 
     // ------------------------------------------------------------------ voice typing (#53)
 
-    /** The phone's speech recognition; the tests bring their own, before the first use of [voice]. */
+    /** The phone's speech recognition, or Typegrain's own where the user chose it (#999); the tests bring their own, before the first use of [voice]. */
     internal var speechService: () -> SpeechService = {
         OwnSpeechTry.service(this, AndroidSpeechService(this), ::ownSpeechHints, ::logVoice)
     }
@@ -5147,13 +5150,13 @@ class LlmKeyboardService : InputMethodService() {
     private fun showVoice(state: VoiceTyping.State) {
         val panel = voicePanel?.takeIf { voiceOpen } ?: return
         val language = TranslateLogic.localName(currentLangCode(), resources.configuration.locales[0])
-        panel.show(state, language, voice.onlyHere, voice.online)
+        panel.show(state, language, voice.onlyHere, voice.online, OwnVoice.offerFor(this, currentLangCode())?.let { voiceSize(it) })
     }
 
     private fun helpVoice(help: VoiceHelp) = when (help) {
         VoiceHelp.DOWNLOAD -> voice.download()
         VoiceHelp.ALLOW -> openVoicePage(SettingsPage.VOICE_CONSENT)
-        VoiceHelp.SETTINGS -> openVoicePage(SettingsPage.VOICE)
+        VoiceHelp.SETTINGS, VoiceHelp.OWN_MODEL -> openVoicePage(SettingsPage.VOICE)
     }
 
     private fun openVoicePage(page: SettingsPage) {

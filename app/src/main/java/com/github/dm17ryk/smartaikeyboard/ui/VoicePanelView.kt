@@ -95,9 +95,11 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
 
     /**
      * Shows [state] for [language], a name as written inside a sentence. [onlyHere]: going online is ruled out in
-     * this field whatever the settings say; [online]: the recognizer in use may send the audio.
+     * this field whatever the settings say; [online]: the recognizer in use may send the audio. [offer]: the size ("248 MB") of
+     * Typegrain's own model for the language, when the user chose own recognition and does not have it yet (#999); it is
+     * offered while nobody speaks and nothing else has to be done first.
      */
-    fun show(state: State, language: String, onlyHere: Boolean, online: Boolean) {
+    fun show(state: State, language: String, onlyHere: Boolean, online: Boolean, offer: String? = null) {
         val message = VoiceMessage.of(state, onlyHere)
         val text = context.getString(message.text, language)
         if (status.text.toString() != text) status.text = text
@@ -106,9 +108,10 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             is State.Finishing -> state.text
             else -> ""
         }
-        help = message.help
-        helpButton.visibility = if (message.help == null) GONE else VISIBLE
-        message.help?.let { helpButton.setText(it.label) }
+        val busy = state is State.Starting || state is State.Listening || state is State.Finishing
+        help = message.help ?: VoiceHelp.OWN_MODEL.takeIf { offer != null && !busy }
+        helpButton.visibility = if (help == null) GONE else VISIBLE
+        help?.let { helpButton.text = if (it == VoiceHelp.OWN_MODEL) context.getString(it.label, offer) else context.getString(it.label) }
         // Something else has to be done first: no microphone to tap in vain.
         mic.visibility = if (message.canListen) VISIBLE else GONE
         active = state is State.Starting || state is State.Listening
@@ -167,6 +170,9 @@ enum class VoiceHelp(@StringRes val label: Int) {
     ALLOW(R.string.voice_allow),
     DOWNLOAD(R.string.voice_download),
     SETTINGS(R.string.voice_open_settings),
+
+    /** Typegrain's own model for the language can be downloaded: the settings page, where its Download is (#999). */
+    OWN_MODEL(R.string.voice_own_offer),
 }
 
 /** What the panel says for a state ([text] may name the language), and what the user can do about it. */
