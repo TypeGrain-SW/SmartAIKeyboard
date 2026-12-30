@@ -60,6 +60,20 @@ class NavBarIconsTest {
         assertEquals(WHITE, NavBarIcons.lowerEdge(picture, 0f))
     }
 
+    @Test
+    fun `an icon beside the keys stands on the deck, not on the picture`() {
+        val same = NavBarIcons.grounds(0, 1000, 1000, WHITE, BLACK)
+        assertEquals(listOf(WHITE, WHITE, WHITE), same)
+        // A wide screen, the keys in its middle: both end icons are beside them.
+        val centred = NavBarIcons.grounds(250, 750, 1000, WHITE, BLACK)
+        assertEquals(listOf(BLACK, WHITE, BLACK), centred)
+        assertFalse(NavBarIcons.darkIconsOn(centred))
+        // One-handed: the strip is on the left, the rest on the picture.
+        val oneHanded = NavBarIcons.grounds(200, 1000, 1000, WHITE, BLACK)
+        assertEquals(listOf(BLACK, WHITE, WHITE), oneHanded)
+        assertTrue(NavBarIcons.darkIconsOn(oneHanded))
+    }
+
     // ------------------------------------------------------------------ on the keyboard
 
     @Test
@@ -81,6 +95,15 @@ class NavBarIconsTest {
     fun `a background picture decides, not the phone's mode`() {
         keyboard(Look.DARK, backdrop(Backdrop.MARBLE)) { k -> awaitPicture(k); assertTrue(darkIcons(k)) }
         keyboard(Look.LIGHT, backdrop(Backdrop.STARRY_NIGHT)) { k -> awaitPicture(k); assertFalse(darkIcons(k)) }
+    }
+
+    @Test
+    fun `on a wide screen the deck beside the keys decides, not the picture under them`() {
+        keyboard(Look.LIGHT, backdrop(Backdrop.MARBLE), Device.TABLET10_LAND) { k ->
+            awaitPicture(k)
+            assertTrue("the keys fill the screen", k.keysContainer.width < k.input.rootView.width * 0.7f)
+            assertFalse(darkIcons(k))
+        }
     }
 
     @Test
@@ -113,8 +136,8 @@ class NavBarIconsTest {
     /** The picture with the theme of the other kind: the picture alone may decide. */
     private fun backdrop(b: Backdrop) = (if (b == Backdrop.MARBLE) dark else light).copy(backdrop = b)
 
-    private fun keyboard(look: Look, style: KeyboardStyle, test: (KeyboardHarness) -> Unit) {
-        applyScreen(Device.PHONE, look)
+    private fun keyboard(look: Look, style: KeyboardStyle, device: Device = Device.PHONE, test: (KeyboardHarness) -> Unit) {
+        applyScreen(device, look)
         StylePrefs.save(context, style)
         KeyboardHarness(look).use { k ->
             k.start("en")

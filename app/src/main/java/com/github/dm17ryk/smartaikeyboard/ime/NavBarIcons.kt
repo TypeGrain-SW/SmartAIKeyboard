@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropKeys
 import com.github.dm17ryk.smartaikeyboard.ui.theme.PicturedGround
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyBedDrawable
+import kotlin.math.ln
 
 /**
  * The system's icons on the navigation bar under the keyboard (the hide arrow, the keyboard switcher), dark
@@ -33,7 +34,10 @@ class NavBarIcons private constructor(
     /** All that decides the color under the icons. */
     private data class Seen(
         val background: Drawable?, val picture: Bitmap?, val deck: Int, val bar: Int, val w: Int, val h: Int, val inset: Int,
+        val left: Int, val windowWidth: Int,
     )
+
+    private val place = IntArray(2)
 
     private var seen: Seen? = null
     private var observer: ViewTreeObserver? = null
@@ -59,11 +63,13 @@ class NavBarIcons private constructor(
         val ground = background?.let(::groundOf)
         @Suppress("DEPRECATION") // Transparent where Android draws the app edge to edge; older versions paint this color.
         val bar = window.navigationBarColor
-        val now = Seen(background, (ground as? PicturedGround)?.picture, deck(), bar, w, h, insetPx())
+        area.getLocationInWindow(place)
+        val now = Seen(background, (ground as? PicturedGround)?.picture, deck(), bar, w, h, insetPx(), place[0], area.rootView.width)
         if (now == seen) return true
         seen = now
         val drawn = edgeColor(ground, now.picture, now.deck, now.inset.toFloat() / h)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = darkIconsOn(underIcons(bar, drawn))
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars =
+            darkIconsOn(grounds(now.left, now.left + w, now.windowWidth, drawn, now.deck).map { underIcons(bar, it) })
         return true
     }
 
@@ -85,9 +91,23 @@ class NavBarIcons private constructor(
             if (area.isAttachedToWindow) icons.onViewAttachedToWindow(area)
         }
 
+        /** Where the icons are, as shares of the window's width: the hide arrow, the buttons between, the keyboard switcher. */
+        private val ICONS_AT = floatArrayOf(0.15f, 0.5f, 0.85f)
+
+        /**
+         * The color at each icon's place in a window [width] wide: [drawn] over the keys' area, from [left] to
+         * [right], and the plain [deck] beside it, in one-handed mode and on a wide screen.
+         */
+        fun grounds(left: Int, right: Int, width: Int, drawn: Int, deck: Int): List<Int> =
+            ICONS_AT.map { if (it * width >= left && it * width < right) drawn else deck }
+
         /** Whether the dark icons read better on [ground] than the white ones. */
-        fun darkIconsOn(ground: Int): Boolean =
-            ThemeColors.contrast(ThemeColors.mix(ground, BLACK, DARK_ICON_ALPHA), ground) > ThemeColors.contrast(WHITE, ground)
+        fun darkIconsOn(ground: Int): Boolean = darkIconsOn(listOf(ground))
+
+        /** The same for icons on several [grounds]: they all get one color, the one that reads better over all of them. */
+        fun darkIconsOn(grounds: List<Int>): Boolean = grounds.sumOf {
+            ln(ThemeColors.contrast(ThemeColors.mix(it, BLACK, DARK_ICON_ALPHA), it)) - ln(ThemeColors.contrast(WHITE, it))
+        } > 0
 
         /** The color under the icons: the system's own [bar] color, as far as it covers what the keyboard [drawn] there. */
         fun underIcons(bar: Int, drawn: Int): Int = ThemeColors.mix(drawn, bar, (bar ushr 24) / 255f)
