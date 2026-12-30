@@ -4835,16 +4835,16 @@ class Corrector(
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
 
-/**
- * Letters an unknown word must have, and the leads over keeping it and over other words one slip away, for its only
- * near word to go in over a far key ([Corrector.isOnlyOneSlipWord], #1114). Of 100,000 typed words, with far keys as often
- * as in the real logs, this mends 80 more in Russian, 34 in English and 12 in Hebrew, and puts in 0.05 to 0.15 wrong
- * ones. With five letters Hebrew got 1.8 wrong ones; with 7.5 over the typed word (92, 44, 15 mended) "спосибо" would go in
- * by the keys alone, which #321 only offers.
- */
-private const val MIN_ONE_FAR_KEY = 6
-private const val ONE_FAR_KEY_TYPED_LEAD = 9.0
-private const val ONE_FAR_KEY_LEAD = 5.0
+        /**
+         * Letters an unknown word must have, and the leads over keeping it and over other words one slip away, for its only
+         * near word to go in over a far key ([isOnlyOneSlipWord], #1114). Of 100,000 typed words, with far keys as often
+         * as in the real logs, this mends 80 more in Russian, 34 in English and 12 in Hebrew, and puts in 0.05 to 0.15 wrong
+         * ones. With five letters Hebrew got 1.8 wrong ones; with 7.5 over the typed word (92, 44, 15 mended) "спосибо" would go in
+         * by the keys alone, which #321 only offers.
+         */
+        private const val MIN_ONE_FAR_KEY = 6
+        private const val ONE_FAR_KEY_TYPED_LEAD = 9.0
+        private const val ONE_FAR_KEY_LEAD = 5.0
 
         /**
          * How much dearer than a word one neighbour key away a more common word must be, and by how much it may lead, for
