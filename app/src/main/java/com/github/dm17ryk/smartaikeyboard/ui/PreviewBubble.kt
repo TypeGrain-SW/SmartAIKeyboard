@@ -18,11 +18,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/**
- * The preview above a tapped key, drawn inside the keyboard's own window (#894), which reaches over the app above it
- * and takes touches on the keys alone. A popup window for every tap made the system open and drop a drawing surface
- * per letter typed: that hung the emulator's graphics and is wasted work on a phone.
- */
+/** The preview above a tapped key: a view in the previews' window ([PreviewStage]). */
 internal class PreviewBubble(context: Context) {
 
     /** The bubble itself: its background, with the letter in the middle. */
@@ -44,21 +40,13 @@ internal class PreviewBubble(context: Context) {
         return box.measuredWidth to box.measuredHeight
     }
 
-    /** Shows the bubble, [w] by [h] pixels, right above [anchor], in the anchor's window. */
+    /** Shows the bubble on [floor], [w] by [h] pixels, its top left corner at [x], [y]. */
     @SuppressLint("RtlHardcoded") // placed by its left edge in every script
-    fun show(anchor: View, w: Int, h: Int, xOff: Int, elevation: Float) {
-        val stage = anchor.rootView.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
-        val from = IntArray(2).also { stage.getLocationInWindow(it) }
+    fun show(floor: ViewGroup, x: Int, y: Int, w: Int, h: Int, elevation: Float) {
         val place = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.LEFT)
-        if (box.parent !== stage) {
-            (box.parent as? ViewGroup)?.removeView(box)
-            stage.addView(box, place)
-        } else {
-            box.layoutParams = place
-        }
-        box.translationX = (at[0] + xOff - from[0]).toFloat()
-        box.translationY = (at[1] - h - from[1]).toFloat()
+        if (box.parent == null) floor.addView(box, place) else box.layoutParams = place
+        box.translationX = x.toFloat()
+        box.translationY = y.toFloat()
         box.elevation = elevation
         box.pivotX = w / 2f
         box.pivotY = 0f
@@ -66,7 +54,6 @@ internal class PreviewBubble(context: Context) {
         shown = true
         move(from = 0f, to = 1f) {}
     }
-
     /** The bubble fades out. */
     fun hide() {
         if (!shown) return
@@ -74,13 +61,13 @@ internal class PreviewBubble(context: Context) {
         move(from = 1f, to = 0f) { box.visibility = View.INVISIBLE }
     }
 
-    /** Takes the bubble away at once. */
-    fun release() {
+    /** The bubble is gone at once. */
+    fun drop() {
         shown = false
         stopMotion()
         box.visibility = View.INVISIBLE
-        (box.parent as? ViewGroup)?.removeView(box)
     }
+
     /** The system's own way in and out of a popup below its anchor's top (grow_fade_in, shrink_fade_out), as the preview had. */
     private fun move(from: Float, to: Float, atEnd: () -> Unit) {
         stopMotion()

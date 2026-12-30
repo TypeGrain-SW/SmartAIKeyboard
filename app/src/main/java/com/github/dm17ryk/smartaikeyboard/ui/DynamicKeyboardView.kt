@@ -893,6 +893,7 @@ class DynamicKeyboardView(
         container.removeAllViews()
         root = null
         root = container
+        popup.keys = container
         // Keys sit where the layout file puts them on screen, in every locale: an RTL system
         // language must not mirror the rows, the corner hints or the popups anchored to keys.
         container.layoutDirection = View.LAYOUT_DIRECTION_LTR
