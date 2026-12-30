@@ -115,6 +115,11 @@ another that is in is left out, the keyboard reads the prefix. The other lines a
 as for the rest of the list; the OPUS terms of the corpus could not be read when this was written, and the words
 are shared on the ground of FrequencyWords, under CC BY-SA 4.0, as above.
 
+Hebrew everyday spoken words and app names (#1065): a hand list of 29 words ("היוש", "חפיף", "ווטסאפ",
+"טיקטוק") written for this project in tools/make_he_spoken.py, which says for each word where it is seen (its
+count in the FrequencyWords list, a search of Hebrew Wikipedia or Wiktionary, or the report in issue #1065).
+They are added to the "#added" block (see above) at count 20. No list or text was copied.
+
 Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
 names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata
 snapshot and the tool's own hand lists, written by tools/make_proper_nouns.py. he.bigrams.txt ends,
