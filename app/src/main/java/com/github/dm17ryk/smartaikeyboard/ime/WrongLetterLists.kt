@@ -83,6 +83,9 @@ internal class WrongLetterLists(
             loaded(l.id)?.takeIf { it.hasDictionary }?.let { SharedLetters.Part(l.id, it, ownPage, places::has) }
         }
         val parts = parts(here.shares, ownPage = false) + parts(others.filter { letters(it).places.hasLettersOf(places) }.flatMap { it.all }, ownPage = true)
+        // The finger is on this page: a slip is judged by its keys, also when the language has them elsewhere (QWERTZ, AZERTY).
+        // The page of that language puts its own back when the user switches to it ([CorrectorRepository.request]).
+        parts.forEach { it.corrector.useGeometry(corrector.keyGeometry) }
         return if (parts.isEmpty()) null else SharedLetters(listOf(SharedLetters.Part(here.id, corrector)) + parts)
     }
 

@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -106,6 +107,16 @@ class SharedLettersSessionTest {
         kept.learner.finish(kept.toString())
         assertEquals(1.0, spanish.personal!!.wordCount("bonita"), 0.0)
         assertEquals(0.0, english.personal!!.wordCount("bonita"), 0.0)
+    }
+
+    @Test
+    fun `an undone correction makes the language that made it gentler, not that of the page`() {
+        val (page, own) = english.personal!!.boldness to spanish.personal!!.boldness
+        val k = Keyboard().type("la lluvia bonota ")
+        assertEquals("la lluvia bonita ", k.toString())
+        k.learner.onUndone("bonota")
+        assertEquals(page, english.personal!!.boldness, 0.0)
+        assertTrue("${spanish.personal!!.boldness}", spanish.personal!!.boldness < own)
     }
 
     @Test

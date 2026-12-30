@@ -99,8 +99,10 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             val fix = first.autoCorrection
             // The usual word: known, and it stays. No other language is searched.
             if (first.typedIsKnown && (fix == null || sameLetters(fix, typed))) return Answer(first, lead)
-            val owner = order.drop(1).filter { parts[it].corrector.isKnown(lower) }.maxByOrNull { (parts[it].corrector.logProbOf(lower) ?: rules.missing) - behind[it] }
-            if (owner != null && (fix == null || isRightIn(owner, lower, fix))) {
+            val owners = order.drop(1).filter { parts[it].corrector.isKnown(lower) }.sortedByDescending { (parts[it].corrector.logProbOf(lower) ?: rules.missing) - behind[it] }
+            // A stray of one language is no reason to change a right word of a third.
+            val owner = owners.firstOrNull { fix == null || isRightIn(it, lower, fix) }
+            if (owner != null) {
                 val part = parts[owner]
                 if (first.typedIsKnown) return Answer(kept(first, first.suggestions), part)
                 // The strip still offers what the language that leads would have made of it.
@@ -109,7 +111,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
                 val written = own.autoCorrection?.takeIf { sameLetters(it, typed) }
                 return Answer(if (written != null) own else kept(own, own.suggestions), part)
             }
-            if (first.typedIsKnown || owner != null) return Answer(first, lead)
+            if (first.typedIsKnown || owners.isNotEmpty()) return Answer(first, lead)
             return bestOf(typed, order.map { it to ask(it) })
         }
 
@@ -130,9 +132,10 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
 
         /** The suggestions of all [results]: [typed] with its accents, then the best first, no more of them than one language gives. */
         private fun merged(typed: String, results: List<Pair<Int, Corrector.Result>>): List<Corrector.Suggestion> =
-            results.flatMap { (i, r) -> r.suggestions.map { score(i, it) to it } }
+            results.flatMap { (i, r) -> r.suggestions.filter(::scored).map { score(i, it) to it } }
                 .sortedWith(compareByDescending<Pair<Double, Corrector.Suggestion>> { onlyMarksDiffer(it.second.text, typed) }.thenByDescending { it.first })
-                .map { it.second }.distinctBy { it.text.lowercase(Locale.ROOT) }.take(results.maxOf { it.second.suggestions.size })
+                .map { it.second }.distinctBy { it.text.lowercase(Locale.ROOT) }.take(results.maxOf { (_, r) -> r.suggestions.count(::scored) })
+                .let { list -> results.flatMap { (_, r) -> r.suggestions.filterNot(::scored) }.firstOrNull()?.let { list.take(1) + it + list.drop(1) } ?: list }
 
         /** The answer for a word that no language knows, from the [results] of all, the leading one first. */
         private fun bestOf(typed: String, results: List<Pair<Int, Corrector.Result>>): Answer {
@@ -142,7 +145,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
                 val text = r.autoCorrection?.takeIf { fitsPage(parts[i], it, typed) } ?: return@mapNotNull null
                 // What a language puts in counts as the best of its words, also when a table or a rule chose it ("I'm" for
                 // "im") and its score in the list is low, or it is not in the list.
-                val scores = r.candidates().filter { it.kind != Corrector.Kind.COMPLETION || it.text.equals(text, ignoreCase = true) }.map { it.score }
+                val scores = r.candidates().filter(::scored).filter { it.kind != Corrector.Kind.COMPLETION || it.text.equals(text, ignoreCase = true) }.map { it.score }
                 Fix(i, r, text, (scores.maxOrNull() ?: rules.missing) - behind[i])
             }
             // "manana" is "mañana" with the accents left out, however near "banana" is: such a word goes before all others,
@@ -151,7 +154,7 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
             val best = (if (twins.isEmpty()) fixes else fixes.filter { onlyMarksDiffer(it.text, typed) || it.at in twins }).maxByOrNull { it.score }
                 ?: return results[0].let { (i, r) -> Answer(r.copy(suggestions = suggestions, autoCorrection = null, kept = r.kept ?: Corrector.Kept.OFFERED, capitalized = false, nameCue = false), parts[i]) }
             val rival = results.filter { it.first != best.at }.flatMap { (i, r) ->
-                r.suggestions.filter { it.kind != Corrector.Kind.COMPLETION && !it.text.equals(best.text, ignoreCase = true) }.map { score(i, it) }
+                r.suggestions.filter { scored(it) && it.kind != Corrector.Kind.COMPLETION && !it.text.equals(best.text, ignoreCase = true) }.map { score(i, it) }
             }.maxOrNull()
             if (rival != null && !onlyMarksDiffer(best.text, typed) && best.score - rival < rules.margin) {
                 return Answer(best.result.copy(suggestions = suggestions, autoCorrection = null, kept = Corrector.Kept.MARGIN, capitalized = false, nameCue = false), parts[best.at])
@@ -186,6 +189,9 @@ class SharedLetters(private val parts: List<Part>, private val rules: Rules = Ru
 
         /** "manana" and "mañana". */
         fun onlyMarksDiffer(a: String, b: String) = a.length == b.length && !sameLetters(a, b) && plain(a) == plain(b)
+
+        /** Not a short form offered beside the words ("thu." for "thu"): that has a place on the strip, second, and no score. */
+        fun scored(s: Corrector.Suggestion) = s.score < 0.0
 
         fun sameLetters(a: String, b: String) = a.equals(b, ignoreCase = true)
     }

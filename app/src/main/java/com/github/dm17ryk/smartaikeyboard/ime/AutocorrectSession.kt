@@ -1632,7 +1632,7 @@ class AutocorrectSession(
         val keptForMark = shortForm || cutShort || keepAsTyped || wrongPage != null || apostrophe != null && c?.keepsAtGeresh(typed + apostrophe) == true
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(answer?.part?.corrector ?: c, result), address = inLink || AddressToken.isAddress(asTyped),
-            startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom)
+            startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom, by = answer?.part?.lang)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
         val recheck = if (split == null && c != null && result != null && elsewhere == null && ofLead && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
@@ -2027,7 +2027,7 @@ class AutocorrectSession(
             entered[i] = w.learn
             if (w.learn) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
-                    heldBack = heldBack(answer?.part?.corrector ?: c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp,
+                    heldBack = heldBack(answer?.part?.corrector ?: c, result), startOfSentence = context == BigramModel.START, pickedUp = late.pickedUp, by = answer?.part?.lang,
                     shortForm = !corrected && (wrongPage || keptForMark || late.identifier && splits(result, p.typed))))
                 // A plain quote may turn out to be inside the word, as when it is checked on the spot (#873).
                 if (i == words.lastIndex && late.mark == "\"" && gapAfter(i) == "\"" && !keptForMark && !wrongPage && p.typed.last() in HEBREW_LETTERS) {

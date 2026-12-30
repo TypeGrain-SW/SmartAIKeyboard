@@ -95,6 +95,33 @@ class SharedLettersTest {
         assertEquals("cuchara", after(fits).correct("cuchsra").result.autoCorrection)
     }
 
+    @Test
+    fun `a stray of one language does not hide a right word of a third`() {
+        val stray = corrector("houze" to 1)
+        val right = corrector("houze" to 9_000)
+        // The third has a page of its own, so the stray of the second would count as nearer were both as rare.
+        fun three(third: Corrector) = after(SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("aa", stray), SharedLetters.Part("bb", third, ownPage = true)),
+            SharedLetters.Rules(ownPage = 30.0))).correct("houze")
+        assertEquals("only strays", "house", three(stray).result.autoCorrection)
+        assertNull(three(right).result.autoCorrection)
+        assertEquals("bb", three(right).part.lang)
+    }
+
+    @Test
+    fun `a short form that is only offered keeps its place and does not count as the best word`() {
+        val shipped = TestData.corrector("en", withAbbreviations = true)
+        val alone = shipped.correct("thu", BigramModel.START)
+        val at = alone.suggestions.indexOfFirst { it.score >= 0.0 }
+        assertTrue("$alone", at >= 0)
+        val answer = after(SharedLetters(listOf(SharedLetters.Part("en", shipped), SharedLetters.Part("es", spanish)))).correct("thu").result
+        assertEquals(alone.suggestions[at].text, answer.suggestions[1].text)
+        assertEquals(alone.suggestions.first { it.score < 0.0 }.text, answer.suggestions[0].text)
+        // Spanish has a clearly better word: the short form of English does not hold it back.
+        val tuvo = corrector("thuy" to 900_000)
+        val other = after(SharedLetters(listOf(SharedLetters.Part("es", tuvo), SharedLetters.Part("en", shipped))), "thuy").correct("thu").result
+        assertTrue("$other", other.suggestions[0].score < 0.0)
+    }
+
     private companion object {
         /** So that a count of one is rare. */
         val FILLER = (0 until 6_000).associate { n -> "qx" + n.toString().map { 'a' + (it - '0') }.joinToString("") + "zq" to 100L }
