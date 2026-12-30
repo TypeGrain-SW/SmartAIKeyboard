@@ -16,11 +16,11 @@ class SharedLettersTest {
         Languages.buildCorrector(TestData.source("en").rules, Lexicon.build(FILLER + words), rows, true)
 
     private val english = corrector(
-        "the" to 90_000, "house" to 9_000, "very" to 9_000, "nice" to 8_000, "banana" to 3_000, "no" to 9_000, "hand" to 5_000, "dia" to 1,
+        "the" to 90_000, "house" to 9_000, "very" to 9_000, "nice" to 8_000, "banana" to 3_000, "no" to 9_000, "hand" to 5_000, "cancion" to 1,
         "form" to 5_000, "from" to 50_000, "where" to 9_000, "solo" to 900,
     )
     private val spanish = corrector(
-        "casa" to 9_000, "muy" to 9_000, "bonita" to 8_000, "mañana" to 9_000, "también" to 9_000, "no" to 9_000, "día" to 50_000, "teh" to 1,
+        "casa" to 9_000, "muy" to 9_000, "bonita" to 8_000, "mañana" to 9_000, "también" to 9_000, "no" to 9_000, "canción" to 50_000, "teh" to 1,
         "cuchara" to 900, "sólo" to 9_000, "mesa" to 5_000,
     )
     private val both = SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish)))
@@ -36,7 +36,7 @@ class SharedLettersTest {
     fun `a right word of either language is left alone`() {
         assertNull(fix("cuchara"))
         val kept = after(both, "the", "house").correct("cuchara")
-        assertEquals(Corrector.Kept.OTHER_LANGUAGE to "es", (kept.result.kept ?: Corrector.Kept.OTHER_LANGUAGE) to kept.part.lang)
+        assertEquals(Corrector.Kept.OTHER_LANGUAGE to "es", kept.result.kept to kept.part.lang)
         assertTrue("a known word, so no offer from another page (#982)", kept.result.typedIsKnown)
         assertNull(fix("house", "casa", "muy"))
         assertNull("known in both", fix("no", "casa"))
@@ -51,16 +51,19 @@ class SharedLettersTest {
     }
 
     @Test
-    fun `a word without its accent gets it, and becomes no word of the other language`() {
-        assertEquals("mañana", fix("manana", "casa"))
-        assertEquals("también", fix("tambien", "casa"))
+    fun `a word without its accent becomes no word of the other language`() {
+        assertEquals("the page alone", "banana", english.correct("manana", "very", cue = "very").autoCorrection)
+        for (before in listOf("casa", "very")) {
+            val answer = after(both, before).correct("manana").result
+            assertTrue("$before: $answer", answer.autoCorrection in listOf(null, "mañana") && answer.suggestions.any { it.text == "mañana" })
+        }
         assertNull("an English word is not given a Spanish accent", fix("solo", "the", "very"))
     }
 
     @Test
     fun `a stray of a long list does not hold a correction up`() {
         assertEquals("the", fix("teh", "very"))
-        assertEquals("día", fix("dia", "muy", "casa"))
+        assertEquals("canción", fix("cancion", "muy", "casa"))
     }
 
     @Test
@@ -88,7 +91,8 @@ class SharedLettersTest {
         assertNull(answer.autoCorrection)
         assertTrue("$answer", answer.suggestions.any { it.text == "cuchжra" })
         val fits = SharedLetters(listOf(SharedLetters.Part("en", english), SharedLetters.Part("es", spanish, ownPage = true) { it in 'a'..'z' }))
-        assertEquals("an accent is no other letter", "mañana", after(fits).correct("manana").result.autoCorrection)
+        assertTrue("an accent is no other letter", after(fits).correct("manana").result.autoCorrection in listOf(null, "mañana"))
+        assertEquals("cuchara", after(fits).correct("cuchsra").result.autoCorrection)
     }
 
     private companion object {

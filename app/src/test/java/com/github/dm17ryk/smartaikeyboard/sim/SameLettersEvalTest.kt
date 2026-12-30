@@ -38,6 +38,9 @@ class SameLettersEvalTest {
     private val part = System.getenv("TYPEGRAIN_PART") ?: "tune"
     private val sentences = System.getenv("TYPEGRAIN_SENTENCES")?.toInt() ?: 300
 
+    /** `TYPEGRAIN_SET`: only the texts with this in their name. */
+    private val only = System.getenv("TYPEGRAIN_SET")
+
     @Test
     fun `the message files are well formed`() {
         for (pair in MixedPair.SAME_LETTERS) {
@@ -53,25 +56,29 @@ class SameLettersEvalTest {
     @Test
     fun `measure two languages with the same letters (opt in)`() {
         assumeTrue("set TYPEGRAIN_PACKS and TYPEGRAIN_TEXTS", packs != null && texts != null)
-        load("es", "qwerty-es")
         load("uk", "jcuken-uk")
         val rules = variants()
         // Spanish is typed on the English page, or English on the Spanish one; Ukrainian and Russian have a page each.
         for ((pair, onePage) in listOf(MixedPair("en", "es") to true, MixedPair("es", "en") to true, MixedPair("ru", "uk") to false)) {
+            // Spanish shares the page of English when it is on the same keys; with its own ñ key it has a page.
+            if (pair.main == "en") load("es", "qwerty") else if (pair.main == "es") load("es", "qwerty-es")
             val sets = LinkedHashMap<String, List<List<Word>>>()
             for (lang in pair.languages) sets["text $lang"] = heldOut(lang)
             if (pair.id != "es-en") {
                 for (set in MixedMessages.SETS) sets["mixed $set"] = MixedMessages.load(set, pair).map { m -> m.map { Word(it.text, it.lang!!) } }
             } else sets["text es, no accents"] = heldOut("es").map { s -> s.map { Word(it.text, it.lang, plain(it.text)) } }
             if (pair.id == "en-es") sets["text es, no accents"] = heldOut("es").map { s -> s.map { Word(it.text, it.lang, plain(it.text)) } }
-            for ((name, messages) in sets) {
+            // Ukrainian that the Russian page can write, typed there without a switch.
+            if (pair.id == "ru-uk") sets[ON_MAIN] = heldOut("uk") { line -> line.none { it.lowercaseChar() in "\u0456\u0457\u0454\u0491'\u2019\u02BC" } }
+            for ((name, messages) in sets) if (only == null || only in name) {
+                val onMain = onePage || name == ON_MAIN
                 val langs = messages.flatten().map { it.lang }.toSet()
                 if (langs.size == 1) report(pair, name, "alone", run(messages, pair, onePage = false, languages = false, rules = null))
-                report(pair, name, "before", run(messages, pair, onePage, languages = true, rules = null))
-                for ((label, rule) in rules) report(pair, name, "now$label", run(messages, pair, onePage, languages = true, rules = rule))
+                report(pair, name, "before", run(messages, pair, onMain, languages = true, rules = null))
+                for ((label, rule) in rules) report(pair, name, "now$label", run(messages, pair, onMain, languages = true, rules = rule))
             }
         }
-        time()
+        if (only == null) time()
     }
 
     /** `SAME_ASK=en-es:say hello to|jow,...`: what each language and both together answer, to see why. */
@@ -79,7 +86,7 @@ class SameLettersEvalTest {
     fun `explain single words (opt in)`() {
         val ask = System.getenv("SAME_ASK")
         assumeTrue("set SAME_ASK, TYPEGRAIN_PACKS and TYPEGRAIN_TEXTS", ask != null && packs != null)
-        load("es", "qwerty-es")
+        load("es", "qwerty")
         load("uk", "jcuken-uk")
         val (languages, before, typed) = Regex("([a-z-]+):([^|]*)\\|(.*)").matchEntire(ask!!)!!.destructured
         val parts = languages.split('-').map { SharedLetters.Part(it, SimLanguage.load(it).corrector) }
@@ -132,7 +139,7 @@ class SameLettersEvalTest {
         val correctorOf = { lang: String -> SimLanguage.load(lang).corrector }
         fun shared(page: String): SharedLetters? = rules?.let { r ->
             val own = LetterPlaces.of(page, SimLanguage.load(page).letterRows)
-            SharedLetters((listOf(page) + (pair.languages - page)).map { SharedLetters.Part(it, correctorOf(it), ownPage = !onePage && it != page, own::has) }, r)
+            SharedLetters((listOf(page) + (pair.languages - page)).map { SharedLetters.Part(it, correctorOf(it), ownPage = page != "en" && it != page, own::has) }, r)
         }
         val seen = pair.languages.associateWith { page ->
             fun of(lang: String) = SimLanguage.load(lang).let { l -> WordLanguage.Page(lang, LetterPlaces.of(lang, l.letterRows), null, lexicons[lang] ?: TestData.lexicon(lang)) }
@@ -171,6 +178,7 @@ class SameLettersEvalTest {
 
     /** What one key costs: every start of every word asked for, as the strip asks, after the word before it. */
     private fun time() {
+        load("es", "qwerty")
         for ((pair, text) in listOf(MixedPair("en", "es") to "en", MixedPair("en", "es") to "es", MixedPair("ru", "uk") to "ru", MixedPair("uk", "ru") to "uk")) {
             val parts = pair.languages.map { SharedLetters.Part(it, SimLanguage.load(it).corrector, ownPage = pair.main != "en" && it != pair.main) }
             val shared = SharedLetters(parts)
@@ -192,9 +200,13 @@ class SameLettersEvalTest {
         }
     }
 
-    private fun heldOut(lang: String): List<List<Word>> {
-        val all = File(texts, "$lang/tatoeba.$part.txt").readLines().filter { line -> '|' !in line && '·' !in line && line.count { it == ' ' } in 3..13 }
+    private fun heldOut(lang: String, wanted: (String) -> Boolean = { true }): List<List<Word>> {
+        val all = File(texts, "$lang/tatoeba.$part.txt").readLines().filter { line -> '|' !in line && '·' !in line && line.count { it == ' ' } in 3..13 && wanted(line) }
         return all.filterIndexed { i, _ -> i % maxOf(1, all.size / sentences) == 0 }.take(sentences).map { s -> s.split(' ').filter { it.isNotEmpty() }.map { Word(it, lang) } }
+    }
+
+    private companion object {
+        const val ON_MAIN = "text uk, on the Russian page"
     }
 
     private val lexicons = HashMap<String, Lexicon>()
