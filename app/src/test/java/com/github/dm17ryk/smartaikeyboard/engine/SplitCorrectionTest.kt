@@ -177,6 +177,31 @@ class SplitCorrectionTest {
     }
 
     @Test
+    fun `a frequent pair typed right but for the space does not lose to a word with a far key (#1062)`() {
+        for (previous in listOf(null, BigramModel.START, "говорит", "и", "были")) {
+            val r = ru.correct("теже", previous)
+            assertEquals("$previous: $r", "те же", r.autoCorrection)
+        }
+        // Every key hit in its middle, as in the log.
+        assertEquals("те же", ru.correct("теже", BigramModel.START, List(4) { Touch(0f, 0f) }).autoCorrection)
+        for (previous in listOf(BigramModel.START, "и")) assertEquals("та же", ru.correct("таже", previous).autoCorrection)
+        for (word in listOf("тоже", "туже")) assertNull(word, ru.correct(word, BigramModel.START).autoCorrection)
+        assertEquals("same thing", en.correct("samething", "is").autoCorrection)
+        assertEquals("האם כל", he.correct("האםכל", "על").autoCorrection)
+        // A spelling slip is no far key, and a pair that is not a frequent one leaves the word alone.
+        assertEquals("нибудь", ru.correct("небудь", "как").autoCorrection)
+    }
+
+    @Test
+    fun `a frequent pair one near key away is offered where the word needs a farther key (#1062)`() {
+        for (previous in listOf(null, BigramModel.START, "и")) {
+            val r = ru.correct("теде", previous)
+            assertEquals("$previous: $r", "тебе", r.autoCorrection)
+            assertEquals("$previous: $r", "те же", r.suggestions[1].text)
+        }
+    }
+
+    @Test
     fun `a frequent pair one near key away goes in, not two words never seen together (#756)`() {
         val s = BigramModel.START
         for ((typed, right) in listOf("тыде" to "ты же", "твмне" to "ты мне", "хачто" to "за что")) assertEquals(typed, right, ru.correct(typed, s).autoCorrection)
