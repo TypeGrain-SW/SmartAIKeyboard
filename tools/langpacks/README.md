@@ -143,7 +143,7 @@ And these with the fifth (Azerbaijani, Albanian, Bosnian, Galician, Basque):
   two forms of a verb. Words read by hand that are none ("nje", "shume", `PLAIN_SLIPS`) go wherever the letter is.
 - **Galician** has pairs like "acabara" and "acabará", both real: the commonest are in `OWN_WORDS`.
 - **Rude words:** the Azerbaijani list is written in English letters ("sh" for "ş", `TRANSCRIBED`), and each reading that is a word of the pack counts. Bosnian has no list and takes the Croatian one (`LIST_OF`).
-- **"Tomun" and "Tom-un":** beside the joined form of a name that is 3 times commoner the one with a hyphen goes (`JOINED_RATIO`), in any language.
+- **"Tomun" and "Tom-un":** beside the joined form of a name that is 3 times commoner the one with a hyphen goes (`JOINED_RATIO`), in any language; one of the two always stays.
 
 And these with its second half (Irish, Armenian, Icelandic, Welsh, Georgian):
 
@@ -355,9 +355,9 @@ The fifth wave, its first five languages:
 |---|---|---|---|---|---|
 | Dump read (all of it), words in sentences | 0.35 GB, 20 million | 0.17 GB, 30 million | 0.19 GB, 18 million | 0.39 GB, 60 million | 0.42 GB, 33 million |
 | Tatoeba counted, words | 0.05 million | 0.01 million | 0.01 million | 0.06 million | 0.03 million |
-| Words, pairs | 106,566, 400,000 | 64,668, 400,000 | 109,715, 400,000 | 84,247, 400,000 | 94,341, 400,000 |
+| Words, pairs | 106,564, 400,000 | 64,668, 400,000 | 109,711, 400,000 | 84,245, 400,000 | 94,324, 400,000 |
 | Pack | 2.9 MB | 2.5 MB | 2.7 MB | 2.8 MB | 2.8 MB |
-| Held-out words known | **90.3%** | 95.6% | 94.3% | 95.4% | 95.3% |
+| Held-out words known | **90.3%** | 95.7% | 94.3% | 95.4% | 95.3% |
 | Bits per word, with the pairs | 12.1, 11.4 | 10.1, 9.6 | 11.1, 11.7 | 10.6, 10.4 | 11.2, 11.4 |
 | Sentences (words) measured | 626 (3,347) | 192 (1,230) | 117 (672) | 705 (4,976) and 235 (2,494) | 421 (2,372) |
 | Right words changed | 2.4% | 3.5% | 2.2% | 1.1% and 0.8% | 2.1% |
