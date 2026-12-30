@@ -99,6 +99,25 @@ class LateLearningTest {
     // ------------------------------------------------------------ short forms
 
     @Test
+    fun `a word cut short and left before the dictionary is there teaches no word (#1055)`() {
+        for (sent in listOf(true, false)) {
+            val p = Phone("ru")
+            repeat(3) {
+                p.corrector = null
+                p.type("черная кож. ")
+                if (sent) p.send() else p.moveAway()
+                p.ready()
+                if (!sent) {
+                    assertEquals("черная кож. ", p.editor.toString())
+                    p.send()
+                }
+            }
+            assertEquals("sent $sent", 0.0, p.uses("кож"), 0.0)
+            assertTrue("sent $sent", p.uses("черная") > 0.0)
+        }
+    }
+
+    @Test
     fun `a short form typed while loading teaches no word`() {
         for (form in listOf("עמ. ", "עמ' ")) {
             val p = Phone("he")

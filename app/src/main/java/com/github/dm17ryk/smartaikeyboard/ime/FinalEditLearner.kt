@@ -79,11 +79,13 @@ data class CommittedWord(
 /**
  * What a word finished while the dictionary loaded was ended by ([mark]), and whether its capital is the user's own or
  * it is a part of an identifier: with the dictionary there, that tells whether it teaches no word ([CommittedWord.shortForm]).
+ * [context]: the word before it, which a word cut short is read after ([Corrector.isCutShort], #1055).
  */
 data class Unread(
     val mark: String, val ownCapital: Boolean = false, val identifier: Boolean = false,
     /** The words before it, the nearest first, and whether the page was switched just for it: they tell its language (#978). */
     val before: List<String> = emptyList(), val chosen: Boolean = false,
+    val context: String? = null,
 ) {
     /** [typed] is a word of another of the [languages], typed on the page of this one ([WordLanguage.meantIn]). */
     fun onWrongPage(languages: WordLanguage, typed: String, touches: List<Touch?>): Boolean =
@@ -96,6 +98,10 @@ data class Unread(
         "'", "’" -> c.keepsAtGeresh(typed + mark)
         else -> false
     }
+
+    /** [typed] is a word cut short with a period (#1055), read after [said] as [Corrector.correct] reads it. */
+    fun cutShort(c: Corrector, typed: String, touches: List<Touch?>?, said: String?): Boolean =
+        mark == "." && c.isCutShort(c.correct(typed, context, touches, said = said))
 
     /** As [keptForMark], or a part of an identifier that the corrector would split (#986). */
     fun teachesNoWord(c: Corrector, typed: String): Boolean =
@@ -297,8 +303,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun settled(w: CommittedWord, c: Corrector): CommittedWord? {
         val unread = w.unread ?: return w
         if (AutocorrectSession.hasUncheckedMark(w.typed, c.letterMarks)) return null
-        val wrongPage = languagesFrom(c)?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
-        return w.copy(shortForm = w.shortForm || wrongPage || unread.teachesNoWord(c, w.typed), unread = null)
+        val languages = languagesFrom(c)
+        val wrongPage = languages?.let { unread.onWrongPage(it, w.typed, w.touches.orEmpty()) } == true
+        // A word taught in another language is no word cut short in this one (#979, #1055).
+        val cutShort = languages?.taughtIn(w.typed) == null &&
+            unread.cutShort(c, w.typed, w.touches, languages?.let { WordsBefore.said(unread.before, it) })
+        return w.copy(shortForm = w.shortForm || wrongPage || cutShort || unread.teachesNoWord(c, w.typed), unread = null)
     }
 
     /** At most [MAX_WAITING] words wait for a dictionary, and [MAX_HELD] messages: the oldest go first. */
