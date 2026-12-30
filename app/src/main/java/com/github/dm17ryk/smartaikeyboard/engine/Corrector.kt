@@ -262,6 +262,13 @@ class Corrector(
          * (258, 90, 257 at 5).
          */
         val nearOfferMaxLead: Double = 4.0,
+
+        /**
+         * A word with its last letter typed on a far key goes in over the word that only lost its last letter from this
+         * lead on ([lostLastLetter], #895). Below it the longer word was meant about 50 times as often in Russian, with
+         * one press in 2000 taken to land on any far key.
+         */
+        val lostLetterLead: Double = 2.0,
         /**
          * Typed letters up to which [autoMaxCost] holds as it is. Each further letter raises it by
          * [autoMaxCostPerLetter], but only for a correction that leads every other reading by
@@ -642,7 +649,8 @@ class Corrector(
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
 
-    data class Suggestion(val text: String, val score: Double, val cost: Double, val kind: Kind)
+    /** [offeredOnly]: a short form that has a place on the strip and no score of its own ([withShortForm]). */
+    data class Suggestion(val text: String, val score: Double, val cost: Double, val kind: Kind, val offeredOnly: Boolean = false)
 
     /** Why the typed word is kept ([Result.autoCorrection] is null); [tag] names it in the debug log. */
     enum class Kept(val tag: String) {
@@ -697,6 +705,8 @@ class Corrector(
          * spelling slip ("несколька", #829, [Config.formSpellingSlipCheck]).
          */
         OFFERED("offered"),
+        /** It is a right word in another language with the same letters ([SharedLetters], #980). */
+        OTHER_LANGUAGE("otherLanguage"),
     }
 
     data class Result(
@@ -931,7 +941,7 @@ class Corrector(
         val entry = abbreviations.shortForm(typed, ownCapital)?.takeIf { it.ambiguous } ?: return result
         val form = matchCase(typed, entry.form)
         if (withheld(form, typed) || result.suggestions.any { it.text == form }) return result
-        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION)
+        val offered = Suggestion(form, 0.0, 0.0, Kind.CORRECTION, offeredOnly = true)
         // Nothing is cut off the end: the re-check reads the last candidate too ("לפ שנים", #809 review).
         val suggestions = result.suggestions.take(OFFERED_AT) + offered + result.suggestions.drop(OFFERED_AT)
         return result.copy(suggestions = suggestions)
@@ -1672,7 +1682,8 @@ class Corrector(
                     // Not a word with a capital anywhere, a sentence start included: "Бонковская" is a name; nor a
                     // real word the dictionary lacks one slip from another, "перифразировать" (#848).
                     rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
-                val usualVerdict = bySpelling?.let { Pick(it.text) } ?: byKeys
+                val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
+                val usualVerdict = (bySpelling ?: lastLost)?.let { Pick(it.text) } ?: byKeys
                 // A verb's forms are one reading, and the word before picks the form (#805).
                 val verdict = verbForm(lower, usualVerdict, pickable, previous?.lowercase(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
@@ -1682,6 +1693,8 @@ class Corrector(
                 // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                     ?.takeIf { ranked.first().score - it.score < config.nearOfferMaxLead }
+                    // Where the typed word stays, the word that only lost its last letter is offered before the far key's too (#895).
+                    ?: if (learned.isEmpty()) lostLastLetter(lower, ranked.firstOrNull()?.text, ranked) else null
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -1835,7 +1848,7 @@ class Corrector(
         // or a short one is a slip of another word in its context or at a sentence start (below): then
         // it is only offered, second. The strip shows the first two suggestions next to the word itself
         // (see LlmKeyboardService.renderSuggestions), so second is always in view.
-        val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION)
+        val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION, offeredOnly = true)
         val others = shown.filter { it.text != abbreviation.form }
         // A short one the dictionary also has as a word was judged above as that word, in its context
         // (#508): where a word one slip away replaces it ("что тв" is "что ты", в and ы are
@@ -3947,11 +3960,29 @@ class Corrector(
             .maxByOrNull { it.score }?.takeIf { it.cost - spaceCost <= config.oneSlipCost }
     }
 
-    /** Whether [word] is [typed] with one letter typed on a key more than [FAR_KEY_DISTANCE] away from its own. */
-    private fun isOneFarKey(typed: String, word: String): Boolean {
+    /**
+     * The word [typed] is without its last letter, where [picked], about to go in or to lead the strip, needs that last letter typed on a far
+     * key instead and leads by less than [Config.lostLetterLead] (#895): "приехат" is "приехать", not "приехал" (л for т).
+     * A finger that misses a key hits its neighbour; a far one is much rarer than a press that is lost. Null where
+     * [picked] stays: the last letter is a neighbour's or a spelling slip, or the longer word is far less likely.
+     */
+    private fun lostLastLetter(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
+        if (typed.length < MIN_LOST_LETTER || picked == null) return null
+        val far = ranked.firstOrNull { it.text == picked && it.kind == Kind.CORRECTION } ?: return null
+        if (far.cost <= config.oneSlipCost || !far.text.startsWith(typed.dropLast(1)) || !isOneFarKey(typed, far.text, LOST_LETTER_KEY_DISTANCE) ||
+            isSpellingSlipOf(typed, far.text)
+        ) return null
+        return ranked.filter {
+            it.kind == Kind.COMPLETION && isOneLetterLonger(it.text, typed) && lexicon.contains(it.text) &&
+                far.score - it.score < config.lostLetterLead
+        }.maxByOrNull { it.score }
+    }
+
+    /** Whether [word] is [typed] with one letter typed on a key more than [distance] away from its own. */
+    private fun isOneFarKey(typed: String, word: String, distance: Double = FAR_KEY_DISTANCE): Boolean {
         if (word.length != typed.length) return false
         val at = typed.indices.singleOrNull { typed[it] != word[it] } ?: return false
-        return (geometry.neighbourDistance(typed[at], word[at]) ?: Double.MAX_VALUE) > FAR_KEY_DISTANCE
+        return (geometry.neighbourDistance(typed[at], word[at]) ?: Double.MAX_VALUE) > distance
     }
 
     /**
@@ -4697,6 +4728,12 @@ class Corrector(
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
+
+        /** The letters typed, at least, for a last letter to be read as lost over a far key's ([lostLastLetter], #895). */
+        private const val MIN_LOST_LETTER = 6
+
+        /** A last letter's key farther than this from the one pressed is far for [lostLastLetter]: no fitted press landed there (#895). */
+        private const val LOST_LETTER_KEY_DISTANCE = 1.6
 
         /**
          * [areNeighbourKeys] for the keys of [geometry] alone. The personal model keeps this test, and a

@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
+import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
@@ -682,6 +683,8 @@ class LlmKeyboardService : InputMethodService() {
         // The language of each word, for the words before it and those typed on the wrong page (#978).
         session.languages = { languages.getOrNull(currentLangIndex)?.let { here -> currentCorrector()?.let { wrongLetterLists.languages(here, languages, it, correctors::loaded) } } }
         session.correctorOf = correctors::loaded
+        // The other languages with the letters of this page correct and suggest too, while they are kept ready (#980).
+        session.shared = { languages.getOrNull(currentLangIndex)?.let { here -> currentCorrector()?.let { wrongLetterLists.shared(here, languages, it, correctors::loaded) } } }
         session.onWordChanged = { showSuggestions(it) }
         session.readsCut = { readLimit.refusing } // the editor stopped answering in time (#782)
         DebugLog.init(this)
@@ -3887,24 +3890,29 @@ class LlmKeyboardService : InputMethodService() {
                 val autoCapital = session.autoCapital
                 val ownCapital = session.ownCapital
                 val elided = session.elided
-                val lang = typedIn ?: currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 // A dictated word was not typed on any letters (#947).
+                val reading = session.reading(before)
+                // Its emoji and phrases are of the language of the last words too (#980).
+                val lang = typedIn ?: reading?.lead?.lang ?: currentLangCode()
+                // As Space asks it, so Space finds the answer worked out already.
+                fun ask() = reading?.correct(checked, touches, autoCapital, ownCapital)?.result
+                    ?: corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
                 val asked = if (session.wordStandsAlone && !session.madeFromDictated) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 val letters = asked?.let {
-                    LettersAsked(word, it, corrector, touches) { corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said) }
+                    LettersAsked(word, it, corrector, touches) { ask() }
                 }
                 lettersAsked = letters
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = if (elided != null) corrector.correctBehind(elided, checked, touches, autoCapital, ownCapital)
-                        else corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
+                        else ask()
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
                     // user's Never suggest words (#45).
-                    val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
+                    val phrase = wordsBefore?.let { Phrases.complete(listOf((reading?.lead?.corrector ?: corrector).learnedPhrases(), phrasesFor(lang)), it, word) }
                         ?.takeUnless(corrector.blocked::hits)
                     val meant = letters?.meant(result)
                     mainHandler.post {
@@ -4026,9 +4034,11 @@ class LlmKeyboardService : InputMethodService() {
 
     /** Candidates for [found], the word the cursor was put in: checked off the main thread, as a typed word is. */
     private fun showCursorWord(found: CursorWord, corrector: Corrector, generation: Int) {
+        val before = listOfNotNull(found.context?.takeIf { it != BigramModel.START })
+        val reading = session.reading(AutocorrectSession.WordBefore(found.context, found.context, words = before, sentence = before), chosen = false)
         suggestionWorker.execute {
             if (suggestionGeneration.get() != generation) return@execute
-            val result = corrector.correct(found.checked, found.context)
+            val result = reading?.correct(found.checked)?.result ?: corrector.correct(found.checked, found.context)
             mainHandler.post {
                 if (suggestionGeneration.get() == generation && cursorWord === found) renderCursorWord(found, result)
             }

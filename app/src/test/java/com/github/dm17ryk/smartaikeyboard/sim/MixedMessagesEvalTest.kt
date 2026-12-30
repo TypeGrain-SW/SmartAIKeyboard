@@ -42,7 +42,6 @@ class MixedMessagesEvalTest {
     @Test
     fun `mixed messages and each language alone are no worse than today`() {
         val measured = measure(SEEDS, print = true)
-        println("MIXED ${MixedPair.PLANNED.joinToString { it.id }}: planned, no messages yet")
         val problems = worse(measured, today())
         assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
