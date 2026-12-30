@@ -1690,6 +1690,8 @@ class Corrector(
                 // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                     ?.takeIf { ranked.first().score - it.score < config.nearOfferMaxLead }
+                    // Where the typed word stays, the word that only lost its last letter is offered before the far key's too (#895).
+                    ?: if (learned.isEmpty()) lostLastLetter(lower, ranked.firstOrNull()?.text, ranked) else null
                 // A form no dictionary has is put in only where no dictionary word reads the keys
                 // nearly as well; otherwise it leads the strip (#762). Never a form the user taught
                 // (fixed to by hand), and not in a language with attached prefixes (Hebrew).
@@ -3956,7 +3958,7 @@ class Corrector(
     }
 
     /**
-     * The word [typed] is without its last letter, where [picked], about to go in, needs that last letter typed on a far
+     * The word [typed] is without its last letter, where [picked], about to go in or to lead the strip, needs that last letter typed on a far
      * key instead and leads by less than [Config.lostLetterLead] (#895): "приехат" is "приехать", not "приехал" (л for т).
      * A finger that misses a key hits its neighbour; a far one is much rarer than a press that is lost. Null where
      * [picked] stays: the last letter is a neighbour's or a spelling slip, or the longer word is far less likely.

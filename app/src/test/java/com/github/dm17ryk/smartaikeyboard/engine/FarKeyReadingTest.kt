@@ -75,6 +75,15 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `where the word stays, the one that lost its last letter leads the strip (#895)`() {
+        for (context in listOf("это", "она", "вы")) {
+            val r = ru.correct("большу", context)
+            assertNull("after $context: $r", r.autoCorrection)
+            assertEquals("after $context: $r", "большую", r.suggestions.first().text)
+        }
+    }
+
+    @Test
     fun `a common word one far key away stays the fix where a rare longer word is near (#895)`() {
         for (touches in listOf(false, true)) for ((typed, meant, contexts) in listOf(
             Triple("отлични", "отлично", listOf(null, BigramModel.START, "и", "на")), // not "отличник"
