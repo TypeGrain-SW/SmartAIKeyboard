@@ -153,6 +153,9 @@ internal class OwnSpeechService(
     private val modelFor: (language: String) -> OwnModel?,
     private val own: () -> SpeechRecognition,
 ) : SpeechService {
+    /** The models in use: another choice, or one removed, and the phone is asked again. */
+    override val setup: Any get() = LANGUAGES.map { modelFor(it)?.name }
+
     private fun isOwn(source: SpeechSource, language: String) = source == SpeechSource.ON_DEVICE && modelFor(language) != null
 
     override fun available(source: SpeechSource) =

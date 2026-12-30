@@ -251,6 +251,14 @@ class OwnRecognitionTest {
     // ------------------------------------------------------------------ which recognizer
 
     @Test
+    fun `its setup is another one when the choice is`() {
+        val before = service.setup
+        assertEquals(before, service.setup)
+        kind = null
+        assertFalse(before == service.setup)
+    }
+
+    @Test
     fun `other languages and the default service stay the phone's`() {
         session("de-DE")
         assertEquals(listOf("start de-DE"), phone.recognition.calls)

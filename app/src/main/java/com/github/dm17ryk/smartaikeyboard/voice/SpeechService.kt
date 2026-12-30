@@ -5,6 +5,12 @@ package com.github.dm17ryk.smartaikeyboard.voice
  * phone, a fake in the tests. Everything is called, and answers, on the main thread.
  */
 interface SpeechService {
+    /**
+     * What the answers depend on apart from the phone, like the engine the user chose (#999): with another value than
+     * before, what the recognizers said is out of date.
+     */
+    val setup: Any get() = Unit
+
     /** This phone has [source] at all; asked each time, since the user can install or switch off a speech service. */
     fun available(source: SpeechSource): Boolean
 

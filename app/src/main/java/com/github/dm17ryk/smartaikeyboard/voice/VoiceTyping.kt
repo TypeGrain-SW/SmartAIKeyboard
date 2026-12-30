@@ -69,6 +69,9 @@ class VoiceTyping(
     /** What the recognizers said last, while the keyboard runs: with the language in it, listening starts at once. */
     private val known = mutableMapOf<SpeechSource, SpeechSupport.Known>()
 
+    /** The [SpeechService.setup] that [known] is of. */
+    private var knownSetup: Any = service.setup
+
     /** Every start is a new one: what an older one still hears of is let go. */
     private var run = 0
 
@@ -90,6 +93,9 @@ class VoiceTyping(
         val language = host.language
         tell(State.Starting)
         val online = onlineAllowed
+        val setup = service.setup
+        if (setup != knownSetup) known.clear()
+        knownSetup = setup
         val here = known[SpeechSource.ON_DEVICE]
         if (here != null) {
             val route = route(language, here, SpeechSupport.None, false)

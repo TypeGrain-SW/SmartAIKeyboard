@@ -51,7 +51,7 @@ class OwnSpeech internal constructor(
     // Below: on the worker's thread only.
     private var model: OwnModel? = null
     private var loaded: LoadedModel? = null
-    private var inUse = false
+    private var inUse: Session? = null
     private var kept = 0L
     private var stopLooking: () -> Unit = {}
 
@@ -81,9 +81,20 @@ class OwnSpeech internal constructor(
         if (level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && level >= RUNNING_LOW) release()
     }
 
-    /** Frees the model as soon as nobody speaks: it is deleted, or own recognition was turned off. */
+    /** Frees the model as soon as nobody speaks: memory is short, or own recognition was turned off. */
     fun release() = worker.post {
-        if (inUse) kept = KEEP_MS else unload()
+        if (inUse != null) kept = KEEP_MS else unload()
+    }
+
+    /**
+     * Frees the model now, then runs [done] in the same turn of the worker, so that no model is loaded beside it: the
+     * files are about to go (#999). Who listens is told [Refusal.NO_MODEL].
+     */
+    fun free(done: () -> Unit) = worker.post {
+        inUse?.lose()
+        synchronized(this) { current }?.lose() // asked for, and not begun yet
+        unload()
+        done()
     }
 
     private fun ensure(wanted: OwnModel, times: Times?): LoadedModel {
@@ -222,8 +233,11 @@ class OwnSpeech internal constructor(
             worker.post { end(null) }
         }
 
+        /** On the worker's thread. */
+        fun lose() = end(SpeechEvent.Failed(Refusal.NO_MODEL))
+
         fun open() = inTurn {
-            inUse = true
+            inUse = this
             kept = 0
             hearing = when (val it = ensure(wanted, times)) {
                 is LiveModel -> LiveHearing(it.open(hints), { cancelled }, ::tell)
@@ -259,7 +273,7 @@ class OwnSpeech internal constructor(
             synchronized(this@OwnSpeech) { if (current === this) current = null }
             hearing?.close()
             hearing = null
-            inUse = false
+            if (inUse === this) inUse = null
             times?.tell(
                 wanted.name,
                 when (last) {

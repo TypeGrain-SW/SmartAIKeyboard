@@ -22,10 +22,9 @@ class PhoneSpeechModelsTest {
     }
     private var processor: SpeechLibrary.Outcome? = null
     private var memory = OwnSpeech.Memory(total = 7_400, free = 3_000)
-    private var letGo = 0
     private val tasks = mutableListOf<() -> Unit>()
     private val models by lazy {
-        PhoneSpeechModels(folder.root, ModelFiles(list), { processor }, { memory }, { letGo++ }, { task -> tasks += { task.run() } }, { it() })
+        PhoneSpeechModels(folder.root, ModelFiles(list), { processor }, { memory }, { tasks += it }, { it() })
     }
 
     private fun put(model: SpeechModel) = model.files(folder.root).files.forEach {
@@ -89,8 +88,8 @@ class PhoneSpeechModelsTest {
         models.listener = { told += models.state(SpeechModel.HEBREW) }
         models.remove(SpeechModel.HEBREW)
         models.remove(SpeechModel.HEBREW)
-        assertEquals(1, letGo)
-        assertEquals(1, tasks.size)
+        assertEquals("once", 1, tasks.size)
+        assertTrue("not before the engine let go of it", File(folder.root, SpeechModel.HEBREW.id).exists())
         tasks.single()()
         assertEquals(listOf(State.Removing, State.Absent()), told)
         assertFalse(File(folder.root, SpeechModel.HEBREW.id).exists())

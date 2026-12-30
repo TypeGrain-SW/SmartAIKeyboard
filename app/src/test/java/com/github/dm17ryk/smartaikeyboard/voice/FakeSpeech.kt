@@ -34,6 +34,7 @@ class FakeVoiceTimer : VoiceTimer {
 /** A phone whose recognizers the test plays: what they have, and what they answer. */
 class FakeSpeechService(vararg sources: SpeechSource) : SpeechService {
     val present = sources.toMutableSet()
+    override var setup: Any = Unit
 
     /** False: an Android that has no such question (before 13). */
     var canAsk = true

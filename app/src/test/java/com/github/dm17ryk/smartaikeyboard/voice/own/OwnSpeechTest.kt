@@ -59,6 +59,29 @@ class OwnSpeechTest {
     }
 
     @Test
+    fun `the model is let go of before its files go, also while someone speaks`() {
+        val listening = listen(afterPause)
+        listening.say(Sound.speech(1000))
+        val loadedThen = mutableListOf<Int>()
+        speech.free { loadedThen += loader.loadedNow }
+        listening.feed(Sound.speech(100))
+        worker.run()
+        assertEquals(listOf(0), loadedThen)
+        assertTold("Began", "failed NO_MODEL")
+    }
+
+    @Test
+    fun `a listening that has not begun when the files go loads nothing`() {
+        val gone = mutableListOf<Int>()
+        speech.free { gone += loader.loads }
+        listen(afterPause)
+        worker.run()
+        assertEquals(listOf(0), gone)
+        assertEquals(0, loader.loads)
+        assertTold("failed NO_MODEL")
+    }
+
+    @Test
     fun `live text grows, and is final at a pause`() {
         val listening = listen(live)
         listening.say(Sound.speech(200), Sound.silence(1000), Sound.speech(100))

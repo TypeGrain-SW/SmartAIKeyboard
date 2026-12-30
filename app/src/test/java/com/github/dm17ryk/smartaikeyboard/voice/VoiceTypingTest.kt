@@ -64,6 +64,18 @@ class VoiceTypingTest {
     }
 
     @Test
+    fun `after another engine was chosen the phone is asked again`() {
+        listening()
+        voice.cancel()
+        service.setup = "own"
+        voice.start()
+        assertEquals("not the old answer", 2, service.questions.size)
+        assertEquals(1, service.opened.size)
+        service.questions.last()(nothing)
+        assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+    }
+
+    @Test
     fun `never in a password field`() {
         host.privacy = FieldPrivacy.PASSWORD
         assertFalse(voice.offered)

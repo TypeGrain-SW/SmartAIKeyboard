@@ -8,7 +8,6 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLibrary
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import java.io.File
-import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /**
@@ -25,13 +24,16 @@ object OwnVoice {
 
     private var models: SpeechModels? = null
 
+    /** Deletes files while there is no engine that might read them. */
+    private val background by lazy { Executors.newSingleThreadExecutor { Thread(it, "own-speech-files").apply { isDaemon = true } } }
+
     /** The models on this phone; the tests bring their own. */
     fun models(context: Context): SpeechModels = models ?: PhoneSpeechModels(
         root = folder(context),
         files = files,
         processor = { SpeechLibrary.shared.unfit() },
         memory = phoneMemory(context),
-        letGo = { engine?.release() },
+        whenFree = { task -> engine?.free(task) ?: background.execute(task) },
     ).also { models = it }
 
     @VisibleForTesting
@@ -94,9 +96,8 @@ internal class PhoneSpeechModels(
     private val files: ModelFiles,
     private val processor: () -> SpeechLibrary.Outcome?,
     private val memory: () -> OwnSpeech.Memory,
-    /** The engine lets go of a model whose files are about to go. */
-    private val letGo: () -> Unit,
-    private val background: Executor = Executors.newSingleThreadExecutor { Thread(it, "own-speech-models").apply { isDaemon = true } },
+    /** Runs a task off the main thread, once the engine has let go of its model and while it can load none. */
+    private val whenFree: (() -> Unit) -> Unit,
     private val onMain: (() -> Unit) -> Unit = Handler(Looper.getMainLooper()).let { main -> { main.post(it) } },
 ) : SpeechModels {
     private val removing = mutableSetOf<SpeechModel>()
@@ -124,8 +125,7 @@ internal class PhoneSpeechModels(
         if (!removing.add(model)) return
         notRemoved -= model
         listener?.invoke()
-        letGo()
-        background.execute {
+        whenFree {
             val gone = File(root, model.id).deleteRecursively()
             onMain {
                 removing -= model
