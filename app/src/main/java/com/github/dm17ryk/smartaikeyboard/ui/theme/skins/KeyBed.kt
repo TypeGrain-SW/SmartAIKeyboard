@@ -71,7 +71,7 @@ fun Drawable.withBed(bed: KeyBed?, keys: ViewGroup, density: Float, corner: Floa
  * their shorter side.
  */
 class KeyBedDrawable(
-    private val deck: Drawable,
+    internal val deck: Drawable,
     private val bed: KeyBed,
     private val keys: ViewGroup,
     private val density: Float,
