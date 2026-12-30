@@ -429,6 +429,7 @@ class AutocorrectSession(
         leftWord = null
         wordStart = null
         undoneBehind.clear()
+        fixedHere.clear()
     }
 
     /**
@@ -595,6 +596,20 @@ class AutocorrectSession(
     private val fragment: Boolean get() = attached && elided == null
     /** The corrections behind an elided part that were undone in this field (#410): these words have no journal entry to tell. */
     private val undoneBehind = HashSet<Pair<String, String>>()
+
+    /** The corrections made in this field, typed to put in, in lower case: for a word typed again in place of its correction ([typedAgain]). */
+    private val fixedHere = HashMap<String, String>()
+    /** The word in the text that the word being typed is made from, letters deleted from its end, all of them too (#918); null for a new word. */
+    private var madeOver: String? = null
+    /** [madeOver] of the word whose last letter Backspace has just taken, for the word typed next in its place. */
+    private var erased: String? = null
+
+    /**
+     * The user deleted the correction [auto] of [typed] and typed the same word again: it was meant, so it stays (#918).
+     * An undo tells the same ([rejectedHere]), but it is gone once something is typed after the correction.
+     */
+    private fun typedAgain(typed: String, auto: String): Boolean =
+        madeOver?.lowercase() == auto.lowercase() && fixedHere[typed.lowercase()] == auto.lowercase()
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -1009,6 +1024,8 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
+        madeOver = existing ?: erased
+        erased = null
         if (existing == null) return 0
         // Typed again: it waits anew once finished (#641).
         if (waiting.lastOrNull()?.word?.committed == existing) waiting = waiting.dropLast(1)
@@ -1231,7 +1248,10 @@ class AutocorrectSession(
             if (touches.isNotEmpty()) touches.removeAt(touches.lastIndex)
             target.setComposing(word)
             // The letters after a period that made the word before it an address are all gone (#774).
-            if (word.isEmpty()) correctionBack()
+            if (word.isEmpty()) {
+                correctionBack()
+                erased = madeOver
+            }
             noteWordKind()
             onWordChanged(currentWord)
             return
@@ -1340,6 +1360,7 @@ class AutocorrectSession(
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
         wordStart = target.cursorKept()?.minus(word.length)
+        if (word.isEmpty()) erased = madeOver
         noteWordKind()
         onWordChanged(currentWord)
         return true
@@ -1499,6 +1520,8 @@ class AutocorrectSession(
         beforeLetters = false
         replacesUndone = false
         pickedUp = null
+        madeOver = null
+        erased = null
         word.setLength(0)
         touches.clear()
         previousWords = emptyList()
@@ -1651,6 +1674,9 @@ class AutocorrectSession(
         val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
+        if (auto != null) fixedHere[typed.lowercase()] = auto.lowercase()
+        // It holds for the rest of the field, as after an undo (#1078).
+        else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) onTakenBack(typed)
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
         // A part of an e-mail address carries the log's address flag (#742): the keyboard then knows the field holds one. A link,
@@ -1858,7 +1884,7 @@ class AutocorrectSession(
         // Typed while the dictionary loaded, or in another language: "col·legi" is no typo of an English word (#994).
         if (typed.any { it in WordMarks.letters } && hasUncheckedMark(typed)) return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
-        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind) return null
+        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain(typed, auto)) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
