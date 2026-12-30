@@ -33,6 +33,7 @@ class WordHomeTest {
     fun `a letter with a mark goes to the language that has it, else to the one with the letter`() {
         assertEquals("fr", WordHome.of("café", "en", on + french))
         assertEquals("en", WordHome.of("café", "en", on))
+        assertEquals("û is in neither, è and é are French", "fr", WordHome.of("crème-brûlée", "en", on + french))
         assertEquals("written as two characters", "fr", WordHome.of("cafe\u0301", "en", on + french))
     }
 

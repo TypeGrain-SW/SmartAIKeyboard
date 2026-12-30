@@ -222,6 +222,8 @@ class LearnedWordsPageTest {
             val english = PersonalData.of(app).getBlocking("en").words
             assertFalse("zorbly" in english)
             assertTrue("it can be brought back", english.isRemoved("zorbly"))
+            // Deleting the Hebrew word could not clear its spelling here.
+            assertNull("the English list names the Hebrew word", english.removedList("").single().note)
         }
     }
 

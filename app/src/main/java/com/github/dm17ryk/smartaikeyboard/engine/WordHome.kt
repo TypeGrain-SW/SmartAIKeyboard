@@ -19,7 +19,8 @@ object WordHome {
     fun of(word: String, open: String, languages: List<Language>): String? {
         val letters = Normalizer.normalize(word, Normalizer.Form.NFC).lowercase().codePoints().toArray().filter(Character::isLetter)
         if (letters.isEmpty()) return open
-        return among(letters, open, languages) ?: among(letters.map(::withoutMark), open, languages)
+        // Only a letter no language has loses its mark: the others still tell the language ("crème brûlée" is French without "û").
+        return among(letters.map { c -> if (languages.any { c in it.letters }) c else withoutMark(c) }, open, languages)
     }
 
     private fun among(letters: List<Int>, open: String, languages: List<Language>): String? {
