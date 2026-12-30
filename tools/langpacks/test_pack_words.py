@@ -269,7 +269,7 @@ class Words(unittest.TestCase):
             with open(path, 'w', encoding='utf-8') as f:
                 f.write('costa mille lire in tutto\nil film Gone with the wind\ncosta lire | oggi\nLire\n#\n')
             kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
-            self.assertEqual(pack_words.at_home([path], {'lire', 'with'}, kept, pack_words.lowering('it')), {'lire'})
+            self.assertEqual(pack_words.at_home([path], {'lire': .5, 'with': .5}, kept, pack_words.lowering('it')), {'lire'})
 
     def test_a_sentence_of_two_parts_of_a_dump_says_once_where_a_word_is_at_home(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -279,7 +279,18 @@ class Words(unittest.TestCase):
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(''.join(text))
             kept = {w: 1 for w in 'costa il film ora'.split()}
-            self.assertEqual(pack_words.at_home(paths, {'with'}, kept, pack_words.lowering('it')), set())
+            self.assertEqual(pack_words.at_home(paths, {'with': .5}, kept, pack_words.lowering('it')), set())
+
+    def test_a_loan_word_that_is_a_title_too_needs_more_neighbours(self):
+        cleaner = pack_words.Cleaner(forms('', 'ro'), forms('un studio mare\nla Studio mare\nun The mare\nun Premier mare\n' * 3
+                                                            + 'un Premier mare\nun premier mare\nun studio mare\n' * 3, 'ro'), .5)
+        cleaner.dropped = dict.fromkeys(['studio', 'the', 'premier'], 'foreign')
+        self.assertEqual(cleaner.doubtful(), {'studio': .8, 'premier': .9})
+
+    def test_a_word_of_its_own_is_no_slip(self):
+        words = {'koken': 10 ** 7, 'kokken': 1, 'makken': 1, 'maken': 10 ** 7}
+        cleaner = pack_words.Cleaner(forms('', 'nl'), forms('', 'nl'), .5, no_slips=pack_words.NO_SLIPS['nl'])
+        self.assertEqual(cleaner.slips(words), {'makken': 'slip double: maken'})
 
     def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
         def of(text):
@@ -295,7 +306,7 @@ class Words(unittest.TestCase):
             return words
         cleaner = pack_words.Cleaner(of(['costa mille in tutto la'] * 30), of(text), .7, [french])
         self.assertIn('lire', cleaner.clean(at_home))
-        self.assertEqual(asked, [{'lire'}])
+        self.assertEqual(asked, [{'lire': .5}])
         self.assertNotIn('lire', cleaner.dropped)
         self.assertEqual(cleaner.dropped['music'], 'foreign')
 
