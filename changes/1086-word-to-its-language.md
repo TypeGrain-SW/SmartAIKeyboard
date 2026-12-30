@@ -2,9 +2,8 @@ title: A word you add goes to the language of its letters
 issue: 1086
 ---
 In Settings, Learned words, a Hebrew word added while English was shown went into the English list, where it did nothing.
-Now it goes to the language that is on and has its letters, and the page shows that list.
-If two languages have the letters, the list you look at wins. If none has them, the page says so and adds nothing.
-Editing a word follows the same rule.
+A word added or edited now goes to the language that is on and has its letters, and the page shows that list.
+If two languages have them, the list you look at wins. If none has them, the page says so and changes nothing.
 
 Test:
 - Open English and add "שלום": the page shows Hebrew with the word in it.
