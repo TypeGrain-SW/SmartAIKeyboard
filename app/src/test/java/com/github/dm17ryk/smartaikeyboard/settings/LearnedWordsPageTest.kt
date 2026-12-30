@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.LexiconCopies
 import com.github.dm17ryk.smartaikeyboard.ime.installStamp
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -168,6 +169,72 @@ class LearnedWordsPageTest {
             assertFalse("closed once changed", edit.isShowing)
             assertEquals(listOf("quokka", "zorblix"), wordRows(activity).sorted())
             assertTrue("zorblix" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `a Hebrew word added on the English tab goes to Hebrew, and its tab is shown (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            assertFalse(add(activity, "שלום").isShowing)
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            assertEquals(WordSource.HAND, PersonalData.of(app).getBlocking("he").words.get("שלום")!!.source)
+            assertFalse("שלום" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `a Russian word added on the Hebrew tab goes to Russian (#1086)`() {
+        writeWords("he", listOf("שלום"))
+        withPage { activity ->
+            assertFalse(add(activity, "ёжик").isShowing)
+            assertEquals(listOf("ёжик"), wordRows(activity))
+            assertTrue("ёжик" in PersonalData.of(app).getBlocking("ru").words)
+            assertFalse("ёжик" in PersonalData.of(app).getBlocking("he").words)
+        }
+    }
+
+    @Test
+    fun `a word in letters of no language that is on is not added, and the page says so (#1086)`() {
+        KeyboardLanguages(app).setOn("he", false)
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            for (word in listOf("γάτα", "שלום")) {
+                val dialog = add(activity, word)
+                assertTrue("open, to type another", dialog.isShowing)
+                assertEquals(activity.getString(R.string.learned_no_language), fieldOf(dialog).error.toString())
+                dialog.dismiss()
+            }
+            assertEquals(listOf("zorbly"), wordRows(activity))
+            assertEquals(0, PersonalData.of(app).getBlocking("he").words.size)
+        }
+    }
+
+    @Test
+    fun `a word edited to other letters moves to their language with its uses (#1086)`() {
+        writeWords("en", listOf("zorbly", "qwimp"))
+        withPage { activity ->
+            val uses = PersonalData.of(app).getBlocking("en").words.get("zorbly")!!.count
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            assertFalse(submit("שלום").isShowing)
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            assertEquals(uses, PersonalData.of(app).getBlocking("he").words.get("שלום")!!.count)
+            val english = PersonalData.of(app).getBlocking("en").words
+            assertFalse("zorbly" in english)
+            assertTrue("it can be brought back", english.isRemoved("zorbly"))
+        }
+    }
+
+    @Test
+    fun `a word edited to letters of no language that is on stays as it was (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            val dialog = submit("γάτα")
+            assertTrue(dialog.isShowing)
+            assertEquals(activity.getString(R.string.learned_no_language), fieldOf(dialog).error.toString())
+            dialog.dismiss()
+            assertEquals(listOf("zorbly"), wordRows(activity))
         }
     }
 
@@ -593,6 +660,16 @@ class LearnedWordsPageTest {
             .first { it.hint?.toString() == activity.getString(R.string.learned_search_hint) }.setText(text)
         idle()
     }
+
+    /** Adds [word] with the page's button. */
+    private fun add(activity: Activity, word: String): AlertDialog {
+        descendants(activity.window.decorView).filterIsInstance<TextView>()
+            .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+        idle()
+        return submit(word)
+    }
+
+    private fun fieldOf(dialog: AlertDialog) = descendants(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().first()
 
     /** Types [word] in the latest dialog and taps its action, then waits for the owner. */
     private fun submit(word: String): AlertDialog {
