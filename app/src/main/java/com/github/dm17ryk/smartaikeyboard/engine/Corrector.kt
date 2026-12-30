@@ -1570,7 +1570,9 @@ class Corrector(
         // to 0.5 points in the evals) and changed no correction.
         val farSubs = if (!known) emptyList() else farSubstitutions(lower, typing, search.maxCost, best, ::lp, ::personalBonus)
             .filter { s -> slippedRanked.none { it.text == s.text } }
-        val listed = if (farSubs.isEmpty()) slippedRanked else (slippedRanked + farSubs).sortedByDescending { it.score }
+        val twoSlips = if (known || lead != null) emptyList() else twoSpellingSlipWords(lower, touches, slippedRanked, ::lp, ::personalBonus)
+        val offeredToo = farSubs + twoSlips
+        val listed = if (offeredToo.isEmpty()) slippedRanked else (slippedRanked + offeredToo).sortedByDescending { it.score }
         val typedScore = maxOf(outOfDictionaryScore(lower) + unseenContext, typedAsForm)
         val boldness = (me?.boldness ?: 0.0) + strength
         // A word only the user's dictionary has (perhaps learned on its own after being kept a few
@@ -2148,6 +2150,40 @@ class Corrector(
                     else -> old.copy(score = old.score + config.alpha * (old.cost - cost), cost = cost)
                 }
             }
+        }
+        return out.values.toList()
+    }
+
+    /**
+     * The dictionary words two spelling slips from the long unknown word [typed] (#1074), at the slips' cost: "interstellar" for
+     * "interstaller", two far keys, costs more than the search goes. Only offered: no pick sees them. [ranked]: what is found already.
+     */
+    private fun twoSpellingSlipWords(
+        typed: String,
+        touches: List<Touch?>?,
+        ranked: List<Suggestion>,
+        lp: (Int) -> Double,
+        bonus: (String) -> Double,
+    ): List<Suggestion> {
+        if (typed.length < MIN_TWO_SLIPS || spellingSlips.isEmpty) return emptyList()
+        val meant = typed.indices.map { i -> spellingSlips.meantFor(typed[i], typed.getOrNull(i - 1)) }
+        val typing by lazy { Typing(typed, touches?.takeIf { it.size == typed.length }, slips = spellingSlips) }
+        val letters = StringBuilder(typed)
+        val out = LinkedHashMap<String, Suggestion>()
+        for (i in typed.indices) for ((first, _) in meant[i]) {
+            letters[i] = first
+            for (j in i + 1 until typed.length) {
+                for ((second, _) in meant[j]) {
+                    letters[j] = second
+                    val word = letters.toString()
+                    val id = lexicon.rank(word) ?: continue
+                    if (word in out || ranked.any { it.text == word } || hyphens.isDominated(word)) continue
+                    val cost = weightedCost(word, typing)
+                    out[word] = Suggestion(word, lp(id) - config.alpha * cost + bonus(word), cost, Kind.CORRECTION)
+                }
+                letters[j] = typed[j]
+            }
+            letters[i] = typed[i]
         }
         return out.values.toList()
     }
@@ -4676,6 +4712,9 @@ class Corrector(
         private const val MIN_VERY_RARE_LETTERS = 3
         /** Shortest unknown word a spelling slip may put right on its own ([spellingSlipPick], #497). */
         private const val MIN_SPELLING_SLIP = 4
+
+        /** The letters of a word two spelling slips are looked for in ([twoSpellingSlipWords], #1074): in a shorter one they fit too many words. */
+        private const val MIN_TWO_SLIPS = 9
         /** Shortest abbreviation recognised after a Hebrew prefix ("בצהל"). */
         private const val MIN_ABBREVIATION = 2
         /**
