@@ -122,7 +122,7 @@ object BackdropRenderer {
  * [style]'s background behind the keys, drawn at no more than [maxSide] pixels and scaled up softly:
  * the keys cover most of it, and a smaller picture is drawn sooner. Until it is ready, the deck color.
  */
-class BackdropDrawable(context: Context, private val style: KeyboardStyle, private val maxSide: Int) : Drawable() {
+class BackdropDrawable(context: Context, private val style: KeyboardStyle, private val maxSide: Int) : Drawable(), PicturedGround {
     private val app = context.applicationContext
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private var bitmap: Bitmap? = null
@@ -149,6 +149,9 @@ class BackdropDrawable(context: Context, private val style: KeyboardStyle, priva
         val b = bitmap
         if (b == null) canvas.drawColor(style.theme.deck) else canvas.drawBitmap(b, null, bounds, paint)
     }
+
+    override val picture: Bitmap? get() = bitmap
+    override val plainEdge: Int get() = style.theme.deck
 
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }
     override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
