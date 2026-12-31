@@ -6,4 +6,6 @@
     <item name="abc" type="id" />
     <!-- A New Year skin's garland and badges over the keys (#535), on the keys' container -->
     <item name="new_year_overlay" type="id" />
+    <!-- The setting the settings search pointed out (#60): tests find it by this tag -->
+    <item name="spotlight" type="id" />
 </resources>

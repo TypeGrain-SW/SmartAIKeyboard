@@ -260,7 +260,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(ctx, lang, inText = true))))
         }
         val written = forms[lang].orEmpty()
-        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, e.word in never) { actions(e) }) }
+        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, never.contains(e.word, Casing.of(lang))) { actions(e) }) }
         if (shown.size > MAX_ROWS) list.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, shown.size)))
 
         if (offered.isNotEmpty()) {
@@ -371,7 +371,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
     /** The actions on one word: keep (or stop keeping), edit, delete, never suggest (or suggest again, #45). */
     private fun actions(e: LearnedWord) {
-        val blocked = e.word in never
+        val blocked = never.contains(e.word, Casing.of(lang))
         val items = arrayOf(
             ctx.getString(if (e.kept) R.string.learned_stop_keeping else R.string.learned_keep),
             ctx.getString(R.string.learned_edit),
@@ -401,10 +401,10 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (block) {
             val refusal = list.refusal(word)
             val message = if (refusal == null && list.add(word)) ctx.getString(R.string.learned_never_suggest_done)
-            else ctx.refusalText(refusal ?: NeverSuggest.Refusal.FULL, word)
+            else ctx.refusalText(refusal ?: NeverSuggest.Refusal.FULL, list.listed(word) ?: word)
             Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
         } else {
-            list.remove(word)
+            list.suggestAgain(word, Casing.of(lang))
         }
         render()
     }

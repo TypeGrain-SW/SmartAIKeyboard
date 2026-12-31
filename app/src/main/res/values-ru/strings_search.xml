@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search on the settings home (#60). -->
+    <string name="search_hint">Поиск по настройкам</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="search_nothing">Ничего не найдено</string>
+    <string name="search_best">%1$d самых подходящих</string>
+    <plurals name="search_found">
+        <item quantity="one">Найдена %1$d настройка</item>
+        <item quantity="few">Найдены %1$d настройки</item>
+        <item quantity="many">Найдено %1$d настроек</item>
+        <item quantity="other">Найдено %1$d настройки</item>
+    </plurals>
+    <!-- Other words people look for a setting by, never shown: a list, any order, words of the same meaning. -->
+    <string name="search_words_theme">цвет, тёмная, светлая, ночь, день, чёрная, палитра, оформление, тема</string>
+    <string name="search_words_icon">значок, иконка, ярлык, рабочий стол</string>
+    <string name="search_words_background">обои, картинка, фото, изображение, галерея, текстура</string>
+    <string name="search_words_skins">внешний вид, оформление, стиль, дизайн, украшения</string>
+    <string name="search_words_shape">круглые, квадратные, углы, объём, ободок, металл, рамка</string>
+    <string name="search_words_size">большой, крупный, маленький, увеличить, уменьшить, размер, шире, выше</string>
+    <string name="search_words_low_vision">зрение, слабовидящий, доступность, лупа, увеличение, крупно, речь</string>
+    <string name="search_words_digits">цифры, числа, 123, верхний ряд</string>
+    <string name="search_words_font">шрифт, жирный, текст, буквы, почерк</string>
+    <string name="search_words_capitals">заглавные, прописные, большие буквы, регистр, Shift</string>
+    <string name="search_words_lights">свет, неон, свечение, радуга, цвет, RGB</string>
+    <string name="search_words_sound">щелчок, громкость, шум, аудио, тишина, без звука</string>
+    <string name="search_words_own_sounds">запись, записать, микрофон, свои, голос</string>
+    <string name="search_words_vibration">вибрация, вибро, виброотклик, тактильный, отклик, жужжание, дрожь</string>
+    <string name="search_words_languages">язык, раскладка, добавить, сменить, английский, русский, иврит</string>
+    <string name="search_words_punctuation">запятая, точка, пробел, знаки препинания, пунктуация</string>
+    <string name="search_words_cursor">курсор, двигать, свайп, провести, стрелки</string>
+    <string name="search_words_delete">удалить, стереть, стирание, бэкспейс</string>
+    <string name="search_words_long_press">удержание, долгое нажатие, задержка, всплывающее окно</string>
+    <string name="search_words_currency">деньги, доллар, евро, шекель, рубль, знак</string>
+    <string name="search_words_mode">одной рукой, одна рука, слева, справа, раздельная, плавающая, большой палец, боком</string>
+    <string name="search_words_private">приватность, личное, секретно, обучение, история</string>
+    <string name="search_words_clipboard">буфер обмена, копировать, вставить, история</string>
+    <string name="search_words_toolbar">панель, кнопки, значки, инструменты, отменить, повторить, порядок</string>
+    <string name="search_words_autocorrect">исправление, опечатка, ошибки, орфография, грамматика, замена</string>
+    <string name="search_words_suggestions">подсказки, слова, предсказания, блокировать</string>
+    <string name="search_words_emoji">эмодзи, смайлик, смайл, лицо</string>
+    <string name="search_words_rude">мат, ругательства, нецензурные, взрослые, грубые</string>
+    <string name="search_words_learning">обучение, личный, словарь, мои слова, данные</string>
+    <string name="search_words_reset">сброс, сбросить, по умолчанию, очистить, удалить, начать заново</string>
+    <string name="search_words_backup">экспорт, импорт, сохранить, перенос, копия, новый телефон</string>
+    <string name="search_words_ai">ИИ, модель, нейросеть, NPU, GPU, Gemma, переписать, офлайн</string>
+    <string name="search_words_translate">перевод, переводчик, офлайн, скачать, Wi-Fi</string>
+    <string name="search_words_downloads">скачать, загрузка, интернет, трафик, мобильные данные, Wi-Fi</string>
+    <string name="search_words_feedback">ошибка, проблема, сообщить, связаться, поддержка, разработчик</string>
+    <string name="search_words_logs">статистика, данные, сбой, отчёт, журнал, отправка</string>
+    <string name="search_words_legal">приватность, лицензия, условия, исходный код, GitHub</string>
+    <string name="search_words_about">версия, сборка, обновление, изменения, новое</string>
+    <string name="search_words_help">руководство, как, вики, инструкция, советы, обучение</string>
+    <string name="search_words_start">включить, настроить, выбрать, клавиатура по умолчанию</string>
+</resources>

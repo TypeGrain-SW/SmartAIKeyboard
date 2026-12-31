@@ -19,11 +19,11 @@ import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
- * The home page: a kept crash to report, turn the keyboard on, try it (in Debug mode with Done and
+ * The home page, with the settings search at its top (#60): a kept crash to report, turn the keyboard on, try it (in Debug mode with Done and
  * Send logs under the field, #85), an announcement and a tip (#181), the list of settings categories,
  * and Restore defaults (#61) at the bottom.
  */
-fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
+internal fun homePage(host: SettingsHost, search: SettingsSearch, open: (SettingsPage) -> Unit): PageContent {
     val ctx = host.activity
     val card = crashCard(host)
     // The bridge's "Move now" (#456), first: the old application id's last version has nothing more to offer.
@@ -53,7 +53,7 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         addView(ctx.button(R.string.home_restore_button) { confirmRestore(host) })
         addView(ctx.note(R.string.home_restore_note))
     }
-    return PageContent(root, onStart = {
+    return PageContent(searchable(host, search, root), onStart = {
         card.refreshCrashCard()
         move?.onStart?.invoke()
         cards.onStart()

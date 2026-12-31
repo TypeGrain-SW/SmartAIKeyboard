@@ -85,15 +85,15 @@ private class NeverSuggestScreen(private val ctx: Context) {
     }
 
     /** What is wrong with [typed] as a new word of the list; null when it can be added. */
-    private fun problemWith(typed: String): String? = store.refusal(typed)?.let { ctx.refusalText(it, typed) }
+    private fun problemWith(typed: String): String? = store.refusal(typed)?.let { ctx.refusalText(it, store.listed(typed) ?: typed) }
 }
 
-/** Why [word] was not put on the Never suggest list, for the user. */
+/** Why [word] was not put on the Never suggest list, for the user; for [NeverSuggest.Refusal.ALREADY], [word] is the one that is on it. */
 internal fun Context.refusalText(refusal: NeverSuggest.Refusal, word: String): String = when (refusal) {
     NeverSuggest.Refusal.NOT_ONE_WORD -> getString(R.string.never_suggest_not_one_word)
     NeverSuggest.Refusal.NO_LETTERS -> getString(R.string.never_suggest_no_letters)
     NeverSuggest.Refusal.TOO_LONG -> getString(R.string.never_suggest_too_long, BlockedWords.MAX_WORD_LENGTH)
-    NeverSuggest.Refusal.ALREADY -> getString(R.string.never_suggest_already, BlockedWords.key(word))
+    NeverSuggest.Refusal.ALREADY -> getString(R.string.never_suggest_already, word)
     NeverSuggest.Refusal.FULL -> getString(R.string.never_suggest_full)
 }
 
