@@ -137,6 +137,8 @@ internal object SettingsIndex {
             add(R.string.lights_function_legends, R.string.lights_function_note, R.string.search_words_lights)
             add(R.string.lights_section_rgb, words = R.string.search_words_lights)
             add(R.string.lights_light_brightness, words = R.string.search_words_lights)
+            // Shown only for an effect that moves.
+            add(R.string.lights_effect_speed, words = R.string.search_words_lights, within = R.string.lights_section_rgb)
             add(R.string.lights_reflections, R.string.lights_reflections_note, R.string.search_words_lights)
             add(R.string.lights_reflection_strength, words = R.string.search_words_lights)
             add(R.string.lights_color_pressed, words = R.string.search_words_lights)
