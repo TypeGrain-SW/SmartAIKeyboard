@@ -3418,10 +3418,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Дружковку	0	0	-	-	sure	name	Дружковка
 Дружковская городская община	0	0	-	-	-	not taken: several words, each typed as a word of its own	Дружковская городская община
 Дуала	0	0	-	думала 73.1 / 3.0	-	left out: a slip of "думала" more often than meant	Дуала
-Дуале	0	0	-	-	-	left out: its nominative "Дуала" is	Дуала
-Дуалой	0	0	-	-	-	left out: its nominative "Дуала" is	Дуала
-Дуалу	0	0	-	-	-	left out: its nominative "Дуала" is	Дуала
-Дуалы	0	0	-	-	-	left out: its nominative "Дуала" is	Дуала
+Дуале	0	0	-	-	sure	name	Дуала
+Дуалой	0	0	-	-	sure	name	Дуала
+Дуалу	0	0	-	-	sure	name	Дуала
+Дуалы	0	0	-	-	sure	name	Дуала
 Дубае	10	0	-	-	-	listed by another rule	Дубай
 Дубаем	0	0	-	-	sure	name	Дубай
 Дубай	2	0	-	-	-	listed by another rule	Дубай
@@ -7548,7 +7548,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Нячангом	0	0	-	-	sure	name	Нячанг
 Нячангу	0	0	-	-	sure	name	Нячанг
 Оаху	1	0	-	-	sure	name	Оаху
-Оби	0	2	Tatoeba in lower case	тоби 15.5 / 20.7	-	left out: its nominative "Обь" is	Обь
+Оби	0	2	Tatoeba in lower case	тоби 15.5 / 20.7	?	offered, a slip close	Обь
 Облученский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Облученский район
 Обнинск	0	0	-	-	sure	name	Обнинск
 Обнинска	0	0	-	-	sure	name	Обнинск
@@ -7561,7 +7561,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Обуховский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Обуховский район
 Объединённые Арабские Эмираты	0	0	-	-	-	not taken: several words, each typed as a word of its own	Объединённые Арабские Эмираты
 Обь	1	0	-	об 91.0 / 17.7	-	left out: a slip of "об" more often than meant	Обь
-Обью	0	0	-	побью 0.7 / 1.4	-	left out: its nominative "Обь" is	Обь
+Обью	0	0	-	побью 0.7 / 1.4	sure	name	Обь
 Овидиопольский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Овидиопольский район
 Овручский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Овручский район
 Огайо	8	0	-	-	-	listed by another rule	Огайо
@@ -7831,9 +7831,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Охридское озеро	0	0	-	-	-	not taken: several words, each typed as a word of its own	Охридское озеро
 Очаково-Матвеевское	0	0	-	-	-	not taken: a district or an okrug: fewer than 20 sitelinks	Очаково-Матвеевское
 Ош	0	0	-	о 118.1 / 5.9	-	left out: a slip of "о" more often than meant	Ош
-Оша	0	0	-	ноша 0.8 / 2.8	-	left out: its nominative "Ош" is	Ош
-Оше	0	0	-	роше 0.3 / 3.0	-	left out: its nominative "Ош" is	Ош
-Ошем	0	0	-	-	-	left out: its nominative "Ош" is	Ош
+Оша	0	0	-	ноша 0.8 / 2.8	sure	name	Ош
+Оше	0	0	-	роше 0.3 / 3.0	sure	name	Ош
+Ошем	0	0	-	-	sure	name	Ош
 Ошская область	0	0	-	-	-	not taken: several words, each typed as a word of its own	Ошская область
 Ошу	0	0	-	шоу 26.5 / 1.2	-	left out: a slip of "шоу" more often than meant; not marked " ^": slips of words written with a capital inside a sentence 1.72, meant 1.2	Ош
 Павлова	4	0	-	-	-	listed by another rule	Павлово
@@ -8238,10 +8238,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Праги	7	0	-	-	-	listed by another rule	Прага
 Прагой	0	0	-	-	sure	name	Прага
 Прагу	10	0	-	-	-	listed by another rule	Прага
-Прае	0	0	-	паре 3.2 / 4.1	-	left out: its nominative "Прая" is; not marked " ^": slips of words written with a capital inside a sentence 0.44, meant 4.1	Прая
-Праей	0	0	-	-	-	left out: its nominative "Прая" is	Прая
-Праи	0	0	-	пари 4.0 / 2.8	-	left out: its nominative "Прая" is	Прая
-Праю	0	0	-	парю 0.1 / 2.9	-	left out: its nominative "Прая" is	Прая
+Прае	0	0	-	паре 3.2 / 4.1	sure	name, a slip close	Прая
+Праей	0	0	-	-	sure	name	Прая
+Праи	0	0	-	пари 4.0 / 2.8	-	left out: a slip of "пари" as often as meant	Прая
+Праю	0	0	-	парю 0.1 / 2.9	sure	name	Прая
 Прая	0	0	-	прав 13.4 / 3.0	-	left out: a slip of "прав" more often than meant	Прая
 Праяградж	0	0	-	-	sure	name	Праяградж
 Праяграджа	0	0	-	-	sure	name	Праяградж
@@ -8925,9 +8925,9 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Самегрело-Верхняя Сванетия	0	0	-	-	-	not taken: several words, each typed as a word of its own	Самегрело-Верхняя Сванетия
 Самоа	1	0	-	-	-	listed by another rule	Самоа
 Самос	1	0	-	самом 112.3 / 17.7	-	left out: a slip of "самом" more often than meant	Самос
-Самоса	0	0	-	-	-	left out: its nominative "Самос" is	Самос
-Самосе	0	0	-	-	-	left out: its nominative "Самос" is	Самос
-Самосом	0	0	-	-	-	left out: its nominative "Самос" is	Самос
+Самоса	0	0	-	-	sure	name	Самос
+Самосе	0	0	-	-	sure	name	Самос
+Самосом	0	0	-	-	sure	name	Самос
 Самосу	0	0	-	самому 11.0 / 3.6	-	left out: a slip of "самому" more often than meant	Самос
 Самотраки	0	0	-	-	sure	name	Самотраки
 Самсун	0	0	-	самсунг 0.1 / 17.7	sure	name	Самсун
@@ -10960,10 +10960,10 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Херсонский район	0	0	-	-	-	not taken: several words, each typed as a word of its own	Херсонский район
 Херсону	0	0	-	-	sure	name	Херсон
 Хива	0	0	-	жива 6.2 / 3.0	-	left out: a slip of "жива" more often than meant	Хива
-Хиве	0	0	-	зиве 0.1 / 4.1	-	left out: its nominative "Хива" is	Хива
+Хиве	0	0	-	зиве 0.1 / 4.1	sure	name	Хива
 Хивой	0	0	-	живой 3.9 / 0.5	-	left out: a slip of "живой" more often than meant	Хива
 Хиву	0	0	-	живу 6.5 / 2.9	-	left out: a slip of "живу" more often than meant	Хива
-Хивы	0	0	-	живы 2.8 / 2.8	-	left out: its nominative "Хива" is	Хива
+Хивы	0	0	-	живы 2.8 / 2.8	-	left out: a slip of "живы" as often as meant	Хива
 Хиджаз	0	0	-	-	sure	name	Хиджаз
 Хиджаза	0	0	-	-	sure	name	Хиджаз
 Хиджазе	0	0	-	-	sure	name	Хиджаз
