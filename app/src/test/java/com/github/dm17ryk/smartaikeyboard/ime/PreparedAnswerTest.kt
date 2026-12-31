@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -77,6 +78,70 @@ class PreparedAnswerTest {
         }
     }
 
+    @Test
+    fun `Space and Enter of the digit pad find them done too`() {
+        endedBy(" ") { pad(); descendants(keyboard.keysContainer).first { it.contentDescription == service.getString(R.string.key_name_space) } }
+        keyboard.close()
+        endedBy("") { pad(); enterKey() }
+    }
+
+    /** With two thumbs Space goes down while the last letter is still under the other one: the searches are for the whole word. */
+    @Test
+    fun `Space pressed before the last letter is lifted finds the searches done`() {
+        start()
+        type(TEXT.dropLast(1))
+        val c = corrector()!!
+        val letter = letterKey(TEXT.takeLast(1))
+        touch(letter, MotionEvent.ACTION_DOWN)
+        touch(keysSpace(), MotionEvent.ACTION_DOWN)
+        settle()
+        touch(letter, MotionEvent.ACTION_UP)
+        settle()
+        val words = c.searchCount.get()
+        val merges = c.mergeSearchCount.get()
+        touch(keysSpace(), MotionEvent.ACTION_UP)
+        assertEquals("merge searches of the key", 0, c.mergeSearchCount.get() - merges)
+        assertEquals("word searches of the key", 0, c.searchCount.get() - words)
+        assertEquals("$MENDED ", field.text.toString())
+    }
+
+    /** A short slide on Space types nothing and changes no language: the word goes on, and only its next letter starts the searches. */
+    @Test
+    fun `after a slide on Space that came to nothing only the next letter starts the searches`() {
+        start()
+        type(TEXT.dropLast(1))
+        val text = field.text.toString()
+        touch(keysSpace(), MotionEvent.ACTION_DOWN)
+        touch(keysSpace(), MotionEvent.ACTION_MOVE, SLIDE_DP)
+        touch(keysSpace(), MotionEvent.ACTION_UP, SLIDE_DP)
+        settle()
+        assertEquals("the slide types nothing", text, field.text.toString())
+        val c = corrector()!!
+        val slid = c.mergeSearchCount.get()
+        tap(TEXT.takeLast(1)) // no word as it stands: with known words alone no merge is looked for
+        settle()
+        val once = c.mergeSearchCount.get()
+        assertTrue("the next letter starts them", once > slid)
+        tap("а")
+        settle()
+        assertEquals("the letter after it does not", once, c.mergeSearchCount.get())
+        assertEquals(text + TEXT.takeLast(1) + "а", field.text.toString())
+    }
+    private fun pad() {
+        LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }.apply { isAccessible = true }
+            .invoke(service, DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_PAD))
+        idle()
+        settle()
+    }
+
+    /** [dp]: how far the finger is from the key's middle, to the right. */
+    private fun touch(key: View, action: Int, dp: Int = 0) {
+        val at = SystemClock.uptimeMillis()
+        key.dispatchTouchEvent(MotionEvent.obtain(at, at, action, key.width / 2f + dp * key.resources.displayMetrics.density, key.height / 2f, 0))
+        idle()
+        report()
+    }
+
     /** [TEXT] ended by a tap on [key], which types [end]: no search between the lifted finger and the text with its word mended. */
     private fun endedBy(end: String, key: () -> View) {
         start()
@@ -96,6 +161,7 @@ class PreparedAnswerTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun enterKey() = (viewField("specialIconButtons") as Map<SpecialKey, View>).getValue(SpecialKey.ENTER)
+
     // ------------------------------------------------------------------ the keyboard and the field
 
     /** The keyboard on a field holding [text], its caps asked for by [caps] (an InputType flag). */
@@ -131,10 +197,9 @@ class PreparedAnswerTest {
     /** Taps the letter key labelled [label] (in any case) on the keys, as a finger does. */
     private fun tap(label: String) {
         press(letterKey(label))
-
     }
 
-    /** A tap; the suggestions' thread is done before the finger is lifted ([settled]), as a phone's is in most taps. */
+    /** A tap; the suggestions' thread is done before the finger is lifted ([settle]), as a phone's is in most taps. */
     private fun press(key: View, lifted: () -> Unit = {}) {
         val at = SystemClock.uptimeMillis()
         key.dispatchTouchEvent(MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, key.width / 2f, key.height / 2f, 0))
@@ -190,6 +255,8 @@ class PreparedAnswerTest {
         /** A word no list has ("шо"), then one with a slip: the merge looks for one word in both. */
         const val TEXT = "ну шо сказл"
         const val MENDED = "Ну шо сказал"
+        /** Over the 6 dp that make a slide, under the 48 dp that change the language. */
+        const val SLIDE_DP = 20
         const val PAUSE_MS = 400L
         const val TAP_MS = 60L
     }
