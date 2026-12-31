@@ -46,6 +46,8 @@ class SpaceSwipeController(
     private val cursorLines: () -> Boolean = { true },
     /** How long a press is held before it is a hold (#39), in ms; read when each press starts. */
     private val longPressMs: () -> Long = { KeyboardStyle.DEFAULT_LONG_PRESS_MS.toLong() },
+    /** A finger went down on the space bar: a space may follow (#1177). */
+    private val onDown: () -> Unit = {},
     private val onSpaceLabelOffset: (Float) -> Unit,
     private val onSpaceLabelReset: () -> Unit,
     private val startSwipeThresholdPx: Int = dp(spaceView, 6f),
@@ -81,6 +83,7 @@ class SpaceSwipeController(
                 MotionEvent.ACTION_DOWN -> {
                     finished = false
                     v.isPressed = true // sinks the keycap
+                    onDown()
                     downX = e.rawX
                     downY = e.rawY
                     downTouch = tapTouch(e.x, e.y, v.width, v.height, letterWidthPx())
