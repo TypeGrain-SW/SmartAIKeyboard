@@ -1692,7 +1692,9 @@ class Corrector(
                 else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness),
                     // Not a word with a capital anywhere, a sentence start included: "Бонковская" is a name; nor a
                     // real word the dictionary lacks one slip from another, "перифразировать" (#848).
-                    rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
+                    rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords,
+                    // Not for a user who wants fewer corrections: this word may score below the typed one (#1122).
+                    unknownScore = typedScore.takeIf { boldness >= 0 })
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
                 val oneSlip = if (bySpelling != null || lastLost != null || !touched || learned.isNotEmpty()) null
                 else neighbourSlipBefore(lower, byKeys.text, ranked) ?: farKeyBefore(lower, byKeys.text, ranked)
@@ -2268,11 +2270,12 @@ class Corrector(
      * though "адвоката" is one slip away too), and leaves out a likely name, a Latin word after
      * another script, and a word the user has fixed by hand; a word known as typed never gets here.
      */
-    private fun spellingSlipPick(typed: String, slipped: List<Suggestion>, pool: List<Suggestion>, keepScore: Double, rareOk: Boolean = false): Suggestion? {
+    private fun spellingSlipPick(typed: String, slipped: List<Suggestion>, pool: List<Suggestion>, keepScore: Double, rareOk: Boolean = false, unknownScore: Double? = null): Suggestion? {
         if (slipped.isEmpty() || typed.length < MIN_SPELLING_SLIP) return null
         val eligible = pool.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated = true) }
         val top = eligible.firstOrNull() ?: return null
         if (slipped.none { it === top }) return null
+        if (rareOk && unknownScore != null && isClearSoundAlike(typed, top, eligible, unknownScore)) return top
         // A rarer word only in a long word that is no missing form ([rareOk]), for a slip in the stem:
         // in the ending the typed word is often another form the dictionary lacks (#803).
         val common = isCommon(top.text)
@@ -2281,6 +2284,25 @@ class Corrector(
         val next = eligible.firstOrNull { !isSameWord(it, top, eligible) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, keepScore)
         return top.takeIf { lead >= if (common) config.spellingSlipLead else config.spellingSlipRareLead }
+    }
+
+    /**
+     * Whether [top], one vowel written for another by its sound ([SOUND_ALIKE_VOWELS]) in the stem of the unknown word [typed], is
+     * its one clear reading (#1122): "ключивые" is "ключевые" and "дезайн" "дизайн". With such a slip the letters of [typed] still
+     * read like a word, so its own score ([unknownScore]) may be a little higher; no other reading may be near ([SOUND_ALIKE_NEXT_LEAD]).
+     * Only in a language where such slips are counted for rarer words too, and in a word shorter than [rareSpellingSlipLength]:
+     * in a longer one the rarer words' rule of [spellingSlipPick] decides. The caller leaves out the real
+     * words the dictionary lacks ([SpellingSlips.realWords]: "интраверт"), which tools/dict_paradigms finds with these same limits.
+     */
+    private fun isClearSoundAlike(typed: String, top: Suggestion, readings: List<Suggestion>, unknownScore: Double): Boolean {
+        if (rareSpellingSlipLength == Int.MAX_VALUE || typed.length !in MIN_SOUND_ALIKE until rareSpellingSlipLength) return false
+        if (top.text.length != typed.length) return false
+        val at = typed.indices.singleOrNull { typed[it] != top.text[it] } ?: return false
+        if (setOf(typed[at], top.text[at]) !in SOUND_ALIKE_VOWELS) return false
+        val ending = SOUND_ALIKE_ENDING + if (typed.endsWith(REFLEXIVE)) REFLEXIVE.length else 0
+        if (typed.length - 1 - at < ending || top.score - unknownScore < SOUND_ALIKE_TYPED_LEAD) return false
+        val next = readings.firstOrNull { !isSameWord(it, top, readings) }
+        return next == null || top.score - next.score >= SOUND_ALIKE_NEXT_LEAD
     }
 
     /**
@@ -2679,6 +2701,10 @@ class Corrector(
      * letter the word list has as an abbreviation does not. Only in a language whose short words are typed onto their
      * neighbours ([gluedParticles], Russian): in Hebrew such a letter is a prefix, and in English "a" and "i" were
      * dropped 13 times in 980 glued pairs of running text, too few for the stray letters that would then stay.
+     *
+     * A form the dictionary lacks ("линуксах", [generatedForms]) has no pairs. How common its ending is after the letter
+     * tells there (#1116): the two words go in where it is clearly more common than elsewhere ([GLUED_FORM_FIT], "в линуксах"),
+     * are only offered where it is a little more common, and the letter goes as before where it is not.
      */
     private fun gluedFirstWord(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
         if (gluedParticles.isEmpty() || typed.length < 3 || picked.kind != Kind.CORRECTION) return null
@@ -2687,7 +2713,14 @@ class Corrector(
         val leftId = lexicon.rank(left)?.takeIf { it < GLUED_FIRST_WORDS } ?: return null
         if (typed[1] == typed[0] || (geometry.neighbourDistance(typed[1], typed[0]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE) return null
         if (touch != null && maxOf(abs(touch.dx), abs(touch.dy)) >= SLIPPED_TOUCH) return null
-        val rightId = lexicon.rank(picked.text) ?: return null
+        val rightId = lexicon.rank(picked.text)
+        if (rightId == null) {
+            val fit = bigrams?.endingLogRatio(leftId, picked.text)?.takeIf { it > 0.0 } ?: return null
+            // The same reading of the word, with a missed space in the place of the stray letter.
+            val score = picked.score + config.alpha * (picked.cost - config.splitCost)
+            val split = Suggestion("$left ${picked.text}", score, config.splitCost, Kind.SPLIT)
+            return GluedParticle(if (fit >= GLUED_FORM_FIT) Pick(split.text) else Pick(null, Kept.OFFERED), split)
+        }
         val split = split(left, picked.text, splitLogProb(context, left, picked.text) ?: return null, config.splitCost)
         if (picked.score - split.score > GLUED_FIRST_LEAD) return null
         return GluedParticle(if (bigrams?.hasPair(leftId, rightId) == true) Pick(split.text) else Pick(null, Kept.OFFERED), split)
@@ -4852,6 +4885,9 @@ class Corrector(
 
         /** The most the word without its first letter may lead the two words by where the letter is kept ([gluedFirstWord]). */
         private const val GLUED_FIRST_LEAD = 3.0
+
+        /** How much more common an ending must be after a one-letter word than elsewhere (natural log) for the two to go in ([gluedFirstWord], #1116). */
+        private const val GLUED_FORM_FIT = 1.0
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
@@ -4868,6 +4904,19 @@ class Corrector(
         private const val FAR_BEFORE_TWO_CHANGES_LEAD = -0.5
         private const val FAR_BEFORE_OTHER_LENGTH_LEAD = 1.0
         private const val FAR_BEFORE_NEXT_LEAD = 0.7
+
+        /**
+         * Letters an unknown word must have, how many must follow the slip, and the leads over keeping it and over the next
+         * reading, for a sound-alike word to go in ([isClearSoundAlike], #1122). With one such slip in a thousand letters this mends
+         * 14 more of 100,000 typed Russian words and changes 1 rare one, a foreign name in lower case as a rule. A slip in the last
+         * letters is as often another form of the word, also before the [REFLEXIVE] ending ("родившейся" is no "родившийся").
+         */
+        private val SOUND_ALIKE_VOWELS = setOf(setOf('е', 'и'), setOf('о', 'а'))
+        private const val MIN_SOUND_ALIKE = 6
+        private const val SOUND_ALIKE_ENDING = 3
+        private const val REFLEXIVE = "ся"
+        private const val SOUND_ALIKE_TYPED_LEAD = -3.5
+        private const val SOUND_ALIKE_NEXT_LEAD = 6.0
 
         /**
          * Letters an unknown word must have, and the leads over keeping it, over other words one slip away and over the
