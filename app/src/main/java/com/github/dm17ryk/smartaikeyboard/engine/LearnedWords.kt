@@ -56,7 +56,10 @@ enum class RemovedReason(val code: String) {
 
 /**
  * One learned word. [added] and [lastUsed] are epoch ms, 0 when not known (words learned before
- * this was kept). [kept]: the user checked it, so clean-ups and reviews leave it alone.
+ * this was kept). [kept]: the user checked it, so clean-ups and reviews leave it alone. [asked]: when the
+ * user last asked for the word by hand (added, edited into, moved here, restored, checked, undone back or
+ * picked), epoch ms; 0 when never, or not known (a row from before #750). The keyboard's own learning never
+ * sets it: it is what a deletion known only later is compared with ([TextMerge][com.github.dm17ryk.smartaikeyboard.store.TextMerge]).
  */
 data class LearnedWord(
     val word: String,
@@ -65,9 +68,13 @@ data class LearnedWord(
     val added: Long,
     val lastUsed: Long,
     val kept: Boolean = false,
+    val asked: Long = 0L,
 )
 
-/** A word taken out of the learned words, kept so it can be restored. [note]: the new spelling of an edit. */
+/**
+ * A word taken out of the learned words, kept so it can be restored. [note]: the new spelling of an edit. Its
+ * [entry] has no [LearnedWord.asked]: the user no longer asks for it, and one who restores it asks for it then.
+ */
 data class RemovedWord(val entry: LearnedWord, val removedAt: Long, val reason: RemovedReason, val note: String? = null) {
     val word: String get() = entry.word
 }
@@ -80,7 +87,8 @@ enum class WordSort { NEWEST, MOST_USED }
  * their own). Words are kept lowercase, as the corrector keeps them.
  *
  * Saved as text: a header line, then one tab-separated line per word ("w") and per removed word
- * ("r"). The file of older versions, one word per line, is read as words of unknown source.
+ * ("r"). A word's [LearnedWord.asked] is one more field at the end of its line, when there is one: a build that
+ * does not know it reads the line without it. The file of older versions, one word per line, is read as words of unknown source.
  * Changed on the main thread and saved on a worker: every method is synchronized.
  */
 class LearnedWords {
@@ -126,22 +134,32 @@ class LearnedWords {
             if (source != WordSource.HAND) return false
             unsetRemoved(gone)
         }
-        setWord(w, LearnedWord(w, source, max(1, count), now, now))
+        setWord(w, LearnedWord(w, source, max(1, count), now, now, asked = if (source in INSISTED) now else 0L))
         return true
     }
 
     /**
      * The user insisted on a word learned only by use ([WordSource.TYPED], [WordSource.UNKNOWN]): it is
      * theirs now, from [source] ([Corrector.addUserWord], #753). [inUse]: as it is put in (an undo, a
-     * pick), a use counted here, as [add] counts it, at [now]. A word added by hand ([WordSource.HAND]) counts as
-     * added [now]: an older file's deletion from before that must not take it (#750). Returns false when nothing changed.
+     * pick), a use counted here, as [add] counts it, at [now]. Returns false when nothing changed.
      */
     @Synchronized fun insist(word: String, source: WordSource, now: Long, inUse: Boolean = false): Boolean {
         val w = wordKey(normalize(word))
         val e = words[w] ?: return false
         if (e.source !in UNCLAIMED || source in UNCLAIMED) return false
-        val own = e.copy(source = source, added = if (source == WordSource.HAND) now else e.added)
+        val own = e.copy(source = source, asked = if (source in INSISTED) max(e.asked, now) else e.asked)
         setWord(w, if (inUse) own.copy(count = e.count + 1, lastUsed = now) else own)
+        return true
+    }
+
+    /**
+     * The user asked by hand for a word that is there already, and their own ([LearnedWord.asked], #750). Returns
+     * false when it is not a learned word.
+     */
+    @Synchronized fun ask(word: String, now: Long): Boolean {
+        val w = wordKey(normalize(word))
+        val e = words[w] ?: return false
+        setWord(w, e.copy(asked = max(e.asked, now)))
         return true
     }
 
@@ -159,19 +177,20 @@ class LearnedWords {
         val e = words.remove(w) ?: return false
         noteWord(w, moved = false)
         unsetRemoved(removedKey(w)) // re-inserted last: the newest removal
-        setRemoved(w, RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid)))
+        setRemoved(w, RemovedWord(e.copy(asked = 0L), now, reason, note?.let(::normalize)?.takeIf(::isValid)))
         while (removed.size > MAX_REMOVED) unsetRemoved(removed.keys.first())
         return true
     }
 
     /**
      * Brings a removed word back as it was; a deleted name ([removeName]) only comes off the list, it was
-     * no word. Returns false when it is not in the removed list.
+     * no word. [now]: when the user asked for it back ([LearnedWord.asked]); when a deletion that failed is
+     * undone, the time it had ([askedFor]). Returns false when it is not in the removed list.
      */
-    @Synchronized fun restore(word: String): Boolean {
+    @Synchronized fun restore(word: String, now: Long = 0L): Boolean {
         val w = normalize(word)
         val r = unsetRemoved(removedKey(w)) ?: return false
-        if (wordKey(w) !in words && r.entry.source != WordSource.NAME) setWord(r.entry.word, r.entry)
+        if (wordKey(w) !in words && r.entry.source != WordSource.NAME) setWord(r.entry.word, r.entry.copy(asked = now))
         return true
     }
 
@@ -240,6 +259,12 @@ class LearnedWords {
         return removed.values.mapNotNull { r -> r.note?.takeIf(gone::isWord)?.let { r.word to it } }.toMap()
     }
 
+    /** When the user last asked for each learned form of [word]: what [forget] is about to drop, for [restore] when the deletion comes to nothing. */
+    @Synchronized fun askedFor(word: String): Map<String, Long> {
+        val gone = ForgottenWord(word)
+        return words.values.filter { gone.isWord(it.word) }.associate { it.word to it.asked }
+    }
+
     /** Puts [notes] ([notesNaming]) back on the words still on the Removed list; one with another note by now keeps that. */
     @Synchronized fun putBackNotes(notes: Map<String, String>) {
         for ((w, note) in notes) removed[w]?.let { if (it.note == null) setRemoved(w, it.copy(note = note)) }
@@ -268,10 +293,10 @@ class LearnedWords {
             if (written == from || !isValid(written) || Lexicon.folded(from) != Lexicon.folded(written)) return false
             words.remove(from)
             noteWord(from, moved = false)
-            setWord(written, e.copy(word = written))
+            setWord(written, e.copy(word = written, asked = max(e.asked, now)))
             return true
         }
-        val merged = joined(e, to)
+        val merged = joined(e, to, now)
         remove(from, RemovedReason.EDITED, now, note = to)
         unsetRemoved(removedKey(to))
         setWord(to, merged)
@@ -279,34 +304,35 @@ class LearnedWords {
     }
 
     /**
-     * Takes in [e] of another language's list, edited to [word] (#1086): with its uses and marks, as [rename] keeps them.
+     * Takes in [e] of another language's list, edited to [word] at [now] (#1086): with its uses and marks, as [rename] keeps them.
      * Returns false when [word] is no word.
      */
-    @Synchronized fun takeIn(e: LearnedWord, word: String): Boolean {
+    @Synchronized fun takeIn(e: LearnedWord, word: String, now: Long): Boolean {
         val to = wordKey(normalize(word))
         if (!isValid(to)) return false
-        val merged = joined(e, to)
+        val merged = joined(e, to, now)
         unsetRemoved(removedKey(to))
         setWord(to, merged)
         return true
     }
 
-    /** [e] as the word [to], together with what the list has of [to] already. */
-    private fun joined(e: LearnedWord, to: String): LearnedWord = words[to]?.let { t ->
+    /** [e] as the word [to], which the user asked for at [now], together with what the list has of [to] already. */
+    private fun joined(e: LearnedWord, to: String, now: Long): LearnedWord = (words[to]?.let { t ->
         t.copy(
             count = t.count + e.count,
             added = listOf(t.added, e.added).filter { it > 0 }.minOrNull() ?: 0L,
             lastUsed = max(t.lastUsed, e.lastUsed),
             kept = t.kept || e.kept,
+            asked = max(t.asked, e.asked),
         )
-    } ?: e.copy(word = to)
+    } ?: e.copy(word = to)).let { it.copy(asked = max(it.asked, now)) }
 
-    /** Marks the word checked (or not). Returns false when it is not a learned word or already so. */
-    @Synchronized fun setKept(word: String, kept: Boolean): Boolean {
+    /** Marks the word checked (or not) at [now]: one checked is one the user wants. Returns false when it is not a learned word or already so. */
+    @Synchronized fun setKept(word: String, kept: Boolean, now: Long = 0L): Boolean {
         val w = wordKey(normalize(word))
         val e = words[w] ?: return false
         if (e.kept == kept) return false
-        setWord(w, e.copy(kept = kept))
+        setWord(w, e.copy(kept = kept, asked = if (kept) max(e.asked, now) else e.asked))
         return true
     }
 
@@ -456,7 +482,11 @@ class LearnedWords {
 
     @Synchronized fun save(out: Appendable) {
         out.append(HEADER).append('\n')
-        words.values.forEach { e -> out.appendEntry("w", e).append('\n') }
+        words.values.forEach { e ->
+            out.appendEntry("w", e)
+            if (e.asked > 0L) out.append('\t').append(e.asked.toString())
+            out.append('\n')
+        }
         removed.values.forEach { r ->
             out.appendEntry("r", r.entry).append('\t').append(r.removedAt.toString()).append('\t')
                 .append(r.reason.code).append('\t').append(r.note.orEmpty()).append('\n')
@@ -493,7 +523,9 @@ class LearnedWords {
         /** Longer "words" are not words. */
         const val MAX_WORD_LENGTH = 64
         /** A word learned only by use, or before the source was saved: the user has not insisted on it ([insist]). */
-        private val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
+        internal val UNCLAIMED = setOf(WordSource.TYPED, WordSource.UNKNOWN)
+        /** The sources of a word the user insisted on by hand ([LearnedWord.asked]). */
+        internal val INSISTED = setOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)
 
         fun normalize(word: String): String = word.trim().lowercase()
 
@@ -551,7 +583,7 @@ class LearnedWords {
         private fun LearnedWords.readLine(line: String) {
             val f = line.split('\t')
             when (f.firstOrNull()) {
-                "w" -> putWord(entryOf(f) ?: return)
+                "w" -> putWord((entryOf(f) ?: return).copy(asked = f.getOrNull(7)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L))
                 "r" -> {
                     val e = entryOf(f) ?: return
                     if (f.size < 9) return
@@ -571,14 +603,18 @@ class LearnedWords {
             // next start, even after the user removed the word.
             val key = wordKey(e.word)
             if (key != e.word) noteWord(e.word, moved = false)
-            val own = e.copy(word = key, count = max(1, e.count))
             val there = words[key]
+            val asked = max(there?.asked ?: 0L, e.asked) // one word: the later time the user asked for it (#750)
+            val own = e.copy(word = key, count = max(1, e.count), asked = asked)
             if (there == null || key == e.word) {
                 words[key] = own
             } else if (own.count > there.count) {
                 // The later row has the higher count: its entry replaces the kept one, and the kept row is noted
                 // changed too, or the save would delete the later row and leave the kept one as it was.
                 words[key] = own
+                noteWord(key, moved = false)
+            } else if (asked != there.asked) {
+                words[key] = there.copy(asked = asked)
                 noteWord(key, moved = false)
             }
         }
@@ -598,7 +634,7 @@ class LearnedWords {
                 noteRemoved(e.word, moved = false)
                 noteRemoved(key, moved = false)
             }
-            removed[key] = RemovedWord(e.copy(word = key, count = max(1, e.count)), at, reason, note?.let(::normalize)?.takeIf(::isValid))
+            removed[key] = RemovedWord(e.copy(word = key, count = max(1, e.count), asked = 0L), at, reason, note?.let(::normalize)?.takeIf(::isValid))
             while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
         }
 

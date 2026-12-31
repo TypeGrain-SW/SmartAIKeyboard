@@ -340,6 +340,7 @@ class PersonalStoreMergeTest {
             close()
         }
         SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.withoutAsked()
             it.execSQL("DROP TABLE moved_file") // as #741 made it
             it.version = 2
         }
@@ -416,5 +417,54 @@ class PersonalStoreMergeTest {
             assertFalse(label, pendingFile.exists())
             store.close()
         }
+    }
+
+    /** The learned words' table as the versions before 4 made it, with the rows it has. */
+    private fun SQLiteDatabase.withoutAsked() {
+        val old = "lang, word, seq, source, count, added, last_used, kept, changed_at"
+        execSQL("ALTER TABLE learned_word RENAME TO now_learned")
+        execSQL(
+            "CREATE TABLE learned_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, source TEXT NOT NULL, count INTEGER NOT NULL, " +
+                "added INTEGER NOT NULL, last_used INTEGER NOT NULL, kept INTEGER NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(lang, word)) WITHOUT ROWID",
+        )
+        execSQL("INSERT INTO learned_word($old) SELECT $old FROM now_learned")
+        execSQL("DROP TABLE now_learned")
+    }
+
+    @Test
+    fun `a full database of version 3 keeps every row, without a time the user asked for the words (#750)`() {
+        val many = LearnedWords().apply {
+            for (i in 0 until 6_134) add("слово$i", if (i % 3 == 0) WordSource.HAND else WordSource.TYPED, 10L + i, count = 1 + i % 7)
+            remove("слово5", RemovedReason.DELETED, 9_000L)
+        }
+        store().apply {
+            assertTrue(save("ru", many, firstModel()))
+            close()
+        }
+        fun rows(db: SQLiteDatabase, asked: String) =
+            db.rawQuery("SELECT word, seq, source, count, added, last_used, kept, changed_at$asked FROM learned_word ORDER BY seq", null).use { c ->
+                buildList { while (c.moveToNext()) add((0 until c.columnCount).joinToString("|") { c.getString(it) }) }
+            }
+        val before = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.withoutAsked()
+            it.version = 3
+            rows(it, "")
+        }
+        assertEquals(6_133, before.size)
+
+        val store = store(now = 5_000L)
+        val loaded = store.load("ru")!!
+        assertEquals(many.entries().map { it.copy(asked = 0L) }, loaded.words.entries())
+        assertTrue(loaded.words.isRemoved("слово5"))
+        // What the user asks for from now on is kept, across a restart.
+        assertTrue(loaded.words.ask("слово0", 7_000L))
+        assertTrue(store.save("ru", loaded.words, loaded.model))
+        assertEquals("one row written", 1, store.lastSavedRows)
+        store.close()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(StoreRows.SCHEMA_VERSION, db.version)
+            assertEquals("no other row touched", before.drop(1).map { "$it|0" }, rows(db, ", asked").drop(1))
+        }
+        assertEquals(7_000L, store().loadWords("ru")!!.get("слово0")!!.asked)
     }
 }

@@ -784,7 +784,7 @@ class PersonalDataTest {
             words.rename("превед", "пёсик", 6L) // on the Removed list, noted "пёсик"
             store.failingDeletions = 1
             assertEquals(lang, PersonalStore.Deleted.FAILED, answer<PersonalStore.Deleted> { delete(lang, it) }.getOrThrow())
-            assertTrue(lang, "пёсик" in words)
+            assertEquals("$lang: still asked for when it was", 6L, words.get("пёсик")?.asked)
             assertEquals(lang, "пёсик", words.removedEntries().single { it.word == "превед" }.note)
         }
         data.saver.saveNow()
@@ -963,5 +963,31 @@ class PersonalDataTest {
         override fun lastModified() = real.lastModified()
         override fun length() = real.length()
         override fun delete() = false
+    }
+
+    @Test
+    fun `a word moved here from another language outlives an older file's deletion of it (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val old = LearnedWords().apply {
+            add("привет", WordSource.TYPED, 100L)
+            forget("привет", 150L)
+        }
+        for ((at, stays) in listOf(200L to true, 120L to false)) {
+            stores.forEach(PersonalStore::close)
+            tmp.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            // The file cannot be read at first: the keyboard goes on without it.
+            val unread = stuckFile("ru", { true })
+            real.writeText(old.toText())
+            val first = startWith(mapOf("ru" to unread))
+            first.getNow("en").words.add("privet", WordSource.TYPED, 100L)
+            assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { first.moveWord("en", "privet", "ru", "привет", at, it) }.getOrThrow())
+            assertEquals("a backup has the time too", at, LearnedWords.parse(first.exportTexts(keepLeft = true).first.getValue("ru")).get("привет")!!.asked)
+            first.await()
+
+            val ru = startWith(mapOf("ru" to real)).getNow("ru").words
+            assertFalse("the file was taken in", real.exists())
+            assertEquals("moved at $at", stays, "привет" in ru)
+            assertEquals("moved at $at", !stays, ru.isRemoved("привет"))
+        }
     }
 }

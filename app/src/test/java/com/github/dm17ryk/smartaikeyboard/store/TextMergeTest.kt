@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.store
 
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
@@ -206,34 +207,79 @@ class TextMergeTest {
         forget("елка", 150L)
     }
 
-    @Test
-    fun `a word learned by use, then added by hand after the file's deletion, stays (#750)`() {
-        for (byUse in listOf(WordSource.TYPED, WordSource.UNKNOWN)) for ((at, stays) in listOf(200L to true, 120L to false)) {
-            // As the Learned words page adds a word that is there already.
-            val stored = side("ёлка", byUse, 100L).apply {
-                assertTrue(add("ёлка", WordSource.HAND, at) || insist("ёлка", WordSource.HAND, at))
-            }
-            assertEquals("$byUse, by hand at $at", stays, "ёлка" in TextMerge.words(stored, deletedAt150()).words)
-        }
-    }
+    /** The Learned words page's "Add word". */
+    private fun LearnedWords.addOnPage(word: String, now: Long) =
+        assertTrue(add(word, WordSource.HAND, now) || insist(word, WordSource.HAND, now) || ask(word, now))
 
-    /** Only a word added by hand comes back over a deletion: the keyboard's own learning, an undo and a pick too, never does. */
-    @Test
-    fun `a word undone, picked or edited in the text stays deleted, as when the deletion is known (#750)`() {
+    /** Every way the user asks for "ёлка" by hand, at a time. */
+    private val askings: Map<String, (Long) -> LearnedWords> = buildMap {
+        put("added") { at -> LearnedWords().apply { addOnPage("ёлка", at) } }
+        for (source in WordSource.entries.filter { it != WordSource.NAME }) {
+            put("added, there already as $source") { at -> side("ёлка", source, 100L).apply { addOnPage("ёлка", at) } }
+        }
+        put("another word edited into it") { at -> side("ёлкк", WordSource.TYPED, 100L).apply { assertTrue(rename("ёлкк", "ёлка", at)) } }
+        put("edited into it, there already") { at ->
+            side("ёлкк", WordSource.TYPED, 100L).apply { add("ёлка", WordSource.TYPED, 101L); assertTrue(rename("ёлкк", "ёлка", at)) }
+        }
+        put("edited into it, the Removed list cleared since") { at ->
+            side("ёлкк", WordSource.TYPED, 100L).apply { rename("ёлкк", "ёлка", at); assertTrue(clearRemoved()) }
+        }
+        put("edited into it, the old spelling dropped since") { at ->
+            side("ёлкк", WordSource.TYPED, 100L).apply { rename("ёлкк", "ёлка", at); assertTrue(dropRemoved("ёлкк")) }
+        }
+        val other = LearnedWord("elka", WordSource.TYPED, 3, 100L, 100L)
+        put("moved from another language") { at -> LearnedWords().apply { assertTrue(takeIn(other, "ёлка", at)) } }
+        put("added, then an older word moved into it") { at -> LearnedWords().apply { addOnPage("ёлка", at); assertTrue(takeIn(other, "ёлка", at)) } }
+        put("restored from the Removed list") { at ->
+            side("ёлка", WordSource.TYPED, 100L).apply { remove("ёлка", RemovedReason.DELETED, 110L); assertTrue(restore("ёлка", at)) }
+        }
+        put("checked") { at -> side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(setKept("ёлка", true, at)) } }
         for (source in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)) {
-            assertFalse("the list itself: $source", deletedAt150().add("елка", source, 200L))
-            val stored = side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(insist("ёлка", source, 200L, inUse = true)) }
-            assertFalse("the merge: $source", "ёлка" in TextMerge.words(stored, deletedAt150()).words)
+            put("$source, new") { at -> side("ёлка", source, at) }
+            put("$source, learned by use before") { at -> side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(insist("ёлка", source, at, inUse = true)) } }
         }
     }
 
     @Test
-    fun `a word the user edited another into after the file's deletion of it stays (#750)`() {
-        for ((at, stays) in listOf(200L to true, 120L to false)) {
-            val stored = side("ёлкк", WordSource.TYPED, 100L).apply { assertTrue(rename("ёлкк", "ёлка", at)) }
-            val merged = TextMerge.words(stored, deletedAt150())
-            assertEquals("edited at $at", stays, "ёлка" in merged.words)
-            assertEquals(if (stays) emptyList<String>() else listOf("елка"), merged.deleted)
+    fun `a word stays when the user asked for it by hand after the file's deletion, and goes when before (#750)`() {
+        val wrong = ArrayList<String>()
+        for ((action, asking) in askings) for ((at, stays) in listOf(200L to true, 120L to false)) {
+            val live = asking(at)
+            // As it is, and as a backup's text brings it back.
+            for ((how, stored) in listOf("" to live, " (from a backup)" to LearnedWords.parse(live.toText()))) {
+                val merged = TextMerge.words(stored, deletedAt150())
+                val held = "ёлка" in merged.words
+                if (held != stays) wrong += "$action at $at$how: ${if (held) "stayed" else "deleted"}"
+                if (held == merged.deleted.isNotEmpty()) wrong += "$action at $at$how: deleted=${merged.deleted}"
+            }
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test
+    fun `the keyboard's own learning never holds a word against the file's deletion (#750)`() {
+        val learned = mapOf(
+            "typed after it" to side("ёлка", WordSource.TYPED, 200L),
+            "used after it" to side("ёлка", WordSource.HAND, 120L).apply { assertTrue(bump("ёлка", 200L)) },
+            "a row from before the time was kept" to LearnedWords.parse("learned-words v1\nw\tёлка\thand\t1\t200\t200\t1\n"),
+            "no longer checked" to side("ёлка", WordSource.TYPED, 100L, kept = true).apply { assertTrue(setKept("ёлка", false, 200L)) },
+            "a failed deletion undone" to side("ёлка", WordSource.TYPED, 100L).apply { forget("ёлка", 200L); assertTrue(restore("ёлка")) },
+        )
+        for ((what, stored) in learned) assertEquals(what, listOf("елка"), TextMerge.words(stored, deletedAt150()).deleted)
+        // And a deletion that is known already holds against an undo or a pick, as ever.
+        for (source in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)) assertFalse(deletedAt150().add("елка", source, 200L))
+    }
+
+    @Test
+    fun `two rows of one word keep the later time the user asked for it (#750)`() {
+        for ((a, b) in listOf(200L to 0L, 0L to 200L)) {
+            fun one(asked: Long, at: Long) = LearnedWords.parse("learned-words v1\nw\tёлка\ttyped\t1\t$at\t$at\t0\t$asked\n")
+            assertEquals(200L, TextMerge.words(one(a, 10L), one(b, 20L)).words.get("ёлка")!!.asked)
+            // The two spellings of one word (#761), whichever was used more often.
+            for ((x, y) in listOf(1 to 5, 5 to 1)) {
+                val both = LearnedWords.parse("learned-words v1\nw\tצ'יפס\ttyped\t$x\t10\t10\t0\t$a\nw\tצ\u05F3יפס\ttyped\t$y\t20\t20\t0\t$b\n")
+                assertEquals(200L, both.entries().single().asked)
+            }
         }
     }
 }

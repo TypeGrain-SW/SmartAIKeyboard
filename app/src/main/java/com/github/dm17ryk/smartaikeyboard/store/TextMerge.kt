@@ -20,8 +20,8 @@ import kotlin.math.max
  * - a word on the store's Removed list stays removed: the file's learning of it is dropped, but for a
  *   word the user added by hand there ([WordSource.HAND]), which comes back off the list;
  * - a word on the file's Removed list is deleted from the store as the user deletes one
- *   ([MergedWords.deleted]: every form of it, [ForgottenWord]), but for a word the user added by hand
- *   in the store after that deletion, or edited another word into, which stays (#750).
+ *   ([MergedWords.deleted]: every form of it, [ForgottenWord]), but for a word the user asked
+ *   for by hand after that deletion ([LearnedWord.asked]), which stays (#750).
  * Otherwise the learned words are merged word by word and the model's counts added.
  */
 internal object TextMerge {
@@ -42,13 +42,10 @@ internal object TextMerge {
         val storedRemoved = stored.removedEntries().associateBy { it.word }
         val laterRemoved = later.removedEntries()
         val deletionOf = laterRemoved.associateBy { BlockedWords.key(it.word) }.toMutableMap()
-        // Added by hand after the file deleted it, or edited into (the old spelling's note has the time): the file
-        // never heard of that, and its deletion is over (#750).
-        val byHand = stored.entries().filter { it.source == WordSource.HAND }.map { it.word to it.added } +
-            storedRemoved.values.mapNotNull { r -> r.note?.takeIf { it in stored }?.let { it to r.removedAt } }
-        for ((word, at) in byHand) {
-            val key = BlockedWords.key(word)
-            if (deletionOf[key].let { it != null && at > it.removedAt }) deletionOf -= key
+        // Asked for by hand after the file deleted it: the file never heard of that, and its deletion is over (#750).
+        for (e in stored.entries()) {
+            val key = BlockedWords.key(e.word)
+            if (deletionOf[key].let { it != null && e.asked > it.removedAt }) deletionOf -= key
         }
         val deleted = laterRemoved.map { it.word }.filter { BlockedWords.key(it) in deletionOf }
         val gone = BlockedWords.of(deleted)
@@ -77,24 +74,21 @@ internal object TextMerge {
 
     /**
      * One word learned on both sides: the counts added, the first and last use. A source the user insisted on
-     * ([INSISTED]) wins over one learned by use, whatever the last use (#750); else it is the newer row's. A word
+     * ([LearnedWords.INSISTED]) wins over one learned by use, whatever the last use (#750); else it is the newer row's. A word
      * the user checked on either side stays checked, as when two are joined by an edit ([LearnedWords.rename]).
      */
     private fun both(stored: LearnedWord, later: LearnedWord): LearnedWord {
         val source = when {
-            stored.source in INSISTED && later.source in BY_USE -> stored.source
-            later.source in INSISTED && stored.source in BY_USE -> later.source
+            stored.source in LearnedWords.INSISTED && later.source in LearnedWords.UNCLAIMED -> stored.source
+            later.source in LearnedWords.INSISTED && stored.source in LearnedWords.UNCLAIMED -> later.source
             else -> (if (later.lastUsed >= stored.lastUsed) later else stored).source
         }
         val added = listOf(stored.added, later.added).filter { it > 0 }.minOrNull() ?: 0L
         return LearnedWord(
             stored.word, source, stored.count + later.count, added, max(stored.lastUsed, later.lastUsed), stored.kept || later.kept,
+            asked = max(stored.asked, later.asked),
         )
     }
-
-    /** The sources of a word the user insisted on, and of one learned only by use. */
-    private val INSISTED = setOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)
-    private val BY_USE = setOf(WordSource.TYPED, WordSource.UNKNOWN)
 
     /**
      * [stored] and [later] as one model of [lang]: every count added (the touches' count and sums too),

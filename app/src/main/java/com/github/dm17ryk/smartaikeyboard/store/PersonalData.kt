@@ -269,7 +269,7 @@ class PersonalData @VisibleForTesting internal constructor(
             fun leave() = source.words.remove(word, RemovedReason.EDITED, now)
             val entry = source.words.get(word)
             when {
-                entry == null || !target.words.takeIn(entry, to) -> Edited.UNCHANGED
+                entry == null || !target.words.takeIn(entry, to, now) -> Edited.UNCHANGED
                 store.broken -> Edited.NOT_KEPT.also { leave() }
                 store.save(home, target.words, target.model) && leave() && store.save(from, source.words, source.model) -> Edited.SAVED
                 else -> {
@@ -307,6 +307,7 @@ class PersonalData @VisibleForTesting internal constructor(
     fun deleteWord(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
             val notes = data.words.notesNaming(word)
+            val asked = data.words.askedFor(word)
             val forms = data.words.forget(word, now)
             val counts = data.model.forgetWord(word)
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
@@ -315,7 +316,7 @@ class PersonalData @VisibleForTesting internal constructor(
                 deleted = store.deleteWord(lang, word, data.words, data.model)
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
-                    forms.forEach { data.words.restore(it) }
+                    forms.forEach { data.words.restore(it, asked[it] ?: 0L) }
                     data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
@@ -372,6 +373,7 @@ class PersonalData @VisibleForTesting internal constructor(
         with(lang, { data ->
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
             val notes = data.words.notesNaming(word)
+            val asked = data.words.askedFor(word)
             val learned = data.words.forget(word, now)
             // A word learned meanwhile is deleted as any word: its counts go whatever the dictionary said.
             val counts = if (withCounts || learned.isNotEmpty()) data.model.forgetWord(word) else emptyList()
@@ -381,7 +383,7 @@ class PersonalData @VisibleForTesting internal constructor(
                 deleted = store.deleteName(lang, word, data.words, data.model, withCounts || learned.isNotEmpty())
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
-                    (learned + marked).forEach { data.words.restore(it) }
+                    (learned + marked).forEach { data.words.restore(it, asked[it] ?: 0L) }
                     data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }

@@ -273,7 +273,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
         val removed = words.removedList(Casing.of(lang).lower(query))
         if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
-        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word) }) }) }
+        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word, now()) }) }) }
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
@@ -382,7 +382,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             .setTitle(e.word)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> change({ it.setKept(e.word, !e.kept) })
+                    0 -> change({ it.setKept(e.word, !e.kept, now()) })
                     1 -> editWord(e.word)
                     2 -> delete(e.word)
                     3 -> neverSuggest(e.word, !blocked)
@@ -442,12 +442,15 @@ private class LearnedWordsScreen(private val ctx: Context) {
             report(ctx.getString(R.string.learned_no_language))
         } else {
             // A word learned only by use becomes the user's own: a misspelling among them stays as typed (#753).
-            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) }, home) { edited ->
-                if (edited != null && edited != PersonalData.Edited.UNCHANGED) show(home)
+            // One that is their own already keeps that the user asked for it again (#750); the page says it is there.
+            var there = false
+            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) || it.ask(w, now()).also { own -> there = own } }, home) { edited ->
+                val already = there || edited == PersonalData.Edited.UNCHANGED
+                if (edited != null && !already) show(home)
                 report(
-                    when (edited) {
-                        null -> ctx.getString(R.string.learned_change_failed)
-                        PersonalData.Edited.UNCHANGED -> ctx.getString(R.string.learned_already, w)
+                    when {
+                        edited == null -> ctx.getString(R.string.learned_change_failed)
+                        already -> ctx.getString(R.string.learned_already, w)
                         else -> null
                     },
                 )
