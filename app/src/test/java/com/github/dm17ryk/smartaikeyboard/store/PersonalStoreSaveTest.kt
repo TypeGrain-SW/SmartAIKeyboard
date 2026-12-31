@@ -807,6 +807,28 @@ class PersonalStoreSaveTest {
     }
 
     @Test
+    fun `a word stored later stays through the move of an old text file too, and the note for it goes (#841)`() {
+        val wordsText = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("old words") }
+        fun texts(now: Long) = PersonalStore(dbFile, asideDir, { now }, textFile = ::textOf, pendingFile = pendingFile).also { opened += it }
+        saved(words(), model()).close()
+        val first = texts(2_000L)
+        val words = first.loadWords("ru")!!.apply { forget("кот", 2_000L) }
+        first.failingDeletions = 1
+        assertEquals(PersonalStore.Deleted.PENDING, first.deleteWord("ru", "кот", words, model().apply { forgetWord("кот") }))
+        assertTrue("noted for the text file", notesFile.readText().contains("кот"))
+        first.close()
+        onOlderBuild { assertTrue(it.bump("кот", 3_000L)) }
+
+        val store = texts(4_000L)
+        assertTrue("кот" in store.load("ru")!!.words)
+        assertFalse("the line ended", pendingFile.exists())
+        assertFalse("and its note", notesFile.exists())
+        assertTrue(store.moveWordsIn("ru", wordsText) { words() })
+        assertTrue("кот" in store.loadWords("ru")!!)
+        assertFalse(store.loadWords("ru")!!.isRemoved("кот"))
+    }
+
+    @Test
     fun `a line of a build before the time was written is made as before (#841)`() {
         saved(words(), model()).close()
         pendingFile.parentFile!!.mkdirs()
