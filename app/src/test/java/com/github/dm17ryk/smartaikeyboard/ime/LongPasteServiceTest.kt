@@ -86,6 +86,14 @@ class LongPasteServiceTest {
     }
 
     @Test
+    fun `the chip's paste of a long copy reads nothing either`() {
+        reads.clear()
+        call("pasteToolbarText", long(20_000), true)
+        idle()
+        assertEquals(emptyList<Pair<String, Int>>(), reads)
+    }
+
+    @Test
     fun `an app that reports nothing is read a moment later`() {
         reads.clear()
         paste(long(20_000))
@@ -205,6 +213,12 @@ class LongPasteServiceTest {
     }
 
     private inner class Editor(target: InputConnection) : InputConnectionWrapper(target, true) {
+        // What is read before the text goes in finds the app idle: only the reads after it wait for the paste.
+        override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            reads.clear()
+            return super.commitText(text, newCursorPosition)
+        }
+
         private fun <T> read(name: String, size: Int, answer: () -> T): T {
             reads.add(name to size)
             return answer()
