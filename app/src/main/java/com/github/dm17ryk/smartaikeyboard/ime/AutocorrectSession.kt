@@ -2532,19 +2532,19 @@ class AutocorrectSession(
      * The dictionary searches [mergeAccidentalSpaces] needs once the word being typed ends, for another thread to run
      * ahead (#1177): [c] keeps what they find, so the key that ends the word does not search on the main thread.
      * [c] is the corrector the word will be read by. The text is not read and nothing is decided here. Null when no
-     * merge will be looked for.
+     * merge will be looked for. It stops before the next search once its argument says that nobody waits for it.
      */
-    fun mergesAhead(c: Corrector): (() -> Unit)? {
+    fun mergesAhead(c: Corrector): ((wanted: () -> Boolean) -> Unit)? {
         val asTyped = currentWord
         if (!correctionEnabled || !autoCorrectEnabled || attached || inAddress || asTyped.isEmpty() || hasUncheckedMark(asTyped)) return null
         val typed = unmixed(asTyped)
         val runs = (previousWords.size downTo 1).map(previousWords::takeLast)
             .filter { parts -> parts.none { it.entryStart != null || hyphenAtEnd(it.typed) } }
         if (runs.isEmpty() || hyphenAtEnd(typed)) return null
-        return {
+        return { wanted ->
             // The longest run first, and no further once one is joined, as the merge itself goes.
             runs.firstOrNull { parts ->
-                c.tryMerge(parts.map { it.typed } + typed, parts[0].run { said ?: scoredAfter }, parts.map { it.committed } + typed) != null
+                !wanted() || c.tryMerge(parts.map { it.typed } + typed, parts[0].run { said ?: scoredAfter }, parts.map { it.committed } + typed) != null
             }
         }
     }
