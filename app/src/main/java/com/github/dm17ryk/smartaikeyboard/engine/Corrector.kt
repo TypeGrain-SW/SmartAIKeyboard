@@ -388,6 +388,13 @@ class Corrector(
          */
         val otherScriptLead: Double = 3.0,
         /**
+         * The lead that is enough in place of [otherScriptLead] for a clear slip ([isClearSlip], #1167): "про
+         * setvice" is "service". On the tuning messages, 3 seeds, the English slips mended went from 379 to 447
+         * of 696, with no right word more changed and the same 45 of 607 terms the dictionary lacks. 2.0 mended
+         * 438; 1.0 mended 460 and changed one term more, and so did a letter lost or doubled, for one slip more.
+         */
+        val clearSlipLead: Double = 1.5,
+        /**
          * Most a letter typed in place of another costs, however far apart their keys are (#321).
          * A slip of the finger costs more the further it reaches, but a slip of the mind (a vowel
          * for a vowel: "токун" for "токен", у and е two keys apart) knows no distance. Without a cap
@@ -1636,6 +1643,8 @@ class Corrector(
         val afterOtherScript = isLatinAfterOtherScript(previous, lower)
         // A name or an acronym is not judged by how close it is to a dictionary word (#108).
         val nameLike = looksLikeName(typed, previous)
+        // No capital, digit or mark that a name, a term or a code has (#1167).
+        val plainWord = !known && typed == lower && typed.all(Char::isLetter)
         val nameParticle = isNameParticle(lower, previous)
         // A dictionary word one key away and far more common than the typed rare word (#244).
         val common = if (!known || kept || nameLike || nameParticle) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
@@ -1692,7 +1701,7 @@ class Corrector(
                 val prefixes = completionPrefixes(ranked)
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
+                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                     .let { if (it.text != null && it.text in offeredOnly) Pick(null, Kept.OFFERED) else it }
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
@@ -1708,7 +1717,7 @@ class Corrector(
                         isOneLetterLonger(r.text, it.text) && slipsOf(r) - slipsOf(it) >= config.closeCallSlip
                     }
                     pickAutoCorrection(lower, rivals, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
-                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
+                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
                 // Where the keys keep the typed word, a word one spelling slip away that clearly leads
@@ -1739,7 +1748,7 @@ class Corrector(
                 val verdict = verbForm(lower, usualVerdict, pickable, previous?.lower(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched)
+                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                 } ?: usualVerdict
                 // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
@@ -3008,7 +3017,8 @@ class Corrector(
      * [truncated]: also accept a word one letter longer than [typed] that starts with it, for an
      * unknown word whose last letter was never registered ("можн" -> "можно").
      * [afterOtherScript]: a Latin word after a word in another script; the correction needs
-     * [Config.otherScriptLead].
+     * [Config.otherScriptLead], or [Config.clearSlipLead] when it is a [plainWord] (unknown, small letters
+     * only) and a clear slip ([isClearSlip], #1167).
      * [farKeyDiscount]: how much a candidate's cost was lowered by the cap on a far key
      * ([Config.farSubCost], [byKeyDistance]).
      * [typedFloor]: the least score that replaces the typed word whatever [typedScore] is, for an
@@ -3046,6 +3056,7 @@ class Corrector(
         noRival: Set<String> = emptySet(),
         completionPrefixes: Set<String> = emptySet(),
         touched: Boolean = false,
+        plainWord: Boolean = false,
     ): Pick {
         val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
@@ -3053,10 +3064,10 @@ class Corrector(
         // slips away must lead them too (#648).
         val farRivals = ranked.filter { it.kind == Kind.COMPLETION && !readsTyped(it, typed, truncated) }
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
-        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
+        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, plainWord = plainWord)
         if (pick.text == null && pool !== eligible && farKeyDiscount(eligible.first()) > COST_EPSILON && isOnlyOneSlipWord(typed, eligible, typedScore)) {
             // Where the typed word would stay (#1114). Only that word: a nearer one that wins the close calls is not what was counted.
-            pickFrom(typed, eligible, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
+            pickFrom(typed, eligible, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, plainWord = plainWord)
                 .takeIf { it.text == eligible.first().text }?.let { return it }
         }
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
@@ -3071,7 +3082,7 @@ class Corrector(
         val oneEditFar = byKeyDistance(typed, eligible, maxCost, typedScore) {
             if (isOneEdit(typed, it.text)) 0.0 else farKeyDiscount(it)
         }
-        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
+        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, plainWord = plainWord)
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
@@ -3131,6 +3142,7 @@ class Corrector(
         completionPrefixes: Set<String>,
         farRivals: List<Suggestion> = emptyList(),
         retried: Boolean = false,
+        plainWord: Boolean = false,
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
@@ -3156,7 +3168,7 @@ class Corrector(
             val affordable = if (retried || pool.none { it !== top && nearBehind(it) }) emptyList()
             else pool.filter { it.cost <= maxCost && it.cost <= config.autoMaxCost }
             if (affordable.isEmpty()) return Pick(null, Kept.COST)
-            val again = pickFrom(typed, affordable, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, retried = true)
+            val again = pickFrom(typed, affordable, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals, retried = true, plainWord = plainWord)
             // Only the near word itself is offered: a word of middling cost that the retry also leaves
             // in the pool is a rival of it, not a reading the costly top word made room for.
             val chosen = again.text?.let { text -> affordable.firstOrNull { it.text == text } }
@@ -3172,7 +3184,8 @@ class Corrector(
             it !== top && spellingKey(it.text) != topKey && it.text !in noRival
         }
         val scriptLead = top.score - maxOf(scriptNext?.score ?: Double.NEGATIVE_INFINITY, typedScore)
-        if (!habit && afterOtherScript && scriptLead < config.otherScriptLead) return Pick(null, Kept.OTHER_SCRIPT)
+        val leadNeeded = if (plainWord && isClearSlip(typed, top)) config.clearSlipLead else config.otherScriptLead
+        if (!habit && afterOtherScript && scriptLead < leadNeeded) return Pick(null, Kept.OTHER_SCRIPT)
         if (top.score < maxOf(typedScore + config.oovMargin, typedFloor)) return Pick(null, Kept.TYPED)
         if (!habit && tooFarForShortWord(typed, top.cost)) return Pick(null, Kept.SHORT)
         // Another spelling of the top word ("всё" for "все") or the top word with a lost last letter
@@ -3206,6 +3219,17 @@ class Corrector(
         }
         if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text, top.score - typedFloor)
         return Pick(top.text)
+    }
+
+    /**
+     * Whether [typed], a word the dictionary lacks, is [top] with one letter hit on the key beside its own, and [top]
+     * is a common word ([isCommon]): a slip rather than a term, also inside a text in another script (#1167). Not a
+     * short word: those are one key from too many words, and most abbreviations are short ("gpt", #195).
+     */
+    private fun isClearSlip(typed: String, top: Suggestion): Boolean {
+        if (top.kind == Kind.SPLIT || typed.length < MIN_CLEAR_SLIP) return false
+        val word = top.text.lower()
+        return isCommon(word) && isNeighbourSlips(typed, word) && typed.indices.count { typed[it] != word[it] } == 1
     }
 
     /**
@@ -4875,6 +4899,9 @@ class Corrector(
 
         /** How much nearer to the touch than any other prefix the one put in must be, in key widths ([prefixMeant], #1168). */
         private const val PREFIX_LEAD = 0.4
+
+        /** The shortest word a clear slip is put right in after another script ([isClearSlip], #1167). */
+        private const val MIN_CLEAR_SLIP = 5
 
         /** So many uses of a rude word make it the user's own ([rude], #907), as they make an unknown word a learned one. */
         const val RUDE_TAUGHT_COUNT = 3.0

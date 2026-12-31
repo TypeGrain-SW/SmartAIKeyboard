@@ -36,6 +36,7 @@
     <string name="lights_function_note">Shift, Delete, Enter and the page keys. Lower blends their symbols into the key.</string>
     <string name="lights_section_rgb">RGB effects</string>
     <string name="lights_light_brightness">Light brightness</string>
+    <string name="lights_effect_speed">Effect speed</string>
     <string name="lights_section_reflections">Reflections and pressed key</string>
     <string name="lights_reflections">Reflections</string>
     <string name="lights_reflection_strength">Reflection strength</string>
