@@ -1614,7 +1614,9 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        val checkable = correctionEnabled && !cut && (!attached || behind != null) && !hasUncheckedMark(asTyped) && emojiCodeAt() == null && !emoticon
+        // A gershayim typed for the final kaf beside it is checked (#1187), unless it closes a quote.
+        val slippedMark = correctionEnabled && corrector()?.slippedMark(asTyped) != null && !closesQuote(asTyped)
+        val checkable = correctionEnabled && !cut && (!attached || behind != null) && (slippedMark || !hasUncheckedMark(asTyped)) && emojiCodeAt() == null && !emoticon
         // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
         // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",
         // "как - то", "по- моему"): joined with the words beside it, as typed, never corrected ([hyphenParts]).
@@ -1658,7 +1660,8 @@ class AutocorrectSession(
             val page = reading?.page?.lang ?: lang
             previousWords = previousWords.drop(previousWords.indexOfLast { (it.lang ?: page) != lang } + 1)
         }
-        val joins = elsewhere == null && reading?.isElsewhere(typed) != true
+        // A word with its mark put right is not joined with the one before as well (#1187).
+        val joins = elsewhere == null && !slippedMark && reading?.isElsewhere(typed) != true
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
@@ -2282,6 +2285,12 @@ class AutocorrectSession(
     private fun hasUncheckedMark(word: String): Boolean =
         word.any(::isMark) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
 
+    /** Whether the mark at the end of [word], still before the cursor, may close a quote opened before it. */
+    private fun closesQuote(word: String): Boolean {
+        val before = target.textBefore(QUOTE_SCAN)?.toString() ?: return true
+        return !before.endsWith(word) || before.dropLast(word.length).count { it in QUOTES } % 2 == 1
+    }
+
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
         !correctionEnabled -> "off"
@@ -2517,6 +2526,9 @@ class AutocorrectSession(
 
     companion object {
         private const val CONTEXT_CHARS = 48
+        /** How far back a quote left open is looked for ([closesQuote], #1187), and the marks that open one. */
+        private const val QUOTE_SCAN = 200
+        private const val QUOTES = "\"״“”„"
         /** The longest word a letter or Backspace picks up again; a longer run may be cut off. */
         private const val MAX_PICKED_UP = 48
         /** Dashes typed where a word's hyphen belongs: figure, en and em dash, horizontal bar, minus. */
