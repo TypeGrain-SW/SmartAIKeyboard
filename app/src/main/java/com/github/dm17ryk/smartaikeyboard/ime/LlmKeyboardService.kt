@@ -1327,8 +1327,72 @@ class LlmKeyboardService : InputMethodService() {
         noteAddressText(text)
         if (ic.commitText(text, 1) && fromChip) countClipPaste()
         lastSpaceAt = 0L
-        updateAutoCaps()
-        emojiInserted() // a pasted emoji offers its text form (#288)
+        afterPaste(text)
+    }
+
+    /**
+     * What follows a paste of [text]: Shift, and the strip (a pasted emoji offers its text form, #288).
+     * A long one keeps the app busy putting it in, and a read now, however short, waits until it has
+     * (#1130). So nothing is read: Shift comes from the pasted text itself, the strip is emptied, and
+     * the reads wait for the app's report ([pasteAnswered]), or [LONG_PASTE_WAIT_MS] where none comes.
+     */
+    private fun afterPaste(text: CharSequence) {
+        if (text.length < LONG_PASTE_CHARS) {
+            updateAutoCaps()
+            emojiInserted()
+            return
+        }
+        autoCapsFrom(text)
+        markEmojiInserted()
+        clearStrip()
+        // The read of the field for Undo, due right after an edit, waits too; a key or an Undo before it
+        // reads the field itself, as it does for any read still owed.
+        if (snapshotPending) {
+            mainHandler.removeCallbacks(snapshotRunnable)
+            snapshotPending = false
+            scheduleSnapshot(LONG_PASTE_WAIT_MS)
+        }
+        pasteUnanswered = true
+        // Undo is offered at once, as after any paste, though the field with it is not read yet: the tap
+        // reads it. Not where the field would be too long for the history.
+        val before = history.present?.text
+        pasteUndoable = before != null && before.length + text.length < EditHistory.MAX_CHARS
+        updateUndoButtons()
+        mainHandler.removeCallbacks(pasteWait)
+        mainHandler.postDelayed(pasteWait, LONG_PASTE_WAIT_MS)
+    }
+
+    /** A long paste the app has not reported yet ([afterPaste]). */
+    private var pasteUnanswered = false
+    /** Undo can take that paste back once the field is read ([updateUndoButtons]). */
+    private var pasteUndoable = false
+    private val pasteWait = Runnable { readLimit.during(REPORT_KIND) { updateAutoCaps(); pasteAnswered() } }
+
+    /** The app is done with a long paste: the strip is worked out from the text as it now is. */
+    private fun pasteAnswered() {
+        if (!pasteUnanswered) return
+        forgetPaste()
+        showSuggestions(session.currentWord)
+    }
+
+    private fun forgetPaste() {
+        pasteUnanswered = false
+        pasteUndoable = false
+        mainHandler.removeCallbacks(pasteWait)
+    }
+
+    /** Empties the strip and the toolbar's offers without reading the field. */
+    private fun clearStrip() {
+        suggestionGeneration.incrementAndGet()
+        suggestionsWord = null
+        swapOffer = null
+        cursorWordShown = false
+        recheckShown = false
+        loggedStrip = null
+        toolbar?.setTyping(false)
+        toolbar?.showEmoji(null)
+        strip?.showEmoji(null)
+        strip?.show(emptyList())
     }
 
     /**
@@ -1352,7 +1416,10 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** Turns Shift on at the start of a sentence (see [KeyboardStyle.autoCaps]). */
-    private fun updateAutoCaps() {
+    private fun updateAutoCaps() = autoCapsFrom(null)
+
+    /** [updateAutoCaps], with the text before the cursor known to be the end of [pasted] (#1130): nothing is read. */
+    private fun autoCapsFrom(pasted: CharSequence?) {
         val info = currentInputEditorInfo
         val ic = connection
         if (translateTyping) {
@@ -1371,6 +1438,12 @@ class LlmKeyboardService : InputMethodService() {
         // Plain text fields that ask for nothing still start sentences with a capital, as on paper.
         if (modes == 0 && allowsCorrection(info)) modes = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (modes == 0) { dyn.setAutoShift(false); return }
+        if (pasted != null) {
+            val tail = pasted.takeLast(CursorText.BEFORE_WINDOW).toString()
+            val told = capsModeBefore(tail, whole = false, reqModes = modes, lowerAfterShortForm = ::lowerAfterShortForm)
+            if (told != null) dyn.setAutoShift(told != 0)
+            return
+        }
         val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
         // The editor did not answer in time (#782): its 0 says nothing, so Shift stays as it is.
         if (readLimit.refusing) return
@@ -1886,6 +1959,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        forgetPaste()
         cancelLens()
         voiceIfUsed?.fieldGone()
         session.reset() // the word being typed stays as typed and joins the journal
@@ -1912,6 +1986,7 @@ class LlmKeyboardService : InputMethodService() {
      * once it has started, as the state Undo goes back to.
      */
     private fun startHistory(info: EditorInfo?, restarting: Boolean) {
+        forgetPaste() // the strip of the field that starts is worked out as it starts
         toolbar?.dismissMenu()
         historyAllowed = info != null && FieldPrivacy.of(info).aiTools
         if (restarting && historyAllowed) history.fieldReplaced() else history.clear()
@@ -2034,7 +2109,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun updateUndoButtons() {
         toolbar?.setUndoRedo(
-            canUndo = historyAllowed && (history.canUndo || session.canTakeBack && correctionField != null && history.present != null),
+            canUndo = historyAllowed && (history.canUndo || pasteUndoable || session.canTakeBack && correctionField != null && history.present != null),
             canRedo = historyAllowed && history.canRedo,
         )
     }
@@ -2362,7 +2437,10 @@ class LlmKeyboardService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // The app answers: a pause after one slow read ends (#782). The report's reads have a limit of their own.
         readLimit.reportArrived()
-        readLimit.during(REPORT_KIND) { selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd) }
+        readLimit.during(REPORT_KIND) {
+            selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            pasteAnswered()
+        }
     }
 
     /** [onUpdateSelection]'s work, its reads limited as a key's are (#782). */
@@ -4828,8 +4906,7 @@ class LlmKeyboardService : InputMethodService() {
         if (ic.commitText(item.text, 1) && clipProgress?.matches(item) == true) countClipPaste()
         lastSpaceAt = 0L
         DebugLog.event("clip_history_paste", "chars" to item.text.length, "pinned" to item.pinned)
-        updateAutoCaps()
-        emojiInserted() // a pasted emoji offers its text form (#288)
+        afterPaste(item.text)
     }
 
     private fun pastePicture(image: ClipImage) {
@@ -5487,6 +5564,10 @@ class LlmKeyboardService : InputMethodService() {
         private val PLAIN_KEYS = setOf(SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER)
         /** Two spaces closer than this type a period. */
         const val DOUBLE_SPACE_MS = 600L
+        /** A paste this long holds the app up, so nothing is read right after it (#1130, [afterPaste]). */
+        const val LONG_PASTE_CHARS = 2_000
+        /** How long the reads after a long paste wait for the app's report of it. */
+        const val LONG_PASTE_WAIT_MS = 1_000L
         /** How much text before the cursor is read for one word (Backspace-slide, the emoji chip). */
         const val WORD_LOOKBACK = 64
         /** How much text to ask for when only the cursor position is wanted (a hint editors may ignore). */
