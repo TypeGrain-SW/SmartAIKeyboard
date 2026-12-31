@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -323,6 +324,14 @@ internal fun pageSidePadding(width: Int, maxContent: Int, minSide: Int): Int =
 internal class PageScrollView(context: Context) : ScrollView(context) {
     private val maxContent = context.resources.getDimensionPixelSize(R.dimen.settings_page_max_content_width)
     private val minSide = context.dp(PAGE_SIDE_DP)
+
+    /** Told when a touch starts anywhere on the page: the user takes over from [spotlight]. */
+    var onUserTouch: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) onUserTouch?.invoke()
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val page = getChildAt(0)

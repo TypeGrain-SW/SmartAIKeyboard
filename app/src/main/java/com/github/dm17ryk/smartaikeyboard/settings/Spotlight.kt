@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
@@ -62,13 +63,15 @@ internal fun animationsOn(context: Context): Boolean =
  * accent colour around it that pulses softly a few times (a steady ring when animations are off),
  * and moves the accessibility focus to it, so TalkBack reads it next. The ring stays while the page
  * is shown, or fades after a few seconds when [brief] (a result of the settings search, #60). Nothing is changed
- * in the setting itself.
+ * in the setting itself. While the rest of the page still arrives, the setting keeps its place ([holdPlace]);
+ * [again] finds it when the page builds it anew.
  */
-internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false) {
+internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false, again: () -> View? = { null }) {
     val ctx = scroll.context
     val motion = animationsOn(ctx)
-    val y = (topIn(target, scroll) - scroll.height / 3).coerceAtLeast(0)
-    if (motion) scroll.smoothScrollTo(0, y) else scroll.scrollTo(0, y)
+    val y = placeFor(target, scroll)
+    // At once, not smoothly: a scroll still under way would undo what [holdPlace] corrects.
+    scroll.scrollTo(0, y)
 
     val accent = ContextCompat.getColor(ctx, R.color.spotlight)
     val ring = GradientDrawable().apply {
@@ -76,13 +79,21 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false)
         setStroke(ctx.dp(3), accent)
         setColor(ColorUtils.setAlphaComponent(accent, FILL_ALPHA))
     }
-    // Room between the ring and the label.
-    val pad = ctx.dp(12)
-    target.setPaddingRelative(
-        maxOf(target.paddingStart, pad), target.paddingTop, maxOf(target.paddingEnd, pad), target.paddingBottom,
-    )
-    val before = target.foreground
-    target.foreground = ring
+    var ringed = target
+    var before: Drawable? = null
+    fun putRing(view: View) {
+        // Room between the ring and the label.
+        val pad = ctx.dp(12)
+        view.setPaddingRelative(maxOf(view.paddingStart, pad), view.paddingTop, maxOf(view.paddingEnd, pad), view.paddingBottom)
+        ringed = view
+        before = view.foreground
+        view.foreground = ring
+        if (brief) view.setTag(R.id.spotlight, true)
+    }
+    var faded = false
+    putRing(target)
+    // Built anew, it gets the ring while that lasts, not the focus: the user may have moved to another control since.
+    holdPlace(scroll, target, again) { rebuilt -> if (!faded) putRing(rebuilt) }
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
             duration = PULSE_MS
@@ -92,10 +103,10 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false)
         }
     }
     if (brief) {
-        target.setTag(R.id.spotlight, true)
-        target.postDelayed({
+        scroll.postDelayed({
+            faded = true
             fun gone() {
-                target.foreground = before
+                ringed.foreground = before
             }
             if (!motion) gone() else ObjectAnimator.ofInt(ring, "alpha", 255, 0).apply {
                 duration = FADE_MS
@@ -105,11 +116,41 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false)
         }, BRIEF_MS)
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
-    target.postDelayed({
+    scroll.postDelayed({
         if (!target.isAttachedToWindow) return@postDelayed
         target.requestFocus() // keyboard and switch access users
         target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }, FOCUS_DELAY_MS)
+}
+
+/** How far [scroll] scrolls to show [target] in the upper third of the screen. */
+private fun placeFor(target: View, scroll: ScrollView) = (topIn(target, scroll) - scroll.height / 3).coerceAtLeast(0)
+
+/**
+ * Keeps [target] where the user sees it while the rest of its page still arrives (#1183): the model catalogue and the
+ * learned words come late, and what they add above it would push it off the screen. The page scrolls by as much
+ * as [target] moved. It ends when the user touches the page, or with the page, not after a time: a slow connection
+ * takes any time. A setting scrolled out of sight by other means (a screen reader, keys) is left alone: no scroll, no
+ * ring. A page may also build the setting anew: then [again] finds the new one, and [rebuilt] gets it.
+ */
+private fun holdPlace(scroll: ScrollView, target: View, again: () -> View?, rebuilt: (View) -> Unit) {
+    val page = scroll.getChildAt(0) ?: return
+    var held = target
+    var top = topIn(target, scroll)
+    val hold = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        val seen = top - scroll.scrollY < scroll.height && top + held.height > scroll.scrollY
+        if (!held.isAttachedToWindow) {
+            held = again() ?: return@OnLayoutChangeListener
+            // Its room for the ring asks for a layout, which must not happen inside this one.
+            val new = held
+            if (seen) scroll.post { if (new.isAttachedToWindow) rebuilt(new) }
+        }
+        val moved = topIn(held, scroll) - top
+        top += moved
+        if (moved != 0 && seen) scroll.scrollBy(0, moved)
+    }
+    page.addOnLayoutChangeListener(hold)
+    (scroll as? PageScrollView)?.onUserTouch = { page.removeOnLayoutChangeListener(hold) }
 }
 
 /** [view]'s top inside the content of [scroll]. */

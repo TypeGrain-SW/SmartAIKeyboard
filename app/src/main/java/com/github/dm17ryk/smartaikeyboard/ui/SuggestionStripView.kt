@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
@@ -103,7 +104,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
                 dividers += divider
                 addView(divider, LayoutParams(dp(1), dp(20)))
             }
-            TextView(context).apply {
+            Slot(context).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -280,6 +281,22 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
+
+    /**
+     * A slot's size is given by the strip, never by its word. So a new word, its color, weight or pill lays the slot out
+     * anew by itself: asked up the tree, every letter would measure the whole bar and the keyboard's window again (#1143).
+     * While the strip itself is waiting for a layout, the slot waits with it.
+     */
+    @SuppressLint("AppCompatCustomView")
+    private class Slot(context: Context) : TextView(context) {
+        override fun requestLayout() {
+            if (!isLaidOut || width <= 0 || height <= 0 || parent?.isLayoutRequested != false) return super.requestLayout()
+            forceLayout()
+            measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+            layout(left, top, right, bottom)
+            invalidate()
+        }
+    }
 
     internal companion object {
         const val SLOTS = 3
