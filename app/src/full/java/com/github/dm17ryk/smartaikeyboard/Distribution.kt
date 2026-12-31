@@ -6,10 +6,12 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugSync
 import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import com.github.dm17ryk.smartaikeyboard.move.moveCard as bridgeMoveCard
 import com.github.dm17ryk.smartaikeyboard.settings.PageContent
+import com.github.dm17ryk.smartaikeyboard.settings.SearchEntry
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.UpdatesSection
 import com.github.dm17ryk.smartaikeyboard.settings.debugPage
+import com.github.dm17ryk.smartaikeyboard.settings.fullSearchEntries
 import com.github.dm17ryk.smartaikeyboard.settings.obtainiumUpdates
 import com.github.dm17ryk.smartaikeyboard.settings.tokenGuidePage
 import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
@@ -55,6 +57,9 @@ object Distribution {
         UpdateRoute.OBTAINIUM -> PageContent(obtainiumUpdates(host.activity))
         UpdateRoute.SELF -> UpdatesSection(host.activity).let { PageContent(it.view, onStart = it::refresh) }
     }
+
+    /** What the settings search (#60) finds in these builds only. */
+    internal val searchEntries: List<SearchEntry> get() = fullSearchEntries
 
     /** The home page's "Move now" card, in the bridge only (#456); null in every other build. */
     fun moveCard(host: SettingsHost): PageContent? = if (AppMove.isBridge) bridgeMoveCard(host.activity) else null
