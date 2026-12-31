@@ -133,7 +133,7 @@ class PlacesTest {
     fun `the forms of a well-known place stay though its nominative is a slip`() {
         for ((before, typed, want) in listOf(
             Triple("в", "оше", "Оше"), Triple("из", "оша", "Оша"), Triple("над", "обью", "Обью"),
-            Triple("в", "хиве", "Хиве"), Triple("из", "хивы", "Хивы"), Triple("в", "прае", "Прае"),
+            Triple("в", "хиве", "Хиве"), Triple("в", "прае", "Прае"),
         )) {
             assertTrue(typed, lexicon.contains(typed))
             assertEquals("$before $typed", want, ru.correct(typed, before).autoCorrection)
@@ -143,6 +143,16 @@ class PlacesTest {
         assertTrue("оби", lexicon.contains("оби"))
         assertEquals(true, names.lookup("оби")?.ambiguous)
         assertNull(ru.correct("оби", "на").autoCorrection)
+        // Slips type these as often as people mean them ("живы", "пари"): offered, and no word of the dictionary,
+        // so the slip is still put right.
+        for (word in listOf("хивы", "праи")) {
+            assertFalse(word, lexicon.contains(word))
+            assertEquals(word, true, names.lookup(word)?.ambiguous)
+        }
+        for (before in listOf("вы", "они", "мы", "все")) assertEquals(before, "живы", ru.correct("хивы", before).autoCorrection)
+        val town = ru.correct("хивы", "из")
+        assertNull("$town", town.autoCorrection)
+        assertTrue("$town", "Хивы" in town.suggestions.take(3).map { it.text })
         for (word in listOf("ош", "обь", "хива", "прая", "ошу", "хиву", "хивой")) assertFalse(word, lexicon.contains(word))
     }
 

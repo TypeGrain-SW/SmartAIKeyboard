@@ -1873,7 +1873,8 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     corpus does not write in lower case clearly more often (PLACE_LOWER_CLEAR): "Волга". A place none of
     whose forms is counted and that is not well known (WELL_KNOWN_POP, WELL_KNOWN_LINKS) gives way to any
     slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms, unless the
-    place is well known and no ordinary word: then each form is judged by its own numbers ("оше", though "ош" is left out, #755).
+    place is well known and no ordinary word: then each form is judged by its own numbers ("оше", though "ош" is left out, #755),
+    and only offered, and not added to the dictionary, when slips type it as often as it is meant ("хивы" of "живы").
     """
     if lang != 'ru':
         return {}, set(), [], {}, [], set()
@@ -2022,6 +2023,15 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     for word, d in decided.items():
         if d[7] in left_nominative and not d[6].startswith('left out'):
             d[6] = 'left out: its nominative "%s" is' % d[7]
+    # Such a form of a well-known place is only offered when slips type it at least as often as it is meant, by the
+    # table's own numbers, and is no word of the dictionary, so that the slip is still put right: "вы хивы" is "живы"
+    # (2.8 / 2.8, #755).
+    slips_too = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    for word, d in decided.items():
+        numbers = SLIP_NUMBERS.search(d[4])
+        if d[7] in slips_too and d[6].startswith('name') and word not in PLACE_SURE.get(lang, {}) \
+                and numbers and float(numbers[1]) >= float(numbers[2]):
+            d[5], d[6] = '?', OFFERED_NOT_ADDED
     for word, (written, caps, low, reading, slip, mark, outcome, label) in decided.items():
         kind = readings[word][0]
         by_hand = word in PLACE_SURE.get(lang, {})
@@ -2030,7 +2040,7 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
         if not kept:
             continue
         listed[word] = (written, mark)
-        if word not in rank:
+        if word not in rank and outcome != OFFERED_NOT_ADDED:
             added.add(word)
         if mark:
             continue
@@ -2098,6 +2108,10 @@ SLIP_LEFT_OUT = ('left out: a slip of ', 'left out: its nominative ')
 CAPITAL_CLEAR = 10.0
 # The "meant" of a table row's slip column ("для 12.3 / 4.5").
 SLIP_MEANT = re.compile(r'/ ([\d.]+)$')
+# Both numbers of it: how often slips type the form, how often it is meant.
+SLIP_NUMBERS = re.compile(r' ([\d.]+) / ([\d.]+)$')
+# What the table says of a place's form that slips type as often as it is meant (#755): on the list, not in the dictionary.
+OFFERED_NOT_ADDED = 'offered, not in the dictionary: a slip types it as often as it is meant'
 # What the tables add to a form left out but not so marked (FirstNamesTest and PlacesTest read it).
 NOT_CAPITAL_ONLY = '; not marked " ^": '
 
