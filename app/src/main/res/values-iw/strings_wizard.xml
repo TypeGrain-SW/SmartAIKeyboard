@@ -31,12 +31,12 @@
     <string name="wizard_help_title">עזרו למקלדת להשתפר</string>
     <string name="wizard_help_intro">אם תסכימו, Typegrain תשלח למפתח שלושה דברים. לפני כן שום דבר לא נשלח.</string>
     <string name="wizard_help_crashes">דוחות קריסה</string>
-    <string name="wizard_help_crashes_text">כשהאפליקציה קורסת: דגם הטלפון, הגרסאות והמקום בקוד (גלויים לכולם ב-GitHub), ומצב האפליקציה, למשל זיכרון וחום. לעולם לא מה שאתם מקלידים.</string>
+    <string name="wizard_help_crashes_text">מה השתבש ובאיזה מצב הייתה האפליקציה. בלי הטקסט שלכם. דגם הטלפון, הגרסאות והמקום בקוד גלויים לכולם ב-GitHub.</string>
     <string name="wizard_help_stats">סטטיסטיקת הקלדה אנונימית</string>
-    <string name="wizard_help_stats_text">איפה וכמה זמן נלחצים המקשים, תיקונים, אורכי מילים, הכלים והשפות שלכם, פרטים על הטלפון. לעולם לא איזו אות, בלי מילים ובלי טקסט.</string>
+    <string name="wizard_help_stats_text">איפה וכמה זמן אתם לוחצים, אורכי מילים, מה תוקן, במה אתם משתמשים, פרטים על הטלפון. בלי האותיות והמילים עצמן.</string>
     <string name="wizard_help_words">מילים שתוקנו</string>
-    <string name="wizard_help_words_text">מילים נפוצות מהמילון, כשהמקלדת או אתם תיקנתם מילה, כשביטלתם תיקון או בחרתם הצעה, ועד שלוש מילים שהמקלדת שקלה. בלי הטקסט שמסביב; שמות ומספרים רק כאורך שלהם.</string>
-    <string name="wizard_help_note">הסטטיסטיקה והמילים נשלחות פעם ביום ברשת ללא הגבלת נתונים, למשל Wi-Fi, תחת מספר אקראי. סקריפט בודק אותן; סוכן בינה מלאכותית, Claude של Anthropic, מסתכל רק סביב טעות. הן נמחקות אחרי 30 יום. שום דבר לא נלקח משדות סיסמה או משדות פרטיים. אפשר לכבות הכול בכל עת תחת עזרה ומשוב.</string>
+    <string name="wizard_help_words_text">מילים נפוצות כשמילה תוקנה, תיקון בוטל או הצעה נבחרה, ועד שלוש מילים שהמקלדת שקלה. שמות ומספרים רק כאורך שלהם, בלי הטקסט שמסביב.</string>
+    <string name="wizard_help_note">הסטטיסטיקה והמילים נשלחות פעם ביום ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, תחת מספר אקראי, ונמחקות אחרי 30 יום. סקריפט בודק אותן; סוכן בינה מלאכותית, Claude של Anthropic, מסתכל רק סביב טעות. אפשר לכבות בכל עת.</string>
     <string name="wizard_help_agree">כן, בהסכמה. הגיל שלי %1$d ומעלה</string>
     <string name="wizard_help_agree_ticked">כן, בהסכמה למסומן. הגיל שלי %1$d ומעלה</string>
     <string name="wizard_help_not_now">לא עכשיו</string>

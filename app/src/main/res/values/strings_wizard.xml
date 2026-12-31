@@ -31,12 +31,12 @@
     <string name="wizard_help_title">Help the keyboard get better</string>
     <string name="wizard_help_intro">If you agree, Typegrain will send the developer three things. Nothing is sent before that.</string>
     <string name="wizard_help_crashes">Crash reports</string>
-    <string name="wizard_help_crashes_text">When the app crashes: the phone model, versions and the place in the code (public on GitHub), and the state of the app, such as memory and heat. Never what you type.</string>
+    <string name="wizard_help_crashes_text">What broke and the state the app was in. Never your text. The phone model, versions and place in the code are public on GitHub.</string>
     <string name="wizard_help_stats">Anonymous typing stats</string>
-    <string name="wizard_help_stats_text">Where and how long keys are pressed, corrections, word lengths, the tools and languages you use, facts about the phone. Never which letter, no words, no text.</string>
+    <string name="wizard_help_stats_text">Where and how long you press, word lengths, what was corrected, what you use, facts about the phone. Never which letters or words.</string>
     <string name="wizard_help_words">Corrected words</string>
-    <string name="wizard_help_words_text">Common dictionary words when the keyboard or you corrected a word, you undid it or picked a suggestion, with up to three words it considered. Never the text around; names and numbers only as their length.</string>
-    <string name="wizard_help_note">Stats and words go once a day, on an unmetered network such as Wi-Fi, under a random number. A script checks them; an AI agent, Claude by Anthropic, looks only around a mistake. They are deleted after 30 days. Nothing is taken from password or private fields. You can turn it all off any time in Help &amp; feedback.</string>
+    <string name="wizard_help_words_text">Common words when one is corrected, a correction is undone or a suggestion picked, with up to three the keyboard considered. Names and numbers only as their length, never the text around.</string>
+    <string name="wizard_help_note">Stats and words go once a day, on Wi-Fi or another unmetered network, under a random number, and are deleted after 30 days. A script checks them; an AI agent, Claude by Anthropic, looks only around a mistake. You can turn it off any time.</string>
     <string name="wizard_help_agree">I agree, I\'m %1$d or older</string>
     <string name="wizard_help_agree_ticked">I agree to the ticked, I\'m %1$d or older</string>
     <string name="wizard_help_not_now">Not now</string>
