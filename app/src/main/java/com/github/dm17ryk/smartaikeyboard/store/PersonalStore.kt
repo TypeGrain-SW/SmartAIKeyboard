@@ -392,8 +392,9 @@ class PersonalStore(
         val notes = textNotes?.of(lang).orEmpty()
         val waiting = pending?.of(lang).orEmpty()
         val unnoted = waiting.filter { it !in notes }
-        // One an older build stored the word after is not made ([runPending]), on a text file neither (#841).
-        return (notes + unnoted).filterNot { it in waiting && overtaken(it) }
+        // One an older build stored the word after is not made ([runPending]), on a text file neither (#841); nor
+        // one made in the store already, on a text file that has the word from after it.
+        return (notes + unnoted).filterNot { it in waiting && overtaken(it) || usedInText(it) }
     }
 
     /** [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. */
@@ -420,12 +421,28 @@ class PersonalStore(
     /**
      * Whether the word of the pending line [d] was stored after the user deleted it, and [d] is not made yet
      * (#841): this build stores nothing over a pending line, so an older build, which does not read the line,
-     * did, with the user's word (added, used or brought back there). That word stays. Never for a line without
-     * its time, nor for a deletion of no word. A name deleted without its counts takes only the capital rows,
-     * so only those tell.
+     * did: in the store, or in a words file still to be taken in ([usedInText]). The user added, used or brought
+     * the word back there, and it stays. So it does where that cannot be told: the row was written for another
+     * reason (an old text file merged in there), or the line's time is still to come, by a clock that was ahead.
+     * Never for a deletion of this run ([deletedHere]), a line without its time, or a deletion of no word. A name
+     * deleted without its counts takes only the capital rows, so of the store only those tell.
      */
-    private fun overtaken(d: PendingDeletions.Deletion): Boolean = d.at > 0 && !madeInStore(d) &&
-        using(false) { StoreRows.lastWritten(it, d.lang, d.word, learned = d.action != PendingDeletions.Action.NAME_ROW) > d.at }
+    private fun overtaken(d: PendingDeletions.Deletion): Boolean {
+        if (d.at <= 0 || d.id in deletedHere || madeInStore(d)) return false
+        if (d.at > clock() || usedInText(d)) return true
+        return using(false) { StoreRows.lastWritten(it, d.lang, d.word, learned = d.action != PendingDeletions.Action.NAME_ROW) > d.at }
+    }
+
+    /** Whether the words file of the deletion's language, still to be taken in, has its word added or used after it (#841). */
+    private fun usedInText(d: PendingDeletions.Deletion): Boolean {
+        if (d.at <= 0) return false
+        val text = textFile(d.lang, WORDS)?.takeIf { it.isFile }?.let(TextFile::of) ?: return false
+        val gone = ForgottenWord(d.word)
+        return LearnedWords.parse(text.text).entries().any { gone.isWord(it.word) && maxOf(it.added, it.lastUsed) > d.at }
+    }
+
+    /** The ids of the deletions of this run: no older build ran since, so none is [overtaken], whatever the clock says. */
+    private val deletedHere = HashSet<String>()
 
     /** Drops the notes of [lang] for its text files ([noteHeld]) once none is left to move in. */
     private fun finishNotes(lang: String) {
@@ -620,7 +637,7 @@ class PersonalStore(
         // No list: no lines, so no ids to mark made (none would ever be forgotten).
         val list = pending
         val already = list?.of(lang).orEmpty().filter { it.action == PendingDeletions.Action.WORD }.mapTo(HashSet()) { it.word }
-        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it, deletedAt(lang, it)) }
+        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it, clock()) }
         list?.addAll(deletions)
         if (removed.isNotEmpty()) deleteAside()
         durably(db) {
@@ -669,7 +686,7 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Deleted =
-        deleting(deletion(PendingDeletions.Action.WORD, lang, word, deletedAt(lang, word)), words, model)
+        deleting(deletion(PendingDeletions.Action.WORD, lang, word, clock()), words, model)
 
     /**
      * The user deleted the name [word] in [lang] (#811), which is no learned word: the caller already put it on
@@ -680,7 +697,7 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteName(lang: String, word: String, words: LearnedWords, model: PersonalModel, withCounts: Boolean = true): Deleted =
-        deleting(deletion(if (withCounts) PendingDeletions.Action.NAME else PendingDeletions.Action.NAME_ROW, lang, word, deletedAt(lang, word)), words, model)
+        deleting(deletion(if (withCounts) PendingDeletions.Action.NAME else PendingDeletions.Action.NAME_ROW, lang, word, clock()), words, model)
 
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
@@ -701,14 +718,7 @@ class PersonalStore(
         deleting(deletion(PendingDeletions.Action.LANGUAGE, lang))
 
     private fun deletion(action: PendingDeletions.Action, lang: String, word: String = "", at: Long = 0L) =
-        PendingDeletions.Deletion(action, lang, word, PendingDeletions.newId(), at)
-
-    /**
-     * The time on the line of a word deleted now (#841): never before the word's rows were written, as they are
-     * by a clock that was ahead then, so what the user deletes is never taken for a word stored later ([overtaken]).
-     */
-    private fun deletedAt(lang: String, word: String): Long =
-        maxOf(clock(), using(0L) { StoreRows.lastWritten(it, lang, word, learned = true) })
+        PendingDeletions.Deletion(action, lang, word, PendingDeletions.newId(), at).also { deletedHere += it.id }
 
     /**
      * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([runPending]) and
