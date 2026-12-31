@@ -455,6 +455,29 @@ class SpellingSlipTest {
         assertEquals("дизайнер", c.correct("дезайнер").suggestions.first().text)
     }
 
+    /** "ключивые" and "дезайн" read like words, so they stayed though nothing else is near (#1122). */
+    @Test
+    fun `an unknown word with one vowel by its sound in the stem is put right (#1122)`() {
+        for (c in listOf(ru, TestData.corrector("ru"))) {
+            for ((typed, meant) in listOf("дезайн" to "дизайн", "ключивые" to "ключевые")) {
+                for (before in listOf(null, BigramModel.START, "в", "и", "это")) {
+                    assertEquals("$typed after $before", meant, c.correct(typed, before).autoCorrection)
+                }
+            }
+        }
+    }
+
+    /** A name, a form of another word, a slip in the ending and a gentle setting: as before. */
+    @Test
+    fun `a sound-alike word that is not clear stays as typed (#1122)`() {
+        assertNull("a capital may be a name", ru.correct("Ключивые", "и").autoCorrection)
+        assertNull("a real word", ru.correct("перифразировать").autoCorrection)
+        val gentle = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
+        gentle.strength = -1.0
+        assertNull("fewer corrections", gentle.correct("ключивые", "в").autoCorrection)
+        assertEquals("ключевые", gentle.correct("ключивые", "в").suggestions.first().text)
+    }
+
     /** A language without slips (Hebrew) corrects exactly as before. */
     @Test
     fun `without slips nothing changes`() {
