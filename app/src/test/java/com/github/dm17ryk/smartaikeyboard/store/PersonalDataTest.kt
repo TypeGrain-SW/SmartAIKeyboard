@@ -767,4 +767,30 @@ class PersonalDataTest {
             assertFalse(f.name, "PersonalData" in text || "PersonalStore" in text)
         }
     }
+
+    @Test
+    fun `a deletion neither made nor kept puts the notes of other removed words back too (#750)`() {
+        val blocked = File(tmp.root, "a-file").apply { writeText("") } // the pending list cannot be written
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, { lang, what -> text(lang, what) }, File(blocked, "pending.txt"))
+        stores += store
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor)
+        val asked = mapOf<String, (String, (Result<PersonalStore.Deleted>) -> Unit) -> Unit>(
+            "ru" to { lang, done -> data.deleteWord(lang, "пёсик", 7L, done) },
+            "en" to { lang, done -> data.deleteName(lang, "пёсик", 7L, done = done) },
+        )
+        for ((lang, delete) in asked) {
+            val words = data.getNow(lang).words
+            words.add("превед", WordSource.TYPED, 5L)
+            words.rename("превед", "пёсик", 6L) // on the Removed list, noted "пёсик"
+            store.failingDeletions = 1
+            assertEquals(lang, PersonalStore.Deleted.FAILED, answer<PersonalStore.Deleted> { delete(lang, it) }.getOrThrow())
+            assertTrue(lang, "пёсик" in words)
+            assertEquals(lang, "пёсик", words.removedEntries().single { it.word == "превед" }.note)
+        }
+        data.saver.saveNow()
+        data.await()
+        for (lang in asked.keys) {
+            assertEquals(lang, "пёсик", newStore().loadWords(lang)!!.removedEntries().single { it.word == "превед" }.note)
+        }
+    }
 }

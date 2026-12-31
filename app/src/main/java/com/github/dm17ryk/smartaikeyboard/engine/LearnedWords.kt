@@ -229,6 +229,20 @@ class LearnedWords {
         return forms
     }
 
+    /**
+     * The notes of the Removed list that name [word], by the removed word: what [forget] is about to clear,
+     * for [putBackNotes] when the deletion comes to nothing (#750).
+     */
+    @Synchronized fun notesNaming(word: String): Map<String, String> {
+        val gone = ForgottenWord(word)
+        return removed.values.mapNotNull { r -> r.note?.takeIf(gone::isWord)?.let { r.word to it } }.toMap()
+    }
+
+    /** Puts [notes] ([notesNaming]) back on the words still on the Removed list; one with another note by now keeps that. */
+    @Synchronized fun putBackNotes(notes: Map<String, String>) {
+        for ((w, note) in notes) removed[w]?.let { if (it.note == null) setRemoved(w, it.copy(note = note)) }
+    }
+
     /** Takes the note off every removed word whose note is [gone] (the new spelling of an edit). */
     private fun clearNotes(gone: ForgottenWord) {
         for ((w, r) in removed.entries.toList()) {

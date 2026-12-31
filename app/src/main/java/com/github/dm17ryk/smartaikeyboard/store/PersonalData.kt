@@ -301,11 +301,12 @@ class PersonalData @VisibleForTesting internal constructor(
      * form typed), in the model and in the capitals, and deleted in the store, also when the words did not
      * hold it (the model or a stored row may). [done] hears what the deletion came to. One that is neither
      * made nor kept ([PersonalStore.Deleted.FAILED]), or that threw, puts the word back as it was, in the
-     * words (where the page shows it still), with its counts in the model and its capitals. Not put back:
-     * the notes of other removed words that named it, which the forgetting cleared (#750).
+     * words (where the page shows it still), with its counts in the model, its capitals, and the notes of other
+     * removed words that named it (#750).
      */
     fun deleteWord(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
+            val notes = data.words.notesNaming(word)
             val forms = data.words.forget(word, now)
             val counts = data.model.forgetWord(word)
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
@@ -315,6 +316,7 @@ class PersonalData @VisibleForTesting internal constructor(
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
                     forms.forEach { data.words.restore(it) }
+                    data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }
@@ -369,6 +371,7 @@ class PersonalData @VisibleForTesting internal constructor(
     fun deleteName(lang: String, word: String, now: Long, withCounts: Boolean = true, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
+            val notes = data.words.notesNaming(word)
             val learned = data.words.forget(word, now)
             // A word learned meanwhile is deleted as any word: its counts go whatever the dictionary said.
             val counts = if (withCounts || learned.isNotEmpty()) data.model.forgetWord(word) else emptyList()
@@ -379,6 +382,7 @@ class PersonalData @VisibleForTesting internal constructor(
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
                     (learned + marked).forEach { data.words.restore(it) }
+                    data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }
