@@ -106,7 +106,7 @@ data class KeyboardStyle(
      */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
-    /** On a tablet (#1124): a second Shift after the letters' last row and arrow keys beside the space bar. A phone never has them. */
+    /** On a tablet (#1124): an arrow key at each side of the space bar. A phone never has them. */
     val tabletKeys: Boolean = true,
     /** Keys look and move like real mechanical keycaps (see [KeycapDrawable]). */
     val mechanical: Boolean = false,

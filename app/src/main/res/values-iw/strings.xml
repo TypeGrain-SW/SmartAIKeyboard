@@ -254,8 +254,8 @@
     <string name="comma_key_switch">מקש פסיק</string>
     <string name="period_key_switch">מקש נקודה</string>
     <string name="space_keys_note">כשמכבים אחד מהם, מקש הרווח מתרחב ותופס את מקומו. הפסיק והנקודה נשארים בעמוד 123, יחד עם הסימנים שבלחיצה ארוכה עליהם.</string>
-    <string name="tablet_keys_switch">מקשי טאבלט: Shift שני וחצים</string>
-    <string name="tablet_keys_note">בטאבלט: מקש Shift שני מימין לאותיות ומקשי חצים שמזיזים את הסמן. כשמכבים, האותיות ומקש הרווח תופסים את מקומם.</string>
+    <string name="tablet_keys_switch">מקשי טאבלט: חצים</string>
+    <string name="tablet_keys_note">בטאבלט: מקשי חצים משני צדי מקש הרווח מזיזים את הסמן. כשמכבים, מקש הרווח תופס את מקומם.</string>
     <string name="auto_space_section">רווח אוטומטי</string>
     <string name="auto_space_comma">אחרי פסיק, סימן קריאה וסימן שאלה</string>
     <string name="auto_space_period">אחרי נקודה</string>

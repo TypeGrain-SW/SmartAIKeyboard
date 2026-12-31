@@ -311,18 +311,13 @@ object KeyboardSize {
         val usual = (LETTERS_PER_ROW * MAX_LETTER_ASPECT * (row + gap)).roundToInt()
         val frame = 2 * caseFramePx(style, density)
         if (window?.wideTablet != true) return usual + frame
-        // The digit row has only half a gap: its keys are the first to get too wide for their height.
-        val wide = (LETTERS_PER_ROW * TABLET_KEY_ASPECT * (row + gap / 2)).toInt() + frame
-        return maxOf(usual + frame, minOf(wide, (window.widthPx * TABLET_WIDTH_SHARE).toInt()))
+        return maxOf(usual + frame, (window.widthPx * TABLET_WIDTH_SHARE).toInt())
     }
 
     /**
-     * On a tablet turned sideways (#1124) no key of a letter or digit is wider than a tenth of the row
-     * (DynamicKeyboardView.evenKeys), so all may be as wide as the screenshot layout checks allow for their height.
+     * The keys take this much of the width of a tablet turned sideways (#1124), as the owner chose, whatever
+     * shape that gives them; elsewhere [MAX_LETTER_ASPECT] holds them. Not in one-handed mode.
      */
-    const val TABLET_KEY_ASPECT = 1.7f
-
-    /** The keys never take more of a sideways tablet's width than this (#1124). */
     const val TABLET_WIDTH_SHARE = 0.85f
 
     /** The side padding in px, rounded as Android rounds a layout's dp padding. */
@@ -351,7 +346,7 @@ object KeyboardSize {
         oneHanded: OneHandedMode = OneHandedMode.OFF,
     ): Int = backdropWidthPx(
         window.widthPx, density, oneHanded,
-        maxKeysWidthPx(style, density, windowFit(style, density, window.rowsPx), window),
+        maxKeysWidthPx(style, density, windowFit(style, density, window.rowsPx), window.takeIf { oneHanded == OneHandedMode.OFF }),
     )
 
     /**
@@ -386,7 +381,8 @@ object KeyboardSize {
         val large = if (style.largeKeysLayout && style.largeNumberRow) {
             val fit = windowFit(style, density, window.rowsPx)
             // Match KeyboardModeController and DynamicKeyboardView: an unconstrained row uses the display width.
-            val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density, maxKeysWidthPx(style, density, fit, window))
+            val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density,
+                maxKeysWidthPx(style, density, fit, window.takeIf { oneHanded == OneHandedMode.OFF }))
             val width = split.keysWidthPx.takeIf { it > 0 } ?: window.widthPx
             largeKeysFit(style, density, fit, width, largeKeysAcross)
         } else false

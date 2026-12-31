@@ -111,13 +111,12 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
         val window = KeyboardWindow.area(context)
-        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit, window)
+        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit, window.takeIf { mode.side == OneHandedMode.OFF })
         val split = OneHanded.split(mode.side, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale
         // A tablet's own keys (#1124), not in the narrow one-handed keyboard.
         keys.onTablet = window.tablet && mode.side == OneHandedMode.OFF
-        keys.evenKeys = window.wideTablet && mode.side == OneHandedMode.OFF
         strip.place(row, body, split)
     }
 }

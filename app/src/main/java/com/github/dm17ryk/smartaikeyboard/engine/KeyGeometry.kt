@@ -5,14 +5,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * What a tablet draws unlike a phone (#1124). [secondShift]: another Shift, after Delete. [cells]: a row of
- * fewer keys than this stays in the middle, its keys a [cells]th of the row wide; 0 = every row fills the width.
- *
- * Only the columns are the tablet's. Distances stay in key widths as on a phone, though a tablet's keys are
- * wider for their height: measured in dp, a slip to the key beside looked unlikely, and typing on such keys was
- * corrected worse (TabletKeysEvalTest).
+ * Where a tablet draws the space bar (#1124), from [spaceStart] to [spaceEnd] in shares of the keyboard's width.
+ * Its letters stand where a phone draws them. Distances stay in key widths as on a phone, though a tablet's keys
+ * are wider for their height: measured in dp, a slip to the key beside looked unlikely, and typing on such keys
+ * was corrected worse (TabletKeysEvalTest).
  */
-data class TabletKeys(val secondShift: Boolean, val cells: Int)
+data class TabletKeys(val spaceStart: Double, val spaceEnd: Double)
 
 /**
  * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
@@ -38,7 +36,7 @@ class KeyGeometry(
      * the large keys layout ([large]), measured in the standard layout's key widths, as a finger's scatter is.
      */
     val keyWidth: Double = 1.0,
-    /** The keys a tablet draws (#1124); null on a phone. */
+    /** Where a tablet draws its space bar (#1124); null on a phone. */
     tablet: TabletKeys? = null,
 ) {
 
@@ -54,18 +52,11 @@ class KeyGeometry(
         val rows = letterRows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
             .filter { it.isNotEmpty() }
         // Without a layout there are no neighbours. A merge can still remove an extra space.
-        val widest = rows.maxOfOrNull { maxOf(it.size, tablet?.cells ?: 0) }?.toDouble() ?: 0.0
+        val widest = rows.maxOfOrNull { it.size }?.toDouble() ?: 0.0
         val map = HashMap<Char, Pos>()
         rows.forEachIndexed { r, row ->
             val isLast = r == rows.lastIndex && rows.size > 1
             val (left, keyWidth) = when {
-                tablet != null -> {
-                    val before = if (isLast && shiftKey) 1 else 0
-                    val after = if (!isLast) 0 else if (tablet.secondShift) 2 else 1
-                    val keys = before + row.size + after
-                    val cell = widest / maxOf(keys, tablet.cells)
-                    (widest - keys * cell) / 2 + before * cell to cell
-                }
                 !isLast -> 0.0 to widest / row.size
                 shiftKey && edgeKeysAsLetters -> (widest / (row.size + 2)).let { it to it }
                 // Shift and Delete take about 1.5 key widths each on the last letter row.
@@ -76,8 +67,8 @@ class KeyGeometry(
             row.forEachIndexed { i, ch -> map[ch] = Pos((left + (i + 0.5) * keyWidth) * this.keyWidth, r * rowHeight) }
         }
         positions = map
-        spaceLeft = widest * SPACE_START * keyWidth
-        spaceRight = widest * SPACE_END * keyWidth
+        spaceLeft = widest * (tablet?.spaceStart ?: SPACE_START) * keyWidth
+        spaceRight = widest * (tablet?.spaceEnd ?: SPACE_END) * keyWidth
         spaceY = rows.size * rowHeight + SPACE_ROW_EXTRA
     }
 
@@ -147,9 +138,9 @@ class KeyGeometry(
         fun standard(letterRows: List<List<String>>, shiftKey: Boolean, rowStretch: Double = 1.0): KeyGeometry =
             KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch)
 
-        /** The standard layout's keys as a [tablet] draws them (#1124); [rowStretch] as for [standard]. */
+        /** The standard layout's keys as a [tablet] draws them (#1124), Shift and Delete as wide as a letter; [rowStretch] as for [standard]. */
         fun tablet(letterRows: List<List<String>>, shiftKey: Boolean, tablet: TabletKeys, rowStretch: Double = 1.0): KeyGeometry =
-            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, tablet = tablet)
+            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, edgeKeysAsLetters = true, tablet = tablet)
 
     }
 }

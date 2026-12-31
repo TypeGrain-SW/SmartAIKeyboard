@@ -340,6 +340,15 @@ class LayoutChecksTest {
         assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 127, label = "{&="), density = 1f))
     }
 
+    /** A tablet turned sideways has its own limit (#1124), and only where the caller asks for it. */
+    @Test
+    fun aTabletTurnedSidewaysHasItsOwnLimit() {
+        val limit = LayoutChecks.MAX_TABLET_SIDEWAYS_ASPECT
+        assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 112, label = "q"), density = 1f, maxAspect = limit))
+        assertEquals(1, LayoutChecks.keys(letterRow(keyWidth = 127, label = "q"), density = 1f, maxAspect = limit).size)
+        assertEquals("phones keep theirs", 1, LayoutChecks.keys(letterRow(keyWidth = 112, label = "q"), density = 1f).size)
+    }
+
     /**
      * A keyboard row [width] px wide at mdpi (px = dp): the keys' body and a one-handed strip placed as
      * [split] says, by the strip itself, as the keyboard places them.

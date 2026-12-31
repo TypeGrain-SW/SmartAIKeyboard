@@ -347,7 +347,7 @@ class CorrectorRepository(
         val shiftKey: Boolean,
         val standardKeysAcross: Int? = null,
         val rowStretch: Double = 1.0,
-        /** What a tablet draws unlike a phone (#1124); null on a phone and on the large keys layout. */
+        /** Where a tablet draws the keys (#1124); null on a phone and on the large keys layout. */
         val tablet: TabletKeys? = null,
     ) {
         val large: Boolean get() = standardKeysAcross != null

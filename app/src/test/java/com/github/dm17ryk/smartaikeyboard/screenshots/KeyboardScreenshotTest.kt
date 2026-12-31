@@ -34,7 +34,7 @@ enum class KeyboardScreen(
     /** The comma and period keys beside the space bar (#119), as set in Typing. */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
-    /** A tablet's second Shift and arrow keys (#1124), as set in Typing. */
+    /** A tablet's arrow keys (#1124), as set in Typing. */
     val tabletKeys: Boolean = true,
     /** The keyboard's height and whether the keys follow it (#25), as set in Keys & look or by the grabber. */
     val heightPct: Int = 100,
@@ -158,7 +158,7 @@ enum class KeyboardScreen(
     /** The usual layout with its Number row off: three letter rows, taller, the digits in the top keys' corners. */
     NO_NUMBER_ROW_EN("no_number_row_en", numberRow = false),
     NO_NUMBER_ROW_HE("no_number_row_he", language = "he", numberRow = false),
-    /** A tablet with its extra keys off (#1124): one Shift, no arrow keys. */
+    /** A tablet with its arrow keys off (#1124). */
     TABLET_NO_EXTRA_KEYS("tablet_no_extra_keys", tabletKeys = false),
     /** The 123 page typing Russian, its currency key Automatic (#41): ₽ between # and _. */
     DIGITS_RU("digits_ru", language = "ru"),
@@ -277,12 +277,13 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val window = keyboard.input.parent as android.view.View
         println(
             "keyboard-share ${case.image}: ${(keyboard.input.height / density).toInt()}dp of " +
-                "${(window.height / density).toInt()}dp (${100 * keyboard.input.height / window.height}%)",
+                "${(window.height / density).toInt()}dp (${100 * keyboard.input.height / window.height}%)" +
+                if (case.screen.keys) ", widest key ${LayoutChecks.widestLetter(keyboard.keysContainer)}" else "",
         )
         val problems = LayoutChecks.fitsWindow(keyboard.input) +
             // One-handed (#268): the side buttons next to the keys; nothing to check with the strip hidden.
             LayoutChecks.sideButtons(keyboard.input as android.view.ViewGroup, density) +
-            (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density)
+            (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density, maxAspect())
             else LayoutChecks.clipped(keyboard.keysContainer) + LayoutChecks.texts(keyboard.keysContainer)) +
             if (case.screen in TILE_SCREENS) toolTiles(keyboard, density) else emptyList()
 
@@ -291,6 +292,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val overlaps = if (case.screen.keys) LayoutChecks.cornerHints(keyboard.keysContainer) else emptyList()
         assertEquals("layout problems in ${case.image}", emptyList<String>(), problems + overlaps)
     }
+
+    /** The widest a key may be for its height: a tablet turned sideways has its own limit (#1124), not in one-handed mode. */
+    private fun maxAspect(): Float =
+        if (case.device.tablet && case.device.landscape && case.screen !in ONE_HANDED_SCREENS) LayoutChecks.MAX_TABLET_SIDEWAYS_ASPECT
+        else LayoutChecks.MAX_LETTER_ASPECT
 
     /** Every tool has a tile, whole on screen or once scrolled to (#267); the grid's layout is printed. */
     private fun toolTiles(keyboard: KeyboardHarness, density: Float): List<String> {
@@ -404,11 +410,12 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 listOf(Look.LIGHT, Look.LARGEST_FONT, Look.RTL).map { KeyboardCase(KeyboardScreen.SHARED_EN, Device.PHONE, it) } +
                 KeyboardCase(KeyboardScreen.SHARED_RU, Device.PHONE, Look.DARK)
             // A tablet's own keys (#1124): the 8.7-inch one both ways in each language, Russian on the 10-inch one,
-            // the 123 page, and the extra keys off.
+            // both symbol pages, one-handed mode, and the arrow keys off.
             val tabletKeys = listOf(Device.TABLET8, Device.TABLET8_LAND).flatMap { d ->
                 listOf(
                     KeyboardCase(KeyboardScreen.LETTERS_EN, d, Look.LIGHT), KeyboardCase(KeyboardScreen.LETTERS_RU, d, Look.DARK),
                     KeyboardCase(KeyboardScreen.LETTERS_HE, d, Look.RTL), KeyboardCase(KeyboardScreen.DIGITS, d, Look.LIGHT),
+                    KeyboardCase(KeyboardScreen.SYMBOLS, d, Look.LIGHT), KeyboardCase(KeyboardScreen.ONE_HANDED, d, Look.LIGHT),
                     KeyboardCase(KeyboardScreen.TABLET_NO_EXTRA_KEYS, d, Look.LIGHT),
                 )
             } + listOf(Device.TABLET10, Device.TABLET10_LAND).map { KeyboardCase(KeyboardScreen.LETTERS_RU, it, Look.LARGE_FONT) }
