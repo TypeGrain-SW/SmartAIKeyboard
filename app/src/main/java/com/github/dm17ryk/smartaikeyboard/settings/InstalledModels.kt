@@ -78,6 +78,11 @@ internal fun installedCard(
             onChange()
         }.apply { isEnabled = ready && !(inUse && ready) }
         val delete = ctx.button(R.string.models_delete) { confirmDelete(ctx, registry, entry, onChange) }
+        val cannot = if (entry.builtIn && !ready) cannotRunText(ctx) else null
+        if (cannot != null) { // never a download of what cannot run (#1126)
+            addView(ctx.note(cannot))
+            return@card
+        }
         val buttons = when {
             entry.builtIn && !ready -> listOf(ctx.button(ctx.getString(R.string.models_download_size, ctx.size(entry.sizeBytes))) { downloadDefault() })
             else -> listOf(use, delete)

@@ -206,7 +206,7 @@ class LlmService : Service() {
         keeper.releaseIfIdle(clock(), thermal.status())?.let(::released)
         try {
             if (!native.ensureLoaded(this)) {
-                error(to, id, LlmFailure.unsupported())
+                error(to, id, LlmFailure.unsupported(NativeLlm.obstacle()))
                 return
             }
             val path = data.getString(LlmProtocol.KEY_MODEL_PATH).orEmpty()

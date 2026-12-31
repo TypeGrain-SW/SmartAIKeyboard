@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
@@ -275,6 +276,28 @@ class DynamicKeyboardView(
 
     /** One-handed mode (#30): how much the fixed-width bottom-row keys shrink (1 = not at all). */
     var bottomKeyScale: Float = 1f
+
+    /**
+     * The keyboard is a tablet's, both hands on it (#1124). Its keys stand where a phone's do, at the same shares
+     * of the width however the tablet is held: the eye looks for a key where it is used to it. So the bottom row's
+     * keys take their shares of a phone's row ([phoneShare]) in place of fixed widths. Takes effect on the next build.
+     */
+    var onTablet: Boolean = false
+
+    /** The share of a phone's bottom row that a key [fixedDp] wide takes there, with the gap beside it. */
+    private fun phoneShare(fixedDp: Int): Float = (fixedDp + style.gapDp) / PHONE_ROW_DP
+
+    /** Where a tablet's space bar is on a page with or without the comma and the point; the arrow keys (#1124) are beside it. */
+    private fun tabletSpace(comma: Boolean, point: Boolean): TabletKeys {
+        val arrow = if (style.tabletKeys) phoneShare(ARROW_KEY_DP) else 0f
+        val before = phoneShare(MODE_KEY_DP) + (if (emojiKey) phoneShare(EMOJI_KEY_DP) else 0f) + (if (comma) phoneShare(PUNCT_KEY_DP) else 0f) + arrow
+        val after = arrow + (if (point) phoneShare(PUNCT_KEY_DP) else 0f) + phoneShare(ENTER_KEY_DP)
+        return TabletKeys(before.toDouble(), 1.0 - after)
+    }
+
+    /** Where a tablet's keys of the letter page [spec] are, for the corrector (#1124); null on a phone. */
+    fun tabletKeys(spec: KeyboardSpec): TabletKeys? =
+        if (!onTablet || spec.largeKeys) null else tabletSpace(style.commaKey, style.periodKey)
 
     /**
      * The share of their height the rows keep in a short window (#263, [KeyboardSize.windowFit]); 1 = all
@@ -1025,9 +1048,13 @@ class DynamicKeyboardView(
         if (emojiKey) addSpecialFixedIcon(bottom, SpecialKey.EMOJI, R.drawable.ic_tb_emoji, fixedDp = EMOJI_KEY_DP, leftM = halfGap, rightM = halfGap)
         // A key turned off (#119) is not built at all: the space bar, the one key with a weight, takes its room.
         if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
-        addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
+        val arrows = onTablet && style.tabletKeys
+        if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_LEFT, halfGap)
+        val space = if (onTablet) tabletSpace(showsComma(), showsPeriod()).let { (it.spaceEnd - it.spaceStart).toFloat() } else 1f
+        addSpaceBar(bottom, weight = space, leftM = halfGap, rightM = halfGap)
+        if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_RIGHT, halfGap)
         if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
-        addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = 64, leftM = halfGap, rightM = halfGap)
+        addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = ENTER_KEY_DP, leftM = halfGap, rightM = halfGap)
         container.addView(bottom)
     }
 
@@ -1599,13 +1626,49 @@ class DynamicKeyboardView(
                 false
             }
         }
-        val lp = LinearLayout.LayoutParams(bottomKeyWidth(fixedDp), ViewGroup.LayoutParams.MATCH_PARENT).apply {
-            leftMargin = leftM; rightMargin = rightM
-        }
-        parent.addView(b, lp)
+        parent.addView(b, fixedLp(fixedDp, leftM, rightM))
         specialIconButtons[which] = b
         // Enter and the emoji key picked with the lens (#401), as a tap: emoji open from the lens too.
         val name = if (enter) R.string.key_name_enter else R.string.key_name_emoji
+        lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
+    }
+
+    /** A tablet's arrow key beside the space bar (#1124): moves the cursor one letter, held on and on. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addArrowKey(parent: LinearLayout, which: SpecialKey, halfGap: Int) {
+        val left = which == SpecialKey.CURSOR_LEFT
+        val name = if (left) R.string.key_name_cursor_left else R.string.key_name_cursor_right
+        val b = iconButton(which).apply {
+            setKeyIcon(if (left) R.drawable.ic_key_arrow_left else R.drawable.ic_key_arrow_right)
+            contentDescription = context.getString(name)
+            // TalkBack and Switch Access click; a finger's touches all go to the touch listener below.
+            setOnClickListener { onKey(KeyEvent(special = which)) }
+        }
+        val repeat = object : Runnable {
+            override fun run() {
+                if (vibrates() && style.cursorTicks) haptics.tick()
+                onKey(KeyEvent(special = which))
+                handler.postDelayed(this, ARROW_REPEAT_MS)
+            }
+        }
+        b.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    onKey(KeyEvent(special = which))
+                    handler.postDelayed(repeat, DeleteHold.INITIAL_DELAY_MS)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; handler.removeCallbacks(repeat) }
+            }
+            true
+        }
+        // The page may be built again under the finger: the repeats end with the key.
+        b.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) = handler.removeCallbacks(repeat)
+        })
+        parent.addView(b, fixedLp(ARROW_KEY_DP, halfGap, halfGap))
+        specialIconButtons[which] = b
         lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
     }
 
@@ -1622,10 +1685,7 @@ class DynamicKeyboardView(
             }
             true
         }
-        val lp = LinearLayout.LayoutParams(bottomKeyWidth(fixedDp), ViewGroup.LayoutParams.MATCH_PARENT).apply {
-            leftMargin = leftM; rightMargin = rightM
-        }
-        parent.addView(b, lp)
+        parent.addView(b, fixedLp(fixedDp, leftM, rightM))
         specialTextButtons[which] = b
         lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = which)) }
     }
@@ -1639,7 +1699,7 @@ class DynamicKeyboardView(
         val layout = KeyboardLoader.load(context, R.xml.special_dot)
         val key = layout.rows.firstOrNull()?.keys?.firstOrNull()
         val cell = key?.let { makeKeyCell(it, defaultSinglePreviewDurationMs, mark = true) }
-        parent.addView(cell?.root, fixedLp(parent.context, fixedDp, leftM, rightM))
+        parent.addView(cell?.root, fixedLp(fixedDp, leftM, rightM))
     }
 
     /** The comma; with [SHOW_VOICE_MARK] on, a microphone in its corner (voice input will live on its long press). */
@@ -1651,16 +1711,17 @@ class DynamicKeyboardView(
             cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },
             mark = true,
         )
-        parent.addView(cell.root, fixedLp(parent.context, fixedDp, leftM, rightM))
+        parent.addView(cell.root, fixedLp(fixedDp, leftM, rightM))
     }
 
     /* ---------- Вспомогательные мини-утилиты (локально, без влияния на проект) ---------- */
 
-    private fun fixedLp(context: Context, fixedDp: Int, leftM: Int, rightM: Int): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(bottomKeyWidth(fixedDp), ViewGroup.LayoutParams.MATCH_PARENT).apply {
-            leftMargin = leftM
-            rightMargin = rightM
-        }
+    /** A bottom-row key [fixedDp] wide, or on a tablet with that key's share of a phone's row (#1124). */
+    private fun fixedLp(fixedDp: Int, leftM: Int, rightM: Int): LinearLayout.LayoutParams {
+        val lp = if (onTablet) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, phoneShare(fixedDp))
+        else LinearLayout.LayoutParams(bottomKeyWidth(fixedDp), ViewGroup.LayoutParams.MATCH_PARENT)
+        return lp.apply { leftMargin = leftM; rightMargin = rightM }
+    }
 
     /** Extra space between bottom-row keys taken from each fixed-width key there (#138). */
     private var bottomNarrowPx = 0
@@ -3031,6 +3092,12 @@ class DynamicKeyboardView(
         const val EMOJI_KEY_DP = 40
         /** The comma and period keys beside the space bar. */
         const val PUNCT_KEY_DP = 32
+        const val ENTER_KEY_DP = 64
+        /** The row of a phone 411 dp wide between its side paddings: a tablet's bottom row has its proportions (#1124). */
+        const val PHONE_ROW_DP = 399f
+        /** A tablet's arrow keys beside the space bar (#1124), on that row: 47 dp with the gap on the smallest tablet; and how fast one held repeats. */
+        const val ARROW_KEY_DP = 28
+        const val ARROW_REPEAT_MS = 50L
         const val CORNER_ICON_DP = 12
         /**
          * Whether the comma key shows a microphone in its corner. Off until voice input exists (#53, #692): the

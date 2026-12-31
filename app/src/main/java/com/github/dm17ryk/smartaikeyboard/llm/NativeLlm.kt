@@ -66,6 +66,28 @@ object NativeLlm {
         ""
     }
 
+    /** Why this device cannot run the on-device model at all (#1126). */
+    enum class Obstacle { OLD_ANDROID, NOT_ARM64, OLD_CPU }
+
+    /**
+     * Which of [ensureLoaded]'s conditions the device fails, in its order; null when it fails none, or
+     * when [cpuinfo] lists no features: a processor that could not be read is not called too old.
+     */
+    internal fun obstacle(sdk: Int, abis: Array<out String>, cpuinfo: String): Obstacle? = when {
+        sdk < 34 -> Obstacle.OLD_ANDROID
+        !abis.contains("arm64-v8a") -> Obstacle.NOT_ARM64
+        cpuinfo.lines().any { it.startsWith("Features") } && !cpuSupported(cpuinfo) -> Obstacle.OLD_CPU
+        else -> null
+    }
+
+    private val ownObstacle by lazy { obstacle(Build.VERSION.SDK_INT, Build.SUPPORTED_64_BIT_ABIS.orEmpty(), readCpuinfo()) }
+
+    /** Where [obstacle] looks; a test puts another device here. */
+    internal var obstacleSource: (() -> Obstacle?)? = null
+
+    /** This device's [Obstacle], from any process: no library is loaded to find it. */
+    fun obstacle(): Obstacle? = obstacleSource.let { if (it != null) it() else ownObstacle }
+
     @Volatile private var loaded: Boolean? = null
 
     /**

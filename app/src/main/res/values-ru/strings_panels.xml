@@ -4,7 +4,6 @@
     <string name="panel_error_not_started">ИИ-модель не запустилась. Попробуйте ещё раз.</string>
     <string name="panel_error_stopped">ИИ-модель остановилась. Попробуйте ещё раз.</string>
     <string name="panel_error_process_stopped">ИИ-модель остановилась, возможно, не хватило памяти. Закройте другие приложения и попробуйте ещё раз.</string>
-    <string name="panel_error_unsupported">Этот телефон не может запускать ИИ-модель: нужны Android 14 и 64-битный процессор ARM.</string>
     <string name="panel_error_not_loaded">ИИ-модель не загрузилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на устройстве.</string>
     <string name="panel_error_failed">ИИ-модель не справилась. Попробуйте ещё раз или выберите другую: Настройки → ИИ на устройстве.</string>
     <string name="panel_fallback">Модель %1$s не запустилась, поэтому клавиатура вернулась к %2$s. Попробуйте ещё раз.</string>

@@ -199,7 +199,7 @@ fun aiPage(host: SettingsHost): PageContent {
                 phone.text = if (s.available) {
                     ctx.getString(R.string.ai_this_phone, describeDevices(s.devices))
                 } else {
-                    ctx.getString(R.string.ai_cannot_run)
+                    cannotRunText(ctx) ?: ctx.getString(R.string.ai_cannot_run)
                 }
             }
         }

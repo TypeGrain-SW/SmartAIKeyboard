@@ -4,7 +4,6 @@
     <string name="panel_error_not_started">The AI model could not start. Try again.</string>
     <string name="panel_error_stopped">The AI model stopped. Try again.</string>
     <string name="panel_error_process_stopped">The AI model stopped, maybe out of memory. Close other apps and try again.</string>
-    <string name="panel_error_unsupported">This phone cannot run the AI model: it needs Android 14 and a 64-bit ARM processor.</string>
     <string name="panel_error_not_loaded">The AI model did not load. Try again, or pick another in Settings → On-device AI.</string>
     <string name="panel_error_failed">The AI model failed. Try again, or pick another in Settings → On-device AI.</string>
     <string name="panel_fallback">%1$s could not run, so the keyboard is back on %2$s. Try again.</string>

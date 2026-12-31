@@ -4,7 +4,10 @@
     <string name="ai_checking_phone">בודק את הטלפון הזה…</string>
     <string name="ai_intro">סגנונות רצים בטלפון באמצעות מודל שפה, על ה-NPU כשיש לטלפון כזה. לוח התרגום משתמש בו לשפות שחבילות Google לא מכסות, או כשבוחרים AI. שום דבר ממה שכותבים לא עוזב את הטלפון.</string>
     <string name="ai_this_phone">הטלפון הזה: %1$s</string>
-    <string name="ai_cannot_run">הטלפון הזה לא יכול להריץ את המודל במכשיר: נדרש Android 14 ומעלה ומעבד ARM של 64 ביט.</string>
+    <string name="ai_cannot_run">לא ניתן היה לטעון את מנוע המודל במכשיר הזה.</string>
+    <string name="ai_needs_android">המכשיר הזה לא יכול להריץ את המודל: נדרש Android 14 ומעלה.</string>
+    <string name="ai_needs_arm64">המכשיר הזה לא יכול להריץ את המודל: נדרש מעבד ARM של 64 ביט.</string>
+    <string name="ai_cpu_too_old">המעבד של המכשיר הזה ישן מדי בשביל המודל.</string>
     <string name="ai_change_model">החלפת מודל</string>
     <string name="ai_change_model_desc">להשתמש במודל אחר, להוריד את מודל ברירת המחדל או להוסיף מודל משלכם</string>
     <string name="ai_try_it">נסו את זה</string>

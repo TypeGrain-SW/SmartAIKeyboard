@@ -2835,7 +2835,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun fitRowsToWindow() {
         val window = KeyboardWindow.area(this)
-        dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.heightPx)
+        dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.rowsPx)
     }
 
     // ------------------------------------------------------------------ resizing by the grabber (#25)
@@ -3573,7 +3573,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun letterKeys(standard: KeyboardSpec, shown: KeyboardSpec): CorrectorRepository.Keys {
         val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown))
+        return CorrectorRepository.Keys(shown.letterRows.map { row -> row.keys.map { it.label } }, shown.cased, across, dyn.rowStretch(shown), dyn.tabletKeys(shown))
     }
 
 
