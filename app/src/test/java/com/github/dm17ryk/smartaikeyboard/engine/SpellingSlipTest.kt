@@ -471,7 +471,9 @@ class SpellingSlipTest {
     @Test
     fun `a sound-alike word that is not clear stays as typed (#1122)`() {
         assertNull("a capital may be a name", ru.correct("Ключивые", "и").autoCorrection)
-        assertNull("a real word", ru.correct("перифразировать").autoCorrection)
+        for (word in listOf("перифразировать", "интраверт", "парезы", "придонное", "гарная")) for (before in listOf(null, BigramModel.START, "и")) {
+            assertNull("a real word: $word after $before", ru.correct(word, before).autoCorrection)
+        }
         for ((form, before) in listOf("родившейся" to "марины", "нуждающееся" to "хорошего")) {
             assertNull("another form of the word", ru.correct(form, before).autoCorrection)
         }

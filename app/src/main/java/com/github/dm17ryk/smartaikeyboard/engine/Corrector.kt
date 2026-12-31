@@ -2290,10 +2290,13 @@ class Corrector(
      * Whether [top], one vowel written for another by its sound ([SOUND_ALIKE_VOWELS]) in the stem of the unknown word [typed], is
      * its one clear reading (#1122): "ключивые" is "ключевые" and "дезайн" "дизайн". With such a slip the letters of [typed] still
      * read like a word, so its own score ([unknownScore]) may be a little higher; no other reading may be near ([SOUND_ALIKE_NEXT_LEAD]).
-     * Only in a language where such slips are counted for rarer words too ([rareSpellingSlipLength]).
+     * Only in a language where such slips are counted for rarer words too, and in a word shorter than [rareSpellingSlipLength]:
+     * in a longer one the rarer words' rule of [spellingSlipPick] decides. The caller leaves out the real
+     * words the dictionary lacks ([SpellingSlips.realWords]: "интраверт"), which tools/dict_paradigms finds with these same limits.
      */
     private fun isClearSoundAlike(typed: String, top: Suggestion, readings: List<Suggestion>, unknownScore: Double): Boolean {
-        if (typed.length < MIN_SOUND_ALIKE || rareSpellingSlipLength == Int.MAX_VALUE || top.text.length != typed.length) return false
+        if (rareSpellingSlipLength == Int.MAX_VALUE || typed.length !in MIN_SOUND_ALIKE until rareSpellingSlipLength) return false
+        if (top.text.length != typed.length) return false
         val at = typed.indices.singleOrNull { typed[it] != top.text[it] } ?: return false
         if (setOf(typed[at], top.text[at]) !in SOUND_ALIKE_VOWELS) return false
         val ending = SOUND_ALIKE_ENDING + if (typed.endsWith(REFLEXIVE)) REFLEXIVE.length else 0
@@ -4865,7 +4868,7 @@ class Corrector(
         /**
          * Letters an unknown word must have, how many must follow the slip, and the leads over keeping it and over the next
          * reading, for a sound-alike word to go in ([isClearSoundAlike], #1122). With one such slip in a thousand letters this mends
-         * 22 more of 100,000 typed Russian words and changes 2 rare ones, some of them misspelt themselves. A slip in the last
+         * 18 more of 100,000 typed Russian words and changes 1 rare one, a foreign name in lower case as a rule. A slip in the last
          * letters is as often another form of the word, also before the [REFLEXIVE] ending ("родившейся" is no "родившийся").
          */
         private val SOUND_ALIKE_VOWELS = setOf(setOf('е', 'и'), setOf('о', 'а'))

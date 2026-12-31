@@ -120,7 +120,9 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   `GENERATED_MIN_COUNT` and, like every generated form, scores as the rarest corpus word.
   The forms the second dictionary lacks, words or misspellings, are not added: `--write` puts them at
   the end of `assets/spelling/<lang>.txt`, after the `REAL_WORDS_MARKER` line, and the keyboard's
-  rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`).
+  rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`). With them go the real
+  forms of 6 to 9 letters one vowel (е/и, о/а) from a word of the list, in either dictionary or not, for
+  the keyboard's rule for one such vowel (#1122, `Corrector.isClearSoundAlike`): "интраверт", "парезы".
   After them it copies `as_typed/<lang>.txt`, comments included: real words kept by hand that
   neither dictionary has, so the step cannot find them ("бритонский"). A real word one slip from a
   word that writers almost always mean as that word ("в кротчайшие сроки") goes into
