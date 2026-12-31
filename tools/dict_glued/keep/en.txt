@@ -747,3 +747,7 @@ mightbe
 muchas
 otherthing
 yourword
+# Real words tools/dict_kept puts back (#788)
+forgoing
+meany
+seethe

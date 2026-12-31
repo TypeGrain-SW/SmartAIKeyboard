@@ -48,6 +48,9 @@ Words glued by a lost space (#931): 847 more entries of en.txt that are two comm
 ("aboutyou", "aboutthe"), at least ten times rarer than the pair, are taken out. They are found by
 tools/dict_glued/drop_glued.py and read by hand (its drop/en.txt and keep/en.txt). In the same way (#954)
 13 entries of ru.txt ("воттак") and 9 of he.txt ("אנילא") are taken out.
+Real words the cleaning had taken for typos or glued words (#788): 122 in en.txt ("washer", "halve") and 20 in ru.txt ("квас",
+"враз") are back among the counted words, each with its own count of the same full list. They were read by hand and
+are listed in tools/dict_kept; the Hunspell en_US and ru_RU dictionaries and OpenCorpora were only used to find them.
 Format: one "word<TAB>count" line per word.
 
 Common misspellings (#205): the lists still hold common misspellings with high counts
