@@ -66,7 +66,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar" >
+        android:theme="@style/Theme.Typegrain.Pages" >
 
         <activity
             android:name="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
