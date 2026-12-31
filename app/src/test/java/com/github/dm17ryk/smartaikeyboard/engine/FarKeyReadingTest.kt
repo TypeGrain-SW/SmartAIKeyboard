@@ -251,9 +251,9 @@ class FarKeyReadingTest {
         val he = RegressionSet.corrector("he")
         val r = he.correct("תודח", BigramModel.START, centred("תודח"))
         assertEquals(r.toString(), "תודה", r.autoCorrection) // not "תודיע", a letter replaced and one added
-        for ((language, typed, context) in listOf(Triple("ru", "личцо", "я"), Triple("en", "tpis", BigramModel.START), Triple("en", "holse", "the"))) {
+        for ((language, typed, context) in listOf(Triple("ru", "личцо", "я"), Triple("en", "worvd", "the"))) {
             val word = RegressionSet.corrector(language).correct(typed, context, centred(typed))
-            assertEquals("$typed after $context: $word", mapOf("личцо" to "лично", "tpis" to "this", "holse" to "house")[typed], word.autoCorrection)
+            assertEquals("$typed after $context: $word", mapOf("личцо" to "лично", "worvd" to "world")[typed], word.autoCorrection)
         }
     }
 

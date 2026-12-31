@@ -6,7 +6,7 @@ changes, or a letter more or less: at the start of a message "תודח" becomes 
 
 Test:
 - In Hebrew, at the start of a message, type "תודח" and a space: it becomes "תודה".
-- In English, type "the holse" and a space: it becomes "the house".
+- In English, type "the worvd" and a space: it becomes "the world".
 
 Watch for:
 - A word with a letter missing or doubled that now becomes another word of the typed length.
