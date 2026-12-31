@@ -21,12 +21,24 @@
     <string name="look_section_size">Размер</string>
     <string name="look_key_width">Ширина клавиш</string>
     <string name="look_key_gap">Расстояние между клавишами</string>
+    <string name="look_row_gap">Расстояние между рядами</string>
+    <string name="look_space_below">Место под клавиатурой</string>
+    <string name="look_space_below_note">Пустое место под клавишами, чтобы свайпы навигации жестами их не нажимали. Оно добавляется к месту для панели навигации.</string>
     <string name="look_key_spring">Упругость клавиш</string>
+    <string name="look_suggestion_size">Размер подсказок</string>
+    <string name="look_suggestion_size_note">Более крупные слова на панели над клавишами; сама панель становится выше. Длинное слово рисуется мельче, чтобы было видно его целиком.</string>
+    <string name="label_suggestions_default">Обычный</string>
+    <string name="label_suggestions_large">Крупный</string>
+    <string name="label_suggestions_larger">Крупнее</string>
+    <string name="label_suggestions_largest">Самый крупный</string>
     <string name="look_section_legends">Надписи</string>
     <string name="look_font_heading">Шрифт</string>
     <string name="look_corner_hints">Символы в углу клавиш</string>
     <string name="look_letter_size">Размер букв</string>
     <string name="look_capital_letters">Заглавные буквы на клавишах</string>
+
+    <string name="look_blank_keys">Клавиши без надписей</string>
+    <string name="look_blank_keys_note">На клавишах страницы букв ничего не написано — для набора вслепую. Shift, Delete, Enter и другие функциональные клавиши сохраняют свои значки, а страницы 123 — свои символы. Буква над пальцем по-прежнему показывает, что вы нажали.</string>
 
     <!-- Settings > Lights (#604) -->
     <string name="lights_section_backlight">Фоновая подсветка</string>
