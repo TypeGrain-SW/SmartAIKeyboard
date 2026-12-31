@@ -13,7 +13,9 @@ import kotlin.random.Random
  *
  * Words lost entirely (a lost press on a one-letter word) count as missed.
  */
-internal class SimTally(val lang: String, val typist: String) {
+internal class SimTally(val lang: String, val typist: String, val shape: SimShape = SimShape.PHONE) {
+    /** False for texts of real people ([TalkTexts]): the report then has counts and single words, no examples. */
+    var showTexts = true
     var sentences = 0
     var words = 0; var typos = 0; var fixed = 0; var broken = 0; var missed = 0
     /** Words with a lost press, and how many of them ended right with correction. */
@@ -74,6 +76,16 @@ internal object SimRun {
         return SimTally(lang.code, simTypist.name).also { typeInto(it, lang, sentences, simTypist, keyboard, corrector) }
     }
 
+    /** [run] on a keyboard of [shape]; [showTexts] as in [SimTally]. */
+    fun runShape(lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory, shape: SimShape, corrector: com.github.dm17ryk.smartaikeyboard.engine.Corrector, showTexts: Boolean): SimTally {
+        val keyboard = shape.keyboard(lang)
+        val simTypist = typist(keyboard, Random(seed))
+        return SimTally(lang.code, simTypist.name, shape).also {
+            it.showTexts = showTexts
+            typeInto(it, lang, sentences, simTypist, keyboard, corrector)
+        }
+    }
+
     /** [run], counted into [t], which may hold other seeds already (#977). */
     fun runInto(t: SimTally, lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory) {
         val keyboard = lang.keyboard()
@@ -122,20 +134,29 @@ internal object SimTypists {
     /** The committed fit (src/test/resources/sim/typist_fitted.json). */
     val model: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, TypistModel.RESOURCE)) }
 
-    fun fitted(lang: SimLanguage): TypistFactory = { kb, rnd -> FittedTypist(kb, model, rnd, lang.layoutId) }
+    /**
+     * The fit of 2026-12-11, from 4,181 letter presses. A gate whose numbers were written down with this typist
+     * keeps typing with it: numbers compare only with numbers from the same input (#1132).
+     */
+    val modelOf20261211: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, "sim/typist_fitted_2026-12-11.json")) }
+
+    fun fitted(lang: SimLanguage, kind: TypistKind = TypistKind.OWNER, fit: TypistModel = model): TypistFactory =
+        { kb, rnd -> FittedTypist(kb, fit, rnd, lang.layoutId, kind) }
 
     fun guessed(profile: TypistProfile): TypistFactory = { kb, rnd -> Typist(kb, profile, rnd) }
 
     /**
      * Typists for [spec]: "fitted"; "guessed" (the normal profile); a guessed profile by name
-     * ("careful", "normal", "fast", "thumbs"); "compare" (guessed normal and fitted); "all".
+     * ("careful", "normal", "fast", "thumbs"); a [TypistKind] by name, or "kinds" for all of them; "compare"
+     * (guessed normal and fitted); "all" (the guessed ones and fitted). [fit]: another fit than the committed one.
      */
-    fun parse(spec: String, lang: SimLanguage): List<TypistFactory> = spec.split(',').map { it.trim().lowercase() }.flatMap { name ->
+    fun parse(spec: String, lang: SimLanguage, fit: TypistModel = model): List<TypistFactory> = spec.split(',').map { it.trim().lowercase() }.flatMap { name ->
         when (name) {
-            FittedTypist.NAME -> listOf(fitted(lang))
+            "kinds" -> TypistKind.entries.map { fitted(lang, it, fit) }
+            in TypistKind.entries.map { it.id } -> listOf(fitted(lang, TypistKind.entries.first { it.id == name }, fit))
             "guessed" -> listOf(guessed(TypistProfile.NORMAL))
-            "compare" -> listOf(guessed(TypistProfile.NORMAL), fitted(lang))
-            "all" -> TypistProfile.ALL.map(::guessed) + fitted(lang)
+            "compare" -> listOf(guessed(TypistProfile.NORMAL), fitted(lang, fit = fit))
+            "all" -> TypistProfile.ALL.map(::guessed) + fitted(lang, fit = fit)
             else -> listOf(guessed(TypistProfile.ALL.firstOrNull { it.name == name } ?: error("no typist '$name'")))
         }
     }

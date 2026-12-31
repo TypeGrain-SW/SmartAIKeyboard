@@ -126,26 +126,32 @@ internal object MixedRun {
     /**
      * One typist per language, both drawing from one random source, type every message of [messages]
      * for each of [seeds]. [correctorOf]: the corrector of a language's page. The result has one tally per
-     * language of [pair].
+     * language of [pair]. [fit]: the typist's numbers. [onWord] hears of every word typed on its own page.
      */
     fun run(
         pair: MixedPair, messages: List<List<MixedWord>>, habit: PageHabit, seeds: Iterable<Int>,
-        correctorOf: (String) -> Corrector = { SimLanguage.load(it).corrector },
+        correctorOf: (String) -> Corrector = { SimLanguage.load(it).corrector }, fit: TypistModel = SimTypists.model,
+        onWord: ((WordTyped) -> Unit)? = null,
     ): Map<String, MixedTally> {
         val keyboards = pair.languages.associateWith { SimLanguage.load(it).keyboard() }
         val tallies = pair.languages.associateWith { MixedTally(it, FittedTypist.NAME) }
         for (seed in seeds) {
             val rnd = Random(seed)
-            val typists = pair.languages.associateWith { SimTypists.fitted(SimLanguage.load(it))(keyboards.getValue(it), rnd) }
+            val typists = pair.languages.associateWith { SimTypists.fitted(SimLanguage.load(it), fit = fit)(keyboards.getValue(it), rnd) }
             for (message in messages) {
                 val typed = type(message, pair, habit, keyboards, typists)
                 val raw = TypingSimulator.replay(typed.strokes, pair.main, correct = false, correctorOf = correctorOf)
                 val fixed = TypingSimulator.replay(typed.strokes, pair.main, correct = true, { MixedLanguages.seenFrom(it, pair, correctorOf(it)) }, correctorOf = correctorOf)
-                count(tallies, pair, message, typed, raw.text, fixed.text, correctorOf)
+                count(tallies, pair, message, typed, raw.text, fixed.text, correctorOf, onWord)
             }
         }
         return tallies
     }
+
+    /** One word of a message: what stood for it [before] and [after] correction, its [slips] and its own [strokes] (space included). */
+    class WordTyped(
+        val word: MixedWord, val before: String?, val after: String?, val slips: List<TypingSimulator.Slip>, val strokes: List<Stroke>,
+    )
 
     /** What the editor holds when [message] is typed with every key hit in its middle, uncorrected. */
     fun exactText(message: List<MixedWord>, pair: MixedPair, habit: PageHabit): String {
@@ -159,7 +165,9 @@ internal object MixedRun {
     private val EXACT = TypistProfile("exact", aim = 0.0, travel = 0.0, overshoot = 0.0, low = 0.0, lost = 0.0, double = 0.0)
 
     /** [typedParts]: what came out of each part, uncorrected; [wrongPage], [lost]: indexes of words. */
-    private class Typed(val strokes: List<Stroke>, val typedParts: List<List<TypedPart>>, val wrongPage: Set<Int>, val lost: Set<Int>)
+    private class Typed(val strokes: List<Stroke>, val typedParts: List<List<TypedPart>>, val wrongPage: Set<Int>, val lost: Set<Int>,
+        /** The slips and the strokes of each word. */
+        val slips: List<List<TypingSimulator.Slip>>, val own: List<List<Stroke>>)
 
     private fun type(
         message: List<MixedWord>, pair: MixedPair, habit: PageHabit,
@@ -168,6 +176,8 @@ internal object MixedRun {
         val strokes = ArrayList<Stroke>()
         val wrongPage = HashSet<Int>()
         val lost = HashSet<Int>()
+        val slips = List(message.size) { ArrayList<TypingSimulator.Slip>() }
+        val ownStrokes = List(message.size) { ArrayList<Stroke>() }
         var shown = pair.main
         val parts = message.mapIndexed { i, word ->
             word.parts.mapIndexed { k, part ->
@@ -187,18 +197,20 @@ internal object MixedRun {
                 // [TypingSimulator.type] ends with a space of its own: only the last word of the message needs it.
                 val own = typed.strokes.dropLast(1)
                 strokes += own
+                slips[i] += typed.slips
+                ownStrokes[i] += own
                 val letters = own.filterIsInstance<Stroke.Letter>()
                 val touches = letters.flatMap { l -> l.text.map { if (l.text.length == 1) l.touch else null } }
                 TypedPart(letters.joinToString("") { it.text }, touches, shown, chosen)
             }
         }
         strokes += Stroke.Space
-        return Typed(strokes, parts, wrongPage, lost)
+        return Typed(strokes, parts, wrongPage, lost, slips, ownStrokes)
     }
 
     private fun count(
         tallies: Map<String, MixedTally>, pair: MixedPair, message: List<MixedWord>, typed: Typed, raw: String, fixed: String,
-        correctorOf: (String) -> Corrector,
+        correctorOf: (String) -> Corrector, onWord: ((WordTyped) -> Unit)?,
     ) {
         val intended = message.map { it.text }
         val before = TypingSimulator.align(intended, TypingSimulator.words(raw))
@@ -227,6 +239,7 @@ internal object MixedRun {
             } else {
                 t.sim.add(word.text, before[i], after[i], lostPress = i in typed.lost)
                 if (turned) t.toOther++
+                onWord?.invoke(WordTyped(word, before[i], after[i], typed.slips[i], typed.own[i]))
             }
         }
     }

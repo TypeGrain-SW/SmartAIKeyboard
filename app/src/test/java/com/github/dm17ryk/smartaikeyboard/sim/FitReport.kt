@@ -25,6 +25,11 @@ internal object FitReport {
         m.slips.forEach { (k, r) -> appendLine("  %-22s %s".format(k.json, rate(r))) }
         appendLine("  substitution directions ${m.substitutionDirections.toSortedMap()}")
         appendLine("Space (per 1000 space presses): letter for space ${rate(m.letterForSpace)}, space in a word ${rate(m.spaceForLetter)}, missed ${rate(m.missedSpace)}")
+        m.spacePlaces?.let { p ->
+            appendLine("  letter for space, by place ${p.letterForSpace.toSortedMap()}; space for letter ${p.spaceForLetter.toSortedMap()}")
+            p.missedAfter.toSortedMap().forEach { (row, r) -> appendLine("  missed after the %-7s row %s".format(row, rate(r))) }
+            p.extraAfter.toSortedMap().forEach { (row, r) -> appendLine("  too many after the %-7s row %s, per 1000 letters".format(row, rate(r))) }
+        }
         appendLine("Gap presses (per 1000 letter presses): ${rate(m.gapPresses)}")
         if (previous != null) changes(m, previous)
     }
@@ -46,6 +51,8 @@ internal object FitReport {
         line("gap median", p.interval["all"]?.p50, m.interval["all"]?.p50)
         SlipKind.entries.forEach { k -> line(k.json + " /1000", p.slips[k]?.rate?.times(1000), m.slips[k]?.rate?.times(1000)) }
         line("letter for space /1000", p.letterForSpace.rate * 1000, m.letterForSpace.rate * 1000)
+        line("space in a word /1000", p.spaceForLetter.rate * 1000, m.spaceForLetter.rate * 1000)
+        line("missed space /1000", p.missedSpace.rate * 1000, m.missedSpace.rate * 1000)
     }
 
     /** Share of presses aimed with [o] that land on the key (inside its edges). */
