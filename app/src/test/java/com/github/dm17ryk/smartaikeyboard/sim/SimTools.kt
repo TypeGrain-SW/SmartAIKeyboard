@@ -33,14 +33,7 @@ class SimTools {
             ?: File(TestData.resourceDir, TypistModel.RESOURCE)
         val previous = out.takeIf { it.isFile }?.let { runCatching { TypistModel.read(it) }.getOrNull() }
         val model = TypistFitter(phoneLayouts()).fit(TypistFitter.readLogs(File(logs!!)))
-        val json = Json.write(PublicFit.of(model).toJson())
-        val problems = Json.parse(json).let { FitPrivacy.problems(it) + PublicFit.problems(it) }
-        assertTrue("the fit must hold statistics only: $problems", problems.isEmpty())
-        out.parentFile?.mkdirs()
-        out.writeText(json, Charsets.UTF_8)
-        val report = FitReport.text(model, previous)
-        prop("simFitReport")?.let { File(it).writeText(report, Charsets.UTF_8) }
-        print(report)
+        val (report, json) = writeFit(model, previous, out, prop("simFitReport")?.let(::File))
         println("Fit written to $out")
         SimReport.write("fit", "```\n$report```\n", json)
     }
@@ -90,6 +83,20 @@ class SimTools {
     companion object {
         const val DEFAULT_SEED = 98
         const val DEFAULT_SENTENCES = 300
+
+        /** Writes the report first, so it is there whatever becomes of the fit, then [model] cleaned ([PublicFit]) to [out]. Returns both texts. */
+        internal fun writeFit(model: TypistModel, previous: TypistModel?, out: File, reportTo: File?): Pair<String, String> {
+            val report = FitReport.text(model, previous)
+            reportTo?.absoluteFile?.parentFile?.mkdirs()
+            reportTo?.writeText(report, Charsets.UTF_8)
+            print(report)
+            val json = Json.write(PublicFit.of(model).toJson())
+            val problems = Json.parse(json).let { FitPrivacy.problems(it) + PublicFit.problems(it) }
+            assertTrue("the fit must hold statistics only: $problems", problems.isEmpty())
+            out.absoluteFile.parentFile?.mkdirs()
+            out.writeText(json, Charsets.UTF_8)
+            return report to json
+        }
 
         /** The phone layouts the Debug-mode logs were typed on, by language. */
         internal fun phoneLayouts(): Map<String, SimKeyboard> =

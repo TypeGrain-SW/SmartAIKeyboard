@@ -55,9 +55,11 @@ internal data class LostBin(val fromMs: Int, val toMs: Int?, val presses: Int, v
  * How often something happens: [count] times in [of] chances. [rate] is what the simulator uses:
  * count/of when there is enough data ([fromData]), otherwise a prior from the guessed typist, capped
  * at (count + 1)/of so that a rate the logs rule out (none in thousands of presses) is not used.
+ * [few]: it happened, but too rarely to say how often ([PublicFit]); [count] is 0 then and not written.
  */
-internal data class Rate(val count: Int, val of: Int, val rate: Double, val fromData: Boolean) {
-    fun toJson(): Map<String, Any?> = linkedMapOf("count" to count, "of" to of, "rate" to rate, "source" to if (fromData) "data" else "prior")
+internal data class Rate(val count: Int, val of: Int, val rate: Double, val fromData: Boolean, val few: Boolean = false) {
+    fun toJson(): Map<String, Any?> = linkedMapOf<String, Any?>("count" to count, "of" to of, "rate" to rate, "source" to if (fromData) "data" else "prior")
+        .apply { if (few) remove("count") }
 
     companion object {
         /** At least this many events before a rate is taken from the data rather than the prior. */
@@ -70,7 +72,7 @@ internal data class Rate(val count: Int, val of: Int, val rate: Double, val from
         }
 
         fun fromJson(m: Map<String, Any?>) =
-            Rate(m.num("count")!!.toInt(), m.num("of")!!.toInt(), m.num("rate")!!, m.str("source") == "data")
+            Rate(m.num("count")?.toInt() ?: 0, m.num("of")!!.toInt(), m.num("rate")!!, m.str("source") == "data", few = m.num("count") == null)
     }
 }
 

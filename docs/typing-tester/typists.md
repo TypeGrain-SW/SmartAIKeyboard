@@ -70,8 +70,10 @@ Does the typist land as its owner does? Russian, two seeds, beyond the left and 
 
 ## What goes into the repository
 
-`PublicFit` cleans a fit before it is written: no dates, and no count under 5 in a table; a thin cell is joined with the one beside it.
-The short report (`-PsimFitReport`) is not cleaned and stays outside.
+`PublicFit` cleans a fit before it is written: no dates, and no count under 5; a thin cell is joined with the one beside it.
+A total under 5 is left out (no `count`), with a rate that is the same for 1 as for 4. Nor can such a count be worked out as a total minus the rest of its
+table: the few left over are counted with the largest cell, and the wrong keys' counts are left out as a whole. So a fit from few logs can be written too.
+The short report (`-PsimFitReport`) is not cleaned, is written in any case, and stays outside.
 
 ## The check with known shapes
 `FitLoopEvalTest` types with a known shape, fits that typing, and compares:

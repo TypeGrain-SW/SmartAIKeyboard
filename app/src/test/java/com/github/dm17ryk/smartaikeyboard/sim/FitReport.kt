@@ -74,7 +74,7 @@ internal object FitReport {
 
     private fun offset(o: Offset) = "%s,%s / %s,%s / %s / %d".format(f(o.mx), f(o.my), f(o.sx), f(o.sy), f(o.r), o.n)
     private fun timing(t: Timing) = "%.0f [%.0f..%.0f] %d".format(t.p50, t.p10, t.p90, t.n)
-    private fun rate(r: Rate) = "%s (%d/%d%s)".format(f(r.rate * 1000), r.count, r.of, if (r.fromData) "" else ", prior")
+    private fun rate(r: Rate) = "%s (%s/%d%s)".format(f(r.rate * 1000), if (r.few) "few" else r.count, r.of, if (r.fromData) "" else ", prior")
     private fun pct(x: Double) = "%.1f%%".format(100 * x)
     private fun f(x: Double) = String.format(Locale.ROOT, "%.3f", x)
 }
