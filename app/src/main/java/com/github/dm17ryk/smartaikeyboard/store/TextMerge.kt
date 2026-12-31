@@ -32,8 +32,8 @@ internal object TextMerge {
      * - the store's learned words but the forms of a word the file deleted, which go to the Removed
      *   list as deleted then;
      * - then the file's learned words but those on the store's Removed list (bar [WordSource.HAND]),
-     *   as the keyboard itself never learns a removed word back. A word learned on both sides keeps the
-     *   newer row's source and mark, with both counts added (the file counted only the uses since);
+     *   as the keyboard itself never learns a removed word back. A word learned on both sides is one
+     *   ([both]), with both counts added (the file counted only the uses since);
      * - the Removed lists joined, the later removal of a word winning, the oldest first; a note that
      *   names a deleted word is taken off, as [LearnedWords.forget] does.
      */
@@ -66,12 +66,26 @@ internal object TextMerge {
         return MergedWords(LearnedWords.of(learned.values.toList(), removed.values.toList()), deleted)
     }
 
-    /** One word learned on both sides: the newer row's source and mark, the counts added, the first and last use. */
+    /**
+     * One word learned on both sides: the counts added, the first and last use. A source the user insisted on
+     * ([INSISTED]) wins over one learned by use, whatever the last use (#750); else it is the newer row's. A word
+     * the user checked on either side stays checked, as when two are joined by an edit ([LearnedWords.rename]).
+     */
     private fun both(stored: LearnedWord, later: LearnedWord): LearnedWord {
-        val newer = if (later.lastUsed >= stored.lastUsed) later else stored
+        val source = when {
+            stored.source in INSISTED && later.source in BY_USE -> stored.source
+            later.source in INSISTED && stored.source in BY_USE -> later.source
+            else -> (if (later.lastUsed >= stored.lastUsed) later else stored).source
+        }
         val added = listOf(stored.added, later.added).filter { it > 0 }.minOrNull() ?: 0L
-        return newer.copy(count = stored.count + later.count, added = added, lastUsed = max(stored.lastUsed, later.lastUsed))
+        return LearnedWord(
+            stored.word, source, stored.count + later.count, added, max(stored.lastUsed, later.lastUsed), stored.kept || later.kept,
+        )
     }
+
+    /** The sources of a word the user insisted on, and of one learned only by use. */
+    private val INSISTED = setOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)
+    private val BY_USE = setOf(WordSource.TYPED, WordSource.UNKNOWN)
 
     /**
      * [stored] and [later] as one model of [lang]: every count added (the touches' count and sums too),

@@ -143,4 +143,41 @@ class TextMergeTest {
         assertEquals(1.0, merged.getValue(PersonalModel.FIX to "кто\tкот")[0], 1e-9)
         assertEquals(2.0, merged.getValue(PersonalModel.PHRASE to "наша ёлка")[0], 1e-9)
     }
+
+    /** [word] as one side holds it. */
+    private fun side(word: String, source: WordSource, at: Long, kept: Boolean = false) = LearnedWords().apply {
+        add(word, source, at)
+        if (kept) setKept(word, true)
+    }
+
+    @Test
+    fun `a source the user insisted on wins over one learned by use, whatever the last use (#750)`() {
+        for (insisted in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)) {
+            for (byUse in listOf(WordSource.TYPED, WordSource.UNKNOWN)) {
+                for (inStore in listOf(true, false)) for (usedLater in listOf(true, false)) {
+                    val own = side("ёлка", insisted, if (usedLater) 10L else 100L)
+                    val used = side("ёлка", byUse, if (usedLater) 100L else 10L)
+                    val merged = (if (inStore) TextMerge.words(own, used) else TextMerge.words(used, own)).words.get("ёлка")!!
+                    val label = "$insisted over $byUse, inStore=$inStore usedLater=$usedLater"
+                    assertEquals(label, insisted, merged.source)
+                    assertEquals(label, 2, merged.count)
+                    assertEquals(label, 10L, merged.added)
+                    assertEquals(label, 100L, merged.lastUsed)
+                }
+            }
+        }
+        // Two the user insisted on: the newer one's.
+        assertEquals(WordSource.UNDO, TextMerge.words(side("ёлка", WordSource.HAND, 10L), side("ёлка", WordSource.UNDO, 100L)).words.get("ёлка")!!.source)
+    }
+
+    @Test
+    fun `a word the user checked on either side stays checked (#750)`() {
+        for (keptInStore in listOf(true, false)) {
+            val merged = TextMerge.words(
+                side("ёлка", WordSource.TYPED, 10L, kept = keptInStore),
+                side("ёлка", WordSource.TYPED, 100L, kept = !keptInStore),
+            )
+            assertTrue("keptInStore=$keptInStore", merged.words.get("ёлка")!!.kept)
+        }
+    }
 }
