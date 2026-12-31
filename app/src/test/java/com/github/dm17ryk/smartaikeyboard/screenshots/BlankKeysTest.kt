@@ -1,0 +1,117 @@
+package com.github.dm17ryk.smartaikeyboard.screenshots
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
+import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
+import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.ConscryptMode
+
+/** Blank keys (#50): no legend on the letters page, in every shape and skin; the function keys and the names stay. */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF) // the JVM's JCE for the backup, see BackupFileTest
+class BlankKeysTest {
+
+    private val app: Context = ApplicationProvider.getApplicationContext()
+    private val plain = KeyboardStyle(entrance = false)
+
+    private fun on(style: KeyboardStyle, device: Device = Device.PHONE, language: String = "en", hand: OneHandedMode = OneHandedMode.OFF, check: (KeyboardHarness) -> Unit) {
+        applyScreen(device, Look.LIGHT)
+        StylePrefs.save(app, style)
+        KeyboardHarness(Look.LIGHT).use { it.start(language, hand); check(it) }
+    }
+
+    /** What the keys show, as drawn: the texts, and how many icons. */
+    private fun texts(k: KeyboardHarness): List<String> =
+        descendants(k.keysContainer).filterIsInstance<TextView>().filter { it.alpha > 0f && it.text.isNotBlank() }.map { it.text.toString() }.toList()
+    /** The legends among them: the space bar has the language and its arrows, and one key the way to the digits. */
+    private fun legends(k: KeyboardHarness, language: String = "en"): List<String> = texts(k) - setOf("123", "‹", "›", mapOf("en" to "English", "ru" to "Русский", "he" to "עברית").getValue(language))
+    private fun icons(k: KeyboardHarness): Int = descendants(k.keysContainer).filterIsInstance<ImageView>().count { it.alpha > 0f && it.drawable != null }
+
+    /** Every key's place in the keyboard. */
+    private fun places(k: KeyboardHarness): List<List<Int>> = descendants(k.keysContainer).filter { it.background != null && it !== k.keysContainer }
+        .map { v -> IntArray(2).also(v::getLocationInWindow).toList() + listOf(v.width, v.height) }.toList()
+
+    private fun names(k: KeyboardHarness): List<String> =
+        descendants(k.keysContainer).filter { it is ViewGroup }.mapNotNull { it.contentDescription?.toString() }.toList()
+
+    private fun blank(what: String, style: KeyboardStyle, device: Device = Device.PHONE, language: String = "en", hand: OneHandedMode = OneHandedMode.OFF) {
+        var before = emptyList<List<Int>>(); var iconsBefore = 0
+        on(style, device, language, hand) { before = places(it); iconsBefore = icons(it) }
+        on(style.copy(blankKeys = true), device, language, hand) { k ->
+            assertEquals("$what: legends", emptyList<String>(), legends(k, language))
+            assertTrue("$what: the page key", "123" in texts(k))
+            assertEquals("$what: icons", iconsBefore, icons(k))
+            assertEquals("$what: places", before, places(k))
+            val letters = TestData.spec(language).letterRows.flatMap { row -> row.keys.map { it.label } }
+            assertEquals("$what: names", emptyList<String>(), letters - names(k).map { it.lowercase() }.toSet())
+        }
+    }
+
+    @Test
+    fun `no key has a letter, in every shape of the keyboard`() {
+        for (language in listOf("en", "ru", "he")) blank("phone $language", plain, language = language)
+        blank("sideways", plain, Device.PHONE_LAND)
+        blank("one hand", plain, hand = OneHandedMode.LEFT)
+        blank("large keys", plain.withLargeKeys())
+        blank("large keys with digits", plain.withLargeKeys().withNumberRow(true))
+        blank("tablet", plain, Device.TABLET8)
+        blank("tablet sideways", plain, Device.TABLET8_LAND)
+    }
+
+    @Test
+    fun `no key has a letter in any skin`() {
+        for (skin in Skins.ALL) on(plain.withSkin(skin).copy(blankKeys = true)) { k ->
+            assertEquals(skin.id, emptyList<String>(), legends(k))
+            assertTrue(skin.id, icons(k) >= 4)
+        }
+    }
+
+    @Test
+    fun `the symbols pages keep their symbols`() = on(plain.copy(blankKeys = true)) { k ->
+        k.showDigits(); idle()
+        assertTrue(texts(k).size > 20)
+        k.showSymbols(); idle()
+        assertTrue(texts(k).size > 20)
+        k.showLetters(); idle()
+        assertEquals(emptyList<String>(), legends(k))
+    }
+
+    @Test
+    fun `a screen reader has every key's name, a capital with Shift on`() = on(plain.copy(blankKeys = true)) { k ->
+        val before = names(k)
+        assertTrue(before.containsAll(listOf("1", "0", ",", ".")))
+        k.keyboardView.setAutoShift(true); idle()
+        val after = names(k)
+        assertEquals(before.size, after.size)
+        assertTrue("$before then $after", ("q" in before) != ("q" in after) && ("Q" in before) != ("Q" in after))
+    }
+
+    @Test
+    fun `the setting is off at first, kept, and a backup brings it back`() {
+        assertFalse(KeyboardStyle.fromMap(emptyMap()).blankKeys)
+        val mine = KeyboardStyle(blankKeys = true)
+        StylePrefs.save(app, mine)
+        assertEquals(mine, StylePrefs.load(app))
+        val bytes = BackupFile.write(AppBackupStore.collect(app), null)
+        StylePrefs.save(app, KeyboardStyle())
+        AppBackupStore.restore(app, BackupContents.plan(BackupFile.read(bytes, null, BackupContents.schema)))
+        assertEquals(mine, StylePrefs.load(app))
+        on(KeyboardStyle(entrance = false)) { k -> assertTrue("as before without it", names(k).none { it == "q" || it == "Q" } && texts(k).size > 30) }
+    }
+}

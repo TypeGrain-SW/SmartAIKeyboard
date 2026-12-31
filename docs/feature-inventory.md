@@ -311,7 +311,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 55 | Per-key designer (Blueprint) | coming soon | no | missing | L | L |
 | 56 | Key shapes / keycap profiles | 17 | no | have | - | M |
 | 57 | Uppercase legends toggle | yes | no | have | - | L |
-| 58 | Blank keys | yes | no | missing | S | L |
+| 58 | Blank keys | yes | no | have | S | L |
 | 59 | RGB lighting effects + speed | 13 + speed | no | have | S | L |
 | 60 | Backlight brightness / function-key paint | yes | no | have (#161) | - | L |
 | 61 | Reflections / color the pressed key | yes | no | have (#48) | - | L |

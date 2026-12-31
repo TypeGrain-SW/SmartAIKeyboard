@@ -244,6 +244,8 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(hintsSwitch)
         addView(hintsNote)
         addView(capitalsSwitch)
+        addView(ctx.switch(R.string.look_blank_keys, style.blankKeys) { host.update(host.style.copy(blankKeys = it)) })
+        addView(ctx.note(R.string.look_blank_keys_note))
         // How the letters are drawn (#487): the font, or one of the styles drawn from the letters' centre lines.
         addView(ctx.subheading(ctx.getString(R.string.letters_heading)))
         addView(letters.view)

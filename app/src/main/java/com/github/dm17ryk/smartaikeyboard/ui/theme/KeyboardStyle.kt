@@ -90,6 +90,8 @@ data class KeyboardStyle(
     val uppercaseLegends: Boolean = false,
     val showHints: Boolean = true,
     val keyPreview: Boolean = true,
+    /** Nothing is written on the character keys of the letters page (#50); the function keys keep their icons. */
+    val blankKeys: Boolean = false,
     /** Shift and Delete use the accent color, like Enter. */
     val accentKeys: Boolean = false,
     /** Letter legends glow in a spectrum from left to right. */
@@ -436,6 +438,7 @@ data class KeyboardStyle(
         UPPERCASE to uppercaseLegends.toString(),
         HINTS to showHints.toString(),
         PREVIEW to keyPreview.toString(),
+        BLANK_KEYS to blankKeys.toString(),
         ACCENT_KEYS to accentKeys.toString(),
         GLOW to glowLegends.toString(),
         LIGHTS to lights.name,
@@ -522,6 +525,7 @@ data class KeyboardStyle(
         const val UPPERCASE = "uppercase_legends"
         const val HINTS = "show_hints"
         const val PREVIEW = "key_preview"
+        const val BLANK_KEYS = "blank_keys"
         const val ACCENT_KEYS = "accent_keys"
         const val GLOW = "glow_legends"
         const val LIGHTS = "lights"
@@ -689,6 +693,7 @@ data class KeyboardStyle(
                 uppercaseLegends = bool(UPPERCASE, d.uppercaseLegends),
                 showHints = bool(HINTS, d.showHints),
                 keyPreview = bool(PREVIEW, d.keyPreview),
+                blankKeys = bool(BLANK_KEYS, d.blankKeys),
                 accentKeys = bool(ACCENT_KEYS, d.accentKeys),
                 glowLegends = bool(GLOW, d.glowLegends),
                 lights = LightEffect.byName(m[LIGHTS]),

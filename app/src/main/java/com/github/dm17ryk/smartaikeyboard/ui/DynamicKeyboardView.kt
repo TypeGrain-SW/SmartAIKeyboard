@@ -1212,7 +1212,7 @@ class DynamicKeyboardView(
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
-        val corners = style.cornerHints
+        val corners = style.cornerHints && !blankPage()
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
                 setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintFullPx)
@@ -1248,7 +1248,12 @@ class DynamicKeyboardView(
             largeCaps[tvMain] = cap
             cap.largeKey = true
         }
-        if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
+        if (blankPage()) {
+            // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes. A screen
+            // reader leaves out what is not drawn: the key itself has the name.
+            tvMain.alpha = 0f
+            cell.contentDescription = displayMain(k.label)
+        } else if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         cap.onFaceMoved = { dy ->
             tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0) + (rimShift[tvMain] ?: 0f)
             corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
@@ -3259,6 +3264,9 @@ class DynamicKeyboardView(
         const val MEASURE_PX = 100f
     }
 
+    /** The character keys being built carry no legend (#50): on the letters page only, the symbols have to be found. */
+    private fun blankPage(): Boolean = style.blankKeys && letterPage
+
     // ---------- перерисовка ----------
     private fun refreshLabels() {
         // Shift may change the page's label size: a typewriter key's capital may need a smaller one (#598).
@@ -3267,6 +3275,7 @@ class DynamicKeyboardView(
         val dropsWithFit = fits && largeCaps.isEmpty()
         letterViews.forEach { v ->
             v.mainLabel.showText(displayMain(v.base))
+            if (v.root.contentDescription != null) v.root.contentDescription = v.mainLabel.text
             if (!dropsWithFit) dropCapital(v.mainLabel)
             v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(displayAlt(it)) } }
         }
