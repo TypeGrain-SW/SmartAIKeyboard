@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -77,6 +78,63 @@ class PreparedAnswerTest {
         }
     }
 
+    @Test
+    fun `Space and Enter of the digit pad find them done too`() {
+        endedBy(" ") { pad(); descendants(keyboard.keysContainer).first { it.contentDescription == service.getString(R.string.key_name_space) } }
+        keyboard.close()
+        endedBy("") { pad(); enterKey() }
+    }
+
+    /** With two thumbs Space goes down while the last letter is still under the other one: the searches are for the whole word. */
+    @Test
+    fun `Space pressed before the last letter is lifted finds the searches done`() {
+        start()
+        type(TEXT.dropLast(1))
+        val c = corrector()!!
+        val letter = letterKey(TEXT.takeLast(1))
+        touch(letter, MotionEvent.ACTION_DOWN)
+        touch(keysSpace(), MotionEvent.ACTION_DOWN)
+        settle()
+        touch(letter, MotionEvent.ACTION_UP)
+        settle()
+        val words = c.searchCount.get()
+        val merges = c.mergeSearchCount.get()
+        touch(keysSpace(), MotionEvent.ACTION_UP)
+        assertEquals("merge searches of the key", 0, c.mergeSearchCount.get() - merges)
+        assertEquals("word searches of the key", 0, c.searchCount.get() - words)
+        assertEquals("$MENDED ", field.text.toString())
+    }
+
+    /** A press on Space that typed nothing (a slide away) starts them once more, not for each letter after it. */
+    @Test
+    fun `after a press that came to nothing the letters start no searches`() {
+        start()
+        type(TEXT.dropLast(2))
+        touch(keysSpace(), MotionEvent.ACTION_DOWN)
+        touch(keysSpace(), MotionEvent.ACTION_CANCEL)
+        tap("а")
+        settle()
+        val c = corrector()!!
+        val merges = c.mergeSearchCount.get()
+        tap("л")
+        settle()
+        assertEquals(merges, c.mergeSearchCount.get())
+    }
+
+    private fun pad() {
+        LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }.apply { isAccessible = true }
+            .invoke(service, DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_PAD))
+        idle()
+        settle()
+    }
+
+    private fun touch(key: View, action: Int) {
+        val at = SystemClock.uptimeMillis()
+        key.dispatchTouchEvent(MotionEvent.obtain(at, at, action, key.width / 2f, key.height / 2f, 0))
+        idle()
+        report()
+    }
+
     /** [TEXT] ended by a tap on [key], which types [end]: no search between the lifted finger and the text with its word mended. */
     private fun endedBy(end: String, key: () -> View) {
         start()
@@ -96,6 +154,7 @@ class PreparedAnswerTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun enterKey() = (viewField("specialIconButtons") as Map<SpecialKey, View>).getValue(SpecialKey.ENTER)
+
     // ------------------------------------------------------------------ the keyboard and the field
 
     /** The keyboard on a field holding [text], its caps asked for by [caps] (an InputType flag). */
@@ -131,10 +190,9 @@ class PreparedAnswerTest {
     /** Taps the letter key labelled [label] (in any case) on the keys, as a finger does. */
     private fun tap(label: String) {
         press(letterKey(label))
-
     }
 
-    /** A tap; the suggestions' thread is done before the finger is lifted ([settled]), as a phone's is in most taps. */
+    /** A tap; the suggestions' thread is done before the finger is lifted ([settle]), as a phone's is in most taps. */
     private fun press(key: View, lifted: () -> Unit = {}) {
         val at = SystemClock.uptimeMillis()
         key.dispatchTouchEvent(MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, key.width / 2f, key.height / 2f, 0))
