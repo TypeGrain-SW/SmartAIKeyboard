@@ -525,6 +525,9 @@ class DynamicKeyboardView(
     /** Поставщик подписей языков для бабла: Triple(prev, current, next) */
     var langPeekProvider: (() -> Triple<String, String, String>)? = null
 
+    /** A finger went down on a key that types [text], or on Space or Enter (null): the key itself comes when it is lifted (#1177). */
+    var onKeyDown: ((text: String?) -> Unit)? = null
+
     // ---------- настройки режима (минимальные поля, без изменения моделей) ----------
     /** Shows the emoji key next to the mode switch in the bottom row. */
     var emojiKey: Boolean = true
@@ -1376,6 +1379,7 @@ class DynamicKeyboardView(
                     handler.removeCallbacks(hidePopupRunnable)
                     longTriggered = false; options = emptyList()
                     if (style.keyPreview) popup.showSingle(cell, labelForTap())
+                    onKeyDown?.invoke(labelForTap())
                     // The long-press time as set now (#39): a change in Settings needs no rebuild of the keys.
                     longAfter = style.longPressMs.toLong()
                     handler.postDelayed(longPressRunnable, longAfter)
@@ -1625,6 +1629,7 @@ class DynamicKeyboardView(
             longPressMs = { style.longPressMs.toLong() },
             cursorLinePx = KeyboardSize.keyRowPx(style, density, rowFit),
             cursorLines = { cursorLines },
+            onDown = { onKeyDown?.invoke(null) },
             onSpaceLabelOffset = { /* dx -> spaceBar?.offsetLabel(dx) */ },    // <-- float
             onSpaceLabelReset  = { /* spaceBar?.resetOffset() */ }
         )
@@ -1651,7 +1656,8 @@ class DynamicKeyboardView(
         val b = iconButton(which, if (enter) style.theme.accent else style.theme.function, if (enter) KeySound.ENTER else KeySound.FUNCTION).apply {
             setKeyIcon(resId)
             setOnClickListener { onKey(KeyEvent(special = which)) }
-            setOnTouchListener { v, ev ->
+            setOnTouchListener { _, ev ->
+                if (enter && ev.actionMasked == MotionEvent.ACTION_DOWN) onKeyDown?.invoke(null)
                 false
             }
         }
