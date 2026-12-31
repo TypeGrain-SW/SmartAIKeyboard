@@ -260,8 +260,8 @@ class PackLexiconsTest {
     }
 
     private companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val WAIT_S = 30L
-        const val CONTENT = 2430321292L
+        const val CONTENT = 819157117L
     }
 }

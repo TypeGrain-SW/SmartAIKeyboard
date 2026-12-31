@@ -149,5 +149,6 @@ Compiled files (en.lex, ru.lex, he.lex; #644, #687, #698)
 The build compiles each word list, without its common misspellings, and its word pair counts
 into one file per language, <lang>.lex, which the app reads instead of the text. The app ships
 only the compiled files; the text lists above are kept with its source code. The compiled
-files hold the same words, counts and pairs as the lists above, under the same licenses:
+files hold the same words, counts and pairs as the lists above, and how often letters follow one another
+in those words (#644), under the same licenses:
 CC BY-SA 4.0 for the words and CC BY 2.0 FR for the word pairs.
