@@ -1885,7 +1885,9 @@ class Corrector(
         // it goes with ("по тв"), nothing replaces it and it is put in as before. A longer one is
         // typed on purpose, though the word before may prefer a word one slip away ("i gpt", "to usa").
         val short = known && lower.length <= MAX_SHORT_ABBREVIATION
-        val slipOfWord = auto != null && short
+        // One of a letter doubled ("ии") is typed so on purpose: that letter once ("и") is no word it is a slip of (#1026).
+        val doubled = lower.length == 2 && lower[0] == lower[1] && auto == lower.take(1)
+        val slipOfWord = auto != null && short && !doubled
         val wouldPutIn = !abbreviation.ambiguous && !userWords.holds(lower) && !keptWords.holds(lower) && !slipOfWord
         // At a sentence start the capital is the sentence's, not the abbreviation's (#605): "Тв" there
         // is no evidence for "ТВ". Where the abbreviation would go in, a word one key away that is far
