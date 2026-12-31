@@ -81,6 +81,7 @@ class PreviewWindowTest {
         dialog.show()
         service.onStartInputView(field, false)
         settle()
+        pass(4 * FRAME_MS) // with frames that wait for their time, the first layout does too
         keys.pauseLights()
         settle()
         assertTrue("the window is laid out", decor.height > 0 && container.height > 0)
@@ -106,10 +107,19 @@ class PreviewWindowTest {
         }
     }
 
-    /** Lets [ms] go by in steps of a frame, each with the limit of [runDue]. */
-    private fun pass(ms: Long) = repeat(((ms + FRAME_MS - 1) / FRAME_MS).toInt()) {
-        ShadowSystemClock.advanceBy(Duration.ofMillis(FRAME_MS))
+    /**
+     * Lets [ms] go by in steps of a frame, each with the limit of [runDue]. It ends at a time, not after a number of steps:
+     * a frame may move the clock on by itself. Every step moves it, so there are at most [ms] of them.
+     */
+    private fun pass(ms: Long) {
+        val end = SystemClock.uptimeMillis() + ms
         runDue()
+        for (step in 0 until ms) {
+            val left = end - SystemClock.uptimeMillis()
+            if (left <= 0) return
+            ShadowSystemClock.advanceBy(Duration.ofMillis(minOf(left, FRAME_MS)))
+            runDue()
+        }
     }
 
     @Test
