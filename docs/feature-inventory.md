@@ -298,7 +298,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 42 | Keyboard height | slider + grabber drag | Resize | have (slider) | - | H |
 | 43 | Interactive resize grabber on keyboard | yes | yes | missing | M | M |
 | 44 | Space below keyboard / bottom padding | yes | no | have | S | M |
-| 45 | Gap between keys / rows | keys + rows | no | partial (keys only) | S | L |
+| 45 | Gap between keys / rows | keys + rows | no | have | S | L |
 | 46 | Letter size | yes | large key text toggle | have | - | M |
 | 47 | Suggestion bar size | 4 steps | compact | have (#27) | S | L |
 | 48 | One-handed mode (left/right) | yes | yes | missing | M | M |
