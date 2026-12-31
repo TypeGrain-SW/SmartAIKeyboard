@@ -101,7 +101,7 @@ letter only at the end of the word ("גו'ן" is not "ג'ון"). The apostrophe 
 ("חבר'ה", "מק'קיי", "סבא'לה") only with two letters before it, a count of at least 100 and a plain word the list
 has (or a Mc, Mac name or the affectionate -לה). A hand list of six words the subtitles have too rarely at the cut
 ("צ'ולנט", "סח'נין", "מע'אר", "בז'", "ברוגז'", "ג'מוס") is added at count 20, and two everyday words with a stuttered
-ת are left out. The other lines are unchanged. Only the counts of words are
+ת are left out. Nine names of film heroes ("ג'ק", "ג'ון") count for no more than the list's "דוד" (#1119). The other lines are unchanged. Only the counts of words are
 taken, as for the rest of the list: no subtitle text is in the list or the repository. The corpus is the
 OpenSubtitles collection of Lison and Tiedemann, "OpenSubtitles2016: Extracting Large Parallel Corpora from
 Movie and TV Subtitles", LREC 2016. The OPUS terms of the corpus could not be read when this was written.
@@ -139,12 +139,16 @@ License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 Changes made here: sentences were lower-cased and split into words; "<s>" marks a
 sentence start. Only pairs whose words are both in the dictionary above and that occur
 at least twice are kept. Every 50th sentence (by id) was held out for evaluation and
-not counted. Format: one "previous next<TAB>count" line per pair (the two words separated by a space).
+not counted. The counts of pairs that end in one of Tatoeba's stock names ("Tom", "Mary") are brought down to the name's
+share of the word list, and pairs that then say nothing for the name are left out (tools/dict_pairs/even_names.py,
+#1119). Format: one "previous next<TAB>count" line per pair (the two words separated by a space).
+In place of the next word, "*" holds the counts taken from the names after that word, and "#" how many of them are left out.
 
 Compiled files (en.lex, ru.lex, he.lex; #644, #687, #698)
 
 The build compiles each word list, without its common misspellings, and its word pair counts
 into one file per language, <lang>.lex, which the app reads instead of the text. The app ships
 only the compiled files; the text lists above are kept with its source code. The compiled
-files hold the same words, counts and pairs as the lists above, under the same licenses:
+files hold the same words, counts and pairs as the lists above, and how often letters follow one another
+in those words (#644), under the same licenses:
 CC BY-SA 4.0 for the words and CC BY 2.0 FR for the word pairs.

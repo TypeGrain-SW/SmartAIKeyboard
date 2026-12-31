@@ -25,10 +25,20 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 
 // What a Settings page shows for each theme enum (#604). The enums keep their English `title`: it is a
 // name in logs and tests, never stored. The saved value is the enum name, so these only change what is shown.
+
+internal fun SuggestionSize.label(ctx: Context): String = ctx.getString(
+    when (this) {
+        SuggestionSize.DEFAULT -> R.string.label_suggestions_default
+        SuggestionSize.LARGE -> R.string.label_suggestions_large
+        SuggestionSize.LARGER -> R.string.label_suggestions_larger
+        SuggestionSize.LARGEST -> R.string.label_suggestions_largest
+    },
+)
 
 internal fun ThemeMode.label(ctx: Context): String = when (this) {
     ThemeMode.SYSTEM -> ctx.getString(R.string.label_theme_system)

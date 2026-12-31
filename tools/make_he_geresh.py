@@ -42,6 +42,9 @@ Rules, the list's own where there is one (marks counted together: '  ׳  ’):
   * HAND_WORDS: words the subtitles have too rarely at the cut and people write ("צ'ולנט", "סח'נין", "מע'אר", "בז'",
     "ברוגז'", "ג'מוס"), at the cut count.
 
+  * FILM_NAMES: the heroes of films. The subtitles have Jack and John seven times as often as דוד, the commonest first name
+    of the list's own Hebrew ones, and typing "ג" offered them right after "גם" (#1119): none counts for more than דוד does.
+
     python tools/make_he_geresh.py he.txt.gz app/src/main/assets/dict/he.txt
 
 Run again, it replaces the words of an earlier run (the words of the block with a mark that do not end in פ).
@@ -71,6 +74,8 @@ PREFIXES = ['ו', 'ה', 'ב', 'כ', 'ל', 'מ', 'ש', 'וה', 'וב', 'וכ', '�
 ABBREVIATIONS = {"ד'ר", "ד'ש", "ט'ש", "רח'", "מח'", "גב'", "מס'", "דר'", "מר'", "פרופ'", "וכו'", "עמ'", "כ'"}
 # Words the subtitles lack at the corpus's cut and people write: foods, places of Israel. Counted as the cut.
 HAND_WORDS = {"צ'ולנט": 20, "סח'נין": 20, "מע'אר": 20, "בז'": 20, "ברוגז'": 20, "ג'מוס": 20}
+FILM_NAMES = {"ג'ק", "ג'ון", "ג'ו", "ג'יי", "ג'יימס", "ג'ימי", "ג'ים", "ג'יין", "צ'ארלי"}
+HEBREW_NAME = 'דוד'
 ADDED_MARKER = '#added'
 ADDED_NOTE = ('#added by tools/make_he_geresh.py, tools/make_he_pe.py and tools/make_he_spoken.py (#761, #868, #1065): words the '
               'corpus has too rarely or cut, with their counts; the shares of the other words are not counted from them (Lexicon)')
@@ -214,6 +219,11 @@ def kept(counts, plain):
     return out
 
 
+def cap_names(words, plain):
+    """[words] with none of FILM_NAMES commoner than HEBREW_NAME."""
+    return {w: min(n, plain[HEBREW_NAME]) if w in FILM_NAMES else n for w, n in words.items()}
+
+
 def merge(lines, words):
     """The lines of he.txt with [words] in the ADDED block, by count, and no word of an earlier run (a word with a
     mark that does not end in פ: tools/make_he_pe.py has those) in the counted part or the block."""
@@ -232,7 +242,8 @@ def main(corpus, dictionary):
     tail = lines[-1] == ''
     if tail:
         lines.pop()
-    words = kept(counts, plain_counts(lines))
+    plain = plain_counts(lines)
+    words = cap_names(kept(counts, plain), plain)
     merged = merge(lines, words)
     with open(dictionary, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(merged) + ('\n' if tail else ''))

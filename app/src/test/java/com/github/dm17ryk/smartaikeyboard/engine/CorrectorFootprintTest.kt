@@ -162,6 +162,67 @@ class CorrectorFootprintTest {
     }
 
     /**
+     * The letter model trained at every load (as before #644 stage 3) against the compiled one: the heap the correctors of
+     * ru, en and he hold together, the load of a language, and `correct()` of single words (median and 99th percentile),
+     * both kinds in one JVM, the order swapped every round. Run with `FOOTPRINT=letters`; written to
+     * app/build/footprint/letters.txt.
+     */
+    @Test
+    fun `heap and time of the letter model, trained and compiled (opt in)`() {
+        assumeTrue("set FOOTPRINT=letters to measure", System.getenv("FOOTPRINT") == "letters")
+        val langs = listOf("ru", "en", "he")
+        val kinds = listOf<(Lexicon, Misspellings) -> CharModel>(
+            { lexicon, table -> CharModel.train((lexicon.countedWordSequence() + table.leftOut.asSequence().filter { it in lexicon.leftOut }).asIterable()) },
+            { lexicon, _ -> CharModel.compiled(lexicon)!! },
+        )
+        fun load(lang: String, kind: Int): Corrector {
+            val misspellings = TestData.misspellings(lang)
+            val lexicon = LexiconFile.open(LexiconFile.map(File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")), misspellings.leftOut, checkBody = false)
+            return Languages.buildCorrector(
+                TestData.source(lang).rules, lexicon, TestData.letterRows(lang), TestData.shiftKey(lang),
+                charModel = kinds[kind](lexicon, misspellings), bigrams = BigramModel.compiled(lexicon),
+                abbreviations = TestData.abbreviations(lang), misspellings = misspellings,
+                properNouns = TestData.properNouns(lang), spellingSlips = TestData.spellingSlips(lang),
+            )
+        }
+        val text = StringBuilder("# The letter model trained at load and compiled (JVM unit-test run)\n")
+        for (lang in langs) for (k in kinds.indices) load(lang, k) // what TestData keeps is there before the heap is read
+        val heaps = kinds.indices.map { k ->
+            (1..HEAP_ROUNDS).map {
+                val before = usedAfterGc()
+                val held = langs.map { load(it, k) }
+                val size = usedAfterGc() - before
+                check(held.all { it.learnedWords().isEmpty() })
+                size
+            }.sorted()[HEAP_ROUNDS / 2]
+        }
+        text.append("- heap of ru + en + he: trained ${mb(heaps[0])} MB, compiled ${mb(heaps[1])} MB\n")
+        for (lang in langs) {
+            val loads = Array(kinds.size) { ArrayList<Long>() }
+            repeat(LOAD_ROUNDS + 4) { round ->
+                for (k in if (round % 2 == 0) listOf(0, 1) else listOf(1, 0)) nanos { load(lang, k) }.let { if (round >= 2) loads[k] += it }
+            }
+            val load = loads.map { it.sorted()[it.size / 2] / 1e6 }
+            text.append("- $lang load: trained %.0f ms, compiled %.0f ms\n".format(load[0], load[1]))
+            val correctors = kinds.indices.map { load(lang, it) }
+            for (c in evalCases(lang, WARM_CASES, seed = SEED + 1)) correctors.forEach { it.correct(c.typed, c.previous) }
+            val cases = evalCases(lang, 400, seed = SEED)
+            val times = Array(kinds.size) { Array(cases.size) { DoubleArray(5) } }
+            repeat(5) { round ->
+                for ((i, c) in cases.withIndex()) for (k in if ((round + i) % 2 == 0) listOf(0, 1) else listOf(1, 0)) {
+                    times[k][i][round] = nanos { correctors[k].correct(c.typed, c.previous) } / 1e6
+                }
+            }
+            // Each word's median of its rounds, so that a pause of the machine is no slow word.
+            val words = times.map { of -> of.map { it.sorted()[2] }.sorted() }
+            fun at(k: Int, share: Double) = words[k][(share * (cases.size - 1)).toInt()]
+            text.append("- $lang correct(), ms: median trained %.3f, compiled %.3f (x%.3f); 99th percentile trained %.3f, compiled %.3f (x%.3f)\n".format(
+                at(0, 0.5), at(1, 0.5), at(1, 0.5) / at(0, 0.5), at(0, 0.99), at(1, 0.99), at(1, 0.99) / at(0, 0.99)))
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("letters.txt").writeText(text.toString())
+        println(text)
+    }
+    /**
      * The whole corrector when its compiled file is mapped, and when it is read into the heap instead
      * (#698: no copy can be mapped, and the APK has no text): CorrectorRepository's CORRECTOR_MB and
      * CORRECTOR_IN_HEAP_MB. Run with `FOOTPRINT=inheap`; written to app/build/footprint/inheap.txt.

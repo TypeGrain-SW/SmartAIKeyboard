@@ -15,10 +15,14 @@ object Languages {
      * times over. Trained on them, it judged unknown Russian words about one log unit less likely:
      * of the 1298 held-out rare words the dictionary still lacks, the evals changed 221 (17.0%),
      * against 202 (15.6%) before the forms were added, and 15.6% again with them left out here.
+     *
+     * A compiled word list has the model in its file ([CharModel.compiled], #644 stage 3), made from the same words
+     * while every word left out of it is one of [misspellings], as in the app.
      */
     fun charModel(lexicon: Lexicon, misspellings: Misspellings = Misspellings.EMPTY): CharModel =
-        // One word at a time (#644): a mapped list makes each word a String only while it is counted.
-        CharModel.train((lexicon.countedWordSequence() + misspellings.leftOut.asSequence().filter { it in lexicon.leftOut }).asIterable())
+        (if (misspellings.leftOut.containsAll(lexicon.leftOut)) CharModel.compiled(lexicon) else null)
+            // One word at a time (#644): a mapped list makes each word a String only while it is counted.
+            ?: CharModel.train((lexicon.countedWordSequence() + misspellings.leftOut.asSequence().filter { it in lexicon.leftOut }).asIterable())
 
     /**
      * The word list of [source] without [misspellings] (#205): the file compiled at build time and
