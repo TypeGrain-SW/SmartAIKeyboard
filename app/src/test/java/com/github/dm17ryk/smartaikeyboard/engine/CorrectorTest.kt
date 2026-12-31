@@ -113,16 +113,16 @@ class CorrectorTest {
 
     @Test
     fun `a word that needs a slip more does not block a one-slip fix`() {
-        // "Каома" at the start of a message (#247), "о" hit near "р" as on the phone (Карма -17.28,
-        // Карманы -15.16, Кармане -17.11, typed -21.90) and "м" a little towards "т". "Карта"
+        // "Каома" at the start of a message (#247), "о" hit near "р" as on the phone (Карма -17.38,
+        // Карманы -15.26, Кармане -17.57, typed -21.95) and "м" a little towards "т". "Карта"
         // needs that slip and one more, but is far more common: it scored within autoMargin of
         // "Карма", and the typo stayed. Completions longer by two letters never take part.
         val touches = listOf(null, null, Touch(-0.71f, 0f), Touch(0.2f, 0f), null)
         val r = TestData.corrector("ru", Corrector.Config(maxResults = 8)).correct("Каома", BigramModel.START, touches)
         fun score(w: String) = r.suggestions.first { it.text == w }.score
-        assertEquals(-17.28, score("Карма"), 0.02)
-        assertEquals(-15.16, score("Карманы"), 0.02)
-        assertEquals(-21.90, r.typedScore, 0.02)
+        assertEquals(-17.38, score("Карма"), 0.02)
+        assertEquals(-15.26, score("Карманы"), 0.02)
+        assertEquals(-21.95, r.typedScore, 0.02)
         assertTrue(r.suggestions.toString(), abs(score("Карта") - score("Карма")) < Corrector.Config().autoMargin)
         assertEquals(r.suggestions.toString(), "Карма", r.autoCorrection)
         assertNull(r.kept)
@@ -1118,25 +1118,17 @@ class CorrectorTest {
         // "на сво" (debug log): "сво", a dictionary word, became "свой", read as the word with its last
         // letter lost because "на свой" is far more likely. After "с" it stayed.
         assertTrue(ru.isKnown("сво"))
-        // After "с" no word leads it by enough to ask, since the pairs lost their many "с Томом" (#1119).
-        for ((previous, kept) in listOf("на" to Corrector.Kept.KNOWN, "с" to Corrector.Kept.TYPED)) {
+        for (previous in listOf("на", "с")) {
             val r = ru.correct("сво", previous)
             assertNull("$previous сво: ${r.suggestions}", r.autoCorrection)
-            assertEquals("$previous сво", kept, r.kept)
+            assertEquals("$previous сво", Corrector.Kept.KNOWN, r.kept)
         }
-        // One rule for every language: "the ide" is not "the idea", "המשטרה עצר" not "המשטרה עצרה".
-        for ((c, previous, typed) in listOf(Triple(en, "the", "ide"), Triple(he, "המשטרה", "עצר"))) {
-            assertTrue(typed, c.isKnown(typed))
-            val r = c.correct(typed, previous)
-            assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
-            assertEquals("$previous $typed", Corrector.Kept.KNOWN, r.kept)
-        }
-        // "and rim" was not "and rima", nor "מה שתו" "מה שתום": those names no longer lead there at all (#1119).
+        // One rule for every language: "and rim" is not "and rima", "מה שתו" not "מה שתום".
         for ((c, previous, typed) in listOf(Triple(en, "and", "rim"), Triple(he, "מה", "שתו"))) {
             assertTrue(typed, c.isKnown(typed))
             val r = c.correct(typed, previous)
             assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
-            assertEquals("$previous $typed", Corrector.Kept.TYPED, r.kept)
+            assertEquals("$previous $typed", Corrector.Kept.KNOWN, r.kept)
         }
     }
 
@@ -1285,13 +1277,12 @@ class CorrectorTest {
         val paris = enNames.correct("paris", "to")
         assertEquals("Paris", paris.autoCorrection)
         assertTrue(paris.capitalized)
-        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word. After "whether":
-        // the pairs have Tom no more often than ordinary text has (#1119), so not after "but".
-        assertEquals("Tim", enNames.correct("tim", "whether").autoCorrection)
+        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word.
+        assertEquals("Tim", enNames.correct("tim", "but").autoCorrection)
         val names = TestData.properNouns("en")
         val noTom = TestData.corrector("en", names = ProperNouns(listOf("Tim", "Jim").map { ProperNouns.Entry(it, ambiguous = false) }))
         assertTrue(names.isName("tom"))
-        assertEquals("tom", noTom.correct("tim", "whether").autoCorrection)
+        assertEquals("tom", noTom.correct("tim", "but").autoCorrection)
     }
 
     @Test

@@ -16,7 +16,23 @@ class EvenNamesTest(unittest.TestCase):
         lines, ratios = even_names.even(PAIRS, WORDS, {'tom'})
         # 612 pairs end in it and 982 do not, 20 words are it and 980 are not. After "mr" it is far oftener than elsewhere.
         self.assertAlmostEqual(612 / 982 * 980 / 20, ratios['tom'])
-        self.assertEqual(['<s> he\t500', 'he is\t400', 'tom said\t80', 'mr is\t2', 'mr tom\t1'], lines)
+        self.assertEqual(['<s> *\t572', '<s> he\t500', 'he is\t400', 'tom said\t80', 'mr *\t39', 'mr is\t2', 'mr tom\t1'], lines)
+
+    def test_every_word_before_keeps_its_count(self):
+        def after(lines):
+            sums = {}
+            for line in lines:
+                pair, _, n = line.rpartition('\t')
+                first = pair.partition(' ')[0]
+                sums[first] = sums.get(first, 0) + int(n)
+            return sums
+        self.assertEqual(after(PAIRS), after(even_names.even(PAIRS, WORDS, {'tom'})[0]))
+
+    def test_the_volume_of_a_book_stays(self):
+        words = {'это': 400, 'том': 1, 'второй': 20}
+        lines, ratios = even_names.even(['<s> это\t400', '<s> том\t90', 'второй том\t9'], words, {'том'})
+        self.assertIn('том', ratios)
+        self.assertIn('второй том\t9', lines)
 
     def test_a_second_run_changes_nothing(self):
         lines, _ = even_names.even(PAIRS, WORDS, {'tom'})

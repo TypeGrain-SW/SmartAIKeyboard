@@ -174,6 +174,9 @@ class BigramModel private constructor(
     companion object {
         const val START = "<s>"
 
+        /** In the text of the pairs, for the second word: words seen after the first that are not named (tools/dict_pairs, #1119). */
+        private const val OTHERS = "*"
+
         /**
          * The pairs and endings compiled into [lexicon]'s file (#644 stage 2), read through its map;
          * null when [lexicon] is not mapped or its file holds no pairs (the caller reads the text).
@@ -183,7 +186,10 @@ class BigramModel private constructor(
             return BigramModel(lexicon, compiled.pairs, compiled.endings, casing)
         }
 
-        /** Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. */
+        /**
+         * Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. A line with [OTHERS]
+         * for its word adds to what was counted after the first word, and to no word.
+         */
         fun load(reader: BufferedReader, lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel {
             val contexts = lexicon.size + 1 // the extra slot is START
             val total = IntArray(contexts)
@@ -197,9 +203,14 @@ class BigramModel private constructor(
                 // idOf, not rank: no boxed id for each of the millions of lookups (#644).
                 val a = if (first == START) contexts - 1 else lexicon.idOf(first)
                 if (a < 0) return@forEachLine
-                val b = lexicon.idOf(line.substring(space + 1, tab))
-                if (b < 0) return@forEachLine
+                val second = line.substring(space + 1, tab)
+                val b = lexicon.idOf(second)
+                if (b < 0 && second != OTHERS) return@forEachLine
                 val count = line.substring(tab + 1).trim().toIntOrNull() ?: return@forEachLine
+                if (b < 0) {
+                    total[a] += count
+                    return@forEachLine
+                }
                 pairs.add(key(a, b), count)
                 total[a] += count
                 types[a]++

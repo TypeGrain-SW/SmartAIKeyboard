@@ -142,6 +142,7 @@ at least twice are kept. Every 50th sentence (by id) was held out for evaluation
 not counted. The counts of pairs that end in one of Tatoeba's stock names ("Tom", "Mary") are brought down to the name's
 share of the word list, and pairs that then say nothing for the name are left out (tools/dict_pairs/even_names.py,
 #1119). Format: one "previous next<TAB>count" line per pair (the two words separated by a space).
+A "*" for the next word holds what was taken from the names after that word.
 
 Compiled files (en.lex, ru.lex, he.lex; #644, #687, #698)
 

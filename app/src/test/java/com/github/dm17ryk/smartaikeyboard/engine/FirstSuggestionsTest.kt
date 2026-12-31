@@ -60,6 +60,23 @@ class FirstSuggestionsTest {
         assertTrue("I is offered", offered > 0)
     }
 
+    /** What was taken from the names still counts after the word before, so no other word is likelier there than it was. */
+    @Test
+    fun `words seen that are not named count after the word before, and for no word`() {
+        val lexicon = Lexicon.load("he\t60\nis\t30\ntom\t10\n".reader().buffered())
+        val named = BigramModel.load("<s> he\t5\n<s> is\t1\n<s> tom\t4\n".reader().buffered(), lexicon)
+        val others = BigramModel.load("<s> he\t5\n<s> *\t3\n<s> is\t1\n<s> tom\t1\n".reader().buffered(), lexicon)
+        val start = lexicon.size
+        assertEquals(named.pairs.total(start), others.pairs.total(start))
+        assertEquals(named.pairs.types(start), others.pairs.types(start))
+        for (word in listOf("he", "is")) {
+            val id = lexicon.rank(word)!!
+            assertEquals(word, named.logProb(start, id), others.logProb(start, id), 0.0)
+        }
+        val tom = lexicon.rank("tom")!!
+        assertTrue(others.logProb(start, tom) < named.logProb(start, tom))
+    }
+
     private fun correct(lang: String, typed: String, previous: String) =
         corrector(lang).correct(typed, previous, autoCapital = previous == BigramModel.START)
 

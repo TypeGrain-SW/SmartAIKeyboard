@@ -11,6 +11,9 @@ them (<lang>.txt) are counted from ordinary talk. A name that the pairs have OVE
 more, has the count of every pair it ends brought down by that ratio. A pair that comes to nothing is left out, and so
 is one with the name less than CALLED times as often as anywhere in ordinary text: "why john" is how Tatoeba's sentences
 are made, where "mr john" calls for a name.
+What is taken from a word's pairs is kept as one line for it, "<s> *<TAB>n": counted after the word, with no second word
+(BigramModel.load). So every other word stays as likely there as it was: without the line all of them rose a little, and
+"Elad" at the start of a sentence became "lead".
 The pairs a name starts ("tom is") stay: what follows a name is no reason to offer one.
 
 The names: the first names of tools/wikidata_names that assets/names/<lang>.txt has as a name and nothing else ("Will"
@@ -27,6 +30,9 @@ OVER = 2
 CALLED = 10
 KNOWN = 150  # a place with an article in so many Wikipedias or more is well known (Mary in Turkmenistan has 70)
 START = '<s>'
+OTHERS = '*'  # as BigramModel.OTHERS
+# "Том" is also the volume of a book.
+KEPT = {'три тома', 'второй том', 'следующий том'}
 # Not "тому": "к тому же" and "тому назад" are ordinary words, and the pairs cannot tell them from the dative of Том.
 STOCK = {
     'en': {'tom', 'mary', 'sami', 'yanni', 'layla', 'rima', 'fadil', 'baya', 'ziri', 'skura', 'mennad', 'walid', 'santiago'},
@@ -79,7 +85,9 @@ def even(lines, words, names):
         if n is None:
             continue
         first, _, second = pair.rpartition(' ')
-        if second in names:
+        if second == OTHERS:
+            continue
+        if second in names and pair not in KEPT:
             counted[second] = counted.get(second, 0) + n
         else:
             total += n
@@ -92,16 +100,23 @@ def even(lines, words, names):
             ratio = n / total / (words[name] / everything)
             if ratio >= OVER:
                 ratios[name] = ratio
+    if not ratios:
+        return list(lines), ratios
     out = []
+    taken = {}
     for pair, n in rows:
         first, _, second = pair.rpartition(' ')
-        if n is None or second not in ratios:
+        if n is None or second not in ratios or pair in KEPT:
             out.append((pair, n))
             continue
-        n = round(n / ratios[second])
-        if n > CALLED * after.get(first, 0) * words[second] / everything:
-            out.append((pair, n))
-    return in_order(out) if ratios else list(lines), ratios
+        less = round(n / ratios[second])
+        if less > CALLED * after.get(first, 0) * words[second] / everything:
+            out.append((pair, less))
+        else:
+            less = 0
+        taken[first] = taken.get(first, 0) + n - less
+    # Before the generated pairs of he.bigrams.txt, which the tool that makes them finds by their line.
+    return in_order([(first + ' ' + OTHERS, n) for first, n in taken.items() if n] + out), ratios
 
 
 def in_order(rows):
