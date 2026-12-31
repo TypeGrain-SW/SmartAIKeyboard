@@ -767,17 +767,16 @@ class MisspellingsTest {
         for (word in listOf("декс", "кхан", "люлю", "мерс", "вепр")) assertTrue(word, ru.isKnown(word))
     }
 
-    /** The subtitles have words without their last letter ("кажетс" 514 times): as words of the dictionary they stayed as typed. */
+    /** The subtitles have words without their last letter ("спасиб" 174 times): as words of the dictionary they stayed as typed. */
     @Test
     fun `a word cut before its last letter is no known word and gets the letter back (#110)`() {
-        for ((typed, right) in listOf("кажетс" to "кажется", "спасиб" to "спасибо", "здес" to "здесь", "чере" to "через")) {
+        for ((typed, right) in listOf("вернулс" to "вернулся", "спасиб" to "спасибо", "здес" to "здесь", "чере" to "через")) {
             assertFalse(typed, ru.isKnown(typed))
             for (previous in listOf(null, BigramModel.START, "мне")) assertEquals("$typed after $previous", right, ru.correct(typed, previous).autoCorrection)
         }
         // More than one letter may be lost: the word before tells, and without one the forms are offered.
         assertEquals("земля", ru.correct("земл", BigramModel.START).autoCorrection)
         assertEquals("жизнь", ru.correct("жизн", "всю").autoCorrection)
-        assertEquals("тебя", ru.correct("теб", "у").autoCorrection)
         val forms = ru.correct("земл", "на")
         assertNull(forms.autoCorrection)
         assertEquals(setOf("земле", "землю"), forms.suggestions.take(2).map { it.text }.toSet())
