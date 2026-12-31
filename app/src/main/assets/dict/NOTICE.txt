@@ -67,7 +67,7 @@ tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#g
 with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
 The corpus lines are unchanged. Since #1044 it also has families of adjectives the list had no form of
 ("заморский"), named in tools/dict_paradigms/adjectives/ru.txt, with their forms from the same dictionary;
-Wikipedia and Tatoeba only showed which are used, no text of theirs is here. Since #788 it also has the forms of 1,326
+Wikipedia and Tatoeba only showed which are used, no text of theirs is here. Since #788 it also has the forms of 1,325
 everyday words the list had no form of ("проулок"), named in tools/dict_paradigms/seeds/ru.txt: the full FrequencyWords list
 shows they are used, their forms are OpenCorpora's, and the LibreOffice ru_RU dictionary was only a check, no word of it is copied. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
