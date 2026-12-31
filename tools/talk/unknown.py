@@ -74,9 +74,17 @@ class Known:
     def listed(self, w):
         return w in self.dictionary or w in self.others or bool(self.same) and w.translate(self.same) in self.folded
 
+    def fix(self, w):
+        """The right form of a listed misspelling, also behind a prefix; None for any other word (Corrector.misspellingFix)."""
+        if w in self.misspelt:
+            return self.misspelt[w]
+        if w in self.dictionary:
+            return None
+        return next((p + self.misspelt[w[len(p):]] for p in self.prefixes if w.startswith(p) and w[len(p):] in self.misspelt), None)
+
     def knows(self, word):
         w = normal(word).lower()
-        if w in self.misspelt:
+        if self.fix(w) is not None:
             return False
         if self.listed(w) or self.listed(w.rstrip("'")):
             return True
@@ -142,8 +150,8 @@ class Count:
         """(kind, near word) of an unknown word."""
         if not self.native.search(word):
             return 'foreign', ''
-        if word in self.known.misspelt:
-            return 'misspelling', self.known.misspelt[word]
+        if self.known.fix(word) is not None:
+            return 'misspelling', self.known.fix(word)
         if self.lang != 'he' and self.inside[word] and self.capital[word] >= 0.7 * self.inside[word]:
             return 'name', ''
         if len(word) > 3:
@@ -178,7 +186,7 @@ def main(argv=None):
             kinds[kind] += 1
             out.write('\t'.join((w, str(len(count.writers[w])), str(count.uses[w]), kind, meant)) + '\n')
     uses = sum(count.uses[w] for w in native)
-    listed = sum(count.uses[w] for w in native if w in known.misspelt)
+    listed = sum(count.uses[w] for w in native if known.fix(w) is not None)
     several = [w for w in native if len(count.writers[w]) >= 5]
     print('%s: %d messages, %d writers, %d words, and %d in another script' % (
         args.lang, messages, len(set().union(*count.writers.values())), count.words, count.other_script))

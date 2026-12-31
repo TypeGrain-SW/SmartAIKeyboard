@@ -45,6 +45,18 @@ class WikiMessages(unittest.TestCase):
     def test_two_paragraphs_of_one_writer(self):
         self.assertEqual([('Zorgon', 'first part second part')], messages('== Title ==\nfirst part\n\nsecond part ' + SIGNED))
 
+    def test_another_user_named_before_the_signature(self):
+        self.assertEqual([('Zorgon', 'Thanks, that solves it!')], messages('Thanks [[User:Blip|Blip]], that solves it! ' + SIGNED))
+
+    def test_word_limit_inside_a_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.xml')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(page('\n'.join('%s %s %s' % (w, w, SIGNED) for w in ('one', 'two', 'three'))))
+            keeper = talk.Keeper('en', io.StringIO(), max_words=2)
+            talk.read_wiki('en', path, keeper)
+            self.assertEqual(2, keeper.words)
+
     def test_names_quotes_code_and_markup(self):
         text = ("[[User:Blip|Blip]] and blip said \"one two three four five six\" but '''no''', see [[Bread|the bread]] "
                 "<code>x = 1</code> {{ping|Blip}}[https://a.example/b the page] https://a.example/c <small>ok</small> " + SIGNED)
@@ -75,7 +87,8 @@ class WikiMessages(unittest.TestCase):
 class Private(unittest.TestCase):
     def test_addresses_links_and_numbers(self):
         for secret in ('a.b@mail.example.org', 'https://a.example/b?c=d', 'www.a.example', 'a-site.co.il/x', '10.20.30.40',
-                       '+972 (50) 123-45-67', '050-1234567', 'xhttps://', 'me@home', '2001:db8:0:0:0:0:0:1'):
+                       '+972 (50) 123-45-67', '050-1234567', 'xhttps://', 'me@home', '2001:db8:0:0:0:0:0:1', '2001:db8::1',
+                       'fe80::abcd:1234', '::1'):
             self.assertEqual('call me ok', talk.tidy(talk.without_private('call me %s ok' % secret)), secret)
         self.assertEqual('in 2020 we had 15 of 300', talk.tidy(talk.without_private('in 2020 we had 15 of 300')))
 
@@ -169,6 +182,13 @@ class Unknown(unittest.TestCase):
             known = self.assets(folder, 'he', {'wordPrefixes': ['ו', 'וה']}, dict="בית\t9\nצ'יפס\t5\n", abbrev='צה״ל\n')
             self.assertTrue(all(map(known.knows, ('והבית', 'צ׳יפס', 'צה"ל', 'וצה״ל'))))
             self.assertFalse(known.knows('סבבה'))
+
+    def test_a_hebrew_misspelling_behind_a_prefix(self):
+        with tempfile.TemporaryDirectory() as folder:
+            known = self.assets(folder, 'he', {'wordPrefixes': ['ו', 'וכ']}, dict='לכך\t9\n', misspell='כלכך\tכל כך\n')
+            self.assertFalse(known.knows('וכלכך'))
+            self.assertEqual('וכל כך', known.fix('וכלכך'))
+            self.assertTrue(known.knows('ולכך'))
 
     def test_english_contractions(self):
         with tempfile.TemporaryDirectory() as folder:

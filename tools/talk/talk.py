@@ -61,7 +61,8 @@ QUOTE = re.compile(r'(?:(?<!\w)|(?<=\b[ולבמשהכ]))"(?:[^"\n]|(?<=\w)"(?=\w
 LINK = re.compile(r'(?:https?|ftp)://[^\s<>\]|]+|\bwww\.[^\s<>\]|]+|(?<![\w@.])(?:[a-z0-9-]+\.)+(?:com|org|net|ru|il|uk|de|info|io|edu|gov)\b(?:/\S*)?',
                   re.I)
 MAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
-IP = re.compile(r'(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])|(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])', re.I)
+IP = re.compile(r'(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])|(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])|'
+                r'(?<![\w:])(?=[0-9a-f:]*::)(?=:*[0-9a-f])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])', re.I)
 PHONE = re.compile(r'\+?\(?\d(?:[\s().-]{0,2}\d){6,}')
 LONG_NUMBER = re.compile(r'\d{5,}')
 REST = re.compile(r'\S*(?:https?:|www\.|\w@\w)\S*', re.I)  # what is left of an odd link or address
@@ -184,12 +185,14 @@ class Wiki:
         links = [m for m in self.user.finditer(line, 0, time.start()) if time.start() - m.end() < 400]
         if not links:
             return None
-        start = links[-1].start()
+        def name(link):
+            return link.group(1).replace('_', ' ').strip()
+        start, writer = links[-1].start(), name(links[-1])
         for m in reversed(links[:-1]):
-            if len(re.sub(r'<[^>]*>|\W', '', line[m.end():start])) > 20:
+            if name(m).lower() != writer.lower() or len(re.sub(r'<[^>]*>|\W', '', line[m.end():start])) > 20:
                 break
             start = m.start()
-        return start, links[-1].group(1).replace('_', ' ').strip()
+        return start, writer
 
     def messages(self, wikitext):
         """Pairs (writer, text) of a page's source."""
@@ -274,10 +277,10 @@ def lines_of(path):
 def read_wiki(lang, path, keeper):
     wiki = Wiki(lang)
     for ns, title, text in pages(lines_of(path)):
-        if keeper.full():
-            break
         if wiki.wants(ns, title):
             for writer, message in wiki.messages(text):
+                if keeper.full():
+                    return
                 keeper.add(lang + 'wiki', wiki.topic(ns, title), writer, message)
 
 
