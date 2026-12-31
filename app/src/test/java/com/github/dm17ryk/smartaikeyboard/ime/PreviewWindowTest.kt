@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -16,7 +17,6 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
-import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -26,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -59,7 +61,7 @@ class PreviewWindowTest {
     }
 
     private fun stop() {
-        controller?.let { service.onFinishInputView(true); service.onFinishInput(); it.destroy(); idle() }
+        controller?.let { service.onFinishInputView(true); service.onFinishInput(); it.destroy(); settle() }
         controller = null
     }
 
@@ -78,10 +80,48 @@ class PreviewWindowTest {
         dialog.javaClass.getDeclaredField("mWindowState").apply { isAccessible = true }.setInt(dialog, 1)
         dialog.show()
         service.onStartInputView(field, false)
-        idle()
+        settle()
         keys.pauseLights()
-        idle()
+        settle()
         assertTrue("the window is laid out", decor.height > 0 && container.height > 0)
+    }
+
+    /**
+     * Runs what is due on the main thread, as [com.github.dm17ryk.smartaikeyboard.screenshots.idle] does, but at most
+     * [MOST_TASKS] tasks: an animation without an end, or anything else that always asks for more, fails here instead of
+     * running for ever (#1143).
+     */
+    private fun settle() {
+        runDue()
+        ClipReads.drain() // the clipboard is read on its own thread (#1079); what it found is shown here
+        runDue()
+    }
+
+    private fun runDue() {
+        val main = shadowOf(Looper.getMainLooper())
+        var tasks = 0
+        while (!main.isIdle) {
+            check(tasks++ < MOST_TASKS) { "the main thread is not at rest after $MOST_TASKS tasks: something asks for more without an end" }
+            main.runOneTask()
+        }
+    }
+
+    /** Lets [ms] go by in steps of a frame, each with the limit of [runDue]. */
+    private fun pass(ms: Long) = repeat(((ms + FRAME_MS - 1) / FRAME_MS).toInt()) {
+        ShadowSystemClock.advanceBy(Duration.ofMillis(FRAME_MS))
+        runDue()
+    }
+
+    @Test
+    fun `work that never ends fails and does not hang`() {
+        val main = Handler(Looper.getMainLooper())
+        var runs = 0
+        val endless = object : Runnable { override fun run() { runs++; main.post(this) } }
+        main.post(endless)
+        val stopped = assertThrows(IllegalStateException::class.java) { settle() }
+        main.removeCallbacks(endless)
+        assertTrue(stopped.message, stopped.message!!.contains("without an end"))
+        assertTrue("$runs runs", runs in 1..MOST_TASKS)
     }
 
     private fun insets() = InputMethodService.Insets().also(service::onComputeInsets).run { Triple(contentTopInsets, visibleTopInsets, touchableInsets) }
@@ -95,7 +135,7 @@ class PreviewWindowTest {
     private fun send(key: View, action: Int) {
         val now = SystemClock.uptimeMillis()
         MotionEvent.obtain(now, now, action, key.width / 2f, key.height / 2f, 0).also { key.dispatchTouchEvent(it); it.recycle() }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        pass(200)
     }
 
     private fun preview(): View? = keys.previewForTests
@@ -169,7 +209,7 @@ class PreviewWindowTest {
         service.onConfigureWindow(service.window.window!!, true, false)
         assertEquals("the window is as tall as the screen", 0, (area.layoutParams as LinearLayout.LayoutParams).topMargin)
         service.onConfigureWindow(service.window.window!!, false, false)
-        idle()
+        settle()
         assertTopRowWhole("after the full screen")
     }
 
@@ -181,7 +221,7 @@ class PreviewWindowTest {
             send(key, MotionEvent.ACTION_DOWN)
             assertNotNull("$what: a preview", preview())
             end(key)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            pass(100)
             assertNull(what, preview())
         }
         held("up") { send(it, MotionEvent.ACTION_UP) }
@@ -195,12 +235,12 @@ class PreviewWindowTest {
         val mode = LlmKeyboardService::class.java.getDeclaredField("mode").apply { isAccessible = true }
         mode.set(service, mode.type.enumConstants.first { (it as Enum<*>).name == page })
         LlmKeyboardService::class.java.getDeclaredMethod("rerender").apply { isAccessible = true }.invoke(service)
-        idle()
+        settle()
     }
 
     private fun call(name: String, step: Int) {
         LlmKeyboardService::class.java.getDeclaredMethod(name, Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(service, step)
-        idle()
+        settle()
     }
 
     @Test
@@ -224,5 +264,11 @@ class PreviewWindowTest {
         send(topRow().first(), MotionEvent.ACTION_DOWN)
         assertEquals("under a light that never rests", View.LAYER_TYPE_NONE, container.layerType)
         send(topRow().first(), MotionEvent.ACTION_CANCEL)
+    }
+
+    private companion object {
+        /** Far more than a whole start of the keyboard needs. */
+        const val MOST_TASKS = 20_000
+        const val FRAME_MS = 16L
     }
 }
