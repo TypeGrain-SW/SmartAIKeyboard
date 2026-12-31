@@ -28,6 +28,8 @@ internal class SimKeyboard(
     val casing: Casing = Casing.PLAIN,
     /** The keys as a tablet draws them (#1124); null: this class's own places, as on a phone. */
     private val drawn: DrawnKeys? = null,
+    /** How many of this keyboard's rows a finger's scatter over one row of the phone upright covers (rows of another height). */
+    val scatterRows: Double = 1.0,
 ) {
 
     sealed interface Hit {
@@ -89,10 +91,17 @@ internal class SimKeyboard(
     /** The width a typist's scatter on the key of [ch] is measured in. */
     fun scatterWidth(ch: Char): Double? = keyWidth(ch)?.let { scatterUnit ?: it }
 
-    /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
+    /** A phone's key width here: the measure of what a finger does beside the space bar. */
+    val reach: Double get() = scatterUnit ?: 1.0
+
+    /**
+     * The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]; on [drawn] keys as if the
+     * widest row's were one unit wide, so a key has the same neighbours on a wide keyboard (#1132).
+     */
     fun neighbours(ch: Char): List<Char> {
         val (x, y) = center(ch) ?: return emptyList()
-        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot(p.first - x, p.second - y) <= NEIGHBOUR_DISTANCE }
+        val unit = if (drawn == null) 1.0 else width / rows.maxOf { it.size }
+        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot((p.first - x) / unit, p.second - y) <= NEIGHBOUR_DISTANCE }
             .keys.toList()
     }
 

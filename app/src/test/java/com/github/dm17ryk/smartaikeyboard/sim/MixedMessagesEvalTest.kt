@@ -18,12 +18,16 @@ import org.junit.Test
  * ([MixedLanguages.guess]: its letters, the word lists and the words before it, #978). Also each language alone, on the held-out sentences
  * [TypingSimulatorTest] types.
  *
+ * [TODAY] is typed by the fit of 2026-12-11 ([SimTypists.modelOf20261211]), with which its numbers were made: a gate
+ * that compares with old numbers needs the old input. The newer fit types more like its owner, with other slips (#1132),
+ * so it has numbers of its own, [TODAY_NEWER_FIT], held in the same way.
+ *
  * The gate: no number of [TODAY] may get worse by more than its margin. The margin is the noise: twice the
  * standard deviation of the number over groups of as many seeds as CI types, and at least one word.
  * A change that makes a number better raises it here. The FROZEN rows judge a change; never tune on them.
  *
  * To measure the noise and print a new [TODAY] (long, skipped otherwise): `MIXED_GROUPS=20` in the environment and
- * `./gradlew :app:testDebugUnitTest --tests "*MixedMessagesEvalTest.measure*"`.
+ * `./gradlew :app:testDebugUnitTest --tests "*MixedMessagesEvalTest.measure*"`; with `MIXED_NEWER_FIT=1` for [TODAY_NEWER_FIT].
  */
 class MixedMessagesEvalTest {
 
@@ -43,6 +47,12 @@ class MixedMessagesEvalTest {
     fun `mixed messages and each language alone are no worse than today`() {
         val measured = measure(SEEDS, print = true)
         val problems = worse(measured, today())
+        assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun `typed by the newer fit they are no worse than today either`() {
+        val problems = worse(measure(SEEDS, print = false, fit = SimTypists.model), today(TODAY_NEWER_FIT))
         assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
@@ -91,7 +101,8 @@ class MixedMessagesEvalTest {
     fun `measure the noise (opt in)`() {
         val groups = System.getenv("MIXED_GROUPS")?.toIntOrNull()
         assumeTrue("set MIXED_GROUPS to a number of seed groups", groups != null)
-        val runs = (0 until groups!!).map { g -> measure(SEEDS.map { it + g * SEEDS.count() }, print = false) }
+        val fit = if (System.getenv("MIXED_NEWER_FIT") == null) SimTypists.modelOf20261211 else SimTypists.model
+        val runs = (0 until groups!!).map { g -> measure(SEEDS.map { it + g * SEEDS.count() }, print = false, fit) }
         println("MIXED TODAY: the numbers of the first group, ± the margin from $groups groups of ${SEEDS.count()} seeds")
         for ((row, first) in runs.first()) println(row + " | " + first.entries.joinToString(" | ") { (metric, share) ->
             val all = runs.map { it.getValue(row).getValue(metric).pct }
@@ -149,27 +160,27 @@ class MixedMessagesEvalTest {
     }
 
     /** Every row of [TODAY] for [seeds]. */
-    private fun measure(seeds: Iterable<Int>, print: Boolean): Map<String, Map<Metric, Share>> {
+    private fun measure(seeds: Iterable<Int>, print: Boolean, fit: TypistModel = SimTypists.modelOf20261211): Map<String, Map<Metric, Share>> {
         val rows = LinkedHashMap<String, Map<Metric, Share>>()
         for (code in TestData.shippedLanguages.sorted()) {
             val lang = SimLanguage.load(code)
             val t = SimTally(code, FittedTypist.NAME)
-            for (seed in seeds) SimRun.runInto(t, lang, seed, ALONE_SENTENCES, SimTypists.fitted(lang))
+            for (seed in seeds) SimRun.runInto(t, lang, seed, ALONE_SENTENCES, SimTypists.fitted(lang, fit = fit))
             rows["alone $code"] = mapOf(Metric.FIXED to Share(t.fixedPct, t.typos), Metric.BROKEN to Share(t.brokenPct, t.words - t.typos))
             if (print) println("MIXED alone $code: ${t.words} words, ${t.typos} typos, fixed %.1f%%, right words changed %.2f%%".format(t.fixedPct, t.brokenPct))
         }
         for (set in MixedMessages.SETS) for (pair in MixedPair.ALL) for (habit in PageHabit.entries) {
-            measureMixed(rows, set, pair, habit, seeds, print) { SimLanguage.load(it).corrector }
+            measureMixed(rows, set, pair, habit, seeds, print, fit) { SimLanguage.load(it).corrector }
         }
         return rows
     }
 
     private fun measureMixed(
         rows: MutableMap<String, Map<Metric, Share>>, set: String, pair: MixedPair, habit: PageHabit,
-        seeds: Iterable<Int>, print: Boolean, correctorOf: (String) -> Corrector,
+        seeds: Iterable<Int>, print: Boolean, fit: TypistModel = SimTypists.modelOf20261211, correctorOf: (String) -> Corrector,
     ) {
         val name = "$set ${pair.id} ${habit.label}"
-        val tallies = MixedRun.run(pair, MixedMessages.load(set, pair), habit, seeds, correctorOf = correctorOf)
+        val tallies = MixedRun.run(pair, MixedMessages.load(set, pair), habit, seeds, correctorOf = correctorOf, fit = fit)
         for ((lang, t) in tallies) {
             val s = t.sim
             rows["$name $lang"] = mapOf(
@@ -210,7 +221,7 @@ class MixedMessagesEvalTest {
         return out
     }
 
-    private fun today(): Map<String, Map<Metric, Bound>> = TODAY.trim().lines().associate { line ->
+    private fun today(numbers: String = TODAY): Map<String, Map<Metric, Bound>> = numbers.trim().lines().associate { line ->
         val cells = line.split(" | ").map(String::trim)
         cells.first() to cells.drop(1).associate { cell ->
             val (label, pct, margin) = cell.split(' ')
@@ -259,6 +270,33 @@ class MixedMessagesEvalTest {
             frozen he-en late he | fixed 71.23 ±3.43 | broken 0.00 ±0.30 | other 0.00 ±0.07 | guess 92.64 ±0.76
             frozen he-en late en | fixed 54.67 ±6.27 | broken 0.00 ±0.38 | other 0.00 ±0.50 | guess 100.00 ±0.21
             frozen he-en late page | page-other 4.62 ±1.85
+        """
+
+        /** As [TODAY], typed by the newer fit (typist_fitted.json) on 2026-12-31, with the margins from 16 groups of [SEEDS]. */
+        val TODAY_NEWER_FIT = """
+            alone en | fixed 86.51 ±3.16 | broken 0.03 ±0.10
+            alone he | fixed 73.10 ±3.35 | broken 0.24 ±0.21
+            alone ru | fixed 89.14 ±1.98 | broken 0.00 ±0.10
+            tuning ru-en at once ru | fixed 85.83 ±2.67 | broken 0.13 ±0.12 | other 0.00 ±0.05 | guess 99.86 ±0.11
+            tuning ru-en at once en | fixed 44.17 ±10.91 | broken 0.78 ±0.70 | other 0.20 ±0.29 | guess 100.00 ±0.20
+            tuning ru-en late ru | fixed 84.98 ±3.03 | broken 0.08 ±0.14 | other 0.00 ±0.06 | guess 96.22 ±0.33
+            tuning ru-en late en | fixed 43.33 ±11.05 | broken 1.04 ±0.60 | other 0.00 ±0.20 | guess 100.00 ±0.20
+            tuning ru-en late page | page-other 1.57 ±0.97
+            tuning he-en at once he | fixed 63.16 ±3.61 | broken 0.14 ±0.17 | other 0.00 ±0.05 | guess 99.81 ±0.13
+            tuning he-en at once en | fixed 57.98 ±5.86 | broken 1.04 ±0.72 | other 0.00 ±0.29 | guess 100.00 ±0.20
+            tuning he-en late he | fixed 63.35 ±4.65 | broken 0.18 ±0.20 | other 0.00 ±0.07 | guess 92.39 ±0.55
+            tuning he-en late en | fixed 59.17 ±6.53 | broken 1.04 ±0.83 | other 0.40 ±0.56 | guess 100.00 ±0.20
+            tuning he-en late page | page-other 4.41 ±2.03
+            frozen ru-en at once ru | fixed 86.04 ±2.84 | broken 0.54 ±0.34 | other 0.00 ±0.05 | guess 99.91 ±0.12
+            frozen ru-en at once en | fixed 41.94 ±10.38 | broken 0.00 ±0.26 | other 0.00 ±0.21 | guess 100.00 ±0.21
+            frozen ru-en late ru | fixed 84.43 ±2.39 | broken 0.25 ±0.22 | other 0.11 ±0.07 | guess 97.02 ±0.62
+            frozen ru-en late en | fixed 41.49 ±8.03 | broken 0.26 ±0.26 | other 0.00 ±0.21 | guess 100.00 ±0.21
+            frozen ru-en late page | page-other 2.22 ±1.26
+            frozen he-en at once he | fixed 66.53 ±5.49 | broken 0.15 ±0.15 | other 0.00 ±0.05 | guess 99.95 ±0.07
+            frozen he-en at once en | fixed 36.27 ±9.60 | broken 0.00 ±0.27 | other 0.21 ±0.32 | guess 100.00 ±0.21
+            frozen he-en late he | fixed 68.04 ±5.21 | broken 0.19 ±0.16 | other 0.00 ±0.07 | guess 93.84 ±0.72
+            frozen he-en late en | fixed 36.89 ±8.82 | broken 0.00 ±0.27 | other 0.63 ±0.38 | guess 100.00 ±0.21
+            frozen he-en late page | page-other 6.67 ±2.13
         """
     }
 }

@@ -253,6 +253,7 @@ tasks.named("preBuild") { dependsOn(fetchLlmNative) }
 // their settings passed as system properties; the normal test run skips them.
 //   ./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl> [-PsimFitOut=<file>]
 //   ./gradlew :app:simulate [-PsimLangs=uk,de] [-PsimProfile=compare] [-PsimSeed=98] [-PsimSentences=300]
+//     [-PsimShapes=all] [-PsimFit=<file>] [-PsimTexts=<folder of tools/talk>] [-PsimThreads=1]
 fun registerSimTool(name: String, testMethod: String, what: String, paths: List<String>, settings: List<String>) =
     tasks.register<Test>(name) {
         group = "verification"
@@ -270,7 +271,7 @@ fun registerSimTool(name: String, testMethod: String, what: String, paths: List<
         if (testMethod == "simulate") systemProperty("simRun", "true")
     }
 registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut"), emptyList())
-registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences).", emptyList(), listOf("simLangs", "simProfile", "simSeed", "simSentences"))
+registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences, -PsimShapes, -PsimFit, -PsimTexts, -PsimThreads).", listOf("simFit", "simTexts"), listOf("simLangs", "simProfile", "simSeed", "simSentences", "simShapes", "simThreads"))
 
 /**
  * Collects the change notes (changes/ *.md at the repository root, #223) into the asset

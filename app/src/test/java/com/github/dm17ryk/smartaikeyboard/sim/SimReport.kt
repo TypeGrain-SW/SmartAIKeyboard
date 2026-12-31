@@ -16,25 +16,26 @@ internal object SimReport {
         appendLine()
         notes.forEach { appendLine("- $it") }
         if (notes.isNotEmpty()) appendLine()
-        appendLine("| lang | typist | sentences | words | typos % | fixed % | broken % | wrong before % | wrong after % | lost-press words | recovered % |")
-        appendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        appendLine("| lang | typist | shape | sentences | words | typos % | fixed % | broken % | wrong before % | wrong after % | lost-press words | recovered % |")
+        appendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         for (t in results) {
             appendLine(
-                "| %s | %s | %d | %d | %.1f | %.1f | %.2f | %.1f | %.1f | %d | %.0f |".format(
-                    t.lang, t.typist, t.sentences, t.words, t.typoPct, t.fixedPct, t.brokenPct, t.wrongBefore, t.wrongAfter,
+                "| %s | %s | %s | %d | %d | %.1f | %.1f | %.2f | %.1f | %.1f | %d | %.0f |".format(
+                    t.lang, t.typist, t.shape.id, t.sentences, t.words, t.typoPct, t.fixedPct, t.brokenPct, t.wrongBefore, t.wrongAfter,
                     t.lostWords, t.lostRecoveredPct,
                 ),
             )
         }
         for (t in results) {
             appendLine()
-            appendLine("## ${t.lang} ${t.typist}")
+            appendLine("## ${t.lang} ${t.typist} ${t.shape.id}")
             appendLine()
             appendLine("- slips per 100 presses: " + t.slips.entries.sortedBy { it.key }.joinToString(", ") {
                 "%s %.2f".format(it.key.name.lowercase(), 100.0 * it.value / t.presses)
             })
             appendLine("- top confused (intended>got): " + t.top(t.confused, TOP).joinToString(", ") { "${it.key} ${it.value}" })
             appendLine("- most broken words: " + t.top(t.brokenWords, TOP).joinToString(", ") { "${it.key} ${it.value}" })
+            if (!t.showTexts) continue
             appendLine("- broken (intended -> result): " + t.brokenExamples.take(TOP))
             appendLine("- missed (intended: typed -> result): " + t.missedExamples.take(TOP))
         }
@@ -45,7 +46,7 @@ internal object SimReport {
             "settings" to settings,
             "results" to results.map { t ->
                 linkedMapOf(
-                    "lang" to t.lang, "typist" to t.typist, "sentences" to t.sentences, "words" to t.words,
+                    "lang" to t.lang, "typist" to t.typist, "shape" to t.shape.id, "sentences" to t.sentences, "words" to t.words,
                     "typos" to t.typos, "fixed" to t.fixed, "broken" to t.broken, "missed" to t.missed,
                     "typoPct" to t.typoPct, "fixedPct" to t.fixedPct, "brokenPct" to t.brokenPct,
                     "wrongBeforePct" to t.wrongBefore, "wrongAfterPct" to t.wrongAfter,
