@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.AutoSpace
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
@@ -223,14 +226,24 @@ class TypingPrefs(context: Context) {
 
     fun markDictionaryChanged() { dictionaryChangedAt = System.currentTimeMillis() }
 
-    /** One-handed mode (#30): off, or the keys docked to the left or right. Setting a side also remembers it. */
-    var oneHanded: OneHandedMode
-        get() = OneHanded.parse(prefs.getString(KEY_ONE_HANDED, null))
-        set(v) {
-            val edit = prefs.edit().putString(KEY_ONE_HANDED, OneHanded.format(v))
-            if (v != OneHandedMode.OFF) edit.putString(KEY_ONE_HANDED_SIDE, OneHanded.format(v))
-            edit.apply()
-        }
+    /**
+     * The keyboard's mode for one [turn] of the screen (#1123), as chosen: whether it can be shown is
+     * [KeyboardModes.shown]. Until one is chosen, the one-handed setting of before ([KEY_ONE_HANDED]) holds.
+     */
+    fun keyboardMode(turn: ScreenTurn): KeyboardMode =
+        KeyboardModes.parse(prefs.getString(modeKey(turn), null), prefs.getString(KEY_ONE_HANDED, null))
+
+    /** Keeps [mode] for [turn]; a one-handed mode also remembers its side. */
+    fun setKeyboardMode(turn: ScreenTurn, mode: KeyboardMode) {
+        val edit = prefs.edit().putString(modeKey(turn), KeyboardModes.format(mode))
+        if (mode.side != OneHandedMode.OFF) edit.putString(KEY_ONE_HANDED_SIDE, OneHanded.format(mode.side))
+        edit.apply()
+    }
+
+    private fun modeKey(turn: ScreenTurn) = when (turn) {
+        ScreenTurn.UPRIGHT -> KEY_MODE_UPRIGHT
+        ScreenTurn.SIDEWAYS -> KEY_MODE_SIDEWAYS
+    }
 
     /** The keys stored so far: a setting never changed has none (the settings home's tips, #181). */
     val storedKeys: Set<String>
@@ -263,6 +276,9 @@ class TypingPrefs(context: Context) {
         const val KEY_LANGUAGES = "languages"
         const val KEY_LANGUAGE_LAYOUTS = "language_layouts"
         const val KEY_SHARED_PAGE = "shared_letter_page"
+        const val KEY_MODE_UPRIGHT = "keyboard_mode_upright"
+        const val KEY_MODE_SIDEWAYS = "keyboard_mode_sideways"
+        /** The one-handed setting of before the modes (#1123), for both turns: only read, until a mode is chosen. */
         const val KEY_ONE_HANDED = "one_handed"
         const val KEY_ONE_HANDED_SIDE = "one_handed_side"
         const val KEY_CLIP_CHIP = "clip_chip"

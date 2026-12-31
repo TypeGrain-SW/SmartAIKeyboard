@@ -24,8 +24,10 @@
     <string name="typing_key_preview">Enlarged letter while pressing</string>
     <string name="typing_privacy_section">Privacy</string>
     <string name="typing_incognito_note">While it is on, nothing you type is learned and new copies are not kept in the clipboard history. Also the Incognito tool in the tools panel.</string>
-    <string name="typing_one_handed_section">One-handed mode</string>
-    <string name="typing_one_handed_note">Narrower keys at one side of the screen, for typing with one thumb. The buttons beside them move the keys to the other side or back to full width. Also in the tools panel.</string>
+    <string name="typing_mode_section">Keyboard mode</string>
+    <string name="typing_mode_upright">Screen upright</string>
+    <string name="typing_mode_sideways">Screen sideways</string>
+    <string name="typing_mode_note">Left and Right make the keys narrower and move them to one edge, for typing with one thumb; the buttons beside them move the keys to the other side or back to full width. Also in the tools panel.</string>
     <string name="typing_toolbar_section">Toolbar</string>
     <string name="typing_group_tools">Group the tools</string>
     <string name="typing_group_tools_note">On: the bar above the keys shows a grid button; tap it to see your tools. While you type, the suggestions and the grid share the bar. Off: your pinned tools are always on the bar.</string>

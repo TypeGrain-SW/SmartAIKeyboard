@@ -12,7 +12,8 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
+import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
 import com.github.dm17ryk.smartaikeyboard.llm.LlmService
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
@@ -80,7 +81,7 @@ class HomeCardsSettingsTest {
 
     @Test
     fun `a feature used meanwhile takes its tip away`() {
-        TypingPrefs(app).oneHanded = OneHandedMode.LEFT
+        TypingPrefs(app).setKeyboardMode(ScreenTurn.UPRIGHT, KeyboardMode.ONE_HANDED_LEFT)
         home { activity -> assertEquals(listOf(activity.getString(R.string.tip_clipboard)), shownTips(activity)) }
     }
 
@@ -92,8 +93,8 @@ class HomeCardsSettingsTest {
             showMe.performClick()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(SPOTLIGHT_SETTLE_S))
             val heading = descendants(activity.window.decorView).filterIsInstance<TextView>()
-                .first { it.text.toString() == "ONE-HANDED MODE" }
-            assertNotNull("the One-handed mode heading is not pointed out", heading.foreground)
+                .first { it.text.toString() == "KEYBOARD MODE" }
+            assertNotNull("the Keyboard mode heading is not pointed out", heading.foreground)
             assertEquals(setOf(Tip.ONE_HANDED.id), HomeCardPrefs(app).closedTips)
         }
     }

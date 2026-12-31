@@ -14,6 +14,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
+import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
 import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
@@ -256,10 +258,12 @@ internal class BackdropGallery(private val host: SettingsHost) {
         // is not known: in the top half of a split screen the page has none under it.
         val ownNav = ViewCompat.getRootWindowInsets(ctx.window.decorView)
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        // One-handed mode (#30) narrows the keys, and the background behind them, to one side.
+        // One-handed mode (#30) narrows the keys, and the background behind them, to one side; the mode is
+        // the one kept for the way the screen is held (#1123).
+        val side = KeyboardModes.shown(typing.keyboardMode(ScreenTurn.of(window.widthPx, window.heightPx))).side
         return if (s.largeKeysLayout && s.largeNumberRow) {
-            KeyboardSize.backdropAspect(s, window, dm.density, ownNav, typing.oneHanded, largeKeysAcross())
-        } else KeyboardSize.backdropAspect(s, window, dm.density, ownNav, typing.oneHanded)
+            KeyboardSize.backdropAspect(s, window, dm.density, ownNav, side, largeKeysAcross())
+        } else KeyboardSize.backdropAspect(s, window, dm.density, ownNav, side)
     }
 
     /**

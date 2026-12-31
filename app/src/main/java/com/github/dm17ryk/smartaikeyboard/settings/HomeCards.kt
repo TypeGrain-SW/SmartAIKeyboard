@@ -62,7 +62,7 @@ enum class Tip(
     val tried: (Usage) -> Boolean,
 ) {
     ONE_HANDED(
-        "one_handed", "✋", R.string.tip_one_handed, SettingsPage.TYPING, targetRes = R.string.typing_one_handed_section,
+        "one_handed", "✋", R.string.tip_one_handed, SettingsPage.TYPING, targetRes = R.string.typing_mode_section,
         // The side is stored the first time one-handed mode is turned on, from the tool or Settings.
         tried = { it.usedAny("tool_one_handed") || TypingPrefs.KEY_ONE_HANDED_SIDE in it.typingKeys },
     ),

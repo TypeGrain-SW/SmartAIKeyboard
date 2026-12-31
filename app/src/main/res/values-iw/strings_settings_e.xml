@@ -73,9 +73,11 @@
     <string name="label_fontcat_handwriting">כתב יד</string>
     <string name="label_fontcat_pixel">פיקסלים</string>
     <string name="label_fontcat_display">תצוגה מודגשת</string>
-    <string name="label_onehanded_off">כבוי</string>
-    <string name="label_onehanded_left">שמאל</string>
-    <string name="label_onehanded_right">ימין</string>
+    <string name="label_keyboardmode_standard">רגיל</string>
+    <string name="label_keyboardmode_left">שמאל</string>
+    <string name="label_keyboardmode_right">ימין</string>
+    <string name="label_keyboardmode_split">מפוצל</string>
+    <string name="label_keyboardmode_floating">צף</string>
     <string name="label_clipkeep_min_15">15 דקות</string>
     <string name="label_clipkeep_hour_1">שעה</string>
     <string name="label_clipkeep_hours_6">6 שעות</string>
