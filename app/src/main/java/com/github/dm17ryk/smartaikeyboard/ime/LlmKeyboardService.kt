@@ -5386,7 +5386,8 @@ class LlmKeyboardService : InputMethodService() {
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         if (caps == 0) caps = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (!prose || !dyn.style.autoCaps) caps = 0
-        return DictatedText.Field(caps, prose, nounCapitals = currentLangCode().substringBefore('-') in NOUN_CAPITALS)
+        return DictatedText.Field(caps, prose, nounCapitals = currentLangCode().substringBefore('-') in NOUN_CAPITALS,
+            casing = Casing.of(voiceIfUsed?.spoken ?: currentLangCode()))
     }
 
     /** The names and the ordinary words of [corrector]'s dictionary; none before it is loaded. */
