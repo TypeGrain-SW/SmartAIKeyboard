@@ -99,6 +99,8 @@ internal object FrozenEval {
 
     /** The files of the mixed messages (#977, #980), `eval/mixed/<name>.txt`: a language mark after every word. */
     val MIXED_FILES = listOf("tuning_ru-en", "frozen_ru-en", "tuning_he-en", "frozen_he-en", "tuning_en-es", "frozen_en-es", "tuning_ru-uk", "frozen_ru-uk")
+    /** English terms as they stand in Russian and Hebrew text (#1167), read by ClearSlipOtherScriptTest. */
+    const val TERMS_FILE = "eval/terms_in_other_script.txt"
     private val LANGUAGE_MARK = Regex("~(\\p{L}+|-)")
 
     /** Every word, lower case, of [text]. */
@@ -107,7 +109,7 @@ internal object FrozenEval {
     /**
      * Every word the other evals of [lang] read: the held-out sentences (all of them: the evals above
      * type all of them, the simulator the first 150), the held-out rare words, the regression set, the
-     * mixed messages (#977: every file, as each has words of two languages), and
+     * mixed messages (#977: every file, as each has words of two languages), for English the technical terms (#1167), and
      * the words the dictionary-sampled evals draw ([DictionaryEvalInputs.words]).
      */
     fun consumedWords(lang: String): Set<String> {
@@ -122,6 +124,7 @@ internal object FrozenEval {
         for (name in MIXED_FILES) {
             File(TestData.resourceDir, "eval/mixed/$name.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it.replace(LANGUAGE_MARK, "")) }
         }
+        if (lang == "en") File(TestData.resourceDir, TERMS_FILE).forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
         out += DictionaryEvalInputs.words(lang)
         return out
     }
