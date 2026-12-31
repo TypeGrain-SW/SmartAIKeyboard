@@ -36,6 +36,7 @@
     <string name="lights_function_note">Shift, Delete, Enter ומקשי העמוד. ערך נמוך מטמיע את הסמלים שלהם במקש.</string>
     <string name="lights_section_rgb">אפקטי RGB</string>
     <string name="lights_light_brightness">בהירות האור</string>
+    <string name="lights_effect_speed">מהירות האפקט</string>
     <string name="lights_section_reflections">השתקפויות והמקש הלחוץ</string>
     <string name="lights_reflections">השתקפויות</string>
     <string name="lights_reflection_strength">עוצמת ההשתקפויות</string>

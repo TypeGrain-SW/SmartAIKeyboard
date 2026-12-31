@@ -68,6 +68,8 @@ class KeyLightAnimator {
         private set
     /** 0..1 scale of the effect lights. */
     private var brightness = 0.8f
+    /** The effect's speed in percent (#51); it changes what a frame shows, never how many are drawn. */
+    private var speedPct = 100
     private var lighting = LightingStyle()
     /** The accent palette: keys drawn with it (Enter, accent Shift and Delete) cast their color. */
     private var accent: KeyPalette? = null
@@ -116,6 +118,7 @@ class KeyLightAnimator {
     fun setUp(style: KeyboardStyle) {
         effect = style.lights
         brightness = style.lightPct / 100f
+        speedPct = style.lightSpeedPct
         lighting = style.lighting
         // What the keys were told with the settings before does not hold any more.
         for (k in keys) { k.legendKnown = false; k.hintBuilt = builtHint(k) }
@@ -231,7 +234,7 @@ class KeyLightAnimator {
         for (i in 0 until n) {
             val k = keys[i]
             if (k.x < 0f) { emit[i] = 0; continue }
-            val fx = if (effect == LightEffect.NONE) 0 else KeyLights.scaled(KeyLights.light(effect, k.x, k.y, now, presses), brightness)
+            val fx = if (effect == LightEffect.NONE) 0 else KeyLights.scaled(KeyLights.light(effect, k.x, k.y, now, presses, speedPct), brightness)
             val press = if (pressColor == 0) 0 else KeyLights.scaled(pressColor, PressColors.level(k.lit, k.releasedAt, now))
             val light = KeyLights.combine(fx, press)
             k.cap.light = light
