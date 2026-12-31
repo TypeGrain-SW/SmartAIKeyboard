@@ -24,6 +24,9 @@ class LightPreviewView(context: Context, private val effect: LightEffect) : View
     var chosen = false
         set(value) { field = value; invalidate() }
 
+    /** The effect's speed in percent (#51); the next frame shows it. */
+    var speedPct = 100
+
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
@@ -61,7 +64,7 @@ class LightPreviewView(context: Context, private val effect: LightEffect) : View
             paint.color = p.top
             rect.set(left, top, left + keyW, top + keyH - density)
             canvas.drawRoundRect(rect, r, r, paint)
-            val light = KeyLights.light(effect, (col + 0.5f) / COLS, (row + 0.5f) / ROWS, now, presses)
+            val light = KeyLights.light(effect, (col + 0.5f) / COLS, (row + 0.5f) / ROWS, now, presses, speedPct)
             if (light != 0) {
                 paint.color = (light and 0x00FFFFFF) or (((light ushr 24) * 0.45f).toInt() shl 24)
                 canvas.drawRoundRect(rect, r, r, paint)
