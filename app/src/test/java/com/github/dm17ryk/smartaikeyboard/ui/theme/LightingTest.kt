@@ -79,6 +79,16 @@ class LightingTest {
     }
 
     @Test
+    fun `a key whose neighbours went dark keeps no wash (#1120)`() {
+        val map = row()
+        val out = IntArray(16)
+        Reflections.shine(map, intArrayOf(0, 0xFF00FF00.toInt(), 0, 0), 1f, out, FloatArray(16))
+        assertTrue(out.any { it != 0 })
+        Reflections.shine(map, IntArray(4), 1f, out, FloatArray(16))
+        assertTrue(out.all { it == 0 })
+    }
+
+    @Test
     fun `colored keys cast their color, grey ones nothing`() {
         assertEquals(0, Reflections.surfaceGlow(0xFF808080.toInt()))
         val blue = Reflections.surfaceGlow(0xFF2060FF.toInt())

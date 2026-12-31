@@ -1306,6 +1306,8 @@ class DynamicKeyboardView(
         // When this key went down. Not MotionEvent.downTime: with two fingers on two keys, the
         // second key's events keep the downTime of the whole gesture, the first finger's press.
         var pressedAt = 0L
+        // The long-press time this press is held against: the setting as the key went down.
+        var longAfter = 0L
 
         buttonBg.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
@@ -1319,12 +1321,18 @@ class DynamicKeyboardView(
                     longTriggered = false; options = emptyList()
                     if (style.keyPreview) popup.showSingle(cell, labelForTap())
                     // The long-press time as set now (#39): a change in Settings needs no rebuild of the keys.
-                    handler.postDelayed(longPressRunnable, style.longPressMs.toLong())
+                    longAfter = style.longPressMs.toLong()
+                    handler.postDelayed(longPressRunnable, longAfter)
                 }
                 MotionEvent.ACTION_MOVE -> { if (longTriggered && options.isNotEmpty()) popup.selectByTouch(ev.rawX, ev.rawY) }
                 MotionEvent.ACTION_UP -> {
                     buttonBg.isPressed = false
                     handler.removeCallbacks(longPressRunnable)
+                    // The finger left in time, but the release came late, the phone being busy: a tap (#1120).
+                    if (longTriggered && ev.eventTime - pressedAt < longAfter) {
+                        longTriggered = false
+                        popup.hideAll()
+                    }
                     if (longTriggered && options.isNotEmpty()) {
                         val picked = popup.getSelected()
                         ordered.getOrNull(popup.pickedIndex())?.let { longPressOrder?.picked(page, k.label, it) }
@@ -1367,18 +1375,24 @@ class DynamicKeyboardView(
         applyShiftVisual(b)
         val longDelay = 250L
         var pressed = false; var longFired = false
+        var pressedAt = 0L
+        // Shift as it was before the hold locked or unlocked it.
+        var before = ShiftMode.OFF
         val longRunnable = Runnable {
             if (!pressed) return@Runnable
             longFired = true; doHapticLong(b)
+            before = shiftMode
             setShiftMode(if (shiftMode == ShiftMode.LOCKED) ShiftMode.OFF else ShiftMode.LOCKED)
         }
         b.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { b.isPressed = true; pressed = true; longFired = false; handler.postDelayed(longRunnable, longDelay) }
+                MotionEvent.ACTION_DOWN -> { b.isPressed = true; pressed = true; longFired = false; pressedAt = ev.eventTime; handler.postDelayed(longRunnable, longDelay) }
                 MotionEvent.ACTION_UP -> {
                     b.isPressed = false
                     handler.removeCallbacks(longRunnable)
-                    if (!longFired) when (shiftMode) {
+                    // A tap whose release came late, the phone being busy, is no hold (#1120).
+                    val late = longFired && ev.eventTime - pressedAt < longDelay
+                    if (!longFired || late) when (if (late) before else shiftMode) {
                         ShiftMode.OFF -> setShiftMode(ShiftMode.ONE_SHOT)
                         ShiftMode.ONE_SHOT, ShiftMode.LOCKED -> setShiftMode(ShiftMode.OFF)
                     }
@@ -3153,17 +3167,23 @@ class DynamicKeyboardView(
 
     // ---------- перерисовка ----------
     private fun refreshLabels() {
-        letterViews.forEach { v ->
-            val shown = displayMain(v.base)
-            v.mainLabel.text = shown
-            dropCapital(v.mainLabel)
-            v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.text = displayAlt(it) } }
-        }
         // Shift may change the page's label size: a typewriter key's capital may need a smaller one (#598).
-        if (legends.isNotEmpty() && legends.all { it.fit != null || laidOutEmpty(it.main) }) fitLegends()
+        val fits = legends.isNotEmpty() && legends.all { it.fit != null || laidOutEmpty(it.main) }
+        // A normal page's fit always ends by dropping the capitals, at their new size: once is enough (#1120).
+        val dropsWithFit = fits && largeCaps.isEmpty()
+        letterViews.forEach { v ->
+            v.mainLabel.showText(displayMain(v.base))
+            if (!dropsWithFit) dropCapital(v.mainLabel)
+            v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(displayAlt(it)) } }
+        }
+        if (fits) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }
         spaceBar?.setLanguageName(langLabel)
     }
+
+    /** Sets [shown] only when it is another text: laying a label out again for the same one costs time at each Shift (#1120). */
+    private fun TextView.showText(shown: String) { if (!text.contentEquals(shown)) text = shown }
+
     private fun applyShiftVisual(shiftBtn: AppCompatImageButton) {
         (shiftBtn.background as? KeycapDrawable)?.let { cap ->
             cap.led = when (shiftMode) {
