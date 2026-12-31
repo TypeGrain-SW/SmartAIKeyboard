@@ -47,6 +47,8 @@ class KeyPopup(private val context: Context) {
     /** The previews, in turns: the last key's may still be fading out as the next one's comes (#894). */
     private val previews = List(2) { PreviewBubble(context) }
     private var previewAt = 0
+    /** The letter in each of them, kept from tap to tap (#1120). */
+    private val previewTiles = List(previews.size) { lazy(LazyThreadSafetyMode.NONE) { TextView(context) } }
     private val stage = PreviewStage(context)
     /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
@@ -60,8 +62,8 @@ class KeyPopup(private val context: Context) {
     /** Preview of a tapped key: one tile above it. */
     fun showSingle(anchor: View, text: String) {
         hideAll()
-        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
         previewAt = (previewAt + 1) % previews.size
+        val tile = previewTiles[previewAt].value.apply { asOption(text, PREVIEW_SP) }
         val bubble = previews[previewAt]
         val (wantW, wantH) = bubble.fill(tile, rounded(background, 10), dp(4))
         val w = maxOf(wantW, anchor.width)
@@ -187,14 +189,19 @@ class KeyPopup(private val context: Context) {
     }
 
     private fun optionView(text: String, selected: Boolean) = TextView(context).apply {
+        asOption(text, OPTION_SP)
+        if (selected) background = rounded(selectedColor, 10)
+    }
+
+    /** Shows [text] at [sp], in the colors and at the scale set now. */
+    private fun TextView.asOption(text: String, sp: Float) {
         this.text = text
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, OPTION_SP * textScale)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * textScale)
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(textColor)
         includeFontPadding = false
         maxLines = 1
-        if (selected) background = rounded(selectedColor, 10)
     }
 
     /**

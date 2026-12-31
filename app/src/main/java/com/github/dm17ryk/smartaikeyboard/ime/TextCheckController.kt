@@ -200,6 +200,9 @@ internal class TextCheckController(
                 val checker = checkers.getOrPut(lang) { TextChecker(loadPack(lang)) }
                 val found = checker.check(text, fieldStart, options) { generation.get() != gen }
                     .map { it.copy(start = it.start + base, end = it.end + base, sentenceStart = it.sentenceStart + base) }
+                // The first plural of a process loads the system's rules for them, long on a slow device: here, not
+                // on the main thread as the chip is shown (#1120).
+                if (found.isNotEmpty()) context.resources.getQuantityString(R.plurals.text_check_found, found.size, found.size)
                 main.post { delivered(gen, found, lang, SystemClock.elapsedRealtime() - started) }
             }
         } catch (e: RejectedExecutionException) {
