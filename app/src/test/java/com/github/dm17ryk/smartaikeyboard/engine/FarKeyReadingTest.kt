@@ -258,6 +258,14 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `the touches of real taps, a little off the middle, change nothing in that (#1134)`() {
+        // From the log of a tablet: "תודה" leads "תודיעי", a longer form of the "תודיע" it goes in before, by just under the lead asked for.
+        val taps = listOf(Touch(0.09f, -0.03f), Touch(-0.01f, -0.03f), Touch(-0.01f, -0.03f), Touch(-0.02f, -0.03f))
+        val r = RegressionSet.corrector("he").correct("תודח", BigramModel.START, taps)
+        assertEquals(r.toString(), "תודה", r.autoCorrection)
+    }
+
+    @Test
     fun `a word of another length that leads or nearly leads a far key still goes in (#1134)`() {
         assertEquals("всецело", ru.correct("вецело", "зрения", centred("вецело")).autoCorrection) // not "весело"
         val en = RegressionSet.corrector("en")
