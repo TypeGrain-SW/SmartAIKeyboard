@@ -240,16 +240,23 @@ class PersonalStore(
         val model = loadModel(lang) ?: return null
         val capitals = loadCapitals(lang) ?: return null
         var loaded = Loaded(words, model, capitals)
-        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d) && !overtaken(d)) loaded = forgetLoaded(d, loaded)
+        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d) && !overtaken(d)) loaded = forgetLoaded(d, loaded, timeOf(d, clock()))
         runPending(lang, loaded.words, loaded.model)
         return loaded
     }
 
-    /** [d] made on what was just loaded, as the user made it then. */
-    private fun forgetLoaded(d: PendingDeletions.Deletion, loaded: Loaded): Loaded {
+    /**
+     * When the user made [d]: what a deletion made only now is kept with, in the Removed list too, so that it holds
+     * against what came before it and not what came after (#750). [unknown] for a line without its time, or with one
+     * still to come (a clock that was ahead).
+     */
+    private fun timeOf(d: PendingDeletions.Deletion, unknown: Long): Long = if (d.at in 1..clock()) d.at else unknown
+
+    /** [d] made on what was just loaded, as the user made it then, [at] ([timeOf]). */
+    private fun forgetLoaded(d: PendingDeletions.Deletion, loaded: Loaded, at: Long): Loaded {
         when (d.action) {
             PendingDeletions.Action.WORD -> {
-                loaded.words.forget(d.word, clock())
+                loaded.words.forget(d.word, at)
                 loaded.model.forgetWord(d.word)
                 loaded.capitals.forgetWord(ForgottenWord(d.word))
             }
@@ -257,11 +264,11 @@ class PersonalStore(
                 val gone = ForgottenWord(d.word)
                 val spellings = loaded.capitals.forgetWord(gone).keys
                 if (d.action == PendingDeletions.Action.NAME) {
-                    loaded.words.forgetName(d.word, spellings, clock())
+                    loaded.words.forgetName(d.word, spellings, at)
                     loaded.model.forgetWord(d.word)
                 } else {
                     // Without the counts: no learned word is forgotten either, the row and the mark are all.
-                    (listOf(d.word) + spellings).forEach { loaded.words.removeName(it, clock()) }
+                    (listOf(d.word) + spellings).forEach { loaded.words.removeName(it, at) }
                 }
             }
             PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
@@ -397,9 +404,13 @@ class PersonalStore(
         return (notes + unnoted).filterNot { it in waiting && overtaken(it) || usedInText(it) }
     }
 
-    /** [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. */
+    /**
+     * [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. One whose
+     * time is not known is the oldest there is: the store made it already, so a word the user asked for by hand that
+     * the store holds came after it (#750).
+     */
     private fun textMadeOn(made: List<PendingDeletions.Deletion>, words: LearnedWords, model: PersonalModel): Loaded =
-        made.fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded) }
+        made.fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded, timeOf(d, 0L)) }
 
     /**
      * Whether a pending line [d] may end as far as the text files go: a note for them holds it on disk,
@@ -650,7 +661,7 @@ class PersonalStore(
      * pending list first (with an id, as every line), deleted from every table of the store with the
      * ids noted made in the same transaction ([StoreRows.markMade]), the file scrubbed, the copy set
      * aside deleted, and only then taken off the pending list. A word already pending gets no second
-     * line: [takeIn] made every pending line before this. A kill before the commit leaves the lines to
+     * line: [takeIn] made every pending line before this. A line has the time of the deletion in the file, not of the merge (#750). A kill before the commit leaves the lines to
      * be made at the next load (the merge rolled back); one after it leaves them known as made, so
      * none is made again over a word added since.
      */
@@ -662,7 +673,7 @@ class PersonalStore(
         // No list: no lines, so no ids to mark made (none would ever be forgotten).
         val list = pending
         val already = list?.of(lang).orEmpty().filter { it.action == PendingDeletions.Action.WORD }.mapTo(HashSet()) { it.word }
-        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it, clock()) }
+        val deletions = if (list == null) emptyList() else merged.deletedAt.filterKeys { it !in already }.map { (word, at) -> deletion(PendingDeletions.Action.WORD, lang, word, at) }
         list?.addAll(deletions)
         if (removed.isNotEmpty()) deleteAside()
         durably(db) {
@@ -848,8 +859,9 @@ class PersonalStore(
                     when (d.action) {
                         PendingDeletions.Action.WORD, PendingDeletions.Action.NAME -> {
                             val now = clock()
+                            val at = timeOf(d, now)
                             val w = words ?: StoreRows.readWords(db, d.lang).also {
-                                if (d.action == PendingDeletions.Action.NAME) it.forgetName(d.word, StoreRows.capitalSpellings(db, d.lang, d.word), now) else it.forget(d.word, now)
+                                if (d.action == PendingDeletions.Action.NAME) it.forgetName(d.word, StoreRows.capitalSpellings(db, d.lang, d.word), at) else it.forget(d.word, at)
                             }
                             val m = model ?: StoreRows.readModel(db, d.lang).also { it.forgetWord(d.word) }
                             StoreRows.deleteWord(db, d.lang, d.word, w, m, now)
@@ -857,7 +869,7 @@ class PersonalStore(
                         PendingDeletions.Action.NAME_ROW -> {
                             val now = clock()
                             val w = words ?: StoreRows.readWords(db, d.lang).also { loaded ->
-                                (listOf(d.word) + StoreRows.capitalSpellings(db, d.lang, d.word)).forEach { loaded.removeName(it, now) }
+                                (listOf(d.word) + StoreRows.capitalSpellings(db, d.lang, d.word)).forEach { loaded.removeName(it, timeOf(d, now)) }
                             }
                             StoreRows.deleteCapitals(db, d.lang, d.word, w, now)
                         }

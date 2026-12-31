@@ -402,6 +402,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         if (!enabled) return
         // A dictated word (#947): what the recognizer misheard is no slip of the finger.
         if (dictated.holds(w.typed)) return dictated.replaced(w.typed, w.committed)
+        // One of the user's own words picked: they asked for it once more (#750).
+        (languageOf(w.committed)?.let(correctorOf) ?: corrector())?.askedAgain(w.committed)
         val model = corrector()?.personal ?: return
         if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
         // Not from the field's start, the text's first word may be cut off. In the journal's form, as the
@@ -702,6 +704,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         var count: Double? = null
         var added = false
         val keptWord = kept && LearnRule.looksLikeWord(typed)
+        // A word of the user's own is asked for each time, not only in the field that makes one theirs (#750).
+        if (kept) dictionaryOf(model)?.askedAgain(typed)
         if (keptWord && learnedNow) {
             // The undo or the pick has just added it (confirmed by an earlier message, #89): nothing left to count.
             if (model.keptOverCorrectionCount(typed) > 0) { model.forgetKeptOverCorrection(typed); onModelChanged(model) }
@@ -1089,6 +1093,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
             // Nor is a slip in such a name fixed ("Юлч" to "Юля", #743 review): that teaches no lower case either.
             val added = confirmed && c != null && !c.isKnown(final) && !c.isCapitalOnly(final) && c.addUserWord(final, WordSource.EDITED)
+            // Edited to a word that is the user's own already (#750).
+            if (!added) c?.askedAgain(final)
             trace(
                 "learn_fix",
                 withFlag(

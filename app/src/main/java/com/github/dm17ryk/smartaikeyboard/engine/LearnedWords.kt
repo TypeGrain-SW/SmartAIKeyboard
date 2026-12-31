@@ -163,6 +163,22 @@ class LearnedWords {
         return true
     }
 
+    /** What [askFor] did: a word [ADDED], one learned only by use now the user's own ([CLAIMED]), one asked for [AGAIN], or [NOTHING]. */
+    enum class Asked { ADDED, CLAIMED, AGAIN, NOTHING }
+
+    /**
+     * The one door for a word the user asks for by hand ([source]), new, learned by use or their own already:
+     * whatever the list had of it, it ends with the time [now] ([LearnedWord.asked], #750). The keyboard's own
+     * learning ([UNCLAIMED]) comes through here too and sets no time. A word on the Removed list comes back only
+     * as [add] lets it. [count]: its uses when it is new; [inUse]: see [insist].
+     */
+    @Synchronized fun askFor(word: String, source: WordSource, now: Long, count: Int = 1, inUse: Boolean = false): Asked = when {
+        add(word, source, now, count) -> Asked.ADDED
+        insist(word, source, now, inUse) -> Asked.CLAIMED
+        source in INSISTED && ask(word, now) -> Asked.AGAIN
+        else -> Asked.NOTHING
+    }
+
     /** The word was used once more. Returns false when it is not a learned word. */
     @Synchronized fun bump(word: String, now: Long): Boolean {
         val w = wordKey(normalize(word))
@@ -279,7 +295,7 @@ class LearnedWords {
 
     /**
      * Renames [old] to [new]: the word keeps its source, count, dates and kept mark. When [new] is
-     * already learned the two are merged (counts added). The old spelling goes to the removed list,
+     * already learned the two are merged ([oneOf]). The old spelling goes to the removed list,
      * so the keyboard does not learn it back. Returns false when nothing changed.
      */
     @Synchronized fun rename(old: String, new: String, now: Long): Boolean {
@@ -317,15 +333,8 @@ class LearnedWords {
     }
 
     /** [e] as the word [to], which the user asked for at [now], together with what the list has of [to] already. */
-    private fun joined(e: LearnedWord, to: String, now: Long): LearnedWord = (words[to]?.let { t ->
-        t.copy(
-            count = t.count + e.count,
-            added = listOf(t.added, e.added).filter { it > 0 }.minOrNull() ?: 0L,
-            lastUsed = max(t.lastUsed, e.lastUsed),
-            kept = t.kept || e.kept,
-            asked = max(t.asked, e.asked),
-        )
-    } ?: e.copy(word = to)).let { it.copy(asked = max(it.asked, now)) }
+    private fun joined(e: LearnedWord, to: String, now: Long): LearnedWord =
+        (words[to]?.let { oneOf(it, e) } ?: e.copy(word = to)).let { it.copy(asked = max(it.asked, now)) }
 
     /** Marks the word checked (or not) at [now]: one checked is one the user wants. Returns false when it is not a learned word or already so. */
     @Synchronized fun setKept(word: String, kept: Boolean, now: Long = 0L): Boolean {
@@ -527,6 +536,25 @@ class LearnedWords {
         /** The sources of a word the user insisted on by hand ([LearnedWord.asked]). */
         internal val INSISTED = setOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED, WordSource.HAND)
 
+        /**
+         * Two rows of one word as one, under the spelling of [a]: the one rule wherever rows meet (the store's and a
+         * text file's, the two spellings of a geresh, a word edited into another, #750). The counts are added, the first
+         * and the last use kept. A source the user insisted on ([INSISTED]) wins over one learned by use, whatever
+         * the last use; else it is the newer row's. Checked on either side stays checked, and the later time the
+         * user asked for the word stays.
+         */
+        internal fun oneOf(a: LearnedWord, b: LearnedWord): LearnedWord {
+            val source = when {
+                a.source in INSISTED && b.source in UNCLAIMED -> a.source
+                b.source in INSISTED && a.source in UNCLAIMED -> b.source
+                else -> (if (b.lastUsed >= a.lastUsed) b else a).source
+            }
+            return LearnedWord(
+                a.word, source, a.count + b.count, listOf(a.added, b.added).filter { it > 0 }.minOrNull() ?: 0L,
+                max(a.lastUsed, b.lastUsed), a.kept || b.kept, asked = max(a.asked, b.asked),
+            )
+        }
+
         fun normalize(word: String): String = word.trim().lowercase()
 
         /**
@@ -597,24 +625,18 @@ class LearnedWords {
         private fun LearnedWords.putWord(e: LearnedWord) {
             if (!isValid(e.word) || e.word != normalize(e.word)) return
             dropRemovedRows(e.word)
-            // A store written before keeps a word in both spellings of its mark: one entry, the one used
-            // more often, under the spelling that came first (#761). The row of the spelling not kept is noted
-            // gone, so the next save deletes it: left in the store, it would be read back as the word at the
-            // next start, even after the user removed the word.
+            // A store written before keeps a word in both spellings of its mark: one entry of both ([oneOf]), under
+            // the spelling that came first (#761). The row of the spelling not kept is noted gone and the kept one
+            // changed, so one save writes both: left in the store, the other row would be read back as the word at
+            // the next start, even after the user removed the word, and its uses would be added twice.
             val key = wordKey(e.word)
-            if (key != e.word) noteWord(e.word, moved = false)
+            val own = e.copy(count = max(1, e.count))
             val there = words[key]
-            val asked = max(there?.asked ?: 0L, e.asked) // one word: the later time the user asked for it (#750)
-            val own = e.copy(word = key, count = max(1, e.count), asked = asked)
             if (there == null || key == e.word) {
                 words[key] = own
-            } else if (own.count > there.count) {
-                // The later row has the higher count: its entry replaces the kept one, and the kept row is noted
-                // changed too, or the save would delete the later row and leave the kept one as it was.
-                words[key] = own
-                noteWord(key, moved = false)
-            } else if (asked != there.asked) {
-                words[key] = there.copy(asked = asked)
+            } else {
+                words[key] = oneOf(there, own)
+                noteWord(e.word, moved = false)
                 noteWord(key, moved = false)
             }
         }

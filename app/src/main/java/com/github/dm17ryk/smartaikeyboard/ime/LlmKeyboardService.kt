@@ -4358,6 +4358,7 @@ class LlmKeyboardService : InputMethodService() {
         if (pageOf(lang) == null) return
         lastSpaceAt = 0L
         sessionEdit(ic) { session.replaceWord(text) }
+        session.askedAgain(text, lang)
         changeLetters(lang, text)
     }
 

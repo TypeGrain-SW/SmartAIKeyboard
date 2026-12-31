@@ -444,7 +444,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             // A word learned only by use becomes the user's own: a misspelling among them stays as typed (#753).
             // One that is their own already keeps that the user asked for it again (#750); the page says it is there.
             var there = false
-            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) || it.ask(w, now()).also { own -> there = own } }, home) { edited ->
+            change({ it.askFor(w, WordSource.HAND, now()).also { asked -> there = asked == LearnedWords.Asked.AGAIN } != LearnedWords.Asked.NOTHING }, home) { edited ->
                 val already = there || edited == PersonalData.Edited.UNCHANGED
                 if (edited != null && !already) show(home)
                 report(

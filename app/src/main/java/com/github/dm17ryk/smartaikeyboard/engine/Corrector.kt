@@ -777,6 +777,9 @@ class Corrector(
      */
     @Volatile var onWordLearned: (word: String, source: WordSource, inUse: Boolean) -> Unit = { _, _, _ -> }
 
+    /** Told about every word of the user's own they ask for by hand once more ([askedAgain]), to save when (#750). */
+    @Volatile var onWordAsked: (word: String) -> Unit = {}
+
     /** Told about every use of a learned word (see [noteUsed]), to count its uses. */
     @Volatile var onWordUsed: (String) -> Unit = {}
 
@@ -1085,7 +1088,8 @@ class Corrector(
      * [source] says how the user insisted, for the dictionary page. Returns true when the word was
      * not remembered before (and [mayLearn] allowed it), or was learned only by use and is now the
      * user's own ([INSISTED], #753). [inUse]: learned as it is put in (a strip pick, an undo), before
-     * the message is finished, so this use is not counted anywhere yet.
+     * the message is finished, so this use is not counted anywhere yet. A word that is the user's own
+     * already is asked for again ([askedAgain]), which is not remembering it: false.
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lower()
@@ -1094,6 +1098,7 @@ class Corrector(
             onWordLearned(w, source, inUse)
             return true
         }
+        if (source in INSISTED && askedAgain(w)) return false
         // A Never suggest word is never learned (#45).
         if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
@@ -1106,6 +1111,17 @@ class Corrector(
             onWordLearned(w, source, inUse)
         }
         return added
+    }
+
+    /**
+     * The user asked for [word] by hand (picked it, undid back or edited to it): when it is one of their words, that
+     * is told ([onWordAsked], #750), and nothing else changes. Returns whether it is one. Not for where nothing may be learned.
+     */
+    fun askedAgain(word: String): Boolean {
+        val w = word.lower()
+        val own = userWords.holds(w) || keptWords.holds(w)
+        if (own) onWordAsked(w)
+        return own
     }
 
     /**

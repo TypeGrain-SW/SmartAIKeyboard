@@ -724,6 +724,7 @@ class AutocorrectSession(
         correctedAtMark = null
         target.deleteBefore(o.earlier.length + o.after.length)
         target.commit(o.fix + o.after)
+        if (!wasDictated(o.typed)) askedAgain(o.fix, o.letters)
         val id = takeWordId()
         if (o.letters != null) {
             // The letters typed were no word of this language: their entry goes, and nothing is learned (#908).
@@ -1062,6 +1063,17 @@ class AutocorrectSession(
         if (entered) onUndone(r.journaled, learned, r.entriesAfter ?: 0)
     }
 
+    /** The corrector of the language of [word], the keys' own while that one is not at hand. */
+    private fun dictionaryOf(word: String): Corrector? = languageOf(word)?.let(correctorOf) ?: corrector()
+
+    /**
+     * The user tapped [word] to put it in, of [lang] when that is told: one of their own words is asked for again
+     * (#750), where anything may be learned.
+     */
+    fun askedAgain(word: String, lang: String? = null) {
+        if (correctionEnabled && learningEnabled) (if (lang != null) correctorOf(lang) else dictionaryOf(word))?.askedAgain(word)
+    }
+
     /**
      * The user insists on [word] as it is put in (an undo kept, the typed word picked). A word the
      * dictionary knows is kept as typed at once ("usa" left alone after "USA" was undone). An
@@ -1070,7 +1082,7 @@ class AutocorrectSession(
      * after, or it may be key mashing. Returns whether it was added.
      */
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
-        val c = languageOf(word)?.let(correctorOf) ?: corrector() ?: return false
+        val c = dictionaryOf(word) ?: return false
         val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
         return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
     }
@@ -1377,6 +1389,8 @@ class AutocorrectSession(
         keptAtMark = null
         val typed = currentWord
         val touched = touches.toList()
+        // One of the user's own words picked: they asked for it once more (#750).
+        if (typed.isNotEmpty() && !madeFromDictated) askedAgain(suggestion)
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         if (typedIn == null) pageChosen = false

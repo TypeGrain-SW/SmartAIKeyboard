@@ -209,7 +209,7 @@ class TextMergeTest {
 
     /** The Learned words page's "Add word". */
     private fun LearnedWords.addOnPage(word: String, now: Long) =
-        assertTrue(add(word, WordSource.HAND, now) || insist(word, WordSource.HAND, now) || ask(word, now))
+        assertTrue(askFor(word, WordSource.HAND, now) != LearnedWords.Asked.NOTHING)
 
     /** Every way the user asks for "ёлка" by hand, at a time. */
     private val askings: Map<String, (Long) -> LearnedWords> = buildMap {
@@ -236,7 +236,8 @@ class TextMergeTest {
         put("checked") { at -> side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(setKept("ёлка", true, at)) } }
         for (source in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)) {
             put("$source, new") { at -> side("ёлка", source, at) }
-            put("$source, learned by use before") { at -> side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(insist("ёлка", source, at, inUse = true)) } }
+            put("$source, learned by use before") { at -> side("ёлка", WordSource.TYPED, 100L).apply { assertEquals(LearnedWords.Asked.CLAIMED, askFor("ёлка", source, at, inUse = true)) } }
+            put("$source, their own before") { at -> side("ёлка", WordSource.HAND, 100L).apply { assertEquals(LearnedWords.Asked.AGAIN, askFor("ёлка", source, at)) } }
         }
     }
 
@@ -260,6 +261,7 @@ class TextMergeTest {
     fun `the keyboard's own learning never holds a word against the file's deletion (#750)`() {
         val learned = mapOf(
             "typed after it" to side("ёлка", WordSource.TYPED, 200L),
+            "typed often after it" to side("ёлка", WordSource.HAND, 120L).apply { assertEquals(LearnedWords.Asked.NOTHING, askFor("ёлка", WordSource.TYPED, 200L)) },
             "used after it" to side("ёлка", WordSource.HAND, 120L).apply { assertTrue(bump("ёлка", 200L)) },
             "a row from before the time was kept" to LearnedWords.parse("learned-words v1\nw\tёлка\thand\t1\t200\t200\t1\n"),
             "no longer checked" to side("ёлка", WordSource.TYPED, 100L, kept = true).apply { assertTrue(setKept("ёлка", false, 200L)) },
@@ -268,6 +270,45 @@ class TextMergeTest {
         for ((what, stored) in learned) assertEquals(what, listOf("елка"), TextMerge.words(stored, deletedAt150()).deleted)
         // And a deletion that is known already holds against an undo or a pick, as ever.
         for (source in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)) assertFalse(deletedAt150().add("елка", source, 200L))
+    }
+
+    @Test
+    fun `the last deletion of a word holds, wherever it stands in the file's list (#750)`() {
+        val file = LearnedWords().apply {
+            add("ёлка", WordSource.TYPED, 100L)
+            forget("ёлка", 300L)
+            add("елка", WordSource.TYPED, 100L)
+            forget("елка", 150L) // one noted, made on the file only now
+        }
+        assertFalse("ёлка" in TextMerge.words(side("ёлка", WordSource.HAND, 200L), file).words)
+        assertTrue("ёлка" in TextMerge.words(side("ёлка", WordSource.HAND, 400L), file).words)
+    }
+
+    @Test
+    fun `the two spellings of a geresh are one word for the merge too (#750)`() {
+        val spellings = listOf("צ'יפס", "צ\u05F3יפס")
+        for ((a, b) in listOf(spellings, spellings.reversed())) {
+            // The same rule as for two rows of one spelling: source, mark, summed count, later time.
+            fun row(word: String, source: String, count: Int, at: Long, kept: Int, asked: Long) =
+                LearnedWords.parse("learned-words v1\nw\t$word\t$source\t$count\t$at\t$at\t$kept\t$asked\n")
+            for (own in listOf(true, false)) {
+                fun first(word: String) = if (own) row(word, "hand", 2, 10L, 1, 200L) else row(word, "typed", 5, 100L, 0, 0L)
+                fun second(word: String) = if (own) row(word, "typed", 5, 100L, 0, 0L) else row(word, "hand", 2, 10L, 1, 200L)
+                val expected = LearnedWord(a, WordSource.HAND, 7, 10L, 100L, kept = true, asked = 200L)
+                assertEquals("two rows", expected, TextMerge.words(first(a), second(a)).words.entries().single())
+                assertEquals("two spellings, merged", expected, TextMerge.words(first(a), second(b)).words.entries().single())
+                val lines = first(a).toText() + second(b).toText().substringAfter('\n')
+                assertEquals("two spellings, read", expected, LearnedWords.parse(lines).entries().single())
+            }
+            // Removed in one spelling: use in the other does not bring it back, adding it by hand does.
+            val removed = side(a, WordSource.TYPED, 10L).apply { forget(a, 50L) }
+            assertEquals(0, TextMerge.words(removed, side(b, WordSource.TYPED, 100L)).words.size)
+            assertTrue(a in TextMerge.words(removed, side(b, WordSource.HAND, 100L)).words)
+            // Deleted there in one spelling, asked for since in the other.
+            val deleted = side(b, WordSource.TYPED, 10L).apply { forget(b, 150L) }
+            assertTrue(a in TextMerge.words(side(a, WordSource.HAND, 200L), deleted).words)
+            assertFalse(a in TextMerge.words(side(a, WordSource.HAND, 120L), deleted).words)
+        }
     }
 
     @Test
