@@ -454,8 +454,9 @@ class Corrector(
          */
         val prefixedWordMargin: Double = 4.0,
         /**
-         * The most that slip may cost: the touch was near the key of the listed word, so never without touches. Of 1,147 rare
-         * right words behind a prefix 0.8 changes none, any neighbour key (1.6) 11 at a lead of 3.
+         * The most that slip may cost by the touch alone ([touchedNear]): it was near the key of the listed word, so never
+         * without touches. Rare right words behind a prefix, typed by the simulated typist with no slip: 3 of 2,022 changed,
+         * the same at 0.65, their touches leaning far over. Any neighbour key (1.6) changed 11 of 1,147 at a lead of 3.
          */
         val prefixedWordMaxCost: Double = 0.8,
         /**
