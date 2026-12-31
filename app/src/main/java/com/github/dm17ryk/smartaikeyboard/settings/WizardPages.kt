@@ -29,6 +29,7 @@ import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
@@ -199,9 +200,7 @@ internal val WIZARD_SKINS: List<Skin> = listOf(Skins480.SPACE_MISSION, Skins479.
 private fun feelPart(host: SettingsHost): WizardPart {
     val ctx = host.activity
     val sound = SoundPrefs(ctx)
-    // Turned off and on again here, a strength set earlier comes back.
-    val volume = sound.volumePct.takeIf { it > 0 } ?: SoundPrefs.DEFAULT_VOLUME
-    val haptic = host.style.hapticPct.takeIf { it > 0 } ?: KeyboardStyle().hapticPct
+
     val cards = (listOf<Skin?>(null) + WIZARD_SKINS).associateWith { ctx.wizardSkinCard(it, host) }
     fun mark(style: KeyboardStyle) = cards.forEach { (skin, card) ->
         val on = if (skin == null) style.isStandardLook() else style.wears(skin)
@@ -211,9 +210,15 @@ private fun feelPart(host: SettingsHost): WizardPart {
     mark(host.style)
     val view = ctx.column {
         addTop(null, R.string.wizard_feel_title, R.string.wizard_feel_text)
-        addView(ctx.wideSwitch(ctx.getString(R.string.wizard_feel_sound), sound.volumePct > 0) { sound.volumePct = if (it) volume else 0 })
+        addView(ctx.wideSwitch(ctx.getString(R.string.wizard_feel_sound), sound.volumePct > 0) {
+            // Turned off and on again here, a strength set earlier comes back.
+            if (!it) WizardUi.volumeBefore = sound.volumePct
+            sound.volumePct = if (it) WizardUi.volumeBefore.takeIf { v -> v > 0 } ?: SoundPrefs.DEFAULT_VOLUME else 0
+        })
         addView(ctx.wideSwitch(ctx.getString(R.string.wizard_feel_vibration), host.style.hapticPct > 0) {
-            host.update(host.style.copy(hapticPct = if (it) haptic else 0))
+            if (!it) WizardUi.hapticBefore = host.style.hapticPct
+            val on = WizardUi.hapticBefore.takeIf { v -> v > 0 } ?: KeyboardStyle().hapticPct
+            host.update(host.style.copy(hapticPct = if (it) on else 0))
         })
         addView(ctx.subheading(R.string.wizard_feel_size))
         val sizes = intArrayOf(R.string.wizard_feel_size_small, R.string.wizard_feel_size_standard, R.string.wizard_feel_size_large)
@@ -319,7 +324,7 @@ private fun helpPart(host: SettingsHost): WizardPart {
     }
     val view = ctx.column {
         // No sign here: the whole text should be seen at once.
-        addTop(null, R.string.wizard_help_title, if (choosing) R.string.wizard_help_choose_intro else R.string.wizard_help_intro)
+        addTop(null, R.string.wizard_help_title, ctx.helpIntro(choosing, someOn = open.size < HelpKind.entries.size))
         if (choosing) {
             addBoxes(ctx, open) { agree.isEnabled = WizardUi.ticked.isNotEmpty() }
         } else {
@@ -403,6 +408,19 @@ private fun Context.cardText(@StringRes text: Int) = TextView(this).apply {
 }
 
 private fun Activity.detailsButton() = textButton(getString(R.string.wizard_help_details)) { showHelpDetails() }
+
+/**
+ * The text over the three. It says that nothing is sent before the user agrees only where that is so: not with a
+ * kind already on ([someOn], marked on its card or in its place among the boxes), nor with Debug mode's full log
+ * going out.
+ */
+@StringRes
+private fun Context.helpIntro(choosing: Boolean, someOn: Boolean): Int = when {
+    someOn -> R.string.wizard_help_intro_some_on
+    LogLevel.FULL in RelayLogs.sentLevels(this) -> R.string.wizard_help_intro_debug_on
+    choosing -> R.string.wizard_help_choose_intro
+    else -> R.string.wizard_help_intro
+}
 
 /** All details: the full texts the switches' own dialogs show in Help & feedback, unchanged, and the policy. */
 private fun Activity.showHelpDetails() {

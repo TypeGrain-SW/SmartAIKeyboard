@@ -962,6 +962,66 @@ class WizardTest {
         assertNull("the languages of a keyboard in use were changed", TypingPrefs(app).languages)
     }
 
+    /** Neither first sentence that says nothing is sent yet, on the page and under Choose. */
+    private fun assertNoNothingSent() {
+        val activity = toHelp().get()
+        assertFalse(texts(activity).toString(), shows(activity, R.string.wizard_help_intro))
+        tap(activity, R.string.wizard_help_choose)
+        assertFalse(texts(activity).toString(), shows(activity, R.string.wizard_help_choose_intro))
+    }
+
+    @Test
+    fun `with a kind already sent, the help page does not say nothing is sent yet`() {
+        RelayLogs.setStats(app, true)
+        assertNoNothingSent()
+    }
+
+    @Test
+    fun `with Debug mode's full log sent, the help page does not say nothing is sent yet`() {
+        DebugPrefs(app).enabled = true
+        RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+        assertNoNothingSent()
+    }
+
+    @Test
+    fun `on a first start, and with a switch whose consent is asked again, nothing is sent yet`() {
+        RelayPrefs(app).logsAutoSend = true
+        val activity = toHelp().get()
+        assertTrue(shows(activity, R.string.wizard_help_intro))
+        tap(activity, R.string.wizard_help_choose)
+        assertTrue(shows(activity, R.string.wizard_help_choose_intro))
+    }
+
+    /** Sound and vibration off on page 3, then [between], then on: the strengths set before are back. */
+    private fun strengthsComeBack(between: (ActivityController<SettingsActivity>) -> ActivityController<SettingsActivity>) {
+        SoundPrefs(app).volumePct = 80
+        StylePrefs.save(app, StylePrefs.load(app).copy(hapticPct = 90))
+        var controller = launch()
+        tap(controller.get(), R.string.wizard_next)
+        tap(controller.get(), R.string.wizard_next)
+        fun flip() = listOf(R.string.wizard_feel_sound, R.string.wizard_feel_vibration).forEach {
+            switchOf(controller.get(), app.getString(it)).performClick()
+            idle()
+        }
+        flip()
+        assertEquals(0, SoundPrefs(app).volumePct)
+        assertEquals(0, StylePrefs.load(app).hapticPct)
+        controller = between(controller)
+        flip()
+        assertEquals(80, SoundPrefs(app).volumePct)
+        assertEquals(90, StylePrefs.load(app).hapticPct)
+    }
+
+    @Test
+    fun `strengths come back after a rotation or a stopped process`() = strengthsComeBack { processDeath(it) }
+
+    @Test
+    fun `strengths come back after Next and Back`() = strengthsComeBack {
+        tap(it.get(), R.string.wizard_next)
+        back(it.get())
+        it
+    }
+
     @Test
     fun `sound, vibration, size and skin are saved, and the live keyboard shows only there`() {
         val activity = launch().get()

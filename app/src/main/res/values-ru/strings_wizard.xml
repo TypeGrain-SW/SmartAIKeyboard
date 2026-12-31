@@ -29,6 +29,8 @@
     <string name="wizard_feel_note">Ещё больше скинов, звуков и размеров в настройках.</string>
     <string name="wizard_help_title">Помогите клавиатуре</string>
     <string name="wizard_help_intro">Если вы согласитесь, Typegrain будет отправлять разработчику три вещи. До этого ничего не отправляется.</string>
+    <string name="wizard_help_intro_some_on">Кое-что вы уже отправляете, это отмечено ниже. Остальное начнёт отправляться, только если вы согласитесь.</string>
+    <string name="wizard_help_intro_debug_on">Режим отладки уже отправляет свой полный журнал. То, что ниже, начнёт отправляться, только если вы согласитесь.</string>
     <string name="wizard_help_crashes">Отчёты о сбоях</string>
     <string name="wizard_help_crashes_text">Что сломалось и в каком состоянии было приложение. Без вашего текста. Модель телефона, версии и место в коде видны всем на GitHub.</string>
     <string name="wizard_help_stats">Анонимная статистика набора</string>

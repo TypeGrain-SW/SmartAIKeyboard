@@ -210,6 +210,10 @@ object WizardUi {
     internal var choosing = false
     internal val ticked = mutableSetOf<HelpKind>()
 
+    /** The strengths of sound and vibration before [WizardPage.FEEL] switched them off; 0 when it did not. */
+    internal var volumeBefore = 0
+    internal var hapticBefore = 0
+
     /** When the open page came. */
     private var cameAt = 0L
 
@@ -227,6 +231,8 @@ object WizardUi {
 
     fun open(at: WizardPage) {
         go(at)
+        volumeBefore = 0
+        hapticBefore = 0
     }
 
     /** To [to]; nothing stays ticked from an earlier visit of a page. A page this build does not have gives way to the last. */
@@ -245,6 +251,8 @@ object WizardUi {
         out.putBoolean(KEY_CHOOSING, choosing)
         out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
         out.putBoolean(KEY_PICKER_DUE, pickerDue)
+        out.putInt(KEY_VOLUME_BEFORE, volumeBefore)
+        out.putInt(KEY_HAPTIC_BEFORE, hapticBefore)
     }
 
     fun restore(saved: Bundle?) {
@@ -252,6 +260,8 @@ object WizardUi {
         open(at)
         choosing = saved.getBoolean(KEY_CHOOSING)
         pickerDue = saved.getBoolean(KEY_PICKER_DUE)
+        volumeBefore = saved.getInt(KEY_VOLUME_BEFORE)
+        hapticBefore = saved.getInt(KEY_HAPTIC_BEFORE)
         val names = saved.getStringArray(KEY_TICKED).orEmpty()
         HelpKind.entries.filterTo(ticked) { it.name in names }
     }
@@ -260,4 +270,6 @@ object WizardUi {
     private const val KEY_CHOOSING = "wizard_choosing"
     private const val KEY_TICKED = "wizard_ticked"
     private const val KEY_PICKER_DUE = "wizard_picker_due"
+    private const val KEY_VOLUME_BEFORE = "wizard_volume_before"
+    private const val KEY_HAPTIC_BEFORE = "wizard_haptic_before"
 }

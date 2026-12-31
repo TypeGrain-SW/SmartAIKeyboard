@@ -29,6 +29,8 @@
     <string name="wizard_feel_note">More skins, sounds and sizes are in Settings.</string>
     <string name="wizard_help_title">Help the keyboard get better</string>
     <string name="wizard_help_intro">If you agree, Typegrain will send the developer three things. Nothing is sent before that.</string>
+    <string name="wizard_help_intro_some_on">Some of this you already send; it is marked below. The rest is sent only if you agree.</string>
+    <string name="wizard_help_intro_debug_on">Debug mode already sends its full log. What is below is sent only if you agree.</string>
     <string name="wizard_help_crashes">Crash reports</string>
     <string name="wizard_help_crashes_text">What broke and the state the app was in. Never your text. The phone model, versions and place in the code are public on GitHub.</string>
     <string name="wizard_help_stats">Anonymous typing stats</string>
