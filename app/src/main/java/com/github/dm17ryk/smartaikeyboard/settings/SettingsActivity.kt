@@ -92,7 +92,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private var wizardLeft = false
 
     /** While Android's list of keyboards is open over the wizard (#1180). */
-    private val keyboardWatch by lazy { KeyboardWatch({ FirstRunHelp.keyboardEnabled(this) }, ::comeBack) }
+    private val keyboardWatch by lazy { KeyboardWatch(this, { FirstRunHelp.keyboardEnabled(this) }, ::comeBack) }
     private var focused = false
     private val pickAgain = Runnable { if (pickerWanted()) FirstRunHelp.showPicker(this) }
 

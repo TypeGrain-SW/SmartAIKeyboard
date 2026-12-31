@@ -53,4 +53,5 @@
     <string name="search_words_about">версия, сборка, обновление, изменения, новое</string>
     <string name="search_words_help">руководство, как, вики, инструкция, советы, обучение</string>
     <string name="search_words_start">включить, настроить, выбрать, клавиатура по умолчанию</string>
+    <string name="search_words_first_steps">первые шаги, начало работы, мастер настройки</string>
 </resources>

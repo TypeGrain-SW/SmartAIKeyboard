@@ -1,6 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
@@ -48,6 +51,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -748,6 +752,101 @@ class WizardTest {
         pass(3_000)
         assertOn(WizardPage.KEYBOARD, controller.get())
         assertEquals(1, picks)
+    }
+
+    private val jobs: JobScheduler get() = app.getSystemService(JobScheduler::class.java)
+    private fun waitingJob(): JobInfo? = jobs.getPendingJob(KeyboardWatchJob.ID)
+
+    /** The system runs the job. No message of the timer runs before it, as in an app that was frozen. */
+    private fun runJob() {
+        Robolectric.buildService(KeyboardWatchJob::class.java).create().get().onStartJob(null)
+    }
+
+    @Test
+    fun `a job watches Android's list of turned-on keyboards while it is open`() {
+        inKeyboardList()
+        val job = checkNotNull(waitingJob()) { "no job" }
+        assertEquals(Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS), job.triggerContentUris!!.single().uri)
+        assertTrue("slow to run: ${job.triggerContentMaxDelay}", job.triggerContentMaxDelay <= 1_000)
+        val service = app.packageManager.getServiceInfo(ComponentName(app, KeyboardWatchJob::class.java), 0)
+        assertFalse(service.exported)
+        assertEquals("android.permission.BIND_JOB_SERVICE", service.permission)
+    }
+
+    @Test
+    fun `frozen in Android's list, the job brings the wizard back, once`() {
+        val activity = inKeyboardList().get()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(70))
+        FirstRunHelp.keyboardEnabledForTests = true
+        runJob()
+        assertEquals(SettingsActivity::class.java.name, started(activity)?.component?.className)
+        assertNull("the job stayed", waitingJob())
+        runJob()
+        pass(KeyboardWatch.LIMIT_MS)
+        assertNull("came back twice", started(activity))
+    }
+
+    @Test
+    fun `back by the timer, the job is cancelled and brings nothing more`() {
+        val activity = inKeyboardList().get()
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(KeyboardWatch.EVERY_MS)
+        assertNotNull(started(activity))
+        assertNull(waitingJob())
+        runJob()
+        assertNull(started(activity))
+    }
+
+    @Test
+    fun `another keyboard turned on in the list, the job waits on`() {
+        val activity = inKeyboardList().get()
+        jobs.cancel(KeyboardWatchJob.ID) // it ran, and a job on a content URI runs once
+        runJob()
+        assertNull(started(activity))
+        assertNotNull("nothing watches any more", waitingJob())
+        FirstRunHelp.keyboardEnabledForTests = true
+        runJob()
+        assertNotNull(started(activity))
+    }
+
+    @Test
+    fun `the job is cancelled when the person came back or the screen was closed, and brings nothing back`() {
+        var controller = inKeyboardList()
+        returned(controller)
+        assertNull("came back by themselves", waitingJob())
+        FirstRunHelp.keyboardEnabledForTests = true
+        runJob()
+        assertNull(started(controller.get()))
+        back(controller.get()) // out of the wizard, for good
+        runJob()
+        assertNull("after the person left", started(controller.get()))
+        controller.pause().stop().destroy()
+        open -= controller
+
+        WizardUi.open(WizardPage.KEYBOARD)
+        FirstRunPrefs(app).apply { state = HelpStep.State.PENDING; logsOffer = LogsOffer.State.PENDING; tutorial = TutorialStep.State.PENDING; wizardPage = null }
+        controller = inKeyboardList()
+        assertNotNull(waitingJob())
+        controller.destroy()
+        open -= controller
+        assertNull("the screen is gone", waitingJob())
+        FirstRunHelp.keyboardEnabledForTests = true
+        runJob()
+        assertNull(started(controller.get()))
+    }
+
+    @Test
+    fun `the job brings nothing back after the watch's time, and a stopped process's job does nothing`() {
+        val activity = inKeyboardList().get()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(KeyboardWatch.LIMIT_MS + 1))
+        FirstRunHelp.keyboardEnabledForTests = true
+        runJob()
+        assertNull("too late", started(activity))
+        assertNull(waitingJob())
+        // Nothing waits, as in a process the job started anew: it schedules no other.
+        runJob()
+        assertNull(waitingJob())
+        assertNull(started(activity))
     }
 
     @Test
