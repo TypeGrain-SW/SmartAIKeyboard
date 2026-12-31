@@ -106,6 +106,14 @@ class HebrewPrefixedSlipTest {
     }
 
     @Test
+    fun `the rule starts a fifth of a key off the middle, towards the meant letter`() {
+        for ((typed, meant) in listOf("החה" to "היה", "שךי" to "שלי")) {
+            assertEquals("$typed short of it", null, he.correct(typed, touches = touches(typed, meant, 0.15)).autoCorrection)
+            assertEquals("$typed past it", meant, he.correct(typed, touches = touches(typed, meant, 0.25)).autoCorrection)
+        }
+    }
+
+    @Test
     fun `a letter picked with the lens stays`() {
         val picked = touches("החה", "היה", 0.45).map { it?.copy(picked = true) }
         assertEquals(null, he.correct("החה", touches = picked).autoCorrection)
