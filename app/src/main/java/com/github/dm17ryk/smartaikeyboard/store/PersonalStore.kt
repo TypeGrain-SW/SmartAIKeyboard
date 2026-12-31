@@ -229,7 +229,8 @@ class PersonalStore(
      * The learned words and the personal model of [lang], with every deletion still pending for it
      * ([PendingDeletions], from a run the store failed in) made on them first, then in the store: the
      * user never sees a word they deleted, whether the store holds the deletion yet or not. One the store
-     * made already ([madeInStore]) is in what it loaded: it is not made again, over a word added since.
+     * made already ([madeInStore]) is in what it loaded: it is not made again, over a word added since. Nor
+     * is one an older build stored the word after ([overtaken], #841).
      * Null when the store cannot be used this run (the pending deletions wait for a run it can be).
      */
     @Synchronized
@@ -239,7 +240,7 @@ class PersonalStore(
         val model = loadModel(lang) ?: return null
         val capitals = loadCapitals(lang) ?: return null
         var loaded = Loaded(words, model, capitals)
-        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d)) loaded = forgetLoaded(d, loaded)
+        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d) && !overtaken(d)) loaded = forgetLoaded(d, loaded)
         runPending(lang, loaded.words, loaded.model)
         return loaded
     }
@@ -389,8 +390,10 @@ class PersonalStore(
         // list ([runPending]), and one written takes every one before it along: the lines without a
         // note come after every note, as they come in the list.
         val notes = textNotes?.of(lang).orEmpty()
-        val unnoted = pending?.of(lang).orEmpty().filter { it !in notes }
-        return notes + unnoted
+        val waiting = pending?.of(lang).orEmpty()
+        val unnoted = waiting.filter { it !in notes }
+        // One an older build stored the word after is not made ([runPending]), on a text file neither (#841).
+        return (notes + unnoted).filterNot { it in waiting && overtaken(it) }
     }
 
     /** [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. */
@@ -413,6 +416,16 @@ class PersonalStore(
     /** Whether the store made [d] already ([StoreRows.markMade]); never known for a line without an id. */
     private fun madeInStore(d: PendingDeletions.Deletion): Boolean =
         d.id.isNotEmpty() && using(false) { StoreRows.isMade(it, d.id) }
+
+    /**
+     * Whether the word of the pending line [d] was stored after the user deleted it, and [d] is not made yet
+     * (#841): this build stores nothing over a pending line, so an older build, which does not read the line,
+     * did, with the user's word (added, used or brought back there). That word stays. Never for a line without
+     * its time, nor for a deletion of no word. A name deleted without its counts takes only the capital rows,
+     * so only those tell.
+     */
+    private fun overtaken(d: PendingDeletions.Deletion): Boolean = d.at > 0 && !madeInStore(d) &&
+        using(false) { StoreRows.lastWritten(it, d.lang, d.word, learned = d.action != PendingDeletions.Action.NAME_ROW) > d.at }
 
     /** Drops the notes of [lang] for its text files ([noteHeld]) once none is left to move in. */
     private fun finishNotes(lang: String) {
@@ -607,7 +620,7 @@ class PersonalStore(
         // No list: no lines, so no ids to mark made (none would ever be forgotten).
         val list = pending
         val already = list?.of(lang).orEmpty().filter { it.action == PendingDeletions.Action.WORD }.mapTo(HashSet()) { it.word }
-        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it) }
+        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it, deletedAt(lang, it)) }
         list?.addAll(deletions)
         if (removed.isNotEmpty()) deleteAside()
         durably(db) {
@@ -656,7 +669,7 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Deleted =
-        deleting(deletion(PendingDeletions.Action.WORD, lang, word), words, model)
+        deleting(deletion(PendingDeletions.Action.WORD, lang, word, deletedAt(lang, word)), words, model)
 
     /**
      * The user deleted the name [word] in [lang] (#811), which is no learned word: the caller already put it on
@@ -667,7 +680,7 @@ class PersonalStore(
      */
     @Synchronized
     fun deleteName(lang: String, word: String, words: LearnedWords, model: PersonalModel, withCounts: Boolean = true): Deleted =
-        deleting(deletion(if (withCounts) PendingDeletions.Action.NAME else PendingDeletions.Action.NAME_ROW, lang, word), words, model)
+        deleting(deletion(if (withCounts) PendingDeletions.Action.NAME else PendingDeletions.Action.NAME_ROW, lang, word, deletedAt(lang, word)), words, model)
 
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
@@ -687,8 +700,15 @@ class PersonalStore(
     fun deleteLanguage(lang: String): Deleted =
         deleting(deletion(PendingDeletions.Action.LANGUAGE, lang))
 
-    private fun deletion(action: PendingDeletions.Action, lang: String, word: String = "") =
-        PendingDeletions.Deletion(action, lang, word, PendingDeletions.newId())
+    private fun deletion(action: PendingDeletions.Action, lang: String, word: String = "", at: Long = 0L) =
+        PendingDeletions.Deletion(action, lang, word, PendingDeletions.newId(), at)
+
+    /**
+     * The time on the line of a word deleted now (#841): never before the word's rows were written, as they are
+     * by a clock that was ahead then, so what the user deletes is never taken for a word stored later ([overtaken]).
+     */
+    private fun deletedAt(lang: String, word: String): Long =
+        maxOf(clock(), using(0L) { StoreRows.lastWritten(it, lang, word, learned = true) })
 
     /**
      * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([runPending]) and
@@ -727,7 +747,8 @@ class PersonalStore(
      * below), and a word the user added since must stay. False when one cannot be made, which stops
      * there: nothing is saved over it, and the log says how many wait (never which words). A text file
      * left never holds them back: what is read from it is kept apart ([textMadeOn]). [words] or [model]
-     * null: a deletion of a word takes them from the store ([deleteNow]).
+     * null: a deletion of a word takes them from the store ([deleteNow]). One an older build stored the word
+     * after ([overtaken], #841) is not made: its line ends, and its note for the text files before it.
      *
      * A line ends once its deletion is made (on disk at its commit) and, while a text file of [lang] is
      * left, its note for the text files is on disk; then the store forgets its id. A line whose note or
@@ -741,6 +762,12 @@ class PersonalStore(
         if (list.isEmpty()) return true
         val left = textNotes != null && textLeft(lang)
         for (d in list) {
+            if (overtaken(d)) {
+                Log.i(TAG, "a pending deletion of $lang is not made: an older version stored the word after it")
+                val noteGone = textNotes?.let { d !in it.of(lang) || it.done(d) } ?: true
+                if (!noteGone || pending?.done(d) != true) Log.w(TAG, "a pending deletion of $lang stays: a list could not be written")
+                continue
+            }
             // The notes are written in the list's order, and before the store makes the deletion.
             val noted = noteHeld(d, left)
             // One made before: only the copy set aside is deleted again, as at every deletion.

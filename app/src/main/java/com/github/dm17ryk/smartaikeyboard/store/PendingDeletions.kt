@@ -17,7 +17,8 @@ import java.io.IOException
  * One line per deletion, its fields split by tabs: the line's version ([VERSION]), the action
  * ([Action.code]), the language, the word when the action has one, and the deletion's [Deletion.id]
  * when it has one (the same deletion in two lists has the same id: [PersonalStore]'s notes for the
- * text files hold the same lines). The file is replaced whole on
+ * text files hold the same lines). A deletion of a word has its time after that ([Deletion.at], #841), on a
+ * line of version [TIMED], which a build before it keeps for this one. The file is replaced whole on
  * every change (written beside it, synced, then renamed over it), so a kill leaves the old list or the
  * new one: a line cut off can come only from a damaged file system. Each line is read on its own; one
  * that does not read, or a last one without its line break (cut off), is dropped, with a count in the
@@ -62,8 +63,12 @@ internal class PendingDeletions(private val file: File) {
         NAME_ROW("name-row", true, version = 3),
     }
 
-    /** [id]: the same in every list that holds this deletion ([newId]); "" in a line written without one. */
-    data class Deletion(val action: Action, val lang: String, val word: String = "", val id: String = "")
+    /**
+     * [id]: the same in every list that holds this deletion ([newId]); "" in a line written without one.
+     * [at]: when the user deleted the word (#841), so that a word an older build stored after it stays; 0 when
+     * not known (a line of a build before #841) and for a deletion of no word ([timed]).
+     */
+    data class Deletion(val action: Action, val lang: String, val word: String = "", val id: String = "", val at: Long = 0L)
 
     /** The next list, written and synced beside [file] before it is renamed over it. */
     private val newFile = File(file.path + ".new")
@@ -234,7 +239,13 @@ internal class PendingDeletions(private val file: File) {
         private const val TAG = "PendingDeletions"
 
         /** The newest version of a line this build reads ([Action.version]): a newer one is not read. */
-        const val VERSION = "3"
+        const val VERSION = "4"
+
+        /** The version of a line with the deletion's time ([Deletion.at], #841). */
+        private const val TIMED = "4"
+
+        /** Whether [action] deletes a word, so its line has the time ([Deletion.at]). */
+        fun timed(action: Action): Boolean = action == Action.WORD || action == Action.NAME || action == Action.NAME_ROW
 
         /** The language field of an [Action.ALL] line. */
         const val ALL_LANG = "*"
@@ -246,14 +257,20 @@ internal class PendingDeletions(private val file: File) {
 
         private val random = java.security.SecureRandom()
 
-        private fun lineOf(d: Deletion): String =
-            "${d.action.version}\t${d.action.code}\t${d.lang}\t${d.word}" + if (d.id.isEmpty()) "" else "\t${d.id}"
+        private fun lineOf(d: Deletion): String {
+            val line = "${d.action.code}\t${d.lang}\t${d.word}"
+            return when {
+                d.at > 0 && d.id.isNotEmpty() -> "$TIMED\t$line\t${d.id}\t${d.at}"
+                d.id.isNotEmpty() -> "${d.action.version}\t$line\t${d.id}"
+                else -> "${d.action.version}\t$line"
+            }
+        }
 
         /** Whether [d] can be a line: no field holds a tab or a line break, the word is one ([LearnedWords.isValid]), the id hex. */
         fun encodable(d: Deletion): Boolean =
             (if (d.action == Action.ALL) d.lang == ALL_LANG else isLang(d.lang)) &&
                 (if (d.action.hasWord) LearnedWords.isValid(d.word) else d.word.isEmpty()) &&
-                d.id.length <= MAX_ID_LENGTH && d.id.all { it in '0'..'9' || it in 'a'..'f' }
+                (d.at == 0L || d.at > 0 && timed(d.action)) && d.id.length <= MAX_ID_LENGTH && d.id.all { it in '0'..'9' || it in 'a'..'f' }
 
         private const val MAX_ID_LENGTH = 32
 
@@ -263,9 +280,18 @@ internal class PendingDeletions(private val file: File) {
         /** The deletion of a [line], null when it does not read. */
         fun deletionOf(line: String): Deletion? {
             val f = line.split('\t')
+            if (f[0] == TIMED) return timedOf(f)
             if (f.size !in 4..5) return null
             val action = Action.entries.firstOrNull { it.code == f[1] && it.version.toString() == f[0] } ?: return null
             return Deletion(action, f[2], f[3], f.getOrElse(4) { "" }).takeIf { it.id.isNotEmpty() || f.size == 4 }?.takeIf(::encodable)
+        }
+
+        /** The deletion of a line of version [TIMED], its fields [f]: the id and the time are always there. */
+        private fun timedOf(f: List<String>): Deletion? {
+            if (f.size != 6 || f[4].isEmpty()) return null
+            val action = Action.entries.firstOrNull { it.code == f[1] } ?: return null
+            val at = f[5].toLongOrNull()?.takeIf { it > 0 } ?: return null
+            return Deletion(action, f[2], f[3], f[4], at).takeIf(::encodable)
         }
     }
 }

@@ -703,6 +703,131 @@ class PersonalStoreSaveTest {
         assertEquals(0.0, next.loadModel("ru")!!.wordCount("кот"), 0.0)
     }
 
+    // ------------------------------------------------------------ a word an older build stored after the deletion (#841)
+
+    /** A store whose clock says [now], as another run of the app; [pending] null: an older build, which reads no such line. */
+    private fun storeAt(now: Long, pending: File? = pendingFile): PersonalStore =
+        PersonalStore(dbFile, asideDir, { now }, pendingFile = pending).also { opened += it }
+
+    /** "кот" deleted at 2000 while the store fails, and the run ends: its line waits. */
+    private fun deletedAndPending() {
+        val words = words()
+        val model = model()
+        saved(words, model).close()
+        val store = storeAt(2_000L)
+        words.forget("кот", 2_000L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertEquals(PersonalStore.Deleted.PENDING, store.deleteWord("ru", "кот", words, model))
+        store.close()
+        assertTrue(pendingFile.readText(), Regex("4\tword\tru\tкот\t[0-9a-f]{16}\t2000\n").matches(pendingFile.readText()))
+    }
+
+    /** [change] made on the learned words of "ru" by an older build at 3000. */
+    private fun onOlderBuild(change: (LearnedWords) -> Unit) {
+        val older = storeAt(3_000L, pending = null)
+        val words = older.loadWords("ru")!!
+        change(words)
+        assertTrue(older.save("ru", words, older.loadModel("ru")!!))
+        older.close()
+    }
+
+    @Test
+    fun `a word added on an older build after its deletion stays, and the line ends (#841)`() {
+        deletedAndPending()
+        onOlderBuild {
+            it.remove("кот", RemovedReason.DELETED, 2_500L)
+            it.add("кот", WordSource.HAND, 3_000L)
+        }
+        val store = storeAt(4_000L)
+        val loaded = store.load("ru")!!
+        assertEquals(WordSource.HAND, loaded.words.get("кот")!!.source)
+        assertEquals(3_000L, loaded.words.get("кот")!!.added)
+        assertFalse(loaded.words.isRemoved("кот"))
+        assertFalse("the line ended", pendingFile.exists())
+        assertTrue("кот" in store.loadWords("ru")!!)
+        store.close()
+        assertTrue("also after another start", "кот" in storeAt(5_000L).load("ru")!!.words)
+    }
+
+    @Test
+    fun `a word used on an older build after its deletion stays, with its counts (#841)`() {
+        deletedAndPending()
+        onOlderBuild { assertTrue(it.bump("кот", 3_000L)) }
+        val store = storeAt(4_000L)
+        val loaded = store.load("ru")!!
+        assertEquals(4, loaded.words.get("кот")!!.count)
+        assertTrue(loaded.model.wordCount("кот") > 0.0)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `another word stored on an older build does not keep the deleted one (#841)`() {
+        deletedAndPending()
+        onOlderBuild { it.add("дом", WordSource.HAND, 3_000L) }
+        val store = storeAt(4_000L)
+        val loaded = store.load("ru")!!
+        assertFalse("кот" in loaded.words)
+        assertTrue(loaded.words.isRemoved("кот"))
+        assertTrue("дом" in loaded.words)
+        assertFalse("кот" in store.loadWords("ru")!!)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `the word stored later stays through a save too, and a new deletion of it is made (#841)`() {
+        deletedAndPending()
+        onOlderBuild { it.bump("кот", 3_000L) }
+        val store = storeAt(4_000L)
+        val loaded = store.load("ru")!!
+        assertTrue(store.save("ru", loaded.words, loaded.model))
+        assertTrue("кот" in store.loadWords("ru")!!)
+        loaded.words.forget("кот", 4_000L)
+        loaded.model.forgetWord("кот")
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", loaded.words, loaded.model))
+        assertFalse("кот" in store.loadWords("ru")!!)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `a word written by a clock that was ahead is deleted all the same (#841)`() {
+        val words = words()
+        val model = model()
+        storeAt(9_000L).apply {
+            assertTrue(replaceWords("ru", words))
+            assertTrue(replaceModel("ru", model))
+            close()
+        }
+        val store = storeAt(2_000L) // the clock was set right since
+        words.forget("кот", 2_000L)
+        model.forgetWord("кот")
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", words, model))
+        assertFalse("кот" in store.loadWords("ru")!!)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `a line of a build before the time was written is made as before (#841)`() {
+        saved(words(), model()).close()
+        pendingFile.parentFile!!.mkdirs()
+        pendingFile.writeText("1\tword\tru\tкот\t0123456789abcdef\n")
+        onOlderBuild { it.bump("кот", 3_000L) }
+        assertFalse("кот" in storeAt(4_000L).load("ru")!!.words)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `a line with the time reads back as written, and a wrong one is dropped (#841)`() {
+        val name = PendingDeletions.Deletion(PendingDeletions.Action.NAME, "ru", "анна", PendingDeletions.newId(), at = 77L)
+        assertTrue(PendingDeletions(pendingFile).add(name))
+        assertEquals("4\tname\tru\tанна\t${name.id}\t77\n", pendingFile.readText())
+        assertEquals(listOf(name), PendingDeletions(pendingFile).all())
+        val id = name.id
+        for (bad in listOf("4\tname\tru\tанна\t$id", "4\tname\tru\tанна\t\t77", "4\tname\tru\tанна\t$id\tx", "4\tname\tru\tанна\t$id\t-1", "4\tremoved\tru\tанна\t$id\t77")) {
+            assertNull(bad, PendingDeletions.deletionOf(bad))
+        }
+    }
+
     @Test
     fun `a deletion beside a newer database waits in the list`() {
         store().apply {
@@ -821,7 +946,7 @@ class PersonalStoreSaveTest {
                 "гусь\n" + // not a line at all
                 "1\tword\tru\tдва слова\n" + // not one word
                 "1\tremoved\tru\tдом\n" + // good, after the bad ones
-                "4\tword\tru\tпёс\textra\n" + // a newer version's line
+                "5\tword\tru\tпёс\textra\n" + // a newer version's line
                 "1\tword\tru\tкотен", // cut off: it would read as a shorter word
         )
         ShadowLog.clear()
@@ -841,7 +966,7 @@ class PersonalStoreSaveTest {
         assertTrue(rewritten, rewritten.contains("пёс"))
 
         assertTrue(pending.done(kot))
-        assertEquals("1\tremoved\tru\tдом\t${dom.id}\n4\tword\tru\tпёс\textra\n", pendingFile.readText())
+        assertEquals("1\tremoved\tru\tдом\t${dom.id}\n5\tword\tru\tпёс\textra\n", pendingFile.readText())
     }
 
     @Test
