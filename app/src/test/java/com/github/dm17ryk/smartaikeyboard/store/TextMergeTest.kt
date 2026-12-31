@@ -180,4 +180,23 @@ class TextMergeTest {
             assertTrue("keptInStore=$keptInStore", merged.words.get("ёлка")!!.kept)
         }
     }
+
+    @Test
+    fun `a word added by hand after the file's deletion of it stays, any other goes (#750)`() {
+        fun file() = LearnedWords().apply {
+            add("елка", WordSource.TYPED, 100L)
+            forget("елка", 150L)
+        }
+        // Any form of it: the user added "ёлка", the file deleted "елка".
+        val added = TextMerge.words(side("ёлка", WordSource.HAND, 200L), file())
+        assertEquals(WordSource.HAND, added.words.get("ёлка")?.source)
+        assertEquals(emptyList<String>(), added.deleted)
+
+        for (stored in listOf(side("ёлка", WordSource.HAND, 120L), side("ёлка", WordSource.TYPED, 200L))) {
+            val merged = TextMerge.words(stored, file())
+            assertFalse("ёлка" in merged.words)
+            assertTrue(merged.words.isRemoved("ёлка"))
+            assertEquals(listOf("елка"), merged.deleted)
+        }
+    }
 }

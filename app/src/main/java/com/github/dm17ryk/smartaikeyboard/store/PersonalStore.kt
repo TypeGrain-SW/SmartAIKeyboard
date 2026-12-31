@@ -624,7 +624,7 @@ class PersonalStore(
 
     /**
      * Merges the [later] words of [lang] ([TextMerge.words]) and records the file's hash, in one
-     * transaction. Each word of the file's Removed list is deleted as the user deletes one: kept in the
+     * transaction. Each word the file deletes ([TextMerge.MergedWords.deleted]) is deleted as the user deletes one: kept in the
      * pending list first (with an id, as every line), deleted from every table of the store with the
      * ids noted made in the same transaction ([StoreRows.markMade]), the file scrubbed, the copy set
      * aside deleted, and only then taken off the pending list. A word already pending gets no second
@@ -633,7 +633,10 @@ class PersonalStore(
      * none is made again over a word added since.
      */
     private fun mergeWords(db: SQLiteDatabase, lang: String, later: LearnedWords, text: TextFile) {
-        val removed = later.removedEntries().map { it.word }.distinct()
+        // Merged before any line is written: a word that stays (added by hand since, #750) must get none, or a
+        // kill before the commit would delete it at the next load.
+        val merged = TextMerge.words(StoreRows.readWords(db, lang), later)
+        val removed = merged.deleted
         // No list: no lines, so no ids to mark made (none would ever be forgotten).
         val list = pending
         val already = list?.of(lang).orEmpty().filter { it.action == PendingDeletions.Action.WORD }.mapTo(HashSet()) { it.word }
@@ -642,9 +645,8 @@ class PersonalStore(
         if (removed.isNotEmpty()) deleteAside()
         durably(db) {
             val now = clock()
-            val merged = TextMerge.words(StoreRows.readWords(db, lang), later)
             val model = StoreRows.readModel(db, lang)
-            for (word in merged.deleted) {
+            for (word in removed) {
                 model.forgetWord(word)
                 StoreRows.deleteWord(db, lang, word, merged.words, model, now)
             }

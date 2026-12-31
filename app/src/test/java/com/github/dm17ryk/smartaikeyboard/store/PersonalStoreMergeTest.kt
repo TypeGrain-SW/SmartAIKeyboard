@@ -359,4 +359,33 @@ class PersonalStoreMergeTest {
             }
         }
     }
+
+    @Test
+    fun `a word added by hand after an older file's deletion stays, also when the merge is killed at any step (#750)`() {
+        for (step in listOf(null) + PersonalStore.Step.entries) {
+            tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+            val label = "$step"
+            // The first move kept failing, so the store never heard that the file deleted "пёс" (at 130).
+            val text = write(PersonalStore.WORDS, "later words")
+            var store = store()
+            val byHand = LearnedWords().apply { add("пёс", WordSource.HAND, 200L) }
+            assertTrue(label, store.save("ru", byHand, PersonalModel("ru").apply { learnWord(null, "пёс") }))
+            if (step != null) {
+                store.failAt = step
+                assertThrows(label, PersonalStore.InjectedFailure::class.java) { store.takeLater(PersonalStore.WORDS) }
+                val crashed = crashCopy()
+                store.close()
+                store = store(crashed)
+                store.load("ru") // makes any deletion the killed merge left pending
+            }
+            assertTrue(label, store.takeLater(PersonalStore.WORDS))
+            assertFalse(label, text.exists())
+            val loaded = store.load("ru")!!
+            assertEquals(label, WordSource.HAND, loaded.words.get("пёс")?.source)
+            assertEquals(label, 1.0, loaded.model.count(PersonalModel.WORD, "пёс") ?: 0.0, 0.0)
+            assertTrue(label, "новое" in loaded.words)
+            assertFalse(label, pendingFile.exists())
+            store.close()
+        }
+    }
 }
