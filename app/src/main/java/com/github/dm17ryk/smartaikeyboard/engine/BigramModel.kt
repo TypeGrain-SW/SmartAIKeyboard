@@ -174,8 +174,12 @@ class BigramModel private constructor(
     companion object {
         const val START = "<s>"
 
-        /** In the text of the pairs, for the second word: words seen after the first that are not named (tools/dict_pairs, #1119). */
+        /**
+         * In the text of the pairs, in place of the second word: how often words that are not named were seen after the
+         * first, and how many different ones (tools/dict_pairs, #1119).
+         */
         private const val OTHERS = "*"
+        private const val KINDS = "#"
 
         /**
          * The pairs and endings compiled into [lexicon]'s file (#644 stage 2), read through its map;
@@ -187,13 +191,14 @@ class BigramModel private constructor(
         }
 
         /**
-         * Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. A line with [OTHERS]
-         * for its word adds to what was counted after the first word, and to no word.
+         * Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. [OTHERS] and [KINDS]
+         * add to what was counted after the first word, and to no word.
          */
         fun load(reader: BufferedReader, lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel {
             val contexts = lexicon.size + 1 // the extra slot is START
             val total = IntArray(contexts)
             val types = IntArray(contexts)
+            val others = IntArray(contexts)
             val pairs = LongIntMap(1 shl 16)
             reader.forEachLine { line ->
                 val space = line.indexOf(' ')
@@ -205,17 +210,22 @@ class BigramModel private constructor(
                 if (a < 0) return@forEachLine
                 val second = line.substring(space + 1, tab)
                 val b = lexicon.idOf(second)
-                if (b < 0 && second != OTHERS) return@forEachLine
+                if (b < 0 && second != OTHERS && second != KINDS) return@forEachLine
                 val count = line.substring(tab + 1).trim().toIntOrNull() ?: return@forEachLine
                 if (b < 0) {
-                    total[a] += count
+                    if (second == KINDS) {
+                        types[a] += count
+                    } else {
+                        total[a] += count
+                        others[a] += count
+                    }
                     return@forEachLine
                 }
                 pairs.add(key(a, b), count)
                 total[a] += count
                 types[a]++
             }
-            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total), casing)
+            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total, others), casing)
         }
 
         internal fun key(a: Int, b: Int): Long = (a.toLong() shl 32) or b.toLong()

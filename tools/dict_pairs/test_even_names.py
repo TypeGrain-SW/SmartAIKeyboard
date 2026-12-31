@@ -16,16 +16,19 @@ class EvenNamesTest(unittest.TestCase):
         lines, ratios = even_names.even(PAIRS, WORDS, {'tom'})
         # 612 pairs end in it and 982 do not, 20 words are it and 980 are not. After "mr" it is far oftener than elsewhere.
         self.assertAlmostEqual(612 / 982 * 980 / 20, ratios['tom'])
-        self.assertEqual(['<s> *\t572', '<s> he\t500', 'he is\t400', 'tom said\t80', 'mr *\t39', 'mr is\t2', 'mr tom\t1'], lines)
+        self.assertEqual(['<s> *\t572', '<s> he\t500', 'he is\t400', 'tom said\t80', 'mr *\t39', 'mr is\t2', '<s> #\t1', 'mr tom\t1'], lines)
 
-    def test_every_word_before_keeps_its_count(self):
+    def test_every_word_before_keeps_its_count_and_its_kinds(self):
         def after(lines):
-            sums = {}
+            sums, kinds = {}, {}
             for line in lines:
                 pair, _, n = line.rpartition('\t')
-                first = pair.partition(' ')[0]
-                sums[first] = sums.get(first, 0) + int(n)
-            return sums
+                first, _, second = pair.partition(' ')
+                if second != '#':
+                    sums[first] = sums.get(first, 0) + int(n)
+                if second != '*':
+                    kinds[first] = kinds.get(first, 0) + (int(n) if second == '#' else 1)
+            return sums, kinds
         self.assertEqual(after(PAIRS), after(even_names.even(PAIRS, WORDS, {'tom'})[0]))
 
     def test_the_volume_of_a_book_stays(self):
@@ -33,6 +36,11 @@ class EvenNamesTest(unittest.TestCase):
         lines, ratios = even_names.even(['<s> это\t400', '<s> том\t90', 'второй том\t9'], words, {'том'})
         self.assertIn('том', ratios)
         self.assertIn('второй том\t9', lines)
+
+    def test_a_rare_name_is_left_as_it_is(self):
+        pairs = ['<s> he\t100000', '<s> elias\t40', '<s> john\t90']
+        _, ratios = even_names.even(pairs, {'he': 10**7, 'elias': 1, 'john': 1}, {'elias', 'john'}, stock=set())
+        self.assertEqual({'john'}, set(ratios))
 
     def test_a_second_run_changes_nothing(self):
         lines, _ = even_names.even(PAIRS, WORDS, {'tom'})
@@ -67,7 +75,7 @@ class EvenNamesTest(unittest.TestCase):
             with open(os.path.join(even_names.ASSETS, 'dict', lang + '.bigrams.txt'), encoding='utf-8') as f:
                 lines = f.read().splitlines()
             words = even_names.read_words(os.path.join(even_names.ASSETS, 'dict', lang + '.txt'))
-            _, ratios = even_names.even(lines, words, stock | even_names.sure_names(lang))
+            _, ratios = even_names.even(lines, words, stock | even_names.sure_names(lang), stock)
             self.assertEqual({}, ratios, lang)
 
 

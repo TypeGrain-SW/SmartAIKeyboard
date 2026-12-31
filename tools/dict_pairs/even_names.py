@@ -11,15 +11,16 @@ them (<lang>.txt) are counted from ordinary talk. A name that the pairs have OVE
 more, has the count of every pair it ends brought down by that ratio. A pair that comes to nothing is left out, and so
 is one with the name less than CALLED times as often as anywhere in ordinary text: "why john" is how Tatoeba's sentences
 are made, where "mr john" calls for a name.
-What is taken from a word's pairs is kept as one line for it, "<s> *<TAB>n": counted after the word, with no second word
-(BigramModel.load). So every other word stays as likely there as it was: without the line all of them rose a little, and
-"Elad" at the start of a sentence became "lead".
+What is taken from a word's pairs is kept as two lines for it, counted after the word with no second word
+(BigramModel.load): "<s> *<TAB>n" for the counts, "<s> #<TAB>k" for how many different words are left out. So every other
+word stays exactly as likely there as it was: without them "Elad" at the start of a sentence became "lead".
 The pairs a name starts ("tom is") stay: what follows a name is no reason to offer one.
 
 The names: the first names of tools/wikidata_names that assets/names/<lang>.txt has as a name and nothing else ("Will"
 and "Mark" are also words), and STOCK, by hand: forms with an ending or an attached prefix, and Hebrew, which has no
 capitals and so no such list. A well-known place that is a first name too (Israel, France) is not one of them: "in israel"
-is ordinary text. Run a second time, it changes nothing.
+is ordinary text. One of the first names must also make up MANY of all pairs, as John does: a rarer one is offered nowhere
+of itself, and is left as it is. Run a second time, it changes nothing.
 """
 import argparse
 import os
@@ -28,9 +29,10 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 ASSETS = os.path.join(ROOT, 'app', 'src', 'main', 'assets')
 OVER = 2
 CALLED = 10
+MANY = 500 / 1e6
 KNOWN = 150  # a place with an article in so many Wikipedias or more is well known (Mary in Turkmenistan has 70)
 START = '<s>'
-OTHERS = '*'  # as BigramModel.OTHERS
+OTHERS, KINDS = '*', '#'  # as BigramModel.OTHERS and KINDS
 # "Том" is also the volume of a book.
 KEPT = {'три тома', 'второй том', 'следующий том'}
 # Not "тому": "к тому же" and "тому назад" are ordinary words, and the pairs cannot tell them from the dative of Том.
@@ -72,8 +74,9 @@ def sure_names(lang):
         return ({line.split('\t')[0].lower() for line in f} & sure) - known_places(lang)
 
 
-def even(lines, words, names):
-    """(the lines of a pair list with the counts of [names] brought down, the ratio of each name that was)."""
+def even(lines, words, names, stock=None):
+    """(the lines of a pair list with the counts of [names] brought down, the ratio of each name that was). One that is not
+    of [stock] (None: all are) must make up MANY of the pairs."""
     rows = []
     for line in lines:
         pair, tab, count = line.rpartition('\t')
@@ -85,7 +88,7 @@ def even(lines, words, names):
         if n is None:
             continue
         first, _, second = pair.rpartition(' ')
-        if second == OTHERS:
+        if second in (OTHERS, KINDS):
             continue
         if second in names and pair not in KEPT:
             counted[second] = counted.get(second, 0) + n
@@ -98,12 +101,12 @@ def even(lines, words, names):
     for name, n in counted.items():
         if name in words:
             ratio = n / total / (words[name] / everything)
-            if ratio >= OVER:
+            if ratio >= OVER and (stock is None or name in stock or n >= MANY * total):
                 ratios[name] = ratio
     if not ratios:
         return list(lines), ratios
     out = []
-    taken = {}
+    taken, left_out = {}, {}
     for pair, n in rows:
         first, _, second = pair.rpartition(' ')
         if n is None or second not in ratios or pair in KEPT:
@@ -114,9 +117,11 @@ def even(lines, words, names):
             out.append((pair, less))
         else:
             less = 0
+            left_out[first] = left_out.get(first, 0) + 1
         taken[first] = taken.get(first, 0) + n - less
     # Before the generated pairs of he.bigrams.txt, which the tool that makes them finds by their line.
-    return in_order([(first + ' ' + OTHERS, n) for first, n in taken.items() if n] + out), ratios
+    return in_order([(first + ' ' + mark, n) for mark, of in ((OTHERS, taken), (KINDS, left_out)) for first, n in of.items() if n]
+                    + out), ratios
 
 
 def in_order(rows):
@@ -134,6 +139,11 @@ def in_order(rows):
     return lines
 
 
+def pairs_of(lines):
+    """The lines that are a pair of two words."""
+    return [line for line in lines if line.partition('\t')[0].rpartition(' ')[2] not in (OTHERS, KINDS)]
+
+
 def main():
     parser = argparse.ArgumentParser(description='Brings stock names down in the word pairs (#1119).')
     parser.add_argument('--write', action='store_true')
@@ -145,10 +155,10 @@ def main():
         end = '\r\n' if '\r\n' in text else '\n'
         lines = text.split(end)
         last = lines.pop() if lines and not lines[-1] else None
-        new, ratios = even(lines, read_words(os.path.join(ASSETS, 'dict', '%s.txt' % lang)), stock | sure_names(lang))
+        new, ratios = even(lines, read_words(os.path.join(ASSETS, 'dict', '%s.txt' % lang)), stock | sure_names(lang), stock)
         top = sorted(ratios, key=lambda name: -ratios[name])[:8]
         print('%s: %d names, %d of %d pairs left out; %s' % (
-            lang, len(ratios), len(lines) - len(new), len(lines), ', '.join('%s /%.0f' % (n, ratios[n]) for n in top)))
+            lang, len(ratios), len(pairs_of(lines)) - len(pairs_of(new)), len(lines), ', '.join('%s /%.0f' % (n, ratios[n]) for n in top)))
         if args.write and ratios:
             with open(path, 'w', encoding='utf-8', newline='') as f:
                 f.write(end.join(new) + (end if last is not None else ''))
