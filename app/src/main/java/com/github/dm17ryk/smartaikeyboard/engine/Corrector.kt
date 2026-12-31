@@ -1695,7 +1695,7 @@ class Corrector(
                     rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
                 val oneSlip = if (bySpelling != null || lastLost != null || !touched || learned.isNotEmpty()) null
-                else neighbourSlipBefore(lower, byKeys.text, ranked)
+                else neighbourSlipBefore(lower, byKeys.text, ranked) ?: farKeyBefore(lower, byKeys.text, ranked)
                 val usualVerdict = when {
                     // For a user who wants fewer corrections it must lead the typed word as any correction (#923).
                     oneSlip != null && boldness < 0 && oneSlip.score < typedScore - boldness -> Pick(null, Kept.TYPED, offer = oneSlip.text)
@@ -2679,6 +2679,10 @@ class Corrector(
      * letter the word list has as an abbreviation does not. Only in a language whose short words are typed onto their
      * neighbours ([gluedParticles], Russian): in Hebrew such a letter is a prefix, and in English "a" and "i" were
      * dropped 13 times in 980 glued pairs of running text, too few for the stray letters that would then stay.
+     *
+     * A form the dictionary lacks ("линуксах", [generatedForms]) has no pairs. How common its ending is after the letter
+     * tells there (#1116): the two words go in where it is clearly more common than elsewhere ([GLUED_FORM_FIT], "в линуксах"),
+     * are only offered where it is a little more common, and the letter goes as before where it is not.
      */
     private fun gluedFirstWord(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
         if (gluedParticles.isEmpty() || typed.length < 3 || picked.kind != Kind.CORRECTION) return null
@@ -2687,7 +2691,14 @@ class Corrector(
         val leftId = lexicon.rank(left)?.takeIf { it < GLUED_FIRST_WORDS } ?: return null
         if (typed[1] == typed[0] || (geometry.neighbourDistance(typed[1], typed[0]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE) return null
         if (touch != null && maxOf(abs(touch.dx), abs(touch.dy)) >= SLIPPED_TOUCH) return null
-        val rightId = lexicon.rank(picked.text) ?: return null
+        val rightId = lexicon.rank(picked.text)
+        if (rightId == null) {
+            val fit = bigrams?.endingLogRatio(leftId, picked.text)?.takeIf { it > 0.0 } ?: return null
+            // The same reading of the word, with a missed space in the place of the stray letter.
+            val score = picked.score + config.alpha * (picked.cost - config.splitCost)
+            val split = Suggestion("$left ${picked.text}", score, config.splitCost, Kind.SPLIT)
+            return GluedParticle(if (fit >= GLUED_FORM_FIT) Pick(split.text) else Pick(null, Kept.OFFERED), split)
+        }
         val split = split(left, picked.text, splitLogProb(context, left, picked.text) ?: return null, config.splitCost)
         if (picked.score - split.score > GLUED_FIRST_LEAD) return null
         return GluedParticle(if (bigrams?.hasPair(leftId, rightId) == true) Pick(split.text) else Pick(null, Kept.OFFERED), split)
@@ -4060,6 +4071,27 @@ class Corrector(
         }
     }
 
+    /**
+     * The word one far key from [typed] that goes in before [picked], which needs two changes, or is a letter longer or
+     * shorter (#1134): "תודח" at the start of a message is "תודה", not "תודיע", and "ехть" is "есть", not "ехать", only where
+     * it leads. The keys drop a far word from the choice ([byKeyDistance]), so [picked] never had to lead it. It must be the
+     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]). Null where [picked] stays: a word of the typed length one
+     * near key away has its own rule ([overFarKey]).
+     */
+    private fun farKeyBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
+        val pick = ranked.firstOrNull { it.text == picked && it.kind != Kind.SPLIT } ?: return null
+        val oneChange = isOneEdit(typed, pick.text)
+        if (oneChange && pick.text.length == typed.length) return null
+        val others = ranked.filter { spellingKey(it.text) != spellingKey(pick.text) }
+        val far = others.firstOrNull() ?: return null
+        if (far.kind != Kind.CORRECTION || far.text.length != typed.length || far.cost <= config.oneSlipCost || !isOneEdit(typed, far.text) ||
+            isNeighbourSlips(typed, far.text) || !lexicon.contains(far.text) || !lexicon.contains(pick.text) || trustedFix(typed, pick.text)
+        ) return null
+        val next = others.firstOrNull { spellingKey(it.text) != spellingKey(far.text) }
+        if (next != null && far.score - next.score < FAR_BEFORE_NEXT_LEAD) return null
+        return far.takeIf { it.score - pick.score >= if (oneChange) FAR_BEFORE_OTHER_LENGTH_LEAD else FAR_BEFORE_TWO_CHANGES_LEAD }
+    }
+
     /** Whether [word] is [typed] with one letter typed on a key more than [distance] away from its own. */
     private fun isOneFarKey(typed: String, word: String, distance: Double = FAR_KEY_DISTANCE): Boolean {
         if (word.length != typed.length) return false
@@ -4831,6 +4863,9 @@ class Corrector(
 
         /** The most the word without its first letter may lead the two words by where the letter is kept ([gluedFirstWord]). */
         private const val GLUED_FIRST_LEAD = 3.0
+
+        /** How much more common an ending must be after a one-letter word than elsewhere (natural log) for the two to go in ([gluedFirstWord], #1116). */
+        private const val GLUED_FORM_FIT = 1.0
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
@@ -4842,6 +4877,11 @@ class Corrector(
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
+
+        /** The leads of a word one far key away for it to go in before one that needs two changes, before one a letter longer or shorter, and over the rest ([farKeyBefore], #1134). */
+        private const val FAR_BEFORE_TWO_CHANGES_LEAD = -0.5
+        private const val FAR_BEFORE_OTHER_LENGTH_LEAD = 1.0
+        private const val FAR_BEFORE_NEXT_LEAD = 0.7
 
         /**
          * Letters an unknown word must have, and the leads over keeping it, over other words one slip away and over the

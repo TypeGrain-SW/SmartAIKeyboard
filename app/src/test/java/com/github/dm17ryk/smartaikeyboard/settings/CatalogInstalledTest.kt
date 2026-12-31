@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures
@@ -54,6 +55,7 @@ class CatalogInstalledTest {
 
     @Before
     fun setUp() {
+        NativeLlm.obstacleSource = { null } // a device that can run the model (#1126)
         ModelImporter.phoneForTests = ModelImport.Phone(freeBytes = 40 * CatalogFixtures.GB, totalRamBytes = 8 * CatalogFixtures.GB)
         ModelDownloads.queueForTests = DownloadQueue(
             store = object : QueueStore {
@@ -71,6 +73,7 @@ class CatalogInstalledTest {
 
     @After
     fun tearDown() {
+        NativeLlm.obstacleSource = null
         ModelDownloads.queueForTests = null
         ModelImporter.phoneForTests = null
     }

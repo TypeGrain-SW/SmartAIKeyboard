@@ -34,6 +34,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.FilterDimension
@@ -72,6 +73,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Before
 
 /**
  * Settings shows no English on a Russian or a Hebrew phone (#775). Each page is opened in that language
@@ -86,6 +88,17 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class SettingsTranslatedTextsTest(private val case: Case) {
+    /** Robolectric is no arm64 device: these pages are those of one that can run the model (#1126). */
+    @Before
+    fun aDeviceThatRunsTheModel() {
+        NativeLlm.obstacleSource = { null }
+    }
+
+    @After
+    fun theRealDevice() {
+        NativeLlm.obstacleSource = null
+    }
+
 
     data class Case(val language: String, val scene: Scene) {
         override fun toString() = "${scene.id}_$language"
