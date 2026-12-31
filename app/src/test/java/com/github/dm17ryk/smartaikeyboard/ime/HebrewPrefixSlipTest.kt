@@ -324,4 +324,60 @@ class HebrewPrefixSlipTest {
             assertTrue("$first then $then: $k", k.toString().endsWith("זה נ-$shown"))
         }
     }
+
+    @Test
+    fun `Backspace after an emoji takes back the prefix, the word's correction and the emoji`() {
+        fun ended(word: String, loading: Boolean = false) = Learning(word, loading = loading).k.apply { session.onEmoji("😀") }
+        assertEquals("זה ה-because😀", ended("becuase").toString())
+        assertEquals("זה נ-becuase", ended("becuase").backspace().toString())
+        assertEquals("the word's own correction, at once", "זה ה-becuase", ended("becuase").backspace(300L).toString())
+        assertEquals("זה נ-update", ended("update").backspace().toString())
+        // The late check leaves a word before an emoji as typed; its prefix still goes in.
+        val late = ended("update", loading = true).apply { loaded() }
+        assertEquals("זה ה-update😀", late.toString())
+        assertEquals("זה נ-update", late.backspace().toString())
+    }
+
+    @Test
+    fun `a word with an apostrophe gets its prefix once it is whole`() {
+        val k = typed("נ", towardsHe, "don't")
+        assertEquals("not in the middle of the word", "זה נ-don't", k.toString())
+        assertEquals("זה ה-don't ", k.type(" ").toString())
+        assertEquals("זה נ-don't", k.backspace().toString())
+        // Offered as before any other word.
+        assertEquals("נ-don't", typed("נ", Touch(0f, 0f), "don't ").session.recheckOffered?.first)
+        // The correction of its first part is taken back with the prefix, and counts for the word.
+        val l = Learning("cna't ")
+        assertEquals("זה ה-can't ", l.k.toString())
+        assertEquals("זה נ-cna't ", l.k.backspace().type(" ").toString())
+        assertEquals(listOf("cna't"), l.undone)
+        // While the dictionary loads too, and with nothing after the apostrophe.
+        assertEquals("זה ה-don't ", Learning("don't ", loading = true).k.apply { loaded() }.toString())
+        assertEquals("זה ה-users' ", typed("נ", towardsHe, "users' ").toString())
+    }
+
+    @Test
+    fun `a prefix deleted and typed again by hand stays`() {
+        val k = typed("נ", towardsHe).backspace(300L)
+        assertEquals("זה ה-update", k.toString())
+        repeat("ה-update".length) { k.backspace() }
+        assertEquals("זה ", k.toString())
+        k.switchTo("he").type("נ-", towardsHe).switchTo("en").type("update ")
+        assertEquals("זה נ-update ", k.toString())
+        // The same slip at another place is a slip again.
+        val twice = typed("נ", towardsHe).switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type("update ")
+        assertEquals("זה ה-update זה ה-update ", twice.toString())
+    }
+
+    @Test
+    fun `of several words typed while the dictionary loads, the toolbar takes back the last with its prefix`() {
+        // The Hebrew letter ends the wait of the words before it: the late check never changes them with this one.
+        val k = Learning("becuase ", loading = true).k.switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type("becuase ")
+        k.loaded()
+        assertEquals("זה נ-becuase זה ה-because ", k.toString())
+        assertEquals("ה-because " to "נ-becuase", k.session.correctionToTakeBack)
+        val same = Learning("becuase now teh ", loading = true).k.apply { loaded() }
+        assertTrue(same.toString(), same.toString().startsWith("זה נ-because now "))
+        assertTrue("${same.session.correctionToTakeBack}", same.session.correctionToTakeBack!!.first.startsWith("because now "))
+    }
 }
