@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.store.TextMerge
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,14 +60,17 @@ class AskedByHandTest {
     private val corrector: Corrector get() = repository.get("ru")!!
     private val words: LearnedWords get() = PersonalData.of(app).getBlocking("ru").words
 
+    /** The keyboard on an empty store: what a case before learned is saved at the reset. */
     private fun start() {
         PersonalData.resetForTest()
+        app.deleteDatabase(PersonalStore.NAME)
         repository = CorrectorRepository(app)
         repository.configure(strength = 0.0, usePersonal = true)
         repository.request("ru", CorrectorRepository.Keys(TestData.letterRows("ru"), TestData.shiftKey("ru")))
         val deadline = System.currentTimeMillis() + LOAD_TIMEOUT_MS
         while (repository.get("ru") == null && System.currentTimeMillis() < deadline) Thread.sleep(LOAD_POLL_MS)
         assertNotNull("ru loaded", repository.get("ru"))
+        assertEquals("nothing learned yet", 0, words.size)
         learner = FinalEditLearner { repository.get("ru") }
         editor = Editor()
         session = AutocorrectSession(editor) { repository.get("ru") }
