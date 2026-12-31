@@ -22,6 +22,7 @@
     <string name="search_words_digits">цифры, числа, 123, верхний ряд</string>
     <string name="search_words_font">шрифт, жирный, текст, буквы, почерк</string>
     <string name="search_words_capitals">заглавные, прописные, большие буквы, регистр, Shift</string>
+    <string name="search_words_blank">пустые, без букв, скрыть буквы, чистые, слепая печать</string>
     <string name="search_words_lights">свет, неон, свечение, радуга, цвет, RGB</string>
     <string name="search_words_sound">щелчок, громкость, шум, аудио, тишина, без звука</string>
     <string name="search_words_own_sounds">запись, записать, микрофон, свои, голос</string>

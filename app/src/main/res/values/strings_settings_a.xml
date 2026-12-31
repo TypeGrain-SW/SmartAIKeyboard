@@ -21,12 +21,24 @@
     <string name="look_section_size">Size</string>
     <string name="look_key_width">Key width</string>
     <string name="look_key_gap">Space between keys</string>
+    <string name="look_row_gap">Space between rows</string>
+    <string name="look_space_below">Space below the keyboard</string>
+    <string name="look_space_below_note">Empty room under the keys, so that swipes for gesture navigation do not press them. It is added to the room for the navigation bar.</string>
     <string name="look_key_spring">Key spring</string>
+    <string name="look_suggestion_size">Suggestion size</string>
+    <string name="look_suggestion_size_note">Larger words in the bar above the keys, which gets higher with them. A long word is drawn smaller, so that you see all of it.</string>
+    <string name="label_suggestions_default">Default</string>
+    <string name="label_suggestions_large">Large</string>
+    <string name="label_suggestions_larger">Larger</string>
+    <string name="label_suggestions_largest">Largest</string>
     <string name="look_section_legends">Legends</string>
     <string name="look_font_heading">Font</string>
     <string name="look_corner_hints">Symbols in the corner of keys</string>
     <string name="look_letter_size">Letter size</string>
     <string name="look_capital_letters">Capital letters on keys</string>
+
+    <string name="look_blank_keys">Blank keys</string>
+    <string name="look_blank_keys_note">Nothing is written on the keys of the letters page, for typing without looking. Shift, Delete, Enter and the other function keys keep their icons, and the 123 pages keep their symbols. The letter above your finger still shows what you press.</string>
 
     <!-- Settings > Lights (#604) -->
     <string name="lights_section_backlight">Backlight</string>
