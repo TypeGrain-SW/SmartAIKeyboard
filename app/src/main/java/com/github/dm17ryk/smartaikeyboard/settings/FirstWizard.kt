@@ -37,7 +37,7 @@ enum class WizardPage {
  *   turned on and chosen, as those steps did. With nothing left to ask there, the first start is over;
  * - nothing waiting: never. So nobody who already uses the keyboard is interrupted.
  *
- * It is over ([finish]) when its last page is reached, or when it is left with Skip or Back.
+ * It is over ([finish]) when its last page is reached, or when it is left with Back.
  */
 class FirstWizard(private val store: Store) {
 

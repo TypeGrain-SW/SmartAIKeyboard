@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 
 /**
@@ -184,7 +185,8 @@ interface SettingsHost {
  * it does each time Settings comes back to the screen (look for a new crash, ...). [actions] go in the
  * header, at its end side (Models' Refresh and Downloads, #327). [footer] stays at the bottom of the screen while
  * the page scrolls (the wizard's buttons, #1180). [preview] says whether the live keyboard shows, for a page that
- * has it only at times; null goes by [SettingsPage.preview].
+ * has it only at times; null goes by [SettingsPage.preview]. [previewLetters] is the language whose letters it shows
+ * (#1180); null is English.
  */
 class PageContent(
     val root: View,
@@ -192,6 +194,7 @@ class PageContent(
     val actions: List<View> = emptyList(),
     val footer: View? = null,
     val preview: Boolean? = null,
+    val previewLetters: KeyboardLanguage? = null,
     // Last, so a page can pass it as a trailing lambda: PageContent(root) { style -> ... }.
     val onStyle: (KeyboardStyle) -> Unit = {},
 )

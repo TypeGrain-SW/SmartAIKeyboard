@@ -6,7 +6,6 @@
     <string name="wizard_again">Go through the first steps again</string>
     <string name="wizard_step">Step %1$d of %2$d</string>
     <string name="wizard_next">Next</string>
-    <string name="wizard_skip">Skip</string>
     <string name="wizard_keyboard_title">Let\'s turn Typegrain on</string>
     <string name="wizard_keyboard_text">Two short steps, and you can type with it everywhere.</string>
     <string name="wizard_keyboard_turn_on">Turn on Typegrain</string>

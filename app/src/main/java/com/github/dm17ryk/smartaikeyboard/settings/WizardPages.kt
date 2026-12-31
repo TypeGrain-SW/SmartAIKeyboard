@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -70,13 +71,13 @@ internal fun wizardPage(host: SettingsHost): PageContent {
     }
     val footer = ctx.footer(part.buttons)
     if (page == WizardPage.HELP) content.afterTextIfLong(footer)
-    val skip = page == WizardPage.KEYBOARD || page == WizardPage.LANGUAGES || page == WizardPage.FEEL
     return PageContent(
         FrameLayout(ctx).apply { addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)) },
         onStart = part.onStart,
-        actions = if (skip) listOf(ctx.textButton(ctx.getString(R.string.wizard_skip)) { host.closeWizard() }) else emptyList(),
         footer = footer,
         preview = page == WizardPage.FEEL,
+        // The letters of the language just chosen, the first of those that are on.
+        previewLetters = if (page == WizardPage.FEEL) LanguagesUi.languages(ctx).enabled().first() else null,
         onStyle = part.onStyle,
     )
 }
@@ -425,19 +426,39 @@ private fun readyPart(host: SettingsHost): WizardPart {
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_not_keyboard)))
         addView(ctx.wideButton(ctx.getString(R.string.wizard_ready_turn_on), tonal = true) { host.goTo(WizardPage.KEYBOARD) }, gapAbove(0))
     }
+    val field = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.wizard_ready_try) }
+    var tried = false
     fun render() {
-        setUp.visibility = if (FirstRunHelp.keyboardReady(ctx)) View.GONE else View.VISIBLE
+        val ready = FirstRunHelp.keyboardReady(ctx)
+        setUp.visibility = if (ready) View.GONE else View.VISIBLE
+        if (ready && !tried) {
+            tried = true
+            field.tryAtOnce()
+        }
     }
     render()
     val view = ctx.column {
-        addTop("🎉", R.string.wizard_ready_title, null)
+        addTop("🎉", R.string.wizard_ready_title, null, signFromHeightDp = READY_SIGN_FROM_HEIGHT_DP)
         addView(setUp)
-        addView(EditText(ctx).typedText().apply { hint = ctx.getString(R.string.wizard_ready_try) }, gapAbove(8))
+        addView(field, gapAbove(8))
         val names = LanguagesUi.languages(ctx).available().filter { it.on }.joinToString(", ") { it.name }
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_languages, names)), gapAbove(16))
         if (RelayLogs.available) addView(ctx.bodyText(ctx.sentLine()))
     }
     return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { host.closeWizard() }), onStart = ::render)
+}
+
+/**
+ * The cursor stands in the field and the keyboard comes up by itself. Not in a short window, where it would cover what
+ * the page says, and not under a screen reader, which starts at the title.
+ */
+private fun EditText.tryAtOnce() {
+    val reader = context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+    if (reader || resources.configuration.screenHeightDp < SIGN_FROM_HEIGHT_DP) return
+    post {
+        requestFocus()
+        context.getSystemService(InputMethodManager::class.java).showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+    }
 }
 
 /** What is sent from now on, or that nothing is. */
@@ -455,8 +476,8 @@ private fun Context.sentLine(): String {
 // The parts every page is made of.
 
 /** The page's sign (not in a short window, where the text needs the room), its title and what it is about. */
-private fun LinearLayout.addTop(sign: String?, @StringRes title: Int, @StringRes text: Int?) {
-    if (sign != null && resources.configuration.screenHeightDp >= SIGN_FROM_HEIGHT_DP) {
+private fun LinearLayout.addTop(sign: String?, @StringRes title: Int, @StringRes text: Int?, signFromHeightDp: Int = SIGN_FROM_HEIGHT_DP) {
+    if (sign != null && resources.configuration.screenHeightDp >= signFromHeightDp) {
         addView(TextView(context).apply {
             this.text = sign
             gravity = Gravity.CENTER
@@ -558,6 +579,9 @@ private const val SKIN_CARD_DP = 148
 
 /** The window's height from which a page has its sign. */
 private const val SIGN_FROM_HEIGHT_DP = 600
+
+/** The same for the last page, where the keyboard comes up under its text. */
+private const val READY_SIGN_FROM_HEIGHT_DP = 800
 
 /** The window's width from which two buttons stand side by side. */
 private const val BESIDE_FROM_WIDTH_DP = 600

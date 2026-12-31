@@ -6,7 +6,6 @@
     <string name="wizard_again">Пройти первые шаги ещё раз</string>
     <string name="wizard_step">Шаг %1$d из %2$d</string>
     <string name="wizard_next">Далее</string>
-    <string name="wizard_skip">Пропустить</string>
     <string name="wizard_keyboard_title">Включим Typegrain</string>
     <string name="wizard_keyboard_text">Два коротких шага, и ею можно печатать везде.</string>
     <string name="wizard_keyboard_turn_on">Включить Typegrain</string>

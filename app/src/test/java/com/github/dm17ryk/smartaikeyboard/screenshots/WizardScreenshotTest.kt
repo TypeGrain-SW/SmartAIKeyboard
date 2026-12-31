@@ -74,7 +74,10 @@ class WizardScreenshotTest(private val case: WizardCase) {
             val activity = controller.setup().get()
             idle()
             // As on a new phone: its own languages and English are on.
-            WizardUi.open(case.shot.page, setLanguages = case.shot == WizardShot.LANGUAGES)
+            WizardUi.open(WizardPage.LANGUAGES, setLanguages = true)
+            activity.open(SettingsPage.WIZARD)
+            idle()
+            WizardUi.open(case.shot.page)
             if (case.shot == WizardShot.CHOOSE) WizardUi.choosing = true
             activity.open(SettingsPage.WIZARD)
             idle()

@@ -23,6 +23,9 @@ import com.github.dm17ryk.smartaikeyboard.feedback.PlayAgeSignal
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -427,13 +430,33 @@ class WizardTest {
     }
 
     @Test
-    fun `Skip leaves it for good and changes nothing`() {
-        val controller = launch()
-        tap(controller.get(), R.string.wizard_skip)
-        assertHome(controller.get())
-        assertNull(TypingPrefs(app).languages)
-        assertNothingOn()
-        assertHome(reopen(controller).get())
+    fun `the live keyboard shows the letters of the first language that is on`() {
+        applyScreen(Device.PHONE, Look.LIGHT) // a short window has no live keyboard
+        val activity = launch().get()
+        tap(activity, R.string.wizard_next)
+        LanguagesUi.languages(app).apply {
+            setOn("ru", true)
+            setOrder(listOf("ru", "en"))
+        }
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.FEEL, activity)
+        assertTrue("no Russian letters", texts(activity).any { it.equals("й", ignoreCase = true) })
+        assertFalse("English letters", texts(activity).any { it.equals("q", ignoreCase = true) })
+    }
+
+    @Test
+    fun `the last page puts the cursor into its field once the keyboard is chosen`() {
+        applyScreen(Device.PHONE, Look.LIGHT) // in a short window the keyboard would cover the page
+        fun fieldFocused(activity: SettingsActivity) =
+            descendants(activity.window.decorView).filterIsInstance<EditText>().first { it.isShown }.isFocused
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        assertFalse("the field is focused with another keyboard", fieldFocused(activity))
+        back(activity)
+        FirstRunHelp.keyboardReadyForTests = true
+        tap(activity, R.string.wizard_help_not_now)
+        assertOn(WizardPage.READY, activity)
+        assertTrue("the field is not focused", fieldFocused(activity))
     }
 
     @Test

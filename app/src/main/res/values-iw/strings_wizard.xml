@@ -6,7 +6,6 @@
     <string name="wizard_again">לעבור שוב על הצעדים הראשונים</string>
     <string name="wizard_step">שלב %1$d מתוך %2$d</string>
     <string name="wizard_next">הבא</string>
-    <string name="wizard_skip">דילוג</string>
     <string name="wizard_keyboard_title">בואו נפעיל את Typegrain</string>
     <string name="wizard_keyboard_text">שני צעדים קצרים, ואפשר להקליד איתה בכל מקום.</string>
     <string name="wizard_keyboard_turn_on">הפעלת Typegrain</string>

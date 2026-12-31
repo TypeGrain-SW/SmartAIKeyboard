@@ -32,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -63,6 +64,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var actions: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var preview: LinearLayout
+    /** The language whose letters the live keyboard shows ([PageContent.previewLetters]); null is English. */
+    private var previewLetters: KeyboardLanguage? = null
     /** The open page's own buttons at the bottom of the screen ([PageContent.footer]); empty on most pages. */
     private lateinit var footer: FrameLayout
     // A skin picked here shows at once; its deck's texture follows when rendered (#622).
@@ -491,6 +494,10 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
         showHomeIcon(target == null)
         placePreview(onTop = target?.previewOnTop == true)
+        if (built.previewLetters?.id != previewLetters?.id || built.previewLetters?.layout != previewLetters?.layout) {
+            previewLetters = built.previewLetters
+            renderPreview()
+        }
         setPreviewShown(built.preview ?: (target?.preview == true))
         searchChanged()
     }
@@ -548,7 +555,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         previewKeyboard.appColor = if (style.lighting.usesAppColor) appIconColors.of(packageName) else null
         preview.setBackgroundColor(shown.theme.deck)
         // The letter page the keyboard shows with these settings: the large keys layout, the number row (#387).
-        previewKeyboard.buildInto(preview, previewKeyboard.letterPage(KeyboardLoader.load(this, R.xml.layout_en_qwerty)))
+        previewKeyboard.langLabel = previewLetters?.label ?: "En"
+        previewKeyboard.buildInto(preview, previewKeyboard.letterPage(previewLetters?.spec ?: KeyboardLoader.load(this, R.xml.layout_en_qwerty)))
     }
 
     companion object {
