@@ -767,6 +767,61 @@
       "of": 12471,
       "rate": 0.0073,
       "source": "data"
+    },
+    "places": {
+      "letterForSpace": {
+        "left1:bottom": 7,
+        "middle:bottom": 13,
+        "right1:bottom": 9,
+        "right3:bottom": 1
+      },
+      "spaceForLetter": {
+        "left1:bottom": 8,
+        "left2:bottom": 6,
+        "middle:bottom": 19,
+        "right1:bottom": 16,
+        "right2:bottom": 1
+      },
+      "missedAfter": {
+        "bottom": {
+          "count": 23,
+          "of": 3668,
+          "rate": 0.0051,
+          "source": "data"
+        },
+        "middle": {
+          "count": 35,
+          "of": 3565,
+          "rate": 0.008,
+          "source": "data"
+        },
+        "top": {
+          "count": 33,
+          "of": 2973,
+          "rate": 0.0091,
+          "source": "data"
+        }
+      },
+      "extraAfter": {
+        "bottom": {
+          "count": 3,
+          "of": 17406,
+          "rate": 0.0002,
+          "source": "data"
+        },
+        "middle": {
+          "count": 7,
+          "of": 25124,
+          "rate": 0.0003,
+          "source": "data"
+        },
+        "top": {
+          "count": 4,
+          "of": 17057,
+          "rate": 0.0002,
+          "source": "data"
+        }
+      }
     }
   },
   "gapPresses": {

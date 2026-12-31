@@ -134,6 +134,12 @@ internal object SimTypists {
     /** The committed fit (src/test/resources/sim/typist_fitted.json). */
     val model: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, TypistModel.RESOURCE)) }
 
+    /**
+     * The fit of 2026-12-11, from 4,181 letter presses. A gate whose numbers were written down with this typist
+     * keeps typing with it: numbers compare only with numbers from the same input (#1132).
+     */
+    val modelOf20261211: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, "sim/typist_fitted_2026-12-11.json")) }
+
     fun fitted(lang: SimLanguage, kind: TypistKind = TypistKind.OWNER, fit: TypistModel = model): TypistFactory =
         { kb, rnd -> FittedTypist(kb, fit, rnd, lang.layoutId, kind) }
 

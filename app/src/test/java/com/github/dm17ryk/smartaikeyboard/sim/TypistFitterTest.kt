@@ -883,6 +883,10 @@ class TypistFitterTest {
         assertTrue((model.source["touchPoints"] as Number).toInt() >= 1000)
         assertTrue(model.keyHeight > 1.0)
         assertTrue(model.global.sx in 0.05..0.5 && model.global.sy in 0.05..0.5)
+        assertTrue("with the places of the space slips", model.spacePlaces!!.letterForSpace.isNotEmpty())
+        // The older fit, kept for the gate whose numbers were made with it.
+        assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(Json.write(SimTypists.modelOf20261211.toJson()))))
+        assertEquals(4181, (SimTypists.modelOf20261211.source["touchPoints"] as Number).toInt())
     }
 
     @Test
