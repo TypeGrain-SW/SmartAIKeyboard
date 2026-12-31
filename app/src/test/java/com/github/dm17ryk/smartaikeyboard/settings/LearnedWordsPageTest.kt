@@ -272,6 +272,22 @@ class LearnedWordsPageTest {
     }
 
     @Test
+    fun `adding by hand a word that is the user's own already keeps that they asked for it, saved (#750)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            val words = PersonalData.of(app).getBlocking("en").words
+            assertTrue(words.insist("zorbly", WordSource.UNDO, 5L))
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+            idle()
+            assertTrue("still told that it is there already", submit("zorbly").isShowing)
+            assertEquals("its source stays", WordSource.UNDO, words.get("zorbly")!!.source)
+            assertTrue(words.get("zorbly")!!.asked > 5L)
+            assertEquals("in the store", words.get("zorbly"), PersonalStore.of(app).loadWords("en")!!.get("zorbly"))
+        }
+    }
+
+    @Test
     fun `the owner's answer after the activity was made again touches nothing of the old one`() {
         writeWords("en", listOf("zorbly"))
         Robolectric.buildActivity(SettingsActivity::class.java, pageIntent()).use { controller ->

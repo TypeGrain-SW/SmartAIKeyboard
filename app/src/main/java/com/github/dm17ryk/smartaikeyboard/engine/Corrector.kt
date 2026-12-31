@@ -777,6 +777,9 @@ class Corrector(
      */
     @Volatile var onWordLearned: (word: String, source: WordSource, inUse: Boolean) -> Unit = { _, _, _ -> }
 
+    /** Told about every word of the user's own they ask for by hand once more ([askedAgain]), to save when (#750). */
+    @Volatile var onWordAsked: (word: String) -> Unit = {}
+
     /** Told about every use of a learned word (see [noteUsed]), to count its uses. */
     @Volatile var onWordUsed: (String) -> Unit = {}
 
@@ -1085,7 +1088,8 @@ class Corrector(
      * [source] says how the user insisted, for the dictionary page. Returns true when the word was
      * not remembered before (and [mayLearn] allowed it), or was learned only by use and is now the
      * user's own ([INSISTED], #753). [inUse]: learned as it is put in (a strip pick, an undo), before
-     * the message is finished, so this use is not counted anywhere yet.
+     * the message is finished, so this use is not counted anywhere yet. A word that is the user's own
+     * already is asked for again ([askedAgain]), which is not remembering it: false.
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lower()
@@ -1094,6 +1098,7 @@ class Corrector(
             onWordLearned(w, source, inUse)
             return true
         }
+        if (source in INSISTED && askedAgain(w)) return false
         // A Never suggest word is never learned (#45).
         if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
@@ -1106,6 +1111,17 @@ class Corrector(
             onWordLearned(w, source, inUse)
         }
         return added
+    }
+
+    /**
+     * The user asked for [word] by hand (picked it, undid back or edited to it): when it is one of their words, that
+     * is told ([onWordAsked], #750), and nothing else changes. Returns whether it is one. Not for where nothing may be learned.
+     */
+    fun askedAgain(word: String): Boolean {
+        val w = word.lower()
+        val own = userWords.holds(w) || keptWords.holds(w)
+        if (own) onWordAsked(w)
+        return own
     }
 
     /**
@@ -1194,6 +1210,28 @@ class Corrector(
 
     /** Every word passed to [addUserWord], to carry the user's choices over to a rebuilt corrector. */
     fun learnedWords(): List<String> = (userWords + keptWords).sorted()
+
+    /** The prefix a wrong letter was meant to be ([prefixMeant]); [clear]: its key is clearly the nearest to the touch. */
+    data class PrefixMeant(val prefix: Char, val clear: Boolean)
+
+    /**
+     * The one-letter prefix ([wordPrefixes]) meant by [letter], typed with [touch] before a hyphen and a word of another
+     * script: "נ-update" is "ה-update" (#1168). Null for a letter that is a prefix itself, one with no prefix on a
+     * key beside it, or one picked with the lens. In simulated typing (tuning messages, 24 seeds) the prefix nearest
+     * to the touch was the one meant in all of 226 such slips, and in 223 it was nearer than the next by [PREFIX_LEAD].
+     */
+    fun prefixMeant(letter: Char, touch: Touch?): PrefixMeant? {
+        val prefixes = wordPrefixes.mapNotNull { it.singleOrNull() }
+        if (prefixes.isEmpty() || letter in prefixes || touch?.picked == true) return null
+        val at = geometry.center(letter) ?: return null
+        val x = at.first + (touch?.dx ?: 0f) * geometry.keyWidth
+        val y = at.second + (touch?.dy ?: 0f) * geometry.keyWidth
+        val near = prefixes.mapNotNull { p -> geometry.center(p)?.let { p to kotlin.math.hypot(x - it.first, y - it.second) } }.sortedBy { it.second }
+        val (prefix, distance) = near.firstOrNull() ?: return null
+        if ((geometry.neighbourDistance(letter, prefix) ?: Double.MAX_VALUE) > NEIGHBOUR_KEY_DISTANCE) return null
+        val next = near.getOrNull(1)?.second ?: Double.MAX_VALUE
+        return PrefixMeant(prefix, clear = touch != null && next - distance >= PREFIX_LEAD * geometry.keyWidth)
+    }
 
     /**
      * Whether [word] is one of the [COMMON_WORDS] most frequent words of the built-in dictionary, as
@@ -4878,6 +4916,9 @@ class Corrector(
          * everyday vocabulary, well short of the rare words and names further down the list.
          */
         const val COMMON_WORDS = 20_000
+
+        /** How much nearer to the touch than any other prefix the one put in must be, in key widths ([prefixMeant], #1168). */
+        private const val PREFIX_LEAD = 0.4
 
         /** The shortest word a clear slip is put right in after another script ([isClearSlip], #1167). */
         private const val MIN_CLEAR_SLIP = 5

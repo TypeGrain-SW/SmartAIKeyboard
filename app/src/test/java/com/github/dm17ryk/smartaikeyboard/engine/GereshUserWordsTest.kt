@@ -104,12 +104,14 @@ class GereshUserWordsTest {
         assertEquals(2, store.size)
         assertEquals(1, store.removedSize)
         assertEquals(1, store.list().count { LearnedWords.normalize(it.word).replace(sign, '\'') == "ק'ורטה" })
-        assertEquals(5, store.get("ק׳ורטה")?.count)
+        assertEquals("the uses of both", 7, store.get("ק׳ורטה")?.count)
+        assertEquals("added by hand in one of them", WordSource.HAND, store.get("ק׳ורטה")?.source)
         assertEquals(1, store.removedList().size)
         // Read again from what it saves: the same.
         val again = LearnedWords.parse(store.toText())
         assertEquals(2, again.size)
         assertEquals(1, again.removedSize)
+        assertEquals("added once", 7, again.get("ק׳ורטה")?.count)
         // The store of rows (#719) is read by the same rule.
         val fromRows = LearnedWords.of(listOf(store.get("ק'ורטה")!!, store.get("ק׳ורטה")!!), emptyList())
         assertEquals(1, fromRows.size)

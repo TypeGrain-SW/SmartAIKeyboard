@@ -225,6 +225,7 @@ class DynamicKeyboardView(
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
+            if (down) keepDrawn()
             sounds.key(sound, down, letter)
             if (vibrates()) haptics.key(down, cap.bounds.width(), style.keyHapticPct(isSpaceBar))
         }
@@ -428,6 +429,7 @@ class DynamicKeyboardView(
     /** Stops the light animation while the keyboard is hidden; an open lens (#401) and the keys' bubbles (#894) close. */
     fun pauseLights() {
         lights.stop()
+        dropDrawn()
         lens.release()
         popup.release()
     }
@@ -859,6 +861,13 @@ class DynamicKeyboardView(
         finishBuild(container)
     }
 
+    /** [onKeyDown] for a Space or Enter that types with a click: the touch still goes to the button. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun View.tellsWordEnd() = setOnTouchListener { _, ev ->
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) onKeyDown?.invoke(null)
+        false
+    }
+
     private fun addPadKey(row: LinearLayout, k: KeySpec, r: Int, i: Int, count: Int, halfGap: Int) {
         val weighted = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
             leftMargin = halfGap; rightMargin = halfGap
@@ -870,6 +879,7 @@ class DynamicKeyboardView(
                 val b = iconButton(SpecialKey.ENTER, style.theme.accent, KeySound.ENTER).apply {
                     setKeyIcon(enterIcon(enterAction))
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.ENTER)) }
+                    tellsWordEnd()
                 }
                 row.addView(b, weighted); specialIconButtons[SpecialKey.ENTER] = b
                 lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_enter) }, nameRes = R.string.key_name_enter) {
@@ -881,6 +891,7 @@ class DynamicKeyboardView(
                     setKeyIcon(R.drawable.ic_key_space)
                     contentDescription = context.getString(R.string.key_name_space)
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
+                    tellsWordEnd()
                 }
                 row.addView(b, weighted)
                 lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_space) }, nameRes = R.string.key_name_space) {
@@ -928,6 +939,26 @@ class DynamicKeyboardView(
         container.post { lights.start() }
     }
 
+    /**
+     * Keeps the drawn keys as a picture in the graphics memory, a layer, from the first press until the keyboard goes
+     * away (#1143): a frame in which only a preview moves lays it down whole, and a pressed key draws only its own area
+     * in it anew. Without it each frame drew all the keys near the change again, too much for an old tablet's processor.
+     *
+     * At rest there is none: opening the keyboard draws the keys once, straight into the window. None either under a
+     * light that never rests, which draws every key anew anyway, nor in a window not drawn by the graphics chip, where
+     * a layer is one more bitmap.
+     */
+    private fun keepDrawn() {
+        val container = root ?: return
+        if (container.layerType != View.LAYER_TYPE_NONE || style.lights.animated || !container.isHardwareAccelerated) return
+        container.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+    }
+
+    /** The keys are drawn straight into the window again (see [keepDrawn]). */
+    private fun dropDrawn() {
+        root?.let { if (it.layerType != View.LAYER_TYPE_NONE) it.setLayerType(View.LAYER_TYPE_NONE, null) }
+    }
+
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
     private fun startBuild(container: LinearLayout, spec: KeyboardSpec, letterRows: Int, keyHeight: Int) {
         entrance.finish() // gives back the keys' own background before the new keys are built
@@ -936,6 +967,7 @@ class DynamicKeyboardView(
         container.removeAllViews()
         root = null
         root = container
+        if (style.lights.animated) dropDrawn()
         // Keys sit where the layout file puts them on screen, in every locale: an RTL system
         // language must not mirror the rows, the corner hints or the popups anchored to keys.
         container.layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -1656,10 +1688,7 @@ class DynamicKeyboardView(
         val b = iconButton(which, if (enter) style.theme.accent else style.theme.function, if (enter) KeySound.ENTER else KeySound.FUNCTION).apply {
             setKeyIcon(resId)
             setOnClickListener { onKey(KeyEvent(special = which)) }
-            setOnTouchListener { _, ev ->
-                if (enter && ev.actionMasked == MotionEvent.ACTION_DOWN) onKeyDown?.invoke(null)
-                false
-            }
+            if (enter) tellsWordEnd()
         }
         parent.addView(b, fixedLp(fixedDp, leftM, rightM))
         specialIconButtons[which] = b

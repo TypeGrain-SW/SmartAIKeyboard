@@ -50,8 +50,8 @@ internal class SimKeyboard(
 
     val width: Double = physicalWidth ?: rows.maxOf { it.size }.toDouble()
 
-    private val spaceStart = width * (drawn?.spaceStart ?: SPACE_START)
-    private val spaceEnd = width * (drawn?.spaceEnd ?: SPACE_END)
+    val spaceStart = width * (drawn?.spaceStart ?: SPACE_START)
+    val spaceEnd = width * (drawn?.spaceEnd ?: SPACE_END)
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->
