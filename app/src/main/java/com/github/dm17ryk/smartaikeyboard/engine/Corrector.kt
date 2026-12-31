@@ -1306,17 +1306,24 @@ class Corrector(
     /**
      * The right spelling of [word] (lower case), a known misspelling ([misspellings]) or one behind an attached prefix
      * ([wordPrefixes]), which stays: "כלכך" is "כל כך", "שכלכך" is "שכל כך" (#984). Null for any other word, for a word the
-     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without.
+     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without: also where the form with
+     * the prefix has a line of its own that says the same ("שמישהוא" with "מישהוא" kept, #1010).
      */
     private fun misspellingFix(word: String): String? {
         if (keepsMisspelling(word)) return null
-        misspellings.fixOf(word)?.let { return it }
+        misspellings.fixOf(word)?.let { fix -> return fix.takeUnless { isKeptBehindPrefix(word, fix) } }
         if (wordPrefixes.isEmpty() || misspellings.size == 0 || lexicon.contains(word)) return null
         return wordPrefixes.firstNotNullOfOrNull { prefix ->
             if (!word.startsWith(prefix)) return@firstNotNullOfOrNull null
             val stem = word.substring(prefix.length)
             misspellings.fixOf(stem)?.takeIf { !keepsMisspelling(stem) }?.let { prefix + it }
         }
+    }
+
+    /** Whether [word], a listed misspelling of [fix], is a prefix and a listed misspelling the user keeps, both of the same right word. */
+    private fun isKeptBehindPrefix(word: String, fix: String): Boolean = wordPrefixes.any { prefix ->
+        val stem = word.removePrefix(prefix)
+        stem.length < word.length && misspellings.fixOf(stem)?.let { prefix + it == fix } == true && keepsMisspelling(stem)
     }
 
     fun isKnown(word: String): Boolean {
