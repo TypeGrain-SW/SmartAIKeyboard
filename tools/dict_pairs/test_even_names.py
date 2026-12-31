@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Tests of even_names.py (#1119): python3 tools/dict_pairs/test_even_names.py"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import even_names  # noqa: E402
+
+WORDS = {'he': 500, 'is': 400, 'said': 80, 'tom': 20}
+PAIRS = ['<s> tom\t572', '<s> he\t500', 'he is\t400', 'tom said\t80', 'mr tom\t40', 'mr is\t2']
+
+
+class EvenNamesTest(unittest.TestCase):
+    def test_a_name_comes_down_to_its_share_of_ordinary_text(self):
+        lines, ratios = even_names.even(PAIRS, WORDS, {'tom'})
+        # 612 pairs end in it and 982 do not, 20 words are it and 980 are not. After "mr" it is far oftener than elsewhere.
+        self.assertAlmostEqual(612 / 982 * 980 / 20, ratios['tom'])
+        self.assertEqual(['<s> he\t500', 'he is\t400', 'tom said\t80', 'mr is\t2', 'mr tom\t1'], lines)
+
+    def test_a_second_run_changes_nothing(self):
+        lines, _ = even_names.even(PAIRS, WORDS, {'tom'})
+        self.assertEqual((lines, {}), even_names.even(lines, WORDS, {'tom'}))
+
+    def test_a_name_no_commoner_than_in_ordinary_text_stays(self):
+        self.assertEqual((PAIRS, {}), even_names.even(PAIRS, {**WORDS, 'tom': 400}, {'tom'}))
+
+    def test_a_pair_that_says_nothing_for_the_name_is_left_out(self):
+        # Brought down to 19 after 500 others, where chance is 10.
+        lines, _ = even_names.even(PAIRS, WORDS, {'tom'})
+        self.assertNotIn('<s> tom', [line.partition('\t')[0] for line in lines])
+
+    def test_a_marker_line_stays_where_it_is(self):
+        lines, _ = even_names.even(PAIRS + ['#generated pairs', 'tel aviv\t9'], WORDS, {'tom'})
+        self.assertEqual(['#generated pairs', 'tel aviv\t9'], lines[-2:])
+
+    def test_the_bundled_pairs_are_even(self):
+        for lang, stock in even_names.STOCK.items():
+            with open(os.path.join(even_names.ASSETS, 'dict', lang + '.bigrams.txt'), encoding='utf-8') as f:
+                lines = f.read().splitlines()
+            words = even_names.read_words(os.path.join(even_names.ASSETS, 'dict', lang + '.txt'))
+            _, ratios = even_names.even(lines, words, stock | even_names.sure_names(lang))
+            self.assertEqual({}, ratios, lang)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+Brings the names of Tatoeba's stock people down to ordinary text in the app's word pairs (#1119).
+
+    python -I tools/dict_pairs/even_names.py            # what would change
+    python -I tools/dict_pairs/even_names.py --write    # writes the <lang>.bigrams.txt
+
+The word pairs (app/src/main/assets/dict/<lang>.bigrams.txt) are counted from Tatoeba, whose example sentences are full
+of "Tom" and "Mary": after the start of a sentence "tom" was the second commonest English word. The word lists beside
+them (<lang>.txt) are counted from ordinary talk. A name that the pairs have OVER times as often as the word list, or
+more, has the count of every pair it ends brought down by that ratio. A pair that comes to nothing is left out, and so
+is one with the name less than CALLED times as often as anywhere in ordinary text: "why john" is how Tatoeba's sentences
+are made, where "mr john" calls for a name.
+The pairs a name starts ("tom is") stay: what follows a name is no reason to offer one.
+
+The names: the first names of tools/wikidata_names that assets/names/<lang>.txt has as a name and nothing else ("Will"
+and "Mark" are also words), and STOCK, by hand: forms with an ending or an attached prefix, and Hebrew, which has no
+capitals and so no such list. Run a second time, it changes nothing.
+"""
+import argparse
+import os
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+ASSETS = os.path.join(ROOT, 'app', 'src', 'main', 'assets')
+OVER = 2
+CALLED = 10
+START = '<s>'
+# Not "тому": "к тому же" and "тому назад" are ordinary words, and the pairs cannot tell them from the dative of Том.
+STOCK = {
+    'en': {'tom', 'mary', 'sami', 'yanni', 'layla', 'rima', 'fadil', 'baya', 'ziri', 'skura', 'mennad', 'walid'},
+    'ru': {'том', 'тома', 'томом', 'томе', 'мэри'},
+    'he': {p + n for n in ('תום', 'טום', 'מרי', 'סמי', 'סאמי') for p in ('', 'ו', 'ל', 'ש', 'ב', 'מ', 'של', 'וש')} - {
+        'שמרי'},  # also "keep!", to a woman
+}
+
+
+def read_words(path):
+    words = {}
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) > 1 and parts[1].isdigit():
+                words[parts[0]] = int(parts[1])
+    return words
+
+
+def sure_names(lang):
+    """The first names that are written with a capital and are no ordinary word."""
+    given = os.path.join(ROOT, 'tools', 'wikidata_names', 'given_names_%s.tsv' % lang)
+    listed = os.path.join(ASSETS, 'names', '%s.txt' % lang)
+    if not (os.path.isfile(given) and os.path.isfile(listed)):
+        return set()
+    with open(listed, encoding='utf-8') as f:
+        sure = {line.strip().lower() for line in f if line[0] not in '#@' and ' ' not in line.strip()}
+    with open(given, encoding='utf-8') as f:
+        return {line.split('\t')[0].lower() for line in f} & sure
+
+
+def even(lines, words, names):
+    """(the lines of a pair list with the counts of [names] brought down, the ratio of each name that was)."""
+    rows = []
+    for line in lines:
+        pair, tab, count = line.rpartition('\t')
+        rows.append((pair, int(count)) if tab else (line, None))
+    counted = {}
+    after = {}  # how often each first word stands before a word that is no name
+    total = 0
+    for pair, n in rows:
+        if n is None:
+            continue
+        first, _, second = pair.rpartition(' ')
+        if second in names:
+            counted[second] = counted.get(second, 0) + n
+        else:
+            total += n
+            after[first] = after.get(first, 0) + n
+    # Both shares are of the words that are no names, which a first run leaves as they are: a second one finds the same.
+    everything = sum(n for word, n in words.items() if word not in names)
+    ratios = {}
+    for name, n in counted.items():
+        if name in words:
+            ratio = n / total / (words[name] / everything)
+            if ratio >= OVER:
+                ratios[name] = ratio
+    out = []
+    for pair, n in rows:
+        first, _, second = pair.rpartition(' ')
+        if n is None or second not in ratios:
+            out.append((pair, n))
+            continue
+        n = round(n / ratios[second])
+        if n > CALLED * after.get(first, 0) * words[second] / everything:
+            out.append((pair, n))
+    return in_order(out) if ratios else list(lines), ratios
+
+
+def in_order(rows):
+    """The lines of [rows], by count between two lines without one ("#generated pairs"), which stay where they are."""
+    lines, block = [], []
+    for row in rows + [(None, None)]:
+        if row[1] is not None:
+            block.append(row)
+            continue
+        block.sort(key=lambda r: -r[1])  # keeps the order of equal ones
+        lines += ['%s\t%d' % r for r in block]
+        block = []
+        if row[0] is not None:
+            lines.append(row[0])
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Brings stock names down in the word pairs (#1119).')
+    parser.add_argument('--write', action='store_true')
+    args = parser.parse_args()
+    for lang, stock in STOCK.items():
+        path = os.path.join(ASSETS, 'dict', '%s.bigrams.txt' % lang)
+        with open(path, encoding='utf-8', newline='') as f:
+            text = f.read()
+        end = '\r\n' if '\r\n' in text else '\n'
+        lines = text.split(end)
+        last = lines.pop() if lines and not lines[-1] else None
+        new, ratios = even(lines, read_words(os.path.join(ASSETS, 'dict', '%s.txt' % lang)), stock | sure_names(lang))
+        top = sorted(ratios, key=lambda name: -ratios[name])[:8]
+        print('%s: %d names, %d of %d pairs left out; %s' % (
+            lang, len(ratios), len(lines) - len(new), len(lines), ', '.join('%s /%.0f' % (n, ratios[n]) for n in top)))
+        if args.write and ratios:
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                f.write(end.join(new) + (end if last is not None else ''))
+
+
+if __name__ == '__main__':
+    main()
