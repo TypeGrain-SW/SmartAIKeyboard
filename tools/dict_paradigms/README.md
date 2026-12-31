@@ -109,6 +109,10 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   adjective (#595). A third column `form` (`техпаспортом<TAB>50<TAB>form`) adds that word as it is,
   with no paradigm: forms written by hand of a word neither dictionary has (#703), or forms the
   second dictionary lacks of a word the list has ("печеньке", "бизнесам").
+  Since #788 the seeds also hold 1,325 everyday words the list had no form of: base words whose missing forms are seen 30
+  times or more together in the full FrequencyWords 2018 list, in both dictionaries, read by hand. Their size is those uses,
+  so they get the forms both dictionaries have (as #703 fills a paradigm). Each form was measured before it went in: the times
+  it is typed and changed against the slips of common words that land on it; those that cost more are in `exclude`.
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
