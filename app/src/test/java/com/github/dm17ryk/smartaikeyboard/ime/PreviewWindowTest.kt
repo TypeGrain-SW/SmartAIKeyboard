@@ -33,6 +33,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
 /**
@@ -216,6 +217,9 @@ class PreviewWindowTest {
         assertEquals("gone", View.LAYER_TYPE_NONE, container.layerType)
         stop()
 
+        // Its frames never end: they come 16 ms apart, or waiting for the last one would hang.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         start(Device.PHONE, style = KeyboardStyle(lights = LightEffect.WAVE))
         send(topRow().first(), MotionEvent.ACTION_DOWN)
         assertEquals("under a light that never rests", View.LAYER_TYPE_NONE, container.layerType)
