@@ -84,6 +84,21 @@ class WikiMessages(unittest.TestCase):
             self.assertEqual(1, len(list(talk.pages(talk.lines_of(path)))))
 
 
+class Parts(unittest.TestCase):
+    def test_a_writer_in_two_parts_of_a_dump_is_one(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            parts = [os.path.join(folder, n) for n in ('a.xml', 'b.xml')]
+            for path, words in zip(parts, ('one two', 'three four')):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(page(words + ' ' + SIGNED))
+            out = os.path.join(folder, 'out.tsv')
+            talk.main(['wiki', '--lang', 'en', '--out', out] + parts)
+            with open(out, encoding='utf-8') as f:
+                rows = [line.split('\t') for line in f]
+        self.assertEqual(2, len(rows))
+        self.assertEqual(1, len({r[2] for r in rows}))
+
+
 class Private(unittest.TestCase):
     def test_addresses_links_and_numbers(self):
         for secret in ('a.b@mail.example.org', 'https://a.example/b?c=d', 'www.a.example', 'a-site.co.il/x', '10.20.30.40',
@@ -175,10 +190,10 @@ class Unknown(unittest.TestCase):
 
     def test_russian(self):
         with tempfile.TemporaryDirectory() as folder:
-            known = self.assets(folder, 'ru', {'equivalentLetters': {'ё': 'е'}}, dict='ещё\t9\nкто\t9\nто\t5\nвобщем\t1\n',
-                                misspell='# x\nвобщем\tв общем\n', names='Айса ?\n')
+            known = self.assets(folder, 'ru', {'equivalentLetters': {'ё': 'е'}}, dict='ещё\t9\nкто\t9\nто\t5\nвобщем\t1\nаецх\t1\n',
+                                misspell='# x\nаецх\nвобщем\tв общем\n', names='Айса ?\n')
             self.assertTrue(all(map(known.knows, ('еще', 'Ещё', 'кто-то', 'айса'))))
-            self.assertFalse(any(map(known.knows, ('вобщем', 'чё'))))
+            self.assertFalse(any(map(known.knows, ('вобщем', 'чё', 'аецх'))))
 
     def test_hebrew_prefix_and_marks(self):
         with tempfile.TemporaryDirectory() as folder:

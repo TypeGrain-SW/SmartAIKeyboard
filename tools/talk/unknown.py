@@ -61,6 +61,7 @@ class Known:
         # A third column names the words before which the first is wrong ("its"): by itself it is a word.
         self.misspelt = {normal(f[0]).lower(): f[1] for f in fixes if len(f) == 2}
         self.dictionary = {normal(line.split('\t')[0]).lower() for line in lines(path('dict'))} - set(self.misspelt)
+        self.dictionary -= {normal(f[0]).lower() for f in fixes if len(f) == 1}  # no words at all (Misspellings.load)
         self.others = {normal(f[1]).lower() for f in fixes if len(f) > 1 and ' ' not in f[1]}  # "don't"
         for folder in ('names', 'abbrev'):
             for line in lines(path(folder)):

@@ -10,7 +10,8 @@ Only the sources with a yes in docs/typing-tester/sources.md are taken, and only
 knows no other address. No text goes into the repository, an issue or a log; the tool prints counts only.
 
 A line of the result is one message: source, topic, writer, text, with tabs between. The writer is a number that is only good
-to count different writers: it is a hash with a random key that is thrown away after the run.
+to count different writers: it is a hash with a random key that is thrown away after the run. So give all parts of one dump to
+one run, or a writer counts once for each part.
 
 Taken out: names of users, e-mail and network addresses, links, phone and other long numbers, quotes of others, code, wiki
 markup, messages of bots, copies. Left as written: slang, slips, missing commas. Not found by this tool: a name in another
@@ -381,7 +382,7 @@ def main(argv=None):
         p.add_argument('--out', required=True)
         p.add_argument('--max-words', type=int, default=0, help='stop after so many words')
         p.add_argument('--writer-words', type=int, default=0, help='no more than about so many words of one writer')
-        p.add_argument('dump')
+        p.add_argument('dump', nargs='+', help='one dump, or all its parts')
     args = parser.parse_args(argv)
     if args.command == 'fetch':
         fetch(args.url, args.out, args.first_mb)
@@ -389,11 +390,12 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, 'w', encoding='utf-8', newline='\n') as out:
         keeper = Keeper(args.lang, out, args.max_words, args.writer_words)
-        if args.command == 'wiki':
-            read_wiki(args.lang, args.dump, keeper)
-        else:
-            site = re.sub(r'\.7z$', '', os.path.basename(args.dump))
-            read_stack(site, *(member(args.dump, n) for n in ('Users.xml', 'Posts.xml', 'Comments.xml')), keeper)
+        for dump in args.dump:
+            if args.command == 'wiki':
+                read_wiki(args.lang, dump, keeper)
+            else:
+                site = re.sub(r'\.7z$', '', os.path.basename(dump))
+                read_stack(site, *(member(dump, n) for n in ('Users.xml', 'Posts.xml', 'Comments.xml')), keeper)
     print(keeper.report())
 
 
