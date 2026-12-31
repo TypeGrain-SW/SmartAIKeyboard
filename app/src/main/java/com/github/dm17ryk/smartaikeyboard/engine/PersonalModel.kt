@@ -10,8 +10,13 @@ import kotlin.math.min
 /**
  * Where a key was touched, relative to its centre, in key widths (x to the right, y down). [picked]: the key
  * was picked with the lens (#401), not hit: scored as an exact touch, never learned as where the finger lands.
+ * [half]: on the split keyboard (#1123), the half the touched key is on, which tells the two copies of a middle
+ * letter apart; null on every other layout.
  */
-data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
+data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false, val half: KeyHalf? = null)
+
+/** A half of the split keyboard (#1123). */
+enum class KeyHalf { LEFT, RIGHT }
 
 /**
  * What the keyboard has learned about its user in one language, kept on the phone:

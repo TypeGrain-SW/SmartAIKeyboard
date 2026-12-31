@@ -70,11 +70,11 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
     val keysContainer: LinearLayout get() = input.findViewById(R.id.keyboard_container)
 
     /** Starts the keyboard in a text field of [app] (a package name), in [language] (a layout code such as "en"). */
-    fun start(language: String, oneHanded: OneHandedMode = OneHandedMode.OFF, app: String = NOTES_APP) {
+    fun start(language: String, oneHanded: OneHandedMode = OneHandedMode.OFF, app: String = NOTES_APP, mode: KeyboardMode = KeyboardModes.of(oneHanded)) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // The language a new field opens in: the one used last (#147).
         AppLanguages.of(context).remember(null, language)
-        ScreenTurn.entries.forEach { TypingPrefs(context).setKeyboardMode(it, KeyboardModes.of(oneHanded)) }
+        ScreenTurn.entries.forEach { TypingPrefs(context).setKeyboardMode(it, mode) }
 
         val keyboardService = Robolectric.buildService(LlmKeyboardService::class.java)
         serviceController = keyboardService

@@ -12,6 +12,8 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
 import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
+import com.github.dm17ryk.smartaikeyboard.layout.SplitLayout
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -186,14 +188,22 @@ private fun LinearLayout.addIncognito(ctx: Context) {
 /** The keyboard's mode (#1123), one choice for the screen upright and one for sideways, as in the tools panel. */
 private fun LinearLayout.addKeyboardMode(ctx: Context) {
     val prefs = TypingPrefs(ctx)
-    val modes = KeyboardModes.BUILT
+    val screen = KeyboardWindow.area(ctx)
+    val density = ctx.resources.displayMetrics.density
     addView(ctx.section(R.string.typing_mode_section))
     for (turn in ScreenTurn.entries) {
         addView(ctx.subheading(if (turn == ScreenTurn.UPRIGHT) R.string.typing_mode_upright else R.string.typing_mode_sideways))
-        val shown = KeyboardModes.shown(prefs.keyboardMode(turn))
+        // The same screen held the other way is as wide as it is high now: Split is there only where it fits.
+        val width = (if (turn == ScreenTurn.UPRIGHT) minOf(screen.widthPx, screen.heightPx) else maxOf(screen.widthPx, screen.heightPx)) / density
+        val modes = KeyboardModes.offered(width)
+        val shown = KeyboardModes.shown(prefs.keyboardMode(turn), width)
         addView(ctx.choiceRow(modes.map { it.label(ctx) }, modes.indexOf(shown)) { i -> prefs.setKeyboardMode(turn, modes[i]) })
     }
     addView(ctx.note(R.string.typing_mode_note))
+    if (!SplitLayout.fits(maxOf(screen.widthPx, screen.heightPx) / density)) return
+    addView(ctx.slider(R.string.split_gap, SplitLayout.GAP_RANGE, prefs.split.gapPct, "%", SplitLayout.GAP_STEP) { prefs.split = prefs.split.copy(gapPct = it) })
+    addView(ctx.switch(R.string.split_double_middle, prefs.split.doubleMiddle) { prefs.split = prefs.split.copy(doubleMiddle = it) })
+    addView(ctx.note(R.string.split_note))
 }
 
 /**

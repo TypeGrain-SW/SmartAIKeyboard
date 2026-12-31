@@ -4,7 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
-import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
 import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +61,10 @@ enum class KeyboardScreen(
     val lensExtra: Int = -1,
     /** Downloaded languages (#981) that are on after the bundled ones: a page has the letters of all of its alphabet. */
     val packs: List<String> = emptyList(),
+    /** The split keyboard (#1123): two halves at the edges. */
+    val split: Boolean = false,
+    /** The skin worn (#494), by its id; null for none. */
+    val skin: String? = null,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -177,6 +182,18 @@ enum class KeyboardScreen(
     SHARED_EN("shared_en", lensMode = true, lensOver = "a", lensExtra = 2, packs = listOf("es", "fr", "pl", "sv")),
     /** The Russian page with Ukrainian on: "і" and "ї" on "и". */
     SHARED_RU("shared_ru", language = "ru", lensMode = true, lensOver = "и", lensExtra = 1, packs = listOf("uk")),
+    /** The split keyboard (#1123): rows of 10, 12 and 9 letters, the middle ones on both halves, and the other pages. */
+    SPLIT_EN("split_en", split = true),
+    SPLIT_RU("split_ru", language = "ru", split = true),
+    SPLIT_HE("split_he", language = "he", split = true),
+    SPLIT_DIGITS("split_digits", split = true),
+    SPLIT_SYMBOLS("split_symbols", split = true),
+    /** The tools panel over the whole width, and two skins on the halves. */
+    SPLIT_TOOLS("split_tools", keys = false, split = true),
+    SPLIT_SKIN_SPACE("split_skin_space", split = true, skin = "space_mission"),
+    SPLIT_SKIN_STONE("split_skin_stone", language = "ru", split = true, skin = "carved_stone"),
+    /** Split chosen on a phone held upright (#1123): too narrow, so the standard keys are shown. */
+    SPLIT_NARROW("split_narrow", split = true),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -213,6 +230,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
             .let { s -> screen.shape?.let { s.withShape(it) } ?: s }
             .let { if (screen.mechanical) it.copy(mechanical = true) else it }
+            .let { s -> screen.skin?.let { s.withSkin(Skins.byId(it)!!) } ?: s }
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         if (screen.lensMode) TypingPrefs(ApplicationProvider.getApplicationContext()).lensMode = true
@@ -232,19 +250,23 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     private fun draw(keyboard: KeyboardHarness) {
         keyboard.start(
             language = case.screen.language,
-            oneHanded = if (case.screen in ONE_HANDED_SCREENS) OneHandedMode.RIGHT else OneHandedMode.OFF,
             app = case.screen.app,
+            mode = when {
+                case.screen.split -> KeyboardMode.SPLIT
+                case.screen in ONE_HANDED_SCREENS -> KeyboardMode.ONE_HANDED_RIGHT
+                else -> KeyboardMode.STANDARD
+            },
         )
         when (case.screen) {
             KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD, KeyboardScreen.LARGE_DIGITS,
-            KeyboardScreen.DIGITS_RU, KeyboardScreen.DIGITS_HE, KeyboardScreen.DIGITS_EURO -> keyboard.showDigits()
-            KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
+            KeyboardScreen.DIGITS_RU, KeyboardScreen.DIGITS_HE, KeyboardScreen.DIGITS_EURO, KeyboardScreen.SPLIT_DIGITS -> keyboard.showDigits()
+            KeyboardScreen.SYMBOLS, KeyboardScreen.SPLIT_SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
             KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU -> {
                 keyboard.keyboardView.setAutoShift(true)
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
             }
-            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU -> keyboard.openTools()
+            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU, KeyboardScreen.SPLIT_TOOLS -> keyboard.openTools()
             KeyboardScreen.MODES -> keyboard.useTool(Tool.KEYBOARD_MODE)
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
@@ -399,7 +421,15 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 // The letters of several languages on one page (#981).
                 listOf(Look.LIGHT, Look.LARGEST_FONT, Look.RTL).map { KeyboardCase(KeyboardScreen.SHARED_EN, Device.PHONE, it) } +
                 KeyboardCase(KeyboardScreen.SHARED_RU, Device.PHONE, Look.DARK)
-            val own = setOf(
+            // The split keyboard (#1123): a small tablet turned, as the owner's, and upright, a phone and a large tablet turned.
+            val split = listOf(KeyboardScreen.SPLIT_EN, KeyboardScreen.SPLIT_RU).flatMap { s ->
+                listOf(Device.PHONE_LAND, Device.TABLET7, Device.TABLET7_LAND, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) }
+            } + listOf(Device.PHONE_LAND, Device.TABLET7_LAND).map { KeyboardCase(KeyboardScreen.SPLIT_HE, it, Look.RTL) } +
+                KeyboardCase(KeyboardScreen.SPLIT_EN, Device.TABLET7_LAND, Look.DARK) +
+                listOf(KeyboardScreen.SPLIT_DIGITS, KeyboardScreen.SPLIT_SYMBOLS, KeyboardScreen.SPLIT_TOOLS, KeyboardScreen.SPLIT_SKIN_SPACE, KeyboardScreen.SPLIT_SKIN_STONE)
+                    .map { KeyboardCase(it, Device.TABLET7_LAND, Look.LIGHT) } +
+                KeyboardCase(KeyboardScreen.SPLIT_NARROW, Device.PHONE, Look.LIGHT)
+            val own = split.map { it.screen }.toSet() + setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.STYLE_FAILED_RU, KeyboardScreen.TRANSLATE_PACK_HE,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
@@ -444,7 +474,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // The panels' longer messages (#883): Russian, also in a large font, and Hebrew, right to left.
             val messages = listOf(Look.LIGHT, Look.LARGE_FONT).map { KeyboardCase(KeyboardScreen.STYLE_FAILED_RU, Device.PHONE, it) } +
                 KeyboardCase(KeyboardScreen.TRANSLATE_PACK_HE, Device.PHONE, Look.RTL)
-            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + messages + spaceKeys + height + large + largeLayout + currency + lens
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + messages + spaceKeys + height + large + largeLayout + currency + lens + split
         }
     }
 }

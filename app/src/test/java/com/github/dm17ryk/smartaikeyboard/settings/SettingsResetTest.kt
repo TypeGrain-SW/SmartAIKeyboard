@@ -87,6 +87,8 @@ class SettingsResetTest {
             TypingPrefs.KEY_LENS_MODE to "true",
             TypingPrefs.KEY_MODE_UPRIGHT to "STANDARD",
             TypingPrefs.KEY_MODE_SIDEWAYS to "ONE_HANDED_LEFT",
+            TypingPrefs.KEY_SPLIT_GAP to "40",
+            TypingPrefs.KEY_SPLIT_DOUBLE to "false",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",
         )

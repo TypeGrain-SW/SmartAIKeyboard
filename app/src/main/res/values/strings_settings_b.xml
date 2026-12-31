@@ -28,6 +28,9 @@
     <string name="typing_mode_upright">Screen upright</string>
     <string name="typing_mode_sideways">Screen sideways</string>
     <string name="typing_mode_note">Left and Right make the keys narrower and move them to one edge, for typing with one thumb; the buttons beside them move the keys to the other side or back to full width. Also in the tools panel.</string>
+    <string name="split_gap">Gap between the halves</string>
+    <string name="split_double_middle">Middle letters on both halves</string>
+    <string name="split_note">Split parts the keys in two halves at the edges, within reach of both thumbs. It is there on a screen at least 600 dp wide: a tablet, or a phone turned sideways.</string>
     <string name="typing_toolbar_section">Toolbar</string>
     <string name="typing_group_tools">Group the tools</string>
     <string name="typing_group_tools_note">On: the bar above the keys shows a grid button; tap it to see your tools. While you type, the suggestions and the grid share the bar. Off: your pinned tools are always on the bar.</string>

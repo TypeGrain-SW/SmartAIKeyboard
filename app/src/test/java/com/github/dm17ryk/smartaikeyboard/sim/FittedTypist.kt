@@ -54,7 +54,7 @@ internal class FittedTypist(
     }
 
     override fun pressKey(ch: Char): Touches {
-        val target = keyboard.center(ch) ?: error("'$ch' is not on the layout")
+        val target = keyboard.center(ch, previous) ?: error("'$ch' is not on the layout")
         val move = previous?.let { target.first - it.first to target.second - it.second }
         val fromSpace = previousWasSpace
         previous = target
@@ -67,7 +67,7 @@ internal class FittedTypist(
         if (rnd.nextDouble() < rate(SlipKind.INSERTION)) {
             keyboard.neighbours(ch).takeIf { it.isNotEmpty() }?.let { near ->
                 val other = near[rnd.nextInt(near.size)]
-                val extra = touch(other, keyboard.center(other)!!, null)
+                val extra = touch(other, keyboard.center(other, target)!!, null)
                 if (rnd.nextBoolean()) before += extra else after += extra
             }
         }
@@ -79,16 +79,17 @@ internal class FittedTypist(
      * hold no touch points for it); with the fitted chances it is lost, or hits the letter above it.
      */
     override fun pressSpace(): Touches {
-        previous = keyboard.space
+        val bar = keyboard.bar(previous)
+        previous = bar.center
         previousWasSpace = true
         if (rnd.nextDouble() < model.missedSpace.rate) return Touches.LOST
-        val x = keyboard.space.first + (rnd.nextDouble() * 2 - 1) * SPACE_AIM
+        val x = bar.center.first + (rnd.nextDouble() * 2 - 1) * SPACE_AIM
         if (rnd.nextDouble() < model.letterForSpace.rate) {
             // On the letters of the last row, not on Shift or Delete beside them.
-            val low = keyboard.lastRowStart + EDGE_MARGIN
-            return Touches(x.coerceIn(low, keyboard.lastRowEnd - EDGE_MARGIN) to lastRowY + LETTER_FOR_SPACE_DY)
+            val low = bar.lettersFrom + EDGE_MARGIN
+            return Touches(x.coerceIn(low, bar.lettersTo - EDGE_MARGIN) to lastRowY + LETTER_FOR_SPACE_DY)
         }
-        return Touches(x to keyboard.space.second)
+        return Touches(x to bar.center.second)
     }
 
     /** Where a press aimed at [ch] (centre [target]) lands after [move]. */

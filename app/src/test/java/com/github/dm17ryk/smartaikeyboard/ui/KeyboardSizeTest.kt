@@ -51,6 +51,12 @@ class KeyboardSizeTest {
         val side = OneHandedMode.RIGHT
         val narrow = KeyboardSize.backdropWidthPx(style, 1f, tablet, side)
         assertEquals(narrow / five.toFloat(), KeyboardSize.backdropAspect(style, tablet, 1f, 0, side), 0.0001f)
+        // Split (#1123): as wide as the window, past the widest keys.
+        val wide = phone.copy(widthPx = 1280)
+        val across = KeyboardSize.backdropWidthPx(wide.widthPx, 1f)
+        assertTrue(across > KeyboardSize.backdropWidthPx(style, 1f, wide))
+        // The large layout is off there: the standard page, its number row one of the four.
+        assertEquals(across / four.toFloat(), KeyboardSize.backdropAspect(style, wide, 1f, 0, split = true), 0.0001f)
     }
 
     // ------------------------------------------------------------ every page as tall as the letters (#265)

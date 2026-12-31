@@ -4614,12 +4614,15 @@ class Corrector(
          */
         private fun touchCost(intended: Char, typedCh: Char, touch: Touch?): Double? {
             if (touch == null || sameKey[intended] == typedCh || sameKey[typedCh] == intended) return null
-            val (ix, iy) = geometry.center(intended) ?: return null
-            val (tx, ty) = geometry.center(typedCh) ?: return null
+            val (tx, ty) = geometry.center(typedCh, touch.half) ?: return null
             // Touches and the learned offsets are in the touched key's widths; the geometry may count in narrower ones (#387).
             val k = geometry.keyWidth
             val px = tx + touch.dx * k
             val py = ty + touch.dy * k
+            // Of a letter on both halves of the split keyboard (#1123), the copy near the finger was meant.
+            val (ix, iy) = geometry.centerNear(intended, px, py) ?: return null
+            // The habits are those of the whole keyboard: other fingers type on the halves.
+            val me = me.takeIf { geometry.split == null }
             val (iox, ioy) = me?.touchOffset(intended)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
             val (tox, toy) = me?.touchOffset(typedCh)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
             val toIntended = sq(px - ix - iox) + sq(py - iy - ioy)

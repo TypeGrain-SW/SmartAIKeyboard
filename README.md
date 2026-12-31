@@ -57,6 +57,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - **Emoji panel** with categories, recent emoji and skin tones.
 - **Edit text** panel: arrows, Home, End, Select, Select all, Copy, Cut, Paste, Undo and Redo.
 - **One-handed mode:** narrower keys at the left or right edge, chosen separately for the screen upright and sideways.
+- **Split keyboard:** on a wide screen, two halves at the edges for typing with both thumbs, each with a space bar; the gap can be changed.
 
 **Look and feel**
 - More than 80 themes in 14 collections, each with a light and a dark side, in System, Light, Dark or AMOLED mode, plus Material You, which follows your wallpaper colors.
