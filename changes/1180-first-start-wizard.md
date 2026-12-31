@@ -8,6 +8,7 @@ Test:
 - Open Settings > About and tap "Go through the first steps again".
 - Tap Next on each page, then try Choose and Not now on "Help the keyboard get better".
 - On a new install, turn the keyboard on from the first page: it notices by itself.
+- On a new install, leave the steps with Back: the next time the app is opened, only "Help the keyboard get better" is asked. After Not now it is not asked again.
 
 Watch for:
 - Something turned on in Help & feedback that you did not agree to.

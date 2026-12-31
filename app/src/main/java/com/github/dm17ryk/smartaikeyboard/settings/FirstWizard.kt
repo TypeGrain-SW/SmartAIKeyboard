@@ -37,7 +37,8 @@ enum class WizardPage {
  *   turned on and chosen, as those steps did. With nothing left to ask there, the first start is over;
  * - nothing waiting: never. So nobody who already uses the keyboard is interrupted.
  *
- * It is over ([finish]) when its last page is reached, or when it is left with Back.
+ * It is over ([finish]) when its last page is reached: [WizardPage.HELP] was answered then, with Not now too. Left with
+ * Back before that ([leave]), only that page is still asked, at the next start.
  */
 class FirstWizard(private val store: Store) {
 
@@ -68,6 +69,13 @@ class FirstWizard(private val store: Store) {
     fun shown(page: WizardPage) {
         if (!waits) return
         if (page == WizardPage.READY) finish() else store.wizardPage = page
+    }
+
+    /** Left with Back out of its first page: the rest counts as seen, and [WizardPage.HELP] is asked at a later start. */
+    fun leave() {
+        if (!waits) return
+        store.tutorial = TutorialStep.State.DONE
+        store.wizardPage = null
     }
 
     /** The first start is over: the wizard never opens by itself again. */

@@ -183,7 +183,7 @@ object FirstRunHelp {
         if (!wizard.waits) return null
         return wizard.start(
             keyboardReady = keyboardReady(context),
-            helpOpen = RelayLogs.available && HelpKind.entries.any { !WizardConsents.isOn(context, it) },
+            helpOpen = RelayLogs.available && !WizardConsents.blocked(context) && HelpKind.entries.any { !WizardConsents.isOn(context, it) },
         )
     }
 

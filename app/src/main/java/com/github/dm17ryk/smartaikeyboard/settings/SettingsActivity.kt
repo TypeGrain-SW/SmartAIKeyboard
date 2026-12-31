@@ -86,6 +86,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     /** The wizard (#1180) was opened by itself from the home list: leaving it goes home, not to About, where it is opened from later. */
     private var stepFromHome = false
 
+    /** The wizard was left on this visit: it does not open by itself again until the screen was closed or in the background. */
+    private var wizardLeft = false
+
     /** The page the feedback form (#278) was opened from, Help & feedback or its help page: Back from the form returns there. */
     private var feedbackFrom: SettingsPage? = null
 
@@ -125,10 +128,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         show(backFrom(page, stepFromHome, feedbackFrom, feedbackFromHome))
     }
 
-    /** The wizard (#1180) is done, skipped or left with Back: it never opens by itself again. Turns nothing on. */
+    /** The wizard (#1180) is done, or left with Back: then what it asks waits for the next start. Turns nothing on. */
     override fun closeWizard() {
         if (page != SettingsPage.WIZARD) return
-        FirstRunHelp.wizard(this).finish()
+        FirstRunHelp.wizard(this).leave()
+        wizardLeft = true
         scroll.hideKeyboard()
         show(backFrom(page, stepFromHome, feedbackFrom = null))
     }
@@ -181,7 +185,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
         if (page == SettingsPage.WIZARD) content?.onStart?.invoke()
-        if (page != null) return
+        if (page != null || wizardLeft) return
         val start = FirstRunHelp.wizardStart(this) ?: return
         // On a phone where the keyboard is in use already, its languages stay as they are.
         WizardUi.open(start, setLanguages = !FirstRunHelp.keyboardReady(this))
@@ -329,7 +333,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             LanguagesUi.restore(savedInstanceState)
             WizardUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
-            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.WIZARD
+            wizardLeft = savedInstanceState?.getBoolean(KEY_WIZARD_LEFT) == true
+        stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.WIZARD
         }
     }
 
@@ -337,6 +342,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_PAGE, page?.name)
         outState.putBoolean(KEY_STEP_FROM_HOME, stepFromHome)
+        outState.putBoolean(KEY_WIZARD_LEFT, wizardLeft && isChangingConfigurations)
         outState.putString(KEY_FEEDBACK_FROM, feedbackFrom?.name)
         outState.putBoolean(KEY_FEEDBACK_FROM_HOME, feedbackFromHome)
         LanguagesUi.save(outState)
@@ -379,6 +385,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         PartPlayer.stop()
         previewKeyboard.pauseLights()
         previewKeyboard.finishEntrance()
+        if (!isChangingConfigurations) wizardLeft = false
         super.onStop()
     }
 
@@ -571,6 +578,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         const val EXTRA_BACK_TO_APP = "back_to_app"
         private const val KEY_PAGE = "settings_page"
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
+        private const val KEY_WIZARD_LEFT = "wizard_left"
         private const val KEY_FEEDBACK_FROM = "feedback_from"
         private const val KEY_FEEDBACK_FROM_HOME = "feedback_from_home"
         /** The tallest preview (keys at 140%) is about 380dp; this leaves room for the options. */

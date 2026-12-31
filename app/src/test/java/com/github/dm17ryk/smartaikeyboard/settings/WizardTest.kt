@@ -414,7 +414,7 @@ class WizardTest {
     }
 
     @Test
-    fun `Back goes through the pages, and out of the first one for good`() {
+    fun `Back goes through the pages, and out of the first one`() {
         val controller = launch()
         val activity = controller.get()
         tap(activity, R.string.wizard_next)
@@ -427,6 +427,84 @@ class WizardTest {
         assertHome(activity)
         assertHome(reopen(controller).get())
         assertNothingOn()
+    }
+
+    /** Left with Back from the page [steps] taps of Next after the first one: the help page is asked at the next start. */
+    private fun leftWithBack(steps: Int) {
+        FirstRunHelp.keyboardReadyForTests = true
+        val controller = launch()
+        val activity = controller.get()
+        repeat(steps) { tap(activity, R.string.wizard_next) }
+        repeat(steps + 1) { back(activity) }
+        assertHome(activity)
+        focus(activity) // still the same visit
+        assertHome(activity)
+        val next = reopen(controller)
+        assertOn(WizardPage.HELP, next.get())
+        assertNothingOn()
+        tap(next.get(), R.string.wizard_help_not_now)
+        assertHome(reopen(next).get())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `left with Back on page 1, the help page is asked at the next start`() = leftWithBack(0)
+
+    @Test
+    fun `left with Back on page 2, the help page is asked at the next start`() = leftWithBack(1)
+
+    @Test
+    fun `left with Back on page 3, the help page is asked at the next start`() = leftWithBack(2)
+
+    @Test
+    fun `left with Back on page 4, the help page is asked at the next start`() = leftWithBack(3)
+
+    @Test
+    fun `closed on any page before the last, it still asks the help page`() {
+        var controller = launch()
+        for (page in listOf(WizardPage.KEYBOARD, WizardPage.LANGUAGES, WizardPage.FEEL)) {
+            controller = reopen(controller)
+            assertOn(page, controller.get())
+            tap(controller.get(), R.string.wizard_next)
+        }
+        controller = reopen(controller)
+        assertOn(WizardPage.HELP, controller.get())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `after Not now it never asks again, from the boxes too`() {
+        FirstRunHelp.keyboardReadyForTests = true
+        val controller = toHelp()
+        tap(controller.get(), R.string.wizard_help_choose)
+        tap(controller.get(), R.string.wizard_help_not_now)
+        assertOn(WizardPage.READY, controller.get())
+        assertHome(reopen(controller).get())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `left with Back it stays away on this visit, turned or not, and asks when the app is opened again`() {
+        FirstRunHelp.keyboardReadyForTests = true
+        val controller = launch()
+        back(controller.get())
+        controller.recreate()
+        idle()
+        focus(controller.get())
+        assertHome(controller.get())
+        controller.pause().stop().start().resume()
+        focus(controller.get())
+        assertOn(WizardPage.HELP, controller.get())
+    }
+
+    @Test
+    fun `left with Back while the keyboard is off, it asks once the keyboard is on`() {
+        val controller = launch()
+        back(controller.get())
+        val next = reopen(controller)
+        assertHome(next.get())
+        FirstRunHelp.keyboardReadyForTests = true
+        assertOn(WizardPage.HELP, reopen(next).get())
     }
 
     @Test

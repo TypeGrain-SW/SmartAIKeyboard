@@ -117,6 +117,22 @@ class FirstWizardStateTest {
     }
 
     @Test
+    fun `left with Back, only the help page is still asked, until it is answered`() {
+        start()
+        wizard.shown(WizardPage.LANGUAGES)
+        wizard.leave()
+        start()
+        assertNull(opens(ready = false))
+        assertEquals(WizardPage.HELP, opens(ready = true))
+        wizard.shown(WizardPage.HELP)
+        wizard.leave()
+        assertEquals(WizardPage.HELP, opens(ready = true))
+        wizard.shown(WizardPage.READY)
+        wizard.leave()
+        assertNull(opens(ready = true))
+    }
+
+    @Test
     fun `people who already use the keyboard never see it, and opening it from About changes nothing`() {
         start(lastUpdateTime = installed + 60_000L)
         assertNull(opens(ready = true))
