@@ -85,7 +85,7 @@ class QuickFixController(
         lastFix = null
         // The text first: ending the word refreshes the strip, whose reads would leave the tap's own one
         // no time in a slow app (#808). The word being typed is in the field already.
-        val field = host.limited { readField().also { host.finishWord() } }
+        val field = host.limited { RewriteEdit.pickable(readField()).also { host.finishWord() } }
         when (val plan = QuickFix.plan(tool, field, language, runner.modelReady)) {
             is QuickFix.Plan.Stop -> end(tool, language, plan.outcome)
             is QuickFix.Plan.Run -> start(plan.request)

@@ -1351,6 +1351,30 @@ class ReadLimitServiceTest {
         }
     }
 
+    @Test
+    fun `Use of a typed text's translation goes after the selection or nowhere when its report is late (#843)`() {
+        val text = ("x".repeat(100) + "bad ").repeat(40)
+        for (knob in withoutOffset) {
+            longField(text, 2_180, 2_183, knob)
+            call("openTranslate")
+            note()
+            reportAll()
+            val panel = field("translatePanel")!!
+            setPrivate(panel, "source", TranslateLogic.Source.Typed("hello"))
+            setPrivate(panel, "answer", "HELLO")
+            setPrivate(panel, "running", false)
+            reporting = false
+            field.setSelection(2_284, 2_287)
+            note()
+            tapPanel(panel, "getOnUse")
+            reporting = true
+            settle()
+            call("leavePanels", false)
+            settle()
+            assertTrue(changedAt(text), field.text.toString() in listOf(text, text.replaceRange(2_287, 2_287, "HELLO")))
+        }
+    }
+
     /** Where the field differs from [text], for a message: the field is long. */
     private fun changedAt(text: String): String {
         val now = field.text.toString()

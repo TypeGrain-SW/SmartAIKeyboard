@@ -22,8 +22,13 @@ object RewriteEdit {
     /**
      * The field around the cursor: [before] the selection, the [selected] text and what comes [after],
      * with the selection at [selStart]..[selEnd]. [before] and [after] are cut at [WINDOW] characters.
+     * [placed]: false when the texts are what the editor shows but nothing proves where they are in the field
+     * ([placeOf], #843): the positions then say nothing, no text is held to be at one ([holds]) and nothing is
+     * written by them ([write]).
      */
-    data class Field(val before: String, val selected: String, val after: String, val selStart: Int, val selEnd: Int) {
+    data class Field(
+        val before: String, val selected: String, val after: String, val selStart: Int, val selEnd: Int, val placed: Boolean = true,
+    ) {
         val text get() = before + selected + after
         /** Where [text] starts in the field. */
         val offset get() = selStart - before.length
@@ -57,6 +62,12 @@ object RewriteEdit {
             else -> Pick.Ok(Scope(start + lead, start + lead + text.length, text))
         }
     }
+
+    /**
+     * [field] as a tool may [pick] from it: null, as a field not read, when its place is not known ([Field.placed]),
+     * but where the text is too long all the same, which needs no place (#843).
+     */
+    fun pickable(field: Field?): Field? = field?.takeIf { it.placed || pick(it) == Pick.TooLong }
 
     /**
      * The answer without the blank around it. A one-line answer is trimmed. An answer of several lines
@@ -117,6 +128,7 @@ object RewriteEdit {
 
     /** Whether the part of the field read in [field] has exactly [text] at absolute position [start]. */
     fun holds(field: Field, start: Int, text: String): Boolean {
+        if (!field.placed) return false
         val from = start - field.offset
         val to = from + text.length
         val read = field.text
@@ -133,7 +145,8 @@ object RewriteEdit {
      * the selection at once (Android 12 and up, #808), else three. The Field's selection is where its text
      * sits: from the one read with an offset it is the editor's own, newer than a late report ([around], #834);
      * with [reportFresh] (no edit sent since the report) an answer that disagrees is checked first. From the
-     * three reads it is worked out from the text before the cursor ([placeOf], #842, #843).
+     * three reads it is worked out from the text before the cursor ([placeOf], #842, #843); not proven, the
+     * Field is not [Field.placed].
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW, reportFresh: Boolean = false): Field? {
         if (ic == null) return null
@@ -144,15 +157,16 @@ object RewriteEdit {
         if (start < 0 && before.length >= window) return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
-        val from = placeOf(ic, before, selected, after, start, window) ?: return null
+        val from = placeOf(ic, before, selected, after, start, window)
+            ?: return Field(before, selected, after, before.length, before.length + selected.length, placed = false)
         return Field(before, selected, after, from, from + selected.length)
     }
 
     /**
      * Where the selection starts, from an editor that does not say it with its text: [before], [selected] and
      * [after] are the texts just read, [start] the place last reported. That report may be old (a tap or a
-     * deletion whose report is still on its way, #843), so the place must be proven, or it is null and the tool
-     * writes nothing:
+     * deletion whose report is still on its way, #843), so the place must be proven, or it is null and nothing is
+     * written by it:
      * - less text before the cursor than asked for reaches the field's start, so its length is the place (#842),
      *   where the report or the keyboard's own edits say the same, or the report cannot be right;
      * - else two of three must agree: what the text read tells (that length; in a longer text its only place in
@@ -256,6 +270,7 @@ object RewriteEdit {
      * Not written: the selection goes back to where it was ([restore]) and false comes back.
      */
     fun write(ic: InputConnection, field: Field, edit: Edit, reported: IntRange? = null, cursor: IntRange? = null): Boolean {
+        if (!field.placed) return false
         ic.setSelection(edit.start, edit.end)
         val shown = shows(ic, field, edit.start, edit.end)
         if (shown == false || (shown == null && (!isAt(reported, field) || leavesSelection(field, edit)))) {
