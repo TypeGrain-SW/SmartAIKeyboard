@@ -1557,23 +1557,48 @@ class LlmKeyboardService : InputMethodService() {
         if (count == 0) slideStart = null
     }
 
-    /** Finishes the word being typed and notes where the cursor is, for [selectSlid]. */
+    /**
+     * Finishes the word being typed and notes where the cursor is, for [selectSlid].
+     *
+     * The report of a tap may still be on its way (#792). While reports of the keyboard's own edits are due, or
+     * the last one was late, the selection is read first. With every report in, the text before the cursor,
+     * which the slide reads anyway, tells: only where it is not the text before the cursor last reported
+     * ([slideFits]) is the selection read, so the usual slide reads nothing more.
+     */
     private fun startSlide(ic: InputConnection): SlideStart? {
         // Read before any edit: an edit makes the reported position stale.
-        val cursor = if (selectionFresh && selStart == selEnd && selStart >= 0) selStart else return null
+        if (!selectionFresh && (selectionUnsure || expected.openStates > 0) && !readSelection(ic)) return null
+        if (!selectionFresh || selStart != selEnd || selStart < 0) return null
         val word = session.currentWord
         knowFieldFirst()
-        ic.finishComposingText()
-        session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
+        // Not where the last report has the cursor, or text was selected whose report is late (#821).
+        if (!slideFits(before, word, selStart) && (!readSelection(ic) || selStart != selEnd)) return null
+        val cursor = selStart
         if (before.length > cursor) return null
-        // The word being typed is not before the cursor: the cursor moved or text was selected, and the
-        // report of it is still on its way (#821). The slide shows nothing, as with that report in.
-        if (!before.endsWith(word)) {
-            selectionFresh = false
-            return null
-        }
+        ic.finishComposingText()
+        // The user moved the cursor away from the word: it is left as it is and teaches nothing (#763).
+        session.reset(dropped = !before.endsWith(word))
         return SlideStart(cursor, before, whole = before.length < SLIDE_LOOKBACK || before.length == cursor).also { slideStart = it }
+    }
+
+    /** The selection read from the editor now, whatever was reported; false when it does not say. */
+    private fun readSelection(ic: InputConnection): Boolean {
+        selectionUnsure = true
+        return knowSelection(ic)
+    }
+
+    /**
+     * Whether [before], the text just read before the cursor, with [word] being typed, can be the text before
+     * [cursor], the last one reported. Short of what was asked for, it reaches the field's start, so its length
+     * is the cursor. In a longer text it is held against the field as the keyboard knows it; where that is not
+     * known, only the time since the last key tells whether a tap can have come ([tapCouldHappen]).
+     */
+    private fun slideFits(before: String, word: String, cursor: Int): Boolean {
+        if (!before.endsWith(word)) return false
+        if (before.length < SLIDE_LOOKBACK) return before.length == cursor
+        val known = expected.state ?: return !tapCouldHappen()
+        return known.selEnd == cursor && known.text.regionMatches(cursor - before.length, before, 0, before.length)
     }
 
     /**
