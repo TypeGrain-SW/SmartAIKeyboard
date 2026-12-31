@@ -75,9 +75,12 @@ Does the typist land as its owner does? Russian, two seeds, beyond the left and 
 
 ## What goes into the repository
 
-`PublicFit` cleans a fit before it is written: no dates, and no count under 5; a thin cell is joined with the one beside it.
-A total under 5 is left out (no `count`), with a rate that is the same for 1 as for 4. Nor can such a count be worked out as a total minus the rest of its
-table: the few left over are counted with the largest cell, and the wrong keys' counts are left out as a whole. So a fit from few logs can be written too.
+`PublicFit` cleans a fit before it is written: no dates, and every count in fives (under 5 is written as 0 or left out), so no sum or
+difference of the written numbers is a count of 1 to 4. Rates, and the chances of a lost press, are worked out again from the counts as written.
+A rate seen 1 to 4 times has no `count` and is the same for 1 as for 4 (2.5 / `of`); a chance under 0.01 is written with four digits, so it does not
+come out as none. Thin places and times are joined with their neighbours first. The cells of the touch shape add up to 100,000, whatever the number
+of presses. A fit from few logs can be written too.
+Not covered: the estimates worked out of the presses (offsets, times, the touch shape, `caught`, `otherwise`) are written as fitted.
 The short report (`-PsimFitReport`) is not cleaned, is written in any case, and stays outside.
 
 ## The check with known shapes

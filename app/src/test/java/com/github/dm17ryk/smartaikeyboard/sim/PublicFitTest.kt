@@ -115,100 +115,145 @@ class PublicFitTest {
         assertEquals(rate(5), clean(base.copy(gapPresses = rate(5))).gapPresses)
     }
 
-    @Test
-    fun `joined rows keep the rate raised for logs without letters`() {
-        val counts = mapOf("top" to 10, "middle" to 6, "bottom" to 4)
-        // 20 of 3,000 by row, 80 of 4,000 with the logs without letters: the rows' rates are three times as high.
-        val m = base.copy(missedSpace = rate(80, 4000), spacePlaces = places(missed = counts.mapValues { (_, n) -> rate(n).let { it.copy(rate = it.rate * 3) } }))
-        val rows = clean(m).spacePlaces!!.missedAfter
-        assertEquals(listOf(20), rows.values.map { it.count }.distinct())
-        rows.values.forEach { assertEquals(0.02, it.rate, 1e-9) }
-        // By presses: a row with more of them weighs more.
-        val uneven = mapOf("top" to Rate(4, 100, 0.12, true), "middle" to Rate(30, 2900, 0.03, true))
-        val joined = clean(base.copy(missedSpace = rate(80, 4000), spacePlaces = places(missed = uneven))).spacePlaces!!.missedAfter.getValue("top")
-        assertEquals((100 * 0.12 + 2900 * 0.03) / 3000, joined.rate, 1e-4)
+    /** Every whole number of a table in the written file, by its path; the shape's cells are no counts (see below). */
+    private fun counts(json: Any?, path: String = ""): List<Pair<String, Double>> = when (json) {
+        is Map<*, *> -> json.entries.flatMap { (k, v) -> counts(v, "$path/$k") }
+        is List<*> -> json.flatMap { counts(it, path) }
+        is Number -> if (!path.startsWith("/touchShape") && COUNT.containsMatchIn(path)) listOf(path to json.toDouble()) else emptyList()
+        else -> emptyList()
     }
 
-    @Test
-    fun `rows with fewer than five together do not say how many`() {
-        fun of(n: Int) = clean(base.copy(spaceForLetter = rate(0), spacePlaces = places(extra = mapOf("top" to rate(n), "middle" to rate(0), "bottom" to rate(0))))).spacePlaces!!.extraAfter
-        assertTrue(of(4).values.all { it.few })
-        assertEquals(1, (1..4).map(::of).distinct().size)
-        // Missed spaces known by row are few, those of all logs are not: the rows get the rate of all.
-        val missed = clean(base.copy(missedSpace = rate(60, 4000), spacePlaces = places(missed = mapOf("top" to Rate(3, 1003, 0.02, true), "middle" to rate(0))))).spacePlaces!!.missedAfter
-        assertTrue(missed.values.all { it.few && it.of == 4000 && it.rate == 0.015 })
+    private val COUNT = Regex("/(count|counts|of|n|presses|lost)$|/(letterForSpace|spaceForLetter)/[a-z0-9]+:[a-z]+$|^/(source|substitutionDirections|landed/wrongKeys)/")
+
+    private fun written(m: TypistModel) = Json.parse(json(PublicFit.of(m)))
+
+    /**
+     * What a reader can work out: sums and differences of the numbers in the file. All of them in fives, no sum or
+     * difference of any can be 1 to 4, whatever tables they come from.
+     */
+    private fun assertNothingToWorkOut(m: TypistModel) {
+        val all = counts(written(m))
+        assertTrue(all.size > 20)
+        assertEquals(emptyList<Pair<String, Double>>(), all.filter { it.second % PublicFit.MIN_COUNT != 0.0 })
     }
 
-    @Test
-    fun `what was left out of a table is not the total minus the rest`() {
-        val m = base.copy(
-            letterForSpace = rate(32), spaceForLetter = rate(40), missedSpace = rate(53),
-            slips = base.slips + mapOf(SlipKind.NEIGHBOUR to rate(100), SlipKind.OTHER_SUBSTITUTION to rate(20), SlipKind.OMISSION to rate(33)),
-            substitutionDirections = mapOf("E" to 90, "W" to 27, "N" to 3),
+    /** A rate and its base say no more than the numbers beside them: it is worked out from those. */
+    private fun assertRatesOfWhatIsWritten(m: TypistModel) {
+        val c = PublicFit.of(m)
+        val plain = c.slips.values + c.letterForSpace + c.spaceForLetter + c.missedSpace + c.gapPresses + c.spacePlaces!!.extraAfter.values
+        for (r in plain) {
+            if (r.of == 0) continue
+            val expected = if (r.few) 2.5 / r.of else if (r.count == 0) minOf(r.rate, 1.0 / r.of) else r.count.toDouble() / r.of
+            assertEquals("$r", expected, r.rate, 1e-4)
+        }
+    }
+
+    private fun cells(vararg counts: Double) = TouchCells(List(counts.size + 1) { -0.5 + it * 0.05 }, counts.toList())
+
+    /** A fit with the pairs of #1193 in it: three presses on the keys at the ends of a row, three letters in no row, and so on. */
+    private fun telling(hidden: Int): TypistModel {
+        val rows = listOf("top", "middle", "bottom")
+        val bell = cells(*DoubleArray(20) { 500.0 + it })
+        return base.copy(
+            source = mapOf("touchPoints" to 30_000 + hidden, "letterPresses" to 30_000 + hidden, "spaces" to 6000 + hidden, "touchPointsByLayout" to mapOf("ru" to 30_000 + hidden)),
+            slips = base.slips + (SlipKind.TRANSPOSITION to rate(hidden, 30_000)),
+            letterForSpace = rate(10 + hidden, 6000), missedSpace = rate(30 + hidden, 6000),
             spacePlaces = places(
-                mapOf("left1:bottom" to 10, "middle:bottom" to 20, "middle:top" to 2), mapOf("middle:bottom" to 17),
-                mapOf("top" to rate(20), "middle" to rate(30)), mapOf("top" to rate(20)),
+                missed = rows.associateWith { rate(10 + hidden, 2000) },
+                extra = rows.associateWith { rate(hidden, 10_000) },
             ),
-            lost = listOf(LostBin(0, 80, 50, 10, 0.1), LostBin(80, null, 900, 20, 0.02)),
+            touchCounts = TouchCounts(
+                rows.associateWith { cells(100.0, 200.0) }, rows.associateWith { cells(100.0, 200.0 + hidden) },
+                emptyMap(), emptyMap(), mapOf("withTheirTouch" to 100 + hidden),
+            ),
+            touchShape = TouchShape(rows.associateWith { RowTouch(TouchAxis(bell, bell), TouchAxis(cells(*DoubleArray(20) { 500.0 + it + if (it == 0) hidden.toDouble() else 0.0 }), bell)) }, 0.7, 0.0002),
         )
+    }
+
+    @Test
+    fun `no hidden count can be worked back from the file`() {
+        for (hidden in 1..4) {
+            val m = telling(hidden)
+            assertNothingToWorkOut(m)
+            assertRatesOfWhatIsWritten(m)
+            val c = PublicFit.of(m)
+            val across = c.touchCounts!!.across.getValue("top").n
+            val along = c.touchCounts.along.getValue("top").n
+            assertNotThin("presses on the keys at the ends of a row", (along - across).toInt())
+            assertNotThin("letters in no row", (c.source["letterPresses"] as Number).toInt() - c.spacePlaces!!.extraAfter.values.sumOf { it.of })
+            // The shape's cells add up to the same, however many presses were behind them.
+            for (row in c.touchShape!!.rows.values) for (axis in listOf(row.across, row.along)) {
+                assertEquals(100_000.0, axis.drawn.n, 1.0)
+                assertEquals(100_000.0, axis.cells.n, 1.0)
+            }
+        }
+    }
+
+    @Test
+    fun `the touch shape lands where it did before it was cleaned`() {
+        val before = telling(3).touchShape!!.rows.getValue("top").along
+        val after = PublicFit.of(telling(3)).touchShape!!.rows.getValue("top").along
+        for (x in listOf(-0.45, -0.2, 0.0, 0.2, 0.45)) assertEquals(before.at(x), after.at(x), 1e-9)
+    }
+
+    @Test
+    fun `the rows' rates stay at the level of all spaces missed`() {
+        // 20 of 3,000 by row, 80 of 4,000 with the logs without letters: the rows' rates are three times as high.
+        val counts = mapOf("top" to 10, "middle" to 6, "bottom" to 4)
+        val m = base.copy(missedSpace = rate(80, 4000), spacePlaces = places(missed = counts.mapValues { (_, n) -> rate(n).let { it.copy(rate = it.rate * 3) } }))
         val c = clean(m)
-        val p = c.spacePlaces!!
-        assertNotThin("letters for spaces", c.letterForSpace.count - p.letterForSpace.values.sum())
-        assertNotThin("spaces for letters", c.spaceForLetter.count - p.spaceForLetter.values.sum() - p.extraAfter.values.sumOf { it.count })
-        val rows = p.missedAfter.values
-        assertNotThin("missed spaces", c.missedSpace.count - if (rows.distinct().size == 1) rows.first().count else rows.sumOf { it.count })
-        assertNotThin("directions", 120 - c.substitutionDirections.values.sum())
-        assertNotThin("lost presses", 33 - c.lost.sumOf { it.lost })
-        // Both kinds have directions, one of them is too rare to tell: the directions do not tell it either.
-        val rare = clean(m.copy(slips = m.slips + (SlipKind.OTHER_SUBSTITUTION to rate(3)), substitutionDirections = mapOf("E" to 76, "W" to 27)))
-        assertNotThin("directions", rare.substitutionDirections.values.sum() - 100)
-        // Eight in all, six of them a space too many, two for a letter.
-        val two = clean(m.copy(spaceForLetter = rate(8), spacePlaces = places(spaceForLetter = mapOf("middle:bottom" to 2), extra = mapOf("top" to rate(6)))))
-        assertNotThin("spaces for letters", two.spaceForLetter.count - two.spacePlaces!!.extraAfter.values.sumOf { it.count })
-        assertNotEquals(0.006, two.spacePlaces.extraAfter.getValue("top").rate, 1e-9)
+        val rows = c.spacePlaces!!.missedAfter
+        assertTrue("four is too few to say", rows.getValue("bottom").few)
+        assertEquals(c.missedSpace.rate, rows.values.sumOf { it.rate * it.of } / rows.values.sumOf { it.of }, 1e-4)
+        assertTrue(rows.getValue("top").rate > rows.getValue("middle").rate)
     }
 
     @Test
-    fun `presses left out of a level are not the total minus the rest`() {
-        fun n(n: Int) = base.global.copy(n = n)
-        fun t(n: Int) = base.hold.getValue("all").copy(n = n)
-        val c = clean(base.copy(
-            source = mapOf("touchPoints" to 500, "touchPointsByLayout" to mapOf("en" to 447, "he" to 3, "ru" to 50)),
-            global = n(500), residual = n(500), rows = mapOf("top" to n(200), "middle" to n(296)), groups = mapOf("top:middle" to n(198), "middle:middle" to n(296)),
-            keys = mapOf("en:a" to n(446), "ru:а" to n(50)), moves = mapOf("same" to n(498)), hold = mapOf("near" to t(497), "all" to t(500)),
-            interval = mapOf("near" to t(300), "toSpace" to t(80), "all" to t(304)),
-        ))
-        assertNotThin("rows", 500 - c.rows.values.sumOf { it.n })
-        for (row in c.rows) assertNotThin("groups", row.value.n - c.groups.filterKeys { it.startsWith(row.key + ":") }.values.sumOf { it.n })
-        @Suppress("UNCHECKED_CAST")
-        val layouts = (c.source["touchPointsByLayout"] as Map<String, Number>).mapValues { it.value.toInt() }
-        assertEquals(setOf("en", "ru"), layouts.keys)
-        assertNotThin("layouts", 500 - layouts.values.sum())
-        for ((id, all) in layouts) assertNotThin("keys", all - c.keys.filterKeys { it.startsWith("$id:") }.values.sumOf { it.n })
-        assertNotThin("moves", 500 - c.moves.values.sumOf { it.n })
-        assertNotThin("holds", 500 - c.hold.getValue("near").n)
-        assertNotThin("intervals", 304 - c.interval.getValue("near").n)
-        assertEquals("a level keeps its numbers", base.global.mx, c.rows.getValue("top").mx, 1e-9)
-        assertEquals(0, clean(base.copy(interval = mapOf("all" to t(3)))).interval.getValue("all").n)
+    fun `a slip too rare to say among very many letters does not become none (#1193)`() {
+        val c = clean(base.copy(slips = base.slips + (SlipKind.TRANSPOSITION to rate(2, 200_000))))
+        val r = c.slips.getValue(SlipKind.TRANSPOSITION)
+        assertTrue(r.few)
+        assertEquals(2.5 / 200_000, r.rate, 1e-8)
+        assertEquals(5.0 / 1_000_000, clean(base.copy(gapPresses = rate(5, 1_000_000))).gapPresses.rate, 1e-8)
     }
 
     @Test
-    fun `wrong keys are left out as a whole when one of their counts is under five or can be worked out`() {
-        val cells = TouchCells(listOf(0.5, 0.6), listOf(100.0))
-        fun counts(one: Int, several: Int, touch: Int, read: Int = 50) = base.copy(
-            slips = base.slips + (SlipKind.NEIGHBOUR to rate(one)),
-            touchCounts = TouchCounts(mapOf("top" to cells), mapOf("top" to cells), mapOf("top/right" to cells), mapOf("top/right" to cells),
-                linkedMapOf("inWordsWithOneSlip" to one, "inWordsWithSeveral" to several, "withTheirTouch" to touch, "withoutLetters" to 0, "wordsWithSeveralRead" to read, "wordsWithSeveralNotRead" to 0)),
+    fun `the rate of a slip never seen does not say how many letters were counted`() {
+        val c = clean(base.copy(slips = base.slips + (SlipKind.TRANSPOSITION to Rate.of(0, 1003, 0.002))))
+        assertEquals(1.0 / 1005, c.slips.getValue(SlipKind.TRANSPOSITION).rate, 5e-7)
+    }
+
+    @Test
+    fun `a fit with anonymous presses and a few known letters in a row is written (#1193)`() {
+        val lines = ArrayList<String>()
+        var t = 1_796_000_000_000L
+        fun key(json: String) { t += 200; lines += """{"e":"key","mode":"ALPHA",$json,"t":$t}""" }
+        repeat(60) { key(""""k":"letter","row":"top","dx":0.1,"dy":0.1,"hold":80""") }
+        listOf("q", "w", "e").forEach { key(""""k":"$it","dx":0.1,"dy":0.1,"hold":80""") }
+        key(""""k":"SPACE"""")
+        val m = fitOf(lines)
+        val out = File(tmp.root, "anon.json")
+        SimTools.writeFit(m, null, out, File(tmp.root, "anon.txt"))
+        assertEquals(emptyList<String>(), PublicFit.problems(Json.parse(out.readText(Charsets.UTF_8))))
+        clean(m)
+    }
+
+    @Test
+    fun `the report counts another letter meant on both sides (#1193)`() {
+        val m = base.copy(touchShape = TouchShape(emptyMap(), 0.5, 0.001))
+        assertTrue("another letter meant 2.000 per 1000" in FitReport.text(m, null))
+    }
+
+    @Test
+    fun `wrong keys are counted in fives, and none of their sums says a small number`() {
+        val m = base.copy(
+            slips = base.slips + (SlipKind.NEIGHBOUR to rate(3)),
+            touchCounts = TouchCounts(mapOf("top" to cells(100.0)), mapOf("top" to cells(100.0)), mapOf("top/right" to cells(7.0)), mapOf("top/right" to cells(7.0)),
+                linkedMapOf("inWordsWithOneSlip" to 3, "inWordsWithSeveral" to 4, "withTheirTouch" to 7, "withoutLetters" to 0, "wordsWithSeveralRead" to 2, "wordsWithSeveralNotRead" to 1)),
         )
-        fun kept(m: TypistModel) = clean(m).touchCounts!!.let { assertEquals(setOf("top"), it.across.keys); it.wrong.isNotEmpty() && it.wrongAcross.isNotEmpty() && it.wrongAlong.isNotEmpty() }
-        assertTrue(kept(counts(60, 60, 100)))
-        assertFalse("three in words with one slip", kept(counts(3, 100, 100)))
-        assertFalse("two words read", kept(counts(60, 60, 100, read = 2)))
-        assertFalse("three without their touch", kept(counts(53, 50, 100)))
-        assertTrue(kept(counts(60, 60, 103)))
-        assertEquals("three on a side without cells are not counted", 100, clean(counts(60, 60, 103)).touchCounts!!.wrong["withTheirTouch"])
+        assertNothingToWorkOut(m)
+        assertTrue(clean(m).slips.getValue(SlipKind.NEIGHBOUR).few)
     }
-
     @Test
     fun `the committed fit is as clean as it gets, and stays as it is`() {
         val text = File(TestData.resourceDir, TypistModel.RESOURCE).readText(Charsets.UTF_8).replace("\r\n", "\n")

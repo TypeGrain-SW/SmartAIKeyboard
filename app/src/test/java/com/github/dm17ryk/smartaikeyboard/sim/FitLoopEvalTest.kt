@@ -122,7 +122,8 @@ class FitLoopEvalTest {
 
     @Test
     fun `a typist that often misses up and down as well comes back from a log as the phone writes it`() {
-        val m = SimTypists.model
+        // The fit the limits below were set with: one draw of typing, so any other rounding of its rates is another draw.
+        val m = SimTypists.modelOf20261231
         val lang = SimLanguage.load("ru")
         val far = known(m, SHAPES.last().second!!) { y -> 0.9 * bell((y - 0.08) / 0.16) / 0.16 + 0.1 * bell((y - 0.08) / 0.4) / 0.4 }
         val start = System.nanoTime()

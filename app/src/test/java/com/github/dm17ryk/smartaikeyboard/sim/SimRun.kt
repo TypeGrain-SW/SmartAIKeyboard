@@ -140,6 +140,12 @@ internal object SimTypists {
      */
     val modelOf20261211: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, "sim/typist_fitted_2026-12-11.json")) }
 
+    /**
+     * The fit of 2026-12-31, as it was before all its counts were written in fives (#1193): for the gates whose
+     * numbers were made with it. The committed fit has the same statistics, a little differently rounded.
+     */
+    val modelOf20261231: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, "sim/typist_fitted_2026-12-31.json")) }
+
     fun fitted(lang: SimLanguage, kind: TypistKind = TypistKind.OWNER, fit: TypistModel = model): TypistFactory =
         { kb, rnd -> FittedTypist(kb, fit, rnd, lang.layoutId, kind) }
 
