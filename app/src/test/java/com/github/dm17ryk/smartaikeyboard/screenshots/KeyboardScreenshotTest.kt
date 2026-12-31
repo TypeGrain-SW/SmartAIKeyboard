@@ -453,7 +453,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // The panels' longer messages (#883): Russian, also in a large font, and Hebrew, right to left.
             val messages = listOf(Look.LIGHT, Look.LARGE_FONT).map { KeyboardCase(KeyboardScreen.STYLE_FAILED_RU, Device.PHONE, it) } +
                 KeyboardCase(KeyboardScreen.TRANSLATE_PACK_HE, Device.PHONE, Look.RTL)
-            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + messages + spaceKeys + height + large + largeLayout + currency + lens
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + messages + spaceKeys + height + large + largeLayout + currency + lens + tabletKeys
         }
     }
 }
