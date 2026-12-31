@@ -32,10 +32,12 @@ internal class PreviewBubble(context: Context) {
 
     /** Puts [tile] on [background] into the bubble and returns the size it wants. */
     fun fill(tile: TextView, background: Drawable, padding: Int): Pair<Int, Int> {
-        box.removeAllViews()
+        if (tile.parent !== box) {
+            box.removeAllViews()
+            box.addView(tile)
+        }
         box.setPadding(padding, padding, padding, padding)
         box.background = background
-        box.addView(tile)
         box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         return box.measuredWidth to box.measuredHeight
     }
@@ -52,7 +54,7 @@ internal class PreviewBubble(context: Context) {
         box.pivotY = 0f
         box.visibility = View.VISIBLE
         shown = true
-        move(from = 0f, to = 1f) {}
+        move(from = 0f, to = 1f) { box.scaleX = 1f; box.scaleY = 1f }
     }
     /** The bubble fades out. */
     fun hide() {
@@ -68,7 +70,11 @@ internal class PreviewBubble(context: Context) {
         box.visibility = View.INVISIBLE
     }
 
-    /** The system's own way in and out of a popup below its anchor's top (grow_fade_in, shrink_fade_out), as the preview had. */
+    /**
+     * The system's own way in and out of a popup below its anchor's top (grow_fade_in, shrink_fade_out), as the preview had.
+     * It ends with the fade (#1120): the rest of the scale is under a tenth of a pixel on the way in and unseen on the way out,
+     * but each of its frames draws a second window beside the keyboard's.
+     */
     private fun move(from: Float, to: Float, atEnd: () -> Unit) {
         stopMotion()
         fun part(what: Property<View, Float>, a: Float, b: Float, ms: Long, way: TimeInterpolator) =
@@ -76,8 +82,8 @@ internal class PreviewBubble(context: Context) {
         val small = { t: Float -> SMALL + (1f - SMALL) * t }
         val set = AnimatorSet()
         set.playTogether(
-            part(View.SCALE_X, small(from), small(to), SCALE_MS, DecelerateInterpolator(2.5f)),
-            part(View.SCALE_Y, small(from), small(to), SCALE_MS, DecelerateInterpolator(2.5f)),
+            part(View.SCALE_X, small(from), small(to), FADE_MS, SCALE_WAY),
+            part(View.SCALE_Y, small(from), small(to), FADE_MS, SCALE_WAY),
             part(View.ALPHA, from, to, FADE_MS, DecelerateInterpolator(1.5f)),
         )
         set.addListener(object : AnimatorListenerAdapter() {
@@ -93,5 +99,7 @@ internal class PreviewBubble(context: Context) {
         const val SMALL = 0.9f
         const val SCALE_MS = 220L
         const val FADE_MS = 150L
+        /** The scale's way over [SCALE_MS], as far as it gets in [FADE_MS]. */
+        val SCALE_WAY = DecelerateInterpolator(2.5f).let { way -> TimeInterpolator { way.getInterpolation(it * FADE_MS / SCALE_MS) } }
     }
 }

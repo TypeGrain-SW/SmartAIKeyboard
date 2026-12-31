@@ -78,6 +78,10 @@
     <string name="tool_emoji">Эмодзи</string>
     <string name="tool_settings">Настройки</string>
     <string name="tool_one_handed">Одной рукой</string>
+    <string name="tool_keyboard_mode">Вид</string>
+    <string name="tool_keyboard_mode_desc">Вид клавиатуры</string>
+    <string name="modes_for_upright">Для вертикального экрана; для горизонтального выбор свой.</string>
+    <string name="modes_for_sideways">Для горизонтального экрана; для вертикального выбор свой.</string>
     <string name="tool_picture_art">Картинка в арт</string>
     <string name="tool_draw_me">Нарисуй меня</string>
     <string name="tool_incognito">Инкогнито</string>

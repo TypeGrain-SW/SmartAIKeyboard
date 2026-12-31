@@ -331,7 +331,7 @@ object KeyboardSize {
     /**
      * Width of the area behind the keys on a screen [screenWidthPx] wide: the row inside the side
      * padding, no wider than [maxKeysPx] (#264), or in one-handed mode (#30) the share of it the side
-     * strip leaves the keys, as [com.github.dm17ryk.smartaikeyboard.ime.OneHandedController] lays it out.
+     * strip leaves the keys, as [com.github.dm17ryk.smartaikeyboard.ime.KeyboardModeController] lays it out.
      */
     fun backdropWidthPx(
         screenWidthPx: Int,
@@ -385,7 +385,7 @@ object KeyboardSize {
     ): Int {
         val large = if (style.largeKeysLayout && style.largeNumberRow) {
             val fit = windowFit(style, density, window.rowsPx)
-            // Match OneHandedController and DynamicKeyboardView: an unconstrained row uses the display width.
+            // Match KeyboardModeController and DynamicKeyboardView: an unconstrained row uses the display width.
             val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density, maxKeysWidthPx(style, density, fit, window))
             val width = split.keysWidthPx.takeIf { it > 0 } ?: window.widthPx
             largeKeysFit(style, density, fit, width, largeKeysAcross)

@@ -47,7 +47,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - **Backup and restore** saves your settings and words to a file you keep, with an optional password, and brings them back on a new phone.
 
 **Tools above the keys**
-- A toolbar with your pinned tools and a grid button for all of them: Fix & style, Translate, Fix errors, Punctuation, Clipboard, Edit text, Next language, Emoji, Settings, One-handed, Incognito, Picture to art and Draw me. Drag the dots at its left end to resize the keyboard.
+- A toolbar with your pinned tools and a grid button for all of them: Fix & style, Translate, Fix errors, Punctuation, Clipboard, Edit text, Next language, Emoji, Settings, One-handed, Modes, Incognito, Picture to art and Draw me. Drag the dots at its left end to resize the keyboard.
 - **Translate:** pick From and To, or let Detect find the language. Translation runs on the phone with Google ML Kit language packs, or with the optional on-device AI model for other languages. Translations with the ML Kit packs are powered by [Google Translate](https://cloud.google.com/translate). For fun, To also offers Morse code, Braille, runes, upside-down text, ASCII-art banners and more.
 - **Fix & style:** fix spelling and punctuation, rewrite the text in another tone (Formal, Casual, Literary, Gen Z and more) or a playful slang or verse, or give your own instruction. **Fix errors** and **Punctuation** also work in one tap from the toolbar.
 - **On-device AI:** Gemma by default, or a model you pick from a catalogue of Hugging Face models or add as a GGUF file. It is optional and runs on the phone.
@@ -56,7 +56,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - **Clipboard history:** copied texts as cards. Tap to paste, pin the ones you want to keep. The last copied text also waits on the toolbar for a one-tap paste.
 - **Emoji panel** with categories, recent emoji and skin tones.
 - **Edit text** panel: arrows, Home, End, Select, Select all, Copy, Cut, Paste, Undo and Redo.
-- **One-handed mode:** narrower keys at the left or right edge.
+- **One-handed mode:** narrower keys at the left or right edge, chosen separately for the screen upright and sideways.
 
 **Look and feel**
 - More than 80 themes in 14 collections, each with a light and a dark side, in System, Light, Dark or AMOLED mode, plus Material You, which follows your wallpaper colors.

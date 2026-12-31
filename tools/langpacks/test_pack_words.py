@@ -120,6 +120,9 @@ class ReadText(unittest.TestCase):
         self.assertFalse(read_text.is_prose('Pérez Gómez Ruiz Soto Vega', es, common))  # a list
         self.assertFalse(read_text.is_prose('la · · es de', es, common))  # another language
         self.assertFalse(read_text.is_prose('LA CASA ES DE ANA', es, common))
+        ten = 'და ' + 'სახლი ' * 9
+        self.assertTrue(read_text.is_prose(ten.strip(), letters('ka'), {'და'}))  # one common word in ten is enough there
+        self.assertFalse(read_text.is_prose('es ' + 'casa ' * 9, es, {'es'}))
 
     def test_an_article_gives_sentences_without_titles_in_italics(self):
         wiki = "== La lista ==\n* La casa es de Ana.\nLa casa de ''The Wall'' es de Ana. La casa es de"
@@ -207,6 +210,26 @@ class Words(unittest.TestCase):
         cleaner = pack_words.Cleaner(forms('', 'tr'), forms('', 'tr'), .5, marked=make_pack.hidden_letters('tr'), own=pack_words.OWN_WORDS['tr'])
         self.assertEqual(cleaner.accents(words), {'cok': 'accent çok', 'aldi': 'accent aldı', 'ılk': 'accent ilk', 'ısım': 'accent isim'})
         self.assertEqual(pack_words.plain_letters('ışı', {'ş'}), 'ısı')  # only where the language's letters have it
+
+    def test_a_stock_name_without_capitals_counts_by_wikipedia_alone(self):
+        talk, wiki = forms('ტომი სახლი', 'ka'), forms('სახლი ' * 9 + 'ტომი', 'ka', 300)
+        cleaner = pack_words.Cleaner(talk, wiki, 0.5, lang='ka')
+        self.assertTrue(cleaner.is_talked_name('ტომი'))
+        self.assertFalse(cleaner.is_talked_name('სახლი'))
+        self.assertAlmostEqual(cleaner.frequency('ტომი'), wiki.share('ტომი'))
+        self.assertAlmostEqual(cleaner.frequency('სახლი'), (talk.share('სახლი') + wiki.share('სახლი')) / 2)
+
+    def test_the_joined_form_of_a_name(self):
+        text = '\n'.join(['o Tomun evi'] * 9 + ['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9 + ['bu bir-biri idi'] * 3 + ['bu birbiri idi'] * 9)
+        cleaner = pack_words.Cleaner(forms(text, 'az'), forms('', 'az'), .5, lang='az')
+        self.assertEqual(cleaner.joined(['tom', 'tom-un', 'tomun', 'bir-biri', 'birbiri']), {'tom-un': 'joined tomun'})
+        # Left out as a name of too few pages, the joined form comes back; one that Tatoeba hardly has does not count.
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (True, False))
+        text = '\n'.join(['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9)
+        cleaner = pack_words.Cleaner(forms(text, 'az'), forms('\n'.join(['o Tomun evi'] * 100), 'az'), .5, lang='az')
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (False, True))
 
     def test_an_azerbaijani_word_without_its_letters(self):
         words = {'ile': 1, 'ilə': 200, 'artiq': 1, 'artıq': 200, 'cin': 1, 'çin': 200}

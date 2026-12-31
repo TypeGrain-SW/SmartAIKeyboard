@@ -106,6 +106,8 @@ object BackupContents {
                 TypingPrefs.KEY_LANGUAGES to STRING,
                 TypingPrefs.KEY_LANGUAGE_LAYOUTS to STRING,
                 TypingPrefs.KEY_SHARED_PAGE to BOOLEAN,
+                TypingPrefs.KEY_MODE_UPRIGHT to STRING,
+                TypingPrefs.KEY_MODE_SIDEWAYS to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
                 TypingPrefs.KEY_ONE_HANDED_SIDE to STRING,
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,

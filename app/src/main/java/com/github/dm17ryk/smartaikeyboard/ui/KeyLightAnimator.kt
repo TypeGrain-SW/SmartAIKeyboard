@@ -54,6 +54,13 @@ class KeyLightAnimator {
         var legend = palette.legend
         /** The corner-symbol color last handed to [onHint]. */
         var hintShown = hint
+        /** The corner symbol as the key is built ([builtHint]). */
+        var hintBuilt = hint
+        /** The last answer of [legendOf] and what it was asked for: most keys keep theirs from frame to frame (#1120). */
+        var legendKnown = false
+        var knownLight = 0
+        var knownDown = false
+        var knownLegend = 0
         val lit get() = down || kept
     }
 
@@ -110,6 +117,8 @@ class KeyLightAnimator {
         effect = style.lights
         brightness = style.lightPct / 100f
         lighting = style.lighting
+        // What the keys were told with the settings before does not hold any more.
+        for (k in keys) { k.legendKnown = false; k.hintBuilt = builtHint(k) }
         accent = style.theme.accent
         resolvePress()
     }
@@ -139,7 +148,8 @@ class KeyLightAnimator {
         val glow = if (palette == accent) Reflections.surfaceGlow(palette.top) else 0
         val lit = Lit(cap, onLegend, palette, glow, function, hint, hintShare, onHint)
         lit.legend = legendOf(lit, 0)
-        lit.hintShown = builtHint(lit)
+        lit.hintBuilt = builtHint(lit)
+        lit.hintShown = lit.hintBuilt
         if (glow != 0) hasGlow = true
         keys += lit
         cap.onLightPress = { down -> pressed(lit, down) }
@@ -241,7 +251,10 @@ class KeyLightAnimator {
                 k.cap.setReflection(shine, 4 * i)
                 k.onHint?.let { set ->
                     // The wash is strongest at the edges, near the corner symbol: keep it readable where it sits.
-                    val c = KeyLights.reflectedHint(k.palette, k.hint, lighting.backlightPct, k.down, shine, 4 * i, k.hintShare)
+                    // With no wash on the key it is the hint the key is built with.
+                    val washed = (shine[4 * i] or shine[4 * i + 1] or shine[4 * i + 2] or shine[4 * i + 3]) != 0
+                    val c = if (!washed) k.hintBuilt
+                        else KeyLights.reflectedHint(k.palette, k.hint, lighting.backlightPct, k.down, shine, 4 * i, k.hintShare)
                     if (c != k.hintShown) { k.hintShown = c; set(c) }
                 }
             }
@@ -328,8 +341,11 @@ class KeyLightAnimator {
 
     /** The legend of [k] under [light], readable on its face as drawn (pressed or not), with the #161 settings. */
     private fun legendOf(k: Lit, light: Int): Int {
+        if (k.legendKnown && k.knownLight == light && k.knownDown == k.down) return k.knownLegend
         val strength = if (k.function) lighting.functionLegendPct else FULL
-        return KeyLights.backlitLegend(k.palette, light, lighting.backlightPct, k.down, strength)
+        val legend = KeyLights.backlitLegend(k.palette, light, lighting.backlightPct, k.down, strength)
+        k.knownLegend = legend; k.knownLight = light; k.knownDown = k.down; k.legendKnown = true
+        return legend
     }
 
     private companion object {

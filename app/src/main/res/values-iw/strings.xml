@@ -79,6 +79,10 @@
     <string name="tool_emoji">אמוג׳י</string>
     <string name="tool_settings">הגדרות</string>
     <string name="tool_one_handed">יד אחת</string>
+    <string name="tool_keyboard_mode">מצבים</string>
+    <string name="tool_keyboard_mode_desc">מצב מקלדת</string>
+    <string name="modes_for_upright">למסך זקוף; למסך לרוחב יש בחירה משלו.</string>
+    <string name="modes_for_sideways">למסך לרוחב; למסך זקוף יש בחירה משלו.</string>
     <string name="tool_picture_art">תמונה לאמנות</string>
     <string name="tool_draw_me">ציירו אותי</string>
     <string name="tool_incognito">אנונימי</string>

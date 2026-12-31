@@ -24,8 +24,10 @@
     <string name="typing_key_preview">אות מוגדלת בזמן הלחיצה</string>
     <string name="typing_privacy_section">פרטיות</string>
     <string name="typing_incognito_note">כשהמצב מופעל, שום דבר שאתם מקלידים לא נלמד, והעתקות חדשות לא נשמרות בהיסטוריית לוח ההעתקה. המתג זמין גם בכלי „אנונימי” בחלונית הכלים.</string>
-    <string name="typing_one_handed_section">מצב יד אחת</string>
-    <string name="typing_one_handed_note">מקשים צרים יותר בצד אחד של המסך, להקלדה באגודל אחד. הכפתורים לידם מעבירים את המקשים לצד השני או מחזירים אותם לרוחב מלא. זמין גם בחלונית הכלים.</string>
+    <string name="typing_mode_section">מצב מקלדת</string>
+    <string name="typing_mode_upright">מסך זקוף</string>
+    <string name="typing_mode_sideways">מסך לרוחב</string>
+    <string name="typing_mode_note">„שמאל” ו„ימין” מצרים את המקשים ומזיזים אותם לקצה אחד, להקלדה באגודל אחד. הכפתורים לידם מעבירים את המקשים לצד השני או מחזירים אותם לרוחב מלא. זמין גם בחלונית הכלים.</string>
     <string name="typing_toolbar_section">סרגל הכלים</string>
     <string name="typing_group_tools">קיבוץ הכלים</string>
     <string name="typing_group_tools_note">מופעל: בסרגל שמעל המקשים מוצג לחצן רשת; הקישו עליו כדי לראות את הכלים שלכם. בזמן ההקלדה ההצעות והרשת חולקות את הסרגל. כבוי: הכלים המוצמדים תמיד בסרגל.</string>

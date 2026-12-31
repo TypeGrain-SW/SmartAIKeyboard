@@ -14,8 +14,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
+import com.github.dm17ryk.smartaikeyboard.settings.label
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
@@ -24,11 +26,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
  * tools are not grouped, #160): every tool as a tile.
  * A tap uses the tool; touch and hold pins it to the toolbar or takes it off. Pinned tiles have an
  * accent outline; a switch that is on (Incognito) is filled with the accent. ABC goes back to the keys.
+ * The Keyboard mode tool puts the modes (#1123) in place of the tools, the one in use filled ([showModes]).
  */
 class ToolsPanelView(context: Context) : LinearLayout(context) {
 
     var onTool: (Tool) -> Unit = {}
     var onPin: (Tool) -> Unit = {}
+    /** A mode's tile was tapped, also the one in use. */
+    var onMode: (KeyboardMode) -> Unit = {}
     var onAbc: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
@@ -43,6 +48,12 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private var pinned = emptyList<Tool>()
     private var switchedOn = emptySet<Tool>()
     private var leftOut = emptySet<Tool>()
+    /** The modes shown in place of the tools; empty while the tools are shown. */
+    private var modes = emptyList<KeyboardMode>()
+    private var mode = KeyboardMode.STANDARD
+
+    /** The tiles are the keyboard's modes, not the tools. */
+    val showsModes: Boolean get() = modes.isNotEmpty()
 
     private val grid = ToolsGridView(context).apply { setPadding(dp(6), dp(4), dp(6), dp(4)) }
     private val note = BarNote(context)
@@ -81,6 +92,20 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         rebuild()
     }
 
+    /** Shows [modes] as tiles in place of the tools, [current] filled as the one in use. */
+    fun showModes(modes: List<KeyboardMode>, current: KeyboardMode) {
+        this.modes = modes
+        mode = current
+        rebuild()
+    }
+
+    /** Back from the modes to the tools. */
+    fun showTools() {
+        if (!showsModes) return
+        modes = emptyList()
+        rebuild()
+    }
+
     /** A short line under the tiles: how pinning works, or what just happened. */
     fun showNote(text: String) {
         note.text = text
@@ -114,30 +139,58 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
 
     private fun rebuild() {
         grid.removeAllViews()
-        for (tool in tools) grid.addView(tile(tool))
+        if (showsModes) for (m in modes) grid.addView(modeTile(m)) else for (tool in tools) grid.addView(tile(tool))
     }
 
-    private fun tile(tool: Tool) = LinearLayout(context).apply {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER
+    private fun modeTile(m: KeyboardMode): View {
+        val label = m.label(context)
+        val used = m == mode
+        val described = if (used) context.getString(R.string.tool_switched_on_desc, label) else label
+        return tile(modeIcon(m), label, described, filled = used).apply {
+            isSelected = used
+            setOnClickListener { feedback(it); onMode(m) }
+        }
+    }
+
+    private fun modeIcon(m: KeyboardMode): Int = when (m) {
+        KeyboardMode.STANDARD -> R.drawable.ic_mode_standard
+        KeyboardMode.ONE_HANDED_LEFT -> R.drawable.ic_mode_left
+        KeyboardMode.ONE_HANDED_RIGHT -> R.drawable.ic_tb_one_hand
+        KeyboardMode.SPLIT -> R.drawable.ic_mode_split
+        KeyboardMode.FLOATING -> R.drawable.ic_mode_floating
+    }
+
+    private fun tile(tool: Tool): View {
         val switched = tool in switchedOn
         val on = tool in pinned
         val hidden = on && tool in leftOut
         // A switch (Incognito, Lens) is read with its state, on or off (#401).
         val described = if (tool in Tools.SWITCHES) tool.switchDescription(context, switched) else tool.description(context)
-        contentDescription = if (hidden) context.getString(R.string.tools_tile_left_out, described) else described
+        val read = if (hidden) context.getString(R.string.tools_tile_left_out, described) else described
+        return tile(tool.icon, tool.title(context), read, filled = switched, outlined = on, dashed = hidden).apply {
+            setOnClickListener { feedback(it); onTool(tool) }
+            setOnLongClickListener { feedback(it); onPin(tool); true }
+        }
+    }
+
+    private fun tile(
+        icon: Int, label: String, description: String, filled: Boolean, outlined: Boolean = false, dashed: Boolean = false,
+    ) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        contentDescription = description
         isFocusable = false
         // A switch that is on fills its tile with the accent, as the toolbar marks an open panel.
-        val ink = if (switched) accentIcon else textColor
+        val ink = if (filled) accentIcon else textColor
         background = InsetDrawable(
             GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(if (switched) accent else tileColor)
+                setColor(if (filled) accent else tileColor)
                 val outline = dp(ToolsGrid.TILE_OUTLINE_DP)
-                val color = if (switched) ink else accent
+                val color = if (filled) ink else accent
                 // Dashed: pinned, but the bar has no room for it in this window (#463).
-                if (hidden) setStroke(outline, color, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
-                else if (on) setStroke(outline, color)
+                if (dashed) setStroke(outline, color, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
+                else if (outlined) setStroke(outline, color)
             },
             dp(ToolsGrid.TILE_MARGIN_DP),
         )
@@ -146,11 +199,11 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         val pad = dp(ToolsGrid.TILE_PADDING_DP)
         setPadding(pad, pad, pad, pad)
         addView(ImageView(context).apply {
-            setImageResource(tool.icon)
+            setImageResource(icon)
             imageTintList = ColorStateList.valueOf(ink)
         }, LayoutParams(dp(28), dp(28)))
         addView(TextView(context).apply {
-            text = tool.title(context)
+            text = label
             gravity = Gravity.CENTER
             // Two lines at most, broken between words: "Next language" on a narrow tile.
             maxLines = 2
@@ -160,8 +213,6 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
             // Room under the label too: it sits low, beside the shape's rounded corners.
             setPadding(0, dp(4), 0, dp(LABEL_BOTTOM_DP))
         }, LayoutParams(MATCH, WRAP))
-        setOnClickListener { feedback(it); onTool(tool) }
-        setOnLongClickListener { feedback(it); onPin(tool); true }
     }
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()

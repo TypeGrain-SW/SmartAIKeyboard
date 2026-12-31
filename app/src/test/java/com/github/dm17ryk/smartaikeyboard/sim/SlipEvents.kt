@@ -55,6 +55,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
  * | `skin_pick`, `skin_geometry` | IGNORED | gallery selection and keycap spacing change only the appearance of the keyboard (#516) |
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
+ * | `keyboard_mode` | IGNORED | another keyboard mode was chosen (#1123): the keys move, the text is not touched |
  * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_load`, `llm_fallback`, `mlkit_start`, `translate_download`, `llm_error`, `translate_failed`, `translate_download_failed` | IGNORED | app health and tools |
  * | `catalog_refresh`, `model_download` | IGNORED | the models catalogue fetched and model files downloaded (#327): outside typing |
  * | `language_pack` | IGNORED | what is wrong with a language pack that was downloaded or installed (#945): outside typing |
@@ -110,7 +111,7 @@ internal object SlipEvents {
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_capital", "learn_pick_skipped", "suggest", "cursor_word",
             "skin_pick", "skin_geometry",
-            "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download", "llm_error", "translate_failed", "translate_download_failed",
+            "gap", "slow_key", "art_taller", "keyboard_resize", "keyboard_mode", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download", "llm_error", "translate_failed", "translate_download_failed",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed", "skin_card_failed",
             "catalog_refresh", "model_download", "language_pack", "corrector_ready", "word_deferred", "backup_saved", "backup_restored", "app_move", "long_press_first",

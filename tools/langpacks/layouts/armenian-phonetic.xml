@@ -51,11 +51,11 @@
     <row>
         <key l="զ" lp="_"/>
         <key l="ղ" lp="$"/>
-        <key l="ց" lp="&quot;'’«»„“”"/>
-        <key l="վ" lp=":"/>
+        <key l="ց" lp="՛՝&quot;'’«»„“”"/>
+        <key l="վ" lp="։:"/>
         <key l="բ" lp=";"/>
         <key l="ն" lp="/"/>
-        <key l="մ" lp="?"/>
-        <key l="շ" lp="€£¥"/>
+        <key l="մ" lp="՞?"/>
+        <key l="շ" lp="՜€£¥"/>
     </row>
 </keyboard>

@@ -16,7 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.catalog.Source
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
-import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
@@ -125,10 +125,12 @@ internal fun FontCategory.label(ctx: Context): String = when (this) {
     FontCategory.DISPLAY -> ctx.getString(R.string.label_fontcat_display)
 }
 
-internal fun OneHandedMode.label(ctx: Context): String = when (this) {
-    OneHandedMode.OFF -> ctx.getString(R.string.label_onehanded_off)
-    OneHandedMode.LEFT -> ctx.getString(R.string.label_onehanded_left)
-    OneHandedMode.RIGHT -> ctx.getString(R.string.label_onehanded_right)
+internal fun KeyboardMode.label(ctx: Context): String = when (this) {
+    KeyboardMode.STANDARD -> ctx.getString(R.string.label_keyboardmode_standard)
+    KeyboardMode.ONE_HANDED_LEFT -> ctx.getString(R.string.label_keyboardmode_left)
+    KeyboardMode.ONE_HANDED_RIGHT -> ctx.getString(R.string.label_keyboardmode_right)
+    KeyboardMode.SPLIT -> ctx.getString(R.string.label_keyboardmode_split)
+    KeyboardMode.FLOATING -> ctx.getString(R.string.label_keyboardmode_floating)
 }
 
 internal fun ClipKeep.label(ctx: Context): String = when (this) {

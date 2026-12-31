@@ -76,6 +76,8 @@ enum class KeyboardScreen(
     TOOLS_LENS_ON("tools_lens_on", keys = false, lensMode = true),
     /** The same in Russian (#600): the tool names are translated, and fit their tiles. */
     TOOLS_RU("tools_ru", language = "ru", keys = false),
+    /** The keyboard's modes as tiles (#1123), the one in use filled: the Keyboard mode tool. */
+    MODES("modes", keys = false),
     /** The open tool row above the keys: X, the pinned tools (#289's defaults), More, Hide. */
     TOOL_ROW("tool_row"),
     /** One tool's panel in place of the keys: the editing panel. */
@@ -247,6 +249,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
             }
             KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU -> keyboard.openTools()
+            KeyboardScreen.MODES -> keyboard.useTool(Tool.KEYBOARD_MODE)
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
             KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
@@ -432,6 +435,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.TOOLS_RU, Device.SPLIT, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LARGE_FONT),
+                KeyboardCase(KeyboardScreen.MODES, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.RTL),
                 // The narrower pinned tools with Clipboard among them (#463): a short screen, and the fonts
                 // (the row's icons keep their size; the rest of the keyboard grows).
