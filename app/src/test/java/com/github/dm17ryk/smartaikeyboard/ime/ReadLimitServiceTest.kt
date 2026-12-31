@@ -495,8 +495,7 @@ class ReadLimitServiceTest {
         }
         // With its offset, the answer tells where the editor has the selection now, newer than the report (#834);
         // with no selection known (-1) such an answer is taken, and so are three reads whose text before the
-        // cursor reaches the field's start: its length is where the selection is (#842). A report that can be
-        // right is kept (an editor may cap what it gives).
+        // cursor reaches the field's start: its length is where the selection is (#842).
         val newer = object : InputConnectionWrapper(connection(), false) {
             override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 8, 13, 0)
         }
@@ -504,7 +503,8 @@ class ReadLimitServiceTest {
         assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, -1, -1))
         assertEquals(want, RewriteEdit.read(threeReads, -1, -1))
         assertEquals(want, RewriteEdit.read(threeReads, 2, 5))
-        assertEquals(RewriteEdit.Field("one ", "two", " three four ", 9, 12), RewriteEdit.read(threeReads, 9, 12))
+        // A report that can be right for an editor that caps its text: the editor is asked, and says 4 (#843).
+        assertEquals(want, RewriteEdit.read(threeReads, 9, 12))
         assertEquals(null, RewriteEdit.read(threeReads, -1, -1, window = 3))
         // More than asked for: left out as the three reads leave it.
         val whole = object : InputConnectionWrapper(connection(), false) {
@@ -1195,14 +1195,191 @@ class ReadLimitServiceTest {
      * Without an offset: with the typing's reports late the keyboard's report is older than the text before
      * the cursor allows, and that text, reaching the field's start, tells the place: all right ([late]). A
      * tap elsewhere or a deletion whose report is late, the typing's in ([sceneLate]), leaves a report that
-     * can be right though the cursor is further left: the tool writes nothing on other text, and there the
-     * write is refused (#843).
+     * can be right though the cursor is further left: the editor is asked for its selection there, and the text
+     * is rewritten where it is (#843).
      */
     private fun lateWithoutOffset(late: List<ToolRun>, sceneLate: List<ToolRun>) {
         assertEquals(emptyList<String>(), late.wrong())
-        assertEquals(emptyList<String>(), sceneLate.filter { it.text != it.expected && it.text != it.before }.map { it.toString() })
-        val refused = listOf("after a tap elsewhere", "after a deletion")
-        assertEquals(emptyList<String>(), sceneLate.filter { run -> refused.none { run.case.startsWith(it) } }.wrong())
+        assertEquals(emptyList<String>(), sceneLate.wrong())
+    }
+
+    @Test
+    fun `a tool asks an editor that gives no offset for its selection only where its place is not known (#843)`() {
+        val editors = mapOf<String, SlowConnection.() -> Unit>("no offset" to { noOffset = true }, "no text in one read" to { noSurrounding = true })
+        for ((editorName, knob) in editors) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) for ((scene, expected) in lateScenes()) {
+            var textAfter = ""
+            fun asked(late: Boolean, sceneLate: Boolean): Int {
+                val before = editor.placeReads
+                textAfter = toolOn(name, late, noOffset = editorName == "no offset", scene.second, sceneLate, knobs = knob)
+                return editor.placeReads - before
+            }
+            val case = "${scene.first}, $name, $editorName"
+            assertEquals("$case, reports in", 0, asked(late = false, sceneLate = false))
+            val unknown = asked(late = false, sceneLate = true)
+            println("$case, the scene's reports late: asked $unknown times")
+            // The user moved the cursor: Fix errors asks as it is tapped, a panel as it opens and again as it writes.
+            // Typing and a deletion are the keyboard's own edits: it knows where they left the cursor.
+            val moved = scene.first == "after a tap elsewhere" || scene.first == "with \"two\" selected"
+            assertEquals(case, if (!moved) 0 else if (name == FIX_ERRORS) 1 else 2, unknown)
+            assertEquals(case, expected, textAfter)
+        }
+    }
+
+    @Test
+    fun `a tool rewrites a word selected far into a long text whose report is late, in an editor that gives no offset (#843)`() {
+        // More text before the cursor than the tools read: its length does not tell the place.
+        for (knob in listOf<SlowConnection.() -> Unit>({ noOffset = true }, { noSurrounding = true })) {
+            fresh()
+            editor.knob()
+            val text = (1..600).joinToString(" ") { "word$it" }
+            field.setText(text)
+            field.setSelection(text.length)
+            note()
+            settle()
+            val at = text.indexOf("word500")
+            reporting = false
+            field.setSelection(at, at + "word500".length)
+            note()
+            upperQuickFix()
+            fixErrors()
+            reporting = true
+            settle()
+            assertEquals(text.replace("word500", "WORD500"), field.text.toString())
+        }
+    }
+
+    @Test
+    fun `a tool whose read back is cut writes nothing at an old report's place (#843)`() {
+        // The report of the typing looks fresh, the tap's is still on its way. The editor is asked for its selection
+        // and takes the tap's whole time for it, so the read back of the write is the one cut.
+        val moved = listOf("after a tap elsewhere", "with \"two\" selected")
+        for ((scene, _) in lateScenes().filter { it.first.first in moved }) for (name in listOf(STYLE, TRANSLATE)) for (oneRead in listOf(true, false)) {
+            val case = "${scene.first}, $name, one read $oneRead"
+            val text = toolOn(name, late = false, noOffset = oneRead, scene.second, sceneLate = true,
+                knobs = { noSurrounding = !oneRead }, atTap = { slowExtractedAt = 1; refusedAtSlow = limit().cuts })
+            assertEquals("$case: the slow read was made", 0, editor.slowExtractedAt)
+            assertTrue("$case: the read after it was cut", limit().cuts > editor.refusedAtSlow)
+            assertEquals(case, beforeTool, text)
+            assertEquals("$case: the cursor stays", selBeforeTool, selAfterTool)
+        }
+    }
+
+    /** The editors that do not say where their text is. */
+    private val withoutOffset = listOf<SlowConnection.() -> Unit>({ noOffset = true }, { noSurrounding = true })
+
+    /** [text] put in by the app with [start] to [end] selected, in an editor as [knob] makes it, every report in. */
+    private fun longField(text: String, start: Int, end: Int, knob: SlowConnection.() -> Unit) {
+        fresh()
+        editor.knob()
+        field.setText(text)
+        field.setSelection(start, end)
+        note()
+        settle()
+        assertEquals(start..end, reportedSelection())
+    }
+
+    @Test
+    fun `a tool never writes on the same text elsewhere when a selection's report is late (#843)`() {
+        // The two places have the same text before them, further than the tools read.
+        val text = ("x".repeat(100) + "bad ").repeat(40)
+        for (knob in withoutOffset) for (reportInRun in listOf(false, true)) {
+            longField(text, 2_180, 2_183, knob)
+            reporting = false
+            field.setSelection(2_284, 2_287)
+            note()
+            upperQuickFix()
+            call("quickFix", Tool.FIX_ERRORS)
+            if (reportInRun) {
+                reporting = true
+                note()
+                reportAll()
+            }
+            idle()
+            reporting = true
+            settle()
+            val right = text.replaceRange(2_284, 2_287, "BAD")
+            assertTrue("report during the run $reportInRun: ${changedAt(text)}", field.text.toString() in listOf(text, right))
+        }
+    }
+
+    @Test
+    fun `a tool still rewrites one of many like it with the reports in (#843)`() {
+        val text = ("x".repeat(100) + "bad ").repeat(40)
+        for (knob in withoutOffset) {
+            longField(text, 2_284, 2_287, knob)
+            upperQuickFix()
+            fixErrors()
+            settle()
+            assertEquals(text.replaceRange(2_284, 2_287, "BAD"), field.text.toString())
+        }
+    }
+
+    @Test
+    fun `a tool does not take an editor's old selection over the report (#843)`() {
+        // Longer than the undo history reads: the keyboard does not know the text.
+        val text = "x".repeat(10_001) + "bad " + "y".repeat(1_501) + "bad"
+        for (knob in withoutOffset) for (withText in listOf(true, false)) {
+            longField(text, text.length - 3, text.length, knob)
+            editor.oldExtracted = 10_001 to 10_004
+            editor.extractedText = withText
+            upperQuickFix()
+            fixErrors()
+            settle()
+            assertTrue("with its text $withText: ${changedAt(text)}", field.text.toString() in listOf(text, text.dropLast(3) + "BAD"))
+        }
+    }
+
+    @Test
+    fun `Add whose read back is cut does not write over a selection the editor kept (#843)`() {
+        val text = "x".repeat(10_001) + "bad"
+        for (knob in withoutOffset) {
+            longField(text, 10_001, 10_004, knob)
+            toolTaps().getValue(STYLE)()
+            note()
+            reportAll()
+            val panel = field("stylePanel")!!
+            setPrivate(panel, "answer", "GOOD")
+            setPrivate(panel, "running", false)
+            editor.keepsSelection = true
+            editor.slowExtractedAt = 1
+            tapPanel(panel, "getOnAdd")
+            editor.keepsSelection = false
+            settle()
+            call("leavePanels", false)
+            settle()
+            assertTrue(changedAt(text), field.text.toString().startsWith(text))
+        }
+    }
+
+    @Test
+    fun `Use of a typed text's translation goes after the selection or nowhere when its report is late (#843)`() {
+        val text = ("x".repeat(100) + "bad ").repeat(40)
+        for (knob in withoutOffset) {
+            longField(text, 2_180, 2_183, knob)
+            call("openTranslate")
+            note()
+            reportAll()
+            val panel = field("translatePanel")!!
+            setPrivate(panel, "source", TranslateLogic.Source.Typed("hello"))
+            setPrivate(panel, "answer", "HELLO")
+            setPrivate(panel, "running", false)
+            reporting = false
+            field.setSelection(2_284, 2_287)
+            note()
+            tapPanel(panel, "getOnUse")
+            reporting = true
+            settle()
+            call("leavePanels", false)
+            settle()
+            assertTrue(changedAt(text), field.text.toString() in listOf(text, text.replaceRange(2_287, 2_287, "HELLO")))
+        }
+    }
+
+    /** Where the field differs from [text], for a message: the field is long. */
+    private fun changedAt(text: String): String {
+        val now = field.text.toString()
+        val at = now.commonPrefixWith(text).length
+        return if (now == text) "unchanged" else "changed at $at: \"${now.drop(at).take(12)}\", length ${text.length} -> ${now.length}"
     }
 
     @Test
@@ -1673,6 +1850,10 @@ class ReadLimitServiceTest {
         editor.partFrom = -1
         editor.selectionAtStart = false
         editor.slowSurroundingAt = 0
+        editor.slowExtractedAt = 0
+        editor.oldExtracted = null
+        editor.extractedText = true
+        editor.keepsSelection = false
         editor.nothing = false
         reporting = true
         reportAll()
@@ -1787,6 +1968,15 @@ class ReadLimitServiceTest {
         var selectionAtStart = false
         /** When over 0, the getSurroundingText that many from now alone uses up a tap's time: the reads after it in the tap are cut. */
         var slowSurroundingAt = 0
+        /** As [slowSurroundingAt], the getExtractedText that many from now. */
+        var slowExtractedAt = 0
+        /** The cuts of the read limit before [slowExtractedAt] was set. */
+        var refusedAtSlow = 0
+        /** When set, getExtractedText still gives this older selection (#843), with the text ([extractedText]) or none. */
+        var oldExtracted: Pair<Int, Int>? = null
+        var extractedText = true
+        /** The editor says yes to a selection of no text and leaves the text selected (#843). */
+        var keepsSelection = false
         /**
          * The editor reports each selection set outside a batch on its own, as editors do: a tool's write
          * then brings two reports, its range and then its cursor (#842). Otherwise only what [note] sees.
@@ -1802,9 +1992,14 @@ class ReadLimitServiceTest {
 
         /** The reads made for a tool's text ([RewriteEdit.read]), of [answered]. */
         var textReads = 0
+        /** Of [textReads], those of the selection alone, made where its place is not known (#843). */
+        var placeReads = 0
         private fun <T> read(extracted: Boolean = false, answer: () -> T): T? {
             answered++
-            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) textReads++
+            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) {
+                textReads++
+                if (extracted) placeReads++
+            }
             if (slowAfterExtracted) {
                 if (extractedRead) {
                     slowAfterExtracted = false
@@ -1831,7 +2026,7 @@ class ReadLimitServiceTest {
             batches = maxOf(0, batches - 1)
             if (reportsEachSelection && batches == 0) note()
         }
-        override fun setSelection(start: Int, end: Int): Boolean = super.setSelection(start, end).also {
+        override fun setSelection(start: Int, end: Int): Boolean = (keepsSelection && start == end || super.setSelection(start, end)).also {
             if (reportsEachSelection && batches == 0) note()
         }
         override fun getCursorCapsMode(reqModes: Int): Int = read { super.getCursorCapsMode(reqModes) } ?: 0
@@ -1840,7 +2035,16 @@ class ReadLimitServiceTest {
                 answered++
                 return null
             }
-            return read(extracted = true) { super.getExtractedText(request, flags) }
+            return read(extracted = true) {
+                if (slowExtractedAt > 0 && --slowExtractedAt == 0) ShadowSystemClock.advanceBy(Duration.ofMillis(TAP_CUT_MS))
+                super.getExtractedText(request, flags)?.also { answer ->
+                    oldExtracted?.let { (a, b) ->
+                        answer.selectionStart = a
+                        answer.selectionEnd = b
+                    }
+                    if (!extractedText) answer.text = null
+                }
+            }
         }
         override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
             if (noSurrounding) {
