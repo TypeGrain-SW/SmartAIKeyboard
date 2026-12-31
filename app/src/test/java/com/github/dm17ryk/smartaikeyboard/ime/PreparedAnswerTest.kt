@@ -105,22 +105,28 @@ class PreparedAnswerTest {
         assertEquals("$MENDED ", field.text.toString())
     }
 
-    /** A press on Space that typed nothing (a slide away) starts them once more, not for each letter after it. */
+    /** A short slide on Space types nothing and changes no language: the word goes on, and only its next letter starts the searches. */
     @Test
-    fun `after a press that came to nothing the letters start no searches`() {
+    fun `after a slide on Space that came to nothing only the next letter starts the searches`() {
         start()
-        type(TEXT.dropLast(2))
+        type(TEXT.dropLast(1))
+        val text = field.text.toString()
         touch(keysSpace(), MotionEvent.ACTION_DOWN)
-        touch(keysSpace(), MotionEvent.ACTION_CANCEL)
+        touch(keysSpace(), MotionEvent.ACTION_MOVE, SLIDE_DP)
+        touch(keysSpace(), MotionEvent.ACTION_UP, SLIDE_DP)
+        settle()
+        assertEquals("the slide types nothing", text, field.text.toString())
+        val c = corrector()!!
+        val slid = c.mergeSearchCount.get()
+        tap(TEXT.takeLast(1)) // no word as it stands: with known words alone no merge is looked for
+        settle()
+        val once = c.mergeSearchCount.get()
+        assertTrue("the next letter starts them", once > slid)
         tap("а")
         settle()
-        val c = corrector()!!
-        val merges = c.mergeSearchCount.get()
-        tap("л")
-        settle()
-        assertEquals(merges, c.mergeSearchCount.get())
+        assertEquals("the letter after it does not", once, c.mergeSearchCount.get())
+        assertEquals(text + TEXT.takeLast(1) + "а", field.text.toString())
     }
-
     private fun pad() {
         LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }.apply { isAccessible = true }
             .invoke(service, DynamicKeyboardView.KeyEvent(special = SpecialKey.MODE_PAD))
@@ -128,9 +134,10 @@ class PreparedAnswerTest {
         settle()
     }
 
-    private fun touch(key: View, action: Int) {
+    /** [dp]: how far the finger is from the key's middle, to the right. */
+    private fun touch(key: View, action: Int, dp: Int = 0) {
         val at = SystemClock.uptimeMillis()
-        key.dispatchTouchEvent(MotionEvent.obtain(at, at, action, key.width / 2f, key.height / 2f, 0))
+        key.dispatchTouchEvent(MotionEvent.obtain(at, at, action, key.width / 2f + dp * key.resources.displayMetrics.density, key.height / 2f, 0))
         idle()
         report()
     }
@@ -248,6 +255,8 @@ class PreparedAnswerTest {
         /** A word no list has ("шо"), then one with a slip: the merge looks for one word in both. */
         const val TEXT = "ну шо сказл"
         const val MENDED = "Ну шо сказал"
+        /** Over the 6 dp that make a slide, under the 48 dp that change the language. */
+        const val SLIDE_DP = 20
         const val PAUSE_MS = 400L
         const val TAP_MS = 60L
     }
