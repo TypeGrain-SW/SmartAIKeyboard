@@ -2679,6 +2679,10 @@ class Corrector(
      * letter the word list has as an abbreviation does not. Only in a language whose short words are typed onto their
      * neighbours ([gluedParticles], Russian): in Hebrew such a letter is a prefix, and in English "a" and "i" were
      * dropped 13 times in 980 glued pairs of running text, too few for the stray letters that would then stay.
+     *
+     * A form the dictionary lacks ("линуксах", [generatedForms]) has no pairs. How common its ending is after the letter
+     * tells there (#1116): the two words go in where it is clearly more common than elsewhere ([GLUED_FORM_FIT], "в линуксах"),
+     * are only offered where it is a little more common, and the letter goes as before where it is not.
      */
     private fun gluedFirstWord(typed: String, picked: Suggestion, touch: Touch?, context: Int?): GluedParticle? {
         if (gluedParticles.isEmpty() || typed.length < 3 || picked.kind != Kind.CORRECTION) return null
@@ -2687,7 +2691,14 @@ class Corrector(
         val leftId = lexicon.rank(left)?.takeIf { it < GLUED_FIRST_WORDS } ?: return null
         if (typed[1] == typed[0] || (geometry.neighbourDistance(typed[1], typed[0]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE) return null
         if (touch != null && maxOf(abs(touch.dx), abs(touch.dy)) >= SLIPPED_TOUCH) return null
-        val rightId = lexicon.rank(picked.text) ?: return null
+        val rightId = lexicon.rank(picked.text)
+        if (rightId == null) {
+            val fit = bigrams?.endingLogRatio(leftId, picked.text)?.takeIf { it > 0.0 } ?: return null
+            // The same reading of the word, with a missed space in the place of the stray letter.
+            val score = picked.score + config.alpha * (picked.cost - config.splitCost)
+            val split = Suggestion("$left ${picked.text}", score, config.splitCost, Kind.SPLIT)
+            return GluedParticle(if (fit >= GLUED_FORM_FIT) Pick(split.text) else Pick(null, Kept.OFFERED), split)
+        }
         val split = split(left, picked.text, splitLogProb(context, left, picked.text) ?: return null, config.splitCost)
         if (picked.score - split.score > GLUED_FIRST_LEAD) return null
         return GluedParticle(if (bigrams?.hasPair(leftId, rightId) == true) Pick(split.text) else Pick(null, Kept.OFFERED), split)
@@ -4852,6 +4863,9 @@ class Corrector(
 
         /** The most the word without its first letter may lead the two words by where the letter is kept ([gluedFirstWord]). */
         private const val GLUED_FIRST_LEAD = 3.0
+
+        /** How much more common an ending must be after a one-letter word than elsewhere (natural log) for the two to go in ([gluedFirstWord], #1116). */
+        private const val GLUED_FORM_FIT = 1.0
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
