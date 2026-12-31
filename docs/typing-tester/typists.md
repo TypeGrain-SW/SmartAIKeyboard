@@ -39,23 +39,16 @@ A fit made before this has no such places; the typist then does as before.
 were made with it: numbers compare only with numbers from the same input. The newer fit has numbers of its own there (`TODAY_NEWER_FIT`).
 `WordsByPlaceEvalTest` types with the older fit too: its limits were set with it.
 
-## Wrong keys: the typist makes more than the logs count
+## Wrong keys
 
-In Russian the typist hits a wrong key 6.9 times in 100 letters; the logs count 3.2. `FitLoopEvalTest` lets the typist type, writes that down as a
-log and fits it again:
-
-- The touch comes back as it was (spread 0.244 against 0.242), so the spread is not counted twice. The typist never uses the
-  logged rate of wrong keys either: they come from the touch alone.
-- The fit counts slips by word, not by letter, and a word with two slips or more is not counted as wrong keys. So it counts 4.6 of the 6.9 when every
-  wrong word is mended in the end, and 4.3 when only the keyboard mends.
-- That leaves 3.2 against 4.3 or more. This part is an error of the model: to the right it hits 1.6 times as many wrong keys as
-  the logs count, to the left no more than they do. The real touch seems to have a shorter tail to the right than the bell curve that is fitted.
+The logs show 2,626 wrong keys beside the right one in 59,589 letters: 1,771 in words with one slip and 855 in words with more (77 such words
+could not be read). That is 4.4 in 100 letters. By the shape of the touch, 67 % of all wrong keys were put right, so about 6.6 were made. The
+typist makes 6.0 in Russian. The rate of 3.2 used before left out the words with several slips and the wrong keys nobody mended; most of the gap
+to the typist's 6.9 came from there, less of it from the bell curve.
 
 ## The measured shape of the touch
 
-To mend that, the fit can take the shape of the touch from the logs instead of a bell curve (`TouchShape`). The committed fit has none yet:
-it needs a new run of `fitTypist`. A fit without one types as before, press for press.
-
+The fit takes the shape of the touch from the logs instead of a bell curve (`TouchShape`). A fit without one types as before, press for press.
 What is counted, in cells a twentieth of a key wide, never fewer than 5 presses in one (`TouchCounts`, `landed` in the file):
 
 - where on the key hit the presses land, by row, across and along;
@@ -67,6 +60,20 @@ keys that was put right, and the share that was no miss but another letter meant
 Up and down, the share put right is taken from the one across. The typist then keeps the rank of each touch among the bell curves (so keys and moves
 keep their effect) and takes its place from the shape.
 
+Does the typist land as its owner does? Russian, two seeds, beyond the left and the right edge of the key aimed at:
+
+| Row | Older fit, bell curve | This fit | The shape in the file | Its keys' own counts against the owner's, most off: older > this |
+|---|---|---|---|---|
+| top | 1.5 %, 4.4 % | 1.8 %, 3.6 % | 1.9 %, 3.5 % | 3.4 > 0.9 points |
+| middle | 1.1 %, 5.8 % | 1.3 %, 4.8 % | 1.4 %, 5.0 % | 2.2 > 0.7 points |
+| bottom | 0.1 %, 7.8 % | 0.4 %, 5.8 % | 0.4 %, 5.8 % | 4.0 > 1.2 points |
+
+## What goes into the repository
+
+`PublicFit` cleans a fit before it is written: no dates, and no count under 5 in a table; a thin cell is joined with the one beside it.
+The short report (`-PsimFitReport`) is not cleaned and stays outside.
+
+## The check with known shapes
 `FitLoopEvalTest` types with a known shape, fits that typing, and compares:
 
 | Known shape | Wrong keys put right, true > found | Wrong keys a letter: known typist > typist fitted to it | left | right |
@@ -88,7 +95,8 @@ Not checked: a finger that aims differently when its owner is not going to mend 
     ./gradlew :app:simulate -PsimProfile=fitted -PsimTexts=<folder>      # <folder>/<lang>/*.tsv of tools/talk
     ./gradlew :app:simulate -PsimFit=<file>                              # another fit
 
-Two measurements run only when asked, with a number of seeds in the environment: `FIT_LOOP=2` (`FitLoopEvalTest`) and `MIXED_SLIPS=6`
+Some measurements run only when asked, by the environment: `SLIP_COST=4` (`SlipCostEvalTest`: which slips leave the most words wrong),
+`TOUCH_CHECK=<fit>;<fit>` (`FitLoopEvalTest`: where a typist lands), and with a number of seeds `FIT_LOOP=2` (`FitLoopEvalTest`) and `MIXED_SLIPS=6`
 (`MixedSlipsEvalTest`: English words in mixed messages by kind of slip, and the same presses elsewhere).
 
 The folder of texts must be outside the repository. The report about them has counts and single words only.

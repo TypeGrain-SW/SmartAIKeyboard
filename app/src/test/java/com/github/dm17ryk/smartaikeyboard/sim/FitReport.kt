@@ -7,7 +7,7 @@ internal object FitReport {
 
     fun text(m: TypistModel, previous: TypistModel?): String = buildString {
         val s = m.source
-        appendLine("Typist fit (#250): logs ${s["from"]} .. ${s["to"]}")
+        appendLine("Typist fit (#250)" + (s["from"]?.let { ": logs $it .. ${s["to"]}" } ?: ""))
         appendLine("  key events ${s["keyEvents"]}, letter presses ${s["letterPresses"]}, touch points ${s["touchPoints"]} ${s["touchPointsByLayout"]}")
         appendLine("  words ${s["words"]}, spaces ${s["spaces"]}, slow keys ${s["slowKeys"]}, key height ${f(m.keyHeight)} widths")
         appendLine("Touch offsets (key widths; mean x,y / spread x,y / r / n):")
@@ -51,7 +51,7 @@ internal object FitReport {
     private fun StringBuilder.changes(fitted: TypistModel, p: TypistModel) {
         // Compared as written: the file keeps 4 decimals.
         val m = TypistModel.fromJson(Json.parse(Json.write(fitted.toJson())) as Map<String, Any?>)
-        appendLine("Changes since the last fit (${p.source["to"]}, ${(p.source["touchPoints"] as? Number)?.toInt()} touch points):")
+        appendLine("Changes since the last fit (${(p.source["touchPoints"] as? Number)?.toInt()} touch points):")
         fun line(name: String, old: Double?, new: Double?) {
             if (old != null && new != null && f(old) != f(new)) appendLine("  %-26s %s -> %s".format(name, f(old), f(new)))
         }

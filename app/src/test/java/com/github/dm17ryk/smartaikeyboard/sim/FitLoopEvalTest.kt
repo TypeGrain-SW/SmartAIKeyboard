@@ -120,6 +120,39 @@ class FitLoopEvalTest {
         }
     }
 
+    /**
+     * Whether a fitted typist lands as its owner did: `TOUCH_CHECK=<fit>[;<fit>]` types with each and prints how much goes
+     * beyond the edges of the key aimed at, beside the shape in the file, and what its keys then log, beside the last file's counts.
+     */
+    @Test
+    fun `where a fitted typist lands (opt in)`() {
+        val files = System.getenv("TOUCH_CHECK")?.split(";")
+        assumeTrue("set TOUCH_CHECK to fits", files != null)
+        val lang = SimLanguage.load("ru")
+        val fits = files!!.map { it to TypistModel.read(java.io.File(it)) }
+        val counts = fits.last().second.touchCounts!!
+        for ((name, m) in fits) {
+            val t = type(m, lang, 1..2)
+            println("TOUCH ${java.io.File(name).name}: $t")
+            TouchFit.ROWS.forEachIndexed { r, row ->
+                val shape = m.touchShape?.rows?.getValue(row)
+                val x = t.truth.across[r]
+                val y = t.truth.along[r]
+                fun out(v: DoubleArray) = "%.4f %.4f".format(Locale.ROOT, v.take(TouchUnfold.KEY).sum() / v.sum(), v.drop(2 * TouchUnfold.KEY).sum() / v.sum())
+                fun out(c: TouchCells?) = c?.let { "%.4f %.4f".format(Locale.ROOT, it.below(-0.5), 1 - it.below(0.5)) } ?: "-"
+                val logged = DoubleArray(TouchUnfold.SPAN)
+                for (e in t.logs[0]) {
+                    val slot = (e["k"] as? String)?.singleOrNull()?.let(lang.keyboard()::slot) ?: continue
+                    if (slot.row == r && slot.col in 1 until slot.cols - 1) logged[TouchUnfold.bin((e["dx"] as Double).coerceIn(-0.5, 0.4999))]++
+                }
+                var below = 0.0
+                var worst = 0.0
+                for (i in logged.indices) { below += logged[i]; worst = maxOf(worst, abs(below / logged.sum() - counts.across.getValue(row).below(TouchUnfold.START + (i + 1) * TouchUnfold.WIDTH))) }
+                println("TOUCH   %-6s left right: typed %s, file %s | above below: typed %s, file %s | keys log it at most %.4f off the owner's".format(Locale.ROOT, row, out(x), out(shape?.across?.cells), out(y), out(shape?.along?.cells), worst))
+            }
+        }
+    }
+
     /** The true shares beyond the two edges against those found, and the most by which the two shapes differ below any place. */
     private fun compare(truth: DoubleArray, found: TouchCells): String {
         val n = truth.sum()
