@@ -11,10 +11,13 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelProblem
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +28,17 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class DefaultDownloadCardTest {
+    /** Robolectric is no arm64 device: these pages are those of one that can run the model (#1126). */
+    @Before
+    fun aDeviceThatRunsTheModel() {
+        NativeLlm.obstacleSource = { null }
+    }
+
+    @After
+    fun theRealDevice() {
+        NativeLlm.obstacleSource = null
+    }
+
     private val ctx: Context = ContextThemeWrapper(
         ApplicationProvider.getApplicationContext(), com.google.android.material.R.style.Theme_Material3_DayNight,
     )

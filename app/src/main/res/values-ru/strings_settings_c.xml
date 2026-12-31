@@ -4,7 +4,10 @@
     <string name="ai_checking_phone">Проверяю этот телефон…</string>
     <string name="ai_intro">Стили работают на телефоне с помощью языковой модели, на NPU, если он есть. Панель перевода использует её для языков, которых нет в пакетах Google, или когда вы выбираете ИИ. Всё, что вы пишете, остаётся на телефоне.</string>
     <string name="ai_this_phone">Этот телефон: %1$s</string>
-    <string name="ai_cannot_run">Этот телефон не может запускать модель на устройстве: нужен Android 14 или новее и 64-битный процессор ARM.</string>
+    <string name="ai_cannot_run">На этом устройстве не удалось загрузить движок модели.</string>
+    <string name="ai_needs_android">Это устройство не может запускать модель: нужен Android 14 или новее.</string>
+    <string name="ai_needs_arm64">Это устройство не может запускать модель: нужен 64-битный процессор ARM.</string>
+    <string name="ai_cpu_too_old">Процессор этого устройства слишком старый для модели.</string>
     <string name="ai_change_model">Сменить модель</string>
     <string name="ai_change_model_desc">Выберите другую модель, скачайте модель по умолчанию или добавьте свою</string>
     <string name="ai_try_it">Попробовать</string>

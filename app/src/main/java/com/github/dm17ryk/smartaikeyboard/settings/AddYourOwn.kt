@@ -1,11 +1,13 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadQueue
 import com.github.dm17ryk.smartaikeyboard.llm.download.LinkDownload
@@ -21,12 +23,18 @@ internal fun addYourOwn(host: SettingsHost) {
     val ctx = host.activity
     MaterialAlertDialogBuilder(ctx)
         .setTitle(R.string.models_add_title)
-        .setItems(arrayOf(ctx.getString(R.string.models_add_file), ctx.getString(R.string.models_add_link))) { _, which ->
+        .setItems(addChoices(ctx)) { _, which ->
             if (which == 0) host.pickModelFile() else askForLink(host)
         }
         .setNegativeButton(R.string.common_cancel, null)
         .show()
 }
+
+/** A file always; a link to download only where the model can run (#1126). */
+internal fun addChoices(ctx: Context): Array<String> = listOfNotNull(
+    ctx.getString(R.string.models_add_file),
+    ctx.getString(R.string.models_add_link).takeIf { NativeLlm.obstacle() == null },
+).toTypedArray()
 
 private fun askForLink(host: SettingsHost) {
     val ctx = host.activity

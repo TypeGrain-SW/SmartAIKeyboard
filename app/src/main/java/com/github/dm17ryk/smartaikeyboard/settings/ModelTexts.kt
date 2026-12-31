@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.Gguf
 import com.github.dm17ryk.smartaikeyboard.llm.LlmFailure
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.llm.ModelLimits
@@ -88,12 +89,18 @@ internal fun ModelImporter.State.Ended.text(ctx: Context): String = when {
     else -> ctx.getString(R.string.models_import_cancelled)
 }
 
+/** Why this device cannot run the on-device model (#1126), or null when nothing says it cannot. */
+internal fun cannotRunText(ctx: Context): String? = NativeLlm.obstacle()?.let { LlmFailure.unsupported(it).text(ctx) }
+
 /** Why a request gave no answer, with the engine's own words after it when it said any. */
 internal fun LlmFailure.text(ctx: Context): String = when (kind) {
     LlmFailure.Kind.NOT_STARTED -> ctx.getString(R.string.ai_error_not_started)
     LlmFailure.Kind.STOPPED -> ctx.getString(R.string.ai_error_stopped)
     LlmFailure.Kind.PROCESS_STOPPED -> ctx.getString(R.string.ai_error_process_stopped)
     LlmFailure.Kind.UNSUPPORTED -> ctx.getString(R.string.ai_cannot_run)
+    LlmFailure.Kind.OLD_ANDROID -> ctx.getString(R.string.ai_needs_android)
+    LlmFailure.Kind.NOT_ARM64 -> ctx.getString(R.string.ai_needs_arm64)
+    LlmFailure.Kind.OLD_CPU -> ctx.getString(R.string.ai_cpu_too_old)
     LlmFailure.Kind.NOT_LOADED ->
         if (detail.isEmpty()) ctx.getString(R.string.ai_error_not_loaded) else ctx.getString(R.string.ai_error_not_loaded_detail, detail)
     LlmFailure.Kind.FAILED ->

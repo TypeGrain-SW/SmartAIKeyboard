@@ -28,6 +28,7 @@ import java.util.concurrent.Executors
 internal fun fileProblem(host: SettingsHost, file: ModelFile): String? = fileProblem(host.activity, file)
 
 private fun fileProblem(ctx: Context, file: ModelFile): String? {
+    cannotRunText(ctx)?.let { return it }
     val phone = ModelImporter.phone(ctx)
     return ModelLimits.problem(file.sizeBytes, phone.freeBytes, phone.totalRamBytes)?.text(ctx)
 }
