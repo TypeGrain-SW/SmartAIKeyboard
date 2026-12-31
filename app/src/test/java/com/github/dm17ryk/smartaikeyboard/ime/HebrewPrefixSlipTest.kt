@@ -40,7 +40,9 @@ class HebrewPrefixSlipTest {
     private inner class Keyboard {
         var page = "he"
         val editor = Editor()
-        val session = AutocorrectSession(editor) { corrector(page) }
+        /** The English dictionary is still loading. */
+        var loading = false
+        val session = AutocorrectSession(editor) { if (loading && page == "en") null else corrector(page) }
         val committed = ArrayList<CommittedWord>()
         private var now = 10_000L
 
@@ -70,6 +72,11 @@ class HebrewPrefixSlipTest {
             now += after
             session.onBackspace { editor.deleteBefore(1) }
         }
+        fun loaded(): Int? {
+            loading = false
+            return session.onCorrectorReady()
+        }
+
         override fun toString() = editor.text.toString()
     }
 
@@ -166,10 +173,13 @@ class HebrewPrefixSlipTest {
     }
 
     /** The keyboard with the learner of the English words behind it, as the service sets it up. */
-    private inner class Learning(word: String) {
+    private inner class Learning(word: String, touch: Touch = towardsHe, loading: Boolean = false) {
         val model = PersonalModel("en").also { corrector("en").personal = it }
         val k = Keyboard()
-        val learner = FinalEditLearner { corrector(k.page) }
+        val learner = FinalEditLearner { k.session.corrector() }.also { l ->
+            l.language = { k.page }
+            l.loading = { k.loading && it == "en" }
+        }
         val undone = ArrayList<String>()
 
         init {
@@ -177,7 +187,8 @@ class HebrewPrefixSlipTest {
             k.session.onUndone = { restored, learned, after -> undone += restored; learner.onUndone(restored, learned, after) }
             k.session.rejectedHere = learner::rejectedHere
             k.session.onTakenBack = learner::takenBack
-            k.type("זה ").type("נ-", towardsHe).switchTo("en").type(word)
+            k.loading = loading
+            k.type("זה ").type("נ-", touch).switchTo("en").type(word)
         }
 
         fun touched(letter: Char): Boolean = model.entries().any { it.tag == PersonalModel.TOUCH && it.key == letter.toString() }
@@ -250,5 +261,67 @@ class HebrewPrefixSlipTest {
         val phrase = typed("נ", towardsHe, "upd")
         phrase.session.pick("update it")
         assertEquals("זה נ-update it ", phrase.toString())
+    }
+
+    @Test
+    fun `while the dictionary loads the prefix waits, and one Backspace takes back all that changed`() {
+        val l = Learning("becuase ", loading = true)
+        assertEquals("זה נ-becuase ", l.k.toString())
+        assertEquals("the text changed, not its length", 0, l.k.loaded())
+        assertEquals("זה ה-because ", l.k.toString())
+        assertEquals("ה-because " to "נ-becuase", l.k.session.correctionToTakeBack)
+        assertEquals("זה נ-becuase ", l.k.backspace().type(" ").toString())
+        assertEquals(listOf("becuase"), l.undone)
+        assertEquals(1.0, l.model.keptOverCorrectionCount("becuase"), 0.0)
+        // Neither was seen yet: only the space goes.
+        val soon = Learning("becuase ", loading = true).k.apply { loaded() }.backspace(300L)
+        assertEquals("זה ה-because", soon.toString())
+    }
+
+    @Test
+    fun `a word the late check leaves gets its prefix, and an undo teaches nothing`() {
+        val l = Learning("update ", loading = true)
+        assertEquals(0, l.k.loaded())
+        assertEquals("זה ה-update ", l.k.toString())
+        assertEquals("זה נ-update ", l.k.backspace().type(" ").toString())
+        assertEquals(emptyList<String>(), l.undone)
+        assertEquals(0.0, l.model.boldness, 0.0)
+        l.learner.finish(l.k.toString())
+        for (letter in "update") assertTrue("$letter: its touch is learned", l.touched(letter))
+        // Before a mark too, and it stays.
+        assertEquals("זה ה-update,", Learning("update,", loading = true).k.apply { loaded() }.toString())
+    }
+
+    @Test
+    fun `a prefix only offered is offered for the word as the late check left it`() {
+        val k = Learning("becuase ", touch = Touch(0f, 0f), loading = true).k
+        assertNull(k.session.recheckOffered)
+        k.loaded()
+        assertEquals("זה נ-because ", k.toString())
+        val offered = k.session.recheckOffered!!
+        assertEquals("נ-because", offered.first)
+        assertTrue(k.session.takeRecheckOffer())
+        assertEquals("זה ${offered.second} ", k.toString())
+    }
+
+    @Test
+    fun `text changed before the dictionary came keeps its prefix`() {
+        assertEquals("the space deleted", "זה נ-update", Learning("update ", loading = true).k.backspace().apply { loaded() }.toString())
+        assertEquals("typed on", "זה נ-update now ", Learning("update now ", loading = true).k.apply { loaded() }.toString())
+        val moved = Learning("update ", loading = true).k
+        moved.session.onCursorMoved()
+        moved.loaded()
+        assertEquals("the cursor moved", "זה נ-update ", moved.toString())
+    }
+
+    @Test
+    fun `a prefix taken back stays before the same word typed in another way`() {
+        for ((first, then, shown) in listOf(
+            Triple("update ", "updste ", "update "), Triple("becuase ", "because ", "because "), Triple("update ", "Update ", "Update "),
+        )) {
+            val k = Learning(first).k.backspace().type(" ")
+            k.switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type(then)
+            assertTrue("$first then $then: $k", k.toString().endsWith("זה נ-$shown"))
+        }
     }
 }

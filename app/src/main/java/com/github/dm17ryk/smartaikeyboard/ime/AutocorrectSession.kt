@@ -263,8 +263,8 @@ class AutocorrectSession(
         val unasked: Long? = null,
         /** Of a word behind an elided part, which has no journal entry ([undoneBehind], #1051). */
         val behind: Boolean = false,
-        /** Of a prefix put right ([fixPrefix], #1168): once taken back it stays in this field ([prefixesKept]). */
-        val prefix: Boolean = false,
+        /** Of a prefix put right ([fixPrefix], #1168): what [prefixesKept] gets once it is taken back. */
+        val prefix: List<String> = emptyList(),
         /** What Backspace takes back while it is too soon for this one ([unasked]): the correction the user's key made of its own word. */
         val own: Undo? = null,
     )
@@ -352,7 +352,7 @@ class AutocorrectSession(
      */
     private class PrefixSlip(val typed: String, val meant: String, val clear: Boolean)
     private var prefixSlip: PrefixSlip? = null
-    /** The prefixes the user took back in this field, each with its word as typed, in lower case ("נ-update"): put in no more. */
+    /** The prefixes the user took back in this field, each with its word as typed and as put in, in lower case ("נ-update"): put in no more. */
     private val prefixesKept = HashSet<String>()
 
     /**
@@ -375,28 +375,37 @@ class AutocorrectSession(
      * [trailing], or offers it: when it is not clear, or with autocorrect off. [corrected]: the word itself was
      * corrected, from [asTyped]; Backspace then takes both back. The user had left the prefix before the word, so a
      * Backspace too soon to have seen it changed takes back the word's correction alone, or only deletes (#1056).
+     * What the toolbar's Undo takes back with words before it ([Undo.whole]) then has the prefix too. Returns whether
+     * the text changed; its length never does. Only once nothing changes the word any more ([Waiting.prefix]).
      */
-    private fun fixPrefix(slip: PrefixSlip, typed: String, asTyped: String, out: String, trailing: String, corrected: Boolean, id: Int) {
+    private fun fixPrefix(slip: PrefixSlip, typed: String, asTyped: String, out: String, trailing: String, corrected: Boolean, id: Int): Boolean {
         val shown = slip.typed + out + trailing
-        if (out.length < 2 || !out.all { isLatin(it) || it == '-' || it in APOSTROPHES } || target.textBefore(shown.length)?.toString() != shown || target.hasSelection()) return
-        if ((slip.typed + asTyped).lowercase() in prefixesKept) return
+        if (out.length < 2 || !out.all { isLatin(it) || it == '-' || it in APOSTROPHES } || target.textBefore(shown.length)?.toString() != shown || target.hasSelection()) return false
+        val names = listOf(slip.typed + asTyped, slip.typed + out).map { it.lowercase() }
+        if (names.any { it in prefixesKept }) return false
         val made = slip.clear && autoCorrectEnabled
-        if (!made && (trailing != " " || recheckOffer != null)) return
+        if (!made && (trailing != " " || recheckOffer != null)) return false
         trace("recheck", listOf("typed" to slip.typed, "committed" to slip.meant, "of" to id, "len" to slip.typed.length,
             "made" to made, "how" to if (made) "auto" else "offer"))
-        if (made) {
-            target.deleteBefore(shown.length)
-            target.commit(slip.meant + out + trailing)
-            // The journal has the word alone, without its prefix; a word that was not corrected keeps its entry as it is.
-            undo = Undo(slip.meant + out + trailing, slip.typed + asTyped, learnWord = typed.takeIf { corrected },
-                journaled = if (corrected) asTyped else "", lastJournaled = corrected, unasked = clock(), prefix = true,
-                own = undo.takeIf { corrected })
-        } else {
+        if (!made) {
             recheckOffer = RecheckOffer(slip.typed + out, slip.meant + out, trailing, typed, touches = null, of = id, last = null,
                 fields = emptyList(), prefix = true)
+            return false
         }
+        val fixed = slip.meant + out + trailing
+        target.deleteBefore(shown.length)
+        target.commit(fixed)
+        val before = undo
+        val own = before.takeIf { corrected }
+        // The journal has the word alone, without its prefix; a word that was not corrected keeps its entry as it is.
+        undo = Undo(fixed, slip.typed + asTyped + trailing.takeIf { it != " " }.orEmpty(), learnWord = own?.learnWord,
+            whole = before?.whole?.takeIf { it.committed.endsWith(shown) }?.let { it.copy(committed = it.committed.dropLast(shown.length) + fixed, prefix = names) },
+            byBackspace = trailing.isEmpty() || trailing == " ",
+            journaled = if (own != null) own.journaled ?: asTyped else "", lastJournaled = own?.lastJournaled == true,
+            unasked = clock(), prefix = names, own = own?.takeIf { it.unasked == null })
+        if (before != null && recheckMade === before) recheckMade = undo
+        return true
     }
-
     /**
      * The word being typed began as a word already in the field, picked up again ([pickUpWord]): the
      * user typed it back, so the word after it never re-checks it (#495). That word, as the field had it
@@ -532,7 +541,10 @@ class AutocorrectSession(
      * after it, in the text's order. [learn]: false once the field was private, in between too ([learningEnabled]).
      * [around]: what stood before it, which tells its language ([languageOf], #979).
      */
-    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore)
+    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore) {
+        /** The wrong prefix before the word (#1168): put right after the check, if no word was typed after it, so one undo has both. */
+        var prefix: PrefixSlip? = null
+    }
 
     /** The words to check once the corrector is there ([checkLate]), in the order typed; at most [MAX_WAITING]. */
     private var waiting: List<Waiting> = emptyList()
@@ -1404,7 +1416,7 @@ class AutocorrectSession(
                 // went (edits) is worked out by WordFree.extra, only when the event is recorded.
                 "len" to u.original.length,
             ))
-            if (u.prefix) prefixesKept += u.original.lowercase()
+            prefixesKept += u.prefix
             if (u.behind) undoneBehind += u.original.lowercase() to u.committed.trimEnd().lowercase()
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
@@ -1471,7 +1483,10 @@ class AutocorrectSession(
         }
         pickedUp = null
         // The word picked stays as it is, only the prefix before it changes (#1168).
-        if (prefix != null && !inAddress) fixPrefix(prefix, typed, suggestion, suggestion, autoSpace.pickTrailing, corrected = false, id)
+        if (prefix != null && !inAddress) {
+            waiting.lastOrNull()?.let { it.prefix = prefix }
+                ?: fixPrefix(prefix, typed, suggestion, suggestion, autoSpace.pickTrailing, corrected = false, id)
+        }
         if (recheckOffer != null) onWordChanged("")
     }
 
@@ -1858,7 +1873,9 @@ class AutocorrectSession(
         if (late != null || waiting.isNotEmpty()) addWaiting(finished, lastEntry)
         // The corrector came while the words before this one were being typed.
         merger?.let(::checkLate)
-        if (prefix != null && split == null && recheck == null && !address && !keepAsTyped) fixPrefix(prefix, typed, asTyped, out, trailing, auto != null, id)
+        if (prefix != null && split == null && recheck == null && !address && !keepAsTyped) {
+            waiting.lastOrNull()?.let { it.prefix = prefix } ?: fixPrefix(prefix, typed, asTyped, out, trailing, auto != null, id)
+        }
         // The strip asked for its words before this word went in: now it may offer the fix (#495).
         if (recheckOffer != null) onWordChanged("")
     }
@@ -2213,7 +2230,8 @@ class AutocorrectSession(
         // A word of another language is never joined with the next one, nor are the words before it (#978).
         val after = previousWords.indexOfLast { p -> elsewhere.any { it === p } } + 1
         previousWords = previousWords.drop(after).map { p -> words.indexOfFirst { it.word === p }.let { if (it >= 0) now[it] else p } }
-        val from = now.indices.firstOrNull { now[it].committed != words[it].word.committed } ?: return null
+        val from = now.indices.firstOrNull { now[it].committed != words[it].word.committed }
+            ?: return if (starts.isNotEmpty() && latePrefix(words.last(), now.last(), gapAfter(now.lastIndex))) 0 else null
         val removed = before.length - startOf(from)
         val replacement = (from..now.lastIndex).joinToString("") { now[it].committed + gapAfter(it) }
         writingLate = true
@@ -2255,7 +2273,23 @@ class AutocorrectSession(
         }
         // The mark that ends the word just finished is not in yet: the toolbar's Undo keeps it ([onSeparator]).
         if (whole != null) recheckMade = undo
+        latePrefix(words.last(), last, tail)
         return replacement.length - removed
+    }
+
+    /** The prefix that waited with the last word, [w] ([Waiting.prefix]), now that it is checked, [now], with [gap] after it. Returns whether the text changed. */
+    private fun latePrefix(w: Waiting, now: Previous, gap: String): Boolean {
+        val slip = w.prefix ?: return false
+        // Something else was typed after the word: no undo would reach it.
+        if (gap != " " && (gap.isEmpty() || gap != w.word.late?.mark)) return false
+        writingLate = true
+        val made = try {
+            fixPrefix(slip, now.typed, now.asTyped, now.committed, gap, corrected = now.committed != w.word.committed, w.word.id)
+        } finally {
+            writingLate = false
+        }
+        if (recheckOffer != null) onWordChanged("")
+        return made
     }
 
     /**
