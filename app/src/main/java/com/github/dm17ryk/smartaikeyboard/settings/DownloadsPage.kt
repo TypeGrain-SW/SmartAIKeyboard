@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelCheck
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadItem
 import com.github.dm17ryk.smartaikeyboard.llm.download.ModelDownloads
@@ -61,7 +62,7 @@ fun downloadsPage(host: SettingsHost): PageContent {
         runningBox.removeAllViews()
         val defaultState = store.state(LlmModel.GEMMA4_E4B)
         verifyDefault(defaultState)
-        defaultDownloadRow(ctx, defaultState, cancel = { store.delete(LlmModel.GEMMA4_E4B) }, retry = ::downloadDefault)
+        defaultDownloadRow(ctx, defaultState, cancel = { store.delete(LlmModel.GEMMA4_E4B) }, retry = ::downloadDefault.takeIf { NativeLlm.obstacle() == null })
             ?.let { runningBox.addView(it, navRowParams(ctx)) }
         items.filter { it.state != DownloadItem.State.DONE }.forEach { runningBox.addView(downloadRow(ctx, it), navRowParams(ctx)) }
         if (runningBox.childCount == 0) runningBox.addView(ctx.note(R.string.downloads_nothing))

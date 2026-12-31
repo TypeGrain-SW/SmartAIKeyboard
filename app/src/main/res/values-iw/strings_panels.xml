@@ -4,7 +4,6 @@
     <string name="panel_error_not_started">מודל ה-AI לא הופעל. נסו שוב.</string>
     <string name="panel_error_stopped">מודל ה-AI נעצר. נסו שוב.</string>
     <string name="panel_error_process_stopped">מודל ה-AI נעצר, אולי בגלל חוסר זיכרון. סגרו אפליקציות אחרות ונסו שוב.</string>
-    <string name="panel_error_unsupported">הטלפון הזה לא יכול להריץ את מודל ה-AI: נדרשים Android 14 ומעבד ARM של 64 ביט.</string>
     <string name="panel_error_not_loaded">מודל ה-AI לא נטען. נסו שוב, או בחרו מודל אחר: הגדרות ← בינה מלאכותית במכשיר.</string>
     <string name="panel_error_failed">מודל ה-AI נכשל. נסו שוב, או בחרו מודל אחר: הגדרות ← בינה מלאכותית במכשיר.</string>
     <string name="panel_fallback">המודל %1$s לא הצליח לרוץ, ולכן המקלדת חזרה אל %2$s. נסו שוב.</string>

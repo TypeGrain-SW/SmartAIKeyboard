@@ -100,11 +100,14 @@ import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
 import com.github.dm17ryk.smartaikeyboard.packs.PackStore
 import com.github.dm17ryk.smartaikeyboard.settings.LanguagePackWork
 import java.util.Locale
+import org.junit.After
+import org.junit.Before
 
 /**
  * A page of Settings in an image; [crash] keeps a crash first, so home shows its card. [highlight]
@@ -596,6 +599,17 @@ data class SettingsCase(val screen: SettingsScreen, val device: Device, val look
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsScreenshotTest(private val case: SettingsCase) {
+    /** Robolectric is no arm64 device: these pages are those of one that can run the model (#1126). */
+    @Before
+    fun aDeviceThatRunsTheModel() {
+        NativeLlm.obstacleSource = { null }
+    }
+
+    @After
+    fun theRealDevice() {
+        NativeLlm.obstacleSource = null
+    }
+
 
     @get:Rule
     val relay = RelayShown()
