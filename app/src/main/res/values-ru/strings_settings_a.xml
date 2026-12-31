@@ -21,6 +21,9 @@
     <string name="look_section_size">Размер</string>
     <string name="look_key_width">Ширина клавиш</string>
     <string name="look_key_gap">Расстояние между клавишами</string>
+    <string name="look_row_gap">Расстояние между рядами</string>
+    <string name="look_space_below">Место под клавиатурой</string>
+    <string name="look_space_below_note">Пустое место под клавишами, чтобы свайпы навигации жестами их не нажимали. Оно добавляется к месту для панели навигации.</string>
     <string name="look_key_spring">Упругость клавиш</string>
     <string name="look_section_legends">Надписи</string>
     <string name="look_font_heading">Шрифт</string>

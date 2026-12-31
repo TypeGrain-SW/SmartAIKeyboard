@@ -305,6 +305,9 @@ class DynamicKeyboardView(
      */
     var rowFit: Float = 1f
 
+    /** [rowFit] with the usual gap between the rows (#26, [KeyboardSize.usualRowFit]): the keys' width and [rowStretch] follow it. */
+    var usualRowFit: Float = 1f
+
     /**
      * The field has lines to move between (#402): after holding Space, a vertical slide moves the
      * cursor up or down. Read when the hold starts, so it needs no rebuild.
@@ -320,7 +323,7 @@ class DynamicKeyboardView(
      * Whether a large keys layout (#387) with [keysAcross] keys across its rows keeps its keys' shape at
      * the keys' width and height now ([KeyboardSize.largeKeysFit]).
      */
-    fun fitsLargeKeys(keysAcross: Int): Boolean = KeyboardSize.largeKeysFit(style, density, rowFit, rowWidthPx(), keysAcross)
+    fun fitsLargeKeys(keysAcross: Int): Boolean = KeyboardSize.largeKeysFit(style, density, usualRowFit, rowWidthPx(), keysAcross)
 
     /**
      * The letter page drawn from a layout file's [standard] page with the style now (#387): the large keys
@@ -344,11 +347,12 @@ class DynamicKeyboardView(
     /**
      * How much taller than the letter page's own rows the key rows of [spec] are drawn: a page with fewer
      * rows shares the missing ones' room ([KeyboardSize.pageRows]), so its rows are farther apart: the
-     * distance from one row's centre to the next (key and gap) against the letter page's own.
+     * distance from one row's centre to the next (key and gap) against the letter page's own at the usual gap.
+     * A row gap the user set (#26) moves the rows apart, or closer, for the corrector as on the screen.
      */
     fun rowStretch(spec: KeyboardSpec): Double {
         val gap = KeyboardSize.rowGapPx(style, density)
-        val own = KeyboardSize.keyRowPx(style, density, rowFit) + gap
+        val own = KeyboardSize.keyRowPx(style, density, usualRowFit) + KeyboardSize.usualRowGapPx(style, density)
         val drawn = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size).keyRowPx + gap
         return if (own > 0) drawn.toDouble() / own else 1.0
     }
@@ -358,13 +362,17 @@ class DynamicKeyboardView(
 
     /**
      * The navigation bar under [container] is [insetPx] high (from the window insets): the keys keep
-     * room for it and the frame above it, and the case closes above it (#323). The keys do not move.
+     * room for it and the frame above it, and the case closes above it (#323). The keys do not move. The
+     * user's own space under the keyboard (#26) comes on top.
      */
     fun applyBottomInset(container: View, insetPx: Int) {
         bottomInsetPx = insetPx
-        container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, insetPx + caseFramePx())
-        (container.background as? CaseDrawable)?.bottomInsetPx = insetPx
+        container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, roomUnderPx() + caseFramePx())
+        (container.background as? CaseDrawable)?.bottomInsetPx = roomUnderPx()
     }
+
+    /** What lies under the keyboard's case: the navigation bar and the user's own space (#26). */
+    private fun roomUnderPx(): Int = bottomInsetPx + KeyboardSize.spaceUnderPx(style, density)
 
     /**
      * Draws what the keys have behind them (background, case or the skin's deck) in [container] behind a panel
@@ -378,7 +386,7 @@ class DynamicKeyboardView(
             intArrayOf(container.paddingLeft, container.paddingTop, container.paddingRight)
         }
         val frame = caseFramePx()
-        container.setPadding(base[0] + frame, base[1] + frame, base[2] + frame, bottomInsetPx + frame)
+        container.setPadding(base[0] + frame, base[1] + frame, base[2] + frame, roomUnderPx() + frame)
         // Halos drawn under all the keys (#478) need a layer under them, with or without the skin's deck.
         val halos = haloBed(style.effects)
         when {
@@ -389,7 +397,7 @@ class DynamicKeyboardView(
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)
-                    .also { it.bottomInsetPx = bottomInsetPx }
+                    .also { it.bottomInsetPx = roomUnderPx() }
         }
         newYearOverlay(container)
     }
@@ -900,7 +908,7 @@ class DynamicKeyboardView(
         fillGaps(container)
         // Hexagon keys that interlock (#482): only their drawing moves, past their cells, every key keeps its
         // cell. A glow that spreads past a key is a halo drawn under all the keys (CapEffect.Halo.under).
-        if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container) else container.clipChildren = true
+        if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container, KeyboardSize.usualRowGapPx(style, density)) else container.clipChildren = true
         addSpaceBelow(container)
         // A New Year skin's snow reaches past the keys' cells (#535); another skin is clipped to the padding again.
         if (style.effects.newYear != null) NewYearWiring.wire(container) else container.clipToPadding = true

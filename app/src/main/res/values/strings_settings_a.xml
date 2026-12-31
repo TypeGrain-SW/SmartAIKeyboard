@@ -21,6 +21,9 @@
     <string name="look_section_size">Size</string>
     <string name="look_key_width">Key width</string>
     <string name="look_key_gap">Space between keys</string>
+    <string name="look_row_gap">Space between rows</string>
+    <string name="look_space_below">Space below the keyboard</string>
+    <string name="look_space_below_note">Empty room under the keys, so that swipes for gesture navigation do not press them. It is added to the room for the navigation bar.</string>
     <string name="look_key_spring">Key spring</string>
     <string name="look_section_legends">Legends</string>
     <string name="look_font_heading">Font</string>

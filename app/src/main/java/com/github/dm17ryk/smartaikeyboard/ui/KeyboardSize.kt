@@ -54,10 +54,26 @@ object KeyboardSize {
      */
     fun aroundPagePx(style: KeyboardStyle, density: Float): Int =
         2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density) +
-            bottomMarginPx(style, density)
+            bottomMarginPx(style, density) + spaceUnderPx(style, density)
 
     /** The gap above a row of keys. */
-    fun rowGapPx(style: KeyboardStyle, density: Float): Int = px(style.gapDp + 2, density)
+    fun rowGapPx(style: KeyboardStyle, density: Float): Int = px(style.rowGapShownDp, density)
+
+    /**
+     * The gap above a row that goes with the gap between keys, whatever the user set for the rows (#26): the keys'
+     * width follows it, so moving the rows apart never changes how wide the keys are.
+     */
+    fun usualRowGapPx(style: KeyboardStyle, density: Float): Int = px(style.usualRowGapDp, density)
+
+    /**
+     * The rows' fit ([windowFit]) with the usual gap between them (#26): a wider gap leaves the rows of a short
+     * window less height. The keys' width and the corrector's distances are measured from these rows.
+     */
+    fun usualRowFit(style: KeyboardStyle, density: Float, windowPx: Int): Float =
+        windowFit(style.copy(rowGapDp = KeyboardStyle.OWN), density, windowPx)
+
+    /** The empty space the user keeps under the keyboard (#26), below the case and above the navigation bar's room. */
+    fun spaceUnderPx(style: KeyboardStyle, density: Float): Int = px(style.spaceBelowDp, density)
 
     /**
      * The room under the last row of keys, inside the keyboard (#624). A key draws a little past its cell:
@@ -291,7 +307,7 @@ object KeyboardSize {
 
     /**
      * The widest the keys may be (#264): [LETTERS_PER_ROW] letters [MAX_LETTER_ASPECT] times as wide as
-     * they are tall (a row [fit] as for [keyRowPx], with the gap above it), and the case frame at each
+     * they are tall (a row [fit] as [usualRowFit] gives it, with the usual gap above it), and the case frame at each
      * side. It follows the user's key height and gaps, so the keys keep their shape whatever their size.
      * The area behind the keys (the toolbar and the panels shown in their place too) is never wider.
      */
@@ -301,13 +317,13 @@ object KeyboardSize {
      * standard letters. True on a phone held upright; turned sideways, or on a tablet, its keys would be bars.
      */
     fun largeKeysFit(style: KeyboardStyle, density: Float, fit: Float, widthPx: Int, keysAcross: Int): Boolean {
-        val letterHeight = keyRowPx(style, density, fit) + rowGapPx(style, density)
+        val letterHeight = keyRowPx(style, density, fit) + usualRowGapPx(style, density)
         return keysAcross > 0 && widthPx.toFloat() / keysAcross <= MAX_LETTER_ASPECT * letterHeight
     }
 
     fun maxKeysWidthPx(style: KeyboardStyle, density: Float, fit: Float = 1f, window: KeyboardWindow.Area? = null): Int {
         val row = keyRowPx(style, density, fit)
-        val gap = rowGapPx(style, density)
+        val gap = usualRowGapPx(style, density)
         val usual = (LETTERS_PER_ROW * MAX_LETTER_ASPECT * (row + gap)).roundToInt()
         val frame = 2 * caseFramePx(style, density)
         if (window?.wideTablet != true) return usual + frame
@@ -346,15 +362,15 @@ object KeyboardSize {
         oneHanded: OneHandedMode = OneHandedMode.OFF,
     ): Int = backdropWidthPx(
         window.widthPx, density, oneHanded,
-        maxKeysWidthPx(style, density, windowFit(style, density, window.rowsPx), window.takeIf { oneHanded == OneHandedMode.OFF }),
+        maxKeysWidthPx(style, density, usualRowFit(style, density, window.rowsPx), window.takeIf { oneHanded == OneHandedMode.OFF }),
     )
 
     /**
      * Height of the area behind the keys (the suggestion strip above it is not part of it) in a window
      * [windowPx] high: the page with its rows fitted to the window as the keyboard fits them
      * ([windowFit]), the room under the last row ([bottomMarginPx]) and any room below them
-     * ([spaceBelowPx]), the case frame above and below, and the room kept for a navigation bar
-     * [bottomInsetPx] high. [large] says which page fits. Without a window width, assume the requested
+     * ([spaceBelowPx]), the case frame above and below, the user's space under it ([spaceUnderPx]) and the
+     * room kept for a navigation bar [bottomInsetPx] high. [large] says which page fits. Without a window width, assume the requested
      * layout fits.
      */
     fun backdropHeightPx(
@@ -363,7 +379,7 @@ object KeyboardSize {
         val fit = windowFit(style, density, windowPx)
         val rows = if (large && style.numberRowShown(large = true)) LargeKeysLayout.LETTER_ROWS + 1 else LETTER_PAGE_KEY_ROWS
         return pageHeightPx(style, density, fit, rows) + bottomMarginPx(style, density) + spaceBelowPx(style, density, fit) +
-            2 * caseFramePx(style, density) + bottomInsetPx
+            2 * caseFramePx(style, density) + spaceUnderPx(style, density) + bottomInsetPx
     }
 
     /** The settings preview uses English (seven across) when no language has been selected. */
@@ -379,7 +395,7 @@ object KeyboardSize {
         oneHanded: OneHandedMode = OneHandedMode.OFF, largeKeysAcross: Int = PREVIEW_KEYS_ACROSS,
     ): Int {
         val large = if (style.largeKeysLayout && style.largeNumberRow) {
-            val fit = windowFit(style, density, window.rowsPx)
+            val fit = usualRowFit(style, density, window.rowsPx)
             // Match KeyboardModeController and DynamicKeyboardView: an unconstrained row uses the display width.
             val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density,
                 maxKeysWidthPx(style, density, fit, window.takeIf { oneHanded == OneHandedMode.OFF }))

@@ -147,10 +147,15 @@ fun keysPage(host: SettingsHost): PageContent {
     val legendSlider = ctx.slider(R.string.look_letter_size, KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
+    // Follows the space between keys until the user moves it (#26).
+    val rowGapSlider = ctx.slider(R.string.look_row_gap, KeyboardStyle.ROW_GAP_RANGE, style.rowGapShownDp, " dp") {
+        host.update(host.style.withRowGap(it))
+    }
     /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
     fun showSize(s: KeyboardStyle) {
         heightSlider.setSlider(s.heightPct)
         legendSlider.setSlider(s.legendPct)
+        rowGapSlider.setSlider(s.rowGapShownDp)
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
         if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
         if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
@@ -217,6 +222,11 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.slider(R.string.look_key_width, KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(legendSlider)
         addView(ctx.slider(R.string.look_key_gap, KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
+        addView(rowGapSlider)
+        addView(ctx.slider(R.string.look_space_below, KeyboardStyle.SPACE_BELOW_RANGE, style.spaceBelowDp, " dp", step = KeyboardStyle.SPACE_BELOW_STEP) {
+            host.update(host.style.copy(spaceBelowDp = it))
+        })
+        addView(ctx.note(R.string.look_space_below_note))
         addView(ctx.slider(R.string.look_key_spring, KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
         // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
         addView(ctx.subheading(ctx.getString(R.string.lens_heading)))

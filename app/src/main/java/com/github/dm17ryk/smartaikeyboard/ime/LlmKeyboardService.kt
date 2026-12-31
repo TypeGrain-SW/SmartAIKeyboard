@@ -2836,6 +2836,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun fitRowsToWindow() {
         val window = KeyboardWindow.area(this)
         dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.rowsPx)
+        dyn.usualRowFit = KeyboardSize.usualRowFit(dyn.style, resources.displayMetrics.density, window.rowsPx)
     }
 
     // ------------------------------------------------------------------ resizing by the grabber (#25)

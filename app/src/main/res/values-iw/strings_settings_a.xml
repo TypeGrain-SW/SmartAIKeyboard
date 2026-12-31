@@ -21,6 +21,9 @@
     <string name="look_section_size">גודל</string>
     <string name="look_key_width">רוחב המקשים</string>
     <string name="look_key_gap">רווח בין המקשים</string>
+    <string name="look_row_gap">רווח בין השורות</string>
+    <string name="look_space_below">מקום מתחת למקלדת</string>
+    <string name="look_space_below_note">מקום ריק מתחת למקשים, כדי שהחלקות של ניווט במחוות לא ילחצו עליהם. הוא מתווסף למקום שנשמר לסרגל הניווט.</string>
     <string name="look_key_spring">קפיציות המקשים</string>
     <string name="look_section_legends">כיתובים</string>
     <string name="look_font_heading">גופן</string>
