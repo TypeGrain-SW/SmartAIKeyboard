@@ -162,6 +162,8 @@ class TabletKeysTest {
         assertTrue("held: $held", held > 5)
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals("the release stops it", held, events.size)
+        left.performClick()
+        assertEquals("a screen reader's click moves once", held + 1, events.size)
 
         fun shown(label: String) = descendants(keys).any { it is TextView && it.text.toString() == label }
         val row = rows(keys).let { it[it.size - 2] }

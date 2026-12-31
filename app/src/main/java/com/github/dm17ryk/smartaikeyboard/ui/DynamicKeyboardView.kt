@@ -1650,6 +1650,8 @@ class DynamicKeyboardView(
         val b = iconButton(which).apply {
             setKeyIcon(if (left) R.drawable.ic_key_arrow_left else R.drawable.ic_key_arrow_right)
             contentDescription = context.getString(name)
+            // TalkBack and Switch Access click; a finger's touches all go to the touch listener below.
+            setOnClickListener { onKey(KeyEvent(special = which)) }
         }
         val repeat = object : Runnable {
             override fun run() {
