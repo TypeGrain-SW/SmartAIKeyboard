@@ -813,4 +813,21 @@ class PersonalDataTest {
         data.await()
         assertTrue("своё" in storedWords("ru")!!)
     }
+
+    @Test
+    fun `a keyboard that cannot be told changes nothing of what the owner's work came to (#750)`() {
+        val store = newStore()
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { error("not told") })
+        data.getNow("en")
+        data.getNow("ru").words.add("своё", WordSource.TYPED, 5L)
+        write("en", PersonalStore.WORDS, wordsFile("file"))
+        write("ru", PersonalStore.WORDS, wordsFile("файл"))
+        store.failingSaves = 1 // en is merged and let go; the save of ru fails
+        assertThrows("the save's own error", java.io.IOException::class.java) { data.exportTexts() }
+
+        val backup = LearnedWords().apply { add("backup", WordSource.TYPED, 5L) }
+        assertTrue("an import that is in is never answered as failed", data.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        assertTrue("Forget all goes on to its end", answer<Boolean> { r -> data.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertFalse(store.forgetAllPending())
+    }
 }

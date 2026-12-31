@@ -429,7 +429,7 @@ class PersonalData @VisibleForTesting internal constructor(
         store.markForgetAll()
         loaded.clear()
         restQueued = false
-        letGoOf() // the keyboard drops what it holds before any step can fail (#751)
+        tellLetGo() // the keyboard drops what it holds before any step can fail (#751)
         step(ForgetStep.TEXTS)
         val texts = deleteTexts()
         step(ForgetStep.STORE)
@@ -444,6 +444,11 @@ class PersonalData @VisibleForTesting internal constructor(
         }
         if (!texts) Log.w(TAG, "forget all left ${stuck.size} text files it could not delete: never taken in, deleted later")
         return store.forgetAllDone() && texts
+    }
+
+    /** Tells the keyboard ([letGoOf]). Its error never changes what the owner's work came to, nor hides another (#750). */
+    private fun tellLetGo() {
+        runCatching(letGoOf).onFailure { Log.w(TAG, "the keyboard could not be told: ${it.javaClass.simpleName}") }
     }
 
     /** The text files there now, by language and kind ([PersonalStore.knowFiles] takes them so). */
@@ -554,7 +559,7 @@ class PersonalData @VisibleForTesting internal constructor(
                 }
             }
         } finally {
-            if (letGo) letGoOf()
+            if (letGo) tellLetGo()
         }
     }
 
@@ -575,7 +580,7 @@ class PersonalData @VisibleForTesting internal constructor(
         if (done) {
             loaded.clear()
             restQueued = false
-            letGoOf() // told here too, not only by the caller's stamp (#751)
+            tellLetGo() // told here too, not only by the caller's stamp (#751)
         }
         done
     }
