@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
@@ -71,7 +70,8 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     val ctx = scroll.context
     val motion = animationsOn(ctx)
     val y = placeFor(target, scroll)
-    if (motion) scroll.smoothScrollTo(0, y) else scroll.scrollTo(0, y)
+    // At once, not smoothly: a scroll still under way would undo what [holdPlace] corrects.
+    scroll.scrollTo(0, y)
 
     val accent = ContextCompat.getColor(ctx, R.color.spotlight)
     val ring = GradientDrawable().apply {
@@ -90,8 +90,20 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
         view.foreground = ring
         if (brief) view.setTag(R.id.spotlight, true)
     }
+    // Keyboard and switch access, and the screen reader.
+    fun focus() {
+        if (!ringed.isAttachedToWindow) return
+        ringed.requestFocus()
+        ringed.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }
+    var faded = false
     putRing(target)
-    holdPlace(scroll, target, motion, again) { rebuilt -> putRing(rebuilt) }
+    holdPlace(scroll, target, again) { rebuilt ->
+        // Built anew after its ring faded: it keeps its place only.
+        if (faded) return@holdPlace
+        putRing(rebuilt)
+        focus()
+    }
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
             duration = PULSE_MS
@@ -102,6 +114,7 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     if (brief) {
         scroll.postDelayed({
+            faded = true
             fun gone() {
                 ringed.foreground = before
             }
@@ -113,11 +126,7 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
         }, BRIEF_MS)
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
-    scroll.postDelayed({
-        if (!ringed.isAttachedToWindow) return@postDelayed
-        ringed.requestFocus() // keyboard and switch access users
-        ringed.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-    }, FOCUS_DELAY_MS)
+    scroll.postDelayed({ focus() }, FOCUS_DELAY_MS)
 }
 
 /** How far [scroll] scrolls to show [target] in the upper third of the screen. */
@@ -126,15 +135,16 @@ private fun placeFor(target: View, scroll: ScrollView) = (topIn(target, scroll) 
 /**
  * Keeps [target] where the user sees it while the rest of its page still arrives (#1183): the model catalogue and the
  * learned words come late, and what they add above it would push it off the screen. The page scrolls by as much
- * as [target] moved, so a user who scrolled meanwhile is not pulled back. A page may also build the setting
- * anew: then [again] finds the new one, and [rebuilt] gets it.
+ * as [target] moved. It ends when the user touches the page, or with the page, not after a time: a slow connection
+ * takes any time. A setting scrolled out of sight by other means (a screen reader, keys) is left where it is. A page
+ * may also build the setting anew: then [again] finds the new one, and [rebuilt] gets it.
  */
-private fun holdPlace(scroll: ScrollView, target: View, motion: Boolean, again: () -> View?, rebuilt: (View) -> Unit) {
+private fun holdPlace(scroll: ScrollView, target: View, again: () -> View?, rebuilt: (View) -> Unit) {
     val page = scroll.getChildAt(0) ?: return
-    val started = SystemClock.uptimeMillis()
     var held = target
     var top = topIn(target, scroll)
     val hold = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        val seen = top - scroll.scrollY < scroll.height && top + held.height > scroll.scrollY
         if (!held.isAttachedToWindow) {
             held = again() ?: return@OnLayoutChangeListener
             // Its room for the ring asks for a layout, which must not happen inside this one.
@@ -142,14 +152,11 @@ private fun holdPlace(scroll: ScrollView, target: View, motion: Boolean, again: 
             scroll.post { if (new.isAttachedToWindow) rebuilt(new) }
         }
         val moved = topIn(held, scroll) - top
-        if (moved == 0) return@OnLayoutChangeListener
         top += moved
-        // Still on its way there: the way ends at the new place.
-        if (motion && SystemClock.uptimeMillis() - started < SCROLL_MS) scroll.smoothScrollTo(0, placeFor(held, scroll))
-        else scroll.scrollBy(0, moved)
+        if (moved != 0 && seen) scroll.scrollBy(0, moved)
     }
     page.addOnLayoutChangeListener(hold)
-    scroll.postDelayed({ page.removeOnLayoutChangeListener(hold) }, BRIEF_MS)
+    (scroll as? PageScrollView)?.onUserTouch = { page.removeOnLayoutChangeListener(hold) }
 }
 
 /** [view]'s top inside the content of [scroll]. */
@@ -168,9 +175,6 @@ private const val PULSE_LOW_ALPHA = 70
 private const val PULSE_MS = 650L
 private const val PULSE_REPEATS = 5
 private const val FOCUS_DELAY_MS = 400L
-
-/** The scroll to the setting is over by then (ScrollView takes 250 ms). */
-private const val SCROLL_MS = 300L
 
 /** How long a search result's ring stays before it fades: its pulses are over by then. */
 private const val BRIEF_MS = (PULSE_REPEATS + 1) * PULSE_MS

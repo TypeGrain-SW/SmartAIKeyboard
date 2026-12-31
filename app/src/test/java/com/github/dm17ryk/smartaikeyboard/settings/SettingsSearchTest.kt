@@ -6,7 +6,11 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -160,15 +164,40 @@ class SettingsSearchTest {
 
     @Test
     @Config(qualifiers = "ru")
-    fun `it is on the screen when they arrive while the page still scrolls to it`() = learnedWordsArrive(animations = true, afterMs = 100)
+    fun `it keeps its place when two things arrive right after it was shown, with animations on`() =
+        staysInSight(R.string.dict_forget_button, animations = true, pushedDown = true, afterMs = 260) { a ->
+            arriveAbove(a, 200)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+            arriveAbove(a, 200)
+        }
 
+    @Test
+    fun `a page the user touched is not moved by what arrives`() = shown(R.string.dict_forget_button) { a, scroll ->
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 1f, 1f, 0)
+        scroll.dispatchTouchEvent(down)
+        down.action = MotionEvent.ACTION_CANCEL
+        scroll.dispatchTouchEvent(down)
+        scroll.scrollTo(0, 0)
+        arriveAbove(a, 200)
+        assertEquals(0, scroll.scrollY)
+    }
+
+    /** A screen reader and keys scroll without a touch. */
+    @Test
+    fun `a setting scrolled out of sight without a touch is not brought back`() = shown(R.string.dict_forget_button) { a, scroll ->
+        arriveAbove(a, 2000)
+        assertTrue("it was not held: the test checks nothing", scroll.scrollY >= 2000)
+        scroll.scrollTo(0, 0)
+        arriveAbove(a, 200)
+        assertEquals(0, scroll.scrollY)
+    }
     /** The learned words come late, as on a slow phone (#1183): their languages' row is above the Removed list. */
-    private fun learnedWordsArrive(animations: Boolean, afterMs: Long = SCROLLED_MS) {
+    private fun learnedWordsArrive(animations: Boolean) {
         PersonalData.resetForTest()
         val gate = CountDownLatch(1)
         PersonalData.of(app).with("ru", { gate.await(20, TimeUnit.SECONDS) }) {}
         try {
-            staysInSight(R.string.learned_removed_section, animations, pushedDown = true, afterMs) { a ->
+            staysInSight(R.string.learned_removed_section, animations, pushedDown = true) { a ->
                 assertTrue(app.getString(R.string.learned_loading) in texts(a))
                 gate.countDown()
                 PersonalData.of(app).await()
@@ -187,22 +216,59 @@ class SettingsSearchTest {
 
     @Test
     @Config(qualifiers = "ru")
+    fun `the screen reader is on the Filters button built anew`() {
+        val reader = shadowOf(app.getSystemService(AccessibilityManager::class.java))
+        reader.setEnabled(true)
+        reader.setTouchExplorationEnabled(true)
+        // Robolectric drops the focus itself at once, so what the screen reader was told is counted.
+        fun told() = reader.sentAccessibilityEvents.count {
+            it.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && app.getString(R.string.models_filters) in it.text.map(CharSequence::toString)
+        }
+        catalogueArrives(R.string.models_filters, pushedDown = false) { assertEquals("the old button and the new one", 2, told()) }
+    }
+
+    @Test
+    @Config(qualifiers = "ru")
+    fun `a button built anew after the ring faded gets no ring`() = home { a ->
+        catalogue { answer ->
+            a.openFound(SettingsIndex.entries(a).single { it.label == R.string.models_filters })
+            idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SLOW_MS))
+            answer()
+            val filters = views(a).filterIsInstance<Button>().single { it.text.toString() == a.getString(R.string.models_filters) }
+            assertFalse(filters.foreground is GradientDrawable)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ru")
     fun `Add your own stays where it was shown when the picks for the phone arrive above it`() = catalogueArrives(R.string.models_add_own, pushedDown = true)
 
     @Test
     @Config(qualifiers = "ru")
-    fun `the button that resets the model stays there too`() = catalogueArrives(R.string.models_reset, pushedDown = true)
+    fun `it stays there when the catalogue takes long`() = catalogueArrives(R.string.models_add_own, pushedDown = true, afterMs = SLOW_MS)
 
+    @Test
+    @Config(qualifiers = "ru")
+    fun `the button that resets the model stays there too`() = catalogueArrives(R.string.models_reset, pushedDown = true)
     /** The model catalogue answers only after the setting was pointed out, as on a slow connection (#1183). */
-    private fun catalogueArrives(label: Int, pushedDown: Boolean) {
+    private fun catalogueArrives(label: Int, pushedDown: Boolean, afterMs: Long = SCROLLED_MS, then: (SettingsActivity) -> Unit = {}) = catalogue { answer ->
+        staysInSight(label, animations = false, pushedDown, afterMs) { a ->
+            answer()
+            then(a)
+        }
+    }
+
+    /** Runs [check] with a model catalogue that answers when [check] says so. */
+    private fun catalogue(check: (answer: () -> Unit) -> Unit) {
         CatalogScreens.prepare(app, CatalogShot.LIST)
         NativeLlm.obstacleSource = { null } // a phone that runs the models has picks
-        var answer: Runnable? = null
-        CatalogStore.runForTests = { answer = it }
+        var work: Runnable? = null
+        CatalogStore.runForTests = { work = it }
         try {
-            staysInSight(label, animations = false, pushedDown) {
+            check {
                 assertTrue(CatalogStore.loading)
-                answer!!.run()
+                work!!.run()
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600)) // the page looks twice a second
                 assertTrue(CatalogStore.view!!.models.isNotEmpty())
             }
@@ -212,6 +278,22 @@ class SettingsSearchTest {
         }
     }
 
+    /** Puts something [height] high at the top of the open page, as what loads late does. */
+    private fun arriveAbove(a: SettingsActivity, height: Int) {
+        val marked = views(a).single { it.getTag(R.id.spotlight) != null }
+        val scroll = generateSequence(marked) { it.parent as? View }.filterIsInstance<ScrollView>().first()
+        (scroll.getChildAt(0) as ViewGroup).addView(View(a), 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+        idle()
+    }
+
+    private fun shown(label: Int, check: (SettingsActivity, ScrollView) -> Unit) = home { a ->
+        systemAnimations(false)
+        a.openFound(SettingsIndex.entries(a).single { it.label == label })
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SCROLLED_MS))
+        val marked = views(a).single { it.getTag(R.id.spotlight) != null }
+        check(a, generateSequence(marked) { it.parent as? View }.filterIsInstance<ScrollView>().first())
+    }
     /** Opens the setting [label], lets the rest of its page [arrive], and expects it at the same place of the screen, with its ring. */
     private fun staysInSight(label: Int, animations: Boolean, pushedDown: Boolean, afterMs: Long = SCROLLED_MS, arrive: (SettingsActivity) -> Unit) = home { a ->
         systemAnimations(animations)
@@ -228,15 +310,12 @@ class SettingsSearchTest {
         fun top() = Rect().also { scroll.offsetDescendantRectToMyCoords(marked(), it) }.top
         val before = top()
         val seen = before - scroll.scrollY
-        val still = afterMs == SCROLLED_MS // else it is still on its way
-        if (still) assertTrue("not on the screen at first: $seen of ${scroll.height}", seen in 0 until scroll.height)
+        assertTrue("not on the screen at first: $seen of ${scroll.height}", seen in 0 until scroll.height)
         arrive(a)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SCROLLED_MS))
         if (pushedDown) assertTrue("nothing came above it, the test checks nothing: at $before, then at ${top()}, scrolled to ${scroll.scrollY}, the page is ${scroll.getChildAt(0).height} high", top() > before)
-        assertTrue("the ring is gone", marked().foreground is GradientDrawable)
-        val now = top() - scroll.scrollY
-        if (still) assertEquals("it moved on the screen", seen, now)
-        else assertTrue("not on the screen: $now of ${scroll.height}", now in 0 until scroll.height)
+        if (afterMs < SLOW_MS) assertTrue("the ring is gone", marked().foreground is GradientDrawable)
+        assertEquals("it moved on the screen", seen, top() - scroll.scrollY)
     }
 
     @Test
@@ -321,5 +400,8 @@ class SettingsSearchTest {
     private companion object {
         /** The page has scrolled to its setting by then. */
         const val SCROLLED_MS = 900L
+
+        /** Longer than a search result's ring lasts. */
+        const val SLOW_MS = 5_000L
     }
 }
