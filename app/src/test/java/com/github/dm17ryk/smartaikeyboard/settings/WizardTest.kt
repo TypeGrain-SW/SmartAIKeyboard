@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
@@ -980,7 +981,13 @@ class WizardTest {
     fun `with Debug mode's full log sent, the help page does not say nothing is sent yet`() {
         DebugPrefs(app).enabled = true
         RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
-        assertNoNothingSent()
+        if (Distribution.DEBUG_MODE) {
+            assertNoNothingSent()
+        } else {
+            // The Play build has no Debug mode: no full log goes, and the page may say so.
+            assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
+            assertTrue(shows(toHelp().get(), R.string.wizard_help_intro))
+        }
     }
 
     @Test
