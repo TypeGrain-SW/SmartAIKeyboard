@@ -968,18 +968,20 @@ class CorrectorRepository(
          * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3;
          * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8; with the word
          * pairs mapped from the same file as well (#687, CorrectorFootprintTest `FOOTPRINT=pairs`, "pairs
-         * and corrector, compiled"): ru 12.3, en 11.9, he 11.1. Measure again when a language's files grow.
+         * and corrector, compiled"): ru 12.3, en 11.9, he 11.1. Measured
+         * 2026-12-31 with the letter model in the file too (#644 stage 3, FOOTPRINT=inheap, "mapped"): ru 11.0, en 5.9, he 4.7.
+         * Measure again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 13L, "en" to 12L, "he" to 12L)
+        private val CORRECTOR_MB = mapOf("ru" to 12L, "en" to 6L, "he" to 5L)
 
         /**
          * The same with the compiled file read whole into the heap, as a language takes whose copy
          * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
-         * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
-         * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
+         * (`FOOTPRINT=inheap`), measured 2026-12-31 with the letter model in the file (#644 stage 3): ru 81.0, en 48.9, he 29.6,
+         * rounded up (ru to 82, as 81.0 is rounded); 2026-12-22 it was ru 59.3, en 51.0, he 31.1, with a smaller Russian list. It was ru 88, en 72, he 46 when such a language read its text, which
          * the APK no longer carries. The words of a language pack are never read into the heap (#993).
          */
-        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
+        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 82L, "en" to 49L, "he" to 30L)
 
         /** The same for a language only a pack has, its words mapped (#993): a list as large as the Russian one, and some more. */
         private const val PACK_MB = 16L
@@ -1012,8 +1014,8 @@ class CorrectorRepository(
 
         /**
          * The heap left over that others may be held with while [lang] is built (#625): its corrector ([size])
-         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
-         * and its pairs mapped; ru 86, en 78, he 58 MB when its file is read into the heap ([inHeap]).
+         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 38 MB, en 32 MB, he 31 MB with the word list
+         * and its pairs mapped; ru 108, en 75, he 56 MB when its file is read into the heap ([inHeap]).
          * A language not measured counts as [PACK_MB].
          */
         fun need(lang: String, inHeap: Boolean = false): Long = size(lang, inHeap) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB

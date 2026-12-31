@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import java.util.Locale
@@ -147,10 +148,15 @@ fun keysPage(host: SettingsHost): PageContent {
     val legendSlider = ctx.slider(R.string.look_letter_size, KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
+    // Follows the space between keys until the user moves it (#26).
+    val rowGapSlider = ctx.slider(R.string.look_row_gap, KeyboardStyle.ROW_GAP_RANGE, style.rowGapShownDp, " dp") {
+        host.update(host.style.withRowGap(it))
+    }
     /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
     fun showSize(s: KeyboardStyle) {
         heightSlider.setSlider(s.heightPct)
         legendSlider.setSlider(s.legendPct)
+        rowGapSlider.setSlider(s.rowGapShownDp)
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
         if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
         if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
@@ -217,7 +223,18 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.slider(R.string.look_key_width, KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(legendSlider)
         addView(ctx.slider(R.string.look_key_gap, KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
+        addView(rowGapSlider)
+        addView(ctx.slider(R.string.look_space_below, KeyboardStyle.SPACE_BELOW_RANGE, style.spaceBelowDp, " dp", step = KeyboardStyle.SPACE_BELOW_STEP) {
+            host.update(host.style.copy(spaceBelowDp = it))
+        })
+        addView(ctx.note(R.string.look_space_below_note))
         addView(ctx.slider(R.string.look_key_spring, KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        // Larger words in the suggestion bar (#27).
+        addView(ctx.subheading(R.string.look_suggestion_size))
+        addView(ctx.choiceRow(SuggestionSize.entries.map { it.label(ctx) }, style.suggestionSize.ordinal) {
+            host.update(host.style.copy(suggestionSize = SuggestionSize.entries[it]))
+        })
+        addView(ctx.note(R.string.look_suggestion_size_note))
         // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
         addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
         addView(ctx.note(ctx.getString(R.string.lens_note)))
@@ -234,6 +251,8 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(hintsSwitch)
         addView(hintsNote)
         addView(capitalsSwitch)
+        addView(ctx.switch(R.string.look_blank_keys, style.blankKeys) { host.update(host.style.copy(blankKeys = it)) })
+        addView(ctx.note(R.string.look_blank_keys_note))
         // How the letters are drawn (#487): the font, or one of the styles drawn from the letters' centre lines.
         addView(ctx.subheading(ctx.getString(R.string.letters_heading)))
         addView(letters.view)

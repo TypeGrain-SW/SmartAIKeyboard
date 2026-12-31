@@ -121,7 +121,10 @@ internal object SettingsIndex {
             add(R.string.look_key_width, words = R.string.search_words_size)
             add(R.string.look_letter_size, words = R.string.search_words_size)
             add(R.string.look_key_gap, words = R.string.search_words_size)
+            add(R.string.look_row_gap, words = R.string.search_words_size)
+            add(R.string.look_space_below, R.string.look_space_below_note, R.string.search_words_size)
             add(R.string.look_key_spring)
+            add(R.string.look_suggestion_size, R.string.look_suggestion_size_note, R.string.search_words_size)
             add(R.string.lens_heading, R.string.lens_note, R.string.search_words_low_vision)
             add(R.string.lens_offset_slider, R.string.lens_offset_note, R.string.search_words_low_vision)
             add(R.string.lens_hold_slider, R.string.lens_hold_note, R.string.search_words_low_vision)
@@ -130,6 +133,7 @@ internal object SettingsIndex {
             add(R.string.fonts_weight_heading, words = R.string.search_words_font)
             add(R.string.look_corner_hints)
             add(R.string.look_capital_letters, words = R.string.search_words_capitals)
+            add(R.string.look_blank_keys, R.string.look_blank_keys_note, R.string.search_words_blank)
             add(R.string.letters_heading, R.string.letters_note, R.string.search_words_font)
         }
         on(SettingsPage.LIGHTS) {

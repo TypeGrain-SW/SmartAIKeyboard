@@ -111,7 +111,7 @@ class KeyboardModeController(private val context: Context, private val keys: Dyn
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
         val window = KeyboardWindow.area(context)
-        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit, window.takeIf { mode.side == OneHandedMode.OFF })
+        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.usualRowFit, window.takeIf { mode.side == OneHandedMode.OFF })
         val split = OneHanded.split(mode.side, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale
