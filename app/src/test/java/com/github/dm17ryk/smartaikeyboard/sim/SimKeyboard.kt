@@ -95,10 +95,14 @@ internal class SimKeyboard(
     /** A phone's key width here: the measure of what a finger does beside the space bar. */
     val reach: Double get() = scatterUnit ?: 1.0
 
-    /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
+    /**
+     * The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]; on [drawn] keys as if the
+     * widest row's were one unit wide, so a key has the same neighbours on a wide keyboard (#1132).
+     */
     fun neighbours(ch: Char): List<Char> {
         val (x, y) = center(ch) ?: return emptyList()
-        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot(p.first - x, p.second - y) <= NEIGHBOUR_DISTANCE }
+        val unit = if (drawn == null) 1.0 else width / rows.maxOf { it.size }
+        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot((p.first - x) / unit, p.second - y) <= NEIGHBOUR_DISTANCE }
             .keys.toList()
     }
 

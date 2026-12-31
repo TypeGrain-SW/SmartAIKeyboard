@@ -159,6 +159,17 @@ class FittedTypistTest {
     }
 
     @Test
+    fun `a key has neighbours beside it on every shape (#1132)`() {
+        for (code in listOf("en", "ru", "he")) for (shape in SimShape.entries) {
+            val lang = SimLanguage.load(code)
+            val keyboard = shape.keyboard(lang)
+            for (row in lang.letterRows.map { r -> r.mapNotNull { it.singleOrNull()?.lowercaseChar() } }) for ((a, b) in row.zipWithNext()) {
+                assertTrue("$code ${shape.id}: $a and $b", b in keyboard.neighbours(a) && a in keyboard.neighbours(b))
+            }
+        }
+    }
+
+    @Test
     fun `the same seed types the same touches`() {
         val m = SimTypists.model
         val a = FittedTypist(en, m, Random(5), "en")
