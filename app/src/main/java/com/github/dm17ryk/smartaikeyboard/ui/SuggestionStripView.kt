@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
@@ -286,6 +287,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * anew by itself: asked up the tree, every letter would measure the whole bar and the keyboard's window again (#1143).
      * While the strip itself is waiting for a layout, the slot waits with it.
      */
+    @SuppressLint("AppCompatCustomView")
     private class Slot(context: Context) : TextView(context) {
         override fun requestLayout() {
             if (!isLaidOut || width <= 0 || height <= 0 || parent?.isLayoutRequested != false) return super.requestLayout()
