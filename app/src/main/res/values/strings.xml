@@ -562,6 +562,7 @@
     <string name="backup_saving">Saving the backup…</string>
     <string name="backup_saved">Backup saved.</string>
     <string name="backup_save_failed">Could not save the backup there. Try another place.</string>
+    <string name="backup_save_words_unreadable">No backup saved: your words could not be read. Free up space or restart.</string>
     <string name="backup_save_interrupted">Saving was interrupted. Try again.</string>
     <string name="backup_reading">Checking the file…</string>
     <string name="backup_open_password_title">This backup has a password</string>
