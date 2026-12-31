@@ -1054,14 +1054,17 @@ class Corrector(
      * "то" of "кто -то"; "e", "mail" of "e - mail"), after the word [context], each letter in the case typed.
      * The hyphen is the user's, so any hyphenated word the dictionary has will do ("e-mail", though "email"
      * is about as common, and "תל-אביב", in any language), unless it has it as a typo of the joined
-     * spelling ([Hyphens.isDominated]: "так-же"). Never a word said twice ("hello - hello", "привет -
-     * привет"): the dictionary has such doubles from subtitles, and a dash between the same word twice is
-     * as often a repetition, so it stays as typed. Null otherwise, and never a Never suggest word (#45, #796).
+     * spelling ([Hyphens.isDominated]: "так-же"). A word said twice only where it often stands so ("вот - вот",
+     * [Hyphens.isOftenTwice], #818): the dictionary has other doubles from subtitles ("hello - hello", "привет -
+     * привет"), and those stay as typed. [spaceAfter]: the hyphen was typed right after the first of two words, with
+     * a space only after it, as a comma is: "меня- то" may be "меня, то", so there a word seldom written with the
+     * particle stays apart ([Hyphens.isRareEmphatic]). Null otherwise, and never a Never suggest word (#45, #796).
      */
-    fun typedHyphenWord(parts: List<String>): String? {
+    fun typedHyphenWord(parts: List<String>, spaceAfter: Boolean = false): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
         val lower = parts.map { it.lower() }
-        if (lower.distinct().size == 1) return null
+        if (lower.distinct().size == 1 && (lower.size > 2 || !hyphens.isOftenTwice(lower[0]))) return null
+        if (spaceAfter && hyphens.isRareEmphatic(lower)) return null
         val word = lower.joinToString("-")
         if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
         return matchCase(parts.joinToString(""), word).takeUnless { withheld(it) }
