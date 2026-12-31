@@ -6,7 +6,7 @@ import kotlin.math.ln
 
 // Compiled into buildSrc as well (the dictionary compiler, #644): this file, WordIndex.kt,
 // LexiconFile.kt, Misspellings.kt, Casing.kt and, for the word pairs (stage 2), BigramModel.kt, Endings.kt,
-// LongIntMap.kt and CompiledPairs.kt use only the Kotlin and Java libraries and one another, never
+// LongIntMap.kt and CompiledPairs.kt, and for the letter model (stage 3) CharModel.kt, use only the Kotlin and Java libraries and one another, never
 // Android or another engine type.
 
 /**

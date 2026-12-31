@@ -16,6 +16,8 @@ val sharedEngineSources by tasks.registering(Sync::class) {
             "$engine/Casing.kt",
             // The word pairs and their endings (#644 stage 2).
             "$engine/BigramModel.kt", "$engine/Endings.kt", "$engine/LongIntMap.kt", "$engine/CompiledPairs.kt",
+            // The letter model (#644 stage 3).
+            "$engine/CharModel.kt",
         )
     }
     into(layout.buildDirectory.dir("shared-engine"))
