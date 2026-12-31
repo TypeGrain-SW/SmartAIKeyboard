@@ -38,14 +38,21 @@ enum class WizardPage {
  * - nothing waiting: never. So nobody who already uses the keyboard is interrupted.
  *
  * It is over ([finish]) when its last page is reached: [WizardPage.HELP] was answered then, with Not now too. Left with
- * Back before that ([leave]), only that page is still asked, at the next start.
+ * Back before that ([leave]), only that page is still asked, at the next start. Seen and left without an answer on two
+ * visits ([HelpAsked]), it counts as Not now.
  */
 class FirstWizard(private val store: Store) {
 
     interface Store : HelpStep.Store, LogsOffer.Store, TutorialStep.Store {
         /** The page the wizard was on, while it is not over. */
         var wizardPage: WizardPage?
+
+        /** How far asking [WizardPage.HELP] has come; null while it was not seen yet. */
+        var helpAsked: HelpAsked?
     }
+
+    /** [WizardPage.HELP] was seen on a visit; left without an answer then; seen on another visit too. */
+    enum class HelpAsked { SEEN, LEFT, SEEN_AGAIN }
 
     /** Something of the first start is still to be shown. */
     val waits: Boolean get() = store.state == HelpStep.State.PENDING || store.logsOffer == LogsOffer.State.PENDING
@@ -56,6 +63,15 @@ class FirstWizard(private val store: Store) {
      */
     fun start(keyboardReady: Boolean, helpOpen: Boolean): WizardPage? {
         if (!waits) return null
+        // A new visit: the last one ended without an answer.
+        when (store.helpAsked) {
+            HelpAsked.SEEN -> store.helpAsked = HelpAsked.LEFT
+            HelpAsked.SEEN_AGAIN -> {
+                finish()
+                return null
+            }
+            HelpAsked.LEFT, null -> Unit
+        }
         if (store.state == HelpStep.State.PENDING && store.tutorial == TutorialStep.State.PENDING) {
             return store.wizardPage ?: WizardPage.KEYBOARD
         }
@@ -68,6 +84,12 @@ class FirstWizard(private val store: Store) {
     /** The wizard shows [page]: a later start goes on from there; the last page ends it. */
     fun shown(page: WizardPage) {
         if (!waits) return
+        if (page == WizardPage.HELP) {
+            store.helpAsked = when (store.helpAsked) {
+                null, HelpAsked.SEEN -> HelpAsked.SEEN
+                HelpAsked.LEFT, HelpAsked.SEEN_AGAIN -> HelpAsked.SEEN_AGAIN
+            }
+        }
         if (page == WizardPage.READY) finish() else store.wizardPage = page
     }
 
@@ -84,6 +106,7 @@ class FirstWizard(private val store: Store) {
         store.logsOffer = LogsOffer.State.DONE
         store.tutorial = TutorialStep.State.DONE
         store.wizardPage = null
+        store.helpAsked = null
     }
 }
 

@@ -130,6 +130,10 @@ class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store, Tutoria
         get() = prefs.getString(KEY_WIZARD_PAGE, null)?.let { saved -> WizardPage.entries.firstOrNull { it.name == saved } }
         set(v) = put(KEY_WIZARD_PAGE, v?.name)
 
+    override var helpAsked: FirstWizard.HelpAsked?
+        get() = prefs.getString(KEY_HELP_ASKED, null)?.let { saved -> FirstWizard.HelpAsked.entries.firstOrNull { it.name == saved } }
+        set(v) = put(KEY_HELP_ASKED, v?.name)
+
     private fun put(key: String, value: String?) =
         prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
 
@@ -141,6 +145,7 @@ class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store, Tutoria
         const val KEY_LOGS_OFFER = "logs_offer"
         const val KEY_TUTORIAL = "tutorial"
         const val KEY_WIZARD_PAGE = "wizard_page"
+        const val KEY_HELP_ASKED = "wizard_help_asked"
     }
 }
 

@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +70,7 @@ class FirstWizardStateTest {
         override var logsOffer: LogsOffer.State? = null
         override var tutorial: TutorialStep.State? = null
         override var wizardPage: WizardPage? = null
+        override var helpAsked: FirstWizard.HelpAsked? = null
     }
 
     private val installed = 1_700_000_000_000L
@@ -130,6 +132,32 @@ class FirstWizardStateTest {
         wizard.shown(WizardPage.READY)
         wizard.leave()
         assertNull(opens(ready = true))
+    }
+
+    @Test
+    fun `the help page seen and left on two visits counts as Not now, pages seen again within a visit do not`() {
+        for (back in listOf(true, false)) {
+            FirstWizard(store).finish()
+            store.state = null
+            store.logsOffer = null
+            store.tutorial = null
+            start()
+            // Left on the pages before it, however often: it is still asked.
+            repeat(3) {
+                assertNotNull(opens(ready = true))
+                wizard.shown(WizardPage.FEEL)
+            }
+            repeat(2) {
+                assertNotNull("visit $it", opens(ready = true))
+                repeat(3) {
+                    wizard.shown(WizardPage.HELP)
+                    wizard.shown(WizardPage.FEEL)
+                }
+                if (back) wizard.leave()
+            }
+            assertNull(opens(ready = true))
+            assertFalse(wizard.waits)
+        }
     }
 
     @Test

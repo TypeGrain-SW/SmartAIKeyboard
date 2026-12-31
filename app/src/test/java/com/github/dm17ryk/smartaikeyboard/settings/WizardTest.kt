@@ -472,6 +472,39 @@ class WizardTest {
         assertNothingOn()
     }
 
+    /** The help page seen on two visits and left by [leave] each time: it counts as Not now, and nothing is on. */
+    private fun seenTwice(leave: (SettingsActivity) -> Unit) {
+        FirstRunHelp.keyboardReadyForTests = true
+        val first = toHelp()
+        first.recreate() // turned: the same visit
+        idle()
+        assertOn(WizardPage.HELP, first.get())
+        leave(first.get())
+        val second = reopen(first)
+        assertOn(WizardPage.HELP, second.get())
+        leave(second.get())
+        val third = reopen(second)
+        assertHome(third.get())
+        assertNothingOn()
+        assertHome(reopen(third).get())
+    }
+
+    @Test
+    fun `the help page closed on two visits is not asked again`() = seenTwice { }
+
+    @Test
+    fun `the help page left with Back on two visits is not asked again`() = seenTwice { activity -> repeat(4) { back(activity) } }
+
+    @Test
+    fun `leaving the pages before the help page does not count`() {
+        FirstRunHelp.keyboardReadyForTests = true
+        var controller = launch()
+        repeat(4) { controller = reopen(controller) }
+        assertOn(WizardPage.KEYBOARD, controller.get())
+        back(controller.get())
+        assertOn(WizardPage.HELP, reopen(controller).get())
+    }
+
     @Test
     fun `after Not now it never asks again, from the boxes too`() {
         FirstRunHelp.keyboardReadyForTests = true
