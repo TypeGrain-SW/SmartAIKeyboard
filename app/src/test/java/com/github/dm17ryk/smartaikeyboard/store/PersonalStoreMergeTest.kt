@@ -268,9 +268,9 @@ class PersonalStoreMergeTest {
      * What it does not prove: that the deletions are made on what is read from a text file
      * (PersonalStore's textMadeOn). A word deleted is kept out of a merge twice, by that and by the
      * store's Removed list, which wins in [TextMerge] whatever the dates: with textMadeOn taken out this
-     * test still passes (checked by hand, #736). That path is proved for the first move, which has no
-     * Removed list to fall back on, by PersonalStoreSaveTest's kill test of a deletion while text files
-     * are left.
+     * test still passes (checked by hand, #736). That path is proved for a merge by the test after this one,
+     * and for the first move, which has no Removed list to fall back on, by PersonalStoreSaveTest's kill
+     * test of a deletion while text files are left.
      */
     @Test
     fun `a merge killed at any step with a deletion pending keeps the deletion, in either order`() {
@@ -340,6 +340,7 @@ class PersonalStoreMergeTest {
             close()
         }
         SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.withoutAsked()
             it.execSQL("DROP TABLE moved_file") // as #741 made it
             it.version = 2
         }
@@ -358,5 +359,112 @@ class PersonalStoreMergeTest {
                 assertEquals(64, c.getString(1).length)
             }
         }
+    }
+
+    @Test
+    fun `a word added by hand after an older file's deletion stays, also when the merge is killed at any step (#750)`() {
+        for (step in listOf(null) + PersonalStore.Step.entries) {
+            tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+            val label = "$step"
+            // The first move kept failing, so the store never heard that the file deleted "пёс" (at 130).
+            val text = write(PersonalStore.WORDS, "later words")
+            var store = store()
+            val byHand = LearnedWords().apply { add("пёс", WordSource.HAND, 200L) }
+            assertTrue(label, store.save("ru", byHand, PersonalModel("ru").apply { learnWord(null, "пёс") }))
+            if (step != null) {
+                store.failAt = step
+                assertThrows(label, PersonalStore.InjectedFailure::class.java) { store.takeLater(PersonalStore.WORDS) }
+                val crashed = crashCopy()
+                store.close()
+                store = store(crashed)
+                store.load("ru") // makes any deletion the killed merge left pending
+            }
+            assertTrue(label, store.takeLater(PersonalStore.WORDS))
+            assertFalse(label, text.exists())
+            val loaded = store.load("ru")!!
+            assertEquals(label, WordSource.HAND, loaded.words.get("пёс")?.source)
+            assertEquals(label, 1.0, loaded.model.count(PersonalModel.WORD, "пёс") ?: 0.0, 0.0)
+            assertTrue(label, "новое" in loaded.words)
+            assertFalse(label, pendingFile.exists())
+            store.close()
+        }
+    }
+
+    /**
+     * Only the deletions made on what is read from a text file (PersonalStore's textMadeOn) keep the word
+     * out here: once it is taken off the Removed list too, nothing in the store names it any more.
+     */
+    @Test
+    fun `a word deleted and taken off the Removed list while files wait is not brought back by their merge (#750)`() {
+        for (order in listOf(listOf(PersonalStore.WORDS, PersonalStore.MODEL), listOf(PersonalStore.MODEL, PersonalStore.WORDS))) {
+            tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+            val label = "$order"
+            val store = moved()
+            for (what in order) write(what, "later $what")
+            val words = store.loadWords("ru")!!.apply { forget("ёлка", 150L) }
+            val model = store.loadModel("ru")!!.apply { forgetWord("ёлка") }
+            assertEquals(label, PersonalStore.Deleted.MADE, store.deleteWord("ru", "ёлка", words, model))
+            assertEquals(label, PersonalStore.Deleted.MADE, store.dropRemoved("ru", "ёлка"))
+
+            for (what in order) {
+                assertTrue(label, store.takeLater(what))
+                assertEquals(label, PersonalStore.Took.MERGED, store.lastTook)
+            }
+            val loaded = store.load("ru")!!
+            assertEquals(label, listOf("новое"), loaded.words.entries().map { it.word })
+            assertFalse(label, loaded.words.isRemoved("ёлка"))
+            assertEquals(label, null, loaded.model.count(PersonalModel.WORD, "ёлка"))
+            assertFalse(label, pendingFile.exists())
+            store.close()
+        }
+    }
+
+    /** The learned words' table as the versions before 4 made it, with the rows it has. */
+    private fun SQLiteDatabase.withoutAsked() {
+        val old = "lang, word, seq, source, count, added, last_used, kept, changed_at"
+        execSQL("ALTER TABLE learned_word RENAME TO now_learned")
+        execSQL(
+            "CREATE TABLE learned_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, source TEXT NOT NULL, count INTEGER NOT NULL, " +
+                "added INTEGER NOT NULL, last_used INTEGER NOT NULL, kept INTEGER NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(lang, word)) WITHOUT ROWID",
+        )
+        execSQL("INSERT INTO learned_word($old) SELECT $old FROM now_learned")
+        execSQL("DROP TABLE now_learned")
+    }
+
+    @Test
+    fun `a full database of version 3 keeps every row, without a time the user asked for the words (#750)`() {
+        val many = LearnedWords().apply {
+            for (i in 0 until 6_134) add("слово$i", if (i % 3 == 0) WordSource.HAND else WordSource.TYPED, 10L + i, count = 1 + i % 7)
+            remove("слово5", RemovedReason.DELETED, 9_000L)
+        }
+        store().apply {
+            assertTrue(save("ru", many, firstModel()))
+            close()
+        }
+        fun rows(db: SQLiteDatabase, asked: String) =
+            db.rawQuery("SELECT word, seq, source, count, added, last_used, kept, changed_at$asked FROM learned_word ORDER BY seq", null).use { c ->
+                buildList { while (c.moveToNext()) add((0 until c.columnCount).joinToString("|") { c.getString(it) }) }
+            }
+        val before = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.withoutAsked()
+            it.version = 3
+            rows(it, "")
+        }
+        assertEquals(6_133, before.size)
+
+        val store = store(now = 5_000L)
+        val loaded = store.load("ru")!!
+        assertEquals(many.entries().map { it.copy(asked = 0L) }, loaded.words.entries())
+        assertTrue(loaded.words.isRemoved("слово5"))
+        // What the user asks for from now on is kept, across a restart.
+        assertTrue(loaded.words.ask("слово0", 7_000L))
+        assertTrue(store.save("ru", loaded.words, loaded.model))
+        assertEquals("one row written", 1, store.lastSavedRows)
+        store.close()
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(StoreRows.SCHEMA_VERSION, db.version)
+            assertEquals("no other row touched", before.drop(1).map { "$it|0" }, rows(db, ", asked").drop(1))
+        }
+        assertEquals(7_000L, store().loadWords("ru")!!.get("слово0")!!.asked)
     }
 }

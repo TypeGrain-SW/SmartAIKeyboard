@@ -3968,6 +3968,8 @@ class LlmKeyboardService : InputMethodService() {
         val generation = suggestionGeneration.incrementAndGet()
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
         endsWith = null
+        val endsNext = endKeyDown
+        endKeyDown = false
         if (word.isNotEmpty()) lettersAsked = null
         val cursorWordWasShown = cursorWordShown
         cursorWordShown = false
@@ -4047,6 +4049,7 @@ class LlmKeyboardService : InputMethodService() {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase, meant)
                     }
                 }
+                if (endsNext) searchAhead()
             }
         }
     }
@@ -4061,10 +4064,21 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun prepareWordEnd(text: String?) {
         if (text != null && isWordPart(text)) return
+        endKeyDown = true
+        searchAhead()
+    }
+
+    private fun searchAhead() {
         val searches = session.mergesAhead(endsWith ?: return) ?: return
         val generation = suggestionGeneration.get()
-        suggestionWorker.executeOrDrop { if (suggestionGeneration.get() == generation) searches() }
+        suggestionWorker.executeOrDrop { searches { suggestionGeneration.get() == generation } }
     }
+
+    /**
+     * A finger went down on the key that ends the word, and the key has not come yet. With two thumbs the word's last letter
+     * may still be under the other one: it comes when lifted, and the searches then start again, once, for the whole word.
+     */
+    private var endKeyDown = false
 
     /** The strip shows the fix offered for the word before the last one ([AutocorrectSession.recheckOffered]). */
     private var recheckShown = false
@@ -4376,6 +4390,7 @@ class LlmKeyboardService : InputMethodService() {
         if (pageOf(lang) == null) return
         lastSpaceAt = 0L
         sessionEdit(ic) { session.replaceWord(text) }
+        session.askedAgain(text, lang)
         changeLetters(lang, text)
     }
 

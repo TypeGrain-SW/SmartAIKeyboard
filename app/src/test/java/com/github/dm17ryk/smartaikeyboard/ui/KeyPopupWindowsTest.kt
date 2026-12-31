@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +109,49 @@ class KeyPopupWindowsTest {
         decor.draw(Canvas(picture))
         val inside = (4 * density).toInt()
         assertEquals("its background", BUBBLE, picture.getPixel(shown.x.toInt() + shown.width / 2, shown.y.toInt() + inside))
+    }
+
+    private fun tileOf(bubble: View) = descendants(bubble).filterIsInstance<TextView>().single()
+
+    @Test
+    fun `a letter shown again is not made anew, until its look changes`() {
+        fun shown(letter: String): TextView {
+            val tile = tileOf(press(1, letter))
+            popup.hideAll()
+            pass(300)
+            return tile
+        }
+        popup.setColors(BUBBLE, 0xFF112233.toInt())
+        val first = shown("a") // the bubbles take turns: every second one is the same
+        shown("b")
+        val again = shown("a")
+        assertSame("kept (#1143)", first, again)
+        shown("b")
+
+        popup.setColors(BUBBLE, 0xFF445566.toInt())
+        val recolored = shown("a")
+        assertEquals("in the color set now", 0xFF445566.toInt(), recolored.currentTextColor)
+        shown("b")
+
+        val size = recolored.textSize
+        popup.textScale = 2f
+        assertEquals("in the size set now", 2 * size, shown("a").textSize, 0.5f)
+    }
+
+    @Test
+    fun `the bubble takes the background set now`() {
+        press(1, "a"); popup.hideAll(); pass(300)
+        press(1, "a"); popup.hideAll(); pass(300)
+        popup.setColors(0xFF010203.toInt(), 0xFFFFFFFF.toInt())
+        repeat(2) {
+            val shown = press(1, "a")
+            pass(300)
+            val picture = Bitmap.createBitmap(shown.width, shown.height, Bitmap.Config.ARGB_8888)
+            shown.draw(Canvas(picture))
+            assertEquals(0xFF010203.toInt(), picture.getPixel(shown.width / 2, (4 * density).toInt()))
+            popup.hideAll()
+            pass(300)
+        }
     }
 
     @Test

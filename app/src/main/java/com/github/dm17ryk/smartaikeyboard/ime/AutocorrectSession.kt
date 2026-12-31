@@ -724,6 +724,7 @@ class AutocorrectSession(
         correctedAtMark = null
         target.deleteBefore(o.earlier.length + o.after.length)
         target.commit(o.fix + o.after)
+        if (!wasDictated(o.typed)) askedAgain(o.fix, o.letters)
         val id = takeWordId()
         if (o.letters != null) {
             // The letters typed were no word of this language: their entry goes, and nothing is learned (#908).
@@ -1062,6 +1063,17 @@ class AutocorrectSession(
         if (entered) onUndone(r.journaled, learned, r.entriesAfter ?: 0)
     }
 
+    /** The corrector of the language of [word], the keys' own while that one is not at hand. */
+    private fun dictionaryOf(word: String): Corrector? = languageOf(word)?.let(correctorOf) ?: corrector()
+
+    /**
+     * The user tapped [word] to put it in, of [lang] when that is told: one of their own words is asked for again
+     * (#750), where anything may be learned.
+     */
+    fun askedAgain(word: String, lang: String? = null) {
+        if (correctionEnabled && learningEnabled) (if (lang != null) correctorOf(lang) else dictionaryOf(word))?.askedAgain(word)
+    }
+
     /**
      * The user insists on [word] as it is put in (an undo kept, the typed word picked). A word the
      * dictionary knows is kept as typed at once ("usa" left alone after "USA" was undone). An
@@ -1070,7 +1082,7 @@ class AutocorrectSession(
      * after, or it may be key mashing. Returns whether it was added.
      */
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
-        val c = languageOf(word)?.let(correctorOf) ?: corrector() ?: return false
+        val c = dictionaryOf(word) ?: return false
         val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
         return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
     }
@@ -1377,6 +1389,8 @@ class AutocorrectSession(
         keptAtMark = null
         val typed = currentWord
         val touched = touches.toList()
+        // One of the user's own words picked: they asked for it once more (#750).
+        if (typed.isNotEmpty() && !madeFromDictated) askedAgain(suggestion)
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         if (typedIn == null) pageChosen = false
@@ -2393,19 +2407,19 @@ class AutocorrectSession(
      * The dictionary searches [mergeAccidentalSpaces] needs once the word being typed ends, for another thread to run
      * ahead (#1177): [c] keeps what they find, so the key that ends the word does not search on the main thread.
      * [c] is the corrector the word will be read by. The text is not read and nothing is decided here. Null when no
-     * merge will be looked for.
+     * merge will be looked for. It stops before the next search once its argument says that nobody waits for it.
      */
-    fun mergesAhead(c: Corrector): (() -> Unit)? {
+    fun mergesAhead(c: Corrector): ((wanted: () -> Boolean) -> Unit)? {
         val asTyped = currentWord
         if (!correctionEnabled || !autoCorrectEnabled || attached || inAddress || asTyped.isEmpty() || hasUncheckedMark(asTyped)) return null
         val typed = unmixed(asTyped)
         val runs = (previousWords.size downTo 1).map(previousWords::takeLast)
             .filter { parts -> parts.none { it.entryStart != null || hyphenAtEnd(it.typed) } }
         if (runs.isEmpty() || hyphenAtEnd(typed)) return null
-        return {
+        return { wanted ->
             // The longest run first, and no further once one is joined, as the merge itself goes.
             runs.firstOrNull { parts ->
-                c.tryMerge(parts.map { it.typed } + typed, parts[0].run { said ?: scoredAfter }, parts.map { it.committed } + typed) != null
+                !wanted() || c.tryMerge(parts.map { it.typed } + typed, parts[0].run { said ?: scoredAfter }, parts.map { it.committed } + typed) != null
             }
         }
     }

@@ -3,7 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.LocaleList
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -44,8 +46,8 @@ class KeyPopup(private val context: Context) {
     /** The previews, in turns: the last key's may still be fading out as the next one's comes (#894). */
     private val previews = List(2) { PreviewBubble(context) }
     private var previewAt = 0
-    /** The letter in each of them, kept from tap to tap (#1120). */
-    private val previewTiles = List(previews.size) { lazy(LazyThreadSafetyMode.NONE) { TextView(context) } }
+    /** The letters of each of them, kept from tap to tap (#1120, #1143). */
+    private val previewTiles = List(previews.size) { PreviewTiles() }
     private val stage = PreviewStage()
     /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
@@ -60,9 +62,10 @@ class KeyPopup(private val context: Context) {
     fun showSingle(anchor: View, text: String) {
         hideAll()
         previewAt = (previewAt + 1) % previews.size
-        val tile = previewTiles[previewAt].value.apply { asOption(text, PREVIEW_SP) }
+        val tiles = previewTiles[previewAt]
+        val tile = tiles.of(text)
         val bubble = previews[previewAt]
-        val (wantW, wantH) = bubble.fill(tile, rounded(background, 10), dp(4))
+        val (wantW, wantH) = bubble.fill(tile, tiles.ground(), dp(4))
         val w = maxOf(wantW, anchor.width)
         val h = maxOf(wantH, previewHeight(anchor.height))
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
@@ -73,6 +76,40 @@ class KeyPopup(private val context: Context) {
         stage.hold(bubble.box, anchor)
         bubble.show(x = at[0] + left - loc[0], y = at[1] - h, w, h, elevation = dp(4).toFloat())
     }
+
+    /**
+     * The letters one bubble has shown, each laid out once (#1143): laying one out was half of the work of a tap.
+     * They are made anew when their look changes.
+     */
+    private inner class PreviewTiles {
+        private var look: PreviewLook? = null
+        private val kept = object : LinkedHashMap<String, TextView>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TextView>) = size > KEPT_TILES
+        }
+        private var ground: Drawable? = null
+        private var groundColor = 0
+        private var groundRadius = 0
+
+        fun of(text: String): TextView {
+            val res = context.resources
+            val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale, res.displayMetrics)
+            val now = PreviewLook(textColor, px, res.configuration.locales)
+            if (now != look) { look = now; kept.clear() }
+            return kept.getOrPut(text) { TextView(context).apply { asOption(text, PREVIEW_SP) } }
+        }
+
+        /** The bubble's background in the color set now. */
+        fun ground(): Drawable {
+            val radius = dp(PREVIEW_RADIUS_DP)
+            ground?.let { if (groundColor == background && groundRadius == radius) return it }
+            groundColor = background
+            groundRadius = radius
+            return popupTile(background, radius).also { ground = it }
+        }
+    }
+
+    /** What a preview's letter is laid out with, besides its text. */
+    private data class PreviewLook(val color: Int, val sizePx: Float, val locales: LocaleList)
 
     private fun previewHeight(keyHeight: Int) = (keyHeight * 1.3f).toInt()
 
@@ -244,6 +281,9 @@ class KeyPopup(private val context: Context) {
         private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
         private const val PREVIEW_SP = 26f
+        private const val PREVIEW_RADIUS_DP = 10
+        /** How many letters a bubble keeps: more than a page of keys has. */
+        private const val KEPT_TILES = 48
         /** The room the preview's shadow has above it. */
         private const val SHADOW_DP = 8
         const val OPTION_SP = 22f
