@@ -117,6 +117,47 @@ class FittedTypistTest {
         assertEquals(2, doubling.pressKey('g').points.size)
     }
 
+    private val sure = Rate(1, 1, 1.0, true)
+    private val never = Rate(0, 1, 0.0, true)
+    private val noPlaces = SpacePlaces(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+
+    @Test
+    fun `a letter for the space comes from the fitted places on any layout (#1132)`() {
+        val m = model(0.0, 0.0, 0.001).copy(letterForSpace = sure, spacePlaces = noPlaces.copy(letterForSpace = mapOf("left1:bottom" to 1000)))
+        // The key one width left of the bar's middle, in the row above it.
+        for ((code, key) in mapOf("en" to 'c', "ru" to 'м')) {
+            val lang = SimLanguage.load(code)
+            val typist = FittedTypist(lang.keyboard(), m, Random(1), code)
+            val got = TypingSimulator.type(List(300) { "оo".filter { c -> lang.keyboard().center(c) != null } }.joinToString(" "), lang.keyboard(), typist)
+                .slips.filter { it.kind == Kind.LETTER_FOR_SPACE }.groupingBy { it.got }.eachCount()
+            assertEquals("$code: $got", key.toString(), got.maxBy { it.value }.key)
+        }
+    }
+
+    @Test
+    fun `a space is missed and one too many typed after the fitted rows only (#1132)`() {
+        val places = noPlaces.copy(missedAfter = mapOf("top" to sure, "middle" to never), extraAfter = mapOf("bottom" to sure, "top" to never))
+        assertEquals("teas", typed(model(0.0, 0.0, 0.001).copy(spacePlaces = places), "te as"))
+        assertEquals("as te", typed(model(0.0, 0.0, 0.001).copy(spacePlaces = places), "as te"))
+        assertEquals("ab a", typed(model(0.0, 0.0, 0.001).copy(spacePlaces = places), "aba"))
+    }
+
+    @Test
+    fun `every kind of typist types on every shape, and a wide touch misses more (#1132)`() {
+        for (code in listOf("en", "ru", "he")) for (shape in SimShape.entries) {
+            val lang = SimLanguage.load(code)
+            val keyboard = shape.keyboard(lang)
+            for (c in keyboard.letters) assertEquals("$code ${shape.id}", c, (keyboard.hit(keyboard.center(c)!!.first, keyboard.center(c)!!.second) as SimKeyboard.Hit.Key).ch)
+            assertEquals("$code ${shape.id}", SimKeyboard.Hit.Space, keyboard.hit(keyboard.space.first, keyboard.space.second))
+            val slips = TypistKind.entries.associateWith { kind ->
+                val typist = FittedTypist(keyboard, SimTypists.model, Random(1), code, kind)
+                lang.sentences.take(300).sumOf { TypingSimulator.type(it, keyboard, typist).slips.size }
+            }
+            assertTrue("$code ${shape.id}: $slips", slips.getValue(TypistKind.EXACT) < slips.getValue(TypistKind.OWNER))
+            assertTrue("$code ${shape.id}: $slips", slips.getValue(TypistKind.OLDER) > slips.getValue(TypistKind.OWNER))
+        }
+    }
+
     @Test
     fun `the same seed types the same touches`() {
         val m = SimTypists.model

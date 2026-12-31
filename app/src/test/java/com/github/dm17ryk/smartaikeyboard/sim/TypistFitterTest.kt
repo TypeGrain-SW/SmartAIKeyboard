@@ -821,6 +821,49 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `slips with the space bar are counted by place, never by letter (#1132)`() {
+        val log = fillerLog()
+        repeat(40) { "да".forEach { c -> log.key(c.toString()) }; log.key("SPACE"); log.word("да") }
+        // Three times "и" (above the middle of the bar) and once "м" (left of it) for a space.
+        repeat(3) { "привет".forEach { c -> log.key(c.toString()) }; log.key("SPACE"); log.word("даидом", "да дом", corrected = true) }
+        log.word("дамдом", "да дом", corrected = true)
+        // Glued after a letter of the middle row ("а"), three times.
+        repeat(3) { log.word("датам", "да там", corrected = true) }
+        // A space too many after "и" (bottom row), and the bar hit for the "м" of "думал".
+        log.event("""{"e":"merge","parts":["при","вет"],"merged":"привет"}""")
+        log.event("""{"e":"merge","parts":["ду","ал"],"merged":"думал"}""")
+        val m = fitOf(log.lines)
+        val p = m.spacePlaces!!
+        assertEquals(mapOf("middle:bottom" to 3, "left1:bottom" to 1), p.letterForSpace)
+        assertEquals(mapOf("left1:bottom" to 1), p.spaceForLetter)
+        assertEquals(3, p.missedAfter.getValue("middle").count)
+        assertEquals(1, p.extraAfter.getValue("bottom").count)
+        // Chances: every space typed, all of them after a letter, and the three missed.
+        assertEquals(log.lines.count { "\"SPACE\"" in it } + 3, p.missedAfter.values.sumOf { it.of })
+        // The rows together miss as many as all spaces do.
+        assertEquals(3, m.missedSpace.count)
+        val all = p.missedAfter.values.sumOf { it.of * if (it.fromData) it.rate else 0.0 }
+        assertEquals(m.missedSpace.rate * p.missedAfter.values.sumOf { it.of }, all, 1e-9)
+
+        val json = Json.write(m.toJson())
+        assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(json)))
+        @Suppress("UNCHECKED_CAST")
+        val back = TypistModel.fromJson(Json.parse(json) as Map<String, Any?>)
+        assertEquals(p.letterForSpace, back.spacePlaces!!.letterForSpace)
+        assertEquals(json, Json.write(back.toJson()))
+        assertTrue(FitReport.text(m, null).contains("missed after the middle"))
+    }
+
+    @Test
+    fun `a fit made before the places of the space slips came still reads (#1132)`() {
+        val old = fitOf(fillerLog().lines).copy(spacePlaces = null)
+        val json = Json.write(old.toJson())
+        assertFalse("places" in json)
+        @Suppress("UNCHECKED_CAST")
+        assertNull(TypistModel.fromJson(Json.parse(json) as Map<String, Any?>).spacePlaces)
+    }
+
+    @Test
     fun `the privacy guard catches text in a fit`() {
         assertEquals(1, FitPrivacy.problems(mapOf("touch" to mapOf("n" to 3, "word" to "hello"))).size)
         assertEquals(1, FitPrivacy.problems(mapOf("two words" to 1)).size)

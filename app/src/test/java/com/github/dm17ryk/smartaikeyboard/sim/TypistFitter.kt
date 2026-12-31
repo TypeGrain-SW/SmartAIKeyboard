@@ -76,6 +76,7 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             .filterValues { it.size >= MIN_MOVE }
             .mapValues { (_, idx) -> offsets.ofPairs(idx.map { residuals[it] }) }
         val omission = Rate.of(slips.slips[SlipKind.OMISSION] ?: 0, slips.letters, PRIOR_LOST)
+        val missed = Rate.of(slips.missedSpace, slips.spaces, PRIOR_SPACE)
         return TypistModel(
             source = source(slips),
             keyHeight = keyHeight,
@@ -92,8 +93,28 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             substitutionDirections = slips.directions,
             letterForSpace = Rate.of(slips.letterForSpace, slips.spaces, PRIOR_SPACE),
             spaceForLetter = Rate.of(slips.spaceForLetter, slips.spaces, PRIOR_SPACE),
-            missedSpace = Rate.of(slips.missedSpace, slips.spaces, PRIOR_SPACE),
+            missedSpace = missed,
             gapPresses = Rate.of(gaps, presses.size, 0.0),
+            spacePlaces = spacePlaces(slips.places, missed),
+        )
+    }
+
+    /**
+     * The slips with the space bar by place. A log without letters says that a space was missed, not after
+     * which row, so the rows' rates are raised to the level of all [missed] ones.
+     */
+    private fun spacePlaces(p: SlipFit.Places, missed: Rate): SpacePlaces {
+        val chances = p.spaces.mapValues { (row, n) -> n + (p.missedAfter[row] ?: 0) }
+        val known = p.missedAfter.values.sum().toDouble() / maxOf(1, chances.values.sum())
+        val raise = if (missed.fromData && known > 0) missed.rate / known else 1.0
+        val extra = p.extraAfter.values.sum().toDouble() / maxOf(1, p.letters.values.sum())
+        return SpacePlaces(
+            letterForSpace = p.letterForSpace.toMap(),
+            spaceForLetter = p.spaceForLetter.toMap(),
+            missedAfter = chances.mapValues { (row, of) ->
+                Rate.of(p.missedAfter[row] ?: 0, of, missed.rate).let { if (it.fromData) it.copy(rate = minOf(1.0, it.rate * raise)) else it }
+            },
+            extraAfter = p.letters.mapValues { (row, of) -> Rate.of(p.extraAfter[row] ?: 0, of, extra) },
         )
     }
 

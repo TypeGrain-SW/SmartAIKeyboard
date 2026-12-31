@@ -29,6 +29,8 @@ internal class SimKeyboard(
     val casing: Casing = Casing.PLAIN,
     /** The keys as a tablet draws them (#1124); null: this class's own places, as on a phone. */
     private val drawn: DrawnKeys? = null,
+    /** How many of this keyboard's rows a finger's scatter over one row of the phone upright covers (rows of another height). */
+    val scatterRows: Double = 1.0,
 ) {
 
     sealed interface Hit {
@@ -89,6 +91,9 @@ internal class SimKeyboard(
 
     /** The width a typist's scatter on the key of [ch] is measured in. */
     fun scatterWidth(ch: Char): Double? = keyWidth(ch)?.let { scatterUnit ?: it }
+
+    /** A phone's key width here: the measure of what a finger does beside the space bar. */
+    val reach: Double get() = scatterUnit ?: 1.0
 
     /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
     fun neighbours(ch: Char): List<Char> {

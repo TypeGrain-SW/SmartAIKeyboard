@@ -33,6 +33,12 @@ internal class SimLanguage(
 
     val corrector: Corrector by lazy(buildCorrector)
 
+    /** One more corrector, for a keyboard of another shape. */
+    fun newCorrector(): Corrector = buildCorrector()
+
+    /** This language with other [texts] to type. */
+    fun typing(texts: List<String>) = SimLanguage(code, letterRows, shiftKey, texts, layoutId, buildCorrector)
+
     fun keyboard() = SimKeyboard(letterRows, shiftKey, casing = Casing.of(code))
 
     companion object {
