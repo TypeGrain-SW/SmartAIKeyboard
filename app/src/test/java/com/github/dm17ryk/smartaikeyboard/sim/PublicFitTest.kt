@@ -211,7 +211,7 @@ class PublicFitTest {
 
     @Test
     fun `the committed fit is as clean as it gets, and stays as it is`() {
-        val text = File(TestData.resourceDir, TypistModel.RESOURCE).readText(Charsets.UTF_8)
+        val text = File(TestData.resourceDir, TypistModel.RESOURCE).readText(Charsets.UTF_8).replace("\r\n", "\n")
         assertEquals(text, json(PublicFit.of(base)))
         assertNull(base.slips.values.firstOrNull { it.few })
     }
