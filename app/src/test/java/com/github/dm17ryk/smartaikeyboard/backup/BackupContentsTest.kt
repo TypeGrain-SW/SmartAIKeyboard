@@ -111,7 +111,7 @@ class BackupContentsTest {
         AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(bytes, null, BackupContents.schema)))
 
         assertEquals(before, NeverSuggest(ctx).blocked())
-        assertEquals(setOf("literally", "типа", "כאילו"), NeverSuggest(ctx).words().toSet())
+        assertEquals(setOf("literally", "Типа", "כאילו"), NeverSuggest(ctx).words().toSet())
     }
 
     @Test
