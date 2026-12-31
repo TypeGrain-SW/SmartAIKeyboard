@@ -460,6 +460,18 @@ class SplitCorrectionTest {
         }
     }
 
+    /** "линуксах" is a form of "линукс" the dictionary lacks: how common its ending is after "в" tells there (#1116). */
+    @Test
+    fun `a one-letter word glued onto a form the dictionary lacks is not dropped (#1116)`() {
+        val ru = TestData.corrector("ru")
+        for (previous in listOf(null, BigramModel.START, "и", "работает")) {
+            assertEquals("after $previous", "в линуксах", ru.correct("влинуксах", previous).autoCorrection)
+        }
+        assertEquals("В линуксах", ru.correct("Влинуксах", BigramModel.START).autoCorrection)
+        assertEquals("к линуксам", ru.correct("клинуксам", "привык").autoCorrection)
+        // An ending that does not follow the letter: a stray press, as before.
+        assertEquals("линуксах", ru.correct("клинуксах", "в").autoCorrection)
+    }
     @Test
     fun `a stray letter before a word is still taken out (#1002)`() {
         // "ы" and "п" are no words of their own; "и" is next to "м", and "а" typed twice is one key.

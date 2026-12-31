@@ -27,6 +27,8 @@ internal class SimKeyboard(
     private val scatterUnit: Double? = null,
     /** That of the page's language: "İ" is typed on the Turkish key i (#1100). */
     val casing: Casing = Casing.PLAIN,
+    /** The keys as a tablet draws them (#1124); null: this class's own places, as on a phone. */
+    private val drawn: DrawnKeys? = null,
 ) {
 
     sealed interface Hit {
@@ -45,6 +47,9 @@ internal class SimKeyboard(
         .filter { it.isNotEmpty() }
 
     val width: Double = physicalWidth ?: rows.maxOf { it.size }.toDouble()
+
+    private val spaceStart = width * (drawn?.spaceStart ?: SPACE_START)
+    private val spaceEnd = width * (drawn?.spaceEnd ?: SPACE_END)
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->
@@ -65,7 +70,7 @@ internal class SimKeyboard(
     val letters: List<Char> get() = rows.flatten()
 
     /** Centre of the space bar. */
-    val space: Pair<Double, Double> = width / 2 to rows.size * ROW_HEIGHT + SPACE_ROW_EXTRA
+    val space: Pair<Double, Double> = (if (drawn == null) width / 2 else (spaceStart + spaceEnd) / 2) to rows.size * ROW_HEIGHT + SPACE_ROW_EXTRA
 
     /** Where the letters of the last row start and end: between Shift (if any) and Delete. */
     val lastRowStart: Double = left(rows.lastIndex)
@@ -97,7 +102,7 @@ internal class SimKeyboard(
         return when {
             r < 0 -> Hit.Off
             // The space row is the bottom edge of the keyboard: a press that overshoots down still lands on it.
-            r >= rows.size -> if (x >= width * SPACE_START && x <= width * SPACE_END) Hit.Space else Hit.Off
+            r >= rows.size -> if (x in spaceStart..spaceEnd) Hit.Space else Hit.Off
             else -> {
                 val keyWidth = keyWidth(r)
                 val i = floor((x - left(r)) / keyWidth).toInt()
@@ -109,12 +114,14 @@ internal class SimKeyboard(
     }
 
     private fun isLast(r: Int) = r == rows.lastIndex && rows.size > 1
-    private fun left(r: Int) = when {
+    private fun left(r: Int): Double = when {
+        drawn != null -> drawn.rows[r].first * width
         !isLast(r) || !shiftKey -> 0.0
         edgeKeysAsLetters -> keyWidth(r)
         else -> EDGE_KEYS_WIDTH
     }
-    private fun keyWidth(r: Int) = when {
+    private fun keyWidth(r: Int): Double = when {
+        drawn != null -> drawn.rows[r].second * width
         !isLast(r) -> width / rows[r].size
         // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
         shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)
@@ -131,5 +138,20 @@ internal class SimKeyboard(
         const val SPACE_ROW_EXTRA = 0.1
         /** Keys side by side or diagonally next to each other in the next row. */
         const val NEIGHBOUR_DISTANCE = 1.6
+    }
+}
+
+/** Letter rows and a space bar as drawn, in shares of the keyboard's width: each row's left edge and key width. */
+internal class DrawnKeys(val rows: List<Pair<Double, Double>>, val spaceStart: Double, val spaceEnd: Double) {
+    companion object {
+        /** Every row fills the width with equal keys, Shift (if any) and Delete beside the last one's letters. */
+        fun phoneRows(letters: List<Int>, shiftKey: Boolean, spaceStart: Double, spaceEnd: Double) = DrawnKeys(
+            letters.mapIndexed { r, count ->
+                val before = if (r == letters.lastIndex && shiftKey) 1 else 0
+                val key = 1.0 / (before + count + if (r == letters.lastIndex) 1 else 0)
+                before * key to key
+            },
+            spaceStart, spaceEnd,
+        )
     }
 }

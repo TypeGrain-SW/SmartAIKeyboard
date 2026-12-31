@@ -106,6 +106,8 @@ data class KeyboardStyle(
      */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
+    /** On a tablet (#1124): an arrow key at each side of the space bar. A phone never has them. */
+    val tabletKeys: Boolean = true,
     /** Keys look and move like real mechanical keycaps (see [KeycapDrawable]). */
     val mechanical: Boolean = false,
     /** The body drawn around the keys. */
@@ -426,6 +428,7 @@ data class KeyboardStyle(
         SPACE_CURSOR to spaceCursor.toString(),
         COMMA_KEY to commaKey.toString(),
         PERIOD_KEY to periodKey.toString(),
+        TABLET_KEYS to tabletKeys.toString(),
         MECHANICAL to mechanical.toString(),
         CASE to case.name,
         BACKDROP to backdrop.name,
@@ -508,6 +511,7 @@ data class KeyboardStyle(
         const val SPACE_CURSOR = "space_cursor"
         const val COMMA_KEY = "comma_key"
         const val PERIOD_KEY = "period_key"
+        const val TABLET_KEYS = "tablet_keys"
         const val MECHANICAL = "mechanical"
         const val CASE = "case"
         const val BACKDROP = "backdrop"
@@ -656,6 +660,7 @@ data class KeyboardStyle(
                 spaceCursor = bool(SPACE_CURSOR, d.spaceCursor),
                 commaKey = bool(COMMA_KEY, d.commaKey),
                 periodKey = bool(PERIOD_KEY, d.periodKey),
+                tabletKeys = bool(TABLET_KEYS, d.tabletKeys),
                 mechanical = bool(MECHANICAL, d.mechanical),
                 case = KeyboardCase.byName(m[CASE]),
                 backdrop = Backdrop.byName(m[BACKDROP]),

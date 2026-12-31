@@ -47,12 +47,12 @@ internal enum class DownloadAction(@StringRes val label: Int) {
 }
 
 /** The buttons [item] has: Pause and Cancel while it goes, Resume or Retry when it stopped. */
-internal fun downloadActions(item: DownloadItem): List<DownloadAction> = when (item.state) {
+internal fun downloadActions(item: DownloadItem, canRun: Boolean = true): List<DownloadAction> = when (item.state) {
     State.QUEUED, State.RUNNING, State.WAITING_WIFI, State.WAITING_NETWORK -> listOf(DownloadAction.PAUSE, DownloadAction.CANCEL)
     State.PAUSED -> listOf(DownloadAction.RESUME, DownloadAction.CANCEL)
     State.FAILED -> listOf(DownloadAction.RETRY, DownloadAction.CANCEL)
     State.CHECKING, State.DONE -> emptyList()
-}
+}.filter { canRun || (it != DownloadAction.RESUME && it != DownloadAction.RETRY) }
 
 /** A download not finished: name, file, progress bar, figures, state, buttons. */
 internal fun downloadRow(ctx: Context, item: DownloadItem): View = ctx.card {
@@ -62,7 +62,9 @@ internal fun downloadRow(ctx: Context, item: DownloadItem): View = ctx.card {
     if (item.doneBytes > 0 || item.totalBytes > 0) addView(ctx.dataLine(ctx.progressText(item)))
     downloadStateText(ctx, item).takeIf { it.isNotEmpty() }?.let { addView(ctx.note(it)) }
     val queue = ModelDownloads.queue(ctx)
-    val buttons = downloadActions(item).map { action ->
+    val cannot = cannotRunText(ctx)
+    if (cannot != null) addView(ctx.note(cannot))
+    val buttons = downloadActions(item, canRun = cannot == null).map { action ->
         ctx.button(action.label) {
             when (action) {
                 DownloadAction.PAUSE -> queue.pause(item.id)
@@ -92,7 +94,7 @@ internal fun finishedRow(ctx: Context, item: DownloadItem): View = ctx.card {
  * The default model's own download (the system's download manager): its progress and Cancel, the
  * check of a whole file, or why it failed with Retry. Null when it is not downloading.
  */
-internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: () -> Unit, retry: () -> Unit): View? {
+internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: () -> Unit, retry: (() -> Unit)?): View? {
     val total = LlmModel.GEMMA4_E4B.sizeBytes
     val (figures, text) = when (state) {
         is ModelStore.State.Downloading -> {
@@ -115,7 +117,7 @@ internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: (
         if (text.isNotEmpty()) addView(ctx.note(text))
         when (state) {
             is ModelStore.State.Downloading -> addView(ctx.row(ctx.button(DownloadAction.CANCEL.label) { cancel() }))
-            is ModelStore.State.Failed -> addView(ctx.row(ctx.button(DownloadAction.RETRY.label) { retry() }))
+            is ModelStore.State.Failed -> if (retry != null) addView(ctx.row(ctx.button(DownloadAction.RETRY.label) { retry() }))
             else -> Unit
         }
     }
