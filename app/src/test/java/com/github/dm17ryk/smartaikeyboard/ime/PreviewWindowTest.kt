@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LightEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -199,5 +200,25 @@ class PreviewWindowTest {
     private fun call(name: String, step: Int) {
         LlmKeyboardService::class.java.getDeclaredMethod(name, Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(service, step)
         idle()
+    }
+
+    @Test
+    fun `the keys are kept drawn from the first press until the keyboard goes away, not at rest nor under a moving light`() {
+        start(Device.PHONE)
+        assertTrue("a window drawn by the graphics chip", container.isHardwareAccelerated)
+        assertEquals("at rest (#1143)", View.LAYER_TYPE_NONE, container.layerType)
+        val key = topRow().first()
+        send(key, MotionEvent.ACTION_DOWN)
+        assertEquals("while typing", View.LAYER_TYPE_HARDWARE, container.layerType)
+        send(key, MotionEvent.ACTION_CANCEL)
+        assertEquals("until it goes away", View.LAYER_TYPE_HARDWARE, container.layerType)
+        keys.pauseLights()
+        assertEquals("gone", View.LAYER_TYPE_NONE, container.layerType)
+        stop()
+
+        start(Device.PHONE, style = KeyboardStyle(lights = LightEffect.WAVE))
+        send(topRow().first(), MotionEvent.ACTION_DOWN)
+        assertEquals("under a light that never rests", View.LAYER_TYPE_NONE, container.layerType)
+        send(topRow().first(), MotionEvent.ACTION_CANCEL)
     }
 }

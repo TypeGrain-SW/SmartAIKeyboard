@@ -225,6 +225,7 @@ class DynamicKeyboardView(
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
+            if (down) keepDrawn()
             sounds.key(sound, down, letter)
             if (vibrates()) haptics.key(down, cap.bounds.width(), style.keyHapticPct(isSpaceBar))
         }
@@ -428,6 +429,7 @@ class DynamicKeyboardView(
     /** Stops the light animation while the keyboard is hidden; an open lens (#401) and the keys' bubbles (#894) close. */
     fun pauseLights() {
         lights.stop()
+        dropDrawn()
         lens.release()
         popup.release()
     }
@@ -922,23 +924,27 @@ class DynamicKeyboardView(
         // A New Year skin's snow reaches past the keys' cells (#535); another skin is clipped to the padding again.
         if (style.effects.newYear != null) NewYearWiring.wire(container) else container.clipToPadding = true
         refreshLabels()
-        container.post {
-            keepDrawn(container)
-            lights.start()
-        }
+        container.post { lights.start() }
     }
 
     /**
-     * Keeps the drawn keys as a picture in the graphics memory, a layer (#1143): a frame in which only a preview moves
-     * lays it down whole, and a pressed key draws only its own area in it anew. Without it each frame drew all the
-     * keys near the change again, too much for an old tablet's processor.
+     * Keeps the drawn keys as a picture in the graphics memory, a layer, from the first press until the keyboard goes
+     * away (#1143): a frame in which only a preview moves lays it down whole, and a pressed key draws only its own area
+     * in it anew. Without it each frame drew all the keys near the change again, too much for an old tablet's processor.
      *
-     * Not under a light that never rests: it draws every key anew anyway. And only in a window drawn by the graphics
-     * chip: on any other canvas a layer is a second bitmap, with fewer colors.
+     * At rest there is none: opening the keyboard draws the keys once, straight into the window. None either under a
+     * light that never rests, which draws every key anew anyway, nor in a window not drawn by the graphics chip, where
+     * a layer is one more bitmap.
      */
-    private fun keepDrawn(container: LinearLayout) {
-        val layer = if (container.isHardwareAccelerated && !style.lights.animated) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
-        if (container.layerType != layer) container.setLayerType(layer, null)
+    private fun keepDrawn() {
+        val container = root ?: return
+        if (container.layerType != View.LAYER_TYPE_NONE || style.lights.animated || !container.isHardwareAccelerated) return
+        container.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+    }
+
+    /** The keys are drawn straight into the window again (see [keepDrawn]). */
+    private fun dropDrawn() {
+        root?.let { if (it.layerType != View.LAYER_TYPE_NONE) it.setLayerType(View.LAYER_TYPE_NONE, null) }
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
@@ -949,6 +955,7 @@ class DynamicKeyboardView(
         container.removeAllViews()
         root = null
         root = container
+        if (style.lights.animated) dropDrawn()
         // Keys sit where the layout file puts them on screen, in every locale: an RTL system
         // language must not mirror the rows, the corner hints or the popups anchored to keys.
         container.layoutDirection = View.LAYOUT_DIRECTION_LTR
