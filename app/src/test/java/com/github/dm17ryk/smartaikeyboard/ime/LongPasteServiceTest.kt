@@ -12,10 +12,12 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
@@ -91,6 +93,17 @@ class LongPasteServiceTest {
         call("pasteToolbarText", long(20_000), true)
         idle()
         assertEquals(emptyList<Pair<String, Int>>(), reads)
+    }
+
+    @Test
+    fun `the toolbar's Undo takes back a long paste that is the first edit, before the app reports it`() {
+        pause()
+        paste(long(5_000))
+        val undo = descendants(keyboard.toolbar).single { it.contentDescription == service.getString(R.string.toolbar_undo_desc) }
+        undo.performClick()
+        idle()
+        report()
+        assertEquals("", field.text.toString())
     }
 
     @Test

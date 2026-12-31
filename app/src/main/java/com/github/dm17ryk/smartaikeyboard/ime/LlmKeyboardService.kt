@@ -1353,12 +1353,19 @@ class LlmKeyboardService : InputMethodService() {
             scheduleSnapshot(LONG_PASTE_WAIT_MS)
         }
         pasteUnanswered = true
+        // Undo is offered at once, as after any paste, though the field with it is not read yet: the tap
+        // reads it. Not where the field would be too long for the history.
+        val before = history.present?.text
+        pasteUndoable = before != null && before.length + text.length < EditHistory.MAX_CHARS
+        updateUndoButtons()
         mainHandler.removeCallbacks(pasteWait)
         mainHandler.postDelayed(pasteWait, LONG_PASTE_WAIT_MS)
     }
 
     /** A long paste the app has not reported yet ([afterPaste]). */
     private var pasteUnanswered = false
+    /** Undo can take that paste back once the field is read ([updateUndoButtons]). */
+    private var pasteUndoable = false
     private val pasteWait = Runnable { readLimit.during(REPORT_KIND) { updateAutoCaps(); pasteAnswered() } }
 
     /** The app is done with a long paste: the strip is worked out from the text as it now is. */
@@ -1370,6 +1377,7 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun forgetPaste() {
         pasteUnanswered = false
+        pasteUndoable = false
         mainHandler.removeCallbacks(pasteWait)
     }
 
@@ -2074,7 +2082,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun updateUndoButtons() {
         toolbar?.setUndoRedo(
-            canUndo = historyAllowed && (history.canUndo || session.canTakeBack && correctionField != null && history.present != null),
+            canUndo = historyAllowed && (history.canUndo || pasteUndoable || session.canTakeBack && correctionField != null && history.present != null),
             canRedo = historyAllowed && history.canRedo,
         )
     }
