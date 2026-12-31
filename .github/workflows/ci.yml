@@ -136,6 +136,10 @@ jobs:
       - name: Language layouts self-test
         run: python3 tools/langpacks/test_layouts.py
 
+      # The tool that cleans published conversation for the typing tester (#1132); it reaches no network here.
+      - name: Conversation text tools self-test
+        run: python3 tools/talk/test_talk.py
+
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug
 
