@@ -1211,6 +1211,28 @@ class Corrector(
     /** Every word passed to [addUserWord], to carry the user's choices over to a rebuilt corrector. */
     fun learnedWords(): List<String> = (userWords + keptWords).sorted()
 
+    /** The prefix a wrong letter was meant to be ([prefixMeant]); [clear]: its key is clearly the nearest to the touch. */
+    data class PrefixMeant(val prefix: Char, val clear: Boolean)
+
+    /**
+     * The one-letter prefix ([wordPrefixes]) meant by [letter], typed with [touch] before a hyphen and a word of another
+     * script: "נ-update" is "ה-update" (#1168). Null for a letter that is a prefix itself, one with no prefix on a
+     * key beside it, or one picked with the lens. In simulated typing (tuning messages, 24 seeds) the prefix nearest
+     * to the touch was the one meant in all of 226 such slips, and in 223 it was nearer than the next by [PREFIX_LEAD].
+     */
+    fun prefixMeant(letter: Char, touch: Touch?): PrefixMeant? {
+        val prefixes = wordPrefixes.mapNotNull { it.singleOrNull() }
+        if (prefixes.isEmpty() || letter in prefixes || touch?.picked == true) return null
+        val at = geometry.center(letter) ?: return null
+        val x = at.first + (touch?.dx ?: 0f) * geometry.keyWidth
+        val y = at.second + (touch?.dy ?: 0f) * geometry.keyWidth
+        val near = prefixes.mapNotNull { p -> geometry.center(p)?.let { p to kotlin.math.hypot(x - it.first, y - it.second) } }.sortedBy { it.second }
+        val (prefix, distance) = near.firstOrNull() ?: return null
+        if ((geometry.neighbourDistance(letter, prefix) ?: Double.MAX_VALUE) > NEIGHBOUR_KEY_DISTANCE) return null
+        val next = near.getOrNull(1)?.second ?: Double.MAX_VALUE
+        return PrefixMeant(prefix, clear = touch != null && next - distance >= PREFIX_LEAD * geometry.keyWidth)
+    }
+
     /**
      * Whether [word] is one of the [COMMON_WORDS] most frequent words of the built-in dictionary, as
      * it is written (lower case); the user's own words never count. "Also send corrected words" (#336)
@@ -4894,6 +4916,9 @@ class Corrector(
          * everyday vocabulary, well short of the rare words and names further down the list.
          */
         const val COMMON_WORDS = 20_000
+
+        /** How much nearer to the touch than any other prefix the one put in must be, in key widths ([prefixMeant], #1168). */
+        private const val PREFIX_LEAD = 0.4
 
         /** The shortest word a clear slip is put right in after another script ([isClearSlip], #1167). */
         private const val MIN_CLEAR_SLIP = 5
