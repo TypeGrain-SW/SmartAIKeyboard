@@ -22,8 +22,8 @@ object KeyboardSize {
     /** The keyboard's padding at each side, above and below too (`ime_root` in ime_keyboard.xml). */
     const val SIDE_PADDING_DP = 6
 
-    /** The toolbar's row above the keys (`suggestion_strip` in ime_keyboard.xml). */
-    const val TOOLBAR_ROW_DP = 40
+    /** The toolbar's row above the keys (`suggestion_strip` in ime_keyboard.xml): higher with larger suggestions (#27). */
+    fun toolbarRowPx(style: KeyboardStyle, density: Float): Int = layoutPx(style.suggestionSize.rowDp, density)
 
     private fun px(dp: Int, density: Float) = (density * dp).toInt()
 
@@ -53,7 +53,7 @@ object KeyboardSize {
      * out, and the keys must not change height then.
      */
     fun aroundPagePx(style: KeyboardStyle, density: Float): Int =
-        2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density) +
+        2 * layoutPx(SIDE_PADDING_DP, density) + toolbarRowPx(style, density) + 2 * caseFramePx(style, density) +
             bottomMarginPx(style, density) + spaceUnderPx(style, density)
 
     /** The gap above a row of keys. */
