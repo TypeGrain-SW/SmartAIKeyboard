@@ -393,7 +393,7 @@
 # A word of the subtitles without its last letter, where one form alone is meant (#110): 95 times in 100 or more. Found as
 # words OpenCorpora lacks whose form with one letter more is at least 150 times as common, and read by hand: names and
 # words of other kinds ("верн", "найт", "гото") stay in the dictionary, and so do the three among the 20,000 commonest
-# ("теб", "себ", "кажетс"): the evals draw those by rank.
+# ("теб", "себ", "кажетс"): the evals draw those by rank. "зате" stays too: it is also "за те".
 боишьс	боишься
 вариан	вариант
 вернетс	вернется
@@ -1622,7 +1622,6 @@
 двер
 други
 жизн
-зате
 здани
 земл
 име
