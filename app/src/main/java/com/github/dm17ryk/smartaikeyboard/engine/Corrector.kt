@@ -1431,6 +1431,7 @@ class Corrector(
         }
 
     private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean, said: String?): Result {
+        searchCount.incrementAndGet()
         val lower = typed.lower()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
@@ -3882,12 +3883,15 @@ class Corrector(
      * The [MergeSearches] still good for the corrector as it is now: the costs follow the user's
      * [habits] and the keys' places ([useGeometry]).
      */
-    private fun mergeSearches(): MergeSearches {
+    @Synchronized private fun mergeSearches(): MergeSearches {
         val me = habits
         val stamp = listOf(changes.get(), me, me?.version, keys)
         searches?.takeIf { it.stamp == stamp }?.let { return it }
         return MergeSearches(stamp).also { searches = it }
     }
+
+    /** How many words [correct] has searched, not found worked out already ([latest]); for the tests. */
+    internal val searchCount = AtomicLong()
 
     /** How many dictionary searches merges have run ([MergeSearches]); for the tests. */
     internal val mergeSearchCount = AtomicLong()
