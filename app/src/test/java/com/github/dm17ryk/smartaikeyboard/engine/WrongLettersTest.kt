@@ -71,8 +71,8 @@ class WrongLettersTest {
      * the last one 0.4 of the way to the key of [toward], beside it.
      */
     private fun byPlace(here: String, there: String, word: String, toward: Char? = null): Pair<String, List<Touch?>> {
-        val aimed = SimKeyboard(TestData.letterRows(there), TestData.shiftKey(there), edgeKeysAsLetters = true)
-        val shown = SimKeyboard(TestData.letterRows(here), TestData.shiftKey(here), edgeKeysAsLetters = true)
+        val aimed = SimKeyboard(TestData.letterRows(there), TestData.shiftKey(there))
+        val shown = SimKeyboard(TestData.letterRows(here), TestData.shiftKey(here))
         val hits = word.mapIndexed { i, c ->
             val (middle, y) = aimed.center(c)!!
             val x = if (toward != null && i == word.lastIndex) middle + 0.4 * (aimed.center(toward)!!.first - middle) else middle

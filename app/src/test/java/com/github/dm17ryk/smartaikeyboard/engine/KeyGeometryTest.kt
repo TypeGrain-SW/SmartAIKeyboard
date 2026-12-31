@@ -29,24 +29,11 @@ class KeyGeometryTest {
     }
 
     @Test
-    fun `the same hebrew rows with Shift keep the old positions`() {
+    fun `the same hebrew rows with Shift start one key further right`() {
         val withShift = KeyGeometry(TestData.letterRows("he"), shiftKey = true)
-        // Between Shift and Delete of 1.5 keys each: (10 - 3) / 9 keys.
-        assertEquals(1.5 + 0.5 * 7.0 / 9, x(withShift, 'ז'), eps)
+        // Shift, nine letters and Delete: eleven keys under a row of ten.
+        assertEquals(1.5 * 10 / 11, x(withShift, 'ז'), eps)
         assertTrue(x(withShift, 'ז') > x(TestData.geometry("he"), 'ז'))
-    }
-
-    /** The positions as they were before #297: every last row between Shift and Delete of 1.5 keys. */
-    private fun oldCentres(rows: List<List<String>>): Map<Char, Pair<Double, Double>> {
-        val letters = rows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }.filter { it.isNotEmpty() }
-        val widest = letters.maxOf { it.size }.toDouble()
-        return buildMap {
-            letters.forEachIndexed { r, row ->
-                val left = if (r == letters.lastIndex) 1.5 else 0.0
-                val keyWidth = (widest - 2 * left) / row.size
-                row.forEachIndexed { i, ch -> put(ch, left + (i + 0.5) * keyWidth to r * 1.35) }
-            }
-        }
     }
 
     @Test
@@ -80,14 +67,17 @@ class KeyGeometryTest {
     }
 
     @Test
-    fun `english and russian keep their Shift and their key positions`() {
-        for (lang in listOf("en", "ru")) {
-            assertTrue(lang, TestData.shiftKey(lang))
-            val g = TestData.geometry(lang)
-            for ((ch, centre) in oldCentres(TestData.letterRows(lang))) {
-                assertEquals("$lang '$ch' x", centre.first, x(g, ch), eps)
-                assertEquals("$lang '$ch' y", centre.second, y(g, ch), eps)
-            }
-        }
+    fun `english and russian have Shift and Delete as wide as the last row's letters`() {
+        assertTrue(TestData.shiftKey("en") && TestData.shiftKey("ru"))
+        // Seven letters, Shift and Delete under a row of ten: keys of 10/9.
+        val en = TestData.geometry("en")
+        assertEquals(1.5 * 10 / 9, x(en, 'z'), eps)
+        assertEquals(10.0 / 9, en.distance('z', 'x')!!, eps)
+        assertEquals(x(en, 's'), x(en, 'z'), eps) // nine keys above, too: Z is right under S
+        // Nine letters, Shift and Delete under rows of eleven: every key as wide.
+        val ru = TestData.geometry("ru")
+        assertEquals(1.5, x(ru, 'я'), eps)
+        assertEquals(1.0, ru.distance('я', 'ч')!!, eps)
+        assertEquals(x(ru, 'ы'), x(ru, 'я'), eps)
     }
 }

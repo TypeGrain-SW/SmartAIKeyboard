@@ -8,7 +8,8 @@ import kotlin.math.hypot
 /**
  * Key rectangles of one letter layout, in key widths, laid out like
  * [com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry] and DynamicKeyboardView: every letter row
- * spans the full width, the last letter row sits between Shift and Delete, and the space bar takes
+ * spans the full width, the last letter row shares it with Shift and Delete, each as wide as one of its
+ * letters (#1026), and the space bar takes
  * the middle of the row below. Row y is the row's centre; rows are [ROW_HEIGHT] apart. Without
  * [shiftKey] (letters without case: Hebrew, Arabic) the last row starts at the left edge and Delete
  * is one more key of the same width at its right end (#297).
@@ -21,8 +22,6 @@ internal class SimKeyboard(
      * reflowed layout keeps today's physical size and its keys get wider; rows stay [ROW_HEIGHT] apart.
      */
     physicalWidth: Double? = null,
-    /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
-    private val edgeKeysAsLetters: Boolean = false,
     /** The width a typist's scatter is measured in for every key (null: the key's own width). */
     private val scatterUnit: Double? = null,
     /** That of the page's language: "İ" is typed on the Turkish key i (#1100). */
@@ -116,23 +115,19 @@ internal class SimKeyboard(
     private fun isLast(r: Int) = r == rows.lastIndex && rows.size > 1
     private fun left(r: Int): Double = when {
         drawn != null -> drawn.rows[r].first * width
-        !isLast(r) || !shiftKey -> 0.0
-        edgeKeysAsLetters -> keyWidth(r)
-        else -> EDGE_KEYS_WIDTH
+        isLast(r) && shiftKey -> keyWidth(r)
+        else -> 0.0
     }
     private fun keyWidth(r: Int): Double = when {
         drawn != null -> drawn.rows[r].second * width
         !isLast(r) -> width / rows[r].size
-        // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
-        shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)
-        shiftKey -> (width - 2 * EDGE_KEYS_WIDTH) / rows[r].size
-        else -> width / (rows[r].size + 1) // Delete is one more key of the same width
+        shiftKey -> width / (rows[r].size + 2)
+        else -> width / (rows[r].size + 1) // Delete alone
     }
 
     companion object {
         // The same numbers as KeyGeometry.
         const val ROW_HEIGHT = 1.35
-        const val EDGE_KEYS_WIDTH = 1.5
         const val SPACE_START = 0.27
         const val SPACE_END = 0.73
         const val SPACE_ROW_EXTRA = 0.1

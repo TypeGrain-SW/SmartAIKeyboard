@@ -45,7 +45,7 @@ class LargeKeysEvalTest {
             val simLang = SimLanguage.load(lang)
             for (v in variants) {
                 val keyboard = if (v.engineModel) SimKeyboard(v.rows, shift)
-                else SimKeyboard(v.rows, shift, physicalWidth = todayWidth, edgeKeysAsLetters = true, scatterUnit = 1.0)
+                else SimKeyboard(v.rows, shift, physicalWidth = todayWidth, scatterUnit = 1.0)
                 val geometry = if (v.engineModel) TestData.geometry(lang)
                 // The app's own geometry for the large keys layout; on today's rows it only draws Shift and Delete as the view does.
                 else KeyGeometry.large(v.rows, shift, standardKeysAcross = todayWidth.toInt())

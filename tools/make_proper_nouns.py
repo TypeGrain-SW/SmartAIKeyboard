@@ -1592,7 +1592,8 @@ def ordinary_reading(lang, key, rank, capital, lower, morph, name_words, counts,
 
 def key_positions(lang):
     """{letter: (x, y)} of the key centres of the language's KEY_ROWS in key widths, as engine/KeyGeometry.kt
-    lays them out (the last row between Shift and Delete, EDGE_KEYS wide each)."""
+    laid them out when the name lists were made: the last row between Shift and Delete, EDGE_KEYS wide each.
+    The engine has had them as wide as a letter since #1026; the lists were not made again for it."""
     rows = KEY_ROWS.get(lang, ())
     widest = max((len(r) for r in rows), default=0)
     out = {}

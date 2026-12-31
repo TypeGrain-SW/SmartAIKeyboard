@@ -114,8 +114,7 @@ class WordsByPlaceEvalTest {
         val out = LinkedHashMap<String, List<Case>>()
         val corrector = correctorOf(here)
         val rnd = Random(SEED)
-        // Shift and Delete as wide as a letter, as the phone draws them: here the places matter, not only the neighbours.
-        val keyboards = listOf("en", "ru", "he").associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it), edgeKeysAsLetters = true) }
+        val keyboards = listOf("en", "ru", "he").associateWith { SimLanguage.load(it).keyboard() }
         val typists = keyboards.mapValues { (lang, kb) -> SimTypists.fitted(SimLanguage.load(lang))(kb, rnd) }
         fun case(meant: String, text: String, page: String, others: List<String>, context: String? = null): Case {
             val strokes = TypingSimulator.type(text, keyboards.getValue(page), typists.getValue(page), keyboards.getValue(here)).strokes.dropLast(1)

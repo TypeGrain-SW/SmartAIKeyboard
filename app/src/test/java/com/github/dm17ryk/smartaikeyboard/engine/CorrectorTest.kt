@@ -114,10 +114,10 @@ class CorrectorTest {
     @Test
     fun `a word that needs a slip more does not block a one-slip fix`() {
         // "Каома" at the start of a message (#247), "о" hit near "р" as on the phone (Карма -17.38,
-        // Карманы -15.26, Кармане -17.57, typed -21.95) and "м" a little towards "т". "Карта"
+        // Карманы -15.26, Кармане -17.57, typed -21.95) and "м" towards "т" (0.39 of a key on the keys as drawn, #1026). "Карта"
         // needs that slip and one more, but is far more common: it scored within autoMargin of
         // "Карма", and the typo stayed. Completions longer by two letters never take part.
-        val touches = listOf(null, null, Touch(-0.71f, 0f), Touch(0.2f, 0f), null)
+        val touches = listOf(null, null, Touch(-0.71f, 0f), Touch(0.39f, 0f), null)
         val r = TestData.corrector("ru", Corrector.Config(maxResults = 8)).correct("Каома", BigramModel.START, touches)
         fun score(w: String) = r.suggestions.first { it.text == w }.score
         assertEquals(-17.38, score("Карма"), 0.02)
@@ -145,8 +145,8 @@ class CorrectorTest {
         assertTrue("${r.typedScore} ${r.suggestions}", scoreOf(r, "веса") - r.typedScore < config.closeCallLead)
         assertEquals(r.suggestions.toString(), "веса", r.autoCorrection)
         assertNull(r.kept)
-        // A touch about on the border reads "веса" no better than "вема": the close call stays.
-        val border = ru8.correct("вема", "и", listOf(null, null, Touch(-0.4f, 0f), null))
+        // A touch on the border (half a key, on the keys as drawn, #1026) reads "веса" no better than "вема": the close call stays.
+        val border = ru8.correct("вема", "и", listOf(null, null, Touch(-0.5f, 0f), null))
         assertTrue(border.suggestions.toString(), costOf(border, "веса") >= config.nearExactCost)
         assertNull(border.suggestions.toString(), border.autoCorrection)
         assertEquals(Corrector.Kept.MARGIN, border.kept)
@@ -1313,11 +1313,13 @@ class CorrectorTest {
     @Test
     fun `a name stays when another word one slip away comes within the one-slip lead (#464)`() {
         // After "ну" "зря" leads "зов" (я for в, one slip) by about 4.1: a lead asked above that
-        // keeps the name (with its capital, as before), one below lets "зря" in.
+        // keeps the name (with its capital, as before), one below lets "зря" in. The я is hit a little
+        // towards в: hit in its middle, "зов" is more than one slip away on the keys as drawn (#1026).
+        val touches = listOf(null, null, Touch(0f, -0.25f))
         val strict = TestData.corrector("ru", Corrector.Config(oneSlipLead = 4.5), withNames = true)
-        assertEquals("Зоя", strict.correct("зоя", "ну").autoCorrection)
+        assertEquals("Зоя", strict.correct("зоя", "ну", touches).autoCorrection)
         val loose = TestData.corrector("ru", Corrector.Config(oneSlipLead = 3.5), withNames = true)
-        assertEquals("зря", loose.correct("зоя", "ну").autoCorrection)
+        assertEquals("зря", loose.correct("зоя", "ну", touches).autoCorrection)
     }
 
     // ------------------------------------------------------------ a word one letter away on a far key (#321)

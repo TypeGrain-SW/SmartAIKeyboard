@@ -4997,8 +4997,11 @@ class Corrector(
         private const val OFFERED_AT = 1
         /** Letters of a word that a period may have cut short ([isCutShort], #1055). */
         private val CUT_SHORT_LENGTHS = 3..5
-        /** Bottom-row letters sit about 1.45 key widths above the space bar. */
-        private const val NEAR_SPACE = 2.0
+        /**
+         * Bottom-row letters sit about 1.45 key widths above the space bar. The outermost ones that count, the
+         * Russian "я" and "ю", are 2.06 from its ends on the keys as drawn (#1026); the next row begins at 2.6.
+         */
+        private const val NEAR_SPACE = 2.1
         /**
          * Most two candidates' typing costs ([distanceOf]) may differ for them to count as equally close
          * to what was typed, so that the word before decides between them ([byWordBefore], #416): well

@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.debug
 
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,7 +34,9 @@ class WordFreeTest {
     @Test
     fun `with large keys a slip is told by the keys as drawn`() {
         val rows = TestData.letterRows("en")
-        val large = WordFree.Layout(rows, KeyGeometry.large(rows, TestData.shiftKey("en"), rows.maxOf { it.size }))
+        val spec = LargeKeysLayout.reflow(TestData.spec("en"), LargeKeysLayout.Arrangement.EVEN_WIDTH)
+        val largeRows = spec.rows.map { row -> row.keys.map { it.label } }
+        val large = WordFree.Layout(largeRows, KeyGeometry.large(largeRows, spec.cased, rows.maxOf { it.size }))
         // Some pair of letters is near on the standard keys and apart on the wider large keys (#387, #514 review);
         // a slip between them is a neighbour's only where the keys are drawn that way.
         val letters = rows.flatten().mapNotNull { it.singleOrNull()?.lowercaseChar() }.filter(Char::isLetter)
