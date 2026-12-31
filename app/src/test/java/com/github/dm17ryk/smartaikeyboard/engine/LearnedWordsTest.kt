@@ -73,8 +73,8 @@ class LearnedWordsTest {
         s.add("keeb", WordSource.UNDO, now = 100L, count = 4)
         s.setKept("keeb", true)
         s.remove("keeb", RemovedReason.REVIEW, now = 500L)
-        assertTrue(s.restore("keeb"))
-        assertEquals(LearnedWord("keeb", WordSource.UNDO, 4, 100L, 100L, kept = true), s.get("keeb"))
+        assertTrue(s.restore("keeb", now = 900L))
+        assertEquals(LearnedWord("keeb", WordSource.UNDO, 4, 100L, 100L, kept = true, asked = 900L), s.get("keeb"))
         assertEquals(0, s.removedSize)
         assertFalse(s.restore("keeb"))
     }
@@ -168,7 +168,7 @@ class LearnedWordsTest {
         s.setKept("helo", true)
         assertTrue(s.rename("helo", "Hello", now = 900L))
         assertNull(s.get("helo"))
-        assertEquals(LearnedWord("hello", WordSource.TYPED, 5, 100L, 100L, kept = true), s.get("hello"))
+        assertEquals(LearnedWord("hello", WordSource.TYPED, 5, 100L, 100L, kept = true, asked = 900L), s.get("hello"))
         val r = s.removedList().single()
         assertEquals("helo", r.word)
         assertEquals(RemovedReason.EDITED, r.reason)
@@ -318,5 +318,33 @@ class LearnedWordsTest {
     fun `old-format lines that cannot be words are skipped`() {
         val s = LearnedWords.parse("ok\nw\tbad\tline\n\u0000\u0001\n")
         assertEquals(listOf("ok"), words(s.list()))
+    }
+
+    /** What every build before #750 reads of a word's line: its first seven fields; fields after them are left alone. */
+    private fun readByOlderBuild(line: String): LearnedWord? {
+        val f = line.split('\t')
+        if (f[0] != "w" || f.size < 7) return null
+        return LearnedWord(f[1], WordSource.byCode(f[2]), f[3].toInt(), f[4].toLong(), f[5].toLong(), f[6] == "1")
+    }
+
+    @Test
+    fun `the time the user asked for a word is saved, and an older build reads the rest (#750)`() {
+        val words = LearnedWords().apply {
+            add("byhand", WordSource.HAND, 100L)
+            add("byuse", WordSource.TYPED, 200L)
+            add("gone", WordSource.HAND, 300L)
+            remove("gone", RemovedReason.DELETED, 400L, note = "byhand")
+        }
+        val text = words.toText()
+        assertEquals("learned-words v1", text.lines().first())
+        assertEquals(listOf(100L, 0L), LearnedWords.parse(text).entries().map { it.asked })
+        assertEquals(words.entries().map { it.copy(asked = 0L) }, text.lines().mapNotNull(::readByOlderBuild))
+        // A word learned by use, and a removed one, are written as before.
+        assertTrue(text, "w\tbyuse\ttyped\t1\t200\t200\t0\n" in text)
+        assertTrue(text, "r\tgone\thand\t1\t300\t300\t0\t400\tdeleted\tbyhand\n" in text)
+        // An older build's text has no such time.
+        val old = "learned-words v1\nw\tbyhand\thand\t1\t100\t100\t0\n"
+        assertEquals(0L, LearnedWords.parse(old).get("byhand")!!.asked)
+        assertEquals(old, LearnedWords.parse(old).toText())
     }
 }

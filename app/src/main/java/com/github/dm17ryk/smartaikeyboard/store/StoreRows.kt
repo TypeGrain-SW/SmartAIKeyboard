@@ -24,17 +24,20 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
  * and only the rows no longer there deleted (each one overwritten with zeros on disk, `secure_delete`).
  */
 internal object StoreRows {
-    /** 1: #726's tables; 2: [MADE_DELETION] (#727); 3: [MOVED_FILE] (#736). */
-    const val SCHEMA_VERSION = 3
+    /** 1: #726's tables; 2: [MADE_DELETION] (#727); 3: [MOVED_FILE] (#736); 4: [ASKED] (#750). */
+    const val SCHEMA_VERSION = 4
 
     private const val CHANGED_AT = "changed_at INTEGER NOT NULL"
+
+    /** When the user last asked for a learned word by hand ([LearnedWord.asked]); 0 in the rows from before version 4. */
+    private const val ASKED = "asked INTEGER NOT NULL DEFAULT 0"
 
     /** The tables in the order they are made. Codes ([WordSource.code], [RemovedReason.code]) never change. */
     val SCHEMA = listOf(
         // The learned words, in the order they were learned ([seq], rising, not dense).
         "CREATE TABLE learned_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, " +
             "source TEXT NOT NULL, count INTEGER NOT NULL, added INTEGER NOT NULL, last_used INTEGER NOT NULL, " +
-            "kept INTEGER NOT NULL, $CHANGED_AT, PRIMARY KEY(lang, word)) WITHOUT ROWID",
+            "kept INTEGER NOT NULL, $CHANGED_AT, $ASKED, PRIMARY KEY(lang, word)) WITHOUT ROWID",
         // The Removed list the user sees on the dictionary page, the oldest removal first: the one
         // table that still holds a deleted word, so it can be restored and is not learned back.
         "CREATE TABLE removed_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, " +
@@ -69,7 +72,8 @@ internal object StoreRows {
      * Every text file moved or merged in (#736): its length and SHA-256, never its words. A text file of
      * a language moved in is a left-over to delete when its hash is here, else one a build without the
      * store wrote, to merge ([TextMerge]). Every hash is kept: a file merged and then left over by a
-     * kill is deleted, never merged twice. Version 3.
+     * kill is deleted, never merged twice. One that could not be read and is to be thrown away has its time
+     * and length in place of the hash ([PersonalStore.knowFiles], #750). Version 3.
      */
     private const val MOVED_FILE =
         "CREATE TABLE IF NOT EXISTS moved_file(lang TEXT NOT NULL, file TEXT NOT NULL, sha256 TEXT NOT NULL, " +
@@ -86,6 +90,7 @@ internal object StoreRows {
     fun upgrade(db: SQLiteDatabase, from: Int) {
         if (from < 2) db.execSQL(MADE_DELETION)
         if (from < 3) db.execSQL(MOVED_FILE)
+        if (from < 4) db.execSQL("ALTER TABLE learned_word ADD COLUMN $ASKED")
     }
 
     /** Every table that holds data of a language: [PersonalStore.deleteLanguage] empties them. */
@@ -124,9 +129,9 @@ internal object StoreRows {
     fun readWords(db: SQLiteDatabase, lang: String): LearnedWords {
         val learned = ArrayList<LearnedWord>()
         db.rawQuery(
-            "SELECT word, source, count, added, last_used, kept FROM learned_word WHERE lang = ? ORDER BY seq",
+            "SELECT word, source, count, added, last_used, kept, asked FROM learned_word WHERE lang = ? ORDER BY seq",
             arrayOf(lang),
-        ).use { c -> while (c.moveToNext()) learned += c.learnedWord() }
+        ).use { c -> while (c.moveToNext()) learned += c.learnedWord().copy(asked = c.getLong(6)) }
         val removed = ArrayList<RemovedWord>()
         db.rawQuery(
             "SELECT word, source, count, added, last_used, kept, removed_at, reason, note FROM removed_word " +
@@ -219,7 +224,7 @@ internal object StoreRows {
         val learned = both.learned
         val seqs = sequenced(db, "learned_word", lang, learned.map { it.word })
         val wanted = LinkedHashMap<List<Any>, List<Any?>>()
-        learned.forEachIndexed { i, e -> wanted[listOf(e.word)] = listOf(seqs[i]) + e.columns() }
+        learned.forEachIndexed { i, e -> wanted[listOf(e.word)] = listOf(seqs[i]) + e.columns() + e.asked }
         sync(db, Table.LEARNED, lang, wanted, now)
         midway()
         return learned.size + putRemoved(db, lang, both.removed, now)
@@ -239,7 +244,7 @@ internal object StoreRows {
         return removed.size
     }
 
-    /** source, count, added, last_used and kept, as stored. */
+    /** source, count, added, last_used and kept, as stored: what a learned and a removed word have both. */
     private fun LearnedWord.columns(): List<Any?> = listOf(source.code, count.toLong(), added, lastUsed, if (kept) 1L else 0L)
 
     /**
@@ -346,7 +351,7 @@ internal object StoreRows {
         if (changes.whole) return writeWords(db, lang, words, now) // the notes outgrew the lists
         val rows = words.rowsOf(changes)
         var written = deleteKeys(db, Table.LEARNED, lang, rows.goneWords.map { listOf(it) })
-        written += putInOrder(db, Table.LEARNED, lang, rows.words.map { Triple(it.value.word, it.value.columns(), it.moved) }, now)
+        written += putInOrder(db, Table.LEARNED, lang, rows.words.map { Triple(it.value.word, it.value.columns() + it.value.asked, it.moved) }, now)
         written += deleteKeys(db, Table.REMOVED, lang, rows.goneRemoved.map { listOf(it) })
         val removed = rows.removed.map { r ->
             Triple(r.value.word, r.value.entry.columns() + listOf(r.value.removedAt, r.value.reason.code, r.value.note), r.moved)
@@ -475,7 +480,7 @@ internal object StoreRows {
 
     /** A table as [sync] writes it: its key columns after `lang`, then its value columns. */
     private enum class Table(val table: String, val keys: List<String>, val values: List<String>) {
-        LEARNED("learned_word", listOf("word"), listOf("seq", "source", "count", "added", "last_used", "kept")),
+        LEARNED("learned_word", listOf("word"), listOf("seq", "source", "count", "added", "last_used", "kept", "asked")),
         REMOVED(
             "removed_word", listOf("word"),
             listOf("seq", "source", "count", "added", "last_used", "kept", "removed_at", "reason", "note"),

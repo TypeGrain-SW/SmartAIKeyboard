@@ -240,16 +240,23 @@ class PersonalStore(
         val model = loadModel(lang) ?: return null
         val capitals = loadCapitals(lang) ?: return null
         var loaded = Loaded(words, model, capitals)
-        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d) && !overtaken(d)) loaded = forgetLoaded(d, loaded)
+        for (d in pending?.of(lang).orEmpty()) if (!madeInStore(d) && !overtaken(d)) loaded = forgetLoaded(d, loaded, timeOf(d, clock()))
         runPending(lang, loaded.words, loaded.model)
         return loaded
     }
 
-    /** [d] made on what was just loaded, as the user made it then. */
-    private fun forgetLoaded(d: PendingDeletions.Deletion, loaded: Loaded): Loaded {
+    /**
+     * When the user made [d]: what a deletion made only now is kept with, in the Removed list too, so that it holds
+     * against what came before it and not what came after (#750). [unknown] for a line without its time, or with one
+     * still to come (a clock that was ahead).
+     */
+    private fun timeOf(d: PendingDeletions.Deletion, unknown: Long): Long = if (d.at in 1..clock()) d.at else unknown
+
+    /** [d] made on what was just loaded, as the user made it then, [at] ([timeOf]). */
+    private fun forgetLoaded(d: PendingDeletions.Deletion, loaded: Loaded, at: Long): Loaded {
         when (d.action) {
             PendingDeletions.Action.WORD -> {
-                loaded.words.forget(d.word, clock())
+                loaded.words.forget(d.word, at)
                 loaded.model.forgetWord(d.word)
                 loaded.capitals.forgetWord(ForgottenWord(d.word))
             }
@@ -257,11 +264,11 @@ class PersonalStore(
                 val gone = ForgottenWord(d.word)
                 val spellings = loaded.capitals.forgetWord(gone).keys
                 if (d.action == PendingDeletions.Action.NAME) {
-                    loaded.words.forgetName(d.word, spellings, clock())
+                    loaded.words.forgetName(d.word, spellings, at)
                     loaded.model.forgetWord(d.word)
                 } else {
                     // Without the counts: no learned word is forgotten either, the row and the mark are all.
-                    (listOf(d.word) + spellings).forEach { loaded.words.removeName(it, clock()) }
+                    (listOf(d.word) + spellings).forEach { loaded.words.removeName(it, at) }
                 }
             }
             PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
@@ -397,9 +404,13 @@ class PersonalStore(
         return (notes + unnoted).filterNot { it in waiting && overtaken(it) || usedInText(it) }
     }
 
-    /** [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. */
+    /**
+     * [made] ([textDeletions]) made on [words] and [model] just read from a text file: they are changed. One whose
+     * time is not known is the oldest there is: the store made it already, so a word the user asked for by hand that
+     * the store holds came after it (#750).
+     */
     private fun textMadeOn(made: List<PendingDeletions.Deletion>, words: LearnedWords, model: PersonalModel): Loaded =
-        made.fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded) }
+        made.fold(Loaded(words, model)) { loaded, d -> forgetLoaded(d, loaded, timeOf(d, 0L)) }
 
     /**
      * Whether a pending line [d] may end as far as the text files go: a note for them holds it on disk,
@@ -466,23 +477,39 @@ class PersonalStore(
      */
     @Synchronized
     internal fun fileLeft(lang: String, what: String, file: File): Boolean =
-        file.isFile && using(true) { db -> TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) } }
+        file.isFile && using(true) { db ->
+            !thrownAway(db, lang, what, file) && TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) }
+        }
 
     /**
      * Forget all could not delete these text files (#751): their hashes go into the store (new and empty
      * then), in one durable transaction, so a take-in only ever deletes them ([Took.LEFT_OVER]) and never
      * reads them in: the forget all can end, and is not made again at each start over what was learned
-     * since. False when one cannot be read (its hash is not known) or the store cannot write.
+     * since. One that cannot be read has no hash: it is recorded by its time and length ([unreadMark]), so it is
+     * thrown away unread as soon as it can be ([takeIn], #750), and a file written there later is not. False when
+     * the store cannot write.
      */
     @Synchronized
     fun knowFiles(files: List<Triple<String, String, File>>): Boolean {
         if (files.isEmpty()) return true
-        val texts = files.map { (lang, what, file) -> Triple(lang, what, TextFile.of(file) ?: return false) }
+        val marks = files.map { (_, _, file) -> TextFile.of(file)?.sha256 ?: unreadMark(file) }
         return using(false) { db ->
-            durably(db) { texts.forEach { (lang, what, t) -> StoreRows.recordFile(db, lang, what, t.sha256, t.length, clock()) } }
+            durably(db) {
+                files.forEachIndexed { i, (lang, what, file) -> StoreRows.recordFile(db, lang, what, marks[i], file.length(), clock()) }
+            }
             true
         }
     }
+
+    /**
+     * What stands for the hash of a [file] that cannot be read ([knowFiles]): its time and length. Never a
+     * SHA-256, and never the same for a file written there later.
+     */
+    private fun unreadMark(file: File): String = "unread:${file.lastModified()}:${file.length()}"
+
+    /** Whether [file] is one to be thrown away unread ([knowFiles]). */
+    private fun thrownAway(db: SQLiteDatabase, lang: String, what: String, file: File): Boolean =
+        file.isFile && StoreRows.knownFile(db, lang, what, unreadMark(file))
 
     /**
      * Takes the learned words of [lang] in from the text [file] ([read] gives them from its text), then
@@ -508,6 +535,7 @@ class PersonalStore(
     /**
      * Takes the text [file] of [what] of [lang] in, by its SHA-256 (the clock never tells files apart):
      * - a hash moved or merged before: a left-over of a kill before its delete; only deleted;
+     * - one Forget all or a restore could not read ([thrownAway]): only deleted too, never read (#750);
      * - else, the language's first, with nothing in the store it would replace ([firstMove]): [move]
      *   puts its rows in the store and it is marked moved;
      * - else (a file a build without the store wrote since, or one the store has newer rows than):
@@ -527,6 +555,11 @@ class PersonalStore(
         merge: (SQLiteDatabase, T, TextFile) -> Unit,
     ): Boolean {
         lastTook = Took.NOTHING
+        if (using(false) { db -> thrownAway(db, lang, what, file) }) {
+            lastTook = Took.LEFT_OVER
+            if (file.delete()) finishNotes(lang)
+            return !file.isFile
+        }
         val text = TextFile.of(file) ?: return !file.isFile
         // What [read] gives has the deletions noted for the text files and still pending made on it
         // ([textMadeOn]), taken before the pending ones are made in the store (which may end their lines).
@@ -624,27 +657,29 @@ class PersonalStore(
 
     /**
      * Merges the [later] words of [lang] ([TextMerge.words]) and records the file's hash, in one
-     * transaction. Each word of the file's Removed list is deleted as the user deletes one: kept in the
+     * transaction. Each word the file deletes ([TextMerge.MergedWords.deleted]) is deleted as the user deletes one: kept in the
      * pending list first (with an id, as every line), deleted from every table of the store with the
      * ids noted made in the same transaction ([StoreRows.markMade]), the file scrubbed, the copy set
      * aside deleted, and only then taken off the pending list. A word already pending gets no second
-     * line: [takeIn] made every pending line before this. A kill before the commit leaves the lines to
+     * line: [takeIn] made every pending line before this. A line has the time of the deletion in the file, not of the merge (#750). A kill before the commit leaves the lines to
      * be made at the next load (the merge rolled back); one after it leaves them known as made, so
      * none is made again over a word added since.
      */
     private fun mergeWords(db: SQLiteDatabase, lang: String, later: LearnedWords, text: TextFile) {
-        val removed = later.removedEntries().map { it.word }.distinct()
+        // Merged before any line is written: a word that stays (added by hand since, #750) must get none, or a
+        // kill before the commit would delete it at the next load.
+        val merged = TextMerge.words(StoreRows.readWords(db, lang), later)
+        val removed = merged.deleted
         // No list: no lines, so no ids to mark made (none would ever be forgotten).
         val list = pending
         val already = list?.of(lang).orEmpty().filter { it.action == PendingDeletions.Action.WORD }.mapTo(HashSet()) { it.word }
-        val deletions = if (list == null) emptyList() else removed.filter { it !in already }.map { deletion(PendingDeletions.Action.WORD, lang, it, clock()) }
+        val deletions = if (list == null) emptyList() else merged.deletedAt.filterKeys { it !in already }.map { (word, at) -> deletion(PendingDeletions.Action.WORD, lang, word, at) }
         list?.addAll(deletions)
         if (removed.isNotEmpty()) deleteAside()
         durably(db) {
             val now = clock()
-            val merged = TextMerge.words(StoreRows.readWords(db, lang), later)
             val model = StoreRows.readModel(db, lang)
-            for (word in merged.deleted) {
+            for (word in removed) {
                 model.forgetWord(word)
                 StoreRows.deleteWord(db, lang, word, merged.words, model, now)
             }
@@ -824,8 +859,9 @@ class PersonalStore(
                     when (d.action) {
                         PendingDeletions.Action.WORD, PendingDeletions.Action.NAME -> {
                             val now = clock()
+                            val at = timeOf(d, now)
                             val w = words ?: StoreRows.readWords(db, d.lang).also {
-                                if (d.action == PendingDeletions.Action.NAME) it.forgetName(d.word, StoreRows.capitalSpellings(db, d.lang, d.word), now) else it.forget(d.word, now)
+                                if (d.action == PendingDeletions.Action.NAME) it.forgetName(d.word, StoreRows.capitalSpellings(db, d.lang, d.word), at) else it.forget(d.word, at)
                             }
                             val m = model ?: StoreRows.readModel(db, d.lang).also { it.forgetWord(d.word) }
                             StoreRows.deleteWord(db, d.lang, d.word, w, m, now)
@@ -833,7 +869,7 @@ class PersonalStore(
                         PendingDeletions.Action.NAME_ROW -> {
                             val now = clock()
                             val w = words ?: StoreRows.readWords(db, d.lang).also { loaded ->
-                                (listOf(d.word) + StoreRows.capitalSpellings(db, d.lang, d.word)).forEach { loaded.removeName(it, now) }
+                                (listOf(d.word) + StoreRows.capitalSpellings(db, d.lang, d.word)).forEach { loaded.removeName(it, timeOf(d, now)) }
                             }
                             StoreRows.deleteCapitals(db, d.lang, d.word, w, now)
                         }

@@ -70,6 +70,15 @@ class SettingsPageTest {
     }
 
     @Test
+    fun `a backup that could not read the words says that none was saved (#750)`() {
+        val unreadable = com.github.dm17ryk.smartaikeyboard.backup.BackupException(com.github.dm17ryk.smartaikeyboard.backup.BackupProblem.WORDS_UNREADABLE, "test")
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val told = app.getString(BackupFlow.saveMessageFor(unreadable))
+        assertTrue(told, told.startsWith("No backup saved"))
+        assertEquals(com.github.dm17ryk.smartaikeyboard.R.string.backup_save_failed, BackupFlow.saveMessageFor(java.io.IOException("test")))
+    }
+
+    @Test
     fun `the home list keeps its order`() {
         // Only the pages this build has (#180): the Play build has no Debug page.
         assertEquals(SettingsPage.entries.filter { it.parent == null && it.available }, SettingsPage.home)

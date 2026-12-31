@@ -548,10 +548,10 @@ class MisspellingsTest {
         val words = LearnedWords()
         assertTrue(words.add("еслиб", WordSource.TYPED, 1L, count = 3))
         assertTrue(words.insist("еслиб", WordSource.UNDO, 5L, inUse = true))
-        assertEquals(LearnedWord("еслиб", WordSource.UNDO, 4, 1L, 5L), words.get("еслиб"))
+        assertEquals(LearnedWord("еслиб", WordSource.UNDO, 4, 1L, 5L, asked = 5L), words.get("еслиб"))
         assertTrue(words.add("ктоб", WordSource.UNKNOWN, 1L, count = 2))
         assertTrue(words.insist("ктоб", WordSource.HAND, 6L))
-        assertEquals(LearnedWord("ктоб", WordSource.HAND, 2, 1L, 1L), words.get("ктоб"))
+        assertEquals(LearnedWord("ктоб", WordSource.HAND, 2, 1L, 1L, asked = 6L), words.get("ктоб"))
     }
 
     /** A corrector built from [words] as CorrectorRepository builds it. */
