@@ -15,7 +15,8 @@ The pairs a name starts ("tom is") stay: what follows a name is no reason to off
 
 The names: the first names of tools/wikidata_names that assets/names/<lang>.txt has as a name and nothing else ("Will"
 and "Mark" are also words), and STOCK, by hand: forms with an ending or an attached prefix, and Hebrew, which has no
-capitals and so no such list. Run a second time, it changes nothing.
+capitals and so no such list. A well-known place that is a first name too (Israel, France) is not one of them: "in israel"
+is ordinary text. Run a second time, it changes nothing.
 """
 import argparse
 import os
@@ -24,10 +25,11 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 ASSETS = os.path.join(ROOT, 'app', 'src', 'main', 'assets')
 OVER = 2
 CALLED = 10
+KNOWN = 150  # a place with an article in so many Wikipedias or more is well known (Mary in Turkmenistan has 70)
 START = '<s>'
 # Not "тому": "к тому же" and "тому назад" are ordinary words, and the pairs cannot tell them from the dative of Том.
 STOCK = {
-    'en': {'tom', 'mary', 'sami', 'yanni', 'layla', 'rima', 'fadil', 'baya', 'ziri', 'skura', 'mennad', 'walid'},
+    'en': {'tom', 'mary', 'sami', 'yanni', 'layla', 'rima', 'fadil', 'baya', 'ziri', 'skura', 'mennad', 'walid', 'santiago'},
     'ru': {'том', 'тома', 'томом', 'томе', 'мэри'},
     'he': {p + n for n in ('תום', 'טום', 'מרי', 'סמי', 'סאמי') for p in ('', 'ו', 'ל', 'ש', 'ב', 'מ', 'של', 'וש')} - {
         'שמרי'},  # also "keep!", to a woman
@@ -44,8 +46,16 @@ def read_words(path):
     return words
 
 
+def known_places(lang):
+    """The places of tools/wikidata_names/places.tsv with an article in KNOWN Wikipedias or more."""
+    column = {'ru': 4, 'en': 5, 'he': 6}[lang]
+    with open(os.path.join(ROOT, 'tools', 'wikidata_names', 'places.tsv'), encoding='utf-8') as f:
+        rows = [line.rstrip('\n').split('\t') for line in f]
+    return {row[column].lower() for row in rows if len(row) > column and int(row[3]) >= KNOWN}
+
+
 def sure_names(lang):
-    """The first names that are written with a capital and are no ordinary word."""
+    """The first names that are written with a capital and are no ordinary word and no well-known place."""
     given = os.path.join(ROOT, 'tools', 'wikidata_names', 'given_names_%s.tsv' % lang)
     listed = os.path.join(ASSETS, 'names', '%s.txt' % lang)
     if not (os.path.isfile(given) and os.path.isfile(listed)):
@@ -53,7 +63,7 @@ def sure_names(lang):
     with open(listed, encoding='utf-8') as f:
         sure = {line.strip().lower() for line in f if line[0] not in '#@' and ' ' not in line.strip()}
     with open(given, encoding='utf-8') as f:
-        return {line.split('\t')[0].lower() for line in f} & sure
+        return ({line.split('\t')[0].lower() for line in f} & sure) - known_places(lang)
 
 
 def even(lines, words, names):

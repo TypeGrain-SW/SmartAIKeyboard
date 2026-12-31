@@ -4173,6 +4173,7 @@ shut the	358
 opportunity to	358
 left early	358
 moving to	358
+in france	358
 a girlfriend	358
 tom hopes	358
 mary admitted	358
@@ -8684,6 +8685,7 @@ she called	171
 light on	171
 down from	171
 happen if	171
+<s> france	171
 are about	171
 that means	171
 re out	171
@@ -8908,7 +8910,6 @@ tom it	167
 <s> morocco	167
 sami used	167
 antonio was	167
-in france	166
 the possibility	166
 well enough	166
 your problem	166
@@ -9033,6 +9034,7 @@ would likely	165
 leon was	165
 boris was	165
 kalman was	165
+to france	164
 was telling	164
 the general	164
 you actually	164
@@ -9465,6 +9467,7 @@ you alone	157
 mobile phone	157
 this shirt	157
 mom is	157
+of israel	157
 the military	157
 honest with	157
 teaching french	157
@@ -12488,6 +12491,7 @@ of dogs	117
 mary felt	117
 was invited	117
 to whom	117
+of france	117
 a handsome	117
 yeah i	117
 woman was	117
@@ -14468,6 +14472,7 @@ both very	100
 a used	100
 means a	100
 mouth shut	100
+from france	100
 i listened	100
 stepped out	100
 things from	100
@@ -15602,6 +15607,7 @@ she worked	92
 she only	92
 was starting	92
 <s> earth	92
+<s> israel	92
 tom claimed	92
 tom quit	92
 almost died	92
@@ -25066,6 +25072,7 @@ plays a	54
 sisters are	54
 cried for	54
 not ashamed	54
+and france	54
 holding the	54
 seat to	54
 mountains of	54
@@ -27482,6 +27489,7 @@ people aren	49
 hundred times	49
 you end	49
 <s> christopher	49
+in israel	49
 hitting the	49
 any worse	49
 words for	49
@@ -28559,8 +28567,6 @@ rima down	47
 rima came	47
 the ouija	47
 jonas has	47
-of israel	46
-from france	46
 or we	46
 you spell	46
 causing the	46
@@ -44148,6 +44154,7 @@ snakes are	28
 followed my	28
 party or	28
 a flea	28
+with france	28
 gets his	28
 grapes are	28
 bush is	28
@@ -59214,6 +59221,7 @@ answers were	20
 never think	20
 eat by	20
 language by	20
+to israel	20
 flew from	20
 exam tomorrow	20
 <s> jeff	20
@@ -65808,6 +65816,7 @@ something tells	18
 then said	18
 language requires	18
 return with	18
+and israel	18
 numbers in	18
 her behind	18
 <s> stephen	18
@@ -67644,6 +67653,7 @@ had looked	17
 and moreover	17
 introduced the	17
 near us	17
+by france	17
 converted into	17
 notorious for	17
 never run	17
@@ -70859,6 +70869,7 @@ course she	16
 course to	16
 any interesting	16
 should happen	16
+for france	16
 her wish	16
 had noticed	16
 am well	16
@@ -86292,6 +86303,7 @@ and world	13
 nuclear bombs	13
 while looking	13
 her blood	13
+de france	13
 <s> copy	13
 <s> stupidity	13
 famous and	13
@@ -89460,6 +89472,7 @@ apples on	12
 slavery in	12
 the foolish	12
 are quick	12
+between france	12
 desk if	12
 elements in	12
 has worn	12
@@ -94848,6 +94861,7 @@ the dramatic	12
 pajamas on	12
 is newer	12
 eating figs	12
+that israel	12
 screen was	12
 himself inside	12
 new cell	12
@@ -100153,6 +100167,7 @@ her personality	11
 a rascal	11
 last drop	11
 maybe if	11
+by israel	11
 nothing other	11
 will someone	11
 and fetch	11
@@ -102021,6 +102036,7 @@ news media	11
 marginalized people	11
 is dominated	11
 is intimidating	11
+is france	11
 waiting isn	11
 bit far	11
 first notice	11
@@ -109557,6 +109573,7 @@ selling their	10
 the cactus	10
 wind chimes	10
 mind sleeping	10
+from israel	10
 won all	10
 aliens have	10
 of boiling	10
@@ -111356,6 +111373,7 @@ lied down	10
 his checkbook	10
 palestinian people	10
 her support	10
+for israel	10
 <s> zionism	10
 israeli soldiers	10
 move its	10
@@ -119963,6 +119981,7 @@ because everything	9
 frog is	9
 of diversity	9
 when faced	9
+paris france	9
 the foe	9
 and welcome	9
 your steps	9
@@ -130101,6 +130120,7 @@ go one	8
 now used	8
 has shoulder	8
 thee thou	8
+than france	8
 sad now	8
 reception in	8
 sexy and	8
@@ -132825,6 +132845,7 @@ facial features	8
 thousand kisses	8
 of drawers	8
 paintings and	8
+air france	8
 cemetery by	8
 someone rang	8
 bread crumbs	8
@@ -141679,6 +141700,7 @@ she lifted	7
 clearly to	7
 sings as	7
 she dived	7
+left france	7
 she keep	7
 keep as	7
 takes pleasure	7
@@ -152430,6 +152452,7 @@ tirelessly to	7
 years according	7
 big war	7
 new beginnings	7
+with israel	7
 the organizers	7
 some ramen	7
 a length	7
@@ -153139,9 +153162,7 @@ detective dan	6
 into amanda	6
 help alice	6
 kissing alice	6
-de france	6
 lucy ashton	6
-between france	6
 different when	6
 lovely place	6
 could send	6
@@ -162572,6 +162593,7 @@ and holy	6
 they generally	6
 re inside	6
 no snow	6
+as france	6
 the seventies	6
 till christmas	6
 demonstrates that	6
@@ -182293,6 +182315,7 @@ feel stronger	5
 five kilograms	5
 properly to	5
 neglects his	5
+southern france	5
 france where	5
 gather at	5
 <s> chase	5
@@ -183166,6 +183189,7 @@ as energetic	5
 energetic as	5
 he dare	5
 the fuzzy	5
+visited france	5
 modern history	5
 rolled off	5
 he substituted	5
@@ -186970,6 +186994,7 @@ ancient chinese	5
 into twelve	5
 pm to	5
 still wrong	5
+visit france	5
 two pupils	5
 wine of	5
 been battling	5
@@ -192768,6 +192793,7 @@ of demons	5
 climbs up	5
 italian i	5
 she licked	5
+germany france	5
 with soccer	5
 up line	5
 animal cruelty	5
@@ -199359,6 +199385,7 @@ insane and	5
 instant and	5
 following in	5
 sand i	5
+against france	5
 layla first	5
 on extreme	5
 fadil believed	5
@@ -201858,6 +201885,7 @@ of egg	5
 by jewish	5
 genocide and	5
 inevitable and	5
+is israel	5
 many israeli	5
 ambassador for	5
 labelled as	5
@@ -201867,6 +201895,7 @@ israeli soldier	5
 to bomb	5
 most israelis	5
 leased a	5
+between israel	5
 lands were	5
 zionist jews	5
 the tripod	5
@@ -202928,6 +202957,7 @@ any snakes	5
 has asperger	5
 a chipmunk	5
 group with	5
+on israel	5
 that cheap	5
 pope and	5
 attack this	5
@@ -203354,6 +203384,7 @@ of medieval	5
 stop anywhere	5
 us water	5
 amongst us	5
+against israel	5
 settlement on	5
 <s> widespread	5
 kennedy space	5
@@ -207012,6 +207043,7 @@ by gay	5
 straight parents	5
 a judicial	5
 <s> autism	5
+about france	5
 vladimir decided	5
 being disloyal	5
 vladimir slept	5
@@ -207293,8 +207325,6 @@ helped jessica	4
 sir william	4
 gave amanda	4
 kissed alice	4
-paris france	4
-air france	4
 unfortunately true	4
 be lame	4
 forever for	4
@@ -209704,6 +209734,7 @@ would to	4
 toilet doesn	4
 a frugal	4
 produced many	4
+on france	4
 chancellor is	4
 very fruitful	4
 several cities	4
@@ -221895,6 +221926,7 @@ political issue	4
 happen then	4
 criticize his	4
 soldiers began	4
+through france	4
 their lines	4
 santa ana	4
 harpers ferry	4
@@ -229065,6 +229097,7 @@ was busted	4
 hated in	4
 lieutenant colonel	4
 in normandy	4
+northern france	4
 predictions came	4
 fertilizer for	4
 tomato plants	4
@@ -243805,6 +243838,7 @@ cats isn	4
 stop busting	4
 electrician isn	4
 entertainer isn	4
+criticizing israel	4
 fruit fly	4
 tibetan plateau	4
 was gushing	4
@@ -243917,6 +243951,7 @@ search it	4
 of solidarity	4
 peace process	4
 that zionism	4
+inside israel	4
 necessarily reflect	4
 without needing	4
 incredibly rude	4
@@ -244401,6 +244436,7 @@ your female	4
 your male	4
 reached on	4
 many adults	4
+like france	4
 on unnecessary	4
 as obsessive	4
 obsessive as	4
@@ -253903,6 +253939,7 @@ rodrigo approached	4
 expectations and	4
 the nitwit	4
 squeezing it	4
+remove france	4
 rodrigo to	4
 centipede crawled	4
 potential harm	4
@@ -287065,6 +287102,7 @@ politics makes	3
 strange bedfellows	3
 you motivate	3
 french culture	3
+love france	3
 drinks pure	3
 but ice	3
 earlier were	3
@@ -293018,6 +293056,7 @@ wages the	3
 team or	3
 incentives such	3
 pay or	3
+throughout france	3
 france belgium	3
 old fellow	3
 guitar didn	3
@@ -310573,6 +310612,7 @@ genocide that	3
 for courses	3
 other societies	3
 and intimidation	3
+should israel	3
 store offers	3
 also english	3
 peace activist	3
@@ -311044,6 +311084,7 @@ residents had	3
 departing for	3
 youngsters are	3
 welcomed and	3
+italy france	3
 to development	3
 two restaurants	3
 a backdrop	3
@@ -314727,6 +314768,7 @@ find only	3
 has military	3
 recognize kosovo	3
 algeria enjoys	3
+algeria france	3
 russian military	3
 are culturally	3
 trade partners	3
@@ -314784,6 +314826,7 @@ national army	3
 islamist terrorists	3
 huge it	3
 this son	3
+colonial france	3
 confidently in	3
 conversation partner	3
 berber quite	3
@@ -315358,6 +315401,7 @@ is austria	3
 and jethro	3
 son my	3
 moses told	3
+let israel	3
 lack courage	3
 language families	3
 spiderman shirt	3
@@ -316094,6 +316138,7 @@ pogroms and	3
 in seville	3
 elected government	3
 deportation of	3
+criticizes israel	3
 fighting they	3
 your flexibility	3
 <s> brunch	3
@@ -316362,6 +316407,7 @@ helping is	3
 tensions have	3
 does today	3
 to accidents	3
+does france	3
 between pure	3
 mouldy bread	3
 read recently	3
@@ -316826,6 +316872,7 @@ filthy piece	3
 of toerag	3
 if turkey	3
 have geography	3
+northern israel	3
 ground stations	3
 new moons	3
 computing power	3
@@ -317033,6 +317080,7 @@ johnson says	3
 words only	3
 contains thousands	3
 vocabulary the	3
+did france	3
 not force	3
 forcing people	3
 islam of	3
@@ -332826,6 +332874,7 @@ the ramayana	3
 musk and	3
 iliad is	3
 cousin will	3
+across france	3
 be tearing	3
 gas through	3
 a foundational	3
@@ -334530,6 +334579,7 @@ nice stay	3
 about cycling	3
 and scooby	3
 disconcert me	3
+defrauding france	3
 guys leave	3
 helped lead	3
 explore space	3
@@ -335000,6 +335050,7 @@ our behalf	3
 office one	3
 is pro	3
 this detail	3
+as israel	3
 wall eyed	3
 <s> promiscuous	3
 quit hard	3
@@ -335848,14 +335899,9 @@ brought amanda	2
 treated amanda	2
 sent jessica	2
 coach jackson	2
-southern france	2
-visited france	2
 named alice	2
 prince william	2
-visit france	2
-germany france	2
 between dan	2
-against france	2
 teach alice	2
 colonel ashton	2
 elijah muhammad	2
@@ -335863,7 +335909,6 @@ called amanda	2
 pulled amanda	2
 grabbed amanda	2
 filled william	2
-northern france	2
 liked alice	2
 did muhammad	2
 book alice	2
@@ -335871,7 +335916,6 @@ pushed amanda	2
 behind amanda	2
 without amanda	2
 taught amanda	2
-remove france	2
 evil bunny	2
 disappoints me	2
 disturb your	2
@@ -337570,6 +337614,7 @@ by vote	2
 we selected	2
 ferry from	2
 met along	2
+rural france	2
 prevailed over	2
 contracted to	2
 we crept	2
@@ -345961,6 +346006,7 @@ english established	2
 channel separates	2
 soccer fans	2
 get completely	2
+britain france	2
 that britain	2
 before is	2
 have steering	2
@@ -353272,6 +353318,7 @@ most dinner	2
 big investor	2
 thrill to	2
 speech brought	2
+visiting france	2
 his veto	2
 speech over	2
 quoted as	2
@@ -373276,6 +373323,7 @@ did fifty	2
 lousy job	2
 deposited three	2
 bank just	2
+into france	2
 immediate decision	2
 peanuts when	2
 answer even	2
@@ -377496,6 +377544,7 @@ philanthropy is	2
 economic injustice	2
 bricks can	2
 can rival	2
+rival france	2
 chicken tikka	2
 masala is	2
 british national	2
@@ -381723,6 +381772,7 @@ she dance	2
 jack nicholson	2
 is welsh	2
 called suomi	2
+called france	2
 in flemish	2
 <s> bolivia	2
 <s> bosnia	2
@@ -389229,6 +389279,7 @@ samsung is	2
 tourists around	2
 made woman	2
 her obsession	2
+about israel	2
 horrific accident	2
 bruce springsteen	2
 <s> jersey	2
@@ -392140,6 +392191,7 @@ sweet you	2
 homosexual man	2
 birthday dear	2
 clearly mistaken	2
+over israel	2
 preacher vanity	2
 his labour	2
 labour which	2
@@ -416250,6 +416302,7 @@ is reborn	2
 and mentor	2
 four were	2
 this plot	2
+but france	2
 all created	2
 enjoyed teaching	2
 found shot	2
@@ -426732,6 +426785,7 @@ taekwondo is	2
 krav maga	2
 maga is	2
 system developed	2
+the israel	2
 israel defense	2
 a taekwondo	2
 lived during	2
@@ -427940,6 +427994,7 @@ hooves and	2
 weekend home	2
 cheerfulness is	2
 turns all	2
+fled france	2
 a crushed	2
 lured prostitutes	2
 prostitutes into	2
@@ -436417,6 +436472,7 @@ your squat	2
 hamburger patty	2
 telephone does	2
 palestinians living	2
+some israel	2
 regime of	2
 not islam	2
 mammoths were	2
@@ -436439,6 +436495,7 @@ snapping turtle	2
 soak them	2
 is gardening	2
 gardening on	2
+does israel	2
 and syrian	2
 alley near	2
 buy gloves	2
@@ -436749,11 +436806,13 @@ fundamental maxim	2
 greek you	2
 dog threw	2
 are propagated	2
+pro israel	2
 now read	2
 some pro	2
 pro palestinian	2
 and israeli	2
 small palestinian	2
+call israel	2
 state wants	2
 bank should	2
 expelled in	2
@@ -436808,6 +436867,7 @@ like iran	2
 yitzhak married	2
 yitzhak grew	2
 political hypocrisy	2
+into israel	2
 arab friend	2
 every palestinian	2
 under israeli	2
@@ -445869,6 +445929,7 @@ silence confirmed	2
 to bigger	2
 has further	2
 body discovered	2
+that france	2
 visigoths led	2
 king alaric	2
 by ostrogoths	2
@@ -446279,6 +446340,7 @@ sinew of	2
 is break	2
 spare pair	2
 said thy	2
+but israel	2
 was vacationing	2
 answered why	2
 meal are	2
@@ -450234,6 +450296,7 @@ arab islamist	2
 arab islamists	2
 kabyle who	2
 algerians hate	2
+hate israel	2
 kill jews	2
 death somewhere	2
 kabyle writer	2
@@ -454708,6 +454771,7 @@ same sleeping	2
 other warm	2
 re sailing	2
 ten generations	2
+new france	2
 at american	2
 american university	2
 christmas celebration	2
@@ -457973,6 +458037,7 @@ broadcast is	2
 are faded	2
 extermination against	2
 me gain	2
+era france	2
 flowing out	2
 and recover	2
 by officials	2
@@ -460114,7 +460179,9 @@ of rabbi	2
 three oaths	2
 oaths what	2
 they one	2
+upon israel	2
 not rebel	2
+oppress israel	2
 israel too	2
 algerians liberated	2
 liberated their	2
@@ -460744,6 +460811,7 @@ carefully listens	2
 listens the	2
 ali will	2
 chocolate teapot	2
+visited israel	2
 visit switzerland	2
 in amed	2
 visited mexico	2
@@ -468582,6 +468650,7 @@ muslims only	2
 survey and	2
 path should	2
 punished at	2
+israel france	2
 sweet thank	2
 this leg	2
 republicans claim	2
@@ -468596,6 +468665,7 @@ farmer works	2
 democracy not	2
 such absolute	2
 by madmen	2
+want israel	2
 errors committed	2
 cat sits	2
 rabbit eats	2
@@ -469130,6 +469200,7 @@ right pipeline	2
 firm beliefs	2
 to overt	2
 sahara when	2
+egypt france	2
 self management	2
 blatant lies	2
 epilogue was	2
@@ -474737,6 +474808,7 @@ religious figure	2
 facing severe	2
 islamic emirate	2
 on indigenous	2
+spain france	2
 conquer sub	2
 room hut	2
 change alliances	2
@@ -480063,6 +480135,7 @@ facts aren	2
 more variations	2
 else willing	2
 try actually	2
+france israel	2
 border without	2
 deadly fires	2
 an inflammatory	2
@@ -488787,6 +488860,7 @@ dutch farmers	2
 lessons don	2
 waltz is	2
 from birmingham	2
+borders france	2
 grey all	2
 some complications	2
 basking on	2
@@ -495224,6 +495298,7 @@ bangladesh national	2
 national cricket	2
 cricket team	2
 ahmed was	2
+recognized israel	2
 of ideological	2
 david did	2
 grueling training	2
@@ -497454,6 +497529,7 @@ to passion	2
 doorway with	2
 die completely	2
 first comma	2
+or france	2
 another american	2
 quietly whispered	2
 elias showed	2
@@ -502997,6 +503073,7 @@ miroslav helped	2
 his numerous	2
 bought oranges	2
 <s> unite	2
+la france	2
 <s> resisting	2
 deliver goods	2
 rich flora	2
@@ -503544,6 +503621,7 @@ apparently one	2
 time apparently	2
 many apparently	2
 sympathetic towards	2
+towards israel	2
 anna met	2
 leonid wasn	2
 rabbit outside	2
@@ -505533,6 +505611,7 @@ international spotlight	2
 maintaining peace	2
 inspirational quotes	2
 new subjects	2
+unsurprisingly france	2
 than fetuses	2
 this ai	2
 complete freedom	2
@@ -507085,6 +507164,7 @@ good ventriloquist	2
 porch gossiping	2
 charming apartment	2
 israeli settlement	2
+southern israel	2
 hurt innocent	2
 has kidnapped	2
 biofuels have	2
@@ -507664,6 +507744,7 @@ tom ground	2
 some yoghurt	2
 door someone	2
 will may	2
+normandy france	2
 accomplish before	2
 released new	2
 like back	2
@@ -507793,6 +507874,7 @@ unforgettable experiences	2
 never fade	2
 shaping my	2
 sentences weren	2
+states france	2
 walls built	2
 and nazi	2
 nazi swastikas	2
@@ -507885,6 +507967,7 @@ groningen used	2
 getting annoying	2
 brazilian friends	2
 the condemnation	2
+oppose israel	2
 israel without	2
 without promoting	2
 corporate sponsors	2
@@ -508377,6 +508460,7 @@ garden like	2
 many printing	2
 pupils hate	2
 them mountains	2
+central france	2
 weight bearing	2
 bearing capacity	2
 stop quarrelling	2
@@ -513486,6 +513570,7 @@ hates television	2
 hateful speech	2
 hague is	2
 this mixed	2
+americans france	2
 luminary in	2
 both nearby	2
 making meatballs	2
@@ -517413,8 +517498,6 @@ wife linda	1
 thanked john	1
 called linda	1
 assumed john	1
-between israel	1
-against israel	1
 thomas jackson	1
 help mina	1
 underestimate mina	1
@@ -517445,8 +517528,6 @@ hear linda	1
 recognize john	1
 prove john	1
 informed john	1
-criticizing israel	1
-inside israel	1
 below john	1
 archangel gabriel	1
 senator jackson	1
@@ -517478,7 +517559,6 @@ scientist william	1
 kicked john	1
 loves alice	1
 daughter alice	1
-throughout france	1
 persuaded linda	1
 killed linda	1
 promised linda	1
@@ -517501,11 +517581,7 @@ bothered john	1
 letters john	1
 impress john	1
 hugged alice	1
-italy france	1
 loved alice	1
-colonial france	1
-criticizes israel	1
-northern israel	1
 our lulu	1
 sir john	1
 locked amanda	1
@@ -517537,7 +517613,6 @@ following linda	1
 break linda	1
 giving linda	1
 fact william	1
-across france	1
 detective jackson	1
 loved martha	1
 scolded martha	1
@@ -517550,13 +517625,8 @@ touched martha	1
 googled martha	1
 offered martha	1
 held martha	1
-defrauding france	1
-rural france	1
-britain france	1
-visiting france	1
 twice william	1
 private jackson	1
-rival france	1
 god muhammad	1
 lieutenant jackson	1
 identified dan	1
@@ -517564,26 +517634,13 @@ sent dan	1
 force dan	1
 hate dan	1
 confiscated dan	1
-fled france	1
-pro israel	1
-call israel	1
 blind alice	1
 historian william	1
-hate israel	1
 worship muhammad	1
 puppy dan	1
-era france	1
-upon israel	1
-oppress israel	1
-visited israel	1
-israel france	1
-egypt france	1
 mayor jackson	1
-spain france	1
-france israel	1
 teenage lulu	1
 john enrico	1
-borders france	1
 jermaine jackson	1
 aunt amanda	1
 hurt amanda	1
@@ -517609,7 +517666,6 @@ kicked amanda	1
 threw amanda	1
 turned amanda	1
 drag amanda	1
-recognized israel	1
 calling amanda	1
 blocked amanda	1
 leaving amanda	1
@@ -517637,16 +517693,7 @@ met jessica	1
 drive william	1
 admire william	1
 did enrico	1
-la france	1
-towards israel	1
-unsurprisingly france	1
 sergeant jackson	1
-southern israel	1
-normandy france	1
-states france	1
-oppose israel	1
-central france	1
 mrs william	1
 calling jackson	1
-americans france	1
 calls jackson	1

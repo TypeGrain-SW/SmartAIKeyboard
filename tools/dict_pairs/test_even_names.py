@@ -34,6 +34,18 @@ class EvenNamesTest(unittest.TestCase):
         lines, _ = even_names.even(PAIRS + ['#generated pairs', 'tel aviv\t9'], WORDS, {'tom'})
         self.assertEqual(['#generated pairs', 'tel aviv\t9'], lines[-2:])
 
+    def test_a_well_known_place_is_no_name(self):
+        # France and Israel are first names too, and so is the Rhine in Russian (Рейн).
+        self.assertEqual(set(), {'france', 'israel'} - even_names.known_places('en'))
+        self.assertFalse({'france', 'israel'} & even_names.sure_names('en'))
+        self.assertNotIn('рейн', even_names.sure_names('ru'))
+        self.assertEqual(set(), {'tobias', 'vladimir', 'linda'} - even_names.sure_names('en'))
+
+    def test_the_bundled_pairs_keep_the_well_known_places(self):
+        with open(os.path.join(even_names.ASSETS, 'dict', 'en.bigrams.txt'), encoding='utf-8') as f:
+            pairs = {line.partition('\t')[0] for line in f}
+        self.assertEqual(set(), {'in israel', 'to israel', 'to france', 'of france', 'across france'} - pairs)
+
     def test_the_bundled_pairs_are_even(self):
         for lang, stock in even_names.STOCK.items():
             with open(os.path.join(even_names.ASSETS, 'dict', lang + '.bigrams.txt'), encoding='utf-8') as f:
