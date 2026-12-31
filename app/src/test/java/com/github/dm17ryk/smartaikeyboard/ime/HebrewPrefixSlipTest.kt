@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
@@ -41,10 +42,12 @@ class HebrewPrefixSlipTest {
         val editor = Editor()
         val session = AutocorrectSession(editor) { corrector(page) }
         val committed = ArrayList<CommittedWord>()
+        private var now = 10_000L
 
         init {
             session.script = scriptOf(page)
             session.onCommitted = { committed += it }
+            session.clock = { now }
         }
 
         fun switchTo(lang: String) = apply {
@@ -62,7 +65,11 @@ class HebrewPrefixSlipTest {
             }
         }
 
-        fun backspace() = apply { session.onBackspace { editor.deleteBefore(1) } }
+        /** Backspace [after] ms, by default long enough for the user to have seen what went in. */
+        fun backspace(after: Long = 1000L) = apply {
+            now += after
+            session.onBackspace { editor.deleteBefore(1) }
+        }
         override fun toString() = editor.text.toString()
     }
 
@@ -156,5 +163,92 @@ class HebrewPrefixSlipTest {
         repeat(3) { k.backspace() }
         assertEquals("זה נ", k.toString())
         assertEquals("זה נ-update ", k.type("-update ").toString())
+    }
+
+    /** The keyboard with the learner of the English words behind it, as the service sets it up. */
+    private inner class Learning(word: String) {
+        val model = PersonalModel("en").also { corrector("en").personal = it }
+        val k = Keyboard()
+        val learner = FinalEditLearner { corrector(k.page) }
+        val undone = ArrayList<String>()
+
+        init {
+            k.session.onCommitted = { learner.onCommitted(it) }
+            k.session.onUndone = { restored, learned, after -> undone += restored; learner.onUndone(restored, learned, after) }
+            k.session.rejectedHere = learner::rejectedHere
+            k.session.onTakenBack = learner::takenBack
+            k.type("זה ").type("נ-", towardsHe).switchTo("en").type(word)
+        }
+
+        fun touched(letter: Char): Boolean = model.entries().any { it.tag == PersonalModel.TOUCH && it.key == letter.toString() }
+    }
+
+    @Test
+    fun `a prefix taken back teaches nothing about the English word`() {
+        val l = Learning("update ")
+        assertEquals("זה נ-update ", l.k.backspace().type(" ").toString())
+        assertEquals("the word was not corrected", emptyList<String>(), l.undone)
+        assertEquals(0.0, l.model.boldness, 0.0)
+        assertEquals(0.0, l.model.keptOverCorrectionCount("update"), 0.0)
+        l.learner.finish(l.k.toString())
+        assertEquals(0.0, l.model.boldness, 0.0)
+        assertEquals("used once", 1.0, l.model.wordCount("update"), 0.0)
+        for (letter in "update") assertTrue("$letter: its touch is learned", l.touched(letter))
+    }
+
+    @Test
+    fun `a prefix and a corrected word taken back together count for the word`() {
+        val l = Learning("becuase ")
+        assertEquals("זה ה-because ", l.k.toString())
+        assertEquals("זה נ-becuase ", l.k.backspace().type(" ").toString())
+        assertEquals(listOf("becuase"), l.undone)
+        assertTrue("${l.model.boldness}", l.model.boldness < 0.0)
+        assertEquals(1.0, l.model.keptOverCorrectionCount("becuase"), 0.0)
+        assertTrue(l.learner.rejectedHere("becuase", "because"))
+    }
+
+    @Test
+    fun `a prefix taken back stays in this field`() {
+        for (word in listOf("update ", "becuase ")) {
+            val l = Learning(word)
+            val k = l.k.backspace().type(" ")
+            fun again() = k.switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type(word)
+            assertEquals("זה נ-${word}זה נ-$word", again().toString())
+            assertNull(k.session.recheckOffered)
+            // Another word is another prefix, and so is another field.
+            k.switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type("file ")
+            assertTrue(k.toString(), k.toString().endsWith("זה ה-file "))
+            k.session.fieldStarted()
+            assertTrue(k.toString(), again().toString().contains("זה ה-file זה ה-"))
+        }
+    }
+
+    @Test
+    fun `a Backspace too soon to have seen the prefix leaves it`() {
+        for (after in listOf(300L, AutocorrectSession.UNSEEN_MS - 1)) {
+            val soon = typed("נ", towardsHe).backspace(after).toString()
+            assertTrue(soon, soon.startsWith("זה ה-updat"))
+            // The word's own correction is taken back at once, as always.
+            assertEquals("זה ה-becuase", typed("נ", towardsHe, "becuase ").backspace(after).toString())
+        }
+        assertEquals("זה נ-update", typed("נ", towardsHe).backspace(AutocorrectSession.UNSEEN_MS).toString())
+    }
+
+    @Test
+    fun `the prefix goes in before a word picked on the strip`() {
+        val k = typed("נ", towardsHe, "upd")
+        k.session.pick("update")
+        assertEquals("זה ה-update ", k.toString())
+        assertEquals("the pick is journaled alone", "update", k.committed.last().committed)
+        assertEquals("זה נ-update", k.backspace().toString())
+        // About equally near: offered, as before a word that Space ended.
+        val offered = typed("נ", Touch(0f, 0f), "upd")
+        offered.session.pick("update")
+        assertEquals("זה נ-update ", offered.toString())
+        assertEquals("נ-update", offered.session.recheckOffered?.first)
+        // Text that is no single English word goes in whole, and the prefix stays.
+        val phrase = typed("נ", towardsHe, "upd")
+        phrase.session.pick("update it")
+        assertEquals("זה נ-update it ", phrase.toString())
     }
 }
