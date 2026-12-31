@@ -28,6 +28,9 @@
     <string name="look_letter_size">Letter size</string>
     <string name="look_capital_letters">Capital letters on keys</string>
 
+    <string name="look_blank_keys">Blank keys</string>
+    <string name="look_blank_keys_note">Nothing is written on the keys of the letters page, for typing without looking. Shift, Delete, Enter and the other function keys keep their icons, and the 123 pages keep their symbols. The letter above your finger still shows what you press.</string>
+
     <!-- Settings > Lights (#604) -->
     <string name="lights_section_backlight">Backlight</string>
     <string name="lights_backlight_brightness">Backlight brightness</string>

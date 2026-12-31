@@ -28,6 +28,9 @@
     <string name="look_letter_size">גודל האותיות</string>
     <string name="look_capital_letters">אותיות גדולות על המקשים</string>
 
+    <string name="look_blank_keys">מקשים ללא כיתוב</string>
+    <string name="look_blank_keys_note">על מקשי דף האותיות לא כתוב דבר, להקלדה עיוורת. Shift, Delete, Enter ושאר מקשי הפונקציה שומרים על הסמלים שלהם, ודפי 123 על הסימנים שלהם. האות שמעל האצבע עדיין מראה על מה לחצתם.</string>
+
     <!-- Settings > Lights (#604) -->
     <string name="lights_section_backlight">תאורה אחורית</string>
     <string name="lights_backlight_brightness">בהירות התאורה האחורית</string>
