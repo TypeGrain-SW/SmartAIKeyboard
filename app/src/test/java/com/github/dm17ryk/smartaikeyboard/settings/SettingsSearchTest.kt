@@ -9,8 +9,6 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -216,15 +214,22 @@ class SettingsSearchTest {
 
     @Test
     @Config(qualifiers = "ru")
-    fun `the screen reader is on the Filters button built anew`() {
-        val reader = shadowOf(app.getSystemService(AccessibilityManager::class.java))
-        reader.setEnabled(true)
-        reader.setTouchExplorationEnabled(true)
-        // Robolectric drops the focus itself at once, so what the screen reader was told is counted.
-        fun told() = reader.sentAccessibilityEvents.count {
-            it.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && app.getString(R.string.models_filters) in it.text.map(CharSequence::toString)
+    fun `a button built anew out of sight gets no ring`() = home { a ->
+        catalogue { answer ->
+            systemAnimations(false)
+            a.openFound(SettingsIndex.entries(a).single { it.label == R.string.models_filters })
+            idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SCROLLED_MS))
+            val marked = views(a).single { it.getTag(R.id.spotlight) != null }
+            val scroll = generateSequence(marked) { it.parent as? View }.filterIsInstance<ScrollView>().first()
+            scroll.scrollTo(0, Int.MAX_VALUE / 2)
+            val top = Rect().also { scroll.offsetDescendantRectToMyCoords(marked, it) }.top
+            assertTrue("it is still in sight: the test checks nothing", top + marked.height <= scroll.scrollY)
+            answer()
+            val filters = views(a).filterIsInstance<Button>().single { it.text.toString() == a.getString(R.string.models_filters) }
+            assertTrue("it was not built anew: the test checks nothing", filters !== marked)
+            assertFalse(filters.foreground is GradientDrawable)
         }
-        catalogueArrives(R.string.models_filters, pushedDown = false) { assertEquals("the old button and the new one", 2, told()) }
     }
 
     @Test

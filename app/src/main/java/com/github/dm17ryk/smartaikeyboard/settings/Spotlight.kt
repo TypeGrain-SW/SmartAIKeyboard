@@ -90,20 +90,10 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
         view.foreground = ring
         if (brief) view.setTag(R.id.spotlight, true)
     }
-    // Keyboard and switch access, and the screen reader.
-    fun focus() {
-        if (!ringed.isAttachedToWindow) return
-        ringed.requestFocus()
-        ringed.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-    }
     var faded = false
     putRing(target)
-    holdPlace(scroll, target, again) { rebuilt ->
-        // Built anew after its ring faded: it keeps its place only.
-        if (faded) return@holdPlace
-        putRing(rebuilt)
-        focus()
-    }
+    // Built anew, it gets the ring while that lasts, not the focus: the user may have moved to another control since.
+    holdPlace(scroll, target, again) { rebuilt -> if (!faded) putRing(rebuilt) }
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
             duration = PULSE_MS
@@ -126,7 +116,11 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
         }, BRIEF_MS)
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
-    scroll.postDelayed({ focus() }, FOCUS_DELAY_MS)
+    scroll.postDelayed({
+        if (!target.isAttachedToWindow) return@postDelayed
+        target.requestFocus() // keyboard and switch access users
+        target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }, FOCUS_DELAY_MS)
 }
 
 /** How far [scroll] scrolls to show [target] in the upper third of the screen. */
@@ -136,8 +130,8 @@ private fun placeFor(target: View, scroll: ScrollView) = (topIn(target, scroll) 
  * Keeps [target] where the user sees it while the rest of its page still arrives (#1183): the model catalogue and the
  * learned words come late, and what they add above it would push it off the screen. The page scrolls by as much
  * as [target] moved. It ends when the user touches the page, or with the page, not after a time: a slow connection
- * takes any time. A setting scrolled out of sight by other means (a screen reader, keys) is left where it is. A page
- * may also build the setting anew: then [again] finds the new one, and [rebuilt] gets it.
+ * takes any time. A setting scrolled out of sight by other means (a screen reader, keys) is left alone: no scroll, no
+ * ring. A page may also build the setting anew: then [again] finds the new one, and [rebuilt] gets it.
  */
 private fun holdPlace(scroll: ScrollView, target: View, again: () -> View?, rebuilt: (View) -> Unit) {
     val page = scroll.getChildAt(0) ?: return
@@ -149,7 +143,7 @@ private fun holdPlace(scroll: ScrollView, target: View, again: () -> View?, rebu
             held = again() ?: return@OnLayoutChangeListener
             // Its room for the ring asks for a layout, which must not happen inside this one.
             val new = held
-            scroll.post { if (new.isAttachedToWindow) rebuilt(new) }
+            if (seen) scroll.post { if (new.isAttachedToWindow) rebuilt(new) }
         }
         val moved = topIn(held, scroll) - top
         top += moved
