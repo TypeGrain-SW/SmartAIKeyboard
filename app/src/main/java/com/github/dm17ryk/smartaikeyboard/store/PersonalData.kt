@@ -194,10 +194,11 @@ class PersonalData @VisibleForTesting internal constructor(
 
     /**
      * How many text files are still there, not taken in: a file whose hash the store knows (taken in
-     * before, or one Forget all could not delete) is only ever deleted, and does not count.
+     * before, or one Forget all could not delete) is only ever deleted, and does not count; nor does one to be
+     * thrown away unread ([PersonalStore.thrownAway], #750).
      */
     private fun textFilesLeft(): Int =
-        textLanguages().sumOf { lang -> WHATS.count { store.fileLeft(lang, it, textFile(lang, it)) } }
+        textLanguages().filterNot(store::thrownAway).sumOf { lang -> WHATS.count { store.fileLeft(lang, it, textFile(lang, it)) } }
 
     /**
      * Takes the text files of [lang] in, the model first; one that fails stays for the next start (the
@@ -406,7 +407,8 @@ class PersonalData @VisibleForTesting internal constructor(
      * forget all would delete what was learned since. Once the store is deleted, its hash goes into the
      * new store ([PersonalStore.knowFiles]): it is never read in, only deleted when its language is next
      * taken in, and the line ends. A temporary file left is deleted at the next start ([finishForgetAll]).
-     * Only a text file that can be neither read nor deleted keeps the line.
+     * One that cannot be read either is noted as thrown away there (#750), and the line ends too: it stays
+     * only when that note cannot be written.
      * [done] hears whether all of it was deleted.
      */
     fun forgetAll(done: (Boolean) -> Unit) = task({ r: Result<Boolean> -> done(r.getOrDefault(false)) }) { forgetAllNow() }

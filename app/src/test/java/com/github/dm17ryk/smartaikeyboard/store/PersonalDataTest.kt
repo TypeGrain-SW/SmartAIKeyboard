@@ -864,4 +864,57 @@ class PersonalDataTest {
         assertEquals(listOf("restored"), next.getNow("en").words.entries().map { it.word })
         assertEquals("never merged into the restored words", 0, next.getNow("ru").words.size)
     }
+
+    @Test
+    fun `a text file Forget all can neither read nor delete never costs the words learned after it (#750)`() {
+        var unreadable = true
+        var stuck = true
+        val files = mapOf("ru" to stuckFile("ru", { unreadable }, { stuck }))
+        val first = startWith(files)
+        assertFalse("not all of it could be deleted", answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        first.getNow("en").words.add("after", WordSource.HAND, 6L)
+        first.getNow("ru").words.add("после", WordSource.HAND, 6L)
+        first.saver.saveNow()
+        first.await()
+
+        // The next starts: no forget all again, and a backup is not held up by a file that is to be thrown away.
+        repeat(2) {
+            val next = startWith(files)
+            assertEquals(listOf("after"), next.getNow("en").words.entries().map { it.word })
+            assertEquals(listOf("после"), next.getNow("ru").words.entries().map { it.word })
+            assertEquals(setOf("en", "ru"), next.exportTexts().first.keys)
+        }
+
+        // Read again at last, still not deleted: what was forgotten never comes back. Then it goes.
+        unreadable = false
+        assertEquals(listOf("после"), startWith(files).getNow("ru").words.entries().map { it.word })
+        stuck = false
+        assertEquals(listOf("после"), startWith(files).getNow("ru").words.entries().map { it.word })
+        assertFalse(files.getValue("ru").exists())
+        assertFalse("no note is left", File(tmp.root, PersonalStore.TEXT_NOTES_NAME).exists())
+    }
+
+    @Test
+    fun `a file Forget all could not read stays thrown away after a restore that was rolled back (#750)`() {
+        var unreadable = true
+        val files = mapOf("ru" to stuckFile("ru", { unreadable }))
+        val first = startWith(files)
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        // The restore's import, then the rollback's: the restore is never written whole, so [PersonalData.deleteTextsLeft] never runs.
+        repeat(2) { assertTrue(first.importAll(emptyMap(), emptyMap(), emptyMap())) }
+        unreadable = false
+        assertEquals("what was forgotten never comes back", 0, startWith(files).getNow("ru").words.size)
+    }
+
+    @Test
+    fun `a text file Forget all could not read is deleted unread once it can be (#750)`() {
+        var stuck = true
+        val files = mapOf("ru" to stuckFile("ru", { true }, { stuck }))
+        val first = startWith(files)
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        stuck = false
+        assertEquals(0, startWith(files).getNow("ru").words.size)
+        assertFalse(files.getValue("ru").exists())
+        assertFalse("no note is left", File(tmp.root, PersonalStore.TEXT_NOTES_NAME).exists())
+    }
 }
