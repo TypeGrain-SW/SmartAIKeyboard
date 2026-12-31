@@ -133,13 +133,15 @@ class LearnedWords {
     /**
      * The user insisted on a word learned only by use ([WordSource.TYPED], [WordSource.UNKNOWN]): it is
      * theirs now, from [source] ([Corrector.addUserWord], #753). [inUse]: as it is put in (an undo, a
-     * pick), a use counted here, as [add] counts it, at [now]. Returns false when nothing changed.
+     * pick), a use counted here, as [add] counts it, at [now]. A word added by hand ([WordSource.HAND]) counts as
+     * added [now]: an older file's deletion from before that must not take it (#750). Returns false when nothing changed.
      */
     @Synchronized fun insist(word: String, source: WordSource, now: Long, inUse: Boolean = false): Boolean {
         val w = wordKey(normalize(word))
         val e = words[w] ?: return false
         if (e.source !in UNCLAIMED || source in UNCLAIMED) return false
-        setWord(w, if (inUse) e.copy(source = source, count = e.count + 1, lastUsed = now) else e.copy(source = source))
+        val own = e.copy(source = source, added = if (source == WordSource.HAND) now else e.added)
+        setWord(w, if (inUse) own.copy(count = e.count + 1, lastUsed = now) else own)
         return true
     }
 

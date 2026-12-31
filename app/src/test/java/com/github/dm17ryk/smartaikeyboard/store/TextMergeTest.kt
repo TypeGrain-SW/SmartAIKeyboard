@@ -199,4 +199,41 @@ class TextMergeTest {
             assertEquals(listOf("елка"), merged.deleted)
         }
     }
+
+    /** The file of an older build that deleted "елка" at 150. */
+    private fun deletedAt150() = LearnedWords().apply {
+        add("елка", WordSource.TYPED, 100L)
+        forget("елка", 150L)
+    }
+
+    @Test
+    fun `a word learned by use, then added by hand after the file's deletion, stays (#750)`() {
+        for (byUse in listOf(WordSource.TYPED, WordSource.UNKNOWN)) for ((at, stays) in listOf(200L to true, 120L to false)) {
+            // As the Learned words page adds a word that is there already.
+            val stored = side("ёлка", byUse, 100L).apply {
+                assertTrue(add("ёлка", WordSource.HAND, at) || insist("ёлка", WordSource.HAND, at))
+            }
+            assertEquals("$byUse, by hand at $at", stays, "ёлка" in TextMerge.words(stored, deletedAt150()).words)
+        }
+    }
+
+    /** Only a word added by hand comes back over a deletion: the keyboard's own learning, an undo and a pick too, never does. */
+    @Test
+    fun `a word undone, picked or edited in the text stays deleted, as when the deletion is known (#750)`() {
+        for (source in listOf(WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)) {
+            assertFalse("the list itself: $source", deletedAt150().add("елка", source, 200L))
+            val stored = side("ёлка", WordSource.TYPED, 100L).apply { assertTrue(insist("ёлка", source, 200L, inUse = true)) }
+            assertFalse("the merge: $source", "ёлка" in TextMerge.words(stored, deletedAt150()).words)
+        }
+    }
+
+    @Test
+    fun `a word the user edited another into after the file's deletion of it stays (#750)`() {
+        for ((at, stays) in listOf(200L to true, 120L to false)) {
+            val stored = side("ёлкк", WordSource.TYPED, 100L).apply { assertTrue(rename("ёлкк", "ёлка", at)) }
+            val merged = TextMerge.words(stored, deletedAt150())
+            assertEquals("edited at $at", stays, "ёлка" in merged.words)
+            assertEquals(if (stays) emptyList<String>() else listOf("елка"), merged.deleted)
+        }
+    }
 }

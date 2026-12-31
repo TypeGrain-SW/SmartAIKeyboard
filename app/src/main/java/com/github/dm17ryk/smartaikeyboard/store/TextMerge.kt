@@ -21,7 +21,7 @@ import kotlin.math.max
  *   word the user added by hand there ([WordSource.HAND]), which comes back off the list;
  * - a word on the file's Removed list is deleted from the store as the user deletes one
  *   ([MergedWords.deleted]: every form of it, [ForgottenWord]), but for a word the user added by hand
- *   in the store after that deletion, which stays (#750).
+ *   in the store after that deletion, or edited another word into, which stays (#750).
  * Otherwise the learned words are merged word by word and the model's counts added.
  */
 internal object TextMerge {
@@ -42,10 +42,13 @@ internal object TextMerge {
         val storedRemoved = stored.removedEntries().associateBy { it.word }
         val laterRemoved = later.removedEntries()
         val deletionOf = laterRemoved.associateBy { BlockedWords.key(it.word) }.toMutableMap()
-        // Added by hand after the file deleted it: the file never heard of that, and its deletion is over (#750).
-        for (e in stored.entries()) {
-            val key = BlockedWords.key(e.word)
-            if (e.source == WordSource.HAND && deletionOf[key].let { it != null && e.added > it.removedAt }) deletionOf -= key
+        // Added by hand after the file deleted it, or edited into (the old spelling's note has the time): the file
+        // never heard of that, and its deletion is over (#750).
+        val byHand = stored.entries().filter { it.source == WordSource.HAND }.map { it.word to it.added } +
+            storedRemoved.values.mapNotNull { r -> r.note?.takeIf { it in stored }?.let { it to r.removedAt } }
+        for ((word, at) in byHand) {
+            val key = BlockedWords.key(word)
+            if (deletionOf[key].let { it != null && at > it.removedAt }) deletionOf -= key
         }
         val deleted = laterRemoved.map { it.word }.filter { BlockedWords.key(it) in deletionOf }
         val gone = BlockedWords.of(deleted)

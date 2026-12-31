@@ -551,7 +551,8 @@ class MisspellingsTest {
         assertEquals(LearnedWord("еслиб", WordSource.UNDO, 4, 1L, 5L), words.get("еслиб"))
         assertTrue(words.add("ктоб", WordSource.UNKNOWN, 1L, count = 2))
         assertTrue(words.insist("ктоб", WordSource.HAND, 6L))
-        assertEquals(LearnedWord("ктоб", WordSource.HAND, 2, 1L, 1L), words.get("ктоб"))
+        // Added by hand is added then (#750): an older file's deletion made before it must not win.
+        assertEquals(LearnedWord("ктоб", WordSource.HAND, 2, 6L, 1L), words.get("ктоб"))
     }
 
     /** A corrector built from [words] as CorrectorRepository builds it. */
