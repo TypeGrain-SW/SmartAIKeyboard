@@ -245,4 +245,22 @@ class FarKeyReadingTest {
             assertEquals("$typed after $context: $r", first, r.suggestions.first().text)
         }
     }
+
+    @Test
+    fun `a likelier word one far key away goes in before one that needs two changes or another length (#1134)`() {
+        val he = RegressionSet.corrector("he")
+        val r = he.correct("תודח", BigramModel.START, centred("תודח"))
+        assertEquals(r.toString(), "תודה", r.autoCorrection) // not "תודיע", a letter replaced and one added
+        for ((language, typed, context) in listOf(Triple("ru", "личцо", "я"), Triple("en", "tpis", BigramModel.START), Triple("en", "holse", "the"))) {
+            val word = RegressionSet.corrector(language).correct(typed, context, centred(typed))
+            assertEquals("$typed after $context: $word", mapOf("личцо" to "лично", "tpis" to "this", "holse" to "house")[typed], word.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a word of another length that leads or nearly leads a far key still goes in (#1134)`() {
+        assertEquals("всецело", ru.correct("вецело", "зрения", centred("вецело")).autoCorrection) // not "весело"
+        val en = RegressionSet.corrector("en")
+        assertEquals("sugar", en.correct("suar", "all", centred("suar")).autoCorrection) // not "star"
+    }
 }
