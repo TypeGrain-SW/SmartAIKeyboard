@@ -16,6 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
@@ -51,10 +52,10 @@ class PreparedAnswerTest {
     fun `Space finds the searches done`() = endedBy(" ") { keysSpace() }
 
     @Test
-    fun `a full stop finds the searches done`() = endedBy(".") { letterKey(".") }
+    fun `a full stop finds the searches done`() = endedBy(".") { markKey(".") }
 
     @Test
-    fun `a comma finds the searches done`() = endedBy(",") { letterKey(",") }
+    fun `a comma finds the searches done`() = endedBy(",") { markKey(",") }
 
     @Test
     fun `Enter finds the searches done`() = endedBy("") { enterKey() }
@@ -149,11 +150,13 @@ class PreparedAnswerTest {
 
     private fun corrector() = (serviceOwn("correctors") as CorrectorRepository).get("ru")
 
-    /** The key whose own label is [label]: "." is also the small hint of a letter key. */
-    private fun letterKey(label: String): View = (viewField("letterViews") as List<*>).map { v ->
-        v!!.javaClass.getDeclaredField("mainLabel").apply { isAccessible = true }.get(v) as TextView
-    }.first { it.text.toString().equals(label, ignoreCase = true) }.let { (it.parent as FrameLayout).getChildAt(0) }
+    private fun letterKey(label: String): View = labelled(label).first()
 
+    /** The bottom row's key: "." is also the small hint of a letter key above it. */
+    private fun markKey(label: String): View = labelled(label).last()
+
+    private fun labelled(label: String): List<View> = descendants(keyboard.keysContainer).filterIsInstance<TextView>()
+        .filter { it.text.toString().equals(label, ignoreCase = true) }.map { (it.parent as FrameLayout).getChildAt(0) }.toList()
     private fun viewField(name: String): Any? = DynamicKeyboardView::class.java.getDeclaredField(name).apply { isAccessible = true }.get(keys())
     private fun report() {
         val text = field.text
