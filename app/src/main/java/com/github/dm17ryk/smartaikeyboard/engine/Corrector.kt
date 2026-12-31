@@ -2296,7 +2296,8 @@ class Corrector(
         if (typed.length < MIN_SOUND_ALIKE || rareSpellingSlipLength == Int.MAX_VALUE || top.text.length != typed.length) return false
         val at = typed.indices.singleOrNull { typed[it] != top.text[it] } ?: return false
         if (setOf(typed[at], top.text[at]) !in SOUND_ALIKE_VOWELS) return false
-        if (typed.length - 1 - at < SOUND_ALIKE_ENDING || top.score - unknownScore < SOUND_ALIKE_TYPED_LEAD) return false
+        val ending = SOUND_ALIKE_ENDING + if (typed.endsWith(REFLEXIVE)) REFLEXIVE.length else 0
+        if (typed.length - 1 - at < ending || top.score - unknownScore < SOUND_ALIKE_TYPED_LEAD) return false
         val next = readings.firstOrNull { !isSameWord(it, top, readings) }
         return next == null || top.score - next.score >= SOUND_ALIKE_NEXT_LEAD
     }
@@ -4865,11 +4866,12 @@ class Corrector(
          * Letters an unknown word must have, how many must follow the slip, and the leads over keeping it and over the next
          * reading, for a sound-alike word to go in ([isClearSoundAlike], #1122). With one such slip in a thousand letters this mends
          * 22 more of 100,000 typed Russian words and changes 2 rare ones, some of them misspelt themselves. A slip in the last
-         * letters is as often another form of the word.
+         * letters is as often another form of the word, also before the [REFLEXIVE] ending ("родившейся" is no "родившийся").
          */
         private val SOUND_ALIKE_VOWELS = setOf(setOf('е', 'и'), setOf('о', 'а'))
         private const val MIN_SOUND_ALIKE = 6
         private const val SOUND_ALIKE_ENDING = 3
+        private const val REFLEXIVE = "ся"
         private const val SOUND_ALIKE_TYPED_LEAD = -3.5
         private const val SOUND_ALIKE_NEXT_LEAD = 5.0
 

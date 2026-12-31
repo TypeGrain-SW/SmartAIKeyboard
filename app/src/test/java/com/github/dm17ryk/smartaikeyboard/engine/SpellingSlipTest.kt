@@ -472,6 +472,9 @@ class SpellingSlipTest {
     fun `a sound-alike word that is not clear stays as typed (#1122)`() {
         assertNull("a capital may be a name", ru.correct("Ключивые", "и").autoCorrection)
         assertNull("a real word", ru.correct("перифразировать").autoCorrection)
+        for ((form, before) in listOf("родившейся" to "марины", "нуждающееся" to "хорошего")) {
+            assertNull("another form of the word", ru.correct(form, before).autoCorrection)
+        }
         val gentle = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
         gentle.strength = -1.0
         assertNull("fewer corrections", gentle.correct("ключивые", "в").autoCorrection)
