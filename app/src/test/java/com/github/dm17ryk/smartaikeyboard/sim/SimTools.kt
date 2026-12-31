@@ -14,7 +14,7 @@ import org.junit.Test
  *
  * - `./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl>` fits the typist to the logs and
  *   writes src/test/resources/sim/typist_fitted.json (statistics only; `-PsimFitOut=<file>` writes
- *   elsewhere, `-DsimFitReport=<file>` its short report too, numbers only). The logs are only read, never copied.
+ *   elsewhere, `-PsimFitReport=<file>` its short report too, numbers only). The logs are only read, never copied.
  * - `./gradlew :app:simulate -PsimLangs=uk,de -PsimProfile=compare -PsimSeed=98 -PsimSentences=300`
  *   types each language's sentences and reports to stdout and build/reports/sim/simulation.{md,json}.
  *   Languages default to all ([SimLanguage.all]); typists to "compare" ([SimTypists.parse]). More settings:
