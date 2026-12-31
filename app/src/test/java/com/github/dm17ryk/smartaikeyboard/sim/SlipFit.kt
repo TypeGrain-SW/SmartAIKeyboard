@@ -81,6 +81,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         val spaceForLetter = HashMap<String, Int>()
         val missedAfter = HashMap<String, Int>()
         val extraAfter = HashMap<String, Int>()
+        /** The space bar hit for a letter of the lowest row inside a word, also when the word has other slips. */
+        var barForLowest = 0
     }
 
     private class Key(val ch: Char, val t: Long, val dx: Double? = null, val dy: Double? = null)
@@ -237,7 +239,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 record(edit, before)
                 return
             }
-            if (wordDone) several(typed, now, before)
+            // The word may go on after the repair: only as much of it as was typed before says what the slips were.
+            if (wordDone) several(typed, listOf(before.size, before.size + 1, before.size - 1, now.length).filter { it in shortest + 1..now.length }.distinct().map { now.substring(0, it) }, before)
         }
 
         /**
@@ -608,13 +611,14 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             return
         }
         val edit = classify(typed, kept)
-        if (edit == null) { if (typed != kept) { otherChanges++; several(typed, kept, keys) }; return }
+        if (edit == null) { if (typed != kept) { otherChanges++; several(typed, listOf(kept), keys) }; return }
         record(edit, keys)
     }
 
     /** A word typed as [first] and [second] and kept as [kept]: the bar hit for a letter, or a space too many. */
     private fun spaceInWord(first: String, second: String, kept: String) {
         val at = first.length
+        if (kept.length == at + 1 + second.length && rowOf(kept[at]) == "bottom") places.barForLowest++
         when {
             kept == first + second -> places.extraAfter.add(rowOf(first.lastOrNull()))
             kept.startsWith(first) && kept.drop(at + 1) == second -> places.spaceForLetter.add(placeOf(kept[at]))
@@ -651,18 +655,13 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
      * The wrong keys of a word with two slips or more (#1132), kept apart from the counts of the single slips: the letters
      * lined up with the fewest changes, a key beside the right one before any other wrong letter. With changes to more
      * than half of its letters, or more than [MAX_SEVERAL], it is another word rather than this one mistyped: not read.
+     * [meant]: what may have been meant with [typed], the one with the fewest changes counts, the first of equals.
      */
-    private fun several(typed: String, kept: String, keys: List<Key>?) {
+    private fun several(typed: String, meant: List<String>, keys: List<Key>?) {
+        val kept = meant.minByOrNull { changes(typed, it).last().last() } ?: return
         val n = typed.length
         val m = kept.length
-        // Changes counted, and a little more for a wrong letter that is no neighbour.
-        val cost = Array(n + 1) { i -> DoubleArray(m + 1) { j -> if (i == 0) j.toDouble() else if (j == 0) i.toDouble() else 0.0 } }
-        fun change(i: Int, j: Int) = if (typed[i] == kept[j]) 0.0 else if (isNeighbour(kept[j], typed[i])) 1.0 else 1.01
-        fun swap(i: Int, j: Int) = i > 1 && j > 1 && typed[i - 1] != typed[i - 2] && typed[i - 1] == kept[j - 2] && typed[i - 2] == kept[j - 1]
-        for (i in 1..n) for (j in 1..m) {
-            cost[i][j] = minOf(cost[i - 1][j - 1] + change(i - 1, j - 1), cost[i - 1][j] + 1, cost[i][j - 1] + 1)
-            if (swap(i, j)) cost[i][j] = min(cost[i][j], cost[i - 2][j - 2] + 1)
-        }
+        val cost = changes(typed, kept)
         val changes = cost[n][m].toInt()
         if (changes > MAX_SEVERAL || changes * 2 > max(n, m)) { severalNotRead++; return }
         severalRead++
@@ -671,8 +670,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         while (i > 0 && j > 0) {
             val c = cost[i][j]
             when {
-                swap(i, j) && c == cost[i - 2][j - 2] + 1 -> { i -= 2; j -= 2 }
-                c == cost[i - 1][j - 1] + change(i - 1, j - 1) -> {
+                swapped(typed, kept, i, j) && c == cost[i - 2][j - 2] + 1 -> { i -= 2; j -= 2 }
+                c == cost[i - 1][j - 1] + change(typed[i - 1], kept[j - 1]) -> {
                     i--; j--
                     if (typed[i] != kept[j] && isNeighbour(kept[j], typed[i])) wrongSeveral += wrongKey(typed[i], kept[j], keys?.getOrNull(i))
                 }
@@ -680,6 +679,24 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 else -> j--
             }
         }
+    }
+
+    /** A wrong letter that is no neighbour counts a little more than one that is. */
+    private fun change(typed: Char, kept: Char) = if (typed == kept) 0.0 else if (isNeighbour(kept, typed)) 1.0 else 1.01
+
+    private fun swapped(typed: String, kept: String, i: Int, j: Int) =
+        i > 1 && j > 1 && typed[i - 1] != typed[i - 2] && typed[i - 1] == kept[j - 2] && typed[i - 2] == kept[j - 1]
+
+    /** The fewest changes that make the first letters of [kept] into the first letters of [typed], by how many of each. */
+    private fun changes(typed: String, kept: String): Array<DoubleArray> {
+        val n = typed.length
+        val m = kept.length
+        val cost = Array(n + 1) { i -> DoubleArray(m + 1) { j -> if (i == 0) j.toDouble() else if (j == 0) i.toDouble() else 0.0 } }
+        for (i in 1..n) for (j in 1..m) {
+            cost[i][j] = minOf(cost[i - 1][j - 1] + change(typed[i - 1], kept[j - 1]), cost[i - 1][j] + 1, cost[i][j - 1] + 1)
+            if (swapped(typed, kept, i, j)) cost[i][j] = min(cost[i][j], cost[i - 2][j - 2] + 1)
+        }
+        return cost
     }
 
     private fun direction(from: Char, to: Char): String? {

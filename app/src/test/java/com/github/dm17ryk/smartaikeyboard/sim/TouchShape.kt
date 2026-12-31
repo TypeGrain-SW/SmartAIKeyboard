@@ -196,6 +196,16 @@ internal object TouchUnfold {
 
     fun bin(x: Double): Int = ((x - START) * KEY).toInt().coerceIn(0, SPAN - 1)
 
+    /**
+     * The bin of a touch logged [x] from the middle of the key it hit, when that key is [keys] further than the one meant. The
+     * key says it, not the sum of the two: a miss by a hair is logged as 0.5 and must not fall back onto the key meant. The
+     * logs have two decimals, many of them right between two bins: those go to the upper one, whatever the last bit of [x].
+     */
+    fun binOnKey(x: Double, keys: Int = 0): Int {
+        val on = ((x.coerceIn(-0.5, 0.5) + 0.5) * KEY + 1e-6).toInt().coerceAtMost(KEY - 1)
+        return ((keys + 1) * KEY + on).coerceIn(0, SPAN - 1)
+    }
+
     /** A bell curve's presses by bin, to start from. */
     fun bell(n: Double, mean: Double, sd: Double) = DoubleArray(SPAN) {
         max(1e-9, n * KeyNormal.inside(mean, sd, START + it * WIDTH, START + (it + 1) * WIDTH))

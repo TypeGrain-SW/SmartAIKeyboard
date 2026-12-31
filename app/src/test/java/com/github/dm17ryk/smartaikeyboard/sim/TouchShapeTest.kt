@@ -83,6 +83,42 @@ class TouchShapeTest {
     }
 
     @Test
+    fun `a touch logged on the very edge of a wrong key is on that key`() {
+        for ((id, keyboard) in layouts) for (row in keyboard.letters.groupBy { keyboard.slot(it)!!.row }.values) for ((a, b) in row.zipWithNext()) {
+            // The phone logs two decimals: -0.5 and 0.5 are what a miss by a hair looks like.
+            val wrong = List(5) { WrongKey(a, b, -0.5, 0.0) } + List(5) { WrongKey(b, a, 0.5, 0.0) }
+            val presses = listOf(a, b).flatMap { ch -> listOf(-0.6, 0.6).map { TouchFit.Landed(id, ch, 0.0, it, 0.0 to 0.2, 0.0 to 0.2, inside = true) } }
+            val counts = TouchFit(layouts, 1.35).fit(presses, WrongKeys(wrong, emptyList(), 0, 0), barHits = 0).first.wrongAcross
+            assertEquals("$a$b $id", listOf(0.5, 0.55), counts.entries.single { it.key.endsWith("right") }.value.edges.map { Math.round(it * 100) / 100.0 })
+            assertEquals("$b$a $id", listOf(-0.55, -0.5), counts.entries.single { it.key.endsWith("left") }.value.edges.map { Math.round(it * 100) / 100.0 })
+        }
+    }
+
+    @Test
+    fun `the fit has the keys as the phone draws them`() {
+        for ((id, keyboard) in layouts) {
+            val last = keyboard.letters.filter { keyboard.slot(it)!!.row == 2 }
+            // Shift, if any, and Delete are as wide as a letter of their row (DynamicKeyboardView, #1026).
+            assertEquals(id, keyboard.width / (last.size + if (keyboard.shiftKey) 2 else 1), keyboard.keyWidth(last[0])!!, 1e-9)
+        }
+    }
+
+    @Test
+    fun `two wrong keys mended with Delete are read as far as the word was typed`() {
+        var t = 0L
+        fun key(k: String) = mapOf("e" to "key", "k" to k, "mode" to "ALPHA", "dx" to -0.4, "dy" to 0.1, "t" to (++t * 200).toDouble())
+        fun mended(typed: String, deletes: Int, rest: String): List<Map<String, Any?>> {
+            val word = typed.dropLast(deletes) + rest
+            return typed.map { key("$it") } + List(deletes) { key("DELETE") } + rest.map { key("$it") } + key("SPACE") +
+                mapOf("e" to "word", "typed" to word, "committed" to word, "corrected" to false, "t" to (++t * 200).toDouble())
+        }
+        // The word goes on after the repair, it ends with it, and another word was begun.
+        val r = SlipFit(layouts).fit(listOf(mended("tonp", 2, "morrow") + mended("wprfs", 3, "rds") + mended("wprfs", 3, "rds") + mended("cat", 3, "home")))
+        assertEquals(listOf("mn", "op"), r.wrongKeys.several.map { "${it.meant}${it.hit}" }.sorted().take(2))
+        assertEquals(1, r.wrongKeys.severalNotRead)
+    }
+
+    @Test
     fun `wrong keys are counted with their touch, also in words with two slips`() {
         var t = 0L
         fun keys(word: String) = word.map { mapOf("e" to "key", "k" to "$it", "mode" to "ALPHA", "dx" to -0.4, "dy" to 0.1, "t" to (++t * 200).toDouble()) } +

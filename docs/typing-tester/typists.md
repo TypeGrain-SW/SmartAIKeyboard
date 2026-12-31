@@ -49,6 +49,9 @@ to the typist's 6.9 came from there, less of it from the bell curve.
 ## The measured shape of the touch
 
 The fit takes the shape of the touch from the logs instead of a bell curve (`TouchShape`). A fit without one types as before, press for press.
+The layouts it fits with have the keys as the phone draws them, Shift and Delete as wide as a letter (`SimTools.phoneLayouts`). The engine, and the keyboard the
+typist types on with it, still has these two 1.5 keys wide (#1026).
+
 What is counted, in cells a twentieth of a key wide, never fewer than 5 presses in one (`TouchCounts`, `landed` in the file):
 
 - where on the key hit the presses land, by row, across and along;
@@ -57,7 +60,9 @@ What is counted, in cells a twentieth of a key wide, never fewer than 5 presses 
 
 A key logs its own touches and the misses of its neighbours alike. `TouchUnfold` takes them apart: it looks for the smooth shape, the share of wrong
 keys that was put right, and the share that was no miss but another letter meant, which together make these counts the likeliest.
-Up and down, the share put right is taken from the one across. The typist then keeps the rank of each touch among the bell curves (so keys and moves
+The logs have two decimals, so a miss by a hair is logged on the very edge of the wrong key: it counts on the key it hit.
+Up and down, the share put right is taken from the one across. Below the lowest row is the space bar, which logs no place: there the shape is held to how
+often the bar was hit for a letter inside a word. Above the top row there is no key at all; what goes there is only the shape going on. The typist then keeps the rank of each touch among the bell curves (so keys and moves
 keep their effect) and takes its place from the shape.
 
 Does the typist land as its owner does? Russian, two seeds, beyond the left and the right edge of the key aimed at:
@@ -76,7 +81,9 @@ table: the few left over are counted with the largest cell, and the wrong keys' 
 The short report (`-PsimFitReport`) is not cleaned, is written in any case, and stays outside.
 
 ## The check with known shapes
-`FitLoopEvalTest` types with a known shape, fits that typing, and compares:
+`FitLoopEvalTest` types with a known shape on the keys as the phone draws them, logs it with the phone's rounding, fits that with the layouts the fit really uses, and compares.
+One case runs with every test run: a typist that often misses up and down too. Its tail below the lowest row comes back up to half too large (0.030 > 0.043), the others within
+0.7 points. The table is from the longer run:
 
 | Known shape | Wrong keys put right, true > found | Wrong keys a letter: known typist > typist fitted to it | left | right |
 |---|---|---|---|---|

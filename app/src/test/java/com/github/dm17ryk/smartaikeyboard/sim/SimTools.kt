@@ -98,8 +98,11 @@ class SimTools {
             return report to json
         }
 
-        /** The phone layouts the Debug-mode logs were typed on, by language. */
+        /**
+         * The phone layouts the Debug-mode logs were typed on, by language, as the phone draws them: Shift and Delete as wide as
+         * a letter. (The engine, and [SimLanguage.keyboard] with it, still has them 1.5 keys wide: #1026.)
+         */
         internal fun phoneLayouts(): Map<String, SimKeyboard> =
-            TestData.shippedLanguages.associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it)) }
+            TestData.shippedLanguages.associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it), edgeKeysAsLetters = true) }
     }
 }

@@ -13,8 +13,8 @@ import kotlin.math.sqrt
 /** Counts where presses and wrong keys landed ([TouchCounts]) and works the shape of the touch out of it ([TouchShape]). */
 internal class TouchFit(private val layouts: Map<String, SimKeyboard>, private val keyHeight: Double) {
 
-    /** A press on a letter key, and the bell curves the typist would draw for it: mean and spread, across and along. */
-    class Landed(val layout: String, val ch: Char, val dx: Double, val dy: Double, val x: Pair<Double, Double>, val y: Pair<Double, Double>)
+    /** A press on a letter key, and the bell curves the typist would draw for it: mean and spread, across and along; [inside] a word, not at its end. */
+    class Landed(val layout: String, val ch: Char, val dx: Double, val dy: Double, val x: Pair<Double, Double>, val y: Pair<Double, Double>, val inside: Boolean)
 
     private val layoutOf = layouts.flatMap { (id, kb) -> kb.letters.map { it to id } }.toMap()
 
@@ -22,18 +22,20 @@ internal class TouchFit(private val layouts: Map<String, SimKeyboard>, private v
     private fun row(ch: Char) = slot(ch).row.let { r -> if (r == 0) 0 else if (r == slot(ch).rows - 1) 2 else 1 }
     private fun inner(ch: Char) = slot(ch).let { it.col in 1 until it.cols - 1 }
 
-    fun fit(presses: List<Landed>, wrong: WrongKeys): Pair<TouchCounts, TouchShape?> {
+    /** [barHits]: how often the space bar was hit for a letter of the lowest row inside a word, as far as it was put right. */
+    fun fit(presses: List<Landed>, wrong: WrongKeys, barHits: Int): Pair<TouchCounts, TouchShape?> {
         val height = heights(presses)
-        fun along(ch: Char, dy: Double) = (dy / height.getValue(layoutOf.getValue(ch) to row(ch))).coerceIn(-0.5, 0.4999)
-        fun across(dx: Double) = dx.coerceIn(-0.5, 0.4999)
+        fun along(ch: Char, dy: Double) = dy / height.getValue(layoutOf.getValue(ch) to row(ch))
 
         val across = List(3) { DoubleArray(SPAN) }
         val along = List(3) { DoubleArray(SPAN) }
         val aimed = HashMap<Char, Int>()
+        val inside = HashMap<Char, Int>()
         for (p in presses) {
             aimed.merge(p.ch, 1, Int::plus)
-            if (inner(p.ch)) across[row(p.ch)][TouchUnfold.bin(across(p.dx))]++
-            along[row(p.ch)][TouchUnfold.bin(along(p.ch, p.dy))]++
+            if (p.inside) inside.merge(p.ch, 1, Int::plus)
+            if (inner(p.ch)) across[row(p.ch)][TouchUnfold.binOnKey(p.dx)]++
+            along[row(p.ch)][TouchUnfold.binOnKey(along(p.ch, p.dy))]++
         }
         // Of the key meant: rows by side, seen from its middle.
         val wrongAcross = HashMap<String, DoubleArray>()
@@ -45,14 +47,16 @@ internal class TouchFit(private val layouts: Map<String, SimKeyboard>, private v
             val kb = layouts.getValue(layoutOf.getValue(w.meant))
             val from = row(w.meant)
             val rows = slot(w.hit).row - slot(w.meant).row
-            val width = kb.keyWidth(w.meant)!!
-            val x = (kb.center(w.hit)!!.first + across(w.dx) * kb.keyWidth(w.hit)!! - kb.center(w.meant)!!.first) / width
-            val y = rows + along(w.hit, w.dy)
-            val side = if (rows < 0) "above" else if (rows > 0) "below" else if (x < 0) "left" else "right"
+            val keys = slot(w.hit).col - slot(w.meant).col
+            val x = if (rows == 0) TouchUnfold.binOnKey(w.dx, keys) else {
+                TouchUnfold.bin((kb.center(w.hit)!!.first + w.dx.coerceIn(-0.5, 0.5) * kb.keyWidth(w.hit)!! - kb.center(w.meant)!!.first) / kb.keyWidth(w.meant)!!)
+            }
+            val y = TouchUnfold.binOnKey(along(w.hit, w.dy), rows)
+            val side = if (rows < 0) "above" else if (rows > 0) "below" else if (keys < 0) "left" else "right"
             val name = "${ROWS[from]}/$side"
-            wrongAcross.getOrPut(name) { DoubleArray(SPAN) }[TouchUnfold.bin(x)]++
-            wrongAlong.getOrPut(name) { DoubleArray(SPAN) }[TouchUnfold.bin(y)]++
-            if (rows == 0) { if (inner(w.hit)) beside[from][TouchUnfold.bin(x)]++ } else overUnder[from][TouchUnfold.bin(y)]++
+            wrongAcross.getOrPut(name) { DoubleArray(SPAN) }[x]++
+            wrongAlong.getOrPut(name) { DoubleArray(SPAN) }[y]++
+            if (rows == 0) { if (inner(w.hit)) beside[from][x]++ } else overUnder[from][y]++
         }
         fun cells(m: Map<String, DoubleArray>) = m.mapNotNull { (k, v) -> TouchCells.of(v, START, WIDTH)?.let { k to it } }.toMap()
         fun byRow(rows: List<DoubleArray>) = cells(rows.indices.associate { ROWS[it] to rows[it] })
@@ -86,6 +90,8 @@ internal class TouchFit(private val layouts: Map<String, SimKeyboard>, private v
                     add(Block(along[r].copyOfRange(KEY, 2 * KEY), KEY, listOf(Term(r, 0, 1.0)) + from))
                     if (r < 2) add(Block(overUnder[r].copyOfRange(2 * KEY, SPAN), 2 * KEY, listOf(Term(r, 0, to(r + 1), Part.CAUGHT), Term(r, -KEY, 1.0, Part.OTHERWISE))))
                     if (r > 0) add(Block(overUnder[r].copyOfRange(0, KEY), 0, listOf(Term(r, 0, to(r - 1), Part.CAUGHT), Term(r, KEY, 1.0, Part.OTHERWISE))))
+                    // Below the lowest row is the space bar. It logs no place, only how often it was hit instead: all places of the tail together.
+                    if (r == 2) add(Block(doubleArrayOf(barHits.toDouble()), 2 * KEY, overBar(aimed, inside).let { over -> List(KEY) { Term(r, it, over, Part.CAUGHT) } }))
                 }
             },
             caught = x.caught,
@@ -151,6 +157,22 @@ internal class TouchFit(private val layouts: Map<String, SimKeyboard>, private v
             if (kb.letters.any { row(it) == to && abs(kb.center(it)!!.first - x) <= kb.keyWidth(it)!! / 2 }) over += n
         }
         return if (all == 0.0) 1.0 else over / all
+    }
+
+    /**
+     * The share of the presses on the lowest row that have the space bar below them and are [inside] a word: a space in place
+     * of its first or last letter looks like a letter left out.
+     */
+    private fun overBar(aimed: Map<Char, Int>, inside: Map<Char, Int>): Double {
+        var all = 0.0; var over = 0.0
+        for (kb in layouts.values) for (k in kb.letters) if (row(k) == 2) {
+            val n = aimed[k] ?: 0
+            val half = kb.keyWidth(k)!! / 2
+            val x = kb.center(k)!!.first
+            all += n
+            over += (inside[k] ?: 0) * ((minOf(x + half, kb.spaceEnd) - maxOf(x - half, kb.spaceStart)) / (2 * half)).coerceIn(0.0, 1.0)
+        }
+        return if (all == 0.0) 0.5 else over / all
     }
 
     companion object {

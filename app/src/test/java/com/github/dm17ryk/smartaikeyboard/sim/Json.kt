@@ -60,7 +60,7 @@ internal object Json {
     private fun number(d: Double): String = when {
         d.isNaN() || d.isInfinite() -> "null"
         d == Math.rint(d) && kotlin.math.abs(d) < 1e15 -> d.toLong().toString()
-        else -> String.format(Locale.ROOT, "%.${DECIMALS}f", d).trimEnd('0').trimEnd('.')
+        else -> String.format(Locale.ROOT, "%.${DECIMALS}f", d).trimEnd('0').trimEnd('.').let { if (it == "-0") "0" else it }
     }
 
     private fun quote(out: StringBuilder, s: String) {
