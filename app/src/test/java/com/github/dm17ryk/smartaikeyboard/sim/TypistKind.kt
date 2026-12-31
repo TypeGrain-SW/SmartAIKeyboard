@@ -58,6 +58,7 @@ internal enum class TypistKind(
             interval = model.interval.mapValues { it.value.copy(mu = it.value.mu + ln(time)) },
             lost = model.lost.map { it.copy(p = minOf(1.0, it.p * slips)) },
             slips = model.slips.mapValues { it.value.more() },
+            touchShape = model.touchShape?.wider(spread),
             letterForSpace = model.letterForSpace.more(),
             missedSpace = model.missedSpace.more(),
             spacePlaces = model.spacePlaces?.let { p ->

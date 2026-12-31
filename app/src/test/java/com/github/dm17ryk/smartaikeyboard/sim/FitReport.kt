@@ -7,7 +7,7 @@ internal object FitReport {
 
     fun text(m: TypistModel, previous: TypistModel?): String = buildString {
         val s = m.source
-        appendLine("Typist fit (#250): logs ${s["from"]} .. ${s["to"]}")
+        appendLine("Typist fit (#250)" + (s["from"]?.let { ": logs $it .. ${s["to"]}" } ?: ""))
         appendLine("  key events ${s["keyEvents"]}, letter presses ${s["letterPresses"]}, touch points ${s["touchPoints"]} ${s["touchPointsByLayout"]}")
         appendLine("  words ${s["words"]}, spaces ${s["spaces"]}, slow keys ${s["slowKeys"]}, key height ${f(m.keyHeight)} widths")
         appendLine("Touch offsets (key widths; mean x,y / spread x,y / r / n):")
@@ -30,6 +30,19 @@ internal object FitReport {
             p.missedAfter.toSortedMap().forEach { (row, r) -> appendLine("  missed after the %-7s row %s".format(row, rate(r))) }
             p.extraAfter.toSortedMap().forEach { (row, r) -> appendLine("  too many after the %-7s row %s, per 1000 letters".format(row, rate(r))) }
         }
+        m.touchCounts?.wrong?.let { w ->
+            appendLine("Wrong keys beside the right one: ${w["inWordsWithOneSlip"]} in words with one slip, ${w["inWordsWithSeveral"]} in words with more; with their touch ${w["withTheirTouch"]}; ${w["withoutLetters"]} more in logs without letters")
+            appendLine("  words with more than one slip: ${w["wordsWithSeveralRead"]} read letter by letter, ${w["wordsWithSeveralNotRead"]} not (their wrong keys are missing here)")
+        }
+        m.touchShape?.let { t ->
+            appendLine("Shape of the touch: ${pct(t.caught)} of the wrong keys were put right; another letter meant ${f(t.otherwise * 1000)} per 1000")
+            t.rows.forEach { (k, r) ->
+                val (x, y) = r.across.cells to r.along.cells
+                appendLine("  row %-7s beyond the key: left %s, right %s, above %s, below %s; middle half across %s..%s, along %s..%s".format(
+                    k, pct(x.below(-0.5)), pct(1 - x.below(0.5)), pct(y.below(-0.5)), pct(1 - y.below(0.5)),
+                    f(x.quantile(0.25)), f(x.quantile(0.75)), f(y.quantile(0.25)), f(y.quantile(0.75))))
+            }
+        }
         appendLine("Gap presses (per 1000 letter presses): ${rate(m.gapPresses)}")
         if (previous != null) changes(m, previous)
     }
@@ -38,7 +51,7 @@ internal object FitReport {
     private fun StringBuilder.changes(fitted: TypistModel, p: TypistModel) {
         // Compared as written: the file keeps 4 decimals.
         val m = TypistModel.fromJson(Json.parse(Json.write(fitted.toJson())) as Map<String, Any?>)
-        appendLine("Changes since the last fit (${p.source["to"]}, ${(p.source["touchPoints"] as? Number)?.toInt()} touch points):")
+        appendLine("Changes since the last fit (${(p.source["touchPoints"] as? Number)?.toInt()} touch points):")
         fun line(name: String, old: Double?, new: Double?) {
             if (old != null && new != null && f(old) != f(new)) appendLine("  %-26s %s -> %s".format(name, f(old), f(new)))
         }
@@ -61,7 +74,7 @@ internal object FitReport {
 
     private fun offset(o: Offset) = "%s,%s / %s,%s / %s / %d".format(f(o.mx), f(o.my), f(o.sx), f(o.sy), f(o.r), o.n)
     private fun timing(t: Timing) = "%.0f [%.0f..%.0f] %d".format(t.p50, t.p10, t.p90, t.n)
-    private fun rate(r: Rate) = "%s (%d/%d%s)".format(f(r.rate * 1000), r.count, r.of, if (r.fromData) "" else ", prior")
+    private fun rate(r: Rate) = "%s (%s/%d%s)".format(f(r.rate * 1000), if (r.few) "few" else r.count, r.of, if (r.fromData) "" else ", prior")
     private fun pct(x: Double) = "%.1f%%".format(100 * x)
     private fun f(x: Double) = String.format(Locale.ROOT, "%.3f", x)
 }

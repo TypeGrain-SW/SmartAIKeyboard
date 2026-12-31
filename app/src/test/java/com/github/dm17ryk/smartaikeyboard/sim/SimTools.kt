@@ -14,7 +14,8 @@ import org.junit.Test
  *
  * - `./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl>` fits the typist to the logs and
  *   writes src/test/resources/sim/typist_fitted.json (statistics only; `-PsimFitOut=<file>` writes
- *   elsewhere). The logs are only read, never copied.
+ *   elsewhere, `-PsimFitReport=<file>` its short report too, numbers only, with the
+ *   dates and thin counts that [PublicFit] keeps out of the fit: not for the repository). The logs are only read, never copied.
  * - `./gradlew :app:simulate -PsimLangs=uk,de -PsimProfile=compare -PsimSeed=98 -PsimSentences=300`
  *   types each language's sentences and reports to stdout and build/reports/sim/simulation.{md,json}.
  *   Languages default to all ([SimLanguage.all]); typists to "compare" ([SimTypists.parse]). More settings:
@@ -32,13 +33,7 @@ class SimTools {
             ?: File(TestData.resourceDir, TypistModel.RESOURCE)
         val previous = out.takeIf { it.isFile }?.let { runCatching { TypistModel.read(it) }.getOrNull() }
         val model = TypistFitter(phoneLayouts()).fit(TypistFitter.readLogs(File(logs!!)))
-        val json = Json.write(model.toJson())
-        val problems = FitPrivacy.problems(Json.parse(json))
-        assertTrue("the fit must hold statistics only: $problems", problems.isEmpty())
-        out.parentFile?.mkdirs()
-        out.writeText(json, Charsets.UTF_8)
-        val report = FitReport.text(model, previous)
-        print(report)
+        val (report, json) = writeFit(model, previous, out, prop("simFitReport")?.let(::File))
         println("Fit written to $out")
         SimReport.write("fit", "```\n$report```\n", json)
     }
@@ -71,7 +66,7 @@ class SimTools {
         val fit = model.source
         val notes = listOf(
             "typists: $profile; seed $seed; up to $sentences sentences per language",
-            "fitted typist: ${(fit["touchPoints"] as? Number)?.toInt()} touch points, logs ${fit["from"]} .. ${fit["to"]}",
+            "fitted typist: ${(fit["touchPoints"] as? Number)?.toInt()} touch points",
             "texts: " + if (texts == null) "example sentences" else "conversation; counts and single words only",
             "test-only languages (report only): ${langs.filter { !SimLanguage.load(it).shipped }}",
         )
@@ -89,8 +84,25 @@ class SimTools {
         const val DEFAULT_SEED = 98
         const val DEFAULT_SENTENCES = 300
 
-        /** The phone layouts the Debug-mode logs were typed on, by language. */
+        /** Writes the report first, so it is there whatever becomes of the fit, then [model] cleaned ([PublicFit]) to [out]. Returns both texts. */
+        internal fun writeFit(model: TypistModel, previous: TypistModel?, out: File, reportTo: File?): Pair<String, String> {
+            val report = FitReport.text(model, previous)
+            reportTo?.absoluteFile?.parentFile?.mkdirs()
+            reportTo?.writeText(report, Charsets.UTF_8)
+            print(report)
+            val json = Json.write(PublicFit.of(model).toJson())
+            val problems = Json.parse(json).let { FitPrivacy.problems(it) + PublicFit.problems(it) }
+            assertTrue("the fit must hold statistics only: $problems", problems.isEmpty())
+            out.absoluteFile.parentFile?.mkdirs()
+            out.writeText(json, Charsets.UTF_8)
+            return report to json
+        }
+
+        /**
+         * The phone layouts the Debug-mode logs were typed on, by language, as the phone draws them: Shift and Delete as wide as
+         * a letter. (The engine, and [SimLanguage.keyboard] with it, still has them 1.5 keys wide: #1026.)
+         */
         internal fun phoneLayouts(): Map<String, SimKeyboard> =
-            TestData.shippedLanguages.associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it)) }
+            TestData.shippedLanguages.associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it), edgeKeysAsLetters = true) }
     }
 }
