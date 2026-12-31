@@ -231,8 +231,8 @@ class PersonalCapitalsTest {
         first.failingDeletions = 5 // the store does not get to make it: the line waits in the pending list
         val words = LearnedWords().also { it.removeName("зорбекс", 9L) }
         assertEquals(PersonalStore.Deleted.PENDING, first.deleteName("ru", "зорбекс", words, PersonalModel("ru")))
-        // Version 3: the builds since #736 read version 2, drop an action they do not know, and would lose the deletion.
-        assertTrue(pendingFile.readText().startsWith("3\tname\tru\tзорбекс\t"))
+        // Version 4, with the time (#841): a build that reads only older versions keeps the line for one that knows it.
+        assertTrue(pendingFile.readText().startsWith("4\tname\tru\tзорбекс\t"))
         first.close() // the process is gone
         val loaded = newStore().load("ru")!!
         assertNull(loaded.capitals.row("зорбекс"))

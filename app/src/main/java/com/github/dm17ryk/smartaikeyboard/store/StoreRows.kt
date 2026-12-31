@@ -579,6 +579,25 @@ internal object StoreRows {
         deleteWhere(db, "learned_capital", lang, listOf("word", "form")) { (w, form) -> gone.isWord(w) || gone.isWord(form) }
     }
 
+    /**
+     * When a row of [lang] that holds [word] (any spelling [ForgottenWord] reads as it) was last written: its
+     * capital rows and, with [learned], its row as a learned word; 0 with none (#841). Any write counts: the
+     * word added, used, edited or brought back.
+     */
+    fun lastWritten(db: SQLiteDatabase, lang: String, word: String, learned: Boolean): Long {
+        val gone = ForgottenWord(word)
+        var last = 0L
+        if (learned) {
+            db.rawQuery("SELECT word, changed_at FROM learned_word WHERE lang = ?", arrayOf(lang)).use { c ->
+                while (c.moveToNext()) if (gone.isWord(c.getString(0))) last = maxOf(last, c.getLong(1))
+            }
+        }
+        db.rawQuery("SELECT word, form, changed_at FROM learned_capital WHERE lang = ?", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) if (gone.isWord(c.getString(0)) || gone.isWord(c.getString(1))) last = maxOf(last, c.getLong(2))
+        }
+        return last
+    }
+
     /** The words the stored capital rows of [lang] keep under, that [word] stands for ("ё" as "е", #811). */
     fun capitalSpellings(db: SQLiteDatabase, lang: String, word: String): List<String> {
         val gone = ForgottenWord(word)
