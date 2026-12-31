@@ -914,7 +914,23 @@ class DynamicKeyboardView(
         // A New Year skin's snow reaches past the keys' cells (#535); another skin is clipped to the padding again.
         if (style.effects.newYear != null) NewYearWiring.wire(container) else container.clipToPadding = true
         refreshLabels()
-        container.post { lights.start() }
+        container.post {
+            keepDrawn(container)
+            lights.start()
+        }
+    }
+
+    /**
+     * Keeps the drawn keys as a picture in the graphics memory, a layer (#1143): a frame in which only a preview moves
+     * lays it down whole, and a pressed key draws only its own area in it anew. Without it each frame drew all the
+     * keys near the change again, too much for an old tablet's processor.
+     *
+     * Not under a light that never rests: it draws every key anew anyway. And only in a window drawn by the graphics
+     * chip: on any other canvas a layer is a second bitmap, with fewer colors.
+     */
+    private fun keepDrawn(container: LinearLayout) {
+        val layer = if (container.isHardwareAccelerated && !style.lights.animated) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        if (container.layerType != layer) container.setLayerType(layer, null)
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
