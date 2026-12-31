@@ -447,6 +447,18 @@ class Corrector(
          */
         val realWordMargin: Double = 5.5,
         /**
+         * The same for a typed word that is known only as an attached prefix and a listed word ([prefixedPick], #1187):
+         * how much more likely the listed word one neighbour key away must be ("החה" -> "היה"). In simulated typing
+         * (tuning half, 30,412 Hebrew words) 3, 4 and 5 leave 274, 252 and 253 fewer words wrong, 5 without
+         * [prefixedWordMaxCost]; 3 changed a right word of the sentences ("ולשקוד"), 4 none.
+         */
+        val prefixedWordMargin: Double = 4.0,
+        /**
+         * The most that slip may cost: the touch was near the key of the listed word, so never without touches. Of 1,147 rare
+         * right words behind a prefix 0.8 changes none, any neighbour key (1.6) 11 at a lead of 3.
+         */
+        val prefixedWordMaxCost: Double = 0.8,
+        /**
          * Score lead over [realWordMargin] that a correction of a dictionary word needs as well when
          * it is more than one edit away ([isOneEdit]): a word two letters off is far more often meant
          * than mistyped, so context alone must not swap it ("логи" -> "они" after "а", #108).
@@ -1808,12 +1820,12 @@ class Corrector(
                     if (fix.text != null) fix
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
-                } ?: Pick(null, Kept.KNOWN)
+                } ?: prefixedPick(lower, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
                     typedWordScore))
             }
-            else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
-                farKeyDiscount, veryRare, typedWordScore))
+            else -> otherForm(lower, commonPick(lower, common, prefixedPick(lower, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount),
+                otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare, typedWordScore))
         }
         val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
             ?.let { gluedFirstWord(lower, it, touches?.takeIf { t -> t.size == lower.length }?.first(), context) }
@@ -2884,6 +2896,26 @@ class Corrector(
             it.kind == Kind.CORRECTION && it.score >= bar && spellingKey(it.text) != spellingKey(text) && isOneEdit(typed, it.text)
         } ?: return null
         return nearer.takeIf { score - it.score < config.realWordFarLead }
+    }
+
+    /**
+     * What goes in for [typed], a word known only as an attached prefix ([wordPrefixes]) and a listed word ("החה": ה and
+     * the rare "חה"), which had stayed whatever it stood beside (#1187): the listed word one neighbour key away
+     * ("היה") that leads it by [Config.prefixedWordMargin]. [typed] counts as common as [attached] makes it, at most as the rarest
+     * listed word. A word the user has written, learned or kept stays.
+     */
+    private fun prefixedPick(
+        typed: String, pool: List<Suggestion>, maxCost: Double, boldness: Double, afterOtherScript: Boolean, farKeyDiscount: (Suggestion) -> Double,
+    ): Pick {
+        val stays = Pick(null, Kept.KNOWN)
+        if (wordPrefixes.isEmpty() || config.prefixedWordMargin.isInfinite() || lexicon.contains(typed) || userWords.holds(typed) ||
+            keptWords.holds(typed) || (habits?.wordCount(typed) ?: 0.0) > 0.0) return stays
+        val own = attached.of(typed).mapNotNull { p -> lexicon.logProb(typed.substring(p.length))?.let { attached.logProb(p, it) } }.maxOrNull() ?: floorLogProb
+        val pick = pickAutoCorrection(typed, pool, maxCost, own + config.prefixedWordMargin - boldness / 2,
+            afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+        val text = pick.text ?: return stays
+        val cost = pool.firstOrNull { it.text == text }?.cost ?: return stays
+        return if (cost <= config.prefixedWordMaxCost && lexicon.contains(text) && isNeighbourSlips(typed, text) && isOneEdit(typed, text)) pick else stays
     }
 
     /**
