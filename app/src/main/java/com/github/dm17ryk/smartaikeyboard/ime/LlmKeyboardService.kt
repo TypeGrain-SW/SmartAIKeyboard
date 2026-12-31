@@ -1342,7 +1342,7 @@ class LlmKeyboardService : InputMethodService() {
             emojiInserted()
             return
         }
-        updateAutoCaps(pasted = text)
+        autoCapsFrom(text)
         markEmojiInserted()
         clearStrip()
         // The read of the field for Undo, due right after an edit, waits too; a key or an Undo before it
@@ -1416,7 +1416,10 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** Turns Shift on at the start of a sentence (see [KeyboardStyle.autoCaps]). */
-    private fun updateAutoCaps(pasted: CharSequence? = null) {
+    private fun updateAutoCaps() = autoCapsFrom(null)
+
+    /** [updateAutoCaps], with the text before the cursor known to be the end of [pasted] (#1130): nothing is read. */
+    private fun autoCapsFrom(pasted: CharSequence?) {
         val info = currentInputEditorInfo
         val ic = connection
         if (translateTyping) {
@@ -1436,7 +1439,6 @@ class LlmKeyboardService : InputMethodService() {
         if (modes == 0 && allowsCorrection(info)) modes = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (modes == 0) { dyn.setAutoShift(false); return }
         if (pasted != null) {
-            // The text before the cursor is the end of what was just pasted (#1130).
             val tail = pasted.takeLast(CursorText.BEFORE_WINDOW).toString()
             val told = capsModeBefore(tail, whole = false, reqModes = modes, lowerAfterShortForm = ::lowerAfterShortForm)
             if (told != null) dyn.setAutoShift(told != 0)
