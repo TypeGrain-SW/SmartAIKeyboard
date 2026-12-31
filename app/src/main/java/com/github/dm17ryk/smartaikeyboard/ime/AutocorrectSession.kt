@@ -336,8 +336,56 @@ class AutocorrectSession(
         val startOfSentence: Boolean = false,
         /** The language [fix] is in, when the word was typed on the wrong letters ([offerOtherLetters]). */
         val letters: String? = null,
+        /** Only the prefix before the word is another one ([PrefixSlip]): the word's own journal entry stays. */
+        val prefix: Boolean = false,
     )
     private var recheckOffer: RecheckOffer? = null
+
+    /**
+     * A single letter and a hyphen left before a word of another script, [typed] ("נ-"), with a letter that is no
+     * prefix of its language: [meant] is what it was meant to be ("ה-"), put in or offered once the word is
+     * finished (#1168). [clear]: it may go in by itself.
+     */
+    private class PrefixSlip(val typed: String, val meant: String, val clear: Boolean)
+    private var prefixSlip: PrefixSlip? = null
+
+    /**
+     * The [PrefixSlip] of the word being typed, before a letter of the page just switched to, [next], ends it. Only
+     * inside a line, after a word, a number or a comma: at the start of one, or after a colon, a letter and a
+     * hyphen may mark an item of a list ("א-", "ג-"). A letter that numbers items is only offered anywhere.
+     */
+    private fun prefixSlipBefore(next: String): PrefixSlip? {
+        val typed = currentWord
+        if (!correctionEnabled || typed.length != 2 || typed[1] != '-' || attached || beforeLetters || inAddress || inIdentifier) return null
+        if (next.firstOrNull()?.let(::isLatin) != true) return null
+        val meant = typedIn?.corrector()?.prefixMeant(typed[0], touches.firstOrNull()) ?: return null
+        val before = target.textBefore(typed.length + 2)?.toString() ?: return null
+        if (before.length != typed.length + 2 || !before.endsWith(" $typed") || !(before[0].isLetterOrDigit() || before[0] == ',')) return null
+        return PrefixSlip(typed, "${meant.prefix}-", meant.clear && typed[0] !in LIST_LETTERS)
+    }
+
+    /**
+     * Puts the prefix meant in place of the wrong one of [slip], before the word just committed as [out] with
+     * [trailing], or offers it: when it is not clear, or with autocorrect off. [corrected]: the word itself was
+     * corrected, from [asTyped]; Backspace then takes both back.
+     */
+    private fun fixPrefix(slip: PrefixSlip, typed: String, asTyped: String, out: String, trailing: String, corrected: Boolean, id: Int) {
+        val shown = slip.typed + out + trailing
+        if (out.length < 2 || !out.all { isLatin(it) || it == '-' || it in APOSTROPHES } || target.textBefore(shown.length)?.toString() != shown || target.hasSelection()) return
+        val made = slip.clear && autoCorrectEnabled
+        if (!made && (trailing != " " || recheckOffer != null)) return
+        trace("recheck", listOf("typed" to slip.typed, "committed" to slip.meant, "of" to id, "len" to slip.typed.length,
+            "made" to made, "how" to if (made) "auto" else "offer"))
+        if (made) {
+            target.deleteBefore(shown.length)
+            target.commit(slip.meant + out + trailing)
+            // The journal has the word alone, without its prefix.
+            undo = Undo(slip.meant + out + trailing, slip.typed + asTyped, learnWord = typed.takeIf { corrected }, journaled = asTyped)
+        } else {
+            recheckOffer = RecheckOffer(slip.typed + out, slip.meant + out, trailing, typed, touches = null, of = id, last = null,
+                fields = emptyList(), prefix = true)
+        }
+    }
 
     /**
      * The word being typed began as a word already in the field, picked up again ([pickUpWord]): the
@@ -725,7 +773,10 @@ class AutocorrectSession(
         target.deleteBefore(o.earlier.length + o.after.length)
         target.commit(o.fix + o.after)
         val id = takeWordId()
-        if (o.letters != null) {
+        if (o.prefix) {
+            // The word after the prefix is in the journal as it is; a prefix teaches nothing (#1168).
+            trace("recheck", listOf("typed" to o.earlier, "committed" to o.fix, "of" to o.of, "len" to o.earlier.length, "made" to true, "how" to "tap", "n" to id))
+        } else if (o.letters != null) {
             // The letters typed were no word of this language: their entry goes, and nothing is learned (#908).
             commitJoined(
                 CommittedWord(o.typed, o.fix, corrected = false, touches = null, replaces = if (waiting.isEmpty()) 1 else 0, id = id, dropped = true),
@@ -844,7 +895,11 @@ class AutocorrectSession(
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
     fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
         // Typed on after a language switch: what was typed before it stays as it is (#964, #245).
-        if (typedIn != null && word.isNotEmpty()) reset()
+        if (typedIn != null && word.isNotEmpty()) {
+            val slip = prefixSlipBefore(text)
+            reset()
+            prefixSlip = slip
+        }
         // A letter after the stray letter's mark starts another word: the word put back stays (#774).
         if (restored?.entriesAfter != null) keepRestored()
         periodPicked = false
@@ -1259,6 +1314,7 @@ class AutocorrectSession(
         }
         keptAtMark = null
         wordBeforeDash = null // the dash or the word before it is being deleted
+        prefixSlip = null
         // Text selected since the correction, its report late (#838): the selection goes, not the correction,
         // as with the report in, which ends the correction's undo. Also when the caller found it (Shift + Delete).
         val selectedLate = undo != null && (selected == true || selected == false && target.selectionShown() == true)
@@ -1531,6 +1587,7 @@ class AutocorrectSession(
         correctedAtMark = null
         keptAtMark = null
         wordBeforeDash = null
+        prefixSlip = null
         recheckOffer = null
         inIdentifier = false
         inAddress = false
@@ -1556,6 +1613,8 @@ class AutocorrectSession(
     private fun finish(trailing: String, apostrophe: String?, next: String, spaceTouch: Touch?, keepAsTyped: Boolean) {
         val dashed = wordBeforeDash
         wordBeforeDash = null
+        val prefix = prefixSlip
+        prefixSlip = null
         lastFinished = null
         lastEntry = null
         ownCapitalWord = null
@@ -1782,6 +1841,7 @@ class AutocorrectSession(
         if (late != null || waiting.isNotEmpty()) addWaiting(finished, lastEntry)
         // The corrector came while the words before this one were being typed.
         merger?.let(::checkLate)
+        if (prefix != null && split == null && recheck == null && !address && !keepAsTyped) fixPrefix(prefix, typed, asTyped, out, trailing, auto != null, id)
         // The strip asked for its words before this word went in: now it may offer the fix (#495).
         if (recheckOffer != null) onWordChanged("")
     }
@@ -2484,6 +2544,11 @@ class AutocorrectSession(
         private const val CONTEXT_CHARS = 48
         /** The longest word a letter or Backspace picks up again; a longer run may be cut off. */
         private const val MAX_PICKED_UP = 48
+        /** The letters that number the items of a Hebrew list, from one to ten: before a hyphen they may be meant (#1168). */
+        private const val LIST_LETTERS = "אבגדהוזחטי"
+
+        private fun isLatin(c: Char): Boolean = c.isLetter() && UnicodeScript.of(c.code) == UnicodeScript.LATIN
+
         /** Dashes typed where a word's hyphen belongs: figure, en and em dash, horizontal bar, minus. */
         private const val WRONG_DASHES = "‒–—―−"
         /** Words kept for the late check (#641): the seconds a dictionary loads, and few enough to check at once. */
