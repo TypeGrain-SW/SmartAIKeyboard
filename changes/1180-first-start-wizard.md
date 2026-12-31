@@ -7,7 +7,7 @@ A new install opens with five short pages: turn the keyboard on, languages, soun
 Test:
 - Open Settings > About and tap "Go through the first steps again".
 - Tap Next on each page, then try Choose and Not now on "Help the keyboard get better".
-- On a new install, turn the keyboard on from the first page: it notices by itself.
+- On a new install, turn the keyboard on from the first page: as soon as it is on in Android's list, the app comes back by itself and opens the list to choose it.
 - On a new install, leave the steps with Back: the next time the app is opened, only "Help the keyboard get better" is asked. After Not now, or left without an answer twice, it is not asked again.
 
 Watch for:

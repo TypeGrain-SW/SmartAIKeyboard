@@ -179,6 +179,9 @@ object WizardUi {
     /** The languages are still to be set from the phone's: a first start, on a phone where the keyboard was not in use yet. */
     internal var setLanguages = false
 
+    /** Android's list of keyboards was opened from [WizardPage.KEYBOARD]: its picker opens by itself, once, when the keyboard is on. */
+    internal var pickerDue = false
+
     val pages: List<WizardPage> get() = WizardPage.of(CrashRelay.available)
 
     fun open(at: WizardPage, setLanguages: Boolean = false) {
@@ -190,6 +193,7 @@ object WizardUi {
     internal fun go(to: WizardPage) {
         page = to.takeIf { it in pages } ?: WizardPage.READY
         choosing = false
+        pickerDue = false
         ticked.clear()
     }
 
@@ -201,12 +205,14 @@ object WizardUi {
         out.putBoolean(KEY_CHOOSING, choosing)
         out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
         out.putBoolean(KEY_SET_LANGUAGES, setLanguages)
+        out.putBoolean(KEY_PICKER_DUE, pickerDue)
     }
 
     fun restore(saved: Bundle?) {
         val at = saved?.getString(KEY_PAGE)?.let { name -> WizardPage.entries.firstOrNull { it.name == name } } ?: return
         open(at, saved.getBoolean(KEY_SET_LANGUAGES))
         choosing = saved.getBoolean(KEY_CHOOSING)
+        pickerDue = saved.getBoolean(KEY_PICKER_DUE)
         val names = saved.getStringArray(KEY_TICKED).orEmpty()
         HelpKind.entries.filterTo(ticked) { it.name in names }
     }
@@ -215,4 +221,5 @@ object WizardUi {
     private const val KEY_CHOOSING = "wizard_choosing"
     private const val KEY_TICKED = "wizard_ticked"
     private const val KEY_SET_LANGUAGES = "wizard_set_languages"
+    private const val KEY_PICKER_DUE = "wizard_picker_due"
 }

@@ -2,13 +2,11 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
-import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -116,10 +114,10 @@ private fun SettingsHost.goNext() = goTo(WizardUi.next ?: WizardPage.READY)
 private fun keyboardPart(host: SettingsHost): WizardPart {
     val ctx = host.activity
     val enable = ctx.wideButton(ctx.getString(R.string.wizard_keyboard_turn_on)) {
-        ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        host.turnKeyboardOn()
     }
     val choose = ctx.wideButton(ctx.getString(R.string.wizard_keyboard_choose)) {
-        ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        FirstRunHelp.showPicker(ctx)
     }
     val enabled = ctx.doneLine(R.string.wizard_keyboard_turned_on)
     val chosen = ctx.doneLine(R.string.wizard_keyboard_chosen)

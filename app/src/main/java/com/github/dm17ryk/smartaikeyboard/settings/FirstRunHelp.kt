@@ -166,6 +166,18 @@ object FirstRunHelp {
     @androidx.annotation.VisibleForTesting
     internal var keyboardReadyForTests: Boolean? = null
 
+    /** Tests only: whether Typegrain counts as turned on, chosen or not; null goes by [keyboardReadyForTests]. */
+    @androidx.annotation.VisibleForTesting
+    internal var keyboardEnabledForTests: Boolean? = null
+
+    /** Tests only: takes the place of Android's keyboard picker. */
+    @androidx.annotation.VisibleForTesting
+    internal var pickerForTests: (() -> Unit)? = null
+
+    /** Android's dialog to choose a keyboard. It ignores a window that has no focus. */
+    fun showPicker(context: Context) =
+        pickerForTests?.invoke() ?: context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+
     /** At every app start ([com.github.dm17ryk.smartaikeyboard.TypegrainApp]): the first one decides. */
     fun noteStart(context: Context) {
         val prefs = FirstRunPrefs(context)
@@ -196,7 +208,7 @@ object FirstRunHelp {
     fun keyboardReady(context: Context): Boolean =
         keyboardReadyForTests ?: (keyboardEnabled(context) && keyboardChosen(context))
 
-    fun keyboardEnabled(context: Context): Boolean = keyboardReadyForTests ?: try {
+    fun keyboardEnabled(context: Context): Boolean = keyboardEnabledForTests ?: keyboardReadyForTests ?: try {
         context.getSystemService(InputMethodManager::class.java)
             ?.enabledInputMethodList.orEmpty().any { it.packageName == context.packageName }
     } catch (e: RuntimeException) {

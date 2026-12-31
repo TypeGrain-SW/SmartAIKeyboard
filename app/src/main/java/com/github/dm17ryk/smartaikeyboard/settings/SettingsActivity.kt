@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -89,6 +91,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     /** The wizard was left on this visit: it does not open by itself again until the screen was closed or in the background. */
     private var wizardLeft = false
 
+    /** While Android's list of keyboards is open over the wizard (#1180). */
+    private val keyboardWatch by lazy { KeyboardWatch({ FirstRunHelp.keyboardEnabled(this) }, ::comeBack) }
+    private var focused = false
+    private val pickAgain = Runnable { if (pickerWanted()) FirstRunHelp.showPicker(this) }
+
     /** The page the feedback form (#278) was opened from, Help & feedback or its help page: Back from the form returns there. */
     private var feedbackFrom: SettingsPage? = null
 
@@ -133,6 +140,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         if (page != SettingsPage.WIZARD) return
         FirstRunHelp.wizard(this).leave()
         wizardLeft = true
+        keyboardWatch.stop()
         scroll.hideKeyboard()
         show(backFrom(page, stepFromHome, feedbackFrom = null))
     }
@@ -183,8 +191,16 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) return
-        if (page == SettingsPage.WIZARD) content?.onStart?.invoke()
+        focused = hasFocus
+        if (!hasFocus) {
+            scroll.removeCallbacks(pickAgain) // the picker came
+            return
+        }
+        keyboardWatch.stop() // back already, by itself or not
+        if (page == SettingsPage.WIZARD) {
+            content?.onStart?.invoke()
+            scroll.postDelayed(::offerPicker, PICKER_AFTER_MS)
+        }
         if (page != null || wizardLeft) return
         val start = FirstRunHelp.wizardStart(this) ?: return
         // On a phone where the keyboard is in use already, its languages stay as they are.
@@ -192,6 +208,46 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         show(SettingsPage.WIZARD)
         stepFromHome = true
     }
+
+    /**
+     * Opened for a result, not for its answer: so this screen may close it again ([comeBack]), and it stays in this
+     * task, which Android asks for to let this screen come to the front from the background.
+     */
+    @Suppress("DEPRECATION")
+    override fun turnKeyboardOn() {
+        WizardUi.pickerDue = true
+        startActivityForResult(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), REQUEST_KEYBOARD_LIST)
+        keyboardWatch.start()
+    }
+
+    /**
+     * The keyboard was turned on: Android's list closes, and with it whatever it opened on top. Where a phone allows
+     * neither, Back leads here as ever.
+     */
+    private fun comeBack() {
+        if (isFinishing || isDestroyed || page != SettingsPage.WIZARD) return
+        try {
+            finishActivity(REQUEST_KEYBOARD_LIST)
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        } catch (e: RuntimeException) {
+            Log.w("Settings", "cannot come back from the list of keyboards", e)
+        }
+    }
+
+    /**
+     * Turned on but not chosen yet: Android's picker opens by itself, once. Android ignores the call without a word
+     * until it knows of this window's focus, so it is made a moment later, and [pickAgain] when the focus never left.
+     */
+    private fun offerPicker() {
+        if (!WizardUi.pickerDue || !pickerWanted()) return
+        WizardUi.pickerDue = false
+        scroll.postDelayed(pickAgain, PICKER_AGAIN_MS)
+        FirstRunHelp.showPicker(this)
+    }
+
+    private fun pickerWanted(): Boolean =
+        !isDestroyed && focused && page == SettingsPage.WIZARD && WizardUi.page == WizardPage.KEYBOARD &&
+            FirstRunHelp.keyboardEnabled(this) && !FirstRunHelp.keyboardReady(this)
 
     override fun reload() {
         style = StylePrefs.load(this)
@@ -308,6 +364,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private var reported: AiResult? = null
 
     override fun onDestroy() {
+        keyboardWatch.stop()
         if (shown?.get() === this) shown = null
         // Not on a rotation: the next screen shows the same report.
         if (isFinishing) FeedbackDraft.leaveReport(reported)
@@ -334,7 +391,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             WizardUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
             wizardLeft = savedInstanceState?.getBoolean(KEY_WIZARD_LEFT) == true
-        stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.WIZARD
+            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.WIZARD
         }
     }
 
@@ -576,6 +633,10 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         const val EXTRA_HIGHLIGHT = "highlight"
         /** True when the keyboard opened the feedback form for an AI result (#676): Back closes Settings. */
         const val EXTRA_BACK_TO_APP = "back_to_app"
+        /** Android's list of keyboards (#1180); below those of the Activity Result API. */
+        private const val REQUEST_KEYBOARD_LIST = 1180
+        internal const val PICKER_AFTER_MS = 300L
+        internal const val PICKER_AGAIN_MS = 1_000L
         private const val KEY_PAGE = "settings_page"
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
         private const val KEY_WIZARD_LEFT = "wizard_left"

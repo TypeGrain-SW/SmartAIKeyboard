@@ -137,6 +137,8 @@ interface SettingsHost {
     val style: KeyboardStyle
     /** Saves [newStyle] and redraws the live keyboard. */
     fun update(newStyle: KeyboardStyle)
+    /** Opens Android's list of keyboards, and comes back by itself once Typegrain is turned on there (#1180). */
+    fun turnKeyboardOn() {}
     /** Opens the system photo picker; a picked photo becomes the background (see BackdropPhoto). */
     fun pickPhoto()
     /** Opens the system file picker; a picked GGUF file is added as a model (ModelImporter, #327). */

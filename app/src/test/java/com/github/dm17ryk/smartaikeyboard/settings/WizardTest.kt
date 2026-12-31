@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -80,6 +81,8 @@ class WizardTest {
         idle()
         CrashRelay.urlForTests = null
         FirstRunHelp.keyboardReadyForTests = null
+        FirstRunHelp.keyboardEnabledForTests = null
+        FirstRunHelp.pickerForTests = null
         AgeGate.playSignal = PlayAgeSignal.NONE
     }
 
@@ -580,6 +583,171 @@ class WizardTest {
         assertTrue(texts(activity).any { app.getString(R.string.wizard_keyboard_chosen) in it })
         assertFalse(shows(activity, R.string.wizard_keyboard_turn_on))
         assertFalse(shows(activity, R.string.wizard_keyboard_choose))
+    }
+
+    /** Android's picker as it is: a dialog that takes the focus; closed, the focus comes back. */
+    private var picks = 0
+
+    /** On page 1, "Turn on" tapped: Android's list of keyboards is over the wizard. */
+    private fun inKeyboardList(): ActivityController<SettingsActivity> {
+        FirstRunHelp.keyboardEnabledForTests = false
+        val controller = launch()
+        FirstRunHelp.pickerForTests = {
+            picks++
+            open.last().get().onWindowFocusChanged(false)
+        }
+        tap(controller.get(), R.string.wizard_keyboard_turn_on)
+        assertEquals(Settings.ACTION_INPUT_METHOD_SETTINGS, shadowOf(controller.get()).nextStartedActivity.action)
+        controller.get().onWindowFocusChanged(false)
+        controller.pause().stop()
+        return controller
+    }
+
+    private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    /** What the wizard started by itself since the last look, or null. */
+    private fun started(activity: SettingsActivity): Intent? = shadowOf(activity).nextStartedActivity
+
+    private fun returned(controller: ActivityController<SettingsActivity>) {
+        controller.start().resume()
+        focus(controller.get())
+        pass(3_000)
+    }
+
+    @Test
+    fun `turned on in Android's list, the wizard comes back by itself, once`() {
+        val activity = inKeyboardList().get()
+        pass(20_000)
+        assertNull("came back before the keyboard was on", started(activity))
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(KeyboardWatch.EVERY_MS)
+        val back = checkNotNull(started(activity)) { "did not come back" }
+        assertEquals(SettingsActivity::class.java.name, back.component?.className)
+        // To the wizard as it stands, in its own task: no second screen.
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP, back.flags)
+        pass(KeyboardWatch.LIMIT_MS)
+        assertNull("came back twice", started(activity))
+    }
+
+    @Test
+    fun `it does not come back when the person came back before, or left the wizard`() {
+        val controller = inKeyboardList()
+        returned(controller)
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(10_000)
+        assertNull("the watch went on after Back", started(controller.get()))
+        assertEquals(0, picks)
+        back(controller.get())
+        assertHome(controller.get())
+        pass(10_000)
+        focus(controller.get())
+        pass(3_000)
+        assertNull(started(controller.get()))
+        assertEquals("a picker outside the wizard", 0, picks)
+    }
+
+    @Test
+    fun `it does not come back once the screen was closed`() {
+        val controller = inKeyboardList()
+        controller.destroy()
+        open -= controller
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(10_000)
+        assertNull(started(controller.get()))
+    }
+
+    @Test
+    fun `it does not come back after the watch ended, and Back still leads on`() {
+        val controller = inKeyboardList()
+        pass(KeyboardWatch.LIMIT_MS + KeyboardWatch.EVERY_MS)
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(10_000)
+        assertNull(started(controller.get()))
+        returned(controller)
+        assertOn(WizardPage.KEYBOARD, controller.get())
+        assertEquals(1, picks)
+    }
+
+    @Test
+    fun `back with the keyboard on, the picker opens by itself, once, turned or not`() {
+        val controller = inKeyboardList()
+        FirstRunHelp.keyboardEnabledForTests = true
+        returned(controller)
+        assertEquals(1, picks)
+        focus(controller.get()) // closed without a choice
+        pass(3_000)
+        controller.recreate()
+        focus(controller.get())
+        pass(3_000)
+        assertEquals(1, picks)
+        assertOn(WizardPage.KEYBOARD, controller.get())
+        assertTrue(button(controller.get(), app.getString(R.string.wizard_keyboard_choose)).isEnabled)
+        tap(controller.get(), R.string.wizard_keyboard_choose)
+        assertEquals("the button", 2, picks)
+    }
+
+    @Test
+    fun `turned right after the return, the picker still opens once`() {
+        val controller = inKeyboardList()
+        FirstRunHelp.keyboardEnabledForTests = true
+        controller.start().resume()
+        focus(controller.get())
+        controller.recreate()
+        focus(controller.get())
+        pass(3_000)
+        assertEquals(1, picks)
+    }
+
+    @Test
+    fun `a picker Android ignored is asked for once more, one closed at once is not`() {
+        var controller = inKeyboardList()
+        FirstRunHelp.pickerForTests = { picks++ } // nothing appears: the focus stays
+        FirstRunHelp.keyboardEnabledForTests = true
+        returned(controller)
+        pass(10_000)
+        assertEquals(2, picks)
+        controller.pause().stop().destroy()
+        open -= controller
+
+        WizardUi.open(WizardPage.KEYBOARD)
+        picks = 0
+        controller = inKeyboardList()
+        FirstRunHelp.keyboardEnabledForTests = true
+        controller.start().resume()
+        focus(controller.get())
+        pass(SettingsActivity.PICKER_AFTER_MS)
+        focus(controller.get())
+        pass(10_000)
+        assertEquals(1, picks)
+    }
+
+    @Test
+    fun `no picker when Typegrain is chosen already, or was not turned on`() {
+        val controller = inKeyboardList()
+        returned(controller)
+        assertEquals("not turned on", 0, picks)
+        FirstRunHelp.keyboardEnabledForTests = true
+        FirstRunHelp.keyboardReadyForTests = true
+        focus(controller.get())
+        pass(3_000)
+        assertEquals("chosen already", 0, picks)
+        assertOn(WizardPage.KEYBOARD, controller.get())
+    }
+
+    @Test
+    fun `the process stopped while Android's list is open, Back leads to page 1 and the picker`() {
+        val stopped = inKeyboardList()
+        val saved = Bundle()
+        stopped.saveInstanceState(saved).destroy()
+        open -= stopped
+        WizardUi.open(WizardPage.KEYBOARD) // what was only in memory is gone
+        FirstRunHelp.keyboardEnabledForTests = true
+        pass(10_000)
+        assertNull(started(stopped.get()))
+        val controller = launch(saved = saved)
+        pass(3_000)
+        assertOn(WizardPage.KEYBOARD, controller.get())
+        assertEquals(1, picks)
     }
 
     @Test
