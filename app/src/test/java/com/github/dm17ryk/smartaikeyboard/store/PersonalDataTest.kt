@@ -839,6 +839,8 @@ class PersonalDataTest {
             override fun getPath(): String = if (unreadable()) folder.path else real.path
             override fun isFile() = real.isFile
             override fun exists() = real.exists()
+            override fun lastModified() = real.lastModified()
+            override fun length() = real.length()
             override fun delete() = !stuck() && real.delete()
         }
     }
@@ -916,5 +918,50 @@ class PersonalDataTest {
         assertEquals(0, startWith(files).getNow("ru").words.size)
         assertFalse(files.getValue("ru").exists())
         assertFalse("no note is left", File(tmp.root, PersonalStore.TEXT_NOTES_NAME).exists())
+    }
+
+    /** What a build without the store writes for "ru" once the user went back to it: a new file each time. */
+    private fun olderBuildWrites(file: File) {
+        file.writeText("learned-words v1\nw\tновое\thand\t1\t10\t10\t0\n")
+        assertTrue(file.setLastModified(file.lastModified() + 60_000L)) // written later, whatever the disk's clock tells apart
+        write("ru", PersonalStore.MODEL, "personal-model v1\nw\tновое\t2.0\n")
+    }
+
+    @Test
+    fun `files an older build writes after a restore threw an unreadable one away are merged (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val first = startWith(mapOf("ru" to stuckFile("ru", { true }, { false })))
+        assertTrue(first.importAll(emptyMap(), emptyMap(), emptyMap()))
+        first.deleteTextsLeft()
+        assertFalse("it could not be read, but deleted", real.exists())
+
+        // Russian is not used again here; an older build learns, and the user comes back.
+        olderBuildWrites(real)
+        val ru = startWith(mapOf("ru" to real)).getNow("ru")
+        assertEquals(listOf("новое"), ru.words.entries().map { it.word })
+        assertEquals(2.0, ru.model.wordCount("новое"), 0.0)
+    }
+
+    @Test
+    fun `a file an older build writes in place of one Forget all could not read or delete is merged (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val first = startWith(mapOf("ru" to stuckFile("ru", { true })))
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertEquals("it stays unread", 0, startWith(mapOf("ru" to stuckAgain(real))).getNow("ru").words.size)
+
+        olderBuildWrites(real)
+        val ru = startWith(mapOf("ru" to real)).getNow("ru")
+        assertEquals(listOf("новое"), ru.words.entries().map { it.word })
+        assertEquals(2.0, ru.model.wordCount("новое"), 0.0)
+    }
+
+    /** [real] as it is, still neither read nor deleted. */
+    private fun stuckAgain(real: File): File = object : File(real.path) {
+        override fun getPath(): String = File(tmp.root, "no-file-ru").path
+        override fun isFile() = real.isFile
+        override fun exists() = real.exists()
+        override fun lastModified() = real.lastModified()
+        override fun length() = real.length()
+        override fun delete() = false
     }
 }

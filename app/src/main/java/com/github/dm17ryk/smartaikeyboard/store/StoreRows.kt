@@ -69,7 +69,8 @@ internal object StoreRows {
      * Every text file moved or merged in (#736): its length and SHA-256, never its words. A text file of
      * a language moved in is a left-over to delete when its hash is here, else one a build without the
      * store wrote, to merge ([TextMerge]). Every hash is kept: a file merged and then left over by a
-     * kill is deleted, never merged twice. Version 3.
+     * kill is deleted, never merged twice. One that could not be read and is to be thrown away has its time
+     * and length in place of the hash ([PersonalStore.knowFiles], #750). Version 3.
      */
     private const val MOVED_FILE =
         "CREATE TABLE IF NOT EXISTS moved_file(lang TEXT NOT NULL, file TEXT NOT NULL, sha256 TEXT NOT NULL, " +

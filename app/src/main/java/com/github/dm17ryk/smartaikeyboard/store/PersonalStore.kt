@@ -466,37 +466,39 @@ class PersonalStore(
      */
     @Synchronized
     internal fun fileLeft(lang: String, what: String, file: File): Boolean =
-        file.isFile && using(true) { db -> TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) } }
+        file.isFile && using(true) { db ->
+            !thrownAway(db, lang, what, file) && TextFile.of(file).let { it == null || !StoreRows.knownFile(db, lang, what, it.sha256) }
+        }
 
     /**
      * Forget all could not delete these text files (#751): their hashes go into the store (new and empty
      * then), in one durable transaction, so a take-in only ever deletes them ([Took.LEFT_OVER]) and never
      * reads them in: the forget all can end, and is not made again at each start over what was learned
-     * since. One that cannot be read has no hash: its language is noted for the text files as deleted
-     * ([textNotes]), so it is thrown away unread as soon as it can be ([takeIn], #750). False when one could be
-     * neither recorded nor noted on disk; the others are all the same.
+     * since. One that cannot be read has no hash: it is recorded by its time and length ([unreadMark]), so it is
+     * thrown away unread as soon as it can be ([takeIn], #750), and a file written there later is not. False when
+     * the store cannot write.
      */
     @Synchronized
     fun knowFiles(files: List<Triple<String, String, File>>): Boolean {
         if (files.isEmpty()) return true
-        val texts = files.mapNotNull { (lang, what, file) -> TextFile.of(file)?.let { Triple(lang, what, it) } }
-        val recorded = texts.isEmpty() || using(false) { db ->
-            durably(db) { texts.forEach { (lang, what, t) -> StoreRows.recordFile(db, lang, what, t.sha256, t.length, clock()) } }
+        val marks = files.map { (_, _, file) -> TextFile.of(file)?.sha256 ?: unreadMark(file) }
+        return using(false) { db ->
+            durably(db) {
+                files.forEachIndexed { i, (lang, what, file) -> StoreRows.recordFile(db, lang, what, marks[i], file.length(), clock()) }
+            }
             true
         }
-        val unread = files.filter { (lang, what, file) -> file.isFile && texts.none { it.first == lang && it.second == what } }
-        return unread.map { it.first }.distinct().map(::noteThrownAway).all { it } && recorded
     }
 
-    /** Notes that the text files of [lang] there now are to be thrown away; true once the note is on disk. */
-    private fun noteThrownAway(lang: String): Boolean {
-        val notes = textNotes ?: return false
-        return if (thrownAway(lang)) notes.flush() else notes.add(deletion(PendingDeletions.Action.LANGUAGE, lang))
-    }
+    /**
+     * What stands for the hash of a [file] that cannot be read ([knowFiles]): its time and length. Never a
+     * SHA-256, and never the same for a file written there later.
+     */
+    private fun unreadMark(file: File): String = "unread:${file.lastModified()}:${file.length()}"
 
-    /** Whether what the text files of [lang] still hold was deleted whole: by [knowFiles], or with its language. */
-    @Synchronized
-    internal fun thrownAway(lang: String): Boolean = textNotes?.of(lang).orEmpty().any { it.action == PendingDeletions.Action.LANGUAGE }
+    /** Whether [file] is one to be thrown away unread ([knowFiles]). */
+    private fun thrownAway(db: SQLiteDatabase, lang: String, what: String, file: File): Boolean =
+        file.isFile && StoreRows.knownFile(db, lang, what, unreadMark(file))
 
     /**
      * Takes the learned words of [lang] in from the text [file] ([read] gives them from its text), then
@@ -522,7 +524,7 @@ class PersonalStore(
     /**
      * Takes the text [file] of [what] of [lang] in, by its SHA-256 (the clock never tells files apart):
      * - a hash moved or merged before: a left-over of a kill before its delete; only deleted;
-     * - one whose language was deleted whole since ([thrownAway]): its hash recorded, and only deleted (#750);
+     * - one Forget all or a restore could not read ([thrownAway]): only deleted too, never read (#750);
      * - else, the language's first, with nothing in the store it would replace ([firstMove]): [move]
      *   puts its rows in the store and it is marked moved;
      * - else (a file a build without the store wrote since, or one the store has newer rows than):
@@ -542,10 +544,12 @@ class PersonalStore(
         merge: (SQLiteDatabase, T, TextFile) -> Unit,
     ): Boolean {
         lastTook = Took.NOTHING
-        val text = TextFile.of(file) ?: run {
-            if (thrownAway(lang) && file.delete()) finishNotes(lang)
+        if (using(false) { db -> thrownAway(db, lang, what, file) }) {
+            lastTook = Took.LEFT_OVER
+            if (file.delete()) finishNotes(lang)
             return !file.isFile
         }
+        val text = TextFile.of(file) ?: return !file.isFile
         // What [read] gives has the deletions noted for the text files and still pending made on it
         // ([textMadeOn]), taken before the pending ones are made in the store (which may end their lines).
         val made = textDeletions(lang)
@@ -553,10 +557,6 @@ class PersonalStore(
         val taken = using(false) { db ->
             when {
                 StoreRows.knownFile(db, lang, what, text.sha256) -> lastTook = Took.LEFT_OVER
-                made.any { it.action == PendingDeletions.Action.LANGUAGE } -> {
-                    durably(db) { StoreRows.recordFile(db, lang, what, text.sha256, text.length, clock()) }
-                    lastTook = Took.LEFT_OVER
-                }
                 firstMove(db, lang, what) -> {
                     // The file as it was, kept before the first move, with what was deleted since made on it.
                     if (!keepCopy(lang, what, text, made)) return@using false
@@ -989,8 +989,7 @@ class PersonalStore(
         if (pending?.clear() == false && lines.any { it.id.isEmpty() }) {
             Log.w(TAG, "pending deletions without an id stay after an import: the list could not be written")
         }
-        // A note that a file is to be thrown away stays (#750): it is about the file only, and an import rolled back needs it.
-        textNotes?.clearBut { it.action == PendingDeletions.Action.LANGUAGE }
+        textNotes?.clear()
         deleteAside()
         if (textCopy?.deleteAll() == false) Log.w(TAG, "the copy of the text files could not be deleted after an import: deleted at the next start")
         using(false) { db -> scrub(db) }
