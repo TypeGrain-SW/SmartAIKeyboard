@@ -1695,7 +1695,7 @@ class Corrector(
                     rareOk = typedAsForm == Double.NEGATIVE_INFINITY && typed == lower && lower !in spellingSlips.realWords)
                 val lastLost = if (bySpelling != null || learned.isNotEmpty()) null else lostLastLetter(lower, byKeys.text, ranked)
                 val oneSlip = if (bySpelling != null || lastLost != null || !touched || learned.isNotEmpty()) null
-                else neighbourSlipBefore(lower, byKeys.text, ranked)
+                else neighbourSlipBefore(lower, byKeys.text, ranked) ?: farKeyBefore(lower, byKeys.text, ranked)
                 val usualVerdict = when {
                     // For a user who wants fewer corrections it must lead the typed word as any correction (#923).
                     oneSlip != null && boldness < 0 && oneSlip.score < typedScore - boldness -> Pick(null, Kept.TYPED, offer = oneSlip.text)
@@ -4060,6 +4060,27 @@ class Corrector(
         }
     }
 
+    /**
+     * The word one far key from [typed] that goes in before [picked], which needs two changes, or is a letter longer or
+     * shorter (#1134): "תודח" at the start of a message is "תודה", not "תודיע", and "ехть" is "есть", not "ехать", only where
+     * it leads. The keys drop a far word from the choice ([byKeyDistance]), so [picked] never had to lead it. It must be the
+     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]). Null where [picked] stays: a word of the typed length one
+     * near key away has its own rule ([overFarKey]).
+     */
+    private fun farKeyBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
+        val pick = ranked.firstOrNull { it.text == picked && it.kind != Kind.SPLIT } ?: return null
+        val oneChange = isOneEdit(typed, pick.text)
+        if (oneChange && pick.text.length == typed.length) return null
+        val others = ranked.filter { spellingKey(it.text) != spellingKey(pick.text) }
+        val far = others.firstOrNull() ?: return null
+        if (far.kind != Kind.CORRECTION || far.text.length != typed.length || far.cost <= config.oneSlipCost || !isOneEdit(typed, far.text) ||
+            isNeighbourSlips(typed, far.text) || !lexicon.contains(far.text) || !lexicon.contains(pick.text) || trustedFix(typed, pick.text)
+        ) return null
+        val next = others.firstOrNull { spellingKey(it.text) != spellingKey(far.text) }
+        if (next != null && far.score - next.score < FAR_BEFORE_NEXT_LEAD) return null
+        return far.takeIf { it.score - pick.score >= if (oneChange) FAR_BEFORE_OTHER_LENGTH_LEAD else FAR_BEFORE_TWO_CHANGES_LEAD }
+    }
+
     /** Whether [word] is [typed] with one letter typed on a key more than [distance] away from its own. */
     private fun isOneFarKey(typed: String, word: String, distance: Double = FAR_KEY_DISTANCE): Boolean {
         if (word.length != typed.length) return false
@@ -4842,6 +4863,11 @@ class Corrector(
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
+
+        /** The leads of a word one far key away for it to go in before one that needs two changes, before one a letter longer or shorter, and over the rest ([farKeyBefore], #1134). */
+        private const val FAR_BEFORE_TWO_CHANGES_LEAD = -0.5
+        private const val FAR_BEFORE_OTHER_LENGTH_LEAD = 1.0
+        private const val FAR_BEFORE_NEXT_LEAD = 0.7
 
         /**
          * Letters an unknown word must have, and the leads over keeping it, over other words one slip away and over the
