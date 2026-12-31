@@ -29,7 +29,8 @@ import org.junit.Test
  *
  * "other" leaves out an English word that only got the Hebrew prefix the message really has ([MixedRun.isPrefixMend],
  * #1168): 35 of 36 of the cases it counted with that fix were correct mends, and the owner agreed on 2026-12-31. Their
- * number is printed on a line of its own. No limit was changed for it.
+ * number is printed on a line of its own. Another prefix than the message's always counts ([MixedRun.isOtherPrefix]).
+ * No limit was changed for it.
  *
  * To measure the noise and print a new [TODAY] (long, skipped otherwise): `MIXED_GROUPS=20` in the environment and
  * `./gradlew :app:testDebugUnitTest --tests "*MixedMessagesEvalTest.measure*"`; with `MIXED_NEWER_FIT=1` for [TODAY_NEWER_FIT].
@@ -147,16 +148,17 @@ class MixedMessagesEvalTest {
         val word = MixedWord(listOf(MixedPart("ה-", "he"), MixedPart("update", "en")))
         val en = SimLanguage.load("en").corrector
         val he = SimLanguage.load("he").corrector
-        fun turned(before: String, after: String) = MixedRun.turnedInto(before, after, en, he)
+        fun turned(before: String, after: String) = MixedRun.turnedInto(before, after, en, he) || MixedRun.isOtherPrefix(word, before, after)
         // Right: the word as meant, its own slip mended too, or left as typed.
         for ((before, after) in listOf("נ-update" to "ה-update", "נ-updste" to "ה-update", "נ-updste" to "ה-updste")) {
             assertTrue("$before -> $after is seen", turned(before, after))
             assertTrue("$before -> $after is left out", MixedRun.isPrefixMend(word, before, after))
         }
-        // Counted: another prefix, a changed English word, a Hebrew word for the English one, one more Hebrew word.
+        // Counted: another prefix, a changed English word, a Hebrew word for the English one, one more Hebrew word,
+        // and the right word in place of what was no word with a prefix.
         for ((before, after) in listOf(
             "נ-update" to "מ-update", "ה-update" to "ב-update", "נ-update" to "ה-upset", "נ-update" to "ה-שלום",
-            "ה-update" to "ה-שלום", "נ-update" to "ה-update שלום", "נ-update" to "הבית",
+            "ה-update" to "ה-שלום", "נ-update" to "ה-update שלום", "נ-update" to "הבית", "תכתןב" to "ה-update",
         )) {
             assertTrue("$before -> $after is seen", turned(before, after))
             assertFalse("$before -> $after is counted", MixedRun.isPrefixMend(word, before, after))

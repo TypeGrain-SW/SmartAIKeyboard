@@ -232,9 +232,10 @@ internal object MixedRun {
             // On the wrong page the main language was meant, a prefix of an other-language word too.
             val own = if (i in typed.wrongPage) pair.main else lang
             val other = pair.languages.first { it != own }
-            val turned = before[i] != after[i] && turnedInto(before[i], after[i], correctorOf(own), correctorOf(other))
+            val turned = before[i] != after[i] && (turnedInto(before[i], after[i], correctorOf(own), correctorOf(other)) ||
+                i !in typed.wrongPage && isOtherPrefix(word, before[i], after[i]))
             val change = "${word.text}: ${before[i]} -> ${after[i]}"
-            val mend = turned && i !in typed.wrongPage && isPrefixMend(word, before[i], after[i])
+            val mend = i !in typed.wrongPage && isPrefixMend(word, before[i], after[i])
             if (mend) t.prefixMends += change else if (turned) t.toOtherExamples += change
             if (i in typed.wrongPage) {
                 t.wrongPage++
@@ -256,12 +257,29 @@ internal object MixedRun {
      * English part changed into anything but the word meant.
      */
     internal fun isPrefixMend(word: MixedWord, before: String?, after: String?): Boolean {
-        if (before == null || after == null || word.parts.size != 2 || word.lang != "en" || word.parts[0].lang != "he") return false
-        val prefix = word.parts[0].text
-        if (!prefix.endsWith('-') || !after.startsWith(prefix) || before.startsWith(prefix)) return false
+        val prefix = hebrewPrefix(word) ?: return false
+        val (typed, typedRest) = PREFIXED.matchEntire(before.orEmpty())?.destructured ?: return false
+        if (typed == prefix || after?.startsWith("$prefix-") != true) return false
         // As meant, or the English part exactly as it was typed, its own slip left.
-        return after == word.text || '-' in before && after.removePrefix(prefix) == before.substringAfter('-')
+        return after == word.text || after == "$prefix-$typedRest"
     }
+
+    /**
+     * Whether an English [word] got another Hebrew prefix than the message has: "נ-update" or "ה-update" became
+     * "מ-update" (#1168). Counted as [turnedInto] is, which does not see it: "מ" alone is no word of the list.
+     */
+    internal fun isOtherPrefix(word: MixedWord, before: String?, after: String?): Boolean {
+        val prefix = hebrewPrefix(word) ?: return false
+        val put = PREFIXED.matchEntire(after.orEmpty())?.groupValues?.get(1) ?: return false
+        return put != prefix && before?.startsWith("$put-") != true
+    }
+
+    /** The one-letter Hebrew prefix the message has before an English [word]; null without one. */
+    private fun hebrewPrefix(word: MixedWord): String? =
+        word.parts.takeIf { it.size == 2 && it[0].lang == "he" && it[1].lang == "en" }?.let { ONE_PREFIX.matchEntire(it[0].text)?.groupValues?.get(1) }
+
+    private val ONE_PREFIX = Regex("([א-ת])-")
+    private val PREFIXED = Regex("([א-ת])-(.+)")
 
     /** Whether [after] has a word that only the [other] language knows and that was not there [before]. */
     internal fun turnedInto(before: String?, after: String?, own: Corrector, other: Corrector): Boolean {
