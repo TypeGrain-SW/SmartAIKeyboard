@@ -96,6 +96,16 @@ class EditTrackingConnection(
      */
     fun selectionNow(afterWindow: Int = CursorText.AFTER_WINDOW): Boolean? = cursorText.selectionNow(afterWindow) { around(afterWindow) }
 
+    /**
+     * Where the keyboard's own edits leave the selection ([expected]), when [before], just read before it, is the
+     * text they leave there and [selected] characters are selected (#843); null when it is not, or not known.
+     * Reads nothing.
+     */
+    fun placeOf(before: String, selected: Int): Int? = expected.state?.takeIf {
+        it.selEnd - it.selStart == selected && it.selStart >= before.length &&
+            it.text.regionMatches(it.selStart - before.length, before, 0, before.length)
+    }?.selStart
+
     /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
     fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
 

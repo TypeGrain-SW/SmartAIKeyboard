@@ -504,7 +504,8 @@ class ReadLimitServiceTest {
         assertEquals(RewriteEdit.Field("one two ", "three", " four ", 8, 13), RewriteEdit.read(newer, -1, -1))
         assertEquals(want, RewriteEdit.read(threeReads, -1, -1))
         assertEquals(want, RewriteEdit.read(threeReads, 2, 5))
-        assertEquals(RewriteEdit.Field("one ", "two", " three four ", 9, 12), RewriteEdit.read(threeReads, 9, 12))
+        // A report that can be right for an editor that caps its text: the editor is asked, and says 4 (#843).
+        assertEquals(want, RewriteEdit.read(threeReads, 9, 12))
         assertEquals(null, RewriteEdit.read(threeReads, -1, -1, window = 3))
         // More than asked for: left out as the three reads leave it.
         val whole = object : InputConnectionWrapper(connection(), false) {
@@ -1195,14 +1196,61 @@ class ReadLimitServiceTest {
      * Without an offset: with the typing's reports late the keyboard's report is older than the text before
      * the cursor allows, and that text, reaching the field's start, tells the place: all right ([late]). A
      * tap elsewhere or a deletion whose report is late, the typing's in ([sceneLate]), leaves a report that
-     * can be right though the cursor is further left: the tool writes nothing on other text, and there the
-     * write is refused (#843).
+     * can be right though the cursor is further left: the editor is asked for its selection there, and the text
+     * is rewritten where it is (#843).
      */
     private fun lateWithoutOffset(late: List<ToolRun>, sceneLate: List<ToolRun>) {
         assertEquals(emptyList<String>(), late.wrong())
-        assertEquals(emptyList<String>(), sceneLate.filter { it.text != it.expected && it.text != it.before }.map { it.toString() })
-        val refused = listOf("after a tap elsewhere", "after a deletion")
-        assertEquals(emptyList<String>(), sceneLate.filter { run -> refused.none { run.case.startsWith(it) } }.wrong())
+        assertEquals(emptyList<String>(), sceneLate.wrong())
+    }
+
+    @Test
+    fun `a tool asks an editor that gives no offset for its selection only where its place is not known (#843)`() {
+        val editors = mapOf<String, SlowConnection.() -> Unit>("no offset" to { noOffset = true }, "no text in one read" to { noSurrounding = true })
+        for ((editorName, knob) in editors) for (name in listOf(FIX_ERRORS, STYLE, TRANSLATE)) for ((scene, _) in lateScenes()) {
+            fun asked(late: Boolean, sceneLate: Boolean): Int {
+                val before = editor.placeReads
+                toolOn(name, late, noOffset = editorName == "no offset", scene.second, sceneLate, knobs = knob)
+                return editor.placeReads - before
+            }
+            val case = "${scene.first}, $name, $editorName"
+            assertEquals("$case, reports in", 0, asked(late = false, sceneLate = false))
+            assertEquals("$case, nothing moved since the typing", 0, if (scene.first == "right after typing") asked(late = false, sceneLate = true) else 0)
+            // Once for each read of the field: Fix errors reads it again before it writes, and so do Insert and Use.
+            val unknown = asked(late = false, sceneLate = true)
+            println("$case, the scene's reports late: asked $unknown times")
+            assertTrue("$case: $unknown", unknown <= 2)
+        }
+    }
+
+    @Test
+    fun `a tool rewrites a word selected far into a long text whose report is late, in an editor that gives no offset (#843)`() {
+        // More text before the cursor than the tools read: its length does not tell the place.
+        for (knob in listOf<SlowConnection.() -> Unit>({ noOffset = true }, { noSurrounding = true })) {
+            fresh()
+            editor.knob()
+            val text = (1..600).joinToString(" ") { "word$it" }
+            field.setText(text)
+            field.setSelection(text.length)
+            note()
+            settle()
+            val at = text.indexOf("word500")
+            reporting = false
+            field.setSelection(at, at + "word500".length)
+            note()
+            upperQuickFix()
+            fixErrors()
+            reporting = true
+            settle()
+            assertEquals(text.replace("word500", "WORD500"), field.text.toString())
+        }
+    }
+
+    @Test
+    fun `a tool whose read back is cut writes nothing at an old report's place (#843)`() {
+        // The report of the typing looks fresh, the tap's is still on its way.
+        val runs = toolRuns(late = false, noOffset = true, sceneLate = true, atTap = cut)
+        assertEquals(emptyList<String>(), runs.filter { it.text != it.expected && it.text != it.before }.map { it.toString() })
     }
 
     @Test
@@ -1802,9 +1850,14 @@ class ReadLimitServiceTest {
 
         /** The reads made for a tool's text ([RewriteEdit.read]), of [answered]. */
         var textReads = 0
+        /** Of [textReads], those of the selection alone, made where its place is not known (#843). */
+        var placeReads = 0
         private fun <T> read(extracted: Boolean = false, answer: () -> T): T? {
             answered++
-            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) textReads++
+            if (Throwable().stackTrace.any { it.className == RewriteEdit::class.java.name }) {
+                textReads++
+                if (extracted) placeReads++
+            }
             if (slowAfterExtracted) {
                 if (extractedRead) {
                     slowAfterExtracted = false

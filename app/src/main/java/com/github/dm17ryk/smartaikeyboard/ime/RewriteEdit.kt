@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.os.Build
 import android.text.InputType
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import kotlin.math.abs
@@ -132,26 +133,49 @@ object RewriteEdit {
      * the selection at once (Android 12 and up, #808), else three. The Field's selection is where its text
      * sits: from the one read with an offset it is the editor's own, newer than a late report ([around], #834);
      * with [reportFresh] (no edit sent since the report) an answer that disagrees is checked first. From the
-     * three reads it is the report's, unless that cannot be right and the text before the cursor reaches the
-     * field's start (#842).
+     * three reads it is worked out from the text before the cursor ([placeOf], #842, #843).
      */
     fun read(ic: InputConnection?, selStart: Int, selEnd: Int, window: Int = WINDOW, reportFresh: Boolean = false): Field? {
         if (ic == null) return null
         val start = minOf(selStart, selEnd)
         around(ic, window, start, abs(selEnd - selStart), reportFresh && start >= 0)?.let { return it }
         val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: return null
-        val from = when {
-            start >= before.length -> start
-            // A report that puts the selection nearer the field's start than the text before it allows (an
-            // old one, or none: -1) is wrong; with less text than asked for, that text reaches the field's
-            // start and its length is where the selection starts (#842). An editor that gives less than
-            // asked elsewhere too (one that caps its answer) keeps a report that can be right.
-            before.length < window -> before.length
-            else -> return null
-        }
+        // No place can be told: nothing to read on for (no report, and more text before the cursor than read).
+        if (start < 0 && before.length >= window) return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
+        val from = placeOf(ic, before, selected.length, start, window) ?: return null
         return Field(before, selected, after, from, from + selected.length)
+    }
+
+    /**
+     * Where the selection of [selected] characters starts, from an editor that does not say it with its text:
+     * [before] is the text just read before it, [start] the place last reported. That report may be old (a tap
+     * or a deletion whose report is still on its way, #843):
+     * - less text than asked for reaches the field's start, so its length is the place (#842), with no read more
+     *   where the report or the keyboard's own edits say the same, or the report cannot be right;
+     * - more text is held against the field as the keyboard's edits leave it ([EditTrackingConnection.placeOf]).
+     * Only where neither tells is the editor asked for its selection (getExtractedText), and its answer taken
+     * when it can be right. Else the report's place, when that can be right (an editor that caps its answer), or
+     * null.
+     */
+    private fun placeOf(ic: InputConnection, before: String, selected: Int, start: Int, window: Int): Int? {
+        val known = (ic as? EditTrackingConnection)?.placeOf(before, selected)
+        if (before.length < window) {
+            if (start <= before.length || known == before.length) return before.length
+        } else if (known != null) {
+            return known
+        }
+        return askedPlace(ic, before, selected) ?: start.takeIf { it >= before.length }
+    }
+
+    /** Where the editor says its selection starts, in one read; null when it does not say, or [before] and [selected] say otherwise. */
+    private fun askedPlace(ic: InputConnection, before: String, selected: Int): Int? {
+        val request = ExtractedTextRequest().apply { hintMaxChars = LlmKeyboardService.REPORT_CHARS }
+        val answer = ic.getExtractedText(request, 0) ?: return null
+        val from = minOf(answer.selectionStart, answer.selectionEnd)
+        if (from < 0 || abs(answer.selectionEnd - answer.selectionStart) != selected) return null
+        return (answer.startOffset + from).takeIf { it >= before.length }
     }
 
     /**
@@ -166,7 +190,7 @@ object RewriteEdit {
      * of typing, a tap elsewhere or a deletion are still on their way rewrites the text where it is, not
      * where the old report puts it. An answer without its offset (-1, as the editor may give) must agree
      * with the reported selection, as before: of its length, and at its place where the start of the field
-     * shows.
+     * shows. With more text before the selection than read, its place is worked out ([placeOf], #843).
      *
      * With [reportFresh] (the selection reported with no edit sent since, #842) an answer that puts the
      * selection elsewhere is either newer than the report (a tap elsewhere whose report is still on its
@@ -193,7 +217,8 @@ object RewriteEdit {
         }
         if (start < 0 || to - from != length) return null
         if (from < window && from != start) return null
-        return Field(before, selected, after, start, start + length)
+        val at = placeOf(ic, before, length, start, window) ?: return null
+        return Field(before, selected, after, at, at + length)
     }
 
     /**
