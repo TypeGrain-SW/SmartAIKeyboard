@@ -136,7 +136,14 @@ SLIP_TWIN_MIN_LENGTH = 10
 # typed word is often another form; Corrector.Config.spellingSlipRareEnding), and the forms one ending
 # letter apart ("аборигенам", "аборигеном") would add some four thousand words for nothing.
 SLIP_TWIN_ENDING = 4
-# A second dictionary such a form must be in as well, per language: a Hunspell dictionary (word list and
+# The keyboard also puts an unknown word shorter than SLIP_TWIN_MIN_LENGTH right for one vowel written by its
+# sound, when no other word is near (#1122, Corrector.isClearSoundAlike: "дезайн"). The real forms of that
+# kind ("интраверт", "парезы") are too many to add as words: they are only left as typed, with the words of
+# REAL_WORDS_MARKER. These are that rule's letters, length and ending; before a last "ся" the ending is longer.
+SOUND_ALIKE_VOWELS = {'е': 'и', 'и': 'е', 'о': 'а', 'а': 'о'}
+SOUND_ALIKE_MIN_LENGTH = 6
+SOUND_ALIKE_ENDING = 3
+SOUND_ALIKE_REFLEXIVE = 'ся'# A second dictionary such a form must be in as well, per language: a Hunspell dictionary (word list and
 # affix file), pinned by commit and SHA-256, read with spylls (requirements.txt) and kept in CACHE. The
 # morphology dictionary has some misspellings as words ("преумножить", "непреступный", "намериваться"),
 # and a misspelling added would stay as typed. Used only to choose forms: no word of it is copied.
@@ -160,6 +167,8 @@ REAL_WORDS_NOTE = [
     '# dictionary word, and that the second dictionary of the tool lacks: real words or misspellings, so they are',
     '# not added to the dictionary, and the rarer words\' slip rule leaves them as typed (#848). Shared under',
     '# CC BY-SA 4.0 (a later version of the license); see NOTICE.txt.',
+    '# Also every form of 6 to 9 letters it has and the dictionary lacks, one vowel (е/и, о/а) before the last',
+    '# 3 letters from a dictionary word: the rule for one such vowel leaves them as typed (#1122).',
 ]
 # Heads the words of tools/dict_paradigms/as_typed/<lang>.txt, written after the ones found.
 HAND_NOTE = '# Kept by hand in tools/dict_paradigms/as_typed (not OpenCorpora data), copied with its comments:'
@@ -417,6 +426,25 @@ def slip_twins(m, words, known, left_out, slips):
                    for i, ch in enumerate(spelling[:-SLIP_TWIN_ENDING]) for meant in slips.get(ch, ())):
                 out.add(spelling)
     return sorted(out)
+
+
+def sound_alikes(m, words, known, left_out, slips):
+    """The forms of the morphology dictionary, spelt as found and with "е" for "ё", not [known] (folded) nor [left_out], that
+    become one of [words] with one vowel of SOUND_ALIKE_VOWELS changed where the keyboard's rule changes it
+    (#1122). Only the slips the language has in [slips]."""
+    folded = {m.fold(w) for w in words}
+    out = set()
+    for form in m.all_forms():
+        spelling, form = form, m.fold(form)
+        if not SOUND_ALIKE_MIN_LENGTH <= len(form) < SLIP_TWIN_MIN_LENGTH or form in known or form in left_out:
+            continue
+        ending = SOUND_ALIKE_ENDING + (len(SOUND_ALIKE_REFLEXIVE) if form.endswith(SOUND_ALIKE_REFLEXIVE) else 0)
+        for i, ch in enumerate(form[:-ending]):
+            meant = SOUND_ALIKE_VOWELS.get(ch)
+            if meant in slips.get(ch, ()) and form[:i] + meant + form[i + 1:] in folded:
+                out.update((spelling, form))
+                break
+    return out
 
 
 def drop_junk(lang, corpus, second):
@@ -755,6 +783,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     yo = [w for w in yo_words(m, lang, exact | set(out), excluded) if w not in exact and w not in out]
     for word in yo:
         out[word] = GENERATED_MIN_COUNT
+    alike = sound_alikes(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
+                         read_slips(spelling_path(lang)))
+    real_words = sorted(alike | set(real_words))
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
