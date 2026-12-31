@@ -1,6 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.sim.SimLanguage
+import com.github.dm17ryk.smartaikeyboard.sim.SimTypists
+import com.github.dm17ryk.smartaikeyboard.sim.Stroke
+import com.github.dm17ryk.smartaikeyboard.sim.TypingSimulator
 import java.io.File
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,11 +56,61 @@ class HebrewPrefixedSlipTest {
         }
     }
 
+    /** What the user's fixes teach: ח hit for י, and ם for ן, [times] each. */
+    private fun taught(times: Int) = TestData.corrector("he", withNames = true).also { c ->
+        c.personal = PersonalModel("he").apply { repeat(times) { learnFix("חד", "יד"); learnFix("לאם", "לאן") } }
+        assertTrue("learned", c.personal!!.confusionFactor('י', 'ח') < 1.0 && c.personal!!.confusionFactor('ן', 'ם') < 1.0)
+    }
+
     @Test
-    fun `rare words behind a prefix stay as typed`() {
+    fun `a slip the user often makes does not stand for the touch`() {
+        for (times in listOf(1, 8)) {
+            val own = taught(times)
+            for (word in listOf("החה", "ובכם")) {
+                assertEquals("$word after $times, no touches", null, own.correct(word).autoCorrection)
+                assertEquals("$word after $times, hit in the middle", null, own.correct(word, touches = touches(word, word, 0.0)).autoCorrection)
+            }
+            assertEquals("after $times, hit near its key", "היה", own.correct("החה", touches = touches("החה", "היה", 0.45)).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a letter picked with the lens stays`() {
+        val picked = touches("החה", "היה", 0.45).map { it?.copy(picked = true) }
+        assertEquals(null, he.correct("החה", touches = picked).autoCorrection)
+    }
+
+    /** The touches of the simulated typist on the rare words behind a prefix, where it hit every key meant. */
+    private val typedRight: List<Pair<String, List<Touch?>>> by lazy {
         val rare = File(TestData.resourceDir, "eval/heldout_he.txt").readLines(Charsets.UTF_8).map(String::trim)
             .filter { w -> w.all { it in 'א'..'ת' } && !he.inDictionary(w) && he.isKnown(w) }.distinct()
-        assertTrue("${rare.size} words", rare.size >= 1000)
-        assertEquals(emptyList<String>(), rare.mapNotNull { w -> he.correct(w, touches = touches(w, w, 0.0)).autoCorrection?.let { "$w -> $it" } })
+        val lang = SimLanguage.load("he")
+        val keyboard = lang.keyboard()
+        val typist = SimTypists.fitted(lang)(keyboard, Random(1187))
+        (0 until ROUNDS).flatMap { rare }.mapNotNull { w ->
+            val typed = TypingSimulator.type(w, keyboard, typist)
+            val letters = typed.strokes.filterIsInstance<Stroke.Letter>()
+            if (typed.slips.isNotEmpty() || letters.joinToString("") { it.text } != w) null else w to letters.map { it.touch }
+        }
+    }
+
+    private fun changed(corrector: Corrector) =
+        typedRight.mapNotNull { (w, touches) -> corrector.correct(w, touches = touches).autoCorrection?.let { "$w -> $it" } }
+
+    @Test
+    fun `right words behind a prefix stay, touched as the simulated typist touches them`() {
+        assertTrue("${typedRight.size} words", typedRight.size >= 2000)
+        val plain = changed(he)
+        val own = changed(taught(1))
+        val noMargin = changed(TestData.corrector("he", Corrector.Config(prefixedWordMargin = 0.0, prefixedWordMaxCost = 1.6), withNames = true))
+        println("PREFIXED right words changed: ${plain.size} $plain; after a learned confusion ${own.size} $own; with no margin ${noMargin.size}; of ${typedRight.size}")
+        assertTrue("$plain", plain.size <= MAX_CHANGED)
+        assertTrue("$own", own.size <= MAX_CHANGED)
+        assertTrue("the rule can act on these words: ${noMargin.size}", noMargin.size > 10 * MAX_CHANGED)
+    }
+
+    private companion object {
+        const val ROUNDS = 3
+        const val MAX_CHANGED = 0
     }
 }

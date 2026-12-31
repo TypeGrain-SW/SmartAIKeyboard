@@ -1820,11 +1820,11 @@ class Corrector(
                     if (fix.text != null) fix
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
-                } ?: prefixedPick(lower, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
+                } ?: prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
                     typedWordScore))
             }
-            else -> otherForm(lower, commonPick(lower, common, prefixedPick(lower, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount),
+            else -> otherForm(lower, commonPick(lower, common, prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount),
                 otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare, typedWordScore))
         }
         val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
@@ -2905,7 +2905,8 @@ class Corrector(
      * listed word. A word the user has written, learned or kept stays.
      */
     private fun prefixedPick(
-        typed: String, pool: List<Suggestion>, maxCost: Double, boldness: Double, afterOtherScript: Boolean, farKeyDiscount: (Suggestion) -> Double,
+        typed: String, touches: List<Touch?>?, pool: List<Suggestion>, maxCost: Double, boldness: Double, afterOtherScript: Boolean,
+        farKeyDiscount: (Suggestion) -> Double,
     ): Pick {
         val stays = Pick(null, Kept.KNOWN)
         if (wordPrefixes.isEmpty() || config.prefixedWordMargin.isInfinite() || lexicon.contains(typed) || userWords.holds(typed) ||
@@ -2914,8 +2915,18 @@ class Corrector(
         val pick = pickAutoCorrection(typed, pool, maxCost, own + config.prefixedWordMargin - boldness / 2,
             afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         val text = pick.text ?: return stays
-        val cost = pool.firstOrNull { it.text == text }?.cost ?: return stays
-        return if (cost <= config.prefixedWordMaxCost && lexicon.contains(text) && isNeighbourSlips(typed, text) && isOneEdit(typed, text)) pick else stays
+        return if (lexicon.contains(text) && isNeighbourSlips(typed, text) && isOneEdit(typed, text) && touchedNear(typed, text, touches)) pick else stays
+    }
+
+    /**
+     * Whether the one letter of [word] that [typed] has another for was hit near its own key: the touch alone costs no more
+     * than [Config.prefixedWordMaxCost]. Not the cost the candidates carry, which a slip the user has often made lowers for a
+     * key hit in its middle too; never without the letter's touch, nor for one picked with the lens (#1187).
+     */
+    private fun touchedNear(typed: String, word: String, touches: List<Touch?>?): Boolean {
+        val at = typed.indices.singleOrNull { typed[it] != word[it] } ?: return false
+        val touch = touches?.takeIf { it.size == typed.length }?.get(at) ?: return false
+        return !touch.picked && weightedCost(word, Typing(typed, touches, confusions = false)) <= config.prefixedWordMaxCost
     }
 
     /**
@@ -4712,10 +4723,12 @@ class Corrector(
      */
     private inner class Typing(
         val t: String,
-        private val touches: List<Touch?>?,
+        val touches: List<Touch?>?,
         private val farCap: Double = config.farSubCost,
         private val slips: SpellingSlips? = null,
         val freeSpaces: Boolean = false,
+        /** Whether the user's usual slips make a letter cheaper; false where the cost must say how the key was touched ([touchedNear]). */
+        private val confusions: Boolean = true,
     ) {
         private val me = habits
 
@@ -4746,7 +4759,7 @@ class Corrector(
             if (intended == typedCh) return 0.0
             if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
-            val byKeys = if (me == null) base else base * me.confusionFactor(intended, typedCh)
+            val byKeys = if (me == null || !confusions) base else base * me.confusionFactor(intended, typedCh)
             val bySound = slips?.cost(intended, typedCh, t.getOrNull(j - 2)) ?: return byKeys
             return minOf(byKeys, bySound)
         }
