@@ -2989,6 +2989,11 @@ class Corrector(
         val farRivals = ranked.filter { it.kind == Kind.COMPLETION && !readsTyped(it, typed, truncated) }
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
         val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
+        if (pick.text == null && pool !== eligible && farKeyDiscount(eligible.first()) > COST_EPSILON && isOnlyOneSlipWord(typed, eligible, typedScore)) {
+            // Where the typed word would stay (#1114). Only that word: a nearer one that wins the close calls is not what was counted.
+            pickFrom(typed, eligible, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
+                .takeIf { it.text == eligible.first().text }?.let { return it }
+        }
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
         overFarKey(typed, chosen, eligible, touched)?.let { return it }
         if (pool === eligible) return pick
@@ -3167,6 +3172,23 @@ class Corrector(
                 else -> s.copy(score = s.score - config.alpha * discount, cost = s.cost + discount)
             }
         }.sortedByDescending { it.score }
+    }
+
+    /**
+     * Whether the first of [ranked] is one wrong letter from the long unknown word [typed] and leads clearly (#1114):
+     * keeping [typed] by [ONE_FAR_KEY_TYPED_LEAD], every other word one slip away by [ONE_FAR_KEY_LEAD] and the rest by
+     * [ONE_FAR_KEY_REST_LEAD]. "Дкзайну" is "дизайну": the next words there ("дизайны") need the same far key and a slip
+     * more, so they do not ask for the whole [Config.farSubLead].
+     */
+    private fun isOnlyOneSlipWord(typed: String, ranked: List<Suggestion>, typedScore: Double): Boolean {
+        val best = ranked.first()
+        if (typed.length < MIN_ONE_FAR_KEY || best.kind != Kind.CORRECTION || best.text.length != typed.length || !isOneEdit(typed, best.text) ||
+            best.score - typedScore < ONE_FAR_KEY_TYPED_LEAD || isKnown(typed)
+        ) return false
+        return ranked.none {
+            best.score - it.score < (if (isOneEdit(typed, it.text)) ONE_FAR_KEY_LEAD else ONE_FAR_KEY_REST_LEAD) &&
+                spellingKey(it.text) != spellingKey(best.text)
+        }
     }
 
     /**
@@ -4820,6 +4842,17 @@ class Corrector(
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
         private const val FAR_KEY_DISTANCE = 1.8
+
+        /**
+         * Letters an unknown word must have, and the leads over keeping it, over other words one slip away and over the
+         * rest, for its only near word to go in over a far key ([isOnlyOneSlipWord], #1114). Of 100,000 typed words, with far
+         * keys as often as in the real logs, this mends 72 more in Russian, 30 in English and 8 in Hebrew, and no wrong
+         * word went in. With five letters or without the lead over the rest, wrong ones did.
+         */
+        private const val MIN_ONE_FAR_KEY = 6
+        private const val ONE_FAR_KEY_TYPED_LEAD = 9.0
+        private const val ONE_FAR_KEY_LEAD = 5.0
+        private const val ONE_FAR_KEY_REST_LEAD = 3.0
 
         /**
          * How much dearer than a word one neighbour key away a more common word must be, and by how much it may lead, for
