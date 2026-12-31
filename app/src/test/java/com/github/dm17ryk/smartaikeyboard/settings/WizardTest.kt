@@ -909,6 +909,42 @@ class WizardTest {
         assertOn(WizardPage.LANGUAGES, activity)
     }
 
+    /** Both log switches on from before the stats' consent had a version (#890): the words agreed to, nothing sent. */
+    private fun statsAskedAgain() = RelayPrefs(app).run {
+        logsAutoSend = true
+        logsWords = true
+        logsWordsConsent = LogChoice.WORDS_CONSENT_VERSION
+    }
+
+    @Test
+    fun `only the stats ticked, the words left on from before do not go`() {
+        statsAskedAgain()
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_choose)
+        box(activity, R.string.wizard_help_stats).performClick()
+        agreeTicked(activity)
+        assertOnly(HelpKind.STATS)
+        assertEquals(setOf(LogLevel.ANON), RelayLogs.sentLevels(app))
+    }
+
+    @Test
+    fun `Not now switches off what was left on from before and is not sent`() {
+        statsAskedAgain()
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        assertFalse(RelayPrefs(app).logsAutoSend)
+        assertFalse(RelayPrefs(app).logsWords)
+    }
+
+    @Test
+    fun `Not now keeps what the page showed as on`() {
+        WizardConsents.agree(app, setOf(HelpKind.STATS, HelpKind.WORDS))
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        assertEquals(setOf(LogLevel.ANON, LogLevel.WORDS), RelayLogs.sentLevels(app))
+        assertTrue(RelayLogs.wordsSent(app))
+    }
+
     @Test
     fun `a new phone starts with its own languages, one in use keeps its own`() {
         RuntimeEnvironment.setQualifiers("+ru-rRU")

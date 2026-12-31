@@ -130,7 +130,9 @@ enum class HelpKind { CRASHES, STATS, WORDS }
 
 /**
  * The wizard's consents (#1180). They write what the switches of Help & feedback and their dialogs write, through
- * the same calls, and only from [agree]: the page itself says what is sent, so no dialog follows.
+ * the same calls: the page itself says what is sent, so no dialog follows. Only [agree] turns anything on. What the
+ * page offered (all that [isOn] denies) and the answer does not take is switched off, also where a switch was left on
+ * from an older consent: otherwise a newer consent to another kind would set it going again.
  */
 internal object WizardConsents {
 
@@ -146,13 +148,14 @@ internal object WizardConsents {
 
     /**
      * The user tapped the button that says they agree and are old enough: stores the age answer and turns on
-     * [kinds]; one already on stays as it was. The corrected words go on top of the stats, never alone. False,
-     * and nothing on, when the age check does not allow it.
+     * [kinds]; one already on stays as it was, and one offered but not in [kinds] is switched off first. The corrected
+     * words go on top of the stats, never alone. False, and nothing on, when the age check does not allow it.
      */
     fun agree(context: Context, kinds: Set<HelpKind>): Boolean {
         if (!RelayLogs.available || kinds.isEmpty() || blocked(context)) return false
         if (AgeGate.state(context) != AgeState.OLD_ENOUGH) AgeGate.answer(context, oldEnough = true)
         if (!AgeGate.allowsOptIn(context)) return false
+        switchOff(context, offered(context) - kinds)
         if (HelpKind.CRASHES in kinds && !isOn(context, HelpKind.CRASHES)) turnOnCrashReports(context)
         if (HelpKind.STATS in kinds && !isOn(context, HelpKind.STATS)) {
             RelayLogs.setStats(context, true)
@@ -160,6 +163,22 @@ internal object WizardConsents {
         }
         if (HelpKind.WORDS in kinds && isOn(context, HelpKind.STATS) && !isOn(context, HelpKind.WORDS)) RelayLogs.setWords(context, true)
         return true
+    }
+
+    /** "Not now": nothing the page offered goes from now on; what was on already stays. */
+    fun notNow(context: Context) = switchOff(context, offered(context))
+
+    /** What the page asks about: everything not on under today's consent. */
+    private fun offered(context: Context): Set<HelpKind> = HelpKind.entries.filter { !isOn(context, it) }.toSet()
+
+    /**
+     * Switches [kinds] off as their own switches in Help & feedback do: their logs waiting on the phone are deleted,
+     * and crashes kept only to be sent by themselves. The words first: the stats take them along anyway.
+     */
+    private fun switchOff(context: Context, kinds: Set<HelpKind>) {
+        if (HelpKind.WORDS in kinds) RelayLogs.setWords(context, false)
+        if (HelpKind.STATS in kinds) RelayLogs.setStats(context, false)
+        if (HelpKind.CRASHES in kinds && RelayPrefs(context).autoSend) turnOffCrashReports(context)
     }
 
     /** The user said they are younger: stored as the age question stores it, which keeps everything off. */

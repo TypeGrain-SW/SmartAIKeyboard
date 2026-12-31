@@ -311,7 +311,12 @@ private fun helpPart(host: SettingsHost): WizardPart {
             host.goNext()
         }
     }
-    val notNow = ctx.wideButton(ctx.getString(R.string.wizard_help_not_now), tonal = true) { whenSettled { host.goNext() } }
+    val notNow = ctx.wideButton(ctx.getString(R.string.wizard_help_not_now), tonal = true) {
+        whenSettled {
+            WizardConsents.notNow(ctx)
+            host.goNext()
+        }
+    }
     val view = ctx.column {
         // No sign here: the whole text should be seen at once.
         addTop(null, R.string.wizard_help_title, if (choosing) R.string.wizard_help_choose_intro else R.string.wizard_help_intro)
