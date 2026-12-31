@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -49,6 +50,15 @@ class HebrewMarkSlipTest {
     fun `a word with a mark that the user added stays`() {
         val own = TestData.corrector("he").apply { addUserWord("של״", WordSource.UNDO) }
         assertEquals(null, own.slippedMark("של״"))
+    }
+
+    @Test
+    fun `the user's own writing and fixes of the word with the mark count`() {
+        fun with(learn: PersonalModel.() -> Unit) = TestData.corrector("he").also { it.personal = PersonalModel("he").apply(learn) }
+        assertEquals("אלך", with {}.slippedMark("אל״"))
+        assertEquals("the same fix by hand", "אלך", with { learnFix("אל״", "אלך") }.slippedMark("אל״"))
+        assertEquals("another fix by hand", null, with { learnFix("אל״", "אל") }.slippedMark("אל״"))
+        assertEquals("a word the user writes", null, with { learnWord(null, "אל״") }.slippedMark("אל״"))
     }
 
     @Test

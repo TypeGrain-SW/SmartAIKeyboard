@@ -1249,7 +1249,7 @@ class Corrector(
     /**
      * The word meant by [typed], Hebrew letters and a gershayim at the end, where the final kaf's key is beside the mark's:
      * the listed word with that letter ("של״" is "שלך", #1187), which the mark alone had kept from being checked. Null for a
-     * word the user added or kept. The caller keeps a mark that closes a quote. In simulated typing (tuning half, about
+     * word the user added, kept or has written, or one they fix by hand to something else. The caller keeps a mark that closes a quote. In simulated typing (tuning half, about
      * 30,000 Hebrew words) it mends 71 words, puts in 2 other wrong ones and changes no right word.
      */
     fun slippedMark(typed: String): String? {
@@ -1257,8 +1257,9 @@ class Corrector(
         if ((geometry.neighbourDistance(FINAL_KAF, GERSHAYIM) ?: Double.MAX_VALUE) > NEIGHBOUR_KEY_DISTANCE) return null
         val lower = typed.lower()
         val stem = lower.dropLast(1)
-        if (!stem.all { it in 'א'..'ת' } || userWords.holds(lower) || keptWords.holds(lower)) return null
-        return (stem + FINAL_KAF).takeIf(lexicon::contains)
+        if (!stem.all { it in 'א'..'ת' } || userWords.holds(lower) || keptWords.holds(lower) || (habits?.wordCount(lower) ?: 0.0) > 0.0) return null
+        val fix = stem + FINAL_KAF
+        return fix.takeIf { lexicon.contains(fix) && habits?.fixesOf(lower).orEmpty().all { it == fix } }
     }
 
     /**
