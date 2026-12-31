@@ -1058,7 +1058,8 @@ class DynamicKeyboardView(
 
     /** The room between the halves: no key, and nothing for a screen reader. It takes what the halves leave. */
     private fun addSplitGap(row: LinearLayout) {
-        val gap = View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val between = rowWidthPx() - 2 * halfPx(split ?: return)
+        val gap = SplitGap(context, SplitLayout.reachPx(between, letterCellPx()))
         row.addView(gap, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
     }
 
@@ -1081,8 +1082,8 @@ class DynamicKeyboardView(
         }
     }
 
-    /** A plain view in a row is the gap between the halves: every key is a cell, a button or the space bar. */
-    private fun isSplitGap(v: View): Boolean = v.javaClass == View::class.java
+    private fun isSplitGap(v: View): Boolean = v is SplitGap
+
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
         // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]

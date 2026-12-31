@@ -39,4 +39,11 @@ class SplitLayoutTest {
         assertEquals(false, SplitLayout.fits(599.9f))
         assertEquals(true, SplitLayout.fits(600f))
     }
+
+    @Test
+    fun `a half takes presses one key into the gap, never past its middle`() {
+        assertEquals(40, SplitLayout.reachPx(gapPx = 300, keyPx = 40))
+        assertEquals(20, SplitLayout.reachPx(gapPx = 40, keyPx = 40))
+        assertEquals(0, SplitLayout.reachPx(gapPx = 0, keyPx = 40))
+    }
 }

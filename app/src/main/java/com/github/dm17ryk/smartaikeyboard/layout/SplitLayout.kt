@@ -27,6 +27,15 @@ object SplitLayout {
     fun fits(windowDp: Float): Boolean = windowDp >= MIN_WINDOW_DP
 
     /**
+     * How far into a gap of [gap] a half's inner keys still take a press: one key's width ([key]), where the
+     * standard keyboard has the next key, and never past the gap's middle. In any one unit.
+     */
+    fun reach(gap: Double, key: Double): Double = minOf(key, gap / 2).coerceAtLeast(0.0)
+
+    /** [reach] in whole pixels. */
+    fun reachPx(gapPx: Int, keyPx: Int): Int = reach(gapPx.toDouble(), keyPx.toDouble()).toInt()
+
+    /**
      * Parts [keys] in the middle. With [doubleMiddle] the middle letter of an odd row, or the two of an even
      * one, stand on both halves, so both have as many keys; without it an odd row's middle key is on the left.
      */

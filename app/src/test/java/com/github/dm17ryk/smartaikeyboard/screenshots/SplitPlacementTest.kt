@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
@@ -49,8 +50,29 @@ class SplitPlacementTest(private val case: SplitCase) {
                 val width = (row.last().parent as View).width
                 assertEquals("at the right edge", width - (row.last().parent as View).paddingRight, row.last().right)
             }
+            val reach = minOf(rows[1].first { it is GapFrame && it.width > 0 }.width, gaps[0].width / 2)
+            for ((row, gap) in (0 until keyboard.keysContainer.childCount).mapNotNull { keyboard.keysContainer.getChildAt(it) as? ViewGroup }.zip(gaps)) {
+                val cells = (0 until row.childCount).map(row::getChildAt).filterIsInstance<GapFrame>()
+                val before = cells.single { it.right == gap.left }
+                val after = cells.single { it.left == gap.right }
+                // Just past a half's inner edge the press is that half's key; the middle of the gap types nothing.
+                assertEquals(listOf(before), pressed(row, gap.left + 2f))
+                assertEquals(listOf(after), pressed(row, gap.right - 2f))
+                if (gap.width > 3 * reach) assertEquals(emptyList<View>(), pressed(row, (gap.left + gap.right) / 2f))
+            }
             assertEquals(emptyList<String>(), LayoutChecks.keys(keyboard.keysContainer, density) + LayoutChecks.fitsWindow(keyboard.input))
         }
+    }
+
+    /** The cells of [row] whose key is down under a finger at [x]; the finger is then taken away. */
+    private fun pressed(row: ViewGroup, x: Float): List<View> {
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, row.height / 2f, 0)
+        row.dispatchTouchEvent(down)
+        val cells = (0 until row.childCount).map(row::getChildAt).filter { cell -> cell is GapFrame && descendants(cell).any { it.isPressed } }
+        down.action = MotionEvent.ACTION_CANCEL
+        row.dispatchTouchEvent(down)
+        down.recycle()
+        return cells
     }
 
     companion object {

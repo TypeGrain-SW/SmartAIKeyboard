@@ -144,7 +144,19 @@ internal class SimKeyboard(
             .keys.toList()
     }
 
-    fun hit(x: Double, y: Double): Hit {
+    /** As SplitGap does it: a press just past a half's inner edge lands on that edge. */
+    private fun intoHalf(x: Double): Double {
+        if (rects.isEmpty()) return x
+        val reach = SplitLayout.reach(rightStart - half, 1.0)
+        return when {
+            x >= half && x < half + reach -> half - INSIDE
+            x < rightStart && x >= rightStart - reach -> rightStart
+            else -> x
+        }
+    }
+
+    fun hit(at: Double, y: Double): Hit {
+        val x = intoHalf(at)
         val r = floor(y / ROW_HEIGHT + 0.5).toInt()
         return when {
             r < 0 -> Hit.Off
@@ -191,5 +203,6 @@ internal class SimKeyboard(
         const val SPLIT_SPACE_END = 0.68
         /** Keys side by side or diagonally next to each other in the next row. */
         const val NEIGHBOUR_DISTANCE = 1.6
+        private const val INSIDE = 1e-6
     }
 }

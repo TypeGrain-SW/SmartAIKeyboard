@@ -7,6 +7,7 @@ On a tablet, or a phone turned sideways, the keyboard can part in two halves at 
 Test:
 - Turn a tablet sideways, open the tools (grid button), tap Modes and pick Split.
 - Type with both thumbs, a middle letter (T, Y, G, V) once on each half. Try a space on each half.
+- Tap just past the inner edge of a half (beside H or G): that key types. Tap the middle of the gap: nothing happens.
 - Open the numbers and the symbols, the emoji and the clipboard, then go back to the letters.
 - Settings > Typing > Keyboard mode: change the gap and turn off the middle letters on both halves.
 - Turn a phone upright with Split picked for upright: the standard keys are shown, and the choice is kept.
