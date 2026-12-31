@@ -6,6 +6,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -25,6 +26,10 @@ import org.junit.Test
  * The gate: no number of [TODAY] may get worse by more than its margin. The margin is the noise: twice the
  * standard deviation of the number over groups of as many seeds as CI types, and at least one word.
  * A change that makes a number better raises it here. The FROZEN rows judge a change; never tune on them.
+ *
+ * "other" leaves out an English word that only got the Hebrew prefix the message really has ([MixedRun.isPrefixMend],
+ * #1168): 35 of 36 of the cases it counted with that fix were correct mends, and the owner agreed on 2026-12-31. Their
+ * number is printed on a line of its own. No limit was changed for it.
  *
  * To measure the noise and print a new [TODAY] (long, skipped otherwise): `MIXED_GROUPS=20` in the environment and
  * `./gradlew :app:testDebugUnitTest --tests "*MixedMessagesEvalTest.measure*"`; with `MIXED_NEWER_FIT=1` for [TODAY_NEWER_FIT].
@@ -136,6 +141,33 @@ class MixedMessagesEvalTest {
     private fun runs(message: List<MixedWord>): List<String> =
         message.map { w -> w.text.lowercase().filter { it.isLetterOrDigit() } }.windowed(RUN).map { it.joinToString(" ") }
 
+    /** The count "into the other language" leaves out a right Hebrew prefix and nothing else (#1168). */
+    @Test
+    fun `only the prefix the message has is left out of the words turned into the other language`() {
+        val word = MixedWord(listOf(MixedPart("ה-", "he"), MixedPart("update", "en")))
+        val en = SimLanguage.load("en").corrector
+        val he = SimLanguage.load("he").corrector
+        fun turned(before: String, after: String) = MixedRun.turnedInto(before, after, en, he)
+        // Right: the word as meant, its own slip mended too, or left as typed.
+        for ((before, after) in listOf("נ-update" to "ה-update", "נ-updste" to "ה-update", "נ-updste" to "ה-updste")) {
+            assertTrue("$before -> $after is seen", turned(before, after))
+            assertTrue("$before -> $after is left out", MixedRun.isPrefixMend(word, before, after))
+        }
+        // Counted: another prefix, a changed English word, a Hebrew word for the English one, one more Hebrew word.
+        for ((before, after) in listOf(
+            "נ-update" to "מ-update", "ה-update" to "ב-update", "נ-update" to "ה-upset", "נ-update" to "ה-שלום",
+            "ה-update" to "ה-שלום", "נ-update" to "ה-update שלום", "נ-update" to "הבית",
+        )) {
+            assertTrue("$before -> $after is seen", turned(before, after))
+            assertFalse("$before -> $after is counted", MixedRun.isPrefixMend(word, before, after))
+        }
+        // A word with no prefix in the message has none to put right.
+        val plain = MixedWord(listOf(MixedPart("update", "en")))
+        assertFalse(MixedRun.isPrefixMend(plain, "update", "ה-update"))
+        assertFalse(MixedRun.isPrefixMend(word, null, "ה-update"))
+        assertFalse(MixedRun.isPrefixMend(word, "נ-update", null))
+    }
+
     @Test
     fun `letters tell the language only when the pages differ`() {
         val ruEn = MixedPair("ru", "en")
@@ -187,6 +219,9 @@ class MixedMessagesEvalTest {
                 Metric.FIXED to Share(s.fixedPct, s.typos), Metric.BROKEN to Share(s.brokenPct, s.words - s.typos),
                 Metric.OTHER to Share(t.toOtherPct, s.words), Metric.GUESS to Share(t.guessPct, t.guesses),
             )
+            // Always, also where the rest is not printed: what "other" leaves out is not hidden.
+            if (t.prefixMends.isNotEmpty()) println("MIXED $name $lang, ${if (fit === SimTypists.modelOf20261211) "older" else "newer"} fit: " +
+                "Hebrew prefixes put right, not counted as into the other language: ${t.prefixMends.size}: ${t.prefixMends}")
             if (!print) continue
             println(("MIXED $name $lang: ${s.words} words, ${s.typos} typos, fixed %.1f%%, right words changed %.2f%%, " +
                 "into the other language ${t.toOther}, language guessed %.1f%% of ${t.guesses}").format(s.fixedPct, s.brokenPct, t.guessPct))

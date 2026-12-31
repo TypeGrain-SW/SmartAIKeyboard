@@ -107,8 +107,10 @@ internal enum class PageHabit(val label: String) {
 internal class MixedTally(val lang: String, typist: String) {
     /** The words typed on their own page, counted as [SimRun] counts them. */
     val sim = SimTally(lang, typist)
-    /** Of those, the words the correction changed into a word of the other language only. */
+    /** Of those, the words the correction changed into a word of the other language only, but for [prefixMends]. */
     var toOther = 0
+    /** The words of which only a wrong Hebrew prefix was put right ([MixedRun.isPrefixMend], #1168): not in [toOther]. */
+    val prefixMends = ArrayList<String>()
     /** The parts of words with a language, the wrong page's too, and how many the guess had right. */
     var guesses = 0; var guessedRight = 0
     /** Words typed on the wrong page ([PageHabit.LATE]); changed at all; changed into a word of that page's language. */
@@ -231,21 +233,38 @@ internal object MixedRun {
             val own = if (i in typed.wrongPage) pair.main else lang
             val other = pair.languages.first { it != own }
             val turned = before[i] != after[i] && turnedInto(before[i], after[i], correctorOf(own), correctorOf(other))
-            if (turned) t.toOtherExamples += "${word.text}: ${before[i]} -> ${after[i]}"
+            val change = "${word.text}: ${before[i]} -> ${after[i]}"
+            val mend = turned && i !in typed.wrongPage && isPrefixMend(word, before[i], after[i])
+            if (mend) t.prefixMends += change else if (turned) t.toOtherExamples += change
             if (i in typed.wrongPage) {
                 t.wrongPage++
                 if (before[i] != after[i]) t.wrongPageChanged++
                 if (turned) t.wrongPageToOther++
             } else {
                 t.sim.add(word.text, before[i], after[i], lostPress = i in typed.lost)
-                if (turned) t.toOther++
+                if (turned && !mend) t.toOther++
                 onWord?.invoke(WordTyped(word, before[i], after[i], typed.slips[i], typed.own[i]))
             }
         }
     }
 
+    /**
+     * Whether the change of an English [word] is only that it got the very Hebrew prefix the message has there: "נ-update"
+     * became "ה-update" (#1168). [turnedInto] takes each such mend for harm, as the prefix is a Hebrew word that was not
+     * there before; 35 of the 36 cases it counted with that fix were correct mends, so the owner agreed on 2026-12-31
+     * to leave these out. Nothing else is left out: not another prefix, a Hebrew part besides it, or an
+     * English part changed into anything but the word meant.
+     */
+    internal fun isPrefixMend(word: MixedWord, before: String?, after: String?): Boolean {
+        if (before == null || after == null || word.parts.size != 2 || word.lang != "en" || word.parts[0].lang != "he") return false
+        val prefix = word.parts[0].text
+        if (!prefix.endsWith('-') || !after.startsWith(prefix) || before.startsWith(prefix)) return false
+        // As meant, or the English part exactly as it was typed, its own slip left.
+        return after == word.text || '-' in before && after.removePrefix(prefix) == before.substringAfter('-')
+    }
+
     /** Whether [after] has a word that only the [other] language knows and that was not there [before]. */
-    private fun turnedInto(before: String?, after: String?, own: Corrector, other: Corrector): Boolean {
+    internal fun turnedInto(before: String?, after: String?, own: Corrector, other: Corrector): Boolean {
         val had = wordsIn(before).toSet()
         return wordsIn(after).any { it !in had && other.isKnown(it) && !own.isKnown(it) }
     }
