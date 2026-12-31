@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import android.os.Build
 import android.text.BidiFormatter
 import android.text.Editable
 import android.text.InputType
@@ -87,7 +88,7 @@ internal fun searchable(host: SettingsHost, search: SettingsSearch, home: View):
         // Not learned from, and no full screen editor over the results when the phone is sideways.
         imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         isSaveEnabled = false
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         setText(if (search.aside) "" else search.text)
         setOnEditorActionListener { v, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) v.hideKeyboard()
