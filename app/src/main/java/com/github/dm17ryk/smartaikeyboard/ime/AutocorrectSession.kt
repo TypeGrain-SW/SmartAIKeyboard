@@ -1729,8 +1729,8 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        // A gershayim typed for the final kaf beside it is checked (#1187), unless it closes a quote.
-        val slippedMark = correctionEnabled && corrector()?.slippedMark(asTyped) != null && !closesQuote(asTyped)
+        // A gershayim typed for the final kaf beside it is checked (#1187), unless it closes a quote or was picked with the lens.
+        val slippedMark = correctionEnabled && touches.lastOrNull()?.picked != true && corrector()?.slippedMark(asTyped) != null && !closesQuote(asTyped)
         val checkable = correctionEnabled && !cut && (!attached || behind != null) && (slippedMark || !hasUncheckedMark(asTyped)) && emojiCodeAt() == null && !emoticon
         // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
         // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",

@@ -52,6 +52,12 @@ class HebrewMarkSlipTest {
     }
 
     @Test
+    fun `a gershayim picked with the lens stays`() {
+        val picked = listOf(Stroke.Letter("ש", Touch(0f, 0f)), Stroke.Letter("ל", Touch(0f, 0f)), Stroke.Letter("״", Touch(0f, 0f, picked = true)), Stroke.Space)
+        assertEquals("של״", text(picked))
+    }
+
+    @Test
     fun `a word with its mark put right is not joined with the word before`() {
         assertEquals("וי הפוך", text(strokes("וי"), strokes("הפו״")))
     }
