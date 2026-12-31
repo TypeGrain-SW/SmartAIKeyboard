@@ -645,6 +645,7 @@ class LlmKeyboardService : InputMethodService() {
         val sysLang = resources.configuration.locales[0].language
         currentLangIndex = languages.indexOfFirst { page -> page.all.any { it.id.equals(sysLang, true) } }.coerceAtLeast(0)
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
+        dyn.onKeyDown = ::prepareWordEnd
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
             LongPressPicks.of(this),
@@ -3959,6 +3960,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun requestSuggestions(word: String) {
         val generation = suggestionGeneration.incrementAndGet()
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
+        endsWith = null
         if (word.isNotEmpty()) lettersAsked = null
         val cursorWordWasShown = cursorWordShown
         cursorWordShown = false
@@ -4016,6 +4018,7 @@ class LlmKeyboardService : InputMethodService() {
                 // As Space asks it, so Space finds the answer worked out already.
                 fun ask() = reading?.correct(checked, touches, autoCapital, ownCapital)?.result
                     ?: corrector.correct(checked, context, touches, autoCapital, before.cue, ownCapital, before.said)
+                endsWith = reading?.lead?.corrector ?: corrector
                 val asked = if (session.wordStandsAlone && !session.madeFromDictated) languages.getOrNull(currentLangIndex)?.let { wrongLetterLists.asked(it, languages) } else null
                 val letters = asked?.let {
                     LettersAsked(word, it, corrector, touches) { ask() }
@@ -4039,6 +4042,21 @@ class LlmKeyboardService : InputMethodService() {
                 }
             }
         }
+    }
+
+    /** The corrector that will read the word being typed when it ends ([prepareWordEnd]); null with no such word, so it is not kept. */
+    private var endsWith: Corrector? = null
+
+    /**
+     * A finger went down on a key (#1177): when the key ends the word (Space and Enter, null, or a mark), the searches for
+     * a word that a space cut in two start on the suggestions' thread, before the finger is lifted and the key comes.
+     * Once for each word, not for each letter: they cost as much as the word's own search.
+     */
+    private fun prepareWordEnd(text: String?) {
+        if (text != null && isWordPart(text)) return
+        val searches = session.mergesAhead(endsWith ?: return) ?: return
+        val generation = suggestionGeneration.get()
+        suggestionWorker.executeOrDrop { if (suggestionGeneration.get() == generation) searches() }
     }
 
     /** The strip shows the fix offered for the word before the last one ([AutocorrectSession.recheckOffered]). */
