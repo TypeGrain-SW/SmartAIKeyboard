@@ -273,7 +273,8 @@ internal fun Context.navRow(
             text = title
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
         })
-        addView(TextView(context).apply {
+        // A search result (#60) may have none.
+        if (description.isNotEmpty()) addView(TextView(context).apply {
             text = description
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             alpha = 0.7f

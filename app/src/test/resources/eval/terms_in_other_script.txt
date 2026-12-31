@@ -1,0 +1,87 @@
+# Technical terms, product names and abbreviations as they stand inside Russian and Hebrew messages (#1167).
+# Only those the English dictionary does not know are counted. Written by hand; no text of any user.
+# languages, tools and libraries
+regex kotlin gradle groovy scala golang rustc numpy scipy pytorch tensorflow keras jupyter conda anaconda cython pypy
+django fastapi uvicorn gunicorn celery redis rabbitmq kafka zookeeper postgres postgresql mysql sqlite mariadb mongodb cassandra clickhouse
+nginx apache haproxy traefik envoy istio kubectl kubernetes minikube helm terraform ansible vagrant packer jenkins gitlab github gitea bitbucket
+webpack vite rollup esbuild babel eslint prettier vitest jest cypress selenium playwright puppeteer
+nodejs deno bun npm npx yarn pnpm nuxt nextjs svelte vuejs angular reactjs redux mobx zustand tailwind postcss
+typescript javascript coffeescript wasm webgl webrtc websocket websockets graphql grpc protobuf thrift avro parquet
+junit mockito robolectric espresso kotest mockk testng pytest unittest tox mypy pylint flake8 ruff pydantic
+dagger hilt retrofit okhttp moshi gson jackson coroutines jetpack androidx proguard dexer logcat adb fastboot
+xcode swiftui uikit cocoapods carthage objc clang llvm gcc cmake makefile ninja bazel meson conan vcpkg
+qt gtk wxwidgets electron tauri cordova ionic xamarin blazor wpf winforms dotnet nuget linq roslyn
+laravel symfony composer phpunit wordpress drupal joomla magento shopify prestashop opencart bitrix woocommerce
+rails sinatra rspec bundler rubygems jekyll hugo gatsby hexo ghost astro
+unity godot unreal blender photoshop illustrator figma sketch zeplin canva miro notion trello jira confluence asana
+slack discord telegram whatsapp viber signal skype zoom teams webex jitsi mattermost
+# operating systems, shells and commands
+ubuntu debian fedora centos archlinux manjaro alpine gentoo opensuse freebsd openbsd macos ios ipados watchos
+bash zsh fish tmux vim neovim emacs nano htop btop grep egrep ripgrep awk sed xargs curl wget rsync scp ssh sshd sudo chmod chown
+systemd systemctl journalctl crontab cron dmesg lsof strace ltrace gdb lldb valgrind perf iptables nftables ufw
+wsl powershell cmdlet winget choco scoop cygwin mingw msys winscp filezilla
+stdin stdout stderr argv env dotenv localhost loopback symlink inode initrd grub uefi bios
+# networks and security
+dns dhcp tcp udp icmp http https ftp sftp smtp imap pop3 ldap saml oauth openid jwt cors csrf xss sqli
+vlan wlan wpa wps ssid lte gsm nfc ble zigbee mqtt lorawan modbus rfid
+wireguard openvpn vpn ipsec tailscale zerotier cloudflare akamai fastly vercel netlify heroku
+letsencrypt certbot openssl keystore truststore keychain yubikey totp fido webauthn bcrypt scrypt argon2 sha256 md5 hmac aes rsa ecdsa
+nmap wireshark metasploit burpsuite hashcat sqlmap nessus snort suricata fail2ban
+# data and models
+gpt chatgpt openai anthropic claude gemini copilot midjourney dalle llama mistral qwen deepseek ollama huggingface langchain
+llm llms rag embeddings tokenizer softmax relu gelu lora qlora gguf ggml onnx tflite cuda cudnn rocm vulkan opencl opengl
+pandas matplotlib seaborn plotly sklearn xgboost lightgbm catboost opencv yolo yolov8 resnet vgg imagenet mnist
+airflow dbt snowflake databricks bigquery redshift tableau powerbi looker metabase grafana kibana logstash elasticsearch prometheus loki datadog sentry
+hadoop hdfs mapreduce hive presto trino flink etl olap oltp nosql dynamodb firestore firebase supabase
+# hardware
+ssd hdd nvme sata pcie usb hdmi dvi vga ddr4 ddr5 gddr6 ram rom eeprom fpga asic gpu cpu tpu npu soc
+nvidia radeon geforce rtx gtx ryzen intel amd qualcomm snapdragon mediatek exynos tegra
+raspberry arduino esp32 esp8266 stm32 atmega jtag uart gpio i2c spi
+xiaomi redmi poco huawei honor oppo vivo realme oneplus samsung asus lenovo thinkpad macbook imac ipad airpods logitech
+synology qnap ubiquiti mikrotik zyxel dlink tplink keenetic netgear
+# services, shops and brands
+aliexpress ozon wildberries avito yandex mailru vkontakte rutube dzen kinopoisk tinkoff sberbank qiwi
+paypal stripe revolut payoneer wolt yango gett moovit waze bezeq cellcom hapoalim leumi maccabi clalit
+netflix spotify youtube tiktok instagram facebook linkedin pinterest reddit twitch vimeo snapchat tumblr
+gmail outlook protonmail thunderbird dropbox onedrive icloud evernote obsidian todoist
+ikea lidl decathlon zara adidas nike puma reebok
+steam gog playstation xbox nintendo minecraft roblox fortnite dota valorant skyrim witcher
+binance coinbase kraken metamask ethereum bitcoin litecoin dogecoin solana tether usdt usdc btc eth
+# abbreviations and words of the trade
+api apis sdk ndk apk aab ipa aar jvm jdk jre jni jit aot gc crud rest soap rpc mvp mvvm mvc mvi solid kiss dry yagni
+ci cd cicd devops sre qa uat poc kpi okr crm erp cms saas paas iaas b2b b2c roi seo smm ctr cpc cpm ux ui
+json yaml toml xml html css scss csv tsv pdf svg png jpg jpeg webp gif mp3 mp4 mkv avi flac heic heif
+utf8 ascii unicode uuid guid url uri urls ip ipv4 ipv6 mac cidr nat
+async await mutex semaphore refactor linter autocomplete autocorrect changelog readme monorepo repo repos config configs
+boolean enum enums struct structs params param args kwargs ctx req res init func impl
+diff diffs rebase cherrypick stash upstream submodule gitignore gitattributes hotfix rollback
+frontend backend fullstack middleware microservice microservices serverless hypervisor
+kebab snakecase camelcase lorem ipsum foobar baz qux
+backlog scrum kanban standup retro sprint epic storypoint timebox
+lgtm wip asap fyi imho afaik tldr eta tbd nda sla slo
+# more names of packages and products
+lodash axios jquery bootstrap antd vuetify quasar pinia vuex rxjs ngrx
+sqlalchemy alembic psycopg asyncpg aiohttp httpx starlette tornado bottle scrapy
+hibernate lombok mapstruct liquibase flyway quarkus micronaut vertx netty tomcat jetty wildfly
+prisma typeorm sequelize knex mongoose nestjs koa fastify hapi strapi
+celeryd supervisord runit monit nagios zabbix icinga cacti munin
+vmware virtualbox proxmox qemu kvm xen esxi hyperv podman buildah skopeo containerd runc
+minio ceph gluster zfs btrfs ext4 xfs ntfs exfat lvm luks
+consul vault nomad etcd argocd fluxcd tekton spinnaker teamcity bamboo circleci travis drone
+sonarqube snyk trivy dependabot renovate codecov coveralls
+nixos nixpkgs homebrew macports chocolatey flatpak snapd appimage
+ffmpeg gstreamer vlc obs handbrake audacity gimp inkscape krita darktable
+openwrt pfsense opnsense pihole adguard unbound dnsmasq
+hass homeassistant esphome tasmota sonoff shelly tuya zigbee2mqtt nodered
+retroarch emulationstation dolphin yuzu ryujinx
+stackoverflow leetcode codeforces hackerrank coursera udemy skillbox geekbrains habr
+webstorm pycharm intellij goland clion datagrip rubymine phpstorm rider vscode vscodium notepad sublime
+sberid gosuslugi alfabank raiffeisen mos aeroflot utair pobeda
+mercusys tenda totolink aqara roborock dreame ecovacs dyson
+kindle kobo onyx pocketbook remarkable
+gorilla chacha wasmtime wasmer emscripten binaryen
+tesseract whisper vosk kaldi piper coqui silero
+crc32 zstd lz4 brotli gzip bzip2 xz tarball
+gitops finops mlops aiops secops llmops
+pgbouncer pgadmin psql redisinsight dbeaver
+wagmi ethers solidity hardhat truffle ganache

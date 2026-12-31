@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard
 import android.app.Activity
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.settings.PageContent
+import com.github.dm17ryk.smartaikeyboard.settings.SearchEntry
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.column
@@ -35,6 +36,9 @@ object Distribution {
     /** No Updates on About: Play updates the app. */
     @Suppress("UNUSED_PARAMETER")
     fun updatesSection(host: SettingsHost): PageContent? = null
+
+    /** No page of its own, so nothing more for the settings search (#60). */
+    internal val searchEntries: List<SearchEntry> = emptyList()
 
     /** No move card: Play installs only the new application id, and nothing is moved to it (#456). */
     @Suppress("UNUSED_PARAMETER")
