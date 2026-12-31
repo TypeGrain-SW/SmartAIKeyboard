@@ -793,4 +793,24 @@ class PersonalDataTest {
             assertEquals(lang, "пёсик", newStore().loadWords(lang)!!.removedEntries().single { it.word == "превед" }.note)
         }
     }
+
+    @Test
+    fun `an import the store did not take loses nothing learned and not saved yet (#750)`() {
+        var letGo = 0
+        val store = newStore()
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { letGo++ })
+        val ru = data.getNow("ru")
+        ru.words.add("своё", WordSource.HAND, 5L) // not saved yet
+        fun sql(text: String) = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(text) }
+        sql("CREATE TRIGGER refuse BEFORE INSERT ON learned_word BEGIN SELECT RAISE(ABORT, 'injected'); END")
+        val backup = LearnedWords().apply { add("backup", WordSource.TYPED, 5L) }
+        assertFalse(data.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        assertSame("the keyboard's words stay with the owner", ru, data.loadedOrNull("ru"))
+        assertEquals("nothing was let go", 0, letGo)
+
+        sql("DROP TRIGGER refuse")
+        data.saver.saveNow()
+        data.await()
+        assertTrue("своё" in storedWords("ru")!!)
+    }
 }

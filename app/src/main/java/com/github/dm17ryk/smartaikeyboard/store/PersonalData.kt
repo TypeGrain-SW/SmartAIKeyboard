@@ -564,7 +564,7 @@ class PersonalData @VisibleForTesting internal constructor(
      * in [models] its model, one missing in [capitals] its capitals. The languages loaded are let go and the keyboard told ([letGoOf]): it reads
      * the new data at once. A text file left stays: the restore deletes it once it is written whole ([deleteTextsLeft]),
      * so a rollback finds it still there (#751). Blocks the calling thread, never the main one. False
-     * when the store did not take it.
+     * when the store did not take it: then nothing is let go, and what was learned and not saved yet stays (#750).
      */
     fun importAll(
         words: Map<String, LearnedWords>,
@@ -572,9 +572,11 @@ class PersonalData @VisibleForTesting internal constructor(
         capitals: Map<String, LearnedCapitals>,
     ): Boolean = onExecutor {
         val done = store.replaceAll(words, models, capitals)
-        loaded.clear()
-        restQueued = false
-        letGoOf() // told here too, not only by the caller's stamp (#751)
+        if (done) {
+            loaded.clear()
+            restQueued = false
+            letGoOf() // told here too, not only by the caller's stamp (#751)
+        }
         done
     }
 
