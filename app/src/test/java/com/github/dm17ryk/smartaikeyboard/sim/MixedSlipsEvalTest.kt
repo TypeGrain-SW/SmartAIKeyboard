@@ -67,7 +67,7 @@ class MixedSlipsEvalTest {
         }
     }
 
-    /** What the presses [own] of one word give at [place]. */
+    /** What the presses [own] of one word give at [place]: a space hit among them stays, only the one that ends the word is typed anew. */
     private fun again(own: List<Stroke>, place: Place, pair: MixedPair): String {
         fun exact(text: String) = text.map { Stroke.Letter(it.toString(), null) } + Stroke.Space
         val main = listOf(Stroke.Page(pair.main)) + exact(if (pair.main == "ru") "это" else "זה") + Stroke.Page(pair.other)
@@ -77,10 +77,11 @@ class MixedSlipsEvalTest {
             Place.SWITCHED, Place.SWITCHED_BLIND -> main
             Place.SECOND -> main + exact("my")
         }
-        val strokes = before + own.filterNot { it is Stroke.Page || it == Stroke.Space } + Stroke.Space
+        val presses = own.filterNot { it is Stroke.Page }
+        val strokes = before + (if (presses.lastOrNull() == Stroke.Space) presses.dropLast(1) else presses) + Stroke.Space
         return TypingSimulator.replay(
             strokes, pair.other, true, { if (place == Place.SWITCHED_BLIND) null else MixedLanguages.seenFrom(it, pair, SimLanguage.load(it).corrector) },
-        ) { SimLanguage.load(it).corrector }.text.substringAfterLast(' ')
+        ) { SimLanguage.load(it).corrector }.text.split(' ').drop(before.count { it == Stroke.Space }).joinToString(" ").trimEnd()
     }
 
     private fun kindOf(slips: List<TypingSimulator.Slip>, keyboard: SimKeyboard): String = when (slips.size) {
