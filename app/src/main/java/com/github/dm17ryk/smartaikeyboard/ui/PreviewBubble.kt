@@ -5,20 +5,17 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.TimeInterpolator
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.Property
 import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec
-import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The preview above a tapped key: a view in the previews' window ([PreviewStage]). */
+/** The preview above a tapped key: a view over the keyboard's window ([PreviewStage]). */
 internal class PreviewBubble(context: Context) {
 
     /** The bubble itself: its background, with the letter in the middle. */
@@ -42,11 +39,11 @@ internal class PreviewBubble(context: Context) {
         return box.measuredWidth to box.measuredHeight
     }
 
-    /** Shows the bubble on [floor], [w] by [h] pixels, its top left corner at [x], [y]. */
-    @SuppressLint("RtlHardcoded") // placed by its left edge in every script
-    fun show(floor: ViewGroup, x: Int, y: Int, w: Int, h: Int, elevation: Float) {
-        val place = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.LEFT)
-        if (box.parent == null) floor.addView(box, place) else box.layoutParams = place
+    /** Shows the bubble, [w] by [h] pixels, its top left corner at [x], [y] of the window. */
+    fun show(x: Int, y: Int, w: Int, h: Int, elevation: Float) {
+        // An overlay does not lay out what is in it.
+        box.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        box.layout(0, 0, w, h)
         box.translationX = x.toFloat()
         box.translationY = y.toFloat()
         box.elevation = elevation
@@ -56,6 +53,7 @@ internal class PreviewBubble(context: Context) {
         shown = true
         move(from = 0f, to = 1f) { box.scaleX = 1f; box.scaleY = 1f }
     }
+
     /** The bubble fades out. */
     fun hide() {
         if (!shown) return
@@ -73,7 +71,7 @@ internal class PreviewBubble(context: Context) {
     /**
      * The system's own way in and out of a popup below its anchor's top (grow_fade_in, shrink_fade_out), as the preview had.
      * It ends with the fade (#1120): the rest of the scale is under a tenth of a pixel on the way in and unseen on the way out,
-     * but each of its frames draws a second window beside the keyboard's.
+     * but each of its frames draws the keyboard's window.
      */
     private fun move(from: Float, to: Float, atEnd: () -> Unit) {
         stopMotion()
