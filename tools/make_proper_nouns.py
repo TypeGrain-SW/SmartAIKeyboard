@@ -1872,7 +1872,8 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     review), unless it is well known and the word a noun that is no hand list's (PLACE_OFFER) and the
     corpus does not write in lower case clearly more often (PLACE_LOWER_CLEAR): "Волга". A place none of
     whose forms is counted and that is not well known (WELL_KNOWN_POP, WELL_KNOWN_LINKS) gives way to any
-    slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms.
+    slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms, unless the
+    place is well known and no ordinary word: then each form is judged by its own numbers ("оше", though "ош" is left out, #755).
     """
     if lang != 'ru':
         return {}, set(), [], {}, [], set()
@@ -2014,7 +2015,10 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
         decided[word] = [written, caps, low, reading, slip, mark, outcome, label]
     # All of a place or none (#752 review): when its nominative is left out, so are its other forms
     # ("дили" left out, so "дилям" and "дилях" are too).
-    left_nominative = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    # Not a well-known place's (#755): "в Оше" is no slip of "о", so each of its forms is judged by its own numbers;
+    # but one read as an ordinary word has that word's forms, not its own ("дилям" of "диля", not of "Дили").
+    left_nominative = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')
+                       and (d[7] not in well_known or d[7] in read_as)}
     for word, d in decided.items():
         if d[7] in left_nominative and not d[6].startswith('left out'):
             d[6] = 'left out: its nominative "%s" is' % d[7]

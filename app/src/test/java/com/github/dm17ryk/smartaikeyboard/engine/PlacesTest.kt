@@ -125,6 +125,27 @@ class PlacesTest {
         assertEquals("Перми", ru.correct("перми", "в").autoCorrection)
     }
 
+    /**
+     * A well-known place whose nominative is a slip of a frequent word ("ош" of "о", "обь" of "об", "хива" of
+     * "жива"): that one stays unknown, each other form is judged by its own numbers (#755).
+     */
+    @Test
+    fun `the forms of a well-known place stay though its nominative is a slip`() {
+        for ((before, typed, want) in listOf(
+            Triple("в", "оше", "Оше"), Triple("из", "оша", "Оша"), Triple("над", "обью", "Обью"),
+            Triple("в", "хиве", "Хиве"), Triple("из", "хивы", "Хивы"), Triple("в", "прае", "Прае"),
+        )) {
+            assertTrue(typed, lexicon.contains(typed))
+            assertEquals("$before $typed", want, ru.correct(typed, before).autoCorrection)
+            assertNull("$before $want", ru.correct(want, before).autoCorrection)
+        }
+        // The corpus has "оби" in lower case only, so it is offered.
+        assertTrue("оби", lexicon.contains("оби"))
+        assertEquals(true, names.lookup("оби")?.ambiguous)
+        assertNull(ru.correct("оби", "на").autoCorrection)
+        for (word in listOf("ош", "обь", "хива", "прая", "ошу", "хиву", "хивой")) assertFalse(word, lexicon.contains(word))
+    }
+
     /** A city's district ("Аэропорт", "Центр") and a label of several words are not taken. */
     @Test
     fun `districts are no places to put in`() {
