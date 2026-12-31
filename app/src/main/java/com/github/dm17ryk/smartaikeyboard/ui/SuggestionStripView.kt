@@ -154,7 +154,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
             this.size = size
             // The usual size as the strip was built with it; any other is fitted to its word ([fitWords]).
             slots.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, SuggestionSize.DEFAULT.textSp); it.maxLines = 1 }
-            emojiSlot.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * size.textSp / SuggestionSize.DEFAULT.textSp)
+            emojiSlot.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP)
         }
         if (frame == null) setBackgroundColor(theme.deck)
         else background = com.github.dm17ryk.smartaikeyboard.ui.theme.skins.StripFrameDrawable(theme.deck, frame, resources.displayMetrics.density)
@@ -220,12 +220,28 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
             val twoHigh = high / LINE_HEIGHT / 2
             // Two lines lose up to a letter at the end of the first; they are as large as the bar holds them.
             val min = minOf(sp(MIN_SP), twoHigh)
-            val px = if (one >= min) one else minOf(twoHigh, full * TWO_LINES_ROOM * room / wide).coerceAtLeast(one)
+            var px = if (one >= min) one else minOf(twoHigh, full * TWO_LINES_ROOM * room / wide).coerceAtLeast(one)
             val lines = if (one >= min || px == one) 1 else 2
+            // As laid out: a phrase breaks at its spaces and leaves its lines half empty, and a text's width does
+            // not follow its size to the pixel. Smaller until it does fit.
+            if (wide > room * FIT_SLACK) while (px > 1f && linesOf(tv, paint.apply { textSize = px }, room.toInt()) > lines) px *= SHRINK_STEP
             if (tv.maxLines != lines) tv.maxLines = lines
             if (tv.textSize != px) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
         }
+        if (emojiSlot.visibility == VISIBLE && high > 0) {
+            // Its place keeps its width, also with a large system font.
+            val full = minOf(sp(EMOJI_SP * size.textSp / SuggestionSize.DEFAULT.textSp), high / LINE_HEIGHT)
+            val wide = android.text.TextPaint(emojiSlot.paint).apply { textSize = full }.measureText(emojiSlot.text.toString())
+            val room = dp(EMOJI_SLOT_DP).toFloat()
+            val px = if (wide <= room) full else full * room / wide * FIT_SLACK
+            if (emojiSlot.textSize != px) emojiSlot.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        }
     }
+
+    /** How many lines [tv]'s text takes in [room] px, broken as the slot itself breaks it. */
+    private fun linesOf(tv: TextView, paint: android.text.TextPaint, room: Int): Int =
+        android.text.StaticLayout.Builder.obtain(tv.text, 0, tv.text.length, paint, maxOf(1, room))
+            .setBreakStrategy(tv.breakStrategy).setHyphenationFrequency(tv.hyphenationFrequency).build().lineCount
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
@@ -267,6 +283,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         /** Just under the slot's width, so that rounding never cuts the last letter. */
         const val FIT_SLACK = 0.98f
         const val TWO_LINES_ROOM = 1.7f
+        const val SHRINK_STEP = 0.97f
         const val BACKGROUND = 0xFF161616.toInt()
         const val DIVIDER = 0xFF3A3A3A.toInt()
         const val TEXT = 0xFFE0E0E0.toInt()

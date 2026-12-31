@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
@@ -41,6 +42,13 @@ class SuggestionSizeTest {
         "he" to listOf("שלום", "וכשלהתאקלמויותיכם", "האינדיבידואליסטיות"),
     )
 
+    /** Phrases break at their spaces, so two lines hold less of them. */
+    private val phrases = mapOf(
+        "en" to listOf("how was your day?", "see you tomorrow morning", "thank you very much"),
+        "ru" to listOf("как прошёл день?", "спасибо большое за помощь", "до скорой встречи"),
+        "he" to listOf("איך עבר היום שלך?", "תודה רבה על העזרה", "להתראות מחר בבוקר"),
+    )
+
     private fun on(style: KeyboardStyle, device: Device = Device.PHONE, look: Look = Look.LIGHT, language: String = "en", hand: OneHandedMode = OneHandedMode.OFF, check: (KeyboardHarness) -> Unit) {
         applyScreen(device, look)
         StylePrefs.save(app, style)
@@ -64,7 +72,7 @@ class SuggestionSizeTest {
         for (i in 0 until lines.lineCount) assertEquals("$what: ${tv.text} is cut", 0, lines.getEllipsisCount(i))
         assertEquals("$what: ${tv.text} is cut", tv.text.length, lines.getLineEnd(lines.lineCount - 1))
         assertTrue("$what: ${tv.text} in ${lines.lineCount} lines", lines.lineCount <= 2)
-        assertTrue("$what: ${tv.text} is wider than its slot", (0 until lines.lineCount).all { lines.getLineWidth(it) <= tv.width - tv.paddingLeft - tv.paddingRight + 0.5f })
+        assertTrue("$what: ${tv.text} is wider than its slot", (0 until lines.lineCount).all { lines.getLineMax(it) <= tv.width - tv.paddingLeft - tv.paddingRight + 0.5f })
         assertTrue("$what: ${tv.text} is higher than the bar: ${lines.height} of ${tv.height}", lines.height <= tv.height)
     }
 
@@ -77,9 +85,15 @@ class SuggestionSizeTest {
         )
         for (size in SuggestionSize.entries.drop(1)) for ((device, look, hand) in shapes) {
             on(plain.copy(suggestionSize = size), device, look, hand = hand) { k ->
-                for ((language, list) in words) for (emoji in listOf(null, "\uD83D\uDE00")) {
+                for ((language, list) in words.toList() + phrases.toList()) for (emoji in listOf(null, "\uD83D\uDE00")) {
+                    val what = "$size ${device.id} ${look.id} $hand $language"
                     show(k, list, emoji)
-                    whole("$size ${device.id} ${look.id} $hand $language", k)
+                    whole(what, k)
+                    if (emoji != null) {
+                        val tv = descendants(k.strip as View).filterIsInstance<TextView>().first { it.text.toString() == emoji }
+                        assertTrue("$what: the emoji is wider than its place", tv.paint.measureText(emoji) <= tv.width)
+                        assertTrue("$what: the emoji is higher than the bar", tv.layout.height <= tv.height)
+                    }
                 }
             }
         }
