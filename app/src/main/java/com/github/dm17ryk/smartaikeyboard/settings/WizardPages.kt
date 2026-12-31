@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -56,6 +55,7 @@ internal fun wizardPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val page = WizardUi.page
     FirstRunHelp.wizard(ctx).shown(page)
+    WizardUi.pageCame()
     val part = when (page) {
         WizardPage.KEYBOARD -> keyboardPart(host)
         WizardPage.LANGUAGES -> languagesPart(host)
@@ -107,6 +107,11 @@ private fun SettingsHost.goTo(page: WizardPage) {
     open(SettingsPage.WIZARD)
 }
 
+/** Runs [what], a tap that changes the page, unless the page only just came ([WizardUi.settled]). */
+private fun whenSettled(what: () -> Unit) {
+    if (WizardUi.settled) what()
+}
+
 private fun SettingsHost.goNext() = goTo(WizardUi.next ?: WizardPage.READY)
 
 // Page 1: turn the keyboard on and choose it. The page notices by itself when each is done.
@@ -149,8 +154,8 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
 private fun languagesPart(host: SettingsHost): WizardPart {
     val ctx = host.activity
     val languages = LanguagesUi.languages(ctx)
-    if (WizardUi.setLanguages) {
-        WizardUi.setLanguages = false
+    // On a new phone its own languages are on already; a keyboard in use keeps what it has.
+    if (FirstRunHelp.wizard(ctx).takeLanguagesDue()) {
         if (TypingPrefs(ctx).languages == null) {
             val locales = Resources.getSystem().configuration.locales
             val wanted = languagesForPhone((0 until locales.size()).map(locales::get), languages.available().map { it.id })
@@ -299,18 +304,14 @@ private fun helpPart(host: SettingsHost): WizardPart {
         return WizardPart(view, listOf(host.nextButton()))
     }
     val choosing = WizardUi.choosing
-    // A second tap on the Next of the page before lands here: it must neither agree nor say no.
-    val shownAt = SystemClock.uptimeMillis()
-    fun answer(what: () -> Unit) {
-        if (SystemClock.uptimeMillis() - shownAt >= SETTLE_MS) what()
-    }
     val agree = ctx.wideButton(ctx.getString(if (choosing) R.string.wizard_help_agree_ticked else R.string.wizard_help_agree, age)) {
-        answer {
+        // A second tap on the Next of the page before lands here: it must neither agree nor say no.
+        whenSettled {
             WizardConsents.agree(ctx, if (choosing) WizardUi.ticked.toSet() else open.toSet())
             host.goNext()
         }
     }
-    val notNow = ctx.wideButton(ctx.getString(R.string.wizard_help_not_now), tonal = true) { answer { host.goNext() } }
+    val notNow = ctx.wideButton(ctx.getString(R.string.wizard_help_not_now), tonal = true) { whenSettled { host.goNext() } }
     val view = ctx.column {
         // No sign here: the whole text should be seen at once.
         addTop(null, R.string.wizard_help_title, if (choosing) R.string.wizard_help_choose_intro else R.string.wizard_help_intro)
@@ -322,14 +323,18 @@ private fun helpPart(host: SettingsHost): WizardPart {
         addView(ctx.cardText(R.string.wizard_help_note), gapAbove(8))
         addView(LinearLayout(ctx).apply {
             if (!choosing) addView(ctx.textButton(ctx.getString(R.string.wizard_help_choose)) {
-                WizardUi.choosing = true
-                host.open(SettingsPage.WIZARD)
+                whenSettled {
+                    WizardUi.choosing = true
+                    host.open(SettingsPage.WIZARD)
+                }
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(ctx.detailsButton(), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }, gapAbove(4))
         if (choosing) addView(ctx.textButton(ctx.getString(R.string.wizard_help_younger, age)) {
-            WizardConsents.younger(ctx)
-            host.goNext()
+            whenSettled {
+                WizardConsents.younger(ctx)
+                host.goNext()
+            }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
     return WizardPart(view, listOf(agree, notNow))
@@ -422,7 +427,7 @@ private fun readyPart(host: SettingsHost): WizardPart {
     val ctx = host.activity
     val setUp = ctx.column {
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_not_keyboard)))
-        addView(ctx.wideButton(ctx.getString(R.string.wizard_ready_turn_on), tonal = true) { host.goTo(WizardPage.KEYBOARD) }, gapAbove(0))
+        addView(ctx.wideButton(ctx.getString(R.string.wizard_ready_turn_on), tonal = true) { whenSettled { host.goTo(WizardPage.KEYBOARD) } }, gapAbove(0))
     }
     val field = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.wizard_ready_try) }
     var tried = false
@@ -443,7 +448,7 @@ private fun readyPart(host: SettingsHost): WizardPart {
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_languages, names)), gapAbove(16))
         if (RelayLogs.available) addView(ctx.bodyText(ctx.sentLine()))
     }
-    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { host.closeWizard() }), onStart = ::render)
+    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { whenSettled { host.closeWizard() } }), onStart = ::render)
 }
 
 /**
@@ -521,7 +526,7 @@ private fun MaterialButton.wear(look: Pair<ColorStateList?, ColorStateList>) {
     setTextColor(look.second)
 }
 
-private fun SettingsHost.nextButton(): MaterialButton = activity.wideButton(activity.getString(R.string.wizard_next)) { goNext() }
+private fun SettingsHost.nextButton(): MaterialButton = activity.wideButton(activity.getString(R.string.wizard_next)) { whenSettled { goNext() } }
 
 /** A large button; [tonal] ones are as large and as readable, without the main one's color. */
 private fun Context.wideButton(text: String, tonal: Boolean = false, onClick: () -> Unit): MaterialButton {
@@ -584,5 +589,5 @@ private const val READY_SIGN_FROM_HEIGHT_DP = 800
 /** The window's width from which two buttons stand side by side. */
 private const val BESIDE_FROM_WIDTH_DP = 600
 
-/** For how long the answers of [WizardPage.HELP] take no tap after the page came. */
+/** For how long a button that changes the page takes no tap after its page came. */
 internal const val SETTLE_MS = 500L

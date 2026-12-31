@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeState
@@ -49,6 +50,12 @@ class FirstWizard(private val store: Store) {
 
         /** How far asking [WizardPage.HELP] has come; null while it was not seen yet. */
         var helpAsked: HelpAsked?
+
+        /**
+         * The languages are still to be set from the phone's ([WizardPage.LANGUAGES]); false for a keyboard that was in
+         * use before the wizard, null while it has not looked. Kept here, as the app may be closed on the way.
+         */
+        var languagesDue: Boolean?
     }
 
     /** [WizardPage.HELP] was seen on a visit; left without an answer then; seen on another visit too. */
@@ -73,6 +80,8 @@ class FirstWizard(private val store: Store) {
             HelpAsked.LEFT, null -> Unit
         }
         if (store.state == HelpStep.State.PENDING && store.tutorial == TutorialStep.State.PENDING) {
+            // Decided on the first look: later the wizard's own first page has turned the keyboard on.
+            if (store.languagesDue == null) store.languagesDue = !keyboardReady
             return store.wizardPage ?: WizardPage.KEYBOARD
         }
         if (!keyboardReady) return null
@@ -80,6 +89,9 @@ class FirstWizard(private val store: Store) {
         finish()
         return null
     }
+
+    /** True once, when the languages are still to be set. */
+    fun takeLanguagesDue(): Boolean = (store.languagesDue == true).also { if (it) store.languagesDue = false }
 
     /** The wizard shows [page]: a later start goes on from there; the last page ends it. */
     fun shown(page: WizardPage) {
@@ -98,6 +110,8 @@ class FirstWizard(private val store: Store) {
         if (!waits) return
         store.tutorial = TutorialStep.State.DONE
         store.wizardPage = null
+        // Dismissed: the keyboard is used with what it has, and opening the wizard again later changes nothing by itself.
+        store.languagesDue = false
     }
 
     /** The first start is over: the wizard never opens by itself again. */
@@ -107,6 +121,7 @@ class FirstWizard(private val store: Store) {
         store.tutorial = TutorialStep.State.DONE
         store.wizardPage = null
         store.helpAsked = null
+        store.languagesDue = false
     }
 }
 
@@ -176,16 +191,22 @@ object WizardUi {
     internal var choosing = false
     internal val ticked = mutableSetOf<HelpKind>()
 
-    /** The languages are still to be set from the phone's: a first start, on a phone where the keyboard was not in use yet. */
-    internal var setLanguages = false
+    /** When the open page came. */
+    private var cameAt = 0L
+
+    internal fun pageCame() {
+        cameAt = SystemClock.uptimeMillis()
+    }
+
+    /** False for a moment after a page came: the second tap of a double tap must not act on what the first one brought. */
+    internal val settled: Boolean get() = SystemClock.uptimeMillis() - cameAt >= SETTLE_MS
 
     /** Android's list of keyboards was opened from [WizardPage.KEYBOARD]: its picker opens by itself, once, when the keyboard is on. */
     internal var pickerDue = false
 
     val pages: List<WizardPage> get() = WizardPage.of(CrashRelay.available)
 
-    fun open(at: WizardPage, setLanguages: Boolean = false) {
-        this.setLanguages = setLanguages
+    fun open(at: WizardPage) {
         go(at)
     }
 
@@ -204,13 +225,12 @@ object WizardUi {
         out.putString(KEY_PAGE, page.name)
         out.putBoolean(KEY_CHOOSING, choosing)
         out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
-        out.putBoolean(KEY_SET_LANGUAGES, setLanguages)
         out.putBoolean(KEY_PICKER_DUE, pickerDue)
     }
 
     fun restore(saved: Bundle?) {
         val at = saved?.getString(KEY_PAGE)?.let { name -> WizardPage.entries.firstOrNull { it.name == name } } ?: return
-        open(at, saved.getBoolean(KEY_SET_LANGUAGES))
+        open(at)
         choosing = saved.getBoolean(KEY_CHOOSING)
         pickerDue = saved.getBoolean(KEY_PICKER_DUE)
         val names = saved.getStringArray(KEY_TICKED).orEmpty()
@@ -220,6 +240,5 @@ object WizardUi {
     private const val KEY_PAGE = "wizard_page"
     private const val KEY_CHOOSING = "wizard_choosing"
     private const val KEY_TICKED = "wizard_ticked"
-    private const val KEY_SET_LANGUAGES = "wizard_set_languages"
     private const val KEY_PICKER_DUE = "wizard_picker_due"
 }

@@ -203,8 +203,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         }
         if (page != null || wizardLeft) return
         val start = FirstRunHelp.wizardStart(this) ?: return
-        // On a phone where the keyboard is in use already, its languages stay as they are.
-        WizardUi.open(start, setLanguages = !FirstRunHelp.keyboardReady(this))
+        WizardUi.open(start)
         show(SettingsPage.WIZARD)
         stepFromHome = true
     }
@@ -471,7 +470,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             contentDescription = getString(R.string.activity_back)
             val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
             setBackgroundResource(ripple.resourceId)
-            setOnClickListener { goBack() }
+            setOnClickListener { if (page != SettingsPage.WIZARD || WizardUi.settled) goBack() }
         }
         // Decorative: the title next to it already says the name.
         homeIcon = ImageView(this).apply {

@@ -76,6 +76,7 @@ class WizardTest {
             logsOffer = LogsOffer.State.PENDING
             tutorial = TutorialStep.State.PENDING
             wizardPage = null
+            languagesDue = null
         }
     }
 
@@ -847,6 +848,65 @@ class WizardTest {
         runJob()
         assertNull(waitingJob())
         assertNull(started(activity))
+    }
+
+    @Test
+    fun `closed on page 1 after the keyboard was chosen, the phone's languages are still set`() {
+        RuntimeEnvironment.setQualifiers("+ru-rRU")
+        val controller = launch()
+        FirstRunHelp.keyboardReadyForTests = true // by the wizard's own first page
+        val again = reopen(controller).get()
+        tap(again, R.string.wizard_next)
+        assertEquals(listOf("ru", "en"), KeyboardLanguages(app).enabled().map { it.id })
+    }
+
+    @Test
+    fun `a keyboard in use before the wizard keeps its languages, also after it was closed`() {
+        RuntimeEnvironment.setQualifiers("+ru-rRU")
+        FirstRunHelp.keyboardReadyForTests = true
+        val again = reopen(launch()).get()
+        tap(again, R.string.wizard_next)
+        assertNull(TypingPrefs(app).languages)
+    }
+
+    /** A second tap at once, on what the first one brought to the same place. */
+    private fun atOnce(activity: SettingsActivity, label: Int) {
+        button(activity, app.getString(label)).performClick()
+        idle()
+    }
+
+    @Test
+    fun `a double tap on Next does not skip a page`() {
+        val activity = launch().get()
+        tap(activity, R.string.wizard_next)
+        atOnce(activity, R.string.wizard_next)
+        assertOn(WizardPage.LANGUAGES, activity)
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.FEEL, activity)
+    }
+
+    @Test
+    fun `a double tap on Not now does not press Done`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        atOnce(activity, R.string.common_done)
+        assertOn(WizardPage.READY, activity)
+        tap(activity, R.string.common_done)
+        assertHome(activity)
+    }
+
+    @Test
+    fun `a double tap on the header's arrow goes back one page`() {
+        val activity = launch().get()
+        tap(activity, R.string.wizard_next)
+        tap(activity, R.string.wizard_next)
+        fun arrow() = descendants(activity.window.decorView).filterIsInstance<TextView>()
+            .first { it.contentDescription == app.getString(R.string.activity_back) }
+        settle()
+        arrow().performClick()
+        arrow().performClick()
+        idle()
+        assertOn(WizardPage.LANGUAGES, activity)
     }
 
     @Test

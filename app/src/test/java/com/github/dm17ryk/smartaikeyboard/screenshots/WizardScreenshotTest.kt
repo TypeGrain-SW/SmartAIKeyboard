@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
+import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.HelpKind
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
@@ -74,7 +75,8 @@ class WizardScreenshotTest(private val case: WizardCase) {
             val activity = controller.setup().get()
             idle()
             // As on a new phone: its own languages and English are on.
-            WizardUi.open(WizardPage.LANGUAGES, setLanguages = true)
+            FirstRunPrefs(app).languagesDue = true
+            WizardUi.open(WizardPage.LANGUAGES)
             activity.open(SettingsPage.WIZARD)
             idle()
             WizardUi.open(case.shot.page)

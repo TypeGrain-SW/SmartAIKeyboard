@@ -71,6 +71,7 @@ class FirstWizardStateTest {
         override var tutorial: TutorialStep.State? = null
         override var wizardPage: WizardPage? = null
         override var helpAsked: FirstWizard.HelpAsked? = null
+        override var languagesDue: Boolean? = null
     }
 
     private val installed = 1_700_000_000_000L
@@ -158,6 +159,26 @@ class FirstWizardStateTest {
             assertNull(opens(ready = true))
             assertFalse(wizard.waits)
         }
+    }
+
+    @Test
+    fun `the languages stay due until page 2 has them, also with the keyboard chosen meanwhile`() {
+        start()
+        opens(ready = false)
+        opens(ready = true) // closed on page 1 after it was chosen
+        assertTrue(wizard.takeLanguagesDue())
+        assertFalse("twice", wizard.takeLanguagesDue())
+    }
+
+    @Test
+    fun `a keyboard in use before the wizard, or a wizard left with Back, keeps its languages`() {
+        start()
+        opens(ready = true)
+        assertFalse(wizard.takeLanguagesDue())
+        store.languagesDue = null
+        opens(ready = false)
+        wizard.leave()
+        assertFalse(wizard.takeLanguagesDue())
     }
 
     @Test
