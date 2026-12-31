@@ -16,15 +16,16 @@ import kotlin.math.roundToInt
 internal object HoneycombRows {
     /**
      * [container]'s rows of keys, each key in a [GapFrame] whose padding is half the gap to the next key and
-     * to the next row.
+     * to the next row. The points close no more than [usualGapY] between the rows: a wider gap the user set
+     * (#26) stays open.
      */
-    fun lay(container: LinearLayout) {
+    fun lay(container: LinearLayout, usualGapY: Int) {
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }
         val frames = rows.map { row -> (0 until row.childCount).map { row.getChildAt(it) } }
         val first = frames.firstOrNull()?.firstOrNull() ?: return
         val below = frames.getOrNull(1)?.firstOrNull() ?: return
         val gapX = first.paddingLeft + first.paddingRight
-        val gapY = first.paddingBottom + below.paddingTop
+        val gapY = (first.paddingBottom + below.paddingTop).coerceAtMost(usualGapY)
         val plan = Honeycomb.plan(frames.map { Honeycomb.Row(it.size, alike(it)) }, gapX, gapY)
         container.clipChildren = false
         rows.forEachIndexed { j, row ->

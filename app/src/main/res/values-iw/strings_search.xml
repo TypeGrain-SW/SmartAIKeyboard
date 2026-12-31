@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search on the settings home (#60). -->
+    <string name="search_hint">חיפוש בהגדרות</string>
+    <string name="search_clear">ניקוי החיפוש</string>
+    <string name="search_nothing">לא נמצאו הגדרות</string>
+    <string name="search_best">%1$d ההתאמות הטובות ביותר</string>
+    <plurals name="search_found">
+        <item quantity="one">נמצאה הגדרה אחת</item>
+        <item quantity="two">נמצאו %1$d הגדרות</item>
+        <item quantity="other">נמצאו %1$d הגדרות</item>
+    </plurals>
+    <!-- Other words people look for a setting by, never shown: a list, any order, words of the same meaning. -->
+    <string name="search_words_theme">צבע, כהה, בהיר, לילה, יום, שחור, פלטה, ערכת נושא</string>
+    <string name="search_words_icon">סמל, אייקון, מסך הבית</string>
+    <string name="search_words_background">טפט, תמונה, צילום, גלריה, מרקם</string>
+    <string name="search_words_skins">מראה, סגנון, עיצוב, קישוטים</string>
+    <string name="search_words_shape">עגול, מרובע, פינות, תלת ממד, שוליים, מתכת, מסגרת</string>
+    <string name="search_words_size">גדול, קטן, הגדלה, הקטנה, גודל, רחב, גבוה</string>
+    <string name="search_words_low_vision">ראייה, נגישות, זכוכית מגדלת, הגדלה, גדול, זום, הקראה</string>
+    <string name="search_words_digits">ספרות, מספרים, 123, שורה עליונה</string>
+    <string name="search_words_font">גופן, פונט, מודגש, טקסט, אותיות, כתב יד</string>
+    <string name="search_words_capitals">אותיות גדולות, רישיות, Shift</string>
+    <string name="search_words_blank">ריקים, בלי אותיות, הסתרת אותיות, חלקים, הקלדה עיוורת</string>
+    <string name="search_words_lights">אור, ניאון, זוהר, קשת, צבע, RGB</string>
+    <string name="search_words_sound">קליק, עוצמה, רעש, שמע, השתקה, שקט</string>
+    <string name="search_words_own_sounds">הקלטה, מיקרופון, אישי, קול</string>
+    <string name="search_words_vibration">רטט, ויברציה, הפטי, זמזום, רעידה, משוב</string>
+    <string name="search_words_languages">שפה, פריסה, הוספה, החלפה, אנגלית, רוסית, עברית</string>
+    <string name="search_words_punctuation">פסיק, נקודה, רווח, סימני פיסוק</string>
+    <string name="search_words_cursor">סמן, הזזה, החלקה, חיצים</string>
+    <string name="search_words_delete">מחיקה, למחוק, בקספייס</string>
+    <string name="search_words_long_press">החזקה, לחיצה ארוכה, השהיה, חלון קופץ, בועה</string>
+    <string name="search_words_currency">כסף, דולר, אירו, שקל, רובל, סימן</string>
+    <string name="search_words_mode">יד אחת, שמאל, ימין, מפוצלת, צפה, אגודל, לרוחב</string>
+    <string name="search_words_private">פרטיות, פרטי, סודי, למידה, היסטוריה</string>
+    <string name="search_words_clipboard">לוח העתקה, העתקה, הדבקה, היסטוריה</string>
+    <string name="search_words_toolbar">סרגל כלים, לחצנים, סמלים, כלים, ביטול, סדר</string>
+    <string name="search_words_autocorrect">תיקון, שגיאות, איות, דקדוק, החלפה</string>
+    <string name="search_words_suggestions">הצעות, מילים, ניבוי, חסימה</string>
+    <string name="search_words_emoji">אימוג׳י, סמיילי, חיוך, פרצוף</string>
+    <string name="search_words_rude">קללות, גסויות, מבוגרים, מילים גסות</string>
+    <string name="search_words_learning">למידה, אישי, מילון, המילים שלי, נתונים</string>
+    <string name="search_words_reset">איפוס, ברירת מחדל, ניקוי, מחיקה, להתחיל מחדש</string>
+    <string name="search_words_backup">ייצוא, ייבוא, שמירה, העברה, גיבוי, טלפון חדש</string>
+    <string name="search_words_ai">בינה מלאכותית, מודל, רשת נוירונים, NPU, GPU, Gemma, שכתוב</string>
+    <string name="search_words_translate">תרגום, מתרגם, הורדה, Wi-Fi</string>
+    <string name="search_words_downloads">הורדה, אינטרנט, תעבורה, נתונים ניידים, Wi-Fi</string>
+    <string name="search_words_feedback">באג, בעיה, דיווח, יצירת קשר, תמיכה, מפתח</string>
+    <string name="search_words_logs">סטטיסטיקה, נתונים, קריסה, דוח, יומן, שליחה</string>
+    <string name="search_words_legal">פרטיות, רישיון, תנאים, קוד מקור, GitHub</string>
+    <string name="search_words_about">גרסה, עדכון, שינויים, חדש</string>
+    <string name="search_words_help">מדריך, איך, ויקי, הוראות, טיפים</string>
+    <string name="search_words_start">הפעלה, הגדרה, בחירה, מקלדת ברירת מחדל</string>
+</resources>

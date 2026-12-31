@@ -171,6 +171,10 @@ interface SettingsHost {
      * (#181). Without a [label], or when the page has no such setting, it just opens the page.
      */
     fun openAt(page: SettingsPage, label: String?)
+    /** Opens a result of the settings search (#60) and marks its setting for a moment; Back returns to the results. */
+    fun openFound(entry: SearchEntry) {}
+    /** Something was typed in the settings search, or it was emptied: Back may have results to leave. */
+    fun searchChanged() {}
     /** Reads the saved settings again and rebuilds the page and the live keyboard (after Restore defaults). */
     fun reload()
 }

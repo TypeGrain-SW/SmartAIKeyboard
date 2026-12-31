@@ -14,6 +14,7 @@ import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.R
@@ -60,9 +61,10 @@ internal fun animationsOn(context: Context): Boolean =
  * Points out [target] in [scroll]: scrolls it to the upper third of the screen, puts a ring in the
  * accent colour around it that pulses softly a few times (a steady ring when animations are off),
  * and moves the accessibility focus to it, so TalkBack reads it next. The ring stays while the page
- * is shown. Nothing is changed in the setting itself.
+ * is shown, or fades after a few seconds when [brief] (a result of the settings search, #60). Nothing is changed
+ * in the setting itself.
  */
-internal fun spotlight(scroll: ScrollView, target: View) {
+internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false) {
     val ctx = scroll.context
     val motion = animationsOn(ctx)
     val y = (topIn(target, scroll) - scroll.height / 3).coerceAtLeast(0)
@@ -79,6 +81,7 @@ internal fun spotlight(scroll: ScrollView, target: View) {
     target.setPaddingRelative(
         maxOf(target.paddingStart, pad), target.paddingTop, maxOf(target.paddingEnd, pad), target.paddingBottom,
     )
+    val before = target.foreground
     target.foreground = ring
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
@@ -87,6 +90,19 @@ internal fun spotlight(scroll: ScrollView, target: View) {
             repeatMode = ValueAnimator.REVERSE
             start()
         }
+    }
+    if (brief) {
+        target.setTag(R.id.spotlight, true)
+        target.postDelayed({
+            fun gone() {
+                target.foreground = before
+            }
+            if (!motion) gone() else ObjectAnimator.ofInt(ring, "alpha", 255, 0).apply {
+                duration = FADE_MS
+                doOnEnd { gone() }
+                start()
+            }
+        }, BRIEF_MS)
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
     target.postDelayed({
@@ -112,3 +128,7 @@ private const val PULSE_LOW_ALPHA = 70
 private const val PULSE_MS = 650L
 private const val PULSE_REPEATS = 5
 private const val FOCUS_DELAY_MS = 400L
+
+/** How long a search result's ring stays before it fades: its pulses are over by then. */
+private const val BRIEF_MS = (PULSE_REPEATS + 1) * PULSE_MS
+private const val FADE_MS = 400L
