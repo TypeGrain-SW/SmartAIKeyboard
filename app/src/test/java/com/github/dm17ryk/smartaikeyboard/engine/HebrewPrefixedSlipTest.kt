@@ -74,6 +74,37 @@ class HebrewPrefixedSlipTest {
         }
     }
 
+    private fun withPersonal(learn: PersonalModel.() -> Unit) =
+        TestData.corrector("he", withNames = true).also { it.personal = PersonalModel("he").apply(learn) }
+
+    @Test
+    fun `fixing the very slip by hand does not switch its correction off`() {
+        for (times in listOf(1, 8)) for ((typed, meant) in slips) {
+            val own = withPersonal { repeat(times) { learnFix(typed, meant) } }
+            assertTrue("$typed: learned", meant in own.personal!!.fixesOf(typed))
+            assertEquals("$typed after $times", meant, own.correct(typed, touches = touches(typed, meant, 0.45)).autoCorrection)
+            assertEquals("$typed after $times, hit in the middle", null, own.correct(typed, touches = touches(typed, typed, 0.0)).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a word the user keeps or writes behind the prefix stays`() {
+        // The part behind the prefix: of "החה" two letters, of "בהקשה" four.
+        for ((typed, stem) in listOf("החה" to "חה", "בהקשה" to "הקשה")) {
+            val meant = slips.toMap().getValue(typed)
+            val near = touches(typed, meant, 0.45)
+            val kept = TestData.corrector("he", withNames = true)
+            assertEquals("$typed: before", meant, kept.correct(typed, touches = near).autoCorrection)
+            assertTrue("$stem: kept", kept.addUserWord(stem, WordSource.UNDO))
+            assertEquals("$typed, $stem kept", null, kept.correct(typed, touches = near).autoCorrection)
+            val written = withPersonal { repeat(5) { learnWord(null, stem) } }
+            assertTrue("$stem: counted", written.personal!!.wordCount(stem) > 0.0)
+            assertEquals("$typed, $stem written", null, written.correct(typed, touches = near).autoCorrection)
+            val whole = withPersonal { learnWord(null, typed) }
+            assertEquals("$typed written", null, whole.correct(typed, touches = near).autoCorrection)
+        }
+    }
+
     @Test
     fun `a letter picked with the lens stays`() {
         val picked = touches("החה", "היה", 0.45).map { it?.copy(picked = true) }

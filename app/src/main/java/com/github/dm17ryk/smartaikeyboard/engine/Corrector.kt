@@ -1870,9 +1870,10 @@ class Corrector(
         // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512),
         // nor a known misspelling's fix: the list puts it right, learned by use or not (#753).
         val rareSlipFixed = common != null && rarerThan(lower, config.heldRareLogProb) && (me == null || me.wordCount(lower) <= 0.0)
-        val heldFix = byName.text?.takeIf {
-            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
-                !(rareSlipFixed && it == common?.text)
+        // Nor where a slip made a prefix and a listed word ([prefixedPick], #1187): the same trap, for a word no list has.
+        val prefixedSlip = known && !disowned && wordPrefixes.isNotEmpty() && !userWords.holds(lower) && !lexicon.contains(lower)
+        val heldFix = byName.text?.takeIf {            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
+                !(rareSlipFixed && it == common?.text) && !(prefixedSlip && it != hyphenated)
         }
         val pick = when {
             askedFor != null -> Pick(null, Kept.FORM)
@@ -2925,7 +2926,8 @@ class Corrector(
      * What goes in for [typed], a word known only as an attached prefix ([wordPrefixes]) and a listed word ("החה": ה and
      * the rare "חה"), which had stayed whatever it stood beside (#1187): the listed word one neighbour key away
      * ("היה") that leads it by [Config.prefixedWordMargin]. [typed] counts as common as [attached] makes it, at most as the rarest
-     * listed word. A word the user has written, learned or kept stays.
+     * listed word. A word the user has written, learned or kept stays, and so does one whose part behind the prefix is such
+     * a word ([usesBehindPrefix]).
      */
     private fun prefixedPick(
         typed: String, touches: List<Touch?>?, pool: List<Suggestion>, maxCost: Double, boldness: Double, afterOtherScript: Boolean,
@@ -2933,12 +2935,19 @@ class Corrector(
     ): Pick {
         val stays = Pick(null, Kept.KNOWN)
         if (wordPrefixes.isEmpty() || config.prefixedWordMargin.isInfinite() || lexicon.contains(typed) || userWords.holds(typed) ||
-            keptWords.holds(typed) || (habits?.wordCount(typed) ?: 0.0) > 0.0) return stays
+            keptWords.holds(typed) || (habits?.wordCount(typed) ?: 0.0) > 0.0 || usesBehindPrefix(typed)) return stays
         val own = attached.of(typed).mapNotNull { p -> lexicon.logProb(typed.substring(p.length))?.let { attached.logProb(p, it) } }.maxOrNull() ?: floorLogProb
         val pick = pickAutoCorrection(typed, pool, maxCost, own + config.prefixedWordMargin - boldness / 2,
             afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         val text = pick.text ?: return stays
         return if (lexicon.contains(text) && isNeighbourSlips(typed, text) && isOneEdit(typed, text) && touchedNear(typed, text, touches)) pick else stays
+    }
+
+    /** Whether the user keeps, or has written, what [typed] has behind a prefix ("חה" of "החה"), of two letters or more. */
+    private fun usesBehindPrefix(typed: String): Boolean = wordPrefixes.any { prefix ->
+        typed.length - prefix.length >= 2 && typed.startsWith(prefix) && typed.substring(prefix.length).let {
+            userWords.holds(it) || keptWords.holds(it) || (habits?.wordCount(it) ?: 0.0) > 0.0
+        }
     }
 
     /**

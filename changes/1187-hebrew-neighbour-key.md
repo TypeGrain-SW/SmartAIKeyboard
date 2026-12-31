@@ -11,4 +11,4 @@ Test:
 - Type a rare word behind a prefix, such as "הדיו", and a space: it stays.
 
 Watch for:
-- A right Hebrew word with a prefix that is changed into a common word.
+- A right Hebrew word with a prefix that is changed into a common word.- A word of your own, or one you often write, that stands behind a prefix and is changed.
