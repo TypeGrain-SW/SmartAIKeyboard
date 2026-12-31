@@ -828,6 +828,137 @@ class LateReportServiceTest {
         }
     }
 
+    // ------------------------------------------------------------------ a slide on Delete after a tap whose report is late (#792)
+
+    @Test
+    fun `a slide on Delete after a tap still to be reported deletes the word before the tapped cursor`() {
+        typeLate("hello ", lag = 0)
+        settle()
+        tap("hel".length, dropComposing = false)
+        press(slideKey(SpecialKey.SELECT_WORDS))
+        assertEquals("the slide shows the word before the tapped cursor", 0 to 3, selected())
+        press(slideKey(SpecialKey.DELETE_WORD))
+        settle()
+        assertEquals("lo ", text())
+    }
+
+    @Test
+    fun `a slide on Delete after a tap does the same with the tap's report late as with it in time`() {
+        val slides = mapOf(
+            "words" to (SpecialKey.SELECT_WORDS to SpecialKey.DELETE_WORD),
+            "sentences" to (SpecialKey.SELECT_SENTENCES to SpecialKey.DELETE_SENTENCE),
+        )
+        val wrong = ArrayList<String>()
+        var cases = 0
+        // A word open, none open, the same text again and again, two sentences, two lines.
+        for (typed in listOf("one two three", "one two three ", "no no no no ", "I am. You are ", "one two\nthree ")) {
+            // Every place in the first text, every other one in the rest.
+            for (at in 0..typed.length step (if (typed == "one two three") 1 else 2)) for ((name, keys) in slides) {
+                val count = if (name == "words") 2 else 1
+                val expected = tapThenSlide(typed, at, keys, count, tapLate = false, typingLate = false)
+                for (typingLate in listOf(false, true)) {
+                    cases++
+                    val late = tapThenSlide(typed, at, keys, count, tapLate = true, typingLate = typingLate)
+                    if (late != expected) wrong += "\"$typed\" tapped at $at, $count $name, typing late $typingLate: $late, in time $expected"
+                }
+            }
+        }
+        println("slides after a late tap: $cases cases, ${wrong.size} wrong")
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test
+    fun `Undo after a slide on Delete that followed a late tap brings the deleted word back`() {
+        typeLate("hello ", lag = 0)
+        settle()
+        tap("hel".length, dropComposing = false)
+        press(slideKey(SpecialKey.SELECT_WORDS))
+        press(slideKey(SpecialKey.DELETE_WORD))
+        settle()
+        call("undoTap")
+        idle()
+        note()
+        settle()
+        assertEquals("hello ", text().replaceFirstChar { it.lowercase() })
+    }
+
+    @Test
+    fun `a slide on Delete with every report in reads the field no more often than before`() {
+        for ((typed, most) in listOf("one two three" to SLIDE_READS_WORD, "one two three " to SLIDE_READS)) {
+            fresh()
+            typeLate(typed, lag = 0)
+            settle()
+            val asked = editor.reads
+            val selections = editor.extracted
+            press(slideKey(SpecialKey.SELECT_WORDS))
+            val reads = editor.reads - asked
+            println("slide after \"$typed\": $reads reads, ${editor.extracted - selections} of the selection")
+            assertEquals("\"$typed\": the selection is not asked for", selections, editor.extracted)
+            press(slideKey(SpecialKey.DELETE_WORD))
+            settle()
+            assertTrue("\"$typed\": $reads reads", reads <= most)
+        }
+    }
+
+    @Test
+    fun `a slide on Delete after a late tap in a long text deletes before the tapped cursor`() {
+        // Longer than the slide reads: the length of the text before the cursor does not tell where the cursor is.
+        prefill((1..900).joinToString(" ") { "word$it" })
+        tap(text().length, dropComposing = false)
+        settle()
+        val at = text().indexOf("word800") + "word800".length
+        tap(at, dropComposing = false)
+        press(slideKey(SpecialKey.SELECT_WORDS))
+        assertEquals(at - "word800".length to at, selected())
+        press(slideKey(SpecialKey.DELETE_WORD))
+        settle()
+        assertTrue("word800 is gone", "word800" !in text())
+        assertTrue("the words around it stay", "word799" in text() && "word801" in text() && text().endsWith("word900"))
+    }
+
+    @Test
+    fun `a slide on Delete asks for the selection once where a report may be late`() {
+        for (typingLate in listOf(false, true)) {
+            fresh()
+            typeLate("one two three ", lag = if (typingLate) 99 else 0)
+            if (!typingLate) settle()
+            tap("one two".length, dropComposing = false)
+            val asked = editor.extracted
+            val whole = editor.whole
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_WORDS, count = 1))
+            assertEquals("typing late $typingLate", 1, editor.extracted - asked)
+            // The text is not where the undo history has it: it reads the field once, so Undo stays right.
+            assertTrue("typing late $typingLate: ${editor.whole - whole} whole reads", editor.whole - whole <= 1)
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_WORDS, count = 2))
+            assertEquals("the next step asks nothing", 1, editor.extracted - asked)
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD, count = 2))
+            settle()
+            assertEquals(" three ", text())
+        }
+    }
+
+    /**
+     * [typed] typed, a tap at [at], then a slide on Delete over [count] units: what the slide showed selected
+     * is what it deleted, and the text left. The report of the tap is held back until after the slide
+     * ([tapLate]), those of the typing too ([typingLate]).
+     */
+    private fun tapThenSlide(
+        typed: String, at: Int, keys: Pair<SpecialKey, SpecialKey>, count: Int, tapLate: Boolean, typingLate: Boolean,
+    ): String {
+        fresh()
+        typeLate(typed, lag = if (typingLate) 99 else 0)
+        if (!typingLate) settle()
+        tap(at.coerceAtMost(text().length), dropComposing = false)
+        if (!tapLate) settle()
+        press(DynamicKeyboardView.KeyEvent(special = keys.first, count = count))
+        val shown = selected()
+        press(DynamicKeyboardView.KeyEvent(special = keys.second, count = count))
+        settle()
+        return "shown $shown, left \"${text().replace("\n", "\\n")}\""
+    }
+
+    private fun selected() = Selection.getSelectionStart(field.text) to Selection.getSelectionEnd(field.text)
+
     // ------------------------------------------------------------------ Delete with text selected right after a word's letters (#837)
 
     @Test
@@ -1859,6 +1990,11 @@ class LateReportServiceTest {
      */
     private inner class DeleteKeys(target: InputConnection) : InputConnectionWrapper(target, true) {
         var reads = 0
+        /** The reads of the selection alone (getExtractedText of a few characters), counted in [reads] too. */
+        var extracted = 0
+
+        /** The reads of the whole field, the undo history's (getExtractedText of all of it), counted in [reads] too. */
+        var whole = 0
 
         /** getSurroundingText answers from an old copy: the text, with no selection, the cursor at the selection's end. */
         var oldSelection = false
@@ -1882,7 +2018,7 @@ class LateReportServiceTest {
         override fun getSelectedText(flags: Int): CharSequence? = super.getSelectedText(flags).also { reads++ }
         override fun getCursorCapsMode(reqModes: Int): Int = super.getCursorCapsMode(reqModes).also { reads++ }
         override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int): android.view.inputmethod.ExtractedText? =
-            super.getExtractedText(request, flags).also { reads++ }
+            super.getExtractedText(request, flags).also { reads++; if ((request?.hintMaxChars ?: 0) < SELECTION_CHARS) extracted++ else whole++ }
         override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): android.view.inputmethod.SurroundingText? {
             val read = super.getSurroundingText(beforeLength, afterLength, flags).also { reads++ }
             if (!oldSelection || read == null) return read
@@ -1919,5 +2055,10 @@ class LateReportServiceTest {
         const val HELD_READS_LATE = 12
         /** The reads of a Shift + Delete at the cursor, every report in, before #838. */
         const val FORWARD_READS = 2
+        /** The reads of a slide's first step at the end of an open word and after a space, every report in, before #792. */
+        const val SLIDE_READS_WORD = 2
+        const val SLIDE_READS = 2
+        /** A getExtractedText that asks for fewer characters wants the selection, not the text. */
+        const val SELECTION_CHARS = 1000
     }
 }
