@@ -33,8 +33,8 @@ internal object Json {
             }
             is Iterable<*> -> {
                 val items = value.toList()
-                // Short lists of numbers stay on one line ([0.1, 0.2]).
-                if (items.all { it is Number } && items.size <= SHORT_LIST) {
+                // Numbers stay on one line ([0.1, 0.2]).
+                if (items.all { it is Number }) {
                     items.joinTo(out, ", ", "[", "]") { number((it as Number).toDouble()) }
                 } else {
                     block(out, '[', ']', items, depth) { write(out, it, depth + 1) }
@@ -44,8 +44,6 @@ internal object Json {
             else -> quote(out, value.toString())
         }
     }
-
-    private const val SHORT_LIST = 8
 
     private fun <T> block(out: StringBuilder, open: Char, close: Char, items: List<T>, depth: Int, item: (T) -> Unit) {
         if (items.isEmpty()) { out.append(open).append(close); return }
@@ -62,7 +60,7 @@ internal object Json {
     private fun number(d: Double): String = when {
         d.isNaN() || d.isInfinite() -> "null"
         d == Math.rint(d) && kotlin.math.abs(d) < 1e15 -> d.toLong().toString()
-        else -> String.format(Locale.ROOT, "%.${DECIMALS}f", d).trimEnd('0').trimEnd('.')
+        else -> String.format(Locale.ROOT, "%.${DECIMALS}f", d).trimEnd('0').trimEnd('.').let { if (it == "-0") "0" else it }
     }
 
     private fun quote(out: StringBuilder, s: String) {

@@ -4,7 +4,6 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.ln
-import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -15,7 +14,8 @@ import kotlin.random.Random
  * - lands at the fitted offset of its key (or of the key's place on the keyboard, for a layout the
  *   logs do not cover), shifted and spread by the move from the previous key;
  * - may register twice, or bring an extra press of a neighbouring key;
- * and letters next to each other may come out swapped. Offsets are in key widths, so they are scaled
+ * With a measured shape of the touch ([TouchShape], #1132) a touch keeps its rank but takes its place from that shape.
+ * And letters next to each other may come out swapped. Offsets are in key widths, so they are scaled
  * to this layout's key widths, and their height to its rows.
  *
  * A [kind] of person with more than one finger has each on its own side: a move starts where that finger was.
@@ -128,27 +128,19 @@ internal class FittedTypist(
     /** Where a press aimed at [ch] (centre [target]) lands after [move]. */
     private fun touch(ch: Char, target: Pair<Double, Double>, move: Pair<Double, Double>?): Pair<Double, Double> {
         val off = model.offsetFor(layoutId, ch, keyboard.slot(ch)!!)
-        val shift = model.moves[Moves.name(move)]
-        val (shiftX, shiftY) = shift?.let { it.mx to it.my } ?: overshoot(move)
-        val scaleX = shift?.let { it.sx / model.residual.sx } ?: 1.0
-        val scaleY = shift?.let { it.sy / model.residual.sy } ?: 1.0
+        val by = model.effectOf(move)
         val z1 = gauss()
         val z2 = gauss()
         val r = off.r.coerceIn(-MAX_CORRELATION, MAX_CORRELATION)
-        val dx = off.mx + shiftX + off.sx * scaleX * z1
-        val dy = off.my + shiftY + off.sy * scaleY * (r * z1 + sqrt(1 - r * r) * z2)
+        var dx = off.mx + by.shiftX + off.sx * by.scaleX * z1
+        var dy = off.my + by.shiftY + off.sy * by.scaleY * (r * z1 + sqrt(1 - r * r) * z2)
+        model.touchShape?.rows?.get(TypistModel.rowName(keyboard.slot(ch)!!))?.let {
+            dx = it.across.at(dx)
+            dy = it.along.at(dy / model.keyHeight) * model.keyHeight
+        }
         val x = target.first + dx * keyboard.scatterWidth(ch)!!
         // A finger cannot land beyond the edges of the screen: it lands on the edge key.
         return x.coerceIn(EDGE_MARGIN, keyboard.width - EDGE_MARGIN) to target.second + dy * yScale
-    }
-
-    /** The fitted shift along the direction of travel, for a move with too few presses of its own. */
-    private fun overshoot(move: Pair<Double, Double>?): Pair<Double, Double> {
-        val (mx, my) = move ?: return 0.0 to 0.0
-        val d = hypot(mx, my)
-        if (d < SAME_KEY) return 0.0 to 0.0
-        val k = model.overshoot * min(d, TypistModel.MAX_TRAVEL) / d
-        return mx * k to my * k
     }
 
     /** Time since the previous press (ms), from the fitted timing for this move; null for the first press. */
@@ -182,7 +174,6 @@ internal class FittedTypist(
         /** So many slips on a letter for the space count as coming anywhere above the bar's middle ([letterPlace]). */
         private const val PLAIN_SLIPS = 5
         private const val EDGE_MARGIN = 0.01
-        private const val SAME_KEY = 0.01
         private const val MAX_CORRELATION = 0.95
     }
 }

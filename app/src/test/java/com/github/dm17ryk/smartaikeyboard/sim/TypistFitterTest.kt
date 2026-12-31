@@ -876,9 +876,36 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `what goes into the repository has no dates and no count under five (#1132)`() {
+        fun rate(n: Int) = Rate.of(n, 1000, 0.002)
+        val m = SimTypists.model.copy(
+            source = mapOf("from" to "2026-01-01", "to" to "2026-01-02", "words" to 100),
+            lost = listOf(LostBin(0, 80, 0, 1, 0.1), LostBin(80, 120, 5, 26, 0.2), LostBin(120, null, 900, 9, 0.01)),
+            substitutionDirections = mapOf("E" to 9, "N" to 2),
+            spacePlaces = SpacePlaces(
+                mapOf("left1:bottom" to 7, "middle:bottom" to 13, "right3:bottom" to 1, "right1:bottom" to 9, "middle:top" to 2), mapOf("middle:bottom" to 4),
+                mapOf("top" to rate(20), "middle" to rate(30)), mapOf("top" to rate(4), "middle" to rate(7), "bottom" to rate(3)),
+            ),
+        )
+        val clean = PublicFit.of(m)
+        assertTrue(PublicFit.problems(Json.parse(Json.write(m.toJson()))).size >= 9)
+        assertEquals(emptyList<String>(), PublicFit.problems(Json.parse(Json.write(clean.toJson()))))
+        assertEquals(mapOf("words" to 100), clean.source)
+        val p = clean.spacePlaces!!
+        assertEquals(mapOf("left1:bottom" to 7, "middle:bottom" to 13, "right1:bottom" to 10), p.letterForSpace)
+        assertEquals(emptyMap<String, Int>(), p.spaceForLetter)
+        assertEquals(m.spacePlaces!!.missedAfter, p.missedAfter)
+        assertEquals(listOf(14), p.extraAfter.values.map { it.count }.distinct())
+        assertEquals(listOf(0 to 120, 120 to null), clean.lost.map { it.fromMs to it.toMs })
+        assertEquals(27, clean.lost[0].lost)
+        assertEquals((0.1 + 31 * 0.2) / 32, clean.lost[0].p, 1e-9)
+    }
+
+    @Test
     fun `the committed fit is statistics only and has real data behind it`() {
         val file = File(TestData.resourceDir, TypistModel.RESOURCE)
         assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(file.readText(Charsets.UTF_8))))
+        assertEquals("no dates, no thin counts", emptyList<String>(), PublicFit.problems(Json.parse(file.readText(Charsets.UTF_8))))
         val model = TypistModel.read(file)
         assertTrue((model.source["touchPoints"] as Number).toInt() >= 1000)
         assertTrue(model.keyHeight > 1.0)

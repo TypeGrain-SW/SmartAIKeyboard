@@ -447,6 +447,19 @@ class Corrector(
          */
         val realWordMargin: Double = 5.5,
         /**
+         * The same for a typed word that is known only as an attached prefix and a listed word ([prefixedPick], #1187):
+         * how much more likely the listed word one neighbour key away must be ("החה" -> "היה"). In simulated typing
+         * (tuning half, 30,412 Hebrew words) 3, 4 and 5 leave 274, 252 and 253 fewer words wrong, 5 without
+         * [prefixedWordMaxCost]; 3 changed a right word of the sentences ("ולשקוד"), 4 none.
+         */
+        val prefixedWordMargin: Double = 4.0,
+        /**
+         * The most that slip may cost by the touch alone ([touchedNear]): it was near the key of the listed word, so never
+         * without touches. Rare right words behind a prefix, typed by the simulated typist with no slip: 3 of 2,022 changed,
+         * the same at 0.65, their touches leaning far over. Any neighbour key (1.6) changed 11 of 1,147 at a lead of 3.
+         */
+        val prefixedWordMaxCost: Double = 0.8,
+        /**
          * Score lead over [realWordMargin] that a correction of a dictionary word needs as well when
          * it is more than one edit away ([isOneEdit]): a word two letters off is far more often meant
          * than mistyped, so context alone must not swap it ("логи" -> "они" after "а", #108).
@@ -1830,12 +1843,12 @@ class Corrector(
                     if (fix.text != null) fix
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
-                } ?: Pick(null, Kept.KNOWN)
+                } ?: prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
                     typedWordScore))
             }
-            else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
-                farKeyDiscount, veryRare, typedWordScore))
+            else -> otherForm(lower, commonPick(lower, common, prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount),
+                otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare, typedWordScore))
         }
         val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
             ?.let { gluedFirstWord(lower, it, touches?.takeIf { t -> t.size == lower.length }?.first(), context) }
@@ -1857,9 +1870,10 @@ class Corrector(
         // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512),
         // nor a known misspelling's fix: the list puts it right, learned by use or not (#753).
         val rareSlipFixed = common != null && rarerThan(lower, config.heldRareLogProb) && (me == null || me.wordCount(lower) <= 0.0)
-        val heldFix = byName.text?.takeIf {
-            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
-                !(rareSlipFixed && it == common?.text)
+        // Nor where a slip made a prefix and a listed word ([prefixedPick], #1187): the same trap, for a word no list has.
+        val prefixedSlip = known && !disowned && wordPrefixes.isNotEmpty() && !userWords.holds(lower) && !lexicon.contains(lower)
+        val heldFix = byName.text?.takeIf {            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
+                !(rareSlipFixed && it == common?.text) && !(prefixedSlip && it != hyphenated)
         }
         val pick = when {
             askedFor != null -> Pick(null, Kept.FORM)
@@ -2906,6 +2920,45 @@ class Corrector(
             it.kind == Kind.CORRECTION && it.score >= bar && spellingKey(it.text) != spellingKey(text) && isOneEdit(typed, it.text)
         } ?: return null
         return nearer.takeIf { score - it.score < config.realWordFarLead }
+    }
+
+    /**
+     * What goes in for [typed], a word known only as an attached prefix ([wordPrefixes]) and a listed word ("החה": ה and
+     * the rare "חה"), which had stayed whatever it stood beside (#1187): the listed word one neighbour key away
+     * ("היה") that leads it by [Config.prefixedWordMargin]. [typed] counts as common as [attached] makes it, at most as the rarest
+     * listed word. A word the user has written, learned or kept stays, and so does one whose part behind the prefix is such
+     * a word ([usesBehindPrefix]).
+     */
+    private fun prefixedPick(
+        typed: String, touches: List<Touch?>?, pool: List<Suggestion>, maxCost: Double, boldness: Double, afterOtherScript: Boolean,
+        farKeyDiscount: (Suggestion) -> Double,
+    ): Pick {
+        val stays = Pick(null, Kept.KNOWN)
+        if (wordPrefixes.isEmpty() || config.prefixedWordMargin.isInfinite() || lexicon.contains(typed) || userWords.holds(typed) ||
+            keptWords.holds(typed) || (habits?.wordCount(typed) ?: 0.0) > 0.0 || usesBehindPrefix(typed)) return stays
+        val own = attached.of(typed).mapNotNull { p -> lexicon.logProb(typed.substring(p.length))?.let { attached.logProb(p, it) } }.maxOrNull() ?: floorLogProb
+        val pick = pickAutoCorrection(typed, pool, maxCost, own + config.prefixedWordMargin - boldness / 2,
+            afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+        val text = pick.text ?: return stays
+        return if (lexicon.contains(text) && isNeighbourSlips(typed, text) && isOneEdit(typed, text) && touchedNear(typed, text, touches)) pick else stays
+    }
+
+    /** Whether the user keeps, or has written, what [typed] has behind a prefix ("חה" of "החה"), of two letters or more. */
+    private fun usesBehindPrefix(typed: String): Boolean = wordPrefixes.any { prefix ->
+        typed.length - prefix.length >= 2 && typed.startsWith(prefix) && typed.substring(prefix.length).let {
+            userWords.holds(it) || keptWords.holds(it) || (habits?.wordCount(it) ?: 0.0) > 0.0
+        }
+    }
+
+    /**
+     * Whether the one letter of [word] that [typed] has another for was hit near its own key: the touch alone costs no more
+     * than [Config.prefixedWordMaxCost]. Not the cost the candidates carry, which a slip the user has often made lowers for a
+     * key hit in its middle too; never without the letter's touch, nor for one picked with the lens (#1187).
+     */
+    private fun touchedNear(typed: String, word: String, touches: List<Touch?>?): Boolean {
+        val at = typed.indices.singleOrNull { typed[it] != word[it] } ?: return false
+        val touch = touches?.takeIf { it.size == typed.length }?.get(at) ?: return false
+        return !touch.picked && weightedCost(word, Typing(typed, touches, confusions = false)) <= config.prefixedWordMaxCost
     }
 
     /**
@@ -4702,10 +4755,12 @@ class Corrector(
      */
     private inner class Typing(
         val t: String,
-        private val touches: List<Touch?>?,
+        val touches: List<Touch?>?,
         private val farCap: Double = config.farSubCost,
         private val slips: SpellingSlips? = null,
         val freeSpaces: Boolean = false,
+        /** Whether the user's usual slips make a letter cheaper; false where the cost must say how the key was touched ([touchedNear]). */
+        private val confusions: Boolean = true,
     ) {
         private val me = habits
 
@@ -4736,7 +4791,7 @@ class Corrector(
             if (intended == typedCh) return 0.0
             if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
-            val byKeys = if (me == null) base else base * me.confusionFactor(intended, typedCh)
+            val byKeys = if (me == null || !confusions) base else base * me.confusionFactor(intended, typedCh)
             val bySound = slips?.cost(intended, typedCh, t.getOrNull(j - 2)) ?: return byKeys
             return minOf(byKeys, bySound)
         }

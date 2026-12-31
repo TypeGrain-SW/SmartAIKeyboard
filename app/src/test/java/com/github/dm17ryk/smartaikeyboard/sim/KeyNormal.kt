@@ -33,11 +33,14 @@ internal object KeyNormal {
         require(samples.isNotEmpty())
         val half = period / 2
         val maxSd = MAX_SD_PERIODS * period
+        // The logs have two decimals: each place once, with how many touches it had (-0.0 is 0.0).
+        val places = samples.map { it + 0.0 }.sorted().toDoubleArray().let { all -> all.indices.filter { it == 0 || all[it] != all[it - 1] }.map { all[it] }.toDoubleArray() }
+        val touches = IntArray(places.size).also { n -> for (x in samples) n[places.binarySearch(x + 0.0)]++ }
         var best = Fit(0.0, MIN_SD)
         var bestLl = Double.NEGATIVE_INFINITY
         fun scan(means: Steps, sds: Steps) {
             for (m in means) for (s in sds) {
-                val ll = logLikelihood(samples, m, s, period)
+                val ll = logLikelihood(places, touches, m, s, period) - samples.size * ln(s)
                 if (ll > bestLl) { bestLl = ll; best = Fit(m, s) }
             }
         }
@@ -50,17 +53,18 @@ internal object KeyNormal {
     /** Share of a normal ([mean], [sd]) that falls inside [[low], [high]]. */
     fun inside(mean: Double, sd: Double, low: Double, high: Double): Double = cdf((high - mean) / sd) - cdf((low - mean) / sd)
 
-    private fun logLikelihood(xs: DoubleArray, m: Double, s: Double, period: Double): Double {
+    /** Of the touches at [xs], [n] at each, without the share of ln([s]) that all have. */
+    private fun logLikelihood(xs: DoubleArray, n: IntArray, m: Double, s: Double, period: Double): Double {
         var sum = 0.0
-        for (x in xs) {
+        for ((i, x) in xs.withIndex()) {
             var density = 0.0
             for (c in -WRAPS..WRAPS) {
                 val z = (x - m - c * period) / s
                 density += exp(-0.5 * z * z)
             }
-            sum += ln(density + 1e-300)
+            sum += n[i] * ln(density + 1e-300)
         }
-        return sum - xs.size * ln(s)
+        return sum
     }
 
     /** Standard normal CDF (Abramowitz and Stegun 7.1.26, error under 1.5e-7). */
