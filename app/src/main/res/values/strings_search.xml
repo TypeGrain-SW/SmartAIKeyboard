@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The search on the settings home (#60). -->
+    <string name="search_hint">Search settings</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_nothing">No settings found</string>
+    <string name="search_best">The %1$d best matches</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$d setting found</item>
+        <item quantity="other">%1$d settings found</item>
+    </plurals>
+    <!-- Other words people look for a setting by, never shown: a list, any order, words of the same meaning. -->
+    <string name="search_words_theme">color, colour, dark, light, night, day, black, AMOLED, palette, Material You</string>
+    <string name="search_words_icon">launcher, app icon, home screen</string>
+    <string name="search_words_background">wallpaper, picture, photo, image, gallery, texture</string>
+    <string name="search_words_skins">look, style, design, decoration, appearance</string>
+    <string name="search_words_shape">round, square, corners, 3D, rim, metal, frame</string>
+    <string name="search_words_size">big, bigger, large, small, resize, tall, wide</string>
+    <string name="search_words_low_vision">eyesight, blind, accessibility, big, magnifier, zoom, speech</string>
+    <string name="search_words_digits">digits, 123, numbers, top row</string>
+    <string name="search_words_font">typeface, bold, text, letters, handwriting</string>
+    <string name="search_words_capitals">uppercase, caps, Shift, capital letters</string>
+    <string name="search_words_lights">backlight, RGB, glow, neon, LED, rainbow, color</string>
+    <string name="search_words_sound">click, audio, volume, noise, mute, silent, loud</string>
+    <string name="search_words_own_sounds">record, recording, microphone, custom, voice</string>
+    <string name="search_words_vibration">vibration, vibrate, haptics, haptic, buzz, shake, feedback</string>
+    <string name="search_words_languages">language, layout, add, switch, English, Russian, Hebrew</string>
+    <string name="search_words_punctuation">comma, period, dot, full stop, space, punctuation</string>
+    <string name="search_words_cursor">cursor, caret, move, swipe, slide, arrows</string>
+    <string name="search_words_delete">backspace, erase, delete, remove</string>
+    <string name="search_words_long_press">hold, long press, delay, popup, bubble</string>
+    <string name="search_words_currency">money, dollar, euro, shekel, ruble, sign</string>
+    <string name="search_words_mode">one-handed mode, one hand, left, right, split, floating, thumb, sideways, landscape</string>
+    <string name="search_words_private">private, privacy, secret, learning, history</string>
+    <string name="search_words_clipboard">clipboard, copy, paste, buffer, history</string>
+    <string name="search_words_toolbar">toolbar, buttons, icons, tools, panel, bar, undo, redo, order</string>
+    <string name="search_words_autocorrect">correction, fix, typo, spelling, mistakes, grammar, replace</string>
+    <string name="search_words_suggestions">predictions, words, hints, block</string>
+    <string name="search_words_emoji">emoji, smile, smiley, face, emoticon</string>
+    <string name="search_words_rude">swear, profanity, curse, adult, bad words</string>
+    <string name="search_words_learning">learn, personal, dictionary, my words, data</string>
+    <string name="search_words_reset">reset, defaults, clear, erase, delete, start over</string>
+    <string name="search_words_backup">export, import, save, transfer, copy, new phone</string>
+    <string name="search_words_ai">AI, model, neural network, NPU, GPU, Gemma, rewrite, offline</string>
+    <string name="search_words_translate">translate, translator, offline, download, Wi-Fi</string>
+    <string name="search_words_downloads">download, internet, traffic, mobile data, Wi-Fi, Hugging Face</string>
+    <string name="search_words_feedback">bug, problem, report, contact, support, developer</string>
+    <string name="search_words_logs">statistics, data, crash, report, logs, send</string>
+    <string name="search_words_legal">privacy, licence, license, terms, source code, GitHub</string>
+    <string name="search_words_about">version, build, update, changes, new</string>
+    <string name="search_words_help">guide, how to, wiki, manual, tips, tutorial</string>
+    <string name="search_words_start">turn on, enable, set up, choose, default keyboard</string>
+</resources>
