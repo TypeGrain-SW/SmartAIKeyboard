@@ -80,6 +80,13 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `the english I gets its capital at a sentence start and inside a sentence (#1119)`() {
+        for (previous in listOf(null, BigramModel.START, "and", "when")) {
+            assertEquals("after $previous", "I", en.correct("i", previous).autoCorrection)
+        }
+    }
+
+    @Test
     fun `russian names and their forms get their capitals, its weekdays, months and languages do not`() {
         for ((typed, name) in listOf(
             "москва" to "Москва", "москве" to "Москве", "россии" to "России", "париже" to "Париже",
