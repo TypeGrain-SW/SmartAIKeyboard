@@ -732,6 +732,29 @@ class MisspellingsTest {
         }
     }
 
+    /** A form with its own line in the table was put right whatever the user kept (#1010). */
+    @Test
+    fun `a kept hebrew misspelling is kept behind a prefix that has a line of its own`() {
+        val table = TestData.misspellings("he")
+        for ((kept, forms) in listOf(
+            "מישהוא" to listOf("שמישהוא", "למישהוא"), "אכשיו" to listOf("מאכשיו"), "אזאזל" to listOf("לאזאזל"),
+            "אכרונה" to listOf("לאכרונה"), "הסטכל" to listOf("להסטכל"), "התאצבן" to listOf("להתאצבן"),
+        )) {
+            val c = TestData.corrector("he")
+            for (form in forms) {
+                assertNotNull("$form has no line", table.fixOf(form))
+                assertEquals(form, table.fixOf(form), c.correct(form).autoCorrection)
+            }
+            assertTrue(c.addUserWord(kept, WordSource.UNDO))
+            for (form in forms) {
+                assertTrue(form, c.isKnown(form))
+                for (previous in listOf(null, BigramModel.START, "זה")) assertNull("$form after $previous", c.correct(form, previous).autoCorrection)
+            }
+            assertTrue(c.removeUserWord(kept))
+            for (form in forms) assertEquals(form, table.fixOf(form), c.correct(form).autoCorrection)
+        }
+    }
+
     private companion object {
         /** Endings of Hebrew nouns and verbs, tried after every word of the list (#1010). */
         val ENDINGS = listOf("ך", "י", "ו", "ה", "ת", "ם", "ן", "נו", "כם", "ים", "ות")
