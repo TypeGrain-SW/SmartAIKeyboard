@@ -99,6 +99,35 @@ class SuggestionSizeTest {
         }
     }
 
+    /** The highlighted word never touches the edges of its pill: at least [SuggestionStripView.PILL_SIDE] of its size is free at each side. */
+    @Test
+    fun `the highlighted word keeps its free space in the pill`() {
+        val short = mapOf(
+            "en" to listOf("help", "thanks", "tomorrow"),
+            "ru" to listOf("как", "привык", "спасибо"),
+            "he" to listOf("שלומך", "להתראות", "בהצלחה"),
+        )
+        for (size in SuggestionSize.entries) for ((device, look) in listOf(Device.PHONE to Look.LIGHT, Device.PHONE_LAND to Look.LIGHT, Device.PHONE to Look.LARGE_FONT)) {
+            on(plain.copy(suggestionSize = size), device, look) { k ->
+                val density = k.input.resources.displayMetrics.density
+                // The default bar cuts a long word, as it always did.
+                val all = short.toList() + if (size == SuggestionSize.DEFAULT) emptyList() else words.toList() + phrases.toList()
+                for ((language, list) in all) for (word in list) {
+                    if (size == SuggestionSize.DEFAULT && (look != Look.LIGHT || word.length > 7)) continue
+                    show(k, listOf("a", word, "b"))
+                    whole("$size ${device.id} ${look.id} $language", k)
+                    val tv = slots(k)[1]
+                    val bold = android.graphics.Paint(tv.paint).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+                    val pill = tv.width - 2 * (4 * density).toInt()
+                    val lines = tv.layout
+                    val wide = (0 until lines.lineCount).maxOf { bold.measureText(tv.text.substring(lines.getLineStart(it), lines.getLineEnd(it)).trim()) }
+                    val free = (pill - wide) / 2
+                    assertTrue("$size ${device.id} ${look.id} $word: $free px free at each side, text ${tv.textSize}", free >= SuggestionStripView.PILL_SIDE * tv.textSize - 1f)
+                }
+            }
+        }
+    }
+
     @Test
     fun `short words take the chosen size, the row and the keyboard grow with it`() {
         var before = 0
