@@ -50,14 +50,14 @@ class NeverSuggestSettingsTest {
         assertFalse(list.add("  "))
 
         val again = NeverSuggest(app)
-        assertEquals(listOf("literally", "типа", "כאילו"), again.words(Locale.ENGLISH))
+        assertEquals("as they were written (#1110)", listOf("Literally", "Типа", "כאילו"), again.words(Locale.ENGLISH))
         assertTrue("LiTeRaLlY" in again)
         assertTrue("ТИПА" in again.blocked())
         assertEquals(3, again.blocked().size)
 
         assertTrue("removed in any case", again.remove("ТИПА"))
         assertFalse(again.remove("missing"))
-        assertEquals(listOf("literally", "כאילו"), NeverSuggest(app).words(Locale.ENGLISH))
+        assertEquals(listOf("Literally", "כאילו"), NeverSuggest(app).words(Locale.ENGLISH))
     }
 
     @Test
@@ -139,24 +139,24 @@ class NeverSuggestSettingsTest {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
             idle()
             assertFalse(dialog.isShowing)
-            assertEquals(listOf("literally"), NeverSuggest(app).words())
-            assertTrue(texts(activity).contains("literally"))
+            assertEquals(listOf("Literally"), NeverSuggest(app).words())
+            assertTrue(texts(activity).contains("Literally"))
             assertFalse(texts(activity).contains(activity.getString(R.string.never_suggest_empty)))
 
             val remove = buttons(activity).single {
-                it.contentDescription == activity.getString(R.string.never_suggest_remove_desc, "literally")
+                it.contentDescription == activity.getString(R.string.never_suggest_remove_desc, "Literally")
             }
             remove.performClick()
             idle()
             assertEquals(emptyList<String>(), NeverSuggest(app).words())
-            assertFalse(texts(activity).contains("literally"))
+            assertFalse(texts(activity).contains("Literally"))
             assertTrue(texts(activity).contains(activity.getString(R.string.never_suggest_empty)))
         }
     }
 
     @Test
     fun `a word already on the list is not added twice`() {
-        NeverSuggest(app).add("damn")
+        NeverSuggest(app).add("Damn")
         withPage(SettingsPage.NEVER_SUGGEST) { activity ->
             buttons(activity).single { it.text == activity.getString(R.string.never_suggest_add) }.performClick()
             idle()
@@ -166,8 +166,8 @@ class NeverSuggestSettingsTest {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
             idle()
             assertTrue(dialog.isShowing)
-            assertEquals(activity.getString(R.string.never_suggest_already, "damn"), field.error?.toString())
-            assertEquals(listOf("damn"), NeverSuggest(app).words())
+            assertEquals(activity.getString(R.string.never_suggest_already, "Damn"), field.error?.toString())
+            assertEquals(listOf("Damn"), NeverSuggest(app).words())
         }
     }
 
@@ -198,6 +198,30 @@ class NeverSuggestSettingsTest {
             pickAction(activity, "zorbly", activity.getString(R.string.learned_suggest_again))
             assertFalse("zorbly" in NeverSuggest(app))
             assertFalse(texts(activity).any { tag in it })
+        }
+    }
+
+    @Test
+    fun `a learned Turkish word is blocked and offered again by the capitals of Turkish (#1110)`() {
+        File(File(app.filesDir, UserWords.DICT_DIR), "tr.txt").apply { parentFile!!.mkdirs(); writeText("learned-words v1\nw\tırak\tt\t3\t1\t2\t0\n") }
+        NeverSuggest(app).add("irak")
+        withPage(SettingsPage.LEARNED_WORDS) { activity ->
+            views(activity).filterIsInstance<TextView>().first { it.text.toString() == "tr (1)" }.performClick()
+            idle()
+            val tag = activity.getString(R.string.learned_never_suggested_tag)
+            assertFalse("another word", texts(activity).any { tag in it })
+            pickAction(activity, "ırak", activity.getString(R.string.learned_never_suggest))
+            assertTrue(texts(activity).any { tag in it })
+            assertEquals(setOf("irak", "ırak"), NeverSuggest(app).words().toSet())
+            pickAction(activity, "ırak", activity.getString(R.string.learned_suggest_again))
+            assertFalse(texts(activity).any { tag in it })
+            assertEquals(listOf("irak"), NeverSuggest(app).words())
+
+            // One saved before stands for ırak too: the same action takes it off.
+            app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE).edit().clear().putString(NeverSuggest.KEY_WORDS, "irak").commit()
+            pickAction(activity, "ırak", activity.getString(R.string.learned_suggest_again))
+            assertFalse(texts(activity).any { tag in it })
+            assertEquals(emptyList<String>(), NeverSuggest(app).words())
         }
     }
 
