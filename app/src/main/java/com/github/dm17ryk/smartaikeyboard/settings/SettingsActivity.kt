@@ -164,7 +164,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         root.doOnLayout {
             scroll.post {
                 if (content?.root !== root) return@post // another page opened meanwhile
-                find(root)?.let { spotlight(scroll, it, brief) }
+                find(root)?.let { spotlight(scroll, it, brief) { find(root) } }
             }
         }
     }

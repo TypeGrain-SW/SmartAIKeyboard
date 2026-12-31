@@ -443,6 +443,9 @@ tasks.withType<Test>().configureEach {
         // 100 test classes so Robolectric's per-class state does not pile up in one heap.
         maxHeapSize = "2g"
         forkEvery = 100
+        // A failed test's message in the log, not only the line it failed at: a second attempt on CI replaces the
+        // report of the first (#1183).
+        testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         testPart?.let { (part, parts) ->
             val pinned = file("test-parts.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
                 .associate { line -> line.substringAfter(" ").trim() to line.substringBefore(" ").toInt() }
