@@ -143,6 +143,19 @@ And these with the fifth (Azerbaijani, Albanian, Bosnian, Galician, Basque):
   two forms of a verb. Words read by hand that are none ("nje", "shume", `PLAIN_SLIPS`) go wherever the letter is.
 - **Galician** has pairs like "acabara" and "acabará", both real: the commonest are in `OWN_WORDS`.
 - **Rude words:** the Azerbaijani list is written in English letters ("sh" for "ş", `TRANSCRIBED`), and each reading that is a word of the pack counts. Bosnian has no list and takes the Croatian one (`LIST_OF`).
+- **"Tomun" and "Tom-un":** beside the joined form of a name that is 3 times commoner the one with a hyphen goes (`JOINED_RATIO`), in any language; one of the two always stays.
+
+And these with its second half (Irish, Armenian, Icelandic, Welsh, Georgian):
+
+- **Armenian "և"** (and) is one sign, which CLDR does not list as a letter. Without it (`MORE_LETTERS`) the commonest word was in no list, nor "նաև" or "բարև".
+- **The Armenian question mark** stands inside the word: "ի՞նչ" (what?). With `wordMarks` such a word is one and stays as typed. In 250 questions of Tatoeba 108 right words
+  changed without the rule ("Որտե՞ղ" became "Որտեղ՞ղ"), and 1 with it. The layout has "՞", "՛", "՜" and the full stop "։" behind long presses.
+- **Georgian sentences** have few of the 200 commonest words, since a word has so many forms: 0.05 is enough there, not 0.2 (`MIN_COMMON_OF` in `read_text.py`). That reads 23 million
+  words, not 8, and 5.7% of the words of the test sentences are unknown, not 7.2%. For Azerbaijani 0.1 read more, too, but the pack was no better (87 right words changed, not 81).
+- **Icelandic compounds** are one word ("gluggasæti"), so it has `compoundJoints`: 41 right words changed with the rule, 54 without.
+- **Welsh** changes the first letter of a word behind many others ("cath", "gath", "chath"): the rude words are marked in these forms, too (`RUDE_STARTS`).
+- **No list of rude words** was found for Irish and Georgian: LDNOOBW and its V2, censor-text, profanity.csv and cuss have none. Their packs mark no word, and their credits say so.
+  The Armenian list is a translation by a machine: after a reading only 5 of its words that the pack has are rude, so much is missing there.
 
 Names keep their capitals for `names.tsv`; common abbreviations ("ONU") go into `abbrev.tsv`.
 
@@ -183,7 +196,7 @@ The downloads folder holds, under the names they have at their source:
   and `rude/censor-text_<lang>.txt` ([censor-text](https://github.com/censor-text/profanity-list), Unlicense), one entry a
   line; `pt` for both kinds of Portuguese, and the lists' `no` is saved as `nb`. Single words are taken, with their forms among the pack's words, but not the ordinary words of `not_rude.tsv`:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
-  Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian, Azerbaijani, Albanian, Galician and Basque are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
+  Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian, Azerbaijani, Albanian, Galician, Basque, Armenian, Icelandic and Welsh are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
   CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
@@ -342,23 +355,45 @@ The fifth wave, its first five languages:
 |---|---|---|---|---|---|
 | Dump read (all of it), words in sentences | 0.35 GB, 20 million | 0.17 GB, 30 million | 0.19 GB, 18 million | 0.39 GB, 60 million | 0.42 GB, 33 million |
 | Tatoeba counted, words | 0.05 million | 0.01 million | 0.01 million | 0.06 million | 0.03 million |
-| Words, pairs | 106,566, 400,000 | 64,668, 400,000 | 109,715, 400,000 | 84,247, 400,000 | 94,341, 400,000 |
+| Words, pairs | 106,564, 400,000 | 64,668, 400,000 | 109,711, 400,000 | 84,245, 400,000 | 94,324, 400,000 |
 | Pack | 2.9 MB | 2.5 MB | 2.7 MB | 2.8 MB | 2.8 MB |
-| Held-out words known | **90.3%** | 95.6% | 94.3% | 95.4% | 95.3% |
+| Held-out words known | **90.3%** | 95.7% | 94.3% | 95.4% | 95.3% |
 | Bits per word, with the pairs | 12.1, 11.4 | 10.1, 9.6 | 11.1, 11.7 | 10.6, 10.4 | 11.2, 11.4 |
 | Sentences (words) measured | 626 (3,347) | 192 (1,230) | 117 (672) | 705 (4,976) and 235 (2,494) | 421 (2,372) |
-| Right words changed | 2.8% | 3.7% | 2.2% | 1.1% and 0.8% | 2.1% |
+| Right words changed | 2.4% | 3.5% | 2.2% | 1.1% and 0.8% | 2.1% |
 | Words typed without accents that came back | 81% | 49% | 74% | 48% and 69% | has none |
-| Slips put right (two typists) | 81%, 81% | 80%, 79% | 77%, 84% | 85%, 85% and 86%, 86% | 84%, 85% |
+| Slips put right (two typists) | 82%, 82% | 81%, 79% | 77%, 84% | 85%, 85% and 86%, 86% | 84%, 85% |
 
-Measured on `qwerty-az.xml`, `qwertz-sq.xml`, `qwertz-hr.xml` (Bosnian) and `qwerty-es.xml` (Galician, Basque); Azerbaijani and Albanian without their letters on `qwerty.xml`.
+Measured on `qwerty-az.xml`, `qwertz-sq.xml`, `qwertz.xml` (Bosnian; on its own `qwertz-hr.xml` 76% and 81% of the slips) and `qwerty-es.xml` (Galician, Basque); Azerbaijani and Albanian without their letters on `qwerty.xml`.
 
 - **The test sentences** are the test part and the tuning part of Tatoeba together; nothing was chosen on the tuning part. They are few: the numbers of Albanian and Bosnian can be off by
   some points. The second numbers of Galician are from [UD_Galician-PUD](https://github.com/UniversalDependencies/UD_Galician-PUD) (CC BY-SA 4.0: news, Wikipedia), used for this test only, in no pack.
 - **Azerbaijani is the weakest pack:** one word in ten is unknown. Its Wikipedia is formal and its Tatoeba small, so the forms of everyday talk are missing ("düşünmürdüm"). It needs more
-  everyday text before it is published. 12 of its 93 changed words are one name ("Tomun" becomes "Tom-un"). With its letters left out 68% came back before the rules above, 81% with them.
-- **Albanian:** with the rules above 49% of the words typed without "ë" and "ç" come back, before them 9%. The price: 46 right words changed, before them 36. Some of the test sentences lack
-  the dots themselves ("Eshte" becomes "Është"), and that counts as a change. Most words that stay as typed are words, too: "te" and "të", "ne" and "në".
+  everyday text before it is published. Most changed words are a form of a verb or noun that the list lacks beside one it has ("istədim", "istərdim"). With its letters left out 68% came back before the rules above, 81% with them.
+- **Albanian:** with the rules above 49% of the words typed without "ë" and "ç" come back, before them 9%. The price: 43 right words changed, before them 36. About a third of the 43 lack
+  the dots in the test sentences themselves ("Eshte" becomes "Është"), and that counts as a change. Most words that stay as typed are words, too: "te" and "të", "ne" and "në".
+
+The fifth wave, its second half:
+
+| | Irish | Armenian | Icelandic | Welsh | Georgian |
+|---|---|---|---|---|---|
+| Dump read (all of it), words in sentences | 0.05 GB, 7 million | 0.61 GB, 44 million | 0.07 GB, 9 million | 0.16 GB, 12 million | 0.27 GB, 23 million |
+| Tatoeba counted, words | 0.02 million | 0.2 million | 0.08 million | 0.01 million | 0.03 million |
+| Words, pairs | 30,484, 226,096 | 108,988, 400,000 | 58,990, 336,364 | 39,633, 379,408 | 149,997, 400,000 |
+| Pack | 1.3 MB | 3.4 MB | 2.1 MB | 2.1 MB | 3.9 MB |
+| Held-out words known | 96.2% | 97.6% | 96.0% | 96.4% | 92.5% |
+| Bits per word, with the pairs | 9.2, 7.8 | 10.3, 9.4 | 9.9, 8.4 | 10.0, 8.8 | 11.1, 12.1 |
+| Sentences (words) measured | 223 (1,420) | 800 (4,311) | 800 (5,311) | 139 (860) and 300 (2,452) | 416 (2,102) |
+| Right words changed | 0.7% | 0.8% | 0.7% | 1.3% and 0.8% | 2.5% |
+| Words typed without accents that came back | 80% | has none | 85% | few (17 and 53): 41% and 28% | has none |
+| Slips put right (two typists) | 86%, 85% | 90%, 90% | 87%, 86% | 79%, 82% and 79%, 80% | 86%, 83% |
+
+Measured on `qwerty.xml` (Irish, Welsh), `armenian-phonetic.xml`, `qwerty-is.xml` and `georgian-qwerty.xml`.
+
+- **The test sentences** are those of Tatoeba: the test part for Armenian, the test part and the tuning part together for the others. The second numbers of Welsh are from
+  [UD_Welsh-CCG](https://github.com/UniversalDependencies/UD_Welsh-CCG) (CC BY-SA 4.0), used for this test only, in no pack.
+- **Welsh** words that stay without their mark are mostly words without it, too: "â" and "a", "tŷ" and "ty".
+- **Georgian:** most changed words are a form the list lacks beside one that differs in the letter of a person ("იცოდი", "ვიცოდი"). No one rule mends that; a rule for endings would.
 
 **The first packs, built again** with the reader of the second wave, and German with its rules (format 7: `nounCapitals`, `compoundJoints`, `digraphs`,
 `offeredLetters`, #1033), old and new measured with the same engine and the same 800 sentences:

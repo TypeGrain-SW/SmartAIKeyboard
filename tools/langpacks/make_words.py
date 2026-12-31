@@ -90,7 +90,8 @@ STRESS = {'\u0301': '', '\u0300': '', '\u0450': 'е', '\u045d': 'и'}
 # Where the grave is spelling, not stress: "ѝ" (her) is another word than "и" (and). CLDR lists them as auxiliary letters.
 # Letters a language writes, though its row in sources.tsv lacks them: CLDR has them as those of loan words. Dutch "scène",
 # "enquête" and "à" are everyday words, and so are Danish "én" and "idé".
-MORE_LETTERS = {'bg': ['\u045d'], 'mk': ['\u0450', '\u045d'], 'nl': list('àâçèêîôû'), 'da': ['é']}
+# Armenian writes "and" with one sign, "և", which stands in many words ("նաև"); CLDR takes it for two letters.
+MORE_LETTERS = {'hy': ['և'], 'bg': ['\u045d'], 'mk': ['\u0450', '\u045d'], 'nl': list('àâçèêîôû'), 'da': ['é']}
 TURKIC_I = {'tr', 'az'}
 
 
