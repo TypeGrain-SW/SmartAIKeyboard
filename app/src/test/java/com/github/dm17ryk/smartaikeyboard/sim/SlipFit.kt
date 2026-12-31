@@ -66,6 +66,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         val spaceForLetter: Int,
         val missedSpace: Int,
         val places: Places,
+        val wrongKeys: WrongKeys,
     )
 
     /**
@@ -82,7 +83,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         val extraAfter = HashMap<String, Int>()
     }
 
-    private class Key(val ch: Char, val t: Long)
+    private class Key(val ch: Char, val t: Long, val dx: Double? = null, val dy: Double? = null)
 
     /**
      * A typed word and what it became ([kept]), at event [at]. [byKeyboard]: an autocorrection, which
@@ -116,6 +117,9 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
     private var letters = 0; private var spaces = 0; private var words = 0; private var otherChanges = 0
     private var letterForSpace = 0; private var spaceForLetter = 0; private var missedSpace = 0
     private val places = Places()
+    private val wrongSingle = ArrayList<WrongKey>()
+    private val wrongSeveral = ArrayList<WrongKey>()
+    private var severalRead = 0; private var severalNotRead = 0; private var wrongUnknown = 0
 
     /** Counts the slips in [logs] ([TypistFitter.readLogs]): one walk per log. */
     fun fit(logs: List<List<Map<String, Any?>>>): Result {
@@ -123,6 +127,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         return Result(
             letters, spaces, words, slips.toMap(), otherChanges, directions.toMap(), intervals.toList(), lostAt.toList(),
             gapRatios.toList(), letterForSpace, spaceForLetter, missedSpace, places,
+            WrongKeys(wrongSingle.toList(), wrongSeveral.toList(), severalRead, severalNotRead, wrongUnknown),
         )
     }
 
@@ -164,10 +169,10 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             lastText = at
         }
 
-        fun key(k: String, mode: String?, t: Long) {
+        fun key(k: String, mode: String?, t: Long, dx: Double?, dy: Double?) {
             when (SlipEvents.keyUse(k, mode)) {
                 // A key logged as its class only (#336) is a letter no one knows.
-                SlipEvents.KeyUse.LETTER -> letter(k.singleOrNull()?.lowercaseChar() ?: UNKNOWN, t)
+                SlipEvents.KeyUse.LETTER -> letter(k.singleOrNull()?.lowercaseChar() ?: UNKNOWN, t, dx, dy)
                 SlipEvents.KeyUse.DELETE -> delete()
                 // "space" is the class a log below Debug mode writes for it (#336).
                 SlipEvents.KeyUse.END -> { if (k == "SPACE" || k == "space") { spaces++; places.spaces.add(rowOf(word.lastOrNull()?.ch)) }; boundary() }
@@ -184,13 +189,13 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             lastWord = null
         }
 
-        private fun letter(c: Char, t: Long) {
+        private fun letter(c: Char, t: Long, dx: Double?, dy: Double?) {
             letters++
             places.letters.add(rowOf(c))
             val prev = word.lastOrNull()
             if (prev != null && !deleting && t - prev.t in 1..MAX_INTERVAL_MS) intervals += t - prev.t
             deleting = false
-            word += Key(c, t)
+            word += Key(c, t, dx, dy)
         }
 
         private fun delete() {
@@ -232,6 +237,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 record(edit, before)
                 return
             }
+            if (wordDone) several(typed, now, before)
         }
 
         /**
@@ -533,7 +539,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             // A finished-text check writes its events together; app-health events from other threads may come between.
             if (name in CHECK_EVENTS) w.checked(i) else if (SlipEvents.use(name) != SlipEvents.Use.IGNORED) w.checking = false
             when (name) {
-                "key" -> w.key(ev.str("k") ?: "", ev.str("mode"), ev.num("t")?.toLong() ?: 0L)
+                "key" -> w.key(ev.str("k") ?: "", ev.str("mode"), ev.num("t")?.toLong() ?: 0L, ev.num("dx"), ev.num("dy"))
                 "word" -> w.wordEvent(ev, i)
                 // The words' way only when every word it needs is there as a word: "Also send corrected
                 // words" sends an uncommon one as its length (#336), so the event then goes the word-free way.
@@ -602,7 +608,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             return
         }
         val edit = classify(typed, kept)
-        if (edit == null) { if (typed != kept) otherChanges++; return }
+        if (edit == null) { if (typed != kept) { otherChanges++; several(typed, kept, keys) }; return }
         record(edit, keys)
     }
 
@@ -623,6 +629,10 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
 
     private fun record(edit: Edit, keys: List<Key>?) {
         slips.merge(edit.kind, 1, Int::plus)
+        if (edit.kind == SlipKind.NEIGHBOUR) {
+            // A log without letters says that a key was wrong, not which.
+            if (edit.typed != null && edit.intended != null) wrongSingle += wrongKey(edit.typed, edit.intended, keys?.getOrNull(edit.pos)) else wrongUnknown++
+        }
         if (edit.typed != null && edit.intended != null) direction(edit.intended, edit.typed)?.let { directions.merge(it, 1, Int::plus) }
         if (edit.kind == SlipKind.OMISSION && keys != null && edit.pos in 1 until keys.size) {
             val span = keys[edit.pos].t - keys[edit.pos - 1].t
@@ -630,6 +640,44 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 lostAt += span / 2
                 val others = (1 until keys.size).filter { it != edit.pos }.map { keys[it].t - keys[it - 1].t }.filter { it > 0 }
                 if (others.size >= 2) gapRatios += span.toDouble() / others.sorted()[others.size / 2]
+            }
+        }
+    }
+
+    private fun wrongKey(typed: Char, meant: Char, key: Key?) =
+        key?.takeIf { it.ch == typed }.let { WrongKey(meant, typed, it?.dx, it?.dy) }
+
+    /**
+     * The wrong keys of a word with two slips or more (#1132), kept apart from the counts of the single slips: the letters
+     * lined up with the fewest changes, a key beside the right one before any other wrong letter. With changes to more
+     * than half of its letters, or more than [MAX_SEVERAL], it is another word rather than this one mistyped: not read.
+     */
+    private fun several(typed: String, kept: String, keys: List<Key>?) {
+        val n = typed.length
+        val m = kept.length
+        // Changes counted, and a little more for a wrong letter that is no neighbour.
+        val cost = Array(n + 1) { i -> DoubleArray(m + 1) { j -> if (i == 0) j.toDouble() else if (j == 0) i.toDouble() else 0.0 } }
+        fun change(i: Int, j: Int) = if (typed[i] == kept[j]) 0.0 else if (isNeighbour(kept[j], typed[i])) 1.0 else 1.01
+        fun swap(i: Int, j: Int) = i > 1 && j > 1 && typed[i - 1] != typed[i - 2] && typed[i - 1] == kept[j - 2] && typed[i - 2] == kept[j - 1]
+        for (i in 1..n) for (j in 1..m) {
+            cost[i][j] = minOf(cost[i - 1][j - 1] + change(i - 1, j - 1), cost[i - 1][j] + 1, cost[i][j - 1] + 1)
+            if (swap(i, j)) cost[i][j] = min(cost[i][j], cost[i - 2][j - 2] + 1)
+        }
+        val changes = cost[n][m].toInt()
+        if (changes > MAX_SEVERAL || changes * 2 > max(n, m)) { severalNotRead++; return }
+        severalRead++
+        var i = n
+        var j = m
+        while (i > 0 && j > 0) {
+            val c = cost[i][j]
+            when {
+                swap(i, j) && c == cost[i - 2][j - 2] + 1 -> { i -= 2; j -= 2 }
+                c == cost[i - 1][j - 1] + change(i - 1, j - 1) -> {
+                    i--; j--
+                    if (typed[i] != kept[j] && isNeighbour(kept[j], typed[i])) wrongSeveral += wrongKey(typed[i], kept[j], keys?.getOrNull(i))
+                }
+                c == cost[i - 1][j] + 1 -> i--
+                else -> j--
             }
         }
     }
@@ -693,6 +741,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         const val MAX_INTERVAL_MS = 1500L
         /** Longer Delete runs rewrite rather than fix one slip. */
         const val MAX_DELETED = 3
+        /** More changes than this in one word are not read letter by letter. */
+        const val MAX_SEVERAL = 4
         /** Events after a correction within which an undo or pick-up takes it back. */
         const val SETTLE_EVENTS = 30
         /** The events of the learner's check of the finished text (FinalEditLearner.finish). */

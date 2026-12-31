@@ -51,9 +51,36 @@ log and fits it again:
 - That leaves 3.2 against 4.3 or more. This part is an error of the model: to the right it hits 1.6 times as many wrong keys as
   the logs count, to the left no more than they do. The real touch seems to have a shorter tail to the right than the bell curve that is fitted.
 
-To mend it the fit needs two more statistics from the logs: how often a touch lands in each twentieth of a key's width, by row, and the same for the
-presses that turned out to be wrong keys. A factor chosen without them would be a guess, so there is none.
+## The measured shape of the touch
 
+To mend that, the fit can take the shape of the touch from the logs instead of a bell curve (`TouchShape`). The committed fit has none yet:
+it needs a new run of `fitTypist`. A fit without one types as before, press for press.
+
+What is counted, in cells a twentieth of a key wide, never fewer than 5 presses in one (`TouchCounts`, `landed` in the file):
+
+- where on the key hit the presses land, by row, across and along;
+- where wrong keys land, seen from the key meant, by row and by the side the wrong key is on. Only keys beside the right one count.
+  Words with two slips or more are read too, letter by letter, unless more than half of the word changed; the file says how many words were not read.
+
+A key logs its own touches and the misses of its neighbours alike. `TouchUnfold` takes them apart: it looks for the smooth shape, the share of wrong
+keys that was put right, and the share that was no miss but another letter meant, which together make these counts the likeliest.
+Up and down, the share put right is taken from the one across. The typist then keeps the rank of each touch among the bell curves (so keys and moves
+keep their effect) and takes its place from the shape.
+
+`FitLoopEvalTest` types with a known shape, fits that typing, and compares:
+
+| Known shape | Wrong keys put right, true > found | Wrong keys a letter: known typist > typist fitted to it | left | right |
+|---|---|---|---|---|
+| bell curve | 0.90 > 0.89, 0.84 > 0.83, 0.44 > 0.45 | 0.068 > 0.067, 0.067, 0.065 | 0.010 > 0.010 to 0.012 | 0.057 > 0.053 to 0.055 |
+| short tail to the right | 0.91 > 0.92, 0.86 > 0.86, 0.45 > 0.46 | 0.038 > 0.038, 0.037, 0.039 | 0.012 > 0.013 to 0.014 | 0.025 > 0.023 to 0.024 |
+| long thin tails | 0.90 > 0.91, 0.85 > 0.85, 0.45 > 0.45 | 0.060 > 0.056, 0.055, 0.056 | 0.019 > 0.020 to 0.021 | 0.040 > 0.033 to 0.035 |
+
+The three numbers: every wrong word mended, only the keyboard's corrections, every second wrong word mended.
+
+The error: the share of touches beyond an edge of the key is at most 0.4 percentage points off, but for one case of 0.5 (long tails, half mended, lowest row, right edge).
+The whole shape is at most 0.7 points off at any place. The typist fitted to it makes 5 % fewer to 1 % more wrong keys, with long tails 6 to 8 % fewer.
+With long tails about 1 letter in 1,000 is also taken for another letter meant, where there is none.
+Not checked: a finger that aims differently when its owner is not going to mend the word, and spelling errors with the key beside the right one.
 ## Run
 
     ./gradlew :app:fitTypist -PsimLogs=<folder>
@@ -61,7 +88,7 @@ presses that turned out to be wrong keys. A factor chosen without them would be 
     ./gradlew :app:simulate -PsimProfile=fitted -PsimTexts=<folder>      # <folder>/<lang>/*.tsv of tools/talk
     ./gradlew :app:simulate -PsimFit=<file>                              # another fit
 
-Two measurements run only when asked, with a number of seeds in the environment: `FIT_LOOP=1` (`FitLoopEvalTest`) and `MIXED_SLIPS=6`
+Two measurements run only when asked, with a number of seeds in the environment: `FIT_LOOP=2` (`FitLoopEvalTest`) and `MIXED_SLIPS=6`
 (`MixedSlipsEvalTest`: English words in mixed messages by kind of slip, and the same presses elsewhere).
 
 The folder of texts must be outside the repository. The report about them has counts and single words only.

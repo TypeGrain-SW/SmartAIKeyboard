@@ -96,7 +96,20 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             missedSpace = missed,
             gapPresses = Rate.of(gaps, presses.size, 0.0),
             spacePlaces = spacePlaces(slips.places, missed),
+        ).let { withTouch(it, slips.wrongKeys) }
+    }
+
+    /** [bells] with where the presses landed and the shape of the touch. A press without its letter tells neither its key nor its height. */
+    private fun withTouch(bells: TypistModel, wrong: WrongKeys): TypistModel {
+        val (counts, shape) = TouchFit(layouts, bells.keyHeight).fit(
+            presses.filter { it.layout != ANON }.map { p ->
+                val off = bells.offsetFor(p.layout, p.ch, p.slot)
+                val by = bells.effectOf(p.move)
+                TouchFit.Landed(p.layout, p.ch, p.dx, p.dy, off.mx + by.shiftX to off.sx * by.scaleX, off.my + by.shiftY to off.sy * by.scaleY)
+            },
+            wrong,
         )
+        return bells.copy(touchCounts = counts, touchShape = shape)
     }
 
     /**
