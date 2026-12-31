@@ -4,11 +4,11 @@ import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedWord
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
-import kotlin.math.max
 
 /**
  * How a text file written after its language moved into the store (by a build without the store, the
@@ -20,29 +20,39 @@ import kotlin.math.max
  * - a word on the store's Removed list stays removed: the file's learning of it is dropped, but for a
  *   word the user added by hand there ([WordSource.HAND]), which comes back off the list;
  * - a word on the file's Removed list is deleted from the store as the user deletes one
- *   ([MergedWords.deleted]: every form of it, [ForgottenWord]).
+ *   ([MergedWords.deleted]: every form of it, [ForgottenWord]), but for a word the user asked
+ *   for by hand after that deletion ([LearnedWord.asked]), which stays (#750).
  * Otherwise the learned words are merged word by word and the model's counts added.
  */
 internal object TextMerge {
-    /** The merged [words], and the words the file's Removed list deletes from the store. */
-    class MergedWords(val words: LearnedWords, val deleted: List<String>)
+    /** The merged [words], and the words the file's Removed list deletes from the store, each with when it was deleted there. */
+    class MergedWords(val words: LearnedWords, val deletedAt: Map<String, Long>) {
+        val deleted: List<String> get() = deletedAt.keys.toList()
+    }
 
     /**
      * [stored] (the store's words) and [later] (the file's) as one list:
      * - the store's learned words but the forms of a word the file deleted, which go to the Removed
      *   list as deleted then;
      * - then the file's learned words but those on the store's Removed list (bar [WordSource.HAND]),
-     *   as the keyboard itself never learns a removed word back. A word learned on both sides keeps the
-     *   newer row's source and mark, with both counts added (the file counted only the uses since);
+     *   as the keyboard itself never learns a removed word back. A word learned on both sides is one, in
+     *   whichever spelling of its marks ([LearnedWords.oneOf]), with both counts added (the file counted only the uses since);
      * - the Removed lists joined, the later removal of a word winning, the oldest first; a note that
      *   names a deleted word is taken off, as [LearnedWords.forget] does.
      */
     fun words(stored: LearnedWords, later: LearnedWords): MergedWords {
-        val storedRemoved = stored.removedEntries().associateBy { it.word }
+        val storedRemoved = stored.removedEntries()
+        val removedThere = storedRemoved.mapTo(HashSet()) { Lexicon.folded(it.word) }
         val laterRemoved = later.removedEntries()
-        val deleted = laterRemoved.map { it.word }
-        val gone = BlockedWords.of(deleted)
-        val deletionOf = laterRemoved.associateBy { BlockedWords.key(it.word) }
+        // The last deletion of any form counts: a noted one made on the file comes last in its list, whatever its time.
+        val deletionOf = laterRemoved.sortedBy { it.removedAt }.associateBy { BlockedWords.key(it.word) }.toMutableMap()
+        // Asked for by hand after the file deleted it: the file never heard of that, and its deletion is over (#750).
+        for (e in stored.entries()) {
+            val key = BlockedWords.key(e.word)
+            if (deletionOf[key].let { it != null && e.asked > it.removedAt }) deletionOf -= key
+        }
+        val deleted = laterRemoved.filter { BlockedWords.key(it.word) in deletionOf }.associate { it.word to it.removedAt }
+        val gone = BlockedWords.of(deleted.keys.toList())
 
         val learned = LinkedHashMap<String, LearnedWord>()
         // The store's forms of a word deleted there go to the Removed list, as [LearnedWords.forget] puts them.
@@ -51,26 +61,21 @@ internal object TextMerge {
             val deletion = deletionOf[BlockedWords.key(e.word)]
             if (deletion == null) learned[e.word] = e else formsGone += RemovedWord(e, deletion.removedAt, RemovedReason.DELETED)
         }
+        val keyOf = learned.keys.associateBy(Lexicon::folded)
         for (e in later.entries()) {
-            if (e.word in storedRemoved && e.source != WordSource.HAND) continue
-            learned[e.word] = learned[e.word]?.let { both(it, e) } ?: e
+            if (Lexicon.folded(e.word) in removedThere && e.source != WordSource.HAND) continue
+            val key = keyOf[Lexicon.folded(e.word)] ?: e.word
+            learned[key] = learned[key]?.let { LearnedWords.oneOf(it, e) } ?: e
         }
 
         val removed = LinkedHashMap<String, RemovedWord>()
         // Stable: on the same time, the file's own removal comes last and wins.
-        for (r in (storedRemoved.values + formsGone + laterRemoved).sortedBy { it.removedAt }) {
+        for (r in (storedRemoved + formsGone + laterRemoved).sortedBy { it.removedAt }) {
             removed.remove(r.word)
             removed[r.word] = if (r.note != null && r.note in gone) r.copy(note = null) else r
         }
         // A word learned again by hand is taken off the Removed list by [LearnedWords.of].
         return MergedWords(LearnedWords.of(learned.values.toList(), removed.values.toList()), deleted)
-    }
-
-    /** One word learned on both sides: the newer row's source and mark, the counts added, the first and last use. */
-    private fun both(stored: LearnedWord, later: LearnedWord): LearnedWord {
-        val newer = if (later.lastUsed >= stored.lastUsed) later else stored
-        val added = listOf(stored.added, later.added).filter { it > 0 }.minOrNull() ?: 0L
-        return newer.copy(count = stored.count + later.count, added = added, lastUsed = max(stored.lastUsed, later.lastUsed))
     }
 
     /**

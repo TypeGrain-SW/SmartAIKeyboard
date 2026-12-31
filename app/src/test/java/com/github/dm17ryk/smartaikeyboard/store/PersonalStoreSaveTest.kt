@@ -883,6 +883,54 @@ class PersonalStoreSaveTest {
         assertTrue("кот" in next.load("ru")!!.words)
     }
 
+    /** "кот" as it was before the user asks for it by hand, by [LearnedWords.askFor] at a time. */
+    private val before = mapOf<String, LearnedWords.() -> Unit>(
+        "unknown" to { },
+        "learned by typing" to { assertTrue(add("кот", WordSource.TYPED, 1_200L)) },
+        "their own" to { assertTrue(add("кот", WordSource.HAND, 1_200L)) },
+    )
+
+    @Test
+    fun `a deletion made on a text file only later holds with its own time (#750)`() {
+        val wrong = ArrayList<String>()
+        for (source in listOf(WordSource.HAND, WordSource.PICKED, WordSource.UNDO, WordSource.EDITED)) {
+            for ((was, prepare) in before) for ((asked, stays) in listOf(3_000L to true, 1_500L to false)) for (noted in listOf(true, false)) {
+                opened.forEach(PersonalStore::close)
+                opened.clear()
+                tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+                val label = "$source, $was, asked at $asked, ${if (noted) "noted and replayed" else "in the file"}"
+                val file = textOf("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs() }
+                val inFile = LearnedWords().apply { add("кот", WordSource.TYPED, 1_000L) }
+                file.writeText(inFile.toText())
+                var store = textStoreAt(2_000L)
+                if (noted) {
+                    assertEquals(label, PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", LearnedWords(), PersonalModel("ru")))
+                    assertTrue(label, notesFile.readText().contains("кот"))
+                } else {
+                    file.writeText(inFile.apply { forget("кот", 2_000L) }.toText())
+                }
+                // What the store holds when the file is taken in at last.
+                val live = LearnedWords().apply { prepare(); assertTrue(label, askFor("кот", source, asked) != LearnedWords.Asked.NOTHING) }
+                assertTrue(label, store.replaceWords("ru", live))
+                store.close()
+                store = textStoreAt(9_000L)
+                assertTrue(label, store.moveWordsIn("ru", file) { LearnedWords.parse(it) })
+                val words = store.load("ru")!!.words
+                if ("кот" in words != stays) wrong += "$label: ${if (stays) "deleted" else "stayed"}"
+                if (!stays) words.removedEntries().single { it.word == "кот" }.removedAt.let { if (it != 2_000L) wrong += "$label: removed at $it" }
+            }
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test
+    fun `a deletion made at the next start is on the Removed list with its own time (#750)`() {
+        deletedAndPending()
+        val store = storeAt(9_000L)
+        assertEquals(2_000L, store.load("ru")!!.words.removedEntries().single { it.word == "кот" }.removedAt)
+        assertEquals(2_000L, store.loadWords("ru")!!.removedEntries().single { it.word == "кот" }.removedAt)
+    }
+
     @Test
     fun `a word used after its deletion stays though the clock was ahead before (#841)`() {
         // Ahead when the word was saved, or still when it was deleted; right again when an older build used the word.
