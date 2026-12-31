@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.voice
 
 import android.text.InputType
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.ime.sentenceStartsAfter
 
 /**
@@ -33,6 +34,8 @@ object DictatedText {
         val prose: Boolean = true,
         /** Nouns are written with a capital in the language: a capital inside a sentence is never taken away. */
         val nounCapitals: Boolean = false,
+        /** The capitals of the language that was spoken: Turkish "istanbul" is "İstanbul" (#1110). */
+        val casing: Casing = Casing.PLAIN,
     )
 
     /**
@@ -46,9 +49,9 @@ object DictatedText {
         if (field.prose) {
             text = withoutPeriod(text, after)
             if (text.isEmpty()) return ""
-            if (field.caps and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) text = text.uppercase()
+            if (field.caps and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) text = field.casing.upper(text)
             else {
-                text = withNames(text, lastWord(before), words)
+                text = withNames(text, lastWord(before), field, words)
                 text = withCapitals(text, before + lead, whole, field, words)
             }
         }
@@ -87,11 +90,11 @@ object DictatedText {
         return if (next.isLowerCase() || next in ".,;:!?…") text.dropLast(1) else text
     }
 
-    private fun withNames(text: String, wordBefore: String?, words: Words): String {
+    private fun withNames(text: String, wordBefore: String?, field: Field, words: Words): String {
         val out = StringBuilder(text)
         var previous = wordBefore
         for (m in WORD.findAll(text)) {
-            val name = words.name(m.value, previous)?.takeIf { it.equals(m.value, ignoreCase = true) && it.length == m.value.length }
+            val name = words.name(m.value, previous)?.takeIf { field.casing.same(it, m.value) && it.length == m.value.length }
             if (name != null) out.replace(m.range.first, m.range.last + 1, name)
             // After a mark no word is the cue of a name.
             previous = m.value.takeIf { text.getOrNull(m.range.last + 1) == ' ' }
@@ -102,7 +105,7 @@ object DictatedText {
     private fun withCapitals(text: String, before: String, whole: Boolean, field: Field, words: Words): String {
         if (field.caps == 0) return text
         if (field.caps and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0) {
-            return WORD.replace(text) { it.value.replaceFirstChar(Char::titlecase) }
+            return WORD.replace(text) { it.value.replaceFirstChar(field.casing::title) }
         }
         val first = WORD.find(text) ?: return text
         val lead = text.substring(0, first.range.first)
@@ -110,9 +113,9 @@ object DictatedText {
         val starts = sentenceStartsAfter(before + lead, whole) ?: return text
         val word = first.value
         val written = when {
-            starts -> word.replaceFirstChar(Char::titlecase)
+            starts -> word.replaceFirstChar(field.casing::title)
             // Every utterance starts with a capital, also one that goes on in the middle of a sentence.
-            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar(Char::lowercase)
+            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar(field.casing::lower)
             else -> return text
         }
         return text.replaceRange(first.range, written)
@@ -123,7 +126,8 @@ object DictatedText {
         if (field.nounCapitals || !word[0].isUpperCase()) return false
         if (word.length == 1 || word.startsWith("I'") || word.startsWith("I’")) return word.lowercase() in SMALL_ONE_LETTER
         val rest = word.drop(1)
-        return rest == rest.lowercase() && words.name(word.lowercase(), previous) == null && words.ordinary(word.lowercase())
+        val small = field.casing.lower(word)
+        return rest == field.casing.lower(rest) && words.name(small, previous) == null && words.ordinary(small)
     }
 
     private fun lastWord(before: String): String? {
