@@ -159,6 +159,8 @@ OWN_WORDS['bs'] = OWN_WORDS['hr'] | {
     'posti', 'premier', 'rima', 'rum', 'sala', 'soka', 'tel', 'teze', 'tona', 'uganda', 'vis', 'zelanda'}
 KNOWN = 3  # as often in Tatoeba: a word of its own
 JOINED_RATIO = 3
+# The stock names of Tatoeba in a language without capitals, where nothing else tells a name (#1119): Tom and Mary.
+STOCK_NAMES = {'ka': {'ტომ', 'ტომა', 'ტომზე', 'ტომთან', 'ტომი', 'ტომის', 'ტომმა', 'ტომს', 'მერი', 'მერიმ', 'მერის', 'მერისთან'}}
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
@@ -358,6 +360,7 @@ class Cleaner:
 
     def __init__(self, talk, wiki, weight, foreign=(), name_witnesses=None, marked=None, own=(), least=None, lang=None):
         self.talk, self.wiki, self.weight, self.foreign = talk, wiki, weight, foreign
+        self.stock_names = STOCK_NAMES.get(lang, ())
         self.name_witnesses = name_witnesses  # for a language of NOUN_CAPITALS: the Forms of others that are none
         self.marked = marked  # the letters whose accents people leave out; None for all
         self.own = own  # OWN_WORDS
@@ -378,7 +381,7 @@ class Cleaner:
 
     def is_talked_name(self, word):
         """Whether Tatoeba has the word as a name, whatever else it is: its "Том" is nearly never the volume of a book."""
-        return word not in PRONOUN and (self.is_name(word) or self.is_name(word, (self.talk,)))
+        return word in self.stock_names or word not in PRONOUN and (self.is_name(word) or self.is_name(word, (self.talk,)))
 
     def frequency(self, word):
         wiki = self.wiki.share(word)

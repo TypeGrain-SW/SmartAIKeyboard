@@ -211,6 +211,14 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaner.accents(words), {'cok': 'accent çok', 'aldi': 'accent aldı', 'ılk': 'accent ilk', 'ısım': 'accent isim'})
         self.assertEqual(pack_words.plain_letters('ışı', {'ş'}), 'ısı')  # only where the language's letters have it
 
+    def test_a_stock_name_without_capitals_counts_by_wikipedia_alone(self):
+        talk, wiki = forms('ტომი სახლი', 'ka'), forms('სახლი ' * 9 + 'ტომი', 'ka', 300)
+        cleaner = pack_words.Cleaner(talk, wiki, 0.5, lang='ka')
+        self.assertTrue(cleaner.is_talked_name('ტომი'))
+        self.assertFalse(cleaner.is_talked_name('სახლი'))
+        self.assertAlmostEqual(cleaner.frequency('ტომი'), wiki.share('ტომი'))
+        self.assertAlmostEqual(cleaner.frequency('სახლი'), (talk.share('სახლი') + wiki.share('სახლი')) / 2)
+
     def test_the_joined_form_of_a_name(self):
         text = '\n'.join(['o Tomun evi'] * 9 + ['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9 + ['bu bir-biri idi'] * 3 + ['bu birbiri idi'] * 9)
         cleaner = pack_words.Cleaner(forms(text, 'az'), forms('', 'az'), .5, lang='az')
