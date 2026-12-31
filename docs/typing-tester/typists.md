@@ -41,10 +41,10 @@ were made with it: numbers compare only with numbers from the same input. The ne
 
 ## Wrong keys
 
-The logs show 2,626 wrong keys beside the right one in 59,589 letters: 1,771 in words with one slip and 855 in words with more (77 such words
-could not be read). That is 4.4 in 100 letters. By the shape of the touch, 67 % of all wrong keys were put right, so about 6.6 were made. The
-typist makes 6.0 in Russian. The rate of 3.2 used before left out the words with several slips and the wrong keys nobody mended; most of the gap
-to the typist's 6.9 came from there, less of it from the bell curve.
+The logs show 2,617 wrong keys beside the right one in 59,589 letters: 1,757 in words with one slip and 860 in words with more (75 such words
+could not be read). That is 4.4 in 100 letters. By the shape of the touch, 72 % of all wrong keys were put right, so about 6.1 were made. The
+typist makes 5.8 in Russian. The rate of 3.2 used before left out the words with several slips and the wrong keys nobody mended.
+The space bar was hit for a letter of the lowest row about 2 times in 1,000 letters, reckoned from the logs; the typist does it 3 times.
 
 ## The measured shape of the touch
 
@@ -69,9 +69,9 @@ Does the typist land as its owner does? Russian, two seeds, beyond the left and 
 
 | Row | Older fit, bell curve | This fit | The shape in the file | Its keys' own counts against the owner's, most off: older > this |
 |---|---|---|---|---|
-| top | 1.5 %, 4.4 % | 1.8 %, 3.6 % | 1.9 %, 3.5 % | 3.4 > 0.9 points |
-| middle | 1.1 %, 5.8 % | 1.3 %, 4.8 % | 1.4 %, 5.0 % | 2.2 > 0.7 points |
-| bottom | 0.1 %, 7.8 % | 0.4 %, 5.8 % | 0.4 %, 5.8 % | 4.0 > 1.2 points |
+| top | 1.5 %, 4.4 % | 1.6 %, 3.5 % | 1.8 %, 3.4 % | 2.6 > 0.8 points |
+| middle | 1.1 %, 5.8 % | 1.3 %, 4.7 % | 1.3 %, 4.8 % | 1.5 > 0.9 points |
+| bottom | 0.1 %, 7.8 % | 0.3 %, 6.0 % | 0.3 %, 5.9 % | 3.2 > 0.4 points |
 
 ## What goes into the repository
 
@@ -82,21 +82,23 @@ The short report (`-PsimFitReport`) is not cleaned, is written in any case, and 
 
 ## The check with known shapes
 `FitLoopEvalTest` types with a known shape on the keys as the phone draws them, logs it with the phone's rounding, fits that with the layouts the fit really uses, and compares.
-One case runs with every test run: a typist that often misses up and down too. Its tail below the lowest row comes back up to half too large (0.030 > 0.043), the others within
+One case runs with every test run: a typist that often misses up and down too. Its tail below the lowest row comes back too large (0.030 > 0.043, see below), those to the left and the right within
 0.7 points. The table is from the longer run:
 
 | Known shape | Wrong keys put right, true > found | Wrong keys a letter: known typist > typist fitted to it | left | right |
 |---|---|---|---|---|
-| bell curve | 0.90 > 0.89, 0.84 > 0.83, 0.44 > 0.45 | 0.068 > 0.067, 0.067, 0.065 | 0.010 > 0.010 to 0.012 | 0.057 > 0.053 to 0.055 |
-| short tail to the right | 0.91 > 0.92, 0.86 > 0.86, 0.45 > 0.46 | 0.038 > 0.038, 0.037, 0.039 | 0.012 > 0.013 to 0.014 | 0.025 > 0.023 to 0.024 |
-| long thin tails | 0.90 > 0.91, 0.85 > 0.85, 0.45 > 0.45 | 0.060 > 0.056, 0.055, 0.056 | 0.019 > 0.020 to 0.021 | 0.040 > 0.033 to 0.035 |
+| bell curve | 0.91 > 0.89, 0.85 > 0.84, 0.46 > 0.45 | 0.069 > 0.067, 0.066, 0.068 | 0.010 > 0.009 to 0.011 | 0.058 > 0.056 to 0.057 |
+| short tail to the right | 0.92 > 0.88, 0.87 > 0.82, 0.48 > 0.47 | 0.038 > 0.039, 0.040, 0.040 | 0.011 > 0.013 to 0.014 | 0.026 > 0.024 to 0.025 |
+| long thin tails | 0.91 > 0.90, 0.86 > 0.85, 0.47 > 0.45 | 0.060 > 0.055, 0.056, 0.059 | 0.019 > 0.018 to 0.021 | 0.040 > 0.036 to 0.038 |
 
 The three numbers: every wrong word mended, only the keyboard's corrections, every second wrong word mended.
 
-The error: the share of touches beyond an edge of the key is at most 0.4 percentage points off, but for one case of 0.5 (long tails, half mended, lowest row, right edge).
-The whole shape is at most 0.7 points off at any place. The typist fitted to it makes 5 % fewer to 1 % more wrong keys, with long tails 6 to 8 % fewer.
-With long tails about 1 letter in 1,000 is also taken for another letter meant, where there is none.
+The error: the share of touches beyond the left or the right edge of the key is at most 0.4 percentage points off, the whole shape at most 1.0 point at any place.
+Half a hundredth of a key of that is the phone's rounding. The typist fitted to it makes 8 % fewer to 6 % more wrong keys.
+Below the lowest row the tail comes out 1.4 to 1.7 times too large: the letters above the space bar miss it more often than the others of their row, and a word split in two is mended more often than one with a wrong key.
+With long tails 1 to 3 letters in 1,000 are also taken for another letter meant, where there is none.
 Not checked: a finger that aims differently when its owner is not going to mend the word, and spelling errors with the key beside the right one.
+
 ## Run
 
     ./gradlew :app:fitTypist -PsimLogs=<folder>

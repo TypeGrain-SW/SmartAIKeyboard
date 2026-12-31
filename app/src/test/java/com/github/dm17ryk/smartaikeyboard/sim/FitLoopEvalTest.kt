@@ -200,6 +200,7 @@ class FitLoopEvalTest {
         val lang = SimLanguage.load("ru")
         val fits = files!!.map { it to TypistModel.read(java.io.File(it)) }
         val counts = fits.last().second.touchCounts!!
+        val keyboard = drawn(lang)
         for ((name, m) in fits) {
             val t = type(m, lang, 1..2, mendedOnly = true)
             println("TOUCH ${java.io.File(name).name}: $t, the bar hit for the lowest row %.4f a letter".format(Locale.ROOT, t.bar.toDouble() / t.letters))
@@ -211,7 +212,7 @@ class FitLoopEvalTest {
                 fun out(c: TouchCells?) = c?.let { "%.4f %.4f".format(Locale.ROOT, it.below(-0.5), 1 - it.below(0.5)) } ?: "-"
                 val logged = DoubleArray(TouchUnfold.SPAN)
                 for (e in t.logs[0]) {
-                    val slot = (e["k"] as? String)?.singleOrNull()?.let(drawn(lang)::slot) ?: continue
+                    val slot = (e["k"] as? String)?.singleOrNull()?.let(keyboard::slot) ?: continue
                     if (slot.row == r && slot.col in 1 until slot.cols - 1) logged[TouchUnfold.bin((e["dx"] as Double).coerceIn(-0.5, 0.4999))]++
                 }
                 var below = 0.0
