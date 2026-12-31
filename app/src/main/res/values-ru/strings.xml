@@ -454,6 +454,7 @@
     <string name="backup_saving">Сохраняем копию…</string>
     <string name="backup_saved">Копия сохранена.</string>
     <string name="backup_save_failed">Не удалось сохранить копию туда. Выберите другое место.</string>
+    <string name="backup_save_words_unreadable">Копия не сохранена: слова не прочитались. Освободите место или перезапустите.</string>
     <string name="backup_save_interrupted">Сохранение прервалось. Попробуйте ещё раз.</string>
     <string name="backup_reading">Проверяем файл…</string>
     <string name="backup_open_password_title">Эта копия защищена паролем</string>

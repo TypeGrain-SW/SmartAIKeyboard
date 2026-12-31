@@ -269,7 +269,7 @@ class PersonalData @VisibleForTesting internal constructor(
             fun leave() = source.words.remove(word, RemovedReason.EDITED, now)
             val entry = source.words.get(word)
             when {
-                entry == null || !target.words.takeIn(entry, to) -> Edited.UNCHANGED
+                entry == null || !target.words.takeIn(entry, to, now) -> Edited.UNCHANGED
                 store.broken -> Edited.NOT_KEPT.also { leave() }
                 store.save(home, target.words, target.model) && leave() && store.save(from, source.words, source.model) -> Edited.SAVED
                 else -> {
@@ -301,11 +301,13 @@ class PersonalData @VisibleForTesting internal constructor(
      * form typed), in the model and in the capitals, and deleted in the store, also when the words did not
      * hold it (the model or a stored row may). [done] hears what the deletion came to. One that is neither
      * made nor kept ([PersonalStore.Deleted.FAILED]), or that threw, puts the word back as it was, in the
-     * words (where the page shows it still), with its counts in the model and its capitals. Not put back:
-     * the notes of other removed words that named it, which the forgetting cleared (#750).
+     * words (where the page shows it still), with its counts in the model, its capitals, and the notes of other
+     * removed words that named it (#750).
      */
     fun deleteWord(lang: String, word: String, now: Long, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
+            val notes = data.words.notesNaming(word)
+            val asked = data.words.askedFor(word)
             val forms = data.words.forget(word, now)
             val counts = data.model.forgetWord(word)
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
@@ -314,7 +316,8 @@ class PersonalData @VisibleForTesting internal constructor(
                 deleted = store.deleteWord(lang, word, data.words, data.model)
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
-                    forms.forEach { data.words.restore(it) }
+                    forms.forEach { data.words.restore(it, asked[it] ?: 0L) }
+                    data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }
@@ -369,6 +372,8 @@ class PersonalData @VisibleForTesting internal constructor(
     fun deleteName(lang: String, word: String, now: Long, withCounts: Boolean = true, done: (Result<PersonalStore.Deleted>) -> Unit) =
         with(lang, { data ->
             val capitals = data.capitals.forgetWord(ForgottenWord(word))
+            val notes = data.words.notesNaming(word)
+            val asked = data.words.askedFor(word)
             val learned = data.words.forget(word, now)
             // A word learned meanwhile is deleted as any word: its counts go whatever the dictionary said.
             val counts = if (withCounts || learned.isNotEmpty()) data.model.forgetWord(word) else emptyList()
@@ -378,7 +383,8 @@ class PersonalData @VisibleForTesting internal constructor(
                 deleted = store.deleteName(lang, word, data.words, data.model, withCounts || learned.isNotEmpty())
             } finally {
                 if (deleted == PersonalStore.Deleted.FAILED) {
-                    (learned + marked).forEach { data.words.restore(it) }
+                    (learned + marked).forEach { data.words.restore(it, asked[it] ?: 0L) }
+                    data.words.putBackNotes(notes)
                     data.model.putBack(counts)
                     capitals.forEach { (w, row) -> data.capitals.restore(w, row) }
                 }
@@ -402,7 +408,8 @@ class PersonalData @VisibleForTesting internal constructor(
      * forget all would delete what was learned since. Once the store is deleted, its hash goes into the
      * new store ([PersonalStore.knowFiles]): it is never read in, only deleted when its language is next
      * taken in, and the line ends. A temporary file left is deleted at the next start ([finishForgetAll]).
-     * Only a text file that can be neither read nor deleted keeps the line.
+     * One that cannot be read either is known there by its time and length (#750), and the line ends too: it
+     * stays only when the new store cannot be written.
      * [done] hears whether all of it was deleted.
      */
     fun forgetAll(done: (Boolean) -> Unit) = task({ r: Result<Boolean> -> done(r.getOrDefault(false)) }) { forgetAllNow() }
@@ -425,7 +432,7 @@ class PersonalData @VisibleForTesting internal constructor(
         store.markForgetAll()
         loaded.clear()
         restQueued = false
-        letGoOf() // the keyboard drops what it holds before any step can fail (#751)
+        tellLetGo() // the keyboard drops what it holds before any step can fail (#751)
         step(ForgetStep.TEXTS)
         val texts = deleteTexts()
         step(ForgetStep.STORE)
@@ -440,6 +447,11 @@ class PersonalData @VisibleForTesting internal constructor(
         }
         if (!texts) Log.w(TAG, "forget all left ${stuck.size} text files it could not delete: never taken in, deleted later")
         return store.forgetAllDone() && texts
+    }
+
+    /** Tells the keyboard ([letGoOf]). Its error never changes what the owner's work came to, nor hides another (#750). */
+    private fun tellLetGo() {
+        runCatching(letGoOf).onFailure { Log.w(TAG, "the keyboard could not be told: ${it.javaClass.simpleName}") }
     }
 
     /** The text files there now, by language and kind ([PersonalStore.knowFiles] takes them so). */
@@ -550,7 +562,7 @@ class PersonalData @VisibleForTesting internal constructor(
                 }
             }
         } finally {
-            if (letGo) letGoOf()
+            if (letGo) tellLetGo()
         }
     }
 
@@ -560,7 +572,7 @@ class PersonalData @VisibleForTesting internal constructor(
      * in [models] its model, one missing in [capitals] its capitals. The languages loaded are let go and the keyboard told ([letGoOf]): it reads
      * the new data at once. A text file left stays: the restore deletes it once it is written whole ([deleteTextsLeft]),
      * so a rollback finds it still there (#751). Blocks the calling thread, never the main one. False
-     * when the store did not take it.
+     * when the store did not take it: then nothing is let go, and what was learned and not saved yet stays (#750).
      */
     fun importAll(
         words: Map<String, LearnedWords>,
@@ -568,9 +580,11 @@ class PersonalData @VisibleForTesting internal constructor(
         capitals: Map<String, LearnedCapitals>,
     ): Boolean = onExecutor {
         val done = store.replaceAll(words, models, capitals)
-        loaded.clear()
-        restQueued = false
-        letGoOf() // told here too, not only by the caller's stamp (#751)
+        if (done) {
+            loaded.clear()
+            restQueued = false
+            tellLetGo() // told here too, not only by the caller's stamp (#751)
+        }
         done
     }
 

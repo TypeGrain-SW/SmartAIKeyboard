@@ -455,6 +455,7 @@
     <string name="backup_saving">שומרים את הגיבוי…</string>
     <string name="backup_saved">הגיבוי נשמר.</string>
     <string name="backup_save_failed">לא ניתן לשמור את הגיבוי שם. נסו מקום אחר.</string>
+    <string name="backup_save_words_unreadable">הגיבוי לא נשמר: לא ניתן לקרוא את המילים שלכם. פנו מקום או הפעילו מחדש.</string>
     <string name="backup_save_interrupted">השמירה נקטעה. נסו שוב.</string>
     <string name="backup_reading">בודקים את הקובץ…</string>
     <string name="backup_open_password_title">הגיבוי הזה מוגן בסיסמה</string>

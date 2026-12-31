@@ -135,8 +135,7 @@ internal object BackupFlow {
                 null
             } catch (e: Exception) {
                 runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
-                if ((e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE) R.string.backup_error_words_unreadable
-                else R.string.backup_save_failed
+                saveMessageFor(e)
             } finally {
                 save.password?.fill('\u0000')
             }
@@ -249,6 +248,11 @@ internal object BackupFlow {
     }
 
     private fun failed(app: Context, problem: BackupProblem) = toast(app, messageFor(problem))
+
+    /** What the user is told when no backup was saved: that, and what to do (#750). */
+    @StringRes
+    internal fun saveMessageFor(e: Exception): Int =
+        if ((e as? BackupException)?.problem == BackupProblem.WORDS_UNREADABLE) R.string.backup_save_words_unreadable else R.string.backup_save_failed
 
     /** What the user is told for each [BackupProblem]. */
     @StringRes
