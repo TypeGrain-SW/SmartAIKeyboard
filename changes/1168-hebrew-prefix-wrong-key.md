@@ -1,10 +1,9 @@
 title: A wrong key for the Hebrew prefix before an English word is mended
 issue: 1168
 ---
-In a Hebrew message a one-letter prefix often stands before an English word: "ה-update". With the key beside it hit,
-"נ-update", nothing was mended. Now the prefix whose key is clearly nearest to the touch goes in when the English word
-is finished, also with a tap on the strip; when two are about equally near, the likelier one is offered there. One
-Backspace, once the change could be seen, takes it back, and it is not made again before that word in this field.
+With the key beside the one-letter Hebrew prefix hit before an English word, "נ-update", nothing was mended. Now the
+prefix clearly nearest to the touch, "ה-update", goes in when the word is finished or picked on the strip; one about as
+near as another is only offered. Backspace takes it back once it could be seen, and it then stays in this field.
 
 Test:
 - In Hebrew, type "זה נ-", with נ hit at its edge beside ה, switch to English, type "update" and a space: "זה ה-update".
