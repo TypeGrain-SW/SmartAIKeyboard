@@ -2821,6 +2821,7 @@ class LlmKeyboardService : InputMethodService() {
         // The new area has the keys' height until a panel asks for more (#236).
         keysAreaPx = 0
         areaTaller = false
+        previewRoomPx = 0
         // A drag on the old toolbar's grabber ended with it (#25): the stored height stands.
         resizeFromPct = null
         artTallerApplied = false
@@ -2909,6 +2910,34 @@ class LlmKeyboardService : InputMethodService() {
             }
             Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout), activeLetterRows())
         }
+        keepPreviewRoom()
+    }
+
+    /** The empty room above the keyboard in its window, as large as any page of this input view needed it. */
+    private var previewRoomPx = 0
+
+    /**
+     * Makes the keyboard's window reach over the app as far as the previews of the top row do (#1137). The room is
+     * outside the input view, which keeps its size. Android counts the keyboard from the top of its input area
+     * ([onComputeInsets]): the app stays where it is, and touches in the room are the app's. It never shrinks while
+     * the keyboard is shown, so that the window keeps its size from page to page.
+     */
+    private fun keepPreviewRoom(fullscreen: Boolean = isFullscreenMode) {
+        val area = window?.window?.decorView?.findViewById<View>(android.R.id.inputArea) ?: return
+        val root = inputRoot ?: return
+        val strip = root.findViewById<View>(R.id.suggestion_strip)?.layoutParams?.height?.coerceAtLeast(0) ?: 0
+        previewRoomPx = maxOf(previewRoomPx, dyn.previewReachPx - root.paddingTop - strip)
+        // Android's full-screen text box has the whole screen for its window already.
+        val room = if (fullscreen) 0 else previewRoomPx
+        val place = area.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: return
+        if (place.topMargin == room) return
+        place.topMargin = room
+        area.layoutParams = place
+    }
+
+    override fun onConfigureWindow(win: android.view.Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
+        super.onConfigureWindow(win, isFullscreen, isCandidatesOnly)
+        keepPreviewRoom(isFullscreen)
     }
 
     /** Resolve the letters at the current width even when the field opens directly on a pad. */
