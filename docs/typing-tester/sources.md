@@ -116,9 +116,9 @@ Words the keyboard does not know, by its own lists. "Several" are the words that
 
 | | Messages | Writers | Words | Unknown | Of several writers |
 |---|---|---|---|---|---|
-| English | 160,680 | 26,313 | 6,332,681 | 1.06 % | 0.37 % (1,159 words) |
-| Russian | 93,023 | 12,076 | 2,633,839 | 5.28 % | 1.64 % (2,693 words) |
-| Hebrew | 81,814 | 8,659 | 2,968,222 | 3.95 % | 1.55 % (2,797 words) |
+| English | 160,683 | 26,312 | 6,652,033 | 1.01 % | 0.35 % (1,159 words) |
+| Russian | 93,036 | 12,076 | 2,980,241 | 4.67 % | 1.45 % (2,693 words) |
+| Hebrew | 81,815 | 8,659 | 2,985,963 | 3.92 % | 1.54 % (2,797 words) |
 
 The most used unknown words lean to the place they come from: words of Wikipedia in all three, and grammar terms in Russian, where a third of the text is
 about the Russian language. A word should enter a dictionary only after a person has looked at it.

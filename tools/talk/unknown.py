@@ -128,9 +128,10 @@ class Count:
     def add(self, writer, text):
         for m in WORD.finditer(text):
             word = normal(m.group())
-            if len(word) < 2:
-                continue
             w = word.lower()
+            if len(word) < 2:  # a word of the text ("I", "в"), but no candidate
+                self.words += bool(self.native.search(w))
+                continue
             if self.native.search(w):
                 self.words += 1
             else:

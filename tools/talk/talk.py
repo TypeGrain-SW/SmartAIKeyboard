@@ -137,15 +137,15 @@ class Keeper:
         if sum(1 for c in letters if self.letter.match(c)) < 0.7 * len(letters):
             self.foreign += 1
             return False
+        name = hmac.new(self.key, ('%s/%s' % (source, writer)).encode(), hashlib.sha256).hexdigest()[:12]
+        if self.writer_words and self.of_writer.get(name, 0) >= self.writer_words:
+            return False
         start = ''.join(letters).lower()[:COPY_LETTERS]
         if len(start) > 20:
             if start in self.seen:
                 self.copies += 1
                 return False
             self.seen.add(start)
-        name = hmac.new(self.key, ('%s/%s' % (source, writer)).encode(), hashlib.sha256).hexdigest()[:12]
-        if self.writer_words and self.of_writer.get(name, 0) >= self.writer_words:
-            return False
         self.of_writer[name] = self.of_writer.get(name, 0) + words
         self.out.write('\t'.join((source, tidy(without_private(topic)), name, text)) + '\n')
         self.messages += 1

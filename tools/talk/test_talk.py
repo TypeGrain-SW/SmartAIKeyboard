@@ -133,6 +133,9 @@ class Keeping(unittest.TestCase):
         self.assertTrue(keeper.add('s', 't', 'b', 'спасибо большое'))
         self.assertTrue(keeper.add('s', 't', 'c', 'спасибо большое'))
         self.assertEqual((1, 1), (keeper.copies, keeper.foreign))
+        text = 'длинное сообщение, которое пишут два человека'
+        self.assertFalse(keeper.add('s', 't', 'a', text))  # over the limit of the writer, so no copy of it was kept
+        self.assertTrue(keeper.add('s', 't', 'd', text))
 
     def test_an_address_in_the_topic_or_joined_by_markup(self):
         out = io.StringIO()
@@ -204,6 +207,9 @@ class Unknown(unittest.TestCase):
                 count.add(writer, 'we think ' * 20 + 'thnik')
             count.add('a', 'we think in Zorgville, and in Zorgville lol lol lol lol')
             self.assertEqual(['thnik', 'lol', 'zorgville'], count.unknown())
+            before = count.words
+            count.add('a', 'I think a')
+            self.assertEqual(before + 3, count.words)
             self.assertEqual(('misspelling', 'think'), count.kind('thnik'))
             self.assertEqual('name', count.kind('zorgville')[0])
             self.assertEqual('slang or gap', count.kind('lol')[0])
