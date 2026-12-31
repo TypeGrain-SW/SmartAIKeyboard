@@ -216,9 +216,14 @@ class NeverSuggestSettingsTest {
             pickAction(activity, "ırak", activity.getString(R.string.learned_suggest_again))
             assertFalse(texts(activity).any { tag in it })
             assertEquals(listOf("irak"), NeverSuggest(app).words())
-
-            // One saved before stands for ırak too: the same action takes it off.
-            app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE).edit().clear().putString(NeverSuggest.KEY_WORDS, "irak").commit()
+        }
+        // One saved before stands for ırak too: the same action takes it off.
+        app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE).edit().clear().putString(NeverSuggest.KEY_WORDS, "irak").commit()
+        withPage(SettingsPage.LEARNED_WORDS) { activity ->
+            views(activity).filterIsInstance<TextView>().first { it.text.toString() == "tr (1)" }.performClick()
+            idle()
+            val tag = activity.getString(R.string.learned_never_suggested_tag)
+            assertTrue(texts(activity).any { tag in it })
             pickAction(activity, "ırak", activity.getString(R.string.learned_suggest_again))
             assertFalse(texts(activity).any { tag in it })
             assertEquals(emptyList<String>(), NeverSuggest(app).words())
