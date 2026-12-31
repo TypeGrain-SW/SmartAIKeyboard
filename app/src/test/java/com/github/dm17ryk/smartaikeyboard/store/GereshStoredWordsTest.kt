@@ -76,10 +76,10 @@ class GereshStoredWordsTest {
     }
 
     @Test
-    fun `two rows are read as one word with the count of the one used more`() {
+    fun `two rows are read as one word with the counts of both`() {
         val words = withBothRows().loadWords("he")!!
         assertEquals(1, words.size)
-        assertEquals(3, words.get(sign)!!.count)
+        assertEquals(5, words.get(sign)!!.count)
         assertTrue(words.hasChanges)
     }
 
@@ -161,23 +161,24 @@ class GereshStoredWordsTest {
     }
 
     @Test
-    fun `the row kept of two spellings holds every field of the entry used more, higher count first or last`() {
+    fun `the row kept of two spellings holds what both had, and the uses are added once, higher count first or last`() {
         val high = Row(sign, "edited", 9, 100L, 900L, 1)
         val low = Row(apostrophe, "typed", 2, 50L, 60L, 0)
         for (order in listOf(listOf(high, low), listOf(low, high))) {
             tmp.root.deleteRecursively()
             val store = withRows(order)
+            assertEquals("read twice before a save: added once", 11, store.loadWords("he")!!.get(sign)!!.count)
             val words = store.loadWords("he")!!
             val back = saveAndReload(store, words)
-            // One row, under the spelling that came first, with the count, source, times and kept mark of the entry used more.
+            // One row, under the spelling that came first: the counts added, the source insisted on, the first and last use, the mark.
             val kept = order.first().word
             assertEquals(listOf(kept), rows("learned_word"))
             for (spelling in listOf(apostrophe, sign)) {
                 val e = back.get(spelling)!!
                 assertEquals(kept, e.word)
-                assertEquals(9, e.count)
+                assertEquals(11, e.count)
                 assertEquals("edited", e.source.code)
-                assertEquals(100L, e.added)
+                assertEquals(50L, e.added)
                 assertEquals(900L, e.lastUsed)
                 assertTrue(e.kept)
             }
