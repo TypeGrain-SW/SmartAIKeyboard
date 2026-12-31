@@ -4868,7 +4868,7 @@ class Corrector(
         /**
          * Letters an unknown word must have, how many must follow the slip, and the leads over keeping it and over the next
          * reading, for a sound-alike word to go in ([isClearSoundAlike], #1122). With one such slip in a thousand letters this mends
-         * 18 more of 100,000 typed Russian words and changes 1 rare one, a foreign name in lower case as a rule. A slip in the last
+         * 14 more of 100,000 typed Russian words and changes 1 rare one, a foreign name in lower case as a rule. A slip in the last
          * letters is as often another form of the word, also before the [REFLEXIVE] ending ("родившейся" is no "родившийся").
          */
         private val SOUND_ALIKE_VOWELS = setOf(setOf('е', 'и'), setOf('о', 'а'))
@@ -4876,7 +4876,7 @@ class Corrector(
         private const val SOUND_ALIKE_ENDING = 3
         private const val REFLEXIVE = "ся"
         private const val SOUND_ALIKE_TYPED_LEAD = -3.5
-        private const val SOUND_ALIKE_NEXT_LEAD = 5.0
+        private const val SOUND_ALIKE_NEXT_LEAD = 6.0
 
         /**
          * Letters an unknown word must have, and the leads over keeping it, over other words one slip away and over the
