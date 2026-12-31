@@ -253,7 +253,7 @@ class StylePanelController(
 
     private fun readScope() {
         scope = null
-        val field = readField()
+        val field = RewriteEdit.pickable(readField())
         if (field == null) {
             view.showAnswer(context.getString(R.string.panel_style_unreadable), hint = true)
             return

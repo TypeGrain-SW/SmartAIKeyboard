@@ -1054,14 +1054,17 @@ class Corrector(
      * "то" of "кто -то"; "e", "mail" of "e - mail"), after the word [context], each letter in the case typed.
      * The hyphen is the user's, so any hyphenated word the dictionary has will do ("e-mail", though "email"
      * is about as common, and "תל-אביב", in any language), unless it has it as a typo of the joined
-     * spelling ([Hyphens.isDominated]: "так-же"). Never a word said twice ("hello - hello", "привет -
-     * привет"): the dictionary has such doubles from subtitles, and a dash between the same word twice is
-     * as often a repetition, so it stays as typed. Null otherwise, and never a Never suggest word (#45, #796).
+     * spelling ([Hyphens.isDominated]: "так-же"). A word said twice only where it often stands so ("вот - вот",
+     * [Hyphens.isOftenTwice], #818): the dictionary has other doubles from subtitles ("hello - hello", "привет -
+     * привет"), and those stay as typed. [spaceAfter]: the hyphen was typed right after the first of two words, with
+     * a space only after it, as a comma is: "меня- то" may be "меня, то", so there a word seldom written with the
+     * particle stays apart ([Hyphens.isRareEmphatic]). Null otherwise, and never a Never suggest word (#45, #796).
      */
-    fun typedHyphenWord(parts: List<String>): String? {
+    fun typedHyphenWord(parts: List<String>, spaceAfter: Boolean = false): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
         val lower = parts.map { it.lower() }
-        if (lower.distinct().size == 1) return null
+        if (lower.distinct().size == 1 && (lower.size > 2 || !hyphens.isOftenTwice(lower[0]))) return null
+        if (spaceAfter && hyphens.isRareEmphatic(lower)) return null
         val word = lower.joinToString("-")
         if (!lexicon.contains(word) || hyphens.isDominated(word)) return null
         return matchCase(parts.joinToString(""), word).takeUnless { withheld(it) }
@@ -1303,17 +1306,24 @@ class Corrector(
     /**
      * The right spelling of [word] (lower case), a known misspelling ([misspellings]) or one behind an attached prefix
      * ([wordPrefixes]), which stays: "כלכך" is "כל כך", "שכלכך" is "שכל כך" (#984). Null for any other word, for a word the
-     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without.
+     * dictionary lists ("לטאות"), and for a misspelling the user keeps, with its prefix or without: also where the form with
+     * the prefix has a line of its own that says the same ("שמישהוא" with "מישהוא" kept, #1010).
      */
     private fun misspellingFix(word: String): String? {
         if (keepsMisspelling(word)) return null
-        misspellings.fixOf(word)?.let { return it }
+        misspellings.fixOf(word)?.let { fix -> return fix.takeUnless { isKeptBehindPrefix(word, fix) } }
         if (wordPrefixes.isEmpty() || misspellings.size == 0 || lexicon.contains(word)) return null
         return wordPrefixes.firstNotNullOfOrNull { prefix ->
             if (!word.startsWith(prefix)) return@firstNotNullOfOrNull null
             val stem = word.substring(prefix.length)
             misspellings.fixOf(stem)?.takeIf { !keepsMisspelling(stem) }?.let { prefix + it }
         }
+    }
+
+    /** Whether [word], a listed misspelling of [fix], is a prefix and a listed misspelling the user keeps, both of the same right word. */
+    private fun isKeptBehindPrefix(word: String, fix: String): Boolean = wordPrefixes.any { prefix ->
+        val stem = word.removePrefix(prefix)
+        stem.length < word.length && misspellings.fixOf(stem)?.let { prefix + it == fix } == true && keepsMisspelling(stem)
     }
 
     fun isKnown(word: String): Boolean {
@@ -4097,7 +4107,7 @@ class Corrector(
      * The word one far key from [typed] that goes in before [picked], which needs two changes, or is a letter longer or
      * shorter (#1134): "תודח" at the start of a message is "תודה", not "תודיע", and "ехть" is "есть", not "ехать", only where
      * it leads. The keys drop a far word from the choice ([byKeyDistance]), so [picked] never had to lead it. It must be the
-     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]). Null where [picked] stays: a word of the typed length one
+     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]), the longer forms of [picked] left out. Null where [picked] stays: a word of the typed length one
      * near key away has its own rule ([overFarKey]).
      */
     private fun farKeyBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
@@ -4109,7 +4119,10 @@ class Corrector(
         if (far.kind != Kind.CORRECTION || far.text.length != typed.length || far.cost <= config.oneSlipCost || !isOneEdit(typed, far.text) ||
             isNeighbourSlips(typed, far.text) || !lexicon.contains(far.text) || !lexicon.contains(pick.text) || trustedFix(typed, pick.text)
         ) return null
-        val next = others.firstOrNull { spellingKey(it.text) != spellingKey(far.text) }
+        // A longer form of [picked] needs the same changes and more letters after them ("תודיעי" of "תודיע"): it falls with it.
+        val next = others.firstOrNull {
+            spellingKey(it.text) != spellingKey(far.text) && !(it.kind == Kind.COMPLETION && it.text.startsWith(pick.text))
+        }
         if (next != null && far.score - next.score < FAR_BEFORE_NEXT_LEAD) return null
         return far.takeIf { it.score - pick.score >= if (oneChange) FAR_BEFORE_OTHER_LENGTH_LEAD else FAR_BEFORE_TWO_CHANGES_LEAD }
     }

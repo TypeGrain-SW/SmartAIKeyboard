@@ -732,6 +732,29 @@ class MisspellingsTest {
         }
     }
 
+    /** A form with its own line in the table was put right whatever the user kept (#1010). */
+    @Test
+    fun `a kept hebrew misspelling is kept behind a prefix that has a line of its own`() {
+        val table = TestData.misspellings("he")
+        for ((kept, forms) in listOf(
+            "מישהוא" to listOf("שמישהוא", "למישהוא"), "אכשיו" to listOf("מאכשיו"), "אזאזל" to listOf("לאזאזל"),
+            "אכרונה" to listOf("לאכרונה"), "הסטכל" to listOf("להסטכל"), "התאצבן" to listOf("להתאצבן"),
+        )) {
+            val c = TestData.corrector("he")
+            for (form in forms) {
+                assertNotNull("$form has no line", table.fixOf(form))
+                assertEquals(form, table.fixOf(form), c.correct(form).autoCorrection)
+            }
+            assertTrue(c.addUserWord(kept, WordSource.UNDO))
+            for (form in forms) {
+                assertTrue(form, c.isKnown(form))
+                for (previous in listOf(null, BigramModel.START, "זה")) assertNull("$form after $previous", c.correct(form, previous).autoCorrection)
+            }
+            assertTrue(c.removeUserWord(kept))
+            for (form in forms) assertEquals(form, table.fixOf(form), c.correct(form).autoCorrection)
+        }
+    }
+
     private companion object {
         /** Endings of Hebrew nouns and verbs, tried after every word of the list (#1010). */
         val ENDINGS = listOf("ך", "י", "ו", "ה", "ת", "ם", "ן", "נו", "כם", "ים", "ות")
@@ -765,6 +788,23 @@ class MisspellingsTest {
         assertTrue(garbled.containsAll(listOf("анкэье", "хбюмнбмю", "йюй", "ёмили")))
         assertEquals(emptyList<String>(), garbled.filter { ru.isKnown(it) })
         for (word in listOf("декс", "кхан", "люлю", "мерс", "вепр")) assertTrue(word, ru.isKnown(word))
+    }
+
+    /** The subtitles have words without their last letter ("спасиб" 174 times): as words of the dictionary they stayed as typed. */
+    @Test
+    fun `a word cut before its last letter is no known word and gets the letter back (#110)`() {
+        for ((typed, right) in listOf("вернулс" to "вернулся", "спасиб" to "спасибо", "здес" to "здесь", "чере" to "через")) {
+            assertFalse(typed, ru.isKnown(typed))
+            for (previous in listOf(null, BigramModel.START, "мне")) assertEquals("$typed after $previous", right, ru.correct(typed, previous).autoCorrection)
+        }
+        // More than one letter may be lost: the word before tells, and without one the forms are offered.
+        assertEquals("земля", ru.correct("земл", BigramModel.START).autoCorrection)
+        assertEquals("жизнь", ru.correct("жизн", "всю").autoCorrection)
+        val forms = ru.correct("земл", "на")
+        assertNull(forms.autoCorrection)
+        assertEquals(setOf("земле", "землю"), forms.suggestions.take(2).map { it.text }.toSet())
+        // Names and words of other kinds that look cut stay.
+        for (word in listOf("верн", "найт", "гото", "парти")) assertTrue(word, ru.isKnown(word))
     }
 
     @Test

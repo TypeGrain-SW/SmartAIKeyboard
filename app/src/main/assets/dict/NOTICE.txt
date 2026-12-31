@@ -48,6 +48,9 @@ Words glued by a lost space (#931): 847 more entries of en.txt that are two comm
 ("aboutyou", "aboutthe"), at least ten times rarer than the pair, are taken out. They are found by
 tools/dict_glued/drop_glued.py and read by hand (its drop/en.txt and keep/en.txt). In the same way (#954)
 13 entries of ru.txt ("воттак") and 9 of he.txt ("אנילא") are taken out.
+Real words the cleaning had taken for typos or glued words (#788): 122 in en.txt ("washer", "halve") and 20 in ru.txt ("квас",
+"враз") are back among the counted words, each with its own count of the same full list. They were read by hand and
+are listed in tools/dict_kept; the Hunspell en_US and ru_RU dictionaries and OpenCorpora were only used to find them.
 Format: one "word<TAB>count" line per word.
 
 Common misspellings (#205): the lists still hold common misspellings with high counts
@@ -64,7 +67,9 @@ tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#g
 with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
 The corpus lines are unchanged. Since #1044 it also has families of adjectives the list had no form of
 ("заморский"), named in tools/dict_paradigms/adjectives/ru.txt, with their forms from the same dictionary;
-Wikipedia and Tatoeba only showed which are used, no text of theirs is here. CC BY-SA 3.0 lets an
+Wikipedia and Tatoeba only showed which are used, no text of theirs is here. Since #788 it also has the forms of 1,325
+everyday words the list had no form of ("проулок"), named in tools/dict_paradigms/seeds/ru.txt: the full FrequencyWords list
+shows they are used, their forms are OpenCorpora's, and the LibreOffice ru_RU dictionary was only a check, no word of it is copied. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
 
 Brand names (#678): en.txt and ru.txt end with the brand, product and company names the lists lacked

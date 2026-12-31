@@ -1872,7 +1872,9 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
     review), unless it is well known and the word a noun that is no hand list's (PLACE_OFFER) and the
     corpus does not write in lower case clearly more often (PLACE_LOWER_CLEAR): "Волга". A place none of
     whose forms is counted and that is not well known (WELL_KNOWN_POP, WELL_KNOWN_LINKS) gives way to any
-    slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms.
+    slip of SLIP_UNCOUNTED or more; when a place's nominative is left out, so are its other forms, unless the
+    place is well known and no ordinary word: then each form is judged by its own numbers ("оше", though "ош" is left out, #755),
+    and left out when slips type it as often as it is meant ("хивы" of "живы").
     """
     if lang != 'ru':
         return {}, set(), [], {}, [], set()
@@ -2014,10 +2016,21 @@ def place_names(lang, folder, rank, entries, capital, lower, counts, misspelt=fr
         decided[word] = [written, caps, low, reading, slip, mark, outcome, label]
     # All of a place or none (#752 review): when its nominative is left out, so are its other forms
     # ("дили" left out, so "дилям" and "дилях" are too).
-    left_nominative = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    # Not a well-known place's (#755): "в Оше" is no slip of "о", so each of its forms is judged by its own numbers;
+    # but one read as an ordinary word has that word's forms, not its own ("дилям" of "диля", not of "Дили").
+    left_nominative = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')
+                       and (d[7] not in well_known or d[7] in read_as)}
     for word, d in decided.items():
         if d[7] in left_nominative and not d[6].startswith('left out'):
             d[6] = 'left out: its nominative "%s" is' % d[7]
+    # Such a form of a well-known place is left out too when slips type it at least as often as it is meant, by the table's
+    # own numbers: "вы хивы" is "живы" (2.8 / 2.8, #755). In the dictionary, though only offered, it would stay.
+    slips_too = {d[7] for w, d in decided.items() if w == d[7].lower() and d[6].startswith('left out')}
+    for word, d in decided.items():
+        numbers = SLIP_NUMBERS.search(d[4])
+        if d[7] in slips_too and d[6].startswith('name') and word not in PLACE_SURE.get(lang, {}) \
+                and numbers and float(numbers[1]) >= float(numbers[2]):
+            d[6] = 'left out: a slip of "%s" as often as meant' % d[4].split(' ')[0]
     for word, (written, caps, low, reading, slip, mark, outcome, label) in decided.items():
         kind = readings[word][0]
         by_hand = word in PLACE_SURE.get(lang, {})
@@ -2094,6 +2107,8 @@ SLIP_LEFT_OUT = ('left out: a slip of ', 'left out: its nominative ')
 CAPITAL_CLEAR = 10.0
 # The "meant" of a table row's slip column ("для 12.3 / 4.5").
 SLIP_MEANT = re.compile(r'/ ([\d.]+)$')
+# Both numbers of it: how often slips type the form, how often it is meant.
+SLIP_NUMBERS = re.compile(r' ([\d.]+) / ([\d.]+)$')
 # What the tables add to a form left out but not so marked (FirstNamesTest and PlacesTest read it).
 NOT_CAPITAL_ONLY = '; not marked " ^": '
 

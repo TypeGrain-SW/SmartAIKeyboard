@@ -98,6 +98,8 @@ data class KeyboardStyle(
     val lights: LightEffect = LightEffect.NONE,
     /** Brightness of the lights in percent. */
     val lightPct: Int = 80,
+    /** Speed of the lights that move ([LightEffect.moves], #51) in percent of their own. */
+    val lightSpeedPct: Int = 100,
     /** Start sentences with a capital letter where the field allows it. */
     val autoCaps: Boolean = true,
     /** Two quick spaces after a word type ". ". */
@@ -438,6 +440,7 @@ data class KeyboardStyle(
         GLOW to glowLegends.toString(),
         LIGHTS to lights.name,
         LIGHT_PCT to lightPct.toString(),
+        LIGHT_SPEED to lightSpeedPct.toString(),
         AUTO_CAPS to autoCaps.toString(),
         DOUBLE_SPACE to doubleSpacePeriod.toString(),
         SPACE_CURSOR to spaceCursor.toString(),
@@ -523,6 +526,7 @@ data class KeyboardStyle(
         const val GLOW = "glow_legends"
         const val LIGHTS = "lights"
         const val LIGHT_PCT = "light_pct"
+        const val LIGHT_SPEED = "light_speed_pct"
         const val AUTO_CAPS = "auto_caps"
         const val DOUBLE_SPACE = "double_space_period"
         const val SPACE_CURSOR = "space_cursor"
@@ -587,6 +591,11 @@ data class KeyboardStyle(
 
         val HAPTIC_RANGE = 0..100
         val LIGHT_RANGE = 10..100
+
+        /** The light effects' speed (#51), in steps of [LIGHT_SPEED_STEP]: a quarter to twice their own. */
+        val LIGHT_SPEED_RANGE = 25..200
+        const val LIGHT_SPEED_STEP = 25
+
         val PHOTO_ZOOM_RANGE = 100..400
         val PHOTO_POS_RANGE = 0..100
         val PHOTO_DIM_RANGE = 0..85
@@ -684,6 +693,8 @@ data class KeyboardStyle(
                 glowLegends = bool(GLOW, d.glowLegends),
                 lights = LightEffect.byName(m[LIGHTS]),
                 lightPct = int(LIGHT_PCT, LIGHT_RANGE, d.lightPct),
+                // To a step of the slider, which takes no other value.
+                lightSpeedPct = int(LIGHT_SPEED, LIGHT_SPEED_RANGE, d.lightSpeedPct) / LIGHT_SPEED_STEP * LIGHT_SPEED_STEP,
                 autoCaps = bool(AUTO_CAPS, d.autoCaps),
                 doubleSpacePeriod = bool(DOUBLE_SPACE, d.doubleSpacePeriod),
                 spaceCursor = bool(SPACE_CURSOR, d.spaceCursor),

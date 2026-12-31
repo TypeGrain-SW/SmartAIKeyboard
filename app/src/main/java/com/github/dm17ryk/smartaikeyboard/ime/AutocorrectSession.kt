@@ -2360,7 +2360,7 @@ class AutocorrectSession(
             // And what went in: "ро" corrected to "по", then "ом", is "потом", not "ромом" (#507).
             // With a hyphen at a word's edge, only a hyphenated word the dictionary has ([Corrector.typedHyphenWord]):
             // "кто -то" is "кто-то", "e - mail" is "e-mail"; "hello - hello" and "- hello" stay as typed (#796).
-            val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let(c::typedHyphenWord)
+            val merged = (if (tokens.any(::hyphenAtEnd)) hyphenParts(tokens)?.let { c.typedHyphenWord(it, spaceAfter = tokens.size == 2 && !typed.startsWith('-')) }
                 else c.tryMerge(tokens, parts[0].readAfter(context), parts.map { it.committed } + typed))
                 ?.takeIf { mayPutIn(it, tokens) } ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.

@@ -54,6 +54,21 @@ class VoiceTypingTest {
         assertEquals("", (voice.state as State.Listening).text)
     }
 
+    /** The capitals of the text are those of this language (#1110). */
+    @Test
+    fun `the language spoken stays when the keyboard changes its own`() {
+        assertEquals(null, voice.spoken)
+        host.language = "tr"
+        voice.start()
+        service.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("tr-TR"))))
+        phone.listener.onReady()
+        host.language = "en"
+        var spoken: String? = null
+        host.onInsert = { spoken = voice.spoken }
+        phone.listener.onFinal("istanbul")
+        assertEquals("tr-TR", spoken)
+    }
+
     @Test
     fun `the second time it listens at once`() {
         listening()

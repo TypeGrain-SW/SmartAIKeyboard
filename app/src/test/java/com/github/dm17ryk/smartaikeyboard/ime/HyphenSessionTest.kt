@@ -192,6 +192,35 @@ class HyphenSessionTest {
     }
 
     @Test
+    fun `a word the dictionary often has twice is joined at a hyphen, a repetition stays (#818)`() {
+        for ((typed, shown) in listOf(
+            "вот - вот " to "вот-вот ", "чуть -чуть " to "чуть-чуть ", "Еле- еле " to "Еле-еле ", "привет -привет " to "привет -привет ",
+        )) {
+            assertEquals(typed, shown, typeNew({ ru }, typed).toString())
+        }
+        val en = TestData.corrector("en")
+        for ((typed, shown) in listOf("win - win " to "win-win ", "bye- bye " to "bye-bye ", "that - that " to "that - that ")) {
+            assertEquals(typed, shown, typeNew({ en }, typed).toString())
+        }
+        val he = TestData.corrector("he")
+        for ((typed, shown) in listOf("סוף - סוף " to "סוף-סוף ", "אני - אני " to "אני - אני ")) {
+            assertEquals(typed, shown, typeNew({ he }, typed).toString())
+        }
+    }
+
+    @Test
+    fun `a hyphen typed for the comma before an emphatic particle joins only words that often take it (#818)`() {
+        for ((typed, shown) in listOf(
+            "меня- то " to "меня- то ", "так- то " to "так- то ", "есть- то " to "есть- то ",
+            "вообще- то " to "вообще-то ", "наконец- то " to "наконец-то ", "что- то " to "что-то ", "кто- нибудь " to "кто-нибудь ",
+            // The space before the hyphen, or on both sides: no comma is typed so.
+            "меня -то " to "меня-то ", "меня - то " to "меня-то ",
+        )) {
+            assertEquals(typed, shown, typeNew({ ru }, typed).toString())
+        }
+    }
+
+    @Test
     fun `the strip never offers to correct a word with a hyphen at its edge (#796)`() {
         type("привет-")
         val result = ru.correct("привет-")

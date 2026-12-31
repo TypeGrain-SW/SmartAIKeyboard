@@ -13984,6 +13984,7 @@ cylinder	1432
 teri	1432
 pouch	1432
 sato	1432
+whatnot	1432
 fossils	1431
 twenty-four	1431
 marko	1431
@@ -16439,6 +16440,7 @@ hustler	1103
 clans	1103
 paternity	1103
 borne	1103
+washer	1103
 gilles	1102
 disclosure	1102
 negotiated	1102
@@ -50946,6 +50948,7 @@ himmel	142
 dougherty	142
 dissonant	142
 corrects	142
+ayes	142
 larch	141
 silverstone	141
 hopewell	141
@@ -51137,6 +51140,7 @@ exorcised	141
 sandeep	141
 locomotion	141
 tokiko	141
+veep	141
 selden	140
 tuffy	140
 laughton	140
@@ -51478,6 +51482,8 @@ tegana	139
 waxman	139
 tankard	139
 disruptions	139
+doers	139
+toff	139
 blood-soaked	138
 baskin	138
 milks	138
@@ -52028,6 +52034,7 @@ misdirect	136
 cropping	136
 unsanctioned	136
 spick	136
+talc	136
 cornmeal	135
 stebbins	135
 elling	135
@@ -53592,6 +53599,7 @@ manipulations	128
 jeers	128
 zapp	128
 tonny	128
+teed	128
 smilingly	127
 hawaiians	127
 balliol	127
@@ -53787,6 +53795,7 @@ suspensions	127
 bevin	127
 nele	127
 abrahams	127
+pith	127
 sulphate	126
 fibber	126
 magics	126
@@ -54231,6 +54240,7 @@ sabatino	125
 bund	125
 panchi	125
 three-inch	125
+surer	125
 puddy	124
 unapproachable	124
 stargates	124
@@ -58824,6 +58834,8 @@ eastwick	106
 highborn	106
 expanses	106
 ticketing	106
+gird	106
+jetting	106
 manco	105
 kartik	105
 ronee	105
@@ -59339,6 +59351,7 @@ unmasking	104
 horsin	104
 gainsborough	104
 neriman	104
+doff	104
 okamura	103
 roomed	103
 discarding	103
@@ -59901,6 +59914,7 @@ hermine	102
 coruscant	102
 destabilized	102
 nitpick	102
+halve	102
 buisson	101
 evangelyne	101
 ramshackle	101
@@ -60192,6 +60206,7 @@ accident-prone	101
 marmot	101
 moola	101
 suwon	101
+afters	101
 slumlord	100
 one-thousand	100
 blenders	100
@@ -60496,6 +60511,7 @@ eban	100
 maidstone	100
 serafin	100
 tranqs	100
+liken	100
 sudetenland	99
 hilbert	99
 childbearing	99
@@ -61097,6 +61113,7 @@ signalman	98
 biracial	98
 taani	98
 superhighway	98
+fount	98
 chicken-shit	97
 legoland	97
 jetsons	97
@@ -61438,6 +61455,7 @@ anse	97
 assyria	97
 jarret	97
 seaborn	97
+seethe	97
 karakurt	96
 nestling	96
 teary-eyed	96
@@ -62747,6 +62765,7 @@ larchmont	93
 agressive	93
 engulfing	93
 shaikh	93
+cyan	93
 siddiqui	92
 audry	92
 iwai	92
@@ -64448,6 +64467,8 @@ philippi	88
 dotting	88
 smaug	88
 hardwork	88
+bawd	88
+meany	88
 watanuki	87
 mazuma	87
 petrovsky	87
@@ -64850,6 +64871,7 @@ ball-buster	87
 glistens	87
 irks	87
 sobre	87
+reedy	87
 alais	86
 doniger	86
 zeref	86
@@ -66489,6 +66511,7 @@ pitter	83
 offiicer	83
 scythes	83
 immediacy	83
+hake	83
 toning	82
 taoism	82
 seat-belt	82
@@ -67683,6 +67706,9 @@ dolokhov	80
 equanimity	80
 sql	80
 css	80
+eves	80
+welly	80
+yeas	80
 burdening	79
 aaliya	79
 debater	79
@@ -68598,6 +68624,8 @@ dukie	78
 roadwork	78
 puerco	78
 kahlo	78
+nays	78
+strop	78
 autumnal	77
 unsheathed	77
 nejat	77
@@ -69484,6 +69512,7 @@ buckey	76
 stochastic	76
 solicitous	76
 tubal	76
+wafted	76
 walzer	75
 unitard	75
 dimpy	75
@@ -69938,6 +69967,7 @@ bennetts	75
 five-point	75
 lynton	75
 buzzfeed	75
+kneed	75
 dorma	74
 maxilla	74
 bernardin	74
@@ -70425,6 +70455,7 @@ thresholds	74
 astonishes	74
 shit-head	74
 undersheriff	74
+staid	74
 tisch	73
 nieto	73
 foretelling	73
@@ -70882,6 +70913,7 @@ confounds	73
 scrummy	73
 yoel	73
 clampett	73
+tasking	73
 renn	72
 infinitum	72
 duffield	72
@@ -71355,6 +71387,7 @@ washoe	72
 typewritten	72
 frogger	72
 swiftest	72
+polices	72
 riichi	71
 he-hey	71
 will-o	71
@@ -72360,6 +72393,7 @@ singly	70
 embarcadero	70
 therewith	70
 mikiko	70
+ratter	70
 tepe	69
 elna	69
 vonnegut	69
@@ -72893,6 +72927,7 @@ robley	69
 grey-haired	69
 quarter-million	69
 peary	69
+leaven	69
 nds	68
 engrossing	68
 gutterman	68
@@ -73454,6 +73489,7 @@ silver-tongued	68
 huggin	68
 topcoat	68
 voyeuristic	68
+dace	68
 enchantments	67
 oblation	67
 panchakshari	67
@@ -74003,6 +74039,7 @@ hanhua	67
 yanzhi	67
 nussbaum	67
 ranbeer	67
+teem	67
 re-release	66
 thafs	66
 dozier	66
@@ -74569,6 +74606,8 @@ petered	66
 sarp	66
 adar	66
 swordsmith	66
+noshing	66
+tilled	66
 purnell	65
 bradburn	65
 definetly	65
@@ -75144,6 +75183,9 @@ vietminh	65
 vidiians	65
 tiberias	65
 four-poster	65
+rafter	65
+stilt	65
+zine	65
 lannon	64
 bobb	64
 countach	64
@@ -75806,6 +75848,7 @@ crowbars	64
 undertakes	64
 husain	64
 mckernon	64
+founds	64
 izz	63
 industrialised	63
 unveils	63
@@ -76357,6 +76400,7 @@ arcaro	63
 ravening	63
 mouth-watering	63
 browder	63
+noes	63
 eveyday	62
 arryn	62
 apres	62
@@ -76960,6 +77004,9 @@ seryoga	62
 fully-grown	62
 castoff	62
 sirocco	62
+molt	62
+ranted	62
+tare	62
 edamame	61
 kubik	61
 ramadhir	61
@@ -77595,6 +77642,7 @@ fahri	61
 nicos	61
 slimey	61
 premiering	61
+wonk	61
 gurkhas	60
 bayar	60
 mogh	60
@@ -78311,6 +78359,7 @@ lonnegan	60
 json	60
 apk	60
 llm	60
+toed	60
 allora	59
 comir	59
 contretemps	59
@@ -79009,6 +79058,8 @@ giraldo	59
 biologic	59
 dogmas	59
 conferencing	59
+bests	59
+dater	59
 raakel	58
 high-wire	58
 prophetess	58
@@ -79716,6 +79767,7 @@ gasbag	58
 non-specific	58
 bambinos	58
 pawtucket	58
+bather	58
 hameed	57
 orbed	57
 markum	57
@@ -80442,6 +80494,7 @@ jergens	57
 sequitur	57
 achint	57
 hemulen	57
+weal	57
 toriyasu	56
 equivalents	56
 dureena	56
@@ -81162,6 +81215,8 @@ cads	56
 mong-hak	56
 kaish	56
 epiphanies	56
+fetter	56
+glace	56
 chanelle	55
 ademir	55
 teratoma	55
@@ -82704,6 +82759,9 @@ recycler	54
 generel	54
 merkl	54
 danilov	54
+damns	54
+odes	54
+plaice	54
 hided	53
 amarice	53
 telegraphing	53
@@ -84304,6 +84362,8 @@ snickerdoodle	52
 catedral	52
 fitzke	52
 exactamente	52
+maces	52
+okays	52
 tashika	51
 csru	51
 rakhee	51
@@ -86936,6 +86996,8 @@ condi	49
 mccrane	49
 surtees	49
 big-breasted	49
+idem	49
+thanes	49
 weedkiller	48
 honor-bound	48
 eternia	48
@@ -88847,6 +88909,10 @@ lnvestigation	47
 elfriede	47
 khurvin	47
 tontine	47
+bettor	47
+mused	47
+spay	47
+tows	47
 laneway	46
 calvillo	46
 cheesewright	46
@@ -89805,6 +89871,8 @@ sloan-kettering	46
 sonderkommando	46
 fusilier	46
 inimical	46
+goers	46
+ocher	46
 ehrmantraut	45
 jalopies	45
 dull-witted	45
@@ -91883,6 +91951,9 @@ korban	44
 zizka	44
 butt-kicking	44
 perfed	44
+coking	44
+gamed	44
+hawing	44
 serghei	43
 decommission	43
 rauch	43
@@ -93031,6 +93102,8 @@ incompleteness	43
 mcg	43
 frenched	43
 quieren	43
+bonce	43
+rids	43
 jigga	42
 carmello	42
 speeders	42
@@ -94239,6 +94312,7 @@ extender	42
 awaking	42
 popcorns	42
 kaido	42
+weans	42
 al-shabaab	41
 zakopane	41
 torby	41
@@ -95450,6 +95524,7 @@ cassard	41
 dekalog	41
 yance	41
 zerstoerer	41
+byes	41
 whackets	40
 catalans	40
 pulsates	40
@@ -96688,6 +96763,7 @@ lascelles	40
 sciu	40
 tiga	40
 bausch	40
+lath	40
 uncultivated	39
 staunchly	39
 arkadyevna	39
@@ -98007,6 +98083,9 @@ gyurka	39
 bryden	39
 incredulously	39
 ruksana	39
+chancel	39
+homed	39
+resit	39
 stickups	38
 chokin	38
 ooo-ooo	38
@@ -99409,6 +99488,8 @@ whyever	38
 bennish	38
 knocklng	38
 swettenham	38
+dozes	38
+wonted	38
 devonian	37
 flakfizer	37
 co-captains	37
@@ -100838,6 +100919,7 @@ ten-gallon	37
 mukou	37
 unready	37
 levander	37
+lardy	37
 rainbow-colored	36
 taesan	36
 swabia	36
@@ -102369,6 +102451,8 @@ markkula	36
 off-colour	36
 dramatise	36
 tomica	36
+toking	36
+warty	36
 do-young	35
 swigging	35
 ex-junkie	35
@@ -103875,6 +103959,11 @@ galifianakis	35
 mahony	35
 factional	35
 sex-ed	35
+comping	35
+galled	35
+livens	35
+parried	35
+splay	35
 skyland	34
 good-ass	34
 skews	34
@@ -105519,6 +105608,9 @@ kaffirs	34
 halmos	34
 wittman	34
 blackamoor	34
+doles	34
+forgoing	34
+wees	34
 tsuchimi	33
 beat-boxing	33
 romuald	33
@@ -109110,6 +109202,7 @@ geoduck	32
 asaoka	32
 heidelbergensis	32
 toien	32
+woad	32
 qetesh	31
 arikawa	31
 osteogenesis	31
@@ -110984,6 +111077,8 @@ shvaba	31
 semi-professional	31
 glenoak	31
 distressingly	31
+coursed	31
+loots	31
 ziplock	30
 mahran	30
 redhats	30
@@ -113008,6 +113103,8 @@ pulis	30
 swaths	30
 mestizo	30
 geiseric	30
+minutest	30
+vaster	30
 yammy	29
 mmmmmmm	29
 calahan	29
@@ -115152,6 +115249,9 @@ riedenschneider	29
 affright	29
 superbike	29
 crime-ridden	29
+callings	29
+mattes	29
+panted	29
 maloul	28
 genitive	28
 penzer	28
@@ -117426,6 +117526,10 @@ maybold	28
 moombas	28
 vanes	28
 ramose	28
+balking	28
+corking	28
+hasp	28
+jelling	28
 cik	27
 fluted	27
 frip	27
@@ -122243,6 +122347,7 @@ snelling	26
 companionable	26
 deslauriers	26
 morbo	26
+rill	26
 patissiere	25
 mafiosos	25
 colons	25
@@ -124818,6 +124923,11 @@ brees	25
 re-engaged	25
 daario	25
 illumidus	25
+beys	25
+funking	25
+rasher	25
+smarted	25
+weft	25
 doretta	24
 hermila	24
 fullmer	24
@@ -127675,6 +127785,10 @@ valere	24
 tightass	24
 nesquik	24
 snootch	24
+calved	24
+debar	24
+regally	24
+spaying	24
 hovstad	23
 watchlist	23
 gastronomical	23
@@ -130648,6 +130762,7 @@ snoozed	23
 brei	23
 kessin	23
 plotnikova	23
+busyness	23
 folkloric	22
 bar-rabban	22
 muchness	22
@@ -134005,6 +134120,11 @@ khairoo	22
 malakai	22
 noirs	22
 furritsubs	22
+girt	22
+heeling	22
+maxes	22
+newsy	22
+punning	22
 takazawa	21
 un-fuckin	21
 garroting	21
@@ -137443,6 +137563,7 @@ pwc	21
 ferreted	21
 terao	21
 bezique	21
+halving	21
 sped-up	20
 daftie	20
 serial-killing	20
@@ -141298,6 +141419,7 @@ dellamorta	20
 papillae	20
 mmmhm	20
 jarryd	20
+reword	20
 #generated brand names, first names and places (Wikidata, CC0; OpenCorpora; the hand lists), added by tools/make_proper_nouns.py (#678, #725), not counted in the corpus
 accenture	1
 activision	1

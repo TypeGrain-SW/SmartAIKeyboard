@@ -39,6 +39,7 @@
     <string name="lights_function_note">Shift, Delete, Enter и клавиши страниц. Чем ниже, тем сильнее их символы сливаются с клавишей.</string>
     <string name="lights_section_rgb">RGB-эффекты</string>
     <string name="lights_light_brightness">Яркость света</string>
+    <string name="lights_effect_speed">Скорость эффекта</string>
     <string name="lights_section_reflections">Блики и нажатая клавиша</string>
     <string name="lights_reflections">Блики</string>
     <string name="lights_reflection_strength">Сила бликов</string>
