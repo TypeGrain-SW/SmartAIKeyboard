@@ -715,3 +715,12 @@
 половинной
 мучная
 мучные
+# Forms of the words tools/dict_kept puts back that would take more fixes from a common word than they give (#788)
+быт # быть
+оном # одном
+оному # одному
+траке # Ираке
+троте # трое
+буза # база
+бузе # базе
+чла # учла
