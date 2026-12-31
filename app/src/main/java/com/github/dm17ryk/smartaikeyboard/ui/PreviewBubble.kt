@@ -21,6 +21,11 @@ internal class PreviewBubble(context: Context) {
     /** The bubble itself: its background, with the letter in the middle. */
     val box = LinearLayout(context).apply { gravity = Gravity.CENTER; visibility = View.INVISIBLE }
 
+    /** The way in and the way out, each made once (#1143). */
+    private val wayIn by lazy(LazyThreadSafetyMode.NONE) { way(from = 0f, to = 1f) { box.scaleX = 1f; box.scaleY = 1f } }
+    private val wayOut by lazy(LazyThreadSafetyMode.NONE) { way(from = 1f, to = 0f) { box.visibility = View.INVISIBLE } }
+
+    /** The one of them that runs now. */
     private var motion: AnimatorSet? = null
 
     /** Whether the bubble is shown; false once it is on its way out. */
@@ -51,14 +56,14 @@ internal class PreviewBubble(context: Context) {
         box.pivotY = 0f
         box.visibility = View.VISIBLE
         shown = true
-        move(from = 0f, to = 1f) { box.scaleX = 1f; box.scaleY = 1f }
+        move(wayIn)
     }
 
     /** The bubble fades out. */
     fun hide() {
         if (!shown) return
         shown = false
-        move(from = 1f, to = 0f) { box.visibility = View.INVISIBLE }
+        move(wayOut)
     }
 
     /** The bubble is gone at once. */
@@ -73,8 +78,7 @@ internal class PreviewBubble(context: Context) {
      * It ends with the fade (#1120): the rest of the scale is under a tenth of a pixel on the way in and unseen on the way out,
      * but each of its frames draws the keyboard's window.
      */
-    private fun move(from: Float, to: Float, atEnd: () -> Unit) {
-        stopMotion()
+    private fun way(from: Float, to: Float, atEnd: () -> Unit): AnimatorSet {
         fun part(what: Property<View, Float>, a: Float, b: Float, ms: Long, way: TimeInterpolator) =
             ObjectAnimator.ofFloat(box, what, a, b).apply { duration = ms; interpolator = way }
         val small = { t: Float -> SMALL + (1f - SMALL) * t }
@@ -87,8 +91,13 @@ internal class PreviewBubble(context: Context) {
         set.addListener(object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) { if (motion === set) { motion = null; atEnd() } }
         })
-        motion = set
-        set.start()
+        return set
+    }
+
+    private fun move(way: AnimatorSet) {
+        stopMotion()
+        motion = way
+        way.start()
     }
 
     private fun stopMotion() { motion?.let { motion = null; it.cancel() } }
