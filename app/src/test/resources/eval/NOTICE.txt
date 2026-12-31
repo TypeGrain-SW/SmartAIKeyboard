@@ -51,3 +51,7 @@ persons. Every word has its language after a "~". The tuning files are for tunin
 ones judge a change and are never tuned on: no four words in a row stand in both. Single words do, as
 both are everyday language. Today's numbers and how much worse each may get are in MixedMessagesEvalTest.
 English with Spanish joins when the Spanish words are there (#965).
+
+terms_in_other_script.txt (#1167, read by ClearSlipOtherScriptTest): technical terms, product names and
+abbreviations as they stand inside Russian and Hebrew messages, written by hand for this project; no user
+text. A change of the corrector may not change more of them than before.

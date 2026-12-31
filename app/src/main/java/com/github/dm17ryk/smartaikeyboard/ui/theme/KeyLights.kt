@@ -28,6 +28,9 @@ enum class LightEffect(val title: String, val animated: Boolean, val reactive: B
     VISOR("Visor", true),
     FIRE("Fire", true);
 
+    /** The light travels or changes, so it has a speed (#51); a pressed key that only fades does not move. */
+    val moves: Boolean get() = animated || this == RIPPLE
+
     companion object {
         fun byName(name: String?): LightEffect = entries.firstOrNull { it.name == name } ?: NONE
     }
@@ -54,7 +57,12 @@ object KeyLights {
     /** Where the legend sits on the face: halfway up from the bottom edge. */
     private const val LEGEND_AT = 0.5f
 
-    fun light(effect: LightEffect, x: Float, y: Float, t: Long, presses: List<LightPress> = emptyList()): Int = when (effect) {
+    fun light(effect: LightEffect, x: Float, y: Float, t: Long, presses: List<LightPress> = emptyList(), speedPct: Int = 100): Int =
+        // A moving light at another speed (#51) is the same light at another time: as many frames are drawn.
+        // A ripple fades in its own time at any speed, so it asks for no more frames either; only its ring is faster or slower.
+        lightAt(effect, x, y, if (effect.animated && speedPct != 100) t * speedPct / 100 else t, presses, speedPct)
+
+    private fun lightAt(effect: LightEffect, x: Float, y: Float, t: Long, presses: List<LightPress>, speedPct: Int): Int = when (effect) {
         LightEffect.NONE -> 0
         LightEffect.STATIC -> color(360f * x, 1f)
         LightEffect.WHITE -> WARM_WHITE
@@ -77,7 +85,7 @@ object KeyLights {
                 val p = presses[i]
                 val age = t - p.atMs
                 if (age !in 0..PRESS_LIFE_MS) continue
-                val radius = age / 1000f * 2.6f
+                val radius = age / 1000f * 2.6f * speedPct / 100f
                 val ring = max(0f, 1f - abs(dist(x, y, p) - radius) / 0.22f)
                 best = max(best, ring * (1f - age / PRESS_LIFE_MS.toFloat()))
             }

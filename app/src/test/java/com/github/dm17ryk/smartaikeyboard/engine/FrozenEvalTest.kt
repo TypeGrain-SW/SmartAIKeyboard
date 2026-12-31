@@ -68,7 +68,7 @@ class FrozenEvalTest {
         val known = sortedSetOf("NOTICE.txt") +
             LANGUAGES.flatMap { listOf("sentences_$it.txt", "heldout_$it.txt", "regression/regression_$it.txt", "frozen/frozen_$it.txt") } +
             FrozenEval.NAME_EVAL_LANGUAGES.flatMap { lang -> FrozenEval.NAME_EVAL_FILES.map { "names/${it}_$lang.txt" } } +
-            FrozenEval.MIXED_FILES.map { "mixed/$it.txt" }
+            FrozenEval.MIXED_FILES.map { "mixed/$it.txt" } + FrozenEval.TERMS_FILE.removePrefix("eval/")
         assertEquals("eval inputs: a new file must be added to FrozenEval.consumedWords and to this list", known.toSortedSet(), files)
     }
 
