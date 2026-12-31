@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
+import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import java.io.File
@@ -30,6 +31,7 @@ fun main(args: Array<String>) {
     val dir = File(args[0])
     val loaded = PackSource.load(dir, Regex("\"id\": *\"([^\"]+)\"").find(File(dir, "manifest.json").readText())!!.groupValues[1])
     val source = checkNotNull(loaded.source) { "the app refuses the pack: ${loaded.result}" }
+    WordMarks.use(listOf(source.rules)) // as the app does: "ի՞նչ" is one word
     val rows = TestData.letterRows(File(args[1]))
     val shift = TestData.shiftKey(File(args[1]))
     val misspellings = Languages.misspellings(source)

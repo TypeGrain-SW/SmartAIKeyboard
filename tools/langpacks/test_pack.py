@@ -398,6 +398,25 @@ class Pack(unittest.TestCase):
             self.assertEqual(make_pack.rude_files(root, 'bs'), {'ldnoobw-v2': path})
             self.assertEqual(make_pack.rude_words([path], {'mačke': 1, 'mačkama': 1}, 'bs'), ['mačka', 'mačkama', 'mačke'])  # "abortus" is ordinary
 
+    def test_a_welsh_word_changes_its_first_letter(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('cath\n')
+            found = make_pack.rude_words([path], dict.fromkeys(['gath', 'chath', 'nghath', 'cathod', 'gathod', 'math']), 'cy')
+            self.assertEqual(found, ['cath', 'cathod', 'chath', 'gath', 'gathod', 'nghath'])
+
+    def test_a_pack_without_a_list_of_rude_words_says_so(self):
+        self.assertIn('the pack marks none', make_pack.credits_of([], {})[0]['note'])
+        self.assertNotIn('the pack marks none', make_pack.credits_of([], {'ldnoobw-v2': 'x'})[0]['note'])
+        self.assertNotIn('the pack marks none', make_pack.credits_of([], {}, {'rude.txt': b''})[0]['note'])
+
+    def test_the_rules_of_the_fifth_wave(self):
+        self.assertEqual(make_pack.rules_of('is'), {'compoundJoints': []})
+        self.assertEqual(make_pack.rules_of('hy'), {'wordMarks': '՛՜՞'})
+        with open(os.path.join(make_pack.layouts.FOLDER, 'armenian-phonetic.xml'), 'rb') as f:
+            self.assertEqual(make_pack.layouts.missing(make_pack.layouts.parse(f.read()), list('և՛՜՞։')), [])
+
     def test_an_azerbaijani_list_in_english_letters(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, 'x.txt')
