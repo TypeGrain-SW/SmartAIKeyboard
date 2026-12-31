@@ -819,13 +819,93 @@ class PersonalStoreSaveTest {
         first.close()
         onOlderBuild { assertTrue(it.bump("кот", 3_000L)) }
 
+        // As the app starts: the text file is moved in first, then the language is loaded.
         val store = texts(4_000L)
-        assertTrue("кот" in store.load("ru")!!.words)
-        assertFalse("the line ended", pendingFile.exists())
-        assertFalse("and its note", notesFile.exists())
         assertTrue(store.moveWordsIn("ru", wordsText) { words() })
         assertTrue("кот" in store.loadWords("ru")!!)
+        assertFalse("the line ended", pendingFile.exists())
+        assertFalse("and its note", notesFile.exists())
+        assertTrue("кот" in store.load("ru")!!.words)
         assertFalse(store.loadWords("ru")!!.isRemoved("кот"))
+    }
+
+    /** A store at [now] that knows the text files, as the app's does. */
+    private fun textStoreAt(now: Long): PersonalStore =
+        PersonalStore(dbFile, asideDir, { now }, textFile = ::textOf, pendingFile = pendingFile).also { opened += it }
+
+    /** The words file a build without the store wrote at [at]: "кот" learned from [source]. */
+    private fun textBuildLearned(source: WordSource, at: Long): File = textOf("ru", PersonalStore.WORDS).apply {
+        parentFile!!.mkdirs()
+        writeText(LearnedWords().apply { assertTrue(add("кот", source, at)) }.toText())
+    }
+
+    @Test
+    fun `a word added or used in a build that keeps text files after its deletion stays (#841)`() {
+        for (source in listOf(WordSource.HAND, WordSource.TYPED)) {
+            deletedAndPending()
+            val file = textBuildLearned(source, 3_000L)
+            val store = textStoreAt(4_000L)
+            assertTrue(store.moveWordsIn("ru", file) { LearnedWords.parse(it) })
+            assertTrue("$source", "кот" in store.load("ru")!!.words)
+            assertTrue("$source", "кот" in store.loadWords("ru")!!)
+            assertFalse("$source: the line ended", pendingFile.exists())
+            store.deleteAll()
+            store.close()
+        }
+    }
+
+    @Test
+    fun `a word such a build used before the deletion does not keep it (#841)`() {
+        deletedAndPending()
+        val file = textBuildLearned(WordSource.HAND, 1_500L)
+        val store = textStoreAt(4_000L)
+        assertTrue(store.moveWordsIn("ru", file) { LearnedWords.parse(it) })
+        assertFalse("кот" in store.load("ru")!!.words)
+        assertFalse(pendingFile.exists())
+    }
+
+    @Test
+    fun `a word added by hand in such a build after a deletion that was made comes in, its note or not (#841)`() {
+        val stale = textOf("ru", PersonalStore.MODEL).apply { parentFile!!.mkdirs(); writeText("old model") }
+        val words = words()
+        val model = model()
+        saved(words, model).close()
+        val store = textStoreAt(2_000L)
+        words.forget("кот", 2_000L)
+        model.forgetWord("кот")
+        assertEquals(PersonalStore.Deleted.MADE, store.deleteWord("ru", "кот", words, model))
+        assertTrue("noted while a text file is left", notesFile.readText().contains("кот"))
+        store.close()
+        val file = textBuildLearned(WordSource.HAND, 3_000L)
+        val next = textStoreAt(4_000L)
+        assertTrue(next.moveModelIn("ru", stale) { PersonalModel("ru") })
+        assertTrue(next.moveWordsIn("ru", file) { LearnedWords.parse(it) })
+        assertTrue("кот" in next.load("ru")!!.words)
+    }
+
+    @Test
+    fun `a word used after its deletion stays though the clock was ahead before (#841)`() {
+        // Ahead when the word was saved, or still when it was deleted; right again when an older build used the word.
+        for ((savedAt, deletedAt) in listOf(9_000L to 2_000L, 9_000L to 9_000L)) {
+            val words = words()
+            val model = model()
+            storeAt(savedAt).apply {
+                assertTrue(replaceWords("ru", words))
+                assertTrue(replaceModel("ru", model))
+                close()
+            }
+            val store = storeAt(deletedAt)
+            words.forget("кот", deletedAt)
+            model.forgetWord("кот")
+            store.failingDeletions = 1
+            assertEquals(PersonalStore.Deleted.PENDING, store.deleteWord("ru", "кот", words, model))
+            store.close()
+            onOlderBuild { assertTrue(it.bump("кот", 3_000L)) }
+            val next = storeAt(4_000L)
+            assertEquals("saved at $savedAt, deleted at $deletedAt", 4, next.load("ru")!!.words.get("кот")?.count)
+            next.deleteAll()
+            next.close()
+        }
     }
 
     @Test
