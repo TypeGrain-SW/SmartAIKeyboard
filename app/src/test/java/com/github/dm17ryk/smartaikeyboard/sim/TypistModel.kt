@@ -72,6 +72,54 @@ internal data class Rate(val count: Int, val of: Int, val rate: Double, val from
     }
 }
 
+/**
+ * Where on the keyboard the slips with the space bar happen: counts and rates by place, never the letters.
+ * A place is "left1:bottom": so many key widths beside the middle of the space bar, and the row
+ * ([placeName]), so it means the same on any layout. Null in a [TypistModel] from a fit made before it came.
+ */
+internal data class SpacePlaces(
+    /** The letters that came in place of a space, by the place of their key. */
+    val letterForSpace: Map<String, Int>,
+    /** The letters meant when the space bar was hit in their place, by the place of their key. */
+    val spaceForLetter: Map<String, Int>,
+    /** A space left out (two words glued), per space due after a letter of the row. */
+    val missedAfter: Map<String, Rate>,
+    /** A space too many inside a word, no letter missing, per press of a letter of the row before it. */
+    val extraAfter: Map<String, Rate>,
+) {
+    fun toJson(): Map<String, Any?> = linkedMapOf(
+        "letterForSpace" to letterForSpace.toSortedMap(),
+        "spaceForLetter" to spaceForLetter.toSortedMap(),
+        "missedAfter" to missedAfter.toSortedMap().mapValues { it.value.toJson() },
+        "extraAfter" to extraAfter.toSortedMap().mapValues { it.value.toJson() },
+    )
+
+    companion object {
+        private val PLACE = Regex("(left|middle|right)(\\d*):([a-z]+)")
+
+        /** The place of the key of [ch] on [keyboard]; null when it has none. */
+        fun placeName(keyboard: SimKeyboard, ch: Char): String? {
+            val (x, _) = keyboard.center(ch) ?: return null
+            val widths = Math.round(x - keyboard.space.first).toInt()
+            val side = if (widths < 0) "left${-widths}" else if (widths > 0) "right$widths" else "middle"
+            return "$side:${TypistModel.rowName(keyboard.slot(ch)!!)}"
+        }
+
+        /** How many key widths right of the space bar's middle [place] is, and its row. */
+        fun parse(place: String): Pair<Int, String> {
+            val (side, n, row) = requireNotNull(PLACE.matchEntire(place)) { "no place: ${place.length} chars" }.destructured
+            return (if (side == "middle") 0 else n.toInt() * if (side == "left") -1 else 1) to row
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        fun fromJson(m: Map<String, Any?>): SpacePlaces {
+            fun counts(key: String) = m.obj(key).orEmpty().mapValues { (it.value as Number).toInt() }
+            fun rates(key: String) = m.obj(key).orEmpty().mapValues { Rate.fromJson(it.value as Map<String, Any?>) }
+            return SpacePlaces(counts("letterForSpace"), counts("spaceForLetter"), rates("missedAfter"), rates("extraAfter"))
+        }
+    }
+}
+
 /** The kinds of typing slips the fit counts, by comparing what was typed with what was kept. */
 internal enum class SlipKind(val json: String) {
     NEIGHBOUR("neighbourSubstitution"),
@@ -125,6 +173,8 @@ internal data class TypistModel(
     val missedSpace: Rate,
     /** Per letter press: touches in the gap between keys that went to the nearest key. */
     val gapPresses: Rate,
+    /** Where the slips with the space bar happen; null in a fit made before it was counted. */
+    val spacePlaces: SpacePlaces? = null,
 ) {
     /** The offset of [ch] at [slot] of a layout with id [layoutId] (null: a layout without key data). */
     fun offsetFor(layoutId: String?, ch: Char, slot: SimKeyboard.Slot): Offset =
@@ -158,7 +208,7 @@ internal data class TypistModel(
             "letterForSpace" to letterForSpace.toJson(),
             "spaceForLetter" to spaceForLetter.toJson(),
             "missedSpace" to missedSpace.toJson(),
-        ),
+        ).apply { spacePlaces?.let { put("places", it.toJson()) } },
         "gapPresses" to gapPresses.toJson(),
     )
 
@@ -214,6 +264,7 @@ internal data class TypistModel(
                 spaceForLetter = Rate.fromJson(space.obj("spaceForLetter")!!),
                 missedSpace = Rate.fromJson(space.obj("missedSpace")!!),
                 gapPresses = Rate.fromJson(m.obj("gapPresses")!!),
+                spacePlaces = space.obj("places")?.let(SpacePlaces::fromJson),
             )
         }
     }

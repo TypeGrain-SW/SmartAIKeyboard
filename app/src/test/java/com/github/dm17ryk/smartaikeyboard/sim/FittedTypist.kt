@@ -18,22 +18,31 @@ import kotlin.random.Random
  * and letters next to each other may come out swapped. Offsets are in key widths, so they are scaled
  * to this layout's key widths, and their height to its rows.
  *
+ * A [kind] of person with more than one finger has each on its own side: a move starts where that finger was.
+ *
  * [layoutId] is the phone layout [keyboard] shows ("en", "ru", "he"), for the per-key offsets; null
  * for any other layout. All chances come from [model]; [rnd] makes a run reproducible.
  */
 internal class FittedTypist(
     private val keyboard: SimKeyboard,
-    private val model: TypistModel,
+    fitted: TypistModel,
     private val rnd: Random,
     private val layoutId: String?,
+    private val kind: TypistKind = TypistKind.OWNER,
 ) : SimTypist {
 
-    override val name: String get() = NAME
+    override val name: String get() = kind.id
 
-    private var previous: Pair<Double, Double>? = null
+    private val model = kind.of(fitted)
+
+    /** Where each finger pressed last; one finger does all when the [kind] has one. */
+    private val previous = arrayOfNulls<Pair<Double, Double>>(kind.fingers)
+    private var finger = 0
+    /** The row of the letter pressed last ([TypistModel.rowName]). */
+    private var previousRow: String? = null
     private var previousWasSpace = false
 
-    private val yScale = SimKeyboard.ROW_HEIGHT / model.keyHeight
+    private val yScale = SimKeyboard.ROW_HEIGHT / model.keyHeight * keyboard.scatterRows
     private val lastRowY = keyboard.space.second - SimKeyboard.SPACE_ROW_EXTRA - SimKeyboard.ROW_HEIGHT
 
     private fun rate(kind: SlipKind) = model.slips.getValue(kind).rate
@@ -55,10 +64,12 @@ internal class FittedTypist(
 
     override fun pressKey(ch: Char): Touches {
         val target = keyboard.center(ch) ?: error("'$ch' is not on the layout")
-        val move = previous?.let { target.first - it.first to target.second - it.second }
+        finger = (target.first / keyboard.width * kind.fingers).toInt().coerceIn(0, kind.fingers - 1)
+        val move = previous[finger]?.let { target.first - it.first to target.second - it.second }
         val fromSpace = previousWasSpace
-        previous = target
+        previous[finger] = target
         previousWasSpace = false
+        previousRow = TypistModel.rowName(keyboard.slot(ch)!!)
         if (rnd.nextDouble() < lostChance(interval(move, fromSpace))) return Touches.LOST
         val point = touch(ch, target, move)
         val before = ArrayList<Pair<Double, Double>>()
@@ -71,24 +82,47 @@ internal class FittedTypist(
                 if (rnd.nextBoolean()) before += extra else after += extra
             }
         }
+        val extraSpace = model.spacePlaces?.extraAfter?.get(previousRow)?.rate ?: 0.0
+        if (extraSpace > 0 && rnd.nextDouble() < extraSpace) after += keyboard.space
         return Touches(point, before, after)
     }
 
     /**
      * A space press lands anywhere near the middle of the bar, as the guessed typist's does (the logs
-     * hold no touch points for it); with the fitted chances it is lost, or hits the letter above it.
+     * hold no touch points for it); with the fitted chances it is lost, more often after some rows than after others,
+     * or hits a letter: one at the places the fit has them ([SpacePlaces]), else one above the middle of the bar.
      */
     override fun pressSpace(): Touches {
-        previous = keyboard.space
+        // With two, the finger that did not press the letter before presses the space bar.
+        finger = (finger + 1) % kind.fingers
+        previous[finger] = keyboard.space
         previousWasSpace = true
-        if (rnd.nextDouble() < model.missedSpace.rate) return Touches.LOST
-        val x = keyboard.space.first + (rnd.nextDouble() * 2 - 1) * SPACE_AIM
+        val places = model.spacePlaces
+        if (rnd.nextDouble() < (places?.missedAfter?.get(previousRow) ?: model.missedSpace).rate) return Touches.LOST
+        val x = keyboard.space.first + (rnd.nextDouble() * 2 - 1) * SPACE_AIM * keyboard.reach
         if (rnd.nextDouble() < model.letterForSpace.rate) {
+            places?.letterForSpace?.let(::letterPlace)?.let { return Touches(it) }
             // On the letters of the last row, not on Shift or Delete beside them.
             val low = keyboard.lastRowStart + EDGE_MARGIN
             return Touches(x.coerceIn(low, keyboard.lastRowEnd - EDGE_MARGIN) to lastRowY + LETTER_FOR_SPACE_DY)
         }
         return Touches(x to keyboard.space.second)
+    }
+
+    /**
+     * A touch on a letter at one of the logged [places], as often as each came; null now and then, as if
+     * [PLAIN_SLIPS] more had come anywhere above the bar's middle: a few slips do not say where all fall.
+     */
+    private fun letterPlace(places: Map<String, Int>): Pair<Double, Double>? {
+        var left = rnd.nextInt(places.values.sum() + PLAIN_SLIPS)
+        val place = places.entries.sortedBy { it.key }.firstOrNull { left -= it.value; left < 0 }?.key ?: return null
+        val (widths, row) = SpacePlaces.parse(place)
+        val x = keyboard.space.first + (widths + rnd.nextDouble() - 0.5) * keyboard.reach
+        return when (row) {
+            "bottom" -> x.coerceIn(keyboard.lastRowStart + EDGE_MARGIN, keyboard.lastRowEnd - EDGE_MARGIN) to lastRowY + LETTER_FOR_SPACE_DY
+            "top" -> x.coerceIn(EDGE_MARGIN, keyboard.width - EDGE_MARGIN) to 0.0
+            else -> x.coerceIn(EDGE_MARGIN, keyboard.width - EDGE_MARGIN) to lastRowY - SimKeyboard.ROW_HEIGHT
+        }
     }
 
     /** Where a press aimed at [ch] (centre [target]) lands after [move]. */
@@ -145,6 +179,8 @@ internal class FittedTypist(
         private const val SPACE_AIM = 1.2
         /** A letter hit instead of the space bar is hit near its bottom edge. */
         private const val LETTER_FOR_SPACE_DY = 0.5
+        /** So many slips on a letter for the space count as coming anywhere above the bar's middle ([letterPlace]). */
+        private const val PLAIN_SLIPS = 5
         private const val EDGE_MARGIN = 0.01
         private const val SAME_KEY = 0.01
         private const val MAX_CORRELATION = 0.95

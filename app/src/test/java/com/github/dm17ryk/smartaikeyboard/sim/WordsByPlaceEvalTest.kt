@@ -27,6 +27,9 @@ import org.junit.Test
  * phone's own page, or on the keys that lie at the word's places of a computer keyboard. The harm is counted on
  * the held-out sentences and rare words, typed on their own page.
  *
+ * The words are typed by the fit of 2026-12-11 ([SimTypists.modelOf20261211]), with which the limits were set: a gate
+ * that compares with old numbers needs the old input (#1132).
+ *
  * CI runs a small part with limits. The whole count is opt in: `PLACE_EVAL=tuning`, also with other settings, to
  * choose by; `PLACE_EVAL=frozen` for the last numbers only. The numbers of 2026-12-29 are in #982 and its PR.
  */
@@ -89,7 +92,7 @@ class WordsByPlaceEvalTest {
         // Everything shared is loaded first: then each page's own corrector is asked by one thread only.
         val langs = listOf("en", "ru", "he")
         langs.forEach { SimLanguage.load(it); correctorOf(it); pageOf(it); touchedOf(it) }
-        SimTypists.model
+        SimTypists.modelOf20261211
         val pool = Executors.newFixedThreadPool(langs.size)
         try {
             return pool.invokeAll(langs.map { here -> Callable { groups(here, set, full) } }).map { it.get() }
@@ -116,7 +119,7 @@ class WordsByPlaceEvalTest {
         val rnd = Random(SEED)
         // Shift and Delete as wide as a letter, as the phone draws them: here the places matter, not only the neighbours.
         val keyboards = listOf("en", "ru", "he").associateWith { SimKeyboard(TestData.letterRows(it), TestData.shiftKey(it), edgeKeysAsLetters = true) }
-        val typists = keyboards.mapValues { (lang, kb) -> SimTypists.fitted(SimLanguage.load(lang))(kb, rnd) }
+        val typists = keyboards.mapValues { (lang, kb) -> SimTypists.fitted(SimLanguage.load(lang), fit = SimTypists.modelOf20261211)(kb, rnd) }
         fun case(meant: String, text: String, page: String, others: List<String>, context: String? = null): Case {
             val strokes = TypingSimulator.type(text, keyboards.getValue(page), typists.getValue(page), keyboards.getValue(here)).strokes.dropLast(1)
             // A space or a mark among the letters cuts the word: nothing is found then.

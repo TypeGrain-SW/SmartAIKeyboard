@@ -181,7 +181,8 @@ internal class TextCheckController(
             clear()
             return
         }
-        val field = RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, WINDOW, host.reportedSelection != null) ?: return
+        val field = RewriteEdit.read(host.inputConnection, host.selStart, host.selEnd, WINDOW, host.reportedSelection != null)
+            ?.takeIf { it.placed } ?: return
         // With text selected the user is doing something else.
         if (field.selected.isNotEmpty()) return
         val text = field.before

@@ -65,7 +65,22 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         val letterForSpace: Int,
         val spaceForLetter: Int,
         val missedSpace: Int,
+        val places: Places,
     )
+
+    /**
+     * Where the space slips happened, by the row of a key ([TypistModel.rowName]) or its place
+     * ([SpacePlaces.placeName]); only slips whose letters the log has. [letters] and [spaces]: the presses
+     * of letters in a row, and the spaces right after one.
+     */
+    class Places {
+        val letters = HashMap<String, Int>()
+        val spaces = HashMap<String, Int>()
+        val letterForSpace = HashMap<String, Int>()
+        val spaceForLetter = HashMap<String, Int>()
+        val missedAfter = HashMap<String, Int>()
+        val extraAfter = HashMap<String, Int>()
+    }
 
     private class Key(val ch: Char, val t: Long)
 
@@ -100,13 +115,14 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
     private val gapRatios = ArrayList<Double>()
     private var letters = 0; private var spaces = 0; private var words = 0; private var otherChanges = 0
     private var letterForSpace = 0; private var spaceForLetter = 0; private var missedSpace = 0
+    private val places = Places()
 
     /** Counts the slips in [logs] ([TypistFitter.readLogs]): one walk per log. */
     fun fit(logs: List<List<Map<String, Any?>>>): Result {
         logs.forEach(::walk)
         return Result(
             letters, spaces, words, slips.toMap(), otherChanges, directions.toMap(), intervals.toList(), lostAt.toList(),
-            gapRatios.toList(), letterForSpace, spaceForLetter, missedSpace,
+            gapRatios.toList(), letterForSpace, spaceForLetter, missedSpace, places,
         )
     }
 
@@ -154,7 +170,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 SlipEvents.KeyUse.LETTER -> letter(k.singleOrNull()?.lowercaseChar() ?: UNKNOWN, t)
                 SlipEvents.KeyUse.DELETE -> delete()
                 // "space" is the class a log below Debug mode writes for it (#336).
-                SlipEvents.KeyUse.END -> { if (k == "SPACE" || k == "space") spaces++; boundary() }
+                SlipEvents.KeyUse.END -> { if (k == "SPACE" || k == "space") { spaces++; places.spaces.add(rowOf(word.lastOrNull()?.ch)) }; boundary() }
                 SlipEvents.KeyUse.RESET -> reset()
                 SlipEvents.KeyUse.NONE -> Unit
             }
@@ -170,6 +186,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
 
         private fun letter(c: Char, t: Long) {
             letters++
+            places.letters.add(rowOf(c))
             val prev = word.lastOrNull()
             if (prev != null && !deleting && t - prev.t in 1..MAX_INTERVAL_MS) intervals += t - prev.t
             deleting = false
@@ -564,13 +581,22 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         if (' ' in typed && ' ' !in kept) {
             // Two parts typed for one word (a merge): a space inside it, instead of a letter or as an extra.
             val parts = typed.split(' ')
-            if (parts.size == 2 && kept.length in parts.sumOf { it.length }..parts.sumOf { it.length } + 1) spaceForLetter++
+            if (parts.size == 2 && kept.length in parts.sumOf { it.length }..parts.sumOf { it.length } + 1) {
+                spaceForLetter++
+                spaceInWord(parts[0], parts[1], kept)
+            }
             return
         }
         if (' ' in kept && ' ' !in typed) {
             when {
-                kept.length == typed.length && kept.indices.count { kept[it] != typed[it] } == 1 -> letterForSpace++
-                kept.length == typed.length + 1 && kept.replaceFirst(" ", "") == typed -> missedSpace++
+                kept.length == typed.length && kept.indices.count { kept[it] != typed[it] } == 1 -> {
+                    letterForSpace++
+                    places.letterForSpace.add(placeOf(typed[kept.indexOf(' ')]))
+                }
+                kept.length == typed.length + 1 && kept.replaceFirst(" ", "") == typed -> {
+                    missedSpace++
+                    places.missedAfter.add(rowOf(kept.getOrNull(kept.indexOf(' ') - 1)))
+                }
                 else -> otherChanges++
             }
             return
@@ -579,6 +605,21 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         if (edit == null) { if (typed != kept) otherChanges++; return }
         record(edit, keys)
     }
+
+    /** A word typed as [first] and [second] and kept as [kept]: the bar hit for a letter, or a space too many. */
+    private fun spaceInWord(first: String, second: String, kept: String) {
+        val at = first.length
+        when {
+            kept == first + second -> places.extraAfter.add(rowOf(first.lastOrNull()))
+            kept.startsWith(first) && kept.drop(at + 1) == second -> places.spaceForLetter.add(placeOf(kept[at]))
+        }
+    }
+
+    private fun rowOf(ch: Char?): String? = ch?.let { layoutOf[it] }?.let { TypistModel.rowName(layouts.getValue(it).slot(ch)!!) }
+
+    private fun placeOf(ch: Char): String? = layoutOf[ch]?.let { SpacePlaces.placeName(layouts.getValue(it), ch) }
+
+    private fun HashMap<String, Int>.add(name: String?) { if (name != null) merge(name, 1, Int::plus) }
 
     private fun record(edit: Edit, keys: List<Key>?) {
         slips.merge(edit.kind, 1, Int::plus)

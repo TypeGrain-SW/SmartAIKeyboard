@@ -4107,7 +4107,7 @@ class Corrector(
      * The word one far key from [typed] that goes in before [picked], which needs two changes, or is a letter longer or
      * shorter (#1134): "תודח" at the start of a message is "תודה", not "תודיע", and "ехть" is "есть", not "ехать", only where
      * it leads. The keys drop a far word from the choice ([byKeyDistance]), so [picked] never had to lead it. It must be the
-     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]). Null where [picked] stays: a word of the typed length one
+     * best of the other readings ([FAR_BEFORE_NEXT_LEAD]), the longer forms of [picked] left out. Null where [picked] stays: a word of the typed length one
      * near key away has its own rule ([overFarKey]).
      */
     private fun farKeyBefore(typed: String, picked: String?, ranked: List<Suggestion>): Suggestion? {
@@ -4119,7 +4119,10 @@ class Corrector(
         if (far.kind != Kind.CORRECTION || far.text.length != typed.length || far.cost <= config.oneSlipCost || !isOneEdit(typed, far.text) ||
             isNeighbourSlips(typed, far.text) || !lexicon.contains(far.text) || !lexicon.contains(pick.text) || trustedFix(typed, pick.text)
         ) return null
-        val next = others.firstOrNull { spellingKey(it.text) != spellingKey(far.text) }
+        // A longer form of [picked] needs the same changes and more letters after them ("תודיעי" of "תודיע"): it falls with it.
+        val next = others.firstOrNull {
+            spellingKey(it.text) != spellingKey(far.text) && !(it.kind == Kind.COMPLETION && it.text.startsWith(pick.text))
+        }
         if (next != null && far.score - next.score < FAR_BEFORE_NEXT_LEAD) return null
         return far.takeIf { it.score - pick.score >= if (oneChange) FAR_BEFORE_OTHER_LENGTH_LEAD else FAR_BEFORE_TWO_CHANGES_LEAD }
     }

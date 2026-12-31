@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -15,7 +17,10 @@ import org.junit.Test
  *   elsewhere). The logs are only read, never copied.
  * - `./gradlew :app:simulate -PsimLangs=uk,de -PsimProfile=compare -PsimSeed=98 -PsimSentences=300`
  *   types each language's sentences and reports to stdout and build/reports/sim/simulation.{md,json}.
- *   Languages default to all ([SimLanguage.all]); typists to "compare" ([SimTypists.parse]).
+ *   Languages default to all ([SimLanguage.all]); typists to "compare" ([SimTypists.parse]). More settings:
+ *   -PsimShapes=all ([SimShape.parse], default phone); -PsimFit=<file> types with another fit;
+ *   -PsimTexts=<folder> types cleaned conversation from outside the repository ([TalkTexts]) in place of the
+ *   example sentences; -PsimThreads=<n> languages at a time (default 1).
  */
 class SimTools {
 
@@ -45,21 +50,36 @@ class SimTools {
         val profile = prop("simProfile") ?: "compare"
         val seed = prop("simSeed")?.toInt() ?: DEFAULT_SEED
         val sentences = prop("simSentences")?.toInt() ?: DEFAULT_SENTENCES
-        val results = langs.flatMap { code ->
-            val lang = SimLanguage.load(code)
-            SimTypists.parse(profile, lang).map { SimRun.run(lang, seed, sentences, it) }
+        val shapes = SimShape.parse(prop("simShapes") ?: SimShape.PHONE.id)
+        val texts = prop("simTexts")?.let(::File)
+        val model = prop("simFit")?.let { TypistModel.read(File(it)) } ?: SimTypists.model
+        // The dictionaries are read one after another: their cache is not made for threads.
+        val loaded = langs.map { code -> SimLanguage.load(code).also { it.corrector } }
+        fun type(language: SimLanguage): List<SimTally> {
+            val lang = if (texts == null) language else language.typing(TalkTexts.load(texts, language.code, sentences, seed))
+            return shapes.flatMap { shape ->
+                val corrector = if (shape == SimShape.PHONE) language.corrector else shape.corrector(language)
+                SimTypists.parse(profile, lang, model).map { SimRun.runShape(lang, seed, sentences, it, shape, corrector, showTexts = texts == null) }
+            }
         }
-        val fit = SimTypists.model.source
+        val pool = Executors.newFixedThreadPool(prop("simThreads")?.toInt() ?: 1)
+        val results = try {
+            loaded.map { pool.submit(Callable { type(it) }) }.flatMap { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+        val fit = model.source
         val notes = listOf(
             "typists: $profile; seed $seed; up to $sentences sentences per language",
             "fitted typist: ${(fit["touchPoints"] as? Number)?.toInt()} touch points, logs ${fit["from"]} .. ${fit["to"]}",
+            "texts: " + if (texts == null) "example sentences" else "conversation; counts and single words only",
             "test-only languages (report only): ${langs.filter { !SimLanguage.load(it).shipped }}",
         )
         val md = SimReport.markdown("Typing simulator", results, notes)
         print(md)
         SimReport.write(
             "simulation", md,
-            SimReport.json(results, linkedMapOf("langs" to langs, "typists" to profile, "seed" to seed, "sentences" to sentences)),
+            SimReport.json(results, linkedMapOf("langs" to langs, "typists" to profile, "shapes" to shapes.map { it.id }, "talk" to (texts != null), "seed" to seed, "sentences" to sentences)),
         )
     }
 
