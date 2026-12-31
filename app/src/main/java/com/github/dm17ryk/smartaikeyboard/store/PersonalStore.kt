@@ -472,16 +472,18 @@ class PersonalStore(
      * Forget all could not delete these text files (#751): their hashes go into the store (new and empty
      * then), in one durable transaction, so a take-in only ever deletes them ([Took.LEFT_OVER]) and never
      * reads them in: the forget all can end, and is not made again at each start over what was learned
-     * since. False when one cannot be read (its hash is not known) or the store cannot write.
+     * since. False when one cannot be read (its hash is not known; the others are recorded all the same,
+     * #750) or the store cannot write.
      */
     @Synchronized
     fun knowFiles(files: List<Triple<String, String, File>>): Boolean {
         if (files.isEmpty()) return true
-        val texts = files.map { (lang, what, file) -> Triple(lang, what, TextFile.of(file) ?: return false) }
-        return using(false) { db ->
+        val texts = files.mapNotNull { (lang, what, file) -> TextFile.of(file)?.let { Triple(lang, what, it) } }
+        val recorded = texts.isEmpty() || using(false) { db ->
             durably(db) { texts.forEach { (lang, what, t) -> StoreRows.recordFile(db, lang, what, t.sha256, t.length, clock()) } }
             true
         }
+        return recorded && texts.size == files.size
     }
 
     /**

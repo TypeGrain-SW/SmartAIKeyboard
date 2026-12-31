@@ -830,4 +830,38 @@ class PersonalDataTest {
         assertTrue("Forget all goes on to its end", answer<Boolean> { r -> data.forgetAll { r(Result.success(it)) } }.getOrThrow())
         assertFalse(store.forgetAllPending())
     }
+
+    /** The text file of [lang]'s words: never deleted, and not read either, while [stuck] says so. */
+    private fun stuckFile(lang: String, unreadable: () -> Boolean, stuck: () -> Boolean = { true }): File {
+        val folder = File(tmp.root, "no-file-$lang").apply { mkdirs() } // reading a folder fails
+        val real = write(lang, PersonalStore.WORDS, wordsFile("старое"))
+        return object : File(real.path) {
+            override fun getPath(): String = if (unreadable()) folder.path else real.path
+            override fun isFile() = real.isFile
+            override fun exists() = real.exists()
+            override fun delete() = !stuck() && real.delete()
+        }
+    }
+
+    /** An owner as a new start makes it, with [files] in place of the words files of their languages. */
+    private fun startWith(files: Map<String, File>): PersonalData {
+        stores.forEach(PersonalStore::close)
+        stores.clear()
+        val textOf = { lang: String, what: String -> files[lang]?.takeIf { what == PersonalStore.WORDS } ?: text(lang, what) }
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, textOf, pendingFile).also { stores += it }
+        return PersonalData(store, textOf, { files.keys }, executor)
+    }
+
+    @Test
+    fun `a text file that cannot be read does not keep the others of a restore from being known (#750)`() {
+        val files = mapOf("he" to stuckFile("he", unreadable = { true }), "ru" to stuckFile("ru", unreadable = { false }))
+        val first = startWith(files)
+        val backup = LearnedWords().apply { add("restored", WordSource.TYPED, 5L) }
+        assertTrue(first.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        first.deleteTextsLeft()
+
+        val next = startWith(files)
+        assertEquals(listOf("restored"), next.getNow("en").words.entries().map { it.word })
+        assertEquals("never merged into the restored words", 0, next.getNow("ru").words.size)
+    }
 }
