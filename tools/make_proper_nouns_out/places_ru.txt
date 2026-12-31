@@ -8240,7 +8240,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Прагу	10	0	-	-	-	listed by another rule	Прага
 Прае	0	0	-	паре 3.2 / 4.1	sure	name, a slip close	Прая
 Праей	0	0	-	-	sure	name	Прая
-Праи	0	0	-	пари 4.0 / 2.8	?	offered, not in the dictionary: a slip types it as often as it is meant	Прая
+Праи	0	0	-	пари 4.0 / 2.8	-	left out: a slip of "пари" as often as meant	Прая
 Праю	0	0	-	парю 0.1 / 2.9	sure	name	Прая
 Прая	0	0	-	прав 13.4 / 3.0	-	left out: a slip of "прав" more often than meant	Прая
 Праяградж	0	0	-	-	sure	name	Праяградж
@@ -10963,7 +10963,7 @@ Kawkab Abu-Al-Hij, Hazafon, Israel	0	0	-	-	-	not taken: several words, each type
 Хиве	0	0	-	зиве 0.1 / 4.1	sure	name	Хива
 Хивой	0	0	-	живой 3.9 / 0.5	-	left out: a slip of "живой" more often than meant	Хива
 Хиву	0	0	-	живу 6.5 / 2.9	-	left out: a slip of "живу" more often than meant	Хива
-Хивы	0	0	-	живы 2.8 / 2.8	?	offered, not in the dictionary: a slip types it as often as it is meant	Хива
+Хивы	0	0	-	живы 2.8 / 2.8	-	left out: a slip of "живы" as often as meant	Хива
 Хиджаз	0	0	-	-	sure	name	Хиджаз
 Хиджаза	0	0	-	-	sure	name	Хиджаз
 Хиджазе	0	0	-	-	sure	name	Хиджаз

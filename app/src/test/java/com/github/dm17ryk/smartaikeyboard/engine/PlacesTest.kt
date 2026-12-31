@@ -143,17 +143,10 @@ class PlacesTest {
         assertTrue("оби", lexicon.contains("оби"))
         assertEquals(true, names.lookup("оби")?.ambiguous)
         assertNull(ru.correct("оби", "на").autoCorrection)
-        // Slips type these as often as people mean them ("живы", "пари"): offered, and no word of the dictionary,
-        // so the slip is still put right.
-        for (word in listOf("хивы", "праи")) {
-            assertFalse(word, lexicon.contains(word))
-            assertEquals(word, true, names.lookup(word)?.ambiguous)
-        }
+        // Slips type "хивы" and "праи" as often as people mean them ("живы", "пари"): left out, so the slip is put right.
         for (before in listOf("вы", "они", "мы", "все")) assertEquals(before, "живы", ru.correct("хивы", before).autoCorrection)
-        val town = ru.correct("хивы", "из")
-        assertNull("$town", town.autoCorrection)
-        assertTrue("$town", "Хивы" in town.suggestions.take(3).map { it.text })
-        for (word in listOf("ош", "обь", "хива", "прая", "ошу", "хиву", "хивой")) assertFalse(word, lexicon.contains(word))
+        assertNull("из хивы", ru.correct("хивы", "из").autoCorrection)
+        for (word in listOf("ош", "обь", "хива", "прая", "ошу", "хиву", "хивой", "хивы", "праи")) assertFalse(word, lexicon.contains(word))
     }
 
     /** A city's district ("Аэропорт", "Центр") and a label of several words are not taken. */
