@@ -106,6 +106,16 @@ class EditTrackingConnection(
             it.text.regionMatches(it.selStart - before.length, before, 0, before.length)
     }?.selStart
 
+    /**
+     * Where [part] is in the field as the keyboard's own edits leave it ([expected]), when it is there once only
+     * (#843); null when it is there more often or not at all, or the field is not known. Reads nothing.
+     */
+    fun onlyPlaceOf(part: String): Int? {
+        val text = expected.state?.text ?: return null
+        val at = text.indexOf(part)
+        return at.takeIf { it >= 0 && text.indexOf(part, it + 1) < 0 }
+    }
+
     /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
     fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
 

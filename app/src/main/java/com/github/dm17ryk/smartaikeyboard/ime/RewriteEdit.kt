@@ -144,37 +144,44 @@ object RewriteEdit {
         if (start < 0 && before.length >= window) return null
         val selected = orUncut(ic, ic.getSelectedText(0)) ?: return null
         val after = orUncut(ic, ic.getTextAfterCursor(window, 0)) ?: return null
-        val from = placeOf(ic, before, selected.length, start, window) ?: return null
+        val from = placeOf(ic, before, selected, after, start, window) ?: return null
         return Field(before, selected, after, from, from + selected.length)
     }
 
     /**
-     * Where the selection of [selected] characters starts, from an editor that does not say it with its text:
-     * [before] is the text just read before it, [start] the place last reported. That report may be old (a tap
-     * or a deletion whose report is still on its way, #843):
-     * - less text than asked for reaches the field's start, so its length is the place (#842), with no read more
+     * Where the selection starts, from an editor that does not say it with its text: [before], [selected] and
+     * [after] are the texts just read, [start] the place last reported. That report may be old (a tap or a
+     * deletion whose report is still on its way, #843), so the place must be proven, or it is null and the tool
+     * writes nothing:
+     * - less text before the cursor than asked for reaches the field's start, so its length is the place (#842),
      *   where the report or the keyboard's own edits say the same, or the report cannot be right;
-     * - more text is held against the field as the keyboard's edits leave it ([EditTrackingConnection.placeOf]).
-     * Only where neither tells is the editor asked for its selection (getExtractedText), and its answer taken
-     * when it can be right. Else the report's place, when that can be right (an editor that caps its answer), or
-     * null.
+     * - else two of three must agree: what the text read tells (that length; in a longer text its only place in
+     *   the field as the keyboard knows it, [EditTrackingConnection.onlyPlaceOf]), the report, and the editor's
+     *   answer when asked for its selection ([askedPlace], one read, made only where the first two do not agree).
      */
-    private fun placeOf(ic: InputConnection, before: String, selected: Int, start: Int, window: Int): Int? {
-        val known = (ic as? EditTrackingConnection)?.placeOf(before, selected)
-        if (before.length < window) {
-            if (start <= before.length || known == before.length) return before.length
-        } else if (known != null) {
-            return known
-        }
-        return askedPlace(ic, before, selected) ?: start.takeIf { it >= before.length }
+    private fun placeOf(ic: InputConnection, before: String, selected: String, after: String, start: Int, window: Int): Int? {
+        val tracked = ic as? EditTrackingConnection
+        val short = before.length < window
+        if (short && (start <= before.length || tracked?.placeOf(before, selected.length) == before.length)) return before.length
+        val told = if (short) before.length else tracked?.onlyPlaceOf(before + selected + after)?.plus(before.length)
+        if (told == start) return start
+        return askedPlace(ic, before, selected)?.takeIf { it == told || it == start }
     }
 
-    /** Where the editor says its selection starts, in one read; null when it does not say, or [before] and [selected] say otherwise. */
-    private fun askedPlace(ic: InputConnection, before: String, selected: Int): Int? {
+    /**
+     * Where the editor says its selection starts, in one read; null when it does not say, or its answer is not of
+     * the texts just read: [selected] of another length, or other text there than [selected] with [before] before it.
+     */
+    private fun askedPlace(ic: InputConnection, before: String, selected: String): Int? {
         val request = ExtractedTextRequest().apply { hintMaxChars = LlmKeyboardService.REPORT_CHARS }
         val answer = ic.getExtractedText(request, 0) ?: return null
         val from = minOf(answer.selectionStart, answer.selectionEnd)
-        if (from < 0 || abs(answer.selectionEnd - answer.selectionStart) != selected) return null
+        val to = maxOf(answer.selectionStart, answer.selectionEnd)
+        if (from < 0 || to - from != selected.length) return null
+        val text = answer.text
+        if (text != null && to <= text.length) {
+            if (text.substring(from, to) != selected || !before.endsWith(text.substring(maxOf(0, from - before.length), from))) return null
+        }
         return (answer.startOffset + from).takeIf { it >= before.length }
     }
 
@@ -217,7 +224,7 @@ object RewriteEdit {
         }
         if (start < 0 || to - from != length) return null
         if (from < window && from != start) return null
-        val at = placeOf(ic, before, length, start, window) ?: return null
+        val at = placeOf(ic, before, selected, after, start, window) ?: return null
         return Field(before, selected, after, at, at + length)
     }
 
@@ -243,13 +250,15 @@ object RewriteEdit {
      * in a batch only when the batch ends, and the read would find the old selection.
      *
      * Where the read is cut (a slow app, #782) or gives nothing, the place is taken as right only when
-     * [reported], the selection the editor last reported with no edit sent since, is [field]'s selection.
+     * [reported], the selection the editor last reported with no edit sent since, is [field]'s selection. Not
+     * where that selection has text and [edit] is for another place (Add after a selected text): an editor that
+     * kept the selection would lose that text to the answer (#843).
      * Not written: the selection goes back to where it was ([restore]) and false comes back.
      */
     fun write(ic: InputConnection, field: Field, edit: Edit, reported: IntRange? = null, cursor: IntRange? = null): Boolean {
         ic.setSelection(edit.start, edit.end)
         val shown = shows(ic, field, edit.start, edit.end)
-        if (shown == false || (shown == null && !isAt(reported, field))) {
+        if (shown == false || (shown == null && (!isAt(reported, field) || leavesSelection(field, edit)))) {
             restore(ic, field, reported)
             return false
         }
@@ -259,6 +268,10 @@ object RewriteEdit {
         ic.endBatchEdit()
         return true
     }
+
+    /** Whether [field] has text selected and [edit] is for another place than that text. */
+    private fun leavesSelection(field: Field, edit: Edit) =
+        field.selected.isNotEmpty() && (edit.start != field.selStart || edit.end != field.selEnd)
 
     private fun isAt(reported: IntRange?, field: Field) =
         reported != null && reported.first == field.selStart && reported.last == field.selEnd

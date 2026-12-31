@@ -495,8 +495,7 @@ class ReadLimitServiceTest {
         }
         // With its offset, the answer tells where the editor has the selection now, newer than the report (#834);
         // with no selection known (-1) such an answer is taken, and so are three reads whose text before the
-        // cursor reaches the field's start: its length is where the selection is (#842). A report that can be
-        // right is kept (an editor may cap what it gives).
+        // cursor reaches the field's start: its length is where the selection is (#842).
         val newer = object : InputConnectionWrapper(connection(), false) {
             override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText = SurroundingText(text, 8, 13, 0)
         }
