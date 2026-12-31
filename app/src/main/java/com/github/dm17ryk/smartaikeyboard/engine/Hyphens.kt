@@ -160,6 +160,25 @@ internal class Hyphens(
     }
 
     /**
+     * Whether the dictionary has [word] twice with a hyphen, once at least for [OFTEN_TWICE] times it stands alone (#818):
+     * "вот-вот" (94 times), "win-win" (101), "סוף-סוף" (18), not the repetitions of subtitles ("привет-привет", 881).
+     */
+    fun isOftenTwice(word: String): Boolean {
+        val twice = lexicon.logProb("$word-$word") ?: return false
+        return (lexicon.logProb(word) ?: return false) - twice <= OFTEN_TWICE
+    }
+
+    /**
+     * Whether [parts] are a word and the emphatic particle it seldom takes (#818): "меня-то" stands once for 2,800 times
+     * "меня" and "так-то" once for 383, against 1.5 for "вообще-то". Not a base ([bases]), nor a particle that is hardly
+     * a word of its own ("нибудь").
+     */
+    fun isRareEmphatic(parts: List<String>): Boolean {
+        val (first, second) = parts.takeIf { it.size == 2 } ?: return false
+        return second in particles.suffixes && first !in withOneParticle && !isSpaceMisspelling(parts, "$first-$second")
+    }
+
+    /**
      * [parts] typed apart can only be the hyphenated [word]: a particle written apart ("кто то",
      * "кое что"), or a part the dictionary has on its own [BOUND_RATIO] times less often than
      * inside [word] ("русски" 61 against "по-русски" 478).
@@ -236,6 +255,8 @@ internal class Hyphens(
         private const val MIN_BASE = 2
         /** Particles a word must take in the dictionary to be a base ([bases]). */
         private const val MIN_PARTICLES = 2
+        /** See [isOftenTwice]: 120 times. */
+        private val OFTEN_TWICE = ln(120.0)
         /** See [isOftenWithParticle]: 20 times. */
         private val OFTEN_WITH_PARTICLE = ln(20.0)
         /** The most a word stands without its particle for once with it to be in [withOneParticle] (200 times). */

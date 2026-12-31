@@ -31,9 +31,6 @@ class KeyPopup(private val context: Context) {
      */
     var textScale: Float = 1f
 
-    /** The keys the previews' window lies over; without it, the whole window of the tapped key. */
-    var keys: View? = null
-
     /** Colors of the bubble, its text and the picked option (from the keyboard theme). */
     fun setColors(background: Int, text: Int, selected: Int = selectedColor) {
         this.background = background
@@ -49,7 +46,7 @@ class KeyPopup(private val context: Context) {
     private var previewAt = 0
     /** The letter in each of them, kept from tap to tap (#1120). */
     private val previewTiles = List(previews.size) { lazy(LazyThreadSafetyMode.NONE) { TextView(context) } }
-    private val stage = PreviewStage(context)
+    private val stage = PreviewStage()
     /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
     private var grid: LinearLayout? = null
@@ -67,16 +64,31 @@ class KeyPopup(private val context: Context) {
         val bubble = previews[previewAt]
         val (wantW, wantH) = bubble.fill(tile, rounded(background, 10), dp(4))
         val w = maxOf(wantW, anchor.width)
-        val h = maxOf(wantH, (anchor.height * 1.3f).toInt())
+        val h = maxOf(wantH, previewHeight(anchor.height))
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
         // The bubble stands on the key's top edge, in the coordinates of the keyboard's window.
         val at = IntArray(2).also { anchor.getLocationInWindow(it) }
-        val top = at[1] - h
-        stage.open(keys ?: anchor.rootView, upTo = top - dp(SHADOW_DP))
-        bubble.show(stage.floor, x = at[0] + left - loc[0], y = top - stage.top, w, h, elevation = dp(4).toFloat())
+        stage.hold(bubble.box, anchor)
+        bubble.show(x = at[0] + left - loc[0], y = at[1] - h, w, h, elevation = dp(4).toFloat())
     }
+
+    private fun previewHeight(keyHeight: Int) = (keyHeight * 1.3f).toInt()
+
+    /**
+     * How far the previews of the [labels] reach, with their shadow, above keys [keyHeight] pixels tall at the scale
+     * set now: a line of them all is as tall as the tallest, whatever fonts they need.
+     */
+    fun previewReach(keyHeight: Int, labels: List<String>): Int {
+        val line = TextView(context).apply { asOption(labels.joinToString(""), PREVIEW_SP) }
+        line.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return maxOf(line.measuredHeight + 2 * dp(4), previewHeight(keyHeight)) + dp(SHADOW_DP)
+    }
+
+    internal val bubblesForTests: List<View> get() = previews.map { it.box }
+
+    internal val previewForTests: View? get() = previews.firstOrNull { it.shown }?.box
 
     /**
      * Long press: the [options] in a grid of up to [maxColumns] per row ([popupColumns]). Option 0 starts picked
@@ -161,14 +173,13 @@ class KeyPopup(private val context: Context) {
         popup?.dismiss(); popup = null
         grid = null; rows = emptyList(); cells = emptyList()
         previews.forEach { it.hide() }
-        stage.rest()
     }
 
     /** The keyboard goes away: every bubble goes at once. */
     fun release() {
         hideAll()
         previews.forEach { it.drop() }
-        stage.close()
+        stage.clear()
     }
 
     // ---- helpers ----

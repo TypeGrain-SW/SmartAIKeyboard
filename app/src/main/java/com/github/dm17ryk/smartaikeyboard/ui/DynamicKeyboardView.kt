@@ -703,6 +703,15 @@ class DynamicKeyboardView(
 
     // popup для символов
     private val popup = KeyPopup(context)
+    internal val previewForTests: View? get() = popup.previewForTests
+
+    /**
+     * How far above the page the previews of its top row reach, on whichever page they reach farthest (#1137), so that the
+     * keyboard's window need not grow on the way from page to page; 0 without previews.
+     */
+    var previewReachPx = 0
+        private set
+
     private val handler = Handler(Looper.getMainLooper())
     private val hidePopupRunnable = Runnable { popup.hideAll() }
 
@@ -916,7 +925,6 @@ class DynamicKeyboardView(
         container.removeAllViews()
         root = null
         root = container
-        popup.keys = container
         // Keys sit where the layout file puts them on screen, in every locale: an RTL system
         // language must not mirror the rows, the corner hints or the popups anchored to keys.
         container.layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -982,7 +990,15 @@ class DynamicKeyboardView(
         lights.setUp(style)
         popup.setColors(style.theme.popup, style.theme.popupText)
         popup.textScale = legendScale
+        val topRow = spec.rows.firstOrNull()?.keys.orEmpty().flatMap { listOf(it.label, it.label.uppercase()) }
+        previewReachPx = if (style.keyPreview) popup.previewReach(maxOf(keyHeight, tallestKeyPx(letterRows)), topRow) else 0
     }
+
+    /** The keys of the pages with the fewest rows, 123 and the digit pads, which share the height of [letterRows] letter rows. */
+    private fun tallestKeyPx(letterRows: Int): Int = maxOf(
+        KeyboardSize.pageRows(style, density, rowFit, keyRows = SIGN_PAGE_ROWS, letterRows = letterRows).keyRowPx,
+        KeyboardSize.padRowsPx(style, density, rowFit, rows = PAD_ROWS, letterRows = letterRows).first(),
+    )
 
     private fun buildLetterRows(
         container: LinearLayout, spec: KeyboardSpec, rowTop: Int, keyH: Int, halfGap: Int, large: LargeLegend? = null,
@@ -3116,6 +3132,9 @@ class DynamicKeyboardView(
         const val PAD_ABC = "abc"
         /** Digits on a pad are larger than letters: the keys are wider and taller. */
         const val PAD_LEGEND_SP = 26f
+        /** The rows of the 123 and the symbols page above the space bar's, and those of a digit pad (res/xml). */
+        const val SIGN_PAGE_ROWS = 3
+        const val PAD_ROWS = 4
         /** A key's label and the hint in its corner, before the Letter size and the font size (#266). */
         const val LETTER_LEGEND_SP = 20f
         const val HINT_LEGEND_SP = 10f
