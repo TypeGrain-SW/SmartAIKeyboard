@@ -5,6 +5,14 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * Where a tablet draws the space bar (#1124), from [spaceStart] to [spaceEnd] in shares of the keyboard's width.
+ * Its letters stand where a phone draws them. Distances stay in key widths as on a phone, though a tablet's keys
+ * are wider for their height: measured in dp, a slip to the key beside looked unlikely, and typing on such keys
+ * was corrected worse (TabletKeysEvalTest).
+ */
+data class TabletKeys(val spaceStart: Double, val spaceEnd: Double)
+
+/**
  * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
  *
  * Mirrors how DynamicKeyboardView lays keys out: every letter row stretches across the full
@@ -28,9 +36,12 @@ class KeyGeometry(
      * the large keys layout ([large]), measured in the standard layout's key widths, as a finger's scatter is.
      */
     val keyWidth: Double = 1.0,
+    /** Where a tablet draws its space bar (#1124); null on a phone. */
+    tablet: TabletKeys? = null,
 ) {
 
     private data class Pos(val x: Double, val y: Double)
+
 
     private val positions: Map<Char, Pos>
     private val spaceLeft: Double
@@ -56,8 +67,8 @@ class KeyGeometry(
             row.forEachIndexed { i, ch -> map[ch] = Pos((left + (i + 0.5) * keyWidth) * this.keyWidth, r * rowHeight) }
         }
         positions = map
-        spaceLeft = widest * SPACE_START * keyWidth
-        spaceRight = widest * SPACE_END * keyWidth
+        spaceLeft = widest * (tablet?.spaceStart ?: SPACE_START) * keyWidth
+        spaceRight = widest * (tablet?.spaceEnd ?: SPACE_END) * keyWidth
         spaceY = rows.size * rowHeight + SPACE_ROW_EXTRA
     }
 
@@ -126,5 +137,10 @@ class KeyGeometry(
          */
         fun standard(letterRows: List<List<String>>, shiftKey: Boolean, rowStretch: Double = 1.0): KeyGeometry =
             KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch)
+
+        /** The standard layout's keys as a [tablet] draws them (#1124), Shift and Delete as wide as a letter; [rowStretch] as for [standard]. */
+        fun tablet(letterRows: List<List<String>>, shiftKey: Boolean, tablet: TabletKeys, rowStretch: Double = 1.0): KeyGeometry =
+            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch, edgeKeysAsLetters = true, tablet = tablet)
+
     }
 }

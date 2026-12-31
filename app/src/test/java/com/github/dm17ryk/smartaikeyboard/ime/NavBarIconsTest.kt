@@ -99,10 +99,21 @@ class NavBarIconsTest {
 
     @Test
     fun `on a wide screen the deck beside the keys decides, not the picture under them`() {
-        keyboard(Look.LIGHT, backdrop(Backdrop.MARBLE), Device.TABLET10_LAND) { k ->
+        // One-handed: with both hands a tablet's keys reach under the icons (#1124), see the next test.
+        keyboard(Look.LIGHT, backdrop(Backdrop.MARBLE), Device.TABLET10_LAND, OneHandedMode.RIGHT) { k ->
             awaitPicture(k)
             assertTrue("the keys fill the screen", k.keysContainer.width < k.input.rootView.width * 0.7f)
             assertFalse(darkIcons(k))
+        }
+    }
+
+    /** The keys take 85% of a tablet turned sideways (#1124): all the icons stand on the picture. */
+    @Test
+    fun `under a sideways tablet's wide keys the picture decides`() {
+        keyboard(Look.LIGHT, backdrop(Backdrop.MARBLE), Device.TABLET10_LAND) { k ->
+            awaitPicture(k)
+            assertTrue("the keys leave room for the icons beside them", k.keysContainer.width > k.input.rootView.width * 0.7f)
+            assertTrue(darkIcons(k))
         }
     }
 
@@ -136,11 +147,13 @@ class NavBarIconsTest {
     /** The picture with the theme of the other kind: the picture alone may decide. */
     private fun backdrop(b: Backdrop) = (if (b == Backdrop.MARBLE) dark else light).copy(backdrop = b)
 
-    private fun keyboard(look: Look, style: KeyboardStyle, device: Device = Device.PHONE, test: (KeyboardHarness) -> Unit) {
+    private fun keyboard(
+        look: Look, style: KeyboardStyle, device: Device = Device.PHONE, mode: OneHandedMode = OneHandedMode.OFF, test: (KeyboardHarness) -> Unit,
+    ) {
         applyScreen(device, look)
         StylePrefs.save(context, style)
         KeyboardHarness(look).use { k ->
-            k.start("en")
+            k.start("en", mode)
             idle()
             test(k)
         }
