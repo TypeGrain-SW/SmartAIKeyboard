@@ -1,0 +1,187 @@
+package com.github.dm17ryk.smartaikeyboard.settings
+
+import android.content.Context
+import android.os.Bundle
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeState
+import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
+import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
+import java.util.Locale
+
+/** The pages of the first start's wizard (#1180), in order. */
+enum class WizardPage {
+    /** Turn the keyboard on and choose it. */
+    KEYBOARD,
+    LANGUAGES,
+    /** Sound, vibration, key size and skin. */
+    FEEL,
+    /** Crash reports, typing stats and corrected words, asked with one tap. Only in a build with a crash relay. */
+    HELP,
+    /** A field to try the keyboard, and what is on. */
+    READY;
+
+    companion object {
+        fun of(relayAvailable: Boolean): List<WizardPage> = entries.filter { it != HELP || relayAvailable }
+    }
+}
+
+/**
+ * The first start's wizard (#1180): when it opens by itself, and on which page. It stands in place of the three
+ * pages that opened by themselves before it (the tutorial #114, the help step #260, the typing logs' step #455)
+ * and reads their states, so an install or a move from before it (#456) needs no conversion:
+ *
+ * - all three waiting, a fresh install: the wizard from its first page, or from the page it was left on when the
+ *   app was closed in the middle;
+ * - the tutorial seen but a later step still waiting: only that part, [WizardPage.HELP], once the keyboard is
+ *   turned on and chosen, as those steps did. With nothing left to ask there, the first start is over;
+ * - nothing waiting: never. So nobody who already uses the keyboard is interrupted.
+ *
+ * It is over ([finish]) when its last page is reached, or when it is left with Skip or Back.
+ */
+class FirstWizard(private val store: Store) {
+
+    interface Store : HelpStep.Store, LogsOffer.Store, TutorialStep.Store {
+        /** The page the wizard was on, while it is not over. */
+        var wizardPage: WizardPage?
+    }
+
+    /** Something of the first start is still to be shown. */
+    val waits: Boolean get() = store.state == HelpStep.State.PENDING || store.logsOffer == LogsOffer.State.PENDING
+
+    /**
+     * The page to open on now, or null. [helpOpen]: the build can send, and something on [WizardPage.HELP] is
+     * not on yet.
+     */
+    fun start(keyboardReady: Boolean, helpOpen: Boolean): WizardPage? {
+        if (!waits) return null
+        if (store.state == HelpStep.State.PENDING && store.tutorial == TutorialStep.State.PENDING) {
+            return store.wizardPage ?: WizardPage.KEYBOARD
+        }
+        if (!keyboardReady) return null
+        if (helpOpen) return WizardPage.HELP
+        finish()
+        return null
+    }
+
+    /** The wizard shows [page]: a later start goes on from there; the last page ends it. */
+    fun shown(page: WizardPage) {
+        if (!waits) return
+        if (page == WizardPage.READY) finish() else store.wizardPage = page
+    }
+
+    /** The first start is over: the wizard never opens by itself again. */
+    fun finish() {
+        store.state = HelpStep.State.DONE
+        store.logsOffer = LogsOffer.State.DONE
+        store.tutorial = TutorialStep.State.DONE
+        store.wizardPage = null
+    }
+}
+
+/** What [WizardPage.HELP] asks for. */
+enum class HelpKind { CRASHES, STATS, WORDS }
+
+/**
+ * The wizard's consents (#1180). They write what the switches of Help & feedback and their dialogs write, through
+ * the same calls, and only from [agree]: the page itself says what is sent, so no dialog follows.
+ */
+internal object WizardConsents {
+
+    /** Whether [kind] is on, under the consent asked today: one agreed to in an older version is asked again. */
+    fun isOn(context: Context, kind: HelpKind): Boolean = when (kind) {
+        HelpKind.CRASHES -> RelayPrefs(context).let { it.autoSend && it.consent }
+        HelpKind.STATS -> RelayLogs.statsOn(context) && !RelayLogs.needsStatsConsent(context)
+        HelpKind.WORDS -> RelayLogs.wordsSent(context)
+    }
+
+    /** Whether the user said they are too young, or Google Play says so: nothing can be turned on here then. */
+    fun blocked(context: Context): Boolean = AgeGate.blocked(context)
+
+    /**
+     * The user tapped the button that says they agree and are old enough: stores the age answer and turns on
+     * [kinds]; one already on stays as it was. The corrected words go on top of the stats, never alone. False,
+     * and nothing on, when the age check does not allow it.
+     */
+    fun agree(context: Context, kinds: Set<HelpKind>): Boolean {
+        if (!RelayLogs.available || kinds.isEmpty() || blocked(context)) return false
+        if (AgeGate.state(context) != AgeState.OLD_ENOUGH) AgeGate.answer(context, oldEnough = true)
+        if (!AgeGate.allowsOptIn(context)) return false
+        if (HelpKind.CRASHES in kinds && !isOn(context, HelpKind.CRASHES)) turnOnCrashReports(context)
+        if (HelpKind.STATS in kinds && !isOn(context, HelpKind.STATS)) {
+            RelayLogs.setStats(context, true)
+            FirstRunHelp.logsOffer(context).noteStatsOn()
+        }
+        if (HelpKind.WORDS in kinds && isOn(context, HelpKind.STATS) && !isOn(context, HelpKind.WORDS)) RelayLogs.setWords(context, true)
+        return true
+    }
+
+    /** The user said they are younger: stored as the age question stores it, which keeps everything off. */
+    fun younger(context: Context) = AgeGate.answer(context, oldEnough = false)
+}
+
+/** What agreeing to "Send crash reports automatically" writes, in Help & feedback and in the wizard (#1180) alike. */
+internal fun turnOnCrashReports(context: Context) {
+    val prefs = RelayPrefs(context)
+    prefs.consent = true
+    // Only crashes from now on are sent by themselves (#248).
+    prefs.autoSendSince = System.currentTimeMillis()
+    prefs.autoSend = true
+}
+
+/**
+ * The languages the wizard turns on for a new user: the phone's own that the keyboard has ([available], ids), in
+ * the phone's order, and English after them, as addresses and passwords need Latin letters.
+ */
+internal fun languagesForPhone(phone: List<Locale>, available: List<String>): List<String> =
+    (phone.map { it.toLanguageTag().substringBefore('-') } + "en").distinct().filter { it in available }
+
+/** Where the open wizard stands; kept in the screen's saved state, for a rotation or a process stopped meanwhile. */
+object WizardUi {
+    var page = WizardPage.KEYBOARD
+        private set
+
+    /** Choose was tapped on [WizardPage.HELP], and what is ticked there. */
+    internal var choosing = false
+    internal val ticked = mutableSetOf<HelpKind>()
+
+    /** The languages are still to be set from the phone's: a first start, on a phone where the keyboard was not in use yet. */
+    internal var setLanguages = false
+
+    val pages: List<WizardPage> get() = WizardPage.of(CrashRelay.available)
+
+    fun open(at: WizardPage, setLanguages: Boolean = false) {
+        this.setLanguages = setLanguages
+        go(at)
+    }
+
+    /** To [to]; nothing stays ticked from an earlier visit of a page. A page this build does not have gives way to the last. */
+    internal fun go(to: WizardPage) {
+        page = to.takeIf { it in pages } ?: WizardPage.READY
+        choosing = false
+        ticked.clear()
+    }
+
+    internal val next: WizardPage? get() = pages.getOrNull(pages.indexOf(page) + 1)
+    internal val previous: WizardPage? get() = pages.getOrNull(pages.indexOf(page) - 1)
+
+    fun save(out: Bundle) {
+        out.putString(KEY_PAGE, page.name)
+        out.putBoolean(KEY_CHOOSING, choosing)
+        out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
+        out.putBoolean(KEY_SET_LANGUAGES, setLanguages)
+    }
+
+    fun restore(saved: Bundle?) {
+        val at = saved?.getString(KEY_PAGE)?.let { name -> WizardPage.entries.firstOrNull { it.name == name } } ?: return
+        open(at, saved.getBoolean(KEY_SET_LANGUAGES))
+        choosing = saved.getBoolean(KEY_CHOOSING)
+        val names = saved.getStringArray(KEY_TICKED).orEmpty()
+        HelpKind.entries.filterTo(ticked) { it.name in names }
+    }
+
+    private const val KEY_PAGE = "wizard_page"
+    private const val KEY_CHOOSING = "wizard_choosing"
+    private const val KEY_TICKED = "wizard_ticked"
+    private const val KEY_SET_LANGUAGES = "wizard_set_languages"
+}

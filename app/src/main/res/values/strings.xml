@@ -452,12 +452,6 @@
     <string name="logs_turn_on">Turn on</string>
     <string name="logs_install_id">Logs go under the random install id %1$s.</string>
     <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent, Claude by Anthropic, look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
-    <!-- The typing logs' first-run step, right after the help step (#455); its Turn on asks logs_stats_consent_text, then logs_words_consent_text; first_logs_on and first_logs_later show as it closes -->
-    <string name="first_logs_intro">Help the keyboard learn from real typing. Typing logs show where it slips, so its corrections get better for everyone. They go to the developer once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number. A script checks them; the developer does not read them, and an AI agent looks only around a mistake it finds. They are deleted after 30 days.</string>
-    <string name="first_logs_not_now">Not now</string>
-    <string name="first_logs_turn_on_note">Turn on shows everything each log sends and asks you to agree first. Nothing is sent until you do.</string>
-    <string name="first_logs_on">Typing logs are on. Thank you! You can turn them off any time in Help &amp; feedback, under Typing logs.</string>
-    <string name="first_logs_later">Nothing was turned on. You can turn typing logs on any time in Help &amp; feedback, under Typing logs.</string>
     <!-- The age check before the opt-in data switches (#451): asked once, before the first of them is turned on; %1$d is the age (16); values-ru and values-iw have them too -->
     <string name="age_title">Your age</string>
     <string name="age_question">Crash reports and typing logs go to the developer, so only people aged %1$d or older can turn them on. Are you %1$d or older?\n\nNo birth date is needed. Your answer stays on this phone: it is never sent, and you can change it any time in Help &amp; feedback.</string>

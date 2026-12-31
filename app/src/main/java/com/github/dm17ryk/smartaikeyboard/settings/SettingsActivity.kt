@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -62,6 +63,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var actions: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var preview: LinearLayout
+    /** The open page's own buttons at the bottom of the screen ([PageContent.footer]); empty on most pages. */
+    private lateinit var footer: FrameLayout
     // A skin picked here shows at once; its deck's texture follows when rendered (#622).
     private val previewKeyboard by lazy { DynamicKeyboardView(this, decksInBackground = true) { } }
     private val appIconColors by lazy { AppIconColors(this) }
@@ -77,18 +80,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         override fun handleOnBackPressed() = goBack()
     }
 
-    /**
-     * The first-run step (#260) was opened by itself from the home list: Back (and its Skip and Done)
-     * go home, not to Help & feedback, where it is opened from later.
-     */
+    /** The wizard (#1180) was opened by itself from the home list: leaving it goes home, not to About, where it is opened from later. */
     private var stepFromHome = false
 
-    /**
-     * The page the feedback form (#278) was opened from, Help & feedback or the first-run step, and
-     * whether that step had been opened by itself: Back from the form returns there as it was.
-     */
+    /** The page the feedback form (#278) was opened from, Help & feedback or its help page: Back from the form returns there. */
     private var feedbackFrom: SettingsPage? = null
-    private var feedbackFromStepHome = false
 
     /** The feedback form was opened from the home list's Feedback row (#116): Back returns to the list. */
     private var feedbackFromHome = false
@@ -106,9 +102,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             show(null)
             return
         }
-        // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
-        if (page == SettingsPage.HELP_US && stepFromHome && FirstRunHelp.shouldOpenLogs(this)) {
-            show(SettingsPage.LOGS_STEP)
+        // Through the wizard's pages (#1180) as they came; from its first one, out of it.
+        if (page == SettingsPage.WIZARD) {
+            val previous = WizardUi.previous ?: return closeWizard()
+            WizardUi.go(previous)
+            show(SettingsPage.WIZARD)
             return
         }
         // From the sounds cut out of a file back to its part (#702); a recording's part is not on the way.
@@ -121,13 +119,15 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             finish()
             return
         }
-        val target = backFrom(page, stepFromHome, feedbackFrom, feedbackFromHome)
-        val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
-        val leftTutorial = page == SettingsPage.TUTORIAL && target == null
-        show(target)
-        if (restoreStep) stepFromHome = true
-        // The keyboard was turned on and chosen from the tutorial: the next step is due now, with no new focus to wait for.
-        if (leftTutorial) openFirstRun()
+        show(backFrom(page, stepFromHome, feedbackFrom, feedbackFromHome))
+    }
+
+    /** The wizard (#1180) is done, skipped or left with Back: it never opens by itself again. Turns nothing on. */
+    override fun closeWizard() {
+        if (page != SettingsPage.WIZARD) return
+        FirstRunHelp.wizard(this).finish()
+        scroll.hideKeyboard()
+        show(backFrom(page, stepFromHome, feedbackFrom = null))
     }
 
     override fun open(page: SettingsPage) = show(page)
@@ -170,29 +170,20 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     /**
-     * The first-run step (#260) opens by itself, once, when the home list is on screen with the
-     * keyboard turned on and chosen: back from the system's keyboard settings, or after the keyboard
-     * picker closed (it is a dialog over this window, so only the focus tells). The typing logs' step
-     * (#455) follows it when it is left; if it was left another way (Home, or opened from Help &
-     * feedback), that step opens here by itself, the same way, once.
+     * The wizard (#1180) opens by itself when the home list is on screen and the first start is not over
+     * ([FirstWizard]). While it is open it looks again whether the keyboard is on: the system's keyboard
+     * picker is a dialog over this window, so only the focus tells that it closed.
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus || page != null) return
-        openFirstRun()
-    }
-
-    /** With the home list on screen: the tutorial (#114), or the first-run step whose turn it is. */
-    private fun openFirstRun() {
-        if (FirstRunHelp.shouldOpenTutorial(this)) {
-            show(SettingsPage.TUTORIAL)
-            stepFromHome = true
-        } else if (FirstRunHelp.shouldOpen(this)) {
-            show(SettingsPage.HELP_US)
-            stepFromHome = true
-        } else if (FirstRunHelp.shouldOpenLogs(this)) {
-            show(SettingsPage.LOGS_STEP)
-        }
+        if (!hasFocus) return
+        if (page == SettingsPage.WIZARD) content?.onStart?.invoke()
+        if (page != null) return
+        val start = FirstRunHelp.wizardStart(this) ?: return
+        // On a phone where the keyboard is in use already, its languages stay as they are.
+        WizardUi.open(start, setLanguages = !FirstRunHelp.keyboardReady(this))
+        show(SettingsPage.WIZARD)
+        stepFromHome = true
     }
 
     override fun reload() {
@@ -331,11 +322,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             openAt(highlight)
         } else {
             feedbackFrom = SettingsPage.byName(savedInstanceState?.getString(KEY_FEEDBACK_FROM))
-            feedbackFromStepHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_STEP_HOME) == true
             feedbackFromHome = savedInstanceState?.getBoolean(KEY_FEEDBACK_FROM_HOME) == true
             LanguagesUi.restore(savedInstanceState)
+            WizardUi.restore(savedInstanceState)
             show(CatalogUi.restore(savedInstanceState, SettingsPage.byName(savedInstanceState?.getString(KEY_PAGE))) ?: landing.page)
-            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL)
+            stepFromHome = savedInstanceState?.getBoolean(KEY_STEP_FROM_HOME) == true && page == SettingsPage.WIZARD
         }
     }
 
@@ -344,9 +335,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         outState.putString(KEY_PAGE, page?.name)
         outState.putBoolean(KEY_STEP_FROM_HOME, stepFromHome)
         outState.putString(KEY_FEEDBACK_FROM, feedbackFrom?.name)
-        outState.putBoolean(KEY_FEEDBACK_FROM_STEP_HOME, feedbackFromStepHome)
         outState.putBoolean(KEY_FEEDBACK_FROM_HOME, feedbackFromHome)
         LanguagesUi.save(outState)
+        WizardUi.save(outState)
         CatalogUi.save(outState) // a model's page (#327) needs its model after the process was stopped
     }
 
@@ -443,10 +434,12 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             elevation = dp(8).toFloat()
         }
+        footer = FrameLayout(this)
         val screen = column {
             addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             // Every text on every page runs the way the phone's language does, not the way its first
             // letter does (#269): on a right-to-left phone, a string not yet translated and a translated
             // one that starts with a Latin word ("Typegrain ...") both start at the right, as the
@@ -470,13 +463,13 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // With no page and nothing built yet, the screen itself opens on the form (a link, a restore).
         if (target == SettingsPage.FEEDBACK && page != SettingsPage.FEEDBACK && content != null) {
             feedbackFrom = page
-            feedbackFromStepHome = page == SettingsPage.HELP_US && stepFromHome
             feedbackFromHome = page == null
         }
+        // From one page of the wizard to the next: it still goes where it came from.
+        if (target != SettingsPage.WIZARD || page != SettingsPage.WIZARD) stepFromHome = false // set by the caller that opens it by itself
         page = target
         if (target == null) search.opened = null
         if (target == SettingsPage.FEEDBACK) FeedbackDraft.report?.let { reported = it.result }
-        stepFromHome = false // set again by the caller that opens the step by itself
         // Which page opened, by name only: the test guide (#223) counts it as that feature tried, also
         // while the keyboard's last field (a password or private one) keeps DebugLog paused.
         if (target != null) DebugLog.textFreeEvent("settings_${target.name.lowercase()}")
@@ -487,6 +480,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         scroll.addView(built.root.apply { setPadding(dp(PAGE_SIDE_DP), dp(8), dp(PAGE_SIDE_DP), dp(32)) })
         actions.removeAllViews()
         built.actions.forEach { actions.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, dp(48))) }
+        footer.removeAllViews()
+        built.footer?.let { footer.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         scroll.post { scroll.scrollTo(0, if (target == null) homeScrollY else 0) }
 
         back.visibility = if (target == null) View.GONE else View.VISIBLE
@@ -496,7 +491,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
         showHomeIcon(target == null)
         placePreview(onTop = target?.previewOnTop == true)
-        setPreviewShown(target?.preview == true)
+        setPreviewShown(built.preview ?: (target?.preview == true))
         searchChanged()
     }
 
@@ -525,7 +520,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         if (above == onTop) return
         val lp = preview.layoutParams
         screen.removeView(preview)
-        if (onTop) screen.addView(preview, screen.indexOfChild(scroll), lp) else screen.addView(preview, lp)
+        if (onTop) screen.addView(preview, screen.indexOfChild(scroll), lp) else screen.addView(preview, screen.indexOfChild(footer), lp)
     }
 
     /**
@@ -569,7 +564,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         private const val KEY_PAGE = "settings_page"
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
         private const val KEY_FEEDBACK_FROM = "feedback_from"
-        private const val KEY_FEEDBACK_FROM_STEP_HOME = "feedback_from_step_home"
         private const val KEY_FEEDBACK_FROM_HOME = "feedback_from_home"
         /** The tallest preview (keys at 140%) is about 380dp; this leaves room for the options. */
         private const val MIN_HEIGHT_FOR_PREVIEW_DP = 640

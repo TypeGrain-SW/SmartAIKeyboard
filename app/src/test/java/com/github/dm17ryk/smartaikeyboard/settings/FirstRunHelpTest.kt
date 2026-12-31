@@ -2,10 +2,12 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
-/** The "Help make Typegrain better" step (#260): shown once, on a fresh install, after setup. */
+/** What says that an install is a fresh one (#260), and the parts of the help page. */
 class FirstRunHelpTest {
     private class MemoryStore : HelpStep.Store {
         override var state: HelpStep.State? = null
@@ -18,46 +20,26 @@ class FirstRunHelpTest {
     private fun freshInstall() = step.noteStart(firstInstallTime = installed, lastUpdateTime = installed)
 
     @Test
-    fun `a fresh install shows the step once the keyboard is turned on and chosen, not before`() {
+    fun `once over, later starts and updates change nothing`() {
         freshInstall()
-        assertFalse(step.shouldOpen(keyboardEnabled = false, keyboardChosen = false))
-        assertFalse(step.shouldOpen(keyboardEnabled = true, keyboardChosen = false))
-        assertFalse(step.shouldOpen(keyboardEnabled = false, keyboardChosen = true))
-        assertTrue(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
-    }
-
-    @Test
-    fun `once shown, skipped or dismissed, it never opens by itself again`() {
-        freshInstall()
+        assertEquals(HelpStep.State.PENDING, store.state)
         step.markShown()
-        assertFalse(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
-        // Later starts change nothing.
         freshInstall()
-        assertFalse(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
-    }
-
-    @Test
-    fun `an update does not show it again`() {
-        freshInstall()
-        step.markShown()
         step.noteStart(firstInstallTime = installed, lastUpdateTime = installed + 86_400_000L)
         assertEquals(HelpStep.State.DONE, store.state)
-        assertFalse(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
     }
 
     @Test
-    fun `people who update from a build without the step are not interrupted`() {
+    fun `people who update from a build without it are not interrupted`() {
         step.noteStart(firstInstallTime = installed, lastUpdateTime = installed + 60_000L)
         assertEquals(HelpStep.State.DONE, store.state)
-        assertFalse(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
     }
 
     @Test
-    fun `an update before setup was finished keeps the step waiting`() {
+    fun `an update before setup was finished keeps it waiting`() {
         freshInstall()
         step.noteStart(firstInstallTime = installed, lastUpdateTime = installed + 60_000L)
         assertEquals(HelpStep.State.PENDING, store.state)
-        assertTrue(step.shouldOpen(keyboardEnabled = true, keyboardChosen = true))
     }
 
     @Test
@@ -80,96 +62,115 @@ class FirstRunHelpTest {
     }
 }
 
-/** The typing logs' first-run step (#455): right after the help step, opened only by itself, and once. */
-class LogsOfferTest {
-    private class MemoryStore : HelpStep.Store, LogsOffer.Store {
+/** When the wizard (#1180) opens by itself and where, from every state a phone can be in. */
+class FirstWizardStateTest {
+    private class MemoryStore : FirstWizard.Store {
         override var state: HelpStep.State? = null
         override var logsOffer: LogsOffer.State? = null
+        override var tutorial: TutorialStep.State? = null
+        override var wizardPage: WizardPage? = null
     }
 
     private val installed = 1_700_000_000_000L
     private val store = MemoryStore()
-    private val step = HelpStep(store)
-    private val offer = LogsOffer(store)
+    private val wizard = FirstWizard(store)
 
-    /** An app start, as FirstRunHelp.noteStart does it: the help step first, then the logs step. */
+    /** An app start, as FirstRunHelp.noteStart does it. */
     private fun start(lastUpdateTime: Long = installed) {
-        step.noteStart(firstInstallTime = installed, lastUpdateTime = lastUpdateTime)
-        offer.noteStart(store.state)
+        HelpStep(store).noteStart(installed, lastUpdateTime)
+        LogsOffer(store).noteStart(store.state)
+        TutorialStep(store).noteStart(store.state)
     }
 
-    private fun opens(keyboardReady: Boolean = true, logsAvailable: Boolean = true, statsOn: Boolean = false) =
-        offer.shouldOpen(helpStepDone = store.state == HelpStep.State.DONE, keyboardReady, logsAvailable, statsOn)
+    private fun opens(ready: Boolean = false, helpOpen: Boolean = true) = wizard.start(ready, helpOpen)
 
     @Test
-    fun `a fresh install opens the step after the help step, with the keyboard ready, a relay, and the stats off`() {
+    fun `a fresh install opens it on the first page, the keyboard on or not`() {
         start()
-        assertEquals(LogsOffer.State.PENDING, store.logsOffer)
-        assertFalse("before the help step", opens())
-        step.markShown()
-        assertTrue(opens())
-        assertFalse("keyboard not turned on and chosen", opens(keyboardReady = false))
-        assertFalse("no relay: nothing to offer", opens(logsAvailable = false))
-        assertFalse("already on in Settings", opens(statsOn = true))
+        assertEquals(WizardPage.KEYBOARD, opens(ready = false))
+        assertEquals(WizardPage.KEYBOARD, opens(ready = true))
+        assertEquals(WizardPage.KEYBOARD, opens(helpOpen = false))
     }
 
     @Test
-    fun `it is shown once - opening it ends it, however it is left, across later starts and updates`() {
+    fun `closed in the middle it goes on from the same page, also after an update`() {
         start()
-        step.markShown()
-        offer.markShown()
-        assertFalse(opens())
-        start()
-        start(lastUpdateTime = installed + 86_400_000L)
-        assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse(opens())
-    }
-
-    @Test
-    fun `people who already use the keyboard are not offered the step by an update`() {
+        wizard.shown(WizardPage.HELP)
         start(lastUpdateTime = installed + 60_000L)
-        assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse(opens())
+        assertEquals(WizardPage.HELP, opens())
+        wizard.shown(WizardPage.FEEL)
+        assertEquals(WizardPage.FEEL, opens())
     }
 
     @Test
-    fun `an update of an install whose help step still waits offers the logs step after it`() {
-        // Updated from a build that had the help step but not the logs step, the help step still waiting.
+    fun `its last page or leaving it ends it for good`() {
+        start()
+        wizard.shown(WizardPage.READY)
+        assertNull(opens(ready = true))
+        start()
+        assertNull(opens(ready = true))
+        assertNull(store.wizardPage)
+
+        val left = MemoryStore()
+        FirstWizard(left).apply { HelpStep(left).noteStart(1L, 1L); finish() }
+        assertFalse(FirstWizard(left).waits)
+    }
+
+    @Test
+    fun `people who already use the keyboard never see it, and opening it from About changes nothing`() {
+        start(lastUpdateTime = installed + 60_000L)
+        assertNull(opens(ready = true))
+        wizard.shown(WizardPage.LANGUAGES)
+        assertNull(store.wizardPage)
+        assertNull(opens(ready = true))
+    }
+
+    @Test
+    fun `an old install whose help step still waited is asked only that, once the keyboard is on`() {
         store.state = HelpStep.State.PENDING
-        start(lastUpdateTime = installed + 60_000L)
-        assertEquals(HelpStep.State.PENDING, store.state)
-        assertEquals("follows the waiting help step", LogsOffer.State.PENDING, store.logsOffer)
-        step.markShown()
-        assertTrue(opens())
+        store.logsOffer = LogsOffer.State.PENDING
+        store.tutorial = TutorialStep.State.DONE
+        start()
+        assertNull(opens(ready = false))
+        assertEquals(WizardPage.HELP, opens(ready = true))
     }
 
     @Test
-    fun `an update of an install whose help step was already shown never offers the logs step`() {
+    fun `an old install, or one moved here, whose logs step still waited is asked it too`() {
+        for (tutorial in TutorialStep.State.entries) {
+            store.state = HelpStep.State.DONE
+            store.logsOffer = LogsOffer.State.PENDING
+            store.tutorial = tutorial
+            assertNull(opens(ready = false))
+            assertEquals(WizardPage.HELP, opens(ready = true))
+        }
+    }
+
+    @Test
+    fun `an old install with nothing left to ask is done without a page`() {
         store.state = HelpStep.State.DONE
-        start(lastUpdateTime = installed + 60_000L)
-        assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse(opens())
+        store.logsOffer = LogsOffer.State.PENDING
+        store.tutorial = TutorialStep.State.DONE
+        assertNull(opens(ready = true, helpOpen = false))
+        assertFalse(wizard.waits)
+        assertNull("turned off later, it is not brought up", opens(ready = true, helpOpen = true))
     }
 
     @Test
-    fun `stats turned on without the step answer it for good`() {
-        start()
-        step.markShown()
-        offer.noteStatsOn()
-        assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse("the stats turned off again", opens(statsOn = false))
-        // Once shown, the state stays as it was.
-        val shown = MemoryStore().apply { logsOffer = LogsOffer.State.DONE }
-        LogsOffer(shown).noteStatsOn()
-        assertEquals(LogsOffer.State.DONE, shown.logsOffer)
+    fun `the help page is only in a build that can send`() {
+        assertEquals(WizardPage.entries, WizardPage.of(relayAvailable = true))
+        assertEquals(WizardPage.entries - WizardPage.HELP, WizardPage.of(relayAvailable = false))
     }
 
     @Test
-    fun `the help step left unanswered still leads to the logs step once`() {
-        start()
-        step.markShown() // opened, then left with Home: the logs step was never shown
-        assertTrue(opens())
-        offer.markShown()
-        assertFalse(opens())
+    fun `a new phone starts with its own languages and English`() {
+        val have = listOf("en", "he", "ru")
+        fun of(vararg tags: String) = languagesForPhone(tags.map(Locale::forLanguageTag), have)
+        assertEquals(listOf("ru", "en"), of("ru-RU"))
+        assertEquals(listOf("he", "ru", "en"), of("iw-IL", "ru-IL"))
+        assertEquals(listOf("en"), of("en-US"))
+        assertEquals(listOf("en", "he"), of("en-US", "he-IL"))
+        assertEquals(listOf("en"), of("fr-FR"))
+        assertEquals(listOf("en"), of())
     }
 }

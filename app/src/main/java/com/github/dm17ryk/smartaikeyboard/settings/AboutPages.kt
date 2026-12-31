@@ -40,6 +40,11 @@ fun aboutPage(host: SettingsHost): PageContent {
         addView(buildInfo(host))
         addView(ctx.note(R.string.about_tagline))
         updates?.let { addView(it.root) }
+        val wizard = SettingsPage.WIZARD
+        addView(ctx.navRow(wizard.glyph, ctx.getString(R.string.wizard_again), ctx.getString(wizard.descriptionRes)) {
+            WizardUi.open(WizardPage.KEYBOARD)
+            host.open(wizard)
+        }, navRowParams(ctx))
         val tutorial = SettingsPage.TUTORIAL
         addView(ctx.navRow(tutorial.glyph, ctx.getString(R.string.tutorial_again), ctx.getString(tutorial.descriptionRes)) { host.open(tutorial) }, navRowParams(ctx))
 

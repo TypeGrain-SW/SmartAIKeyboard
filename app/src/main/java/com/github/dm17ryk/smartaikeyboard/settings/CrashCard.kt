@@ -255,8 +255,7 @@ private fun Activity.autoSendSwitch(age: AgeCheckUi): View = column {
         }
         if (prefs.autoSend && prefs.consent) return@setOnCheckedChangeListener
         confirmRelay(R.string.crash_relay_auto_consent_title, R.string.crash_relay_consent_turn_on, onNo = { show() }) {
-            prefs.autoSendSince = System.currentTimeMillis()
-            prefs.autoSend = true
+            turnOnCrashReports(this@autoSendSwitch)
         }
     }
     addView(switch)

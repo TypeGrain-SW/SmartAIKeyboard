@@ -1,0 +1,567 @@
+package com.github.dm17ryk.smartaikeyboard.settings
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.debug.InstallId
+import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
+import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeRule
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeState
+import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
+import com.github.dm17ryk.smartaikeyboard.feedback.PlayAgeSignal
+import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.materialswitch.MaterialSwitch
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
+
+/**
+ * The first start's wizard (#1180) on its screen: one tap for each page, Back, a rotation and a stopped process, and
+ * the consents of its help page: nothing is on before the agree button, and that writes what Help & feedback's
+ * switches write. Runs in testDebugUnitTest and testPlayUnitTest.
+ */
+@RunWith(RobolectricTestRunner::class)
+class WizardTest {
+
+    private val app: Context get() = ApplicationProvider.getApplicationContext()
+    private val open = mutableListOf<ActivityController<SettingsActivity>>()
+
+    @Before
+    fun freshInstall() {
+        // A build with the crash relay, as the released ones are; this address never resolves.
+        CrashRelay.urlForTests = RelayShown.URL
+        FirstRunHelp.keyboardReadyForTests = false
+        WizardUi.open(WizardPage.KEYBOARD)
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.PENDING
+            logsOffer = LogsOffer.State.PENDING
+            tutorial = TutorialStep.State.PENDING
+            wizardPage = null
+        }
+    }
+
+    @After
+    fun clear() {
+        open.forEach { runCatching { it.pause().stop().destroy() } }
+        idle()
+        CrashRelay.urlForTests = null
+        FirstRunHelp.keyboardReadyForTests = null
+        AgeGate.playSignal = PlayAgeSignal.NONE
+    }
+
+    private fun launch(page: SettingsPage? = null, saved: Bundle? = null): ActivityController<SettingsActivity> {
+        val intent = Intent(app, SettingsActivity::class.java)
+        if (page != null) intent.putExtra(SettingsActivity.EXTRA_PAGE, page.name)
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java, intent)
+        if (saved == null) controller.setup() else controller.setup(saved)
+        idle()
+        open += controller
+        focus(controller.get())
+        return controller
+    }
+
+    private fun focus(activity: SettingsActivity) {
+        activity.onWindowFocusChanged(true)
+        idle()
+    }
+
+    /** Closed for good (swiped away), then opened again: nothing restored. */
+    private fun reopen(controller: ActivityController<SettingsActivity>): ActivityController<SettingsActivity> {
+        controller.pause().stop().destroy()
+        open -= controller
+        idle()
+        return launch()
+    }
+
+    /** The process stopped in the background, then the screen restored; what was only in memory is gone. */
+    private fun processDeath(controller: ActivityController<SettingsActivity>): ActivityController<SettingsActivity> {
+        val saved = Bundle()
+        controller.saveInstanceState(saved).pause().stop().destroy()
+        open -= controller
+        idle()
+        WizardUi.open(WizardPage.KEYBOARD)
+        return launch(saved = saved)
+    }
+
+    private fun texts(activity: SettingsActivity) =
+        descendants(activity.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
+
+    private fun shows(activity: SettingsActivity, text: Int) = texts(activity).any { it.equals(app.getString(text), ignoreCase = true) }
+
+    private fun assertOn(page: WizardPage, activity: SettingsActivity) {
+        val title = when (page) {
+            WizardPage.KEYBOARD -> R.string.wizard_keyboard_title
+            WizardPage.LANGUAGES -> R.string.wizard_languages_title
+            WizardPage.FEEL -> R.string.wizard_feel_title
+            WizardPage.HELP -> R.string.wizard_help_title
+            WizardPage.READY -> R.string.wizard_ready_title
+        }
+        assertTrue("not on $page: ${texts(activity)}", shows(activity, title))
+    }
+
+    private fun assertHome(activity: SettingsActivity) =
+        assertTrue("not on the home list: ${texts(activity)}", shows(activity, R.string.home_settings_section))
+
+    private fun button(activity: SettingsActivity, text: String): Button =
+        descendants(activity.window.decorView).filterIsInstance<Button>().first { it.isShown && it.text.toString() == text }
+
+    /** A tap by someone who has read the page: later than its first moment, when the answers take no tap. */
+    private fun tap(activity: SettingsActivity, label: Int, vararg args: Any) {
+        settle()
+        button(activity, app.getString(label, *args)).performClick()
+        idle()
+    }
+
+    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SETTLE_MS))
+
+    private fun agree(activity: SettingsActivity) = tap(activity, R.string.wizard_help_agree, AgeRule.MIN_AGE)
+    private fun agreeTicked(activity: SettingsActivity) = tap(activity, R.string.wizard_help_agree_ticked, AgeRule.MIN_AGE)
+
+    private fun back(activity: SettingsActivity) {
+        activity.onBackPressedDispatcher.onBackPressed()
+        idle()
+    }
+
+    private fun boxes(activity: SettingsActivity) =
+        descendants(activity.window.decorView).filterIsInstance<MaterialCheckBox>().filter { it.isShown }.toList()
+
+    private fun box(activity: SettingsActivity, title: Int) = boxes(activity).single { it.text.toString() == app.getString(title) }
+
+    private fun switchOf(activity: SettingsActivity, text: String) =
+        descendants(activity.window.decorView).filterIsInstance<MaterialSwitch>().single { it.isShown && it.text.toString() == text }
+
+    /** The wizard on its help page, reached with Next. */
+    private fun toHelp(): ActivityController<SettingsActivity> {
+        val controller = launch()
+        repeat(3) { tap(controller.get(), R.string.wizard_next) }
+        assertOn(WizardPage.HELP, controller.get())
+        return controller
+    }
+
+    private fun assertNothingOn(age: AgeState = AgeState.UNANSWERED) {
+        val relay = RelayPrefs(app)
+        assertFalse("crash reports on", relay.autoSend)
+        assertFalse("a crash consent stored", relay.consent)
+        assertFalse("stats on", relay.logsAutoSend)
+        assertEquals("a stats consent stored", 0, relay.logsStatsConsent)
+        assertFalse("words on", relay.logsWords)
+        assertEquals("a words consent stored", 0, relay.logsWordsConsent)
+        assertNull("something is recorded", RelayLogs.level(app))
+        assertNull("an install id was made", InstallId.of(app).current())
+        assertNull("crash reports go", CrashRelay.autoSendSince(app))
+        assertEquals("the age answer", age, AgeGate.state(app))
+    }
+
+    /** Exactly [kinds] are on, with all that the switches and their dialogs store. */
+    private fun assertOnly(vararg kinds: HelpKind) {
+        val relay = RelayPrefs(app)
+        val crashes = HelpKind.CRASHES in kinds
+        val stats = HelpKind.STATS in kinds
+        val words = HelpKind.WORDS in kinds
+        assertEquals(crashes, relay.autoSend)
+        assertEquals(crashes, relay.consent)
+        assertEquals(crashes, CrashRelay.autoSendSince(app) != null)
+        assertEquals(stats, relay.logsAutoSend)
+        assertEquals(if (stats) LogChoice.STATS_CONSENT_VERSION else 0, relay.logsStatsConsent)
+        assertEquals(stats, InstallId.of(app).current() != null)
+        assertEquals(words, relay.logsWords)
+        assertEquals(if (words) LogChoice.WORDS_CONSENT_VERSION else 0, relay.logsWordsConsent)
+        assertEquals(if (words) LogLevel.WORDS else if (stats) LogLevel.ANON else null, RelayLogs.level(app))
+        assertEquals(AgeState.OLD_ENOUGH, AgeGate.state(app))
+        assertEquals(AgeRule.MIN_AGE, relay.ageAsked)
+        assertFalse("Debug mode", DebugPrefs(app).enabled)
+        assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
+    }
+
+    @Test
+    fun `a fresh install goes through it with one tap for each page, and it never comes back`() {
+        val controller = launch()
+        val activity = controller.get()
+        assertOn(WizardPage.KEYBOARD, activity)
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.LANGUAGES, activity)
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.FEEL, activity)
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.HELP, activity)
+        assertNothingOn()
+        agree(activity)
+        assertNull("a dialog follows", ShadowDialog.getLatestDialog())
+        assertOn(WizardPage.READY, activity)
+        assertOnly(*HelpKind.entries.toTypedArray())
+        tap(activity, R.string.common_done)
+        assertHome(activity)
+        focus(activity)
+        assertHome(activity)
+        assertHome(reopen(controller).get())
+    }
+
+    @Test
+    fun `the page says what is sent before the button, ticks nothing, and offers no Debug mode`() {
+        val activity = toHelp().get()
+        for (text in listOf(R.string.wizard_help_crashes_text, R.string.wizard_help_stats_text, R.string.wizard_help_words_text, R.string.wizard_help_note)) {
+            assertTrue(shows(activity, text))
+        }
+        assertTrue("a box before Choose", boxes(activity).isEmpty())
+        assertFalse(texts(activity).any { "Debug" in it })
+        tap(activity, R.string.wizard_help_choose)
+        assertEquals(3, boxes(activity).size)
+        assertTrue(boxes(activity).none { it.isChecked })
+        assertFalse(button(activity, app.getString(R.string.wizard_help_agree_ticked, AgeRule.MIN_AGE)).isEnabled)
+        assertNothingOn()
+    }
+
+    @Test
+    fun `Not now is as large as the agree button and turns nothing on`() {
+        val activity = toHelp().get()
+        val yes = button(activity, app.getString(R.string.wizard_help_agree, AgeRule.MIN_AGE))
+        val no = button(activity, app.getString(R.string.wizard_help_not_now))
+        assertEquals(yes.width, no.width)
+        assertEquals(yes.height, no.height)
+        assertEquals(yes.textSize, no.textSize, 0f)
+        tap(activity, R.string.wizard_help_not_now)
+        assertOn(WizardPage.READY, activity)
+        assertTrue(shows(activity, R.string.wizard_ready_not_sent))
+        assertNothingOn()
+    }
+
+    @Test
+    fun `Back, Home and closing the app on the help page turn nothing on`() {
+        var controller = toHelp()
+        back(controller.get())
+        assertOn(WizardPage.FEEL, controller.get())
+        assertNothingOn()
+        tap(controller.get(), R.string.wizard_next)
+        controller.pause().stop()
+        assertNothingOn()
+        controller.start().resume()
+        controller = reopen(controller)
+        assertOn(WizardPage.HELP, controller.get())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `a double tap on Next does not answer the help page`() {
+        val activity = launch().get()
+        repeat(3) { tap(activity, R.string.wizard_next) }
+        // At once, before the page was there long enough to be read.
+        button(activity, app.getString(R.string.wizard_help_agree, AgeRule.MIN_AGE)).performClick()
+        button(activity, app.getString(R.string.wizard_help_not_now)).performClick()
+        idle()
+        assertOn(WizardPage.HELP, activity)
+        assertNothingOn()
+    }
+
+    /** Choose, these ticked, agreed: just they are on. */
+    private fun choose(vararg kinds: HelpKind) {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_choose)
+        for (kind in kinds) box(activity, when (kind) {
+            HelpKind.CRASHES -> R.string.wizard_help_crashes
+            HelpKind.STATS -> R.string.wizard_help_stats
+            HelpKind.WORDS -> R.string.wizard_help_words
+        }).performClick()
+        agreeTicked(activity)
+        assertOn(WizardPage.READY, activity)
+        assertOnly(*kinds)
+    }
+
+    @Test
+    fun `chosen - only crash reports`() = choose(HelpKind.CRASHES)
+
+    @Test
+    fun `chosen - only the stats`() = choose(HelpKind.STATS)
+
+    @Test
+    fun `chosen - crash reports and the stats`() = choose(HelpKind.CRASHES, HelpKind.STATS)
+
+    @Test
+    fun `chosen - the stats and the words`() = choose(HelpKind.STATS, HelpKind.WORDS)
+
+    @Test
+    fun `chosen - all three`() = choose(HelpKind.CRASHES, HelpKind.STATS, HelpKind.WORDS)
+
+    @Test
+    fun `the corrected words go only on top of the stats`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_choose)
+        assertFalse(box(activity, R.string.wizard_help_words).isEnabled)
+        box(activity, R.string.wizard_help_stats).performClick()
+        assertTrue(box(activity, R.string.wizard_help_words).isEnabled)
+        box(activity, R.string.wizard_help_words).performClick()
+        box(activity, R.string.wizard_help_stats).performClick()
+        assertFalse(box(activity, R.string.wizard_help_words).isChecked)
+        assertFalse(box(activity, R.string.wizard_help_words).isEnabled)
+        assertFalse(button(activity, app.getString(R.string.wizard_help_agree_ticked, AgeRule.MIN_AGE)).isEnabled)
+        assertNothingOn()
+        assertFalse("words alone", WizardConsents.agree(app, setOf(HelpKind.WORDS)) && RelayPrefs(app).logsWords)
+    }
+
+    @Test
+    fun `leaving Choose without agreeing turns nothing on, and the ticks are gone`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_choose)
+        boxes(activity).forEach { it.performClick() }
+        back(activity)
+        assertNothingOn()
+        tap(activity, R.string.wizard_next)
+        assertTrue(boxes(activity).isEmpty())
+        tap(activity, R.string.wizard_help_choose)
+        assertTrue(boxes(activity).none { it.isChecked })
+        boxes(activity).forEach { it.performClick() }
+        tap(activity, R.string.wizard_help_not_now)
+        assertNothingOn()
+    }
+
+    @Test
+    fun `younger than the age keeps all off, and the page does not ask again`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_choose)
+        boxes(activity).forEach { it.performClick() }
+        tap(activity, R.string.wizard_help_younger, AgeRule.MIN_AGE)
+        assertOn(WizardPage.READY, activity)
+        assertNothingOn(age = AgeState.YOUNGER)
+        back(activity)
+        assertTrue(app.getString(R.string.age_note_younger, AgeRule.MIN_AGE) in texts(activity))
+        assertTrue(boxes(activity).isEmpty())
+        assertFalse("still asks", texts(activity).contains(app.getString(R.string.wizard_help_agree, AgeRule.MIN_AGE)))
+        assertFalse(WizardConsents.agree(app, HelpKind.entries.toSet()))
+        assertNothingOn(age = AgeState.YOUNGER)
+    }
+
+    @Test
+    fun `Google Play saying the user is too young is not overruled by the button`() {
+        AgeGate.playSignal = PlayAgeSignal { true }
+        val activity = toHelp().get()
+        assertTrue(app.getString(R.string.age_note_play, AgeRule.MIN_AGE) in texts(activity))
+        assertFalse(WizardConsents.agree(app, HelpKind.entries.toSet()))
+        assertNothingOn(age = AgeState.PLAY_UNDER_AGE)
+        tap(activity, R.string.wizard_next)
+        assertOn(WizardPage.READY, activity)
+    }
+
+    @Test
+    fun `All details shows the whole texts of the switches' dialogs`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_details)
+        val message = (ShadowDialog.getLatestDialog() as AlertDialog).findViewById<TextView>(android.R.id.message)!!.text.toString()
+        for (text in listOf(R.string.crash_relay_consent_text, R.string.logs_stats_consent_text, R.string.logs_words_consent_text, R.string.logs_access)) {
+            assertTrue(app.getString(text) in message)
+        }
+        assertNothingOn()
+    }
+
+    @Test
+    fun `a rotation and a stopped process keep the page and the ticks`() {
+        var controller = toHelp()
+        tap(controller.get(), R.string.wizard_help_choose)
+        box(controller.get(), R.string.wizard_help_crashes).performClick()
+        controller.recreate()
+        idle()
+        assertTrue(box(controller.get(), R.string.wizard_help_crashes).isChecked)
+        assertFalse(box(controller.get(), R.string.wizard_help_stats).isChecked)
+        controller = processDeath(controller)
+        assertOn(WizardPage.HELP, controller.get())
+        assertTrue(box(controller.get(), R.string.wizard_help_crashes).isChecked)
+        assertNothingOn()
+        agreeTicked(controller.get())
+        assertOnly(HelpKind.CRASHES)
+        controller = processDeath(controller)
+        assertOn(WizardPage.READY, controller.get())
+        tap(controller.get(), R.string.common_done)
+        assertHome(controller.get())
+    }
+
+    @Test
+    fun `closed in the middle it goes on from the same page`() {
+        val controller = launch()
+        tap(controller.get(), R.string.wizard_next)
+        assertOn(WizardPage.LANGUAGES, reopen(controller).get())
+    }
+
+    @Test
+    fun `Back goes through the pages, and out of the first one for good`() {
+        val controller = launch()
+        val activity = controller.get()
+        tap(activity, R.string.wizard_next)
+        tap(activity, R.string.wizard_next)
+        back(activity)
+        assertOn(WizardPage.LANGUAGES, activity)
+        back(activity)
+        assertOn(WizardPage.KEYBOARD, activity)
+        back(activity)
+        assertHome(activity)
+        assertHome(reopen(controller).get())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `Skip leaves it for good and changes nothing`() {
+        val controller = launch()
+        tap(controller.get(), R.string.wizard_skip)
+        assertHome(controller.get())
+        assertNull(TypingPrefs(app).languages)
+        assertNothingOn()
+        assertHome(reopen(controller).get())
+    }
+
+    @Test
+    fun `the keyboard page notices by itself that the keyboard is on`() {
+        val activity = launch().get()
+        assertTrue(shows(activity, R.string.wizard_keyboard_turn_on))
+        assertFalse(button(activity, app.getString(R.string.wizard_keyboard_choose)).isEnabled)
+        FirstRunHelp.keyboardReadyForTests = true
+        focus(activity)
+        assertTrue(texts(activity).any { app.getString(R.string.wizard_keyboard_chosen) in it })
+        assertFalse(shows(activity, R.string.wizard_keyboard_turn_on))
+        assertFalse(shows(activity, R.string.wizard_keyboard_choose))
+    }
+
+    @Test
+    fun `a new phone starts with its own languages, one in use keeps its own`() {
+        RuntimeEnvironment.setQualifiers("+ru-rRU")
+        tap(launch().get(), R.string.wizard_next)
+        assertEquals(listOf("ru", "en"), KeyboardLanguages(app).enabled().map { it.id })
+        val activity = open.last().get()
+        switchOf(activity, KeyboardLanguages(app).available().single { it.id == "he" }.name).performClick()
+        idle()
+        assertEquals(listOf("ru", "en", "he"), KeyboardLanguages(app).enabled().map { it.id })
+
+        freshInstall()
+        TypingPrefs(app).languages = null
+        FirstRunHelp.keyboardReadyForTests = true
+        tap(launch().get(), R.string.wizard_next)
+        assertNull("the languages of a keyboard in use were changed", TypingPrefs(app).languages)
+    }
+
+    @Test
+    fun `sound, vibration, size and skin are saved, and the live keyboard shows only there`() {
+        val activity = launch().get()
+        tap(activity, R.string.wizard_next)
+        tap(activity, R.string.wizard_next)
+        assertTrue(switchOf(activity, app.getString(R.string.wizard_feel_sound)).isChecked)
+        assertTrue(switchOf(activity, app.getString(R.string.wizard_feel_vibration)).isChecked)
+        switchOf(activity, app.getString(R.string.wizard_feel_sound)).performClick()
+        switchOf(activity, app.getString(R.string.wizard_feel_vibration)).performClick()
+        tap(activity, R.string.wizard_feel_size_large)
+        assertEquals(0, SoundPrefs(app).volumePct)
+        val skin = WIZARD_SKINS.first()
+        val name = app.getString(skin.name)
+        descendants(activity.window.decorView).first { it.isClickable && it.contentDescription == name }.performClick()
+        idle()
+        StylePrefs.load(app).let {
+            assertEquals(0, it.hapticPct)
+            assertEquals(WIZARD_SIZES.last(), it.heightPct)
+            assertTrue(it.wears(skin))
+        }
+        val standard = app.getString(R.string.wizard_feel_skin_standard)
+        descendants(activity.window.decorView).first { it.isClickable && it.contentDescription == standard }.performClick()
+        idle()
+        assertEquals(KeyboardStyle().copy(hapticPct = 0, heightPct = WIZARD_SIZES.last()), StylePrefs.load(app))
+        switchOf(activity, app.getString(R.string.wizard_feel_sound)).performClick()
+        assertEquals(SoundPrefs.DEFAULT_VOLUME, SoundPrefs(app).volumePct)
+        assertTrue("a skin of the wizard would download a font", WIZARD_SKINS.none { it.font.font.downloadable })
+    }
+
+    @Test
+    fun `the last page has a field to try, and leads to the setup while the keyboard is off`() {
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        assertNotNull(descendants(activity.window.decorView).filterIsInstance<EditText>().firstOrNull { it.isShown })
+        assertTrue(shows(activity, R.string.wizard_ready_not_keyboard))
+        tap(activity, R.string.wizard_ready_turn_on)
+        assertOn(WizardPage.KEYBOARD, activity)
+    }
+
+    @Test
+    fun `a build without a relay has no help page`() {
+        CrashRelay.urlForTests = null
+        val activity = launch().get()
+        repeat(3) { tap(activity, R.string.wizard_next) }
+        assertOn(WizardPage.READY, activity)
+        assertFalse(shows(activity, R.string.wizard_ready_not_sent))
+    }
+
+    @Test
+    fun `About opens it again and it returns there, without touching what is on`() {
+        FirstRunHelp.wizard(app).finish()
+        FirstRunHelp.keyboardReadyForTests = true
+        WizardConsents.agree(app, setOf(HelpKind.STATS))
+        val id = InstallId.of(app).current()
+        val activity = launch(SettingsPage.ABOUT).get()
+        val row = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text.toString() == app.getString(R.string.wizard_again) }
+        generateSequence<android.view.View>(row) { it.parent as? android.view.View }.first { it.isClickable }.performClick()
+        idle()
+        assertOn(WizardPage.KEYBOARD, activity)
+        repeat(3) { tap(activity, R.string.wizard_next) }
+        tap(activity, R.string.wizard_help_not_now)
+        assertOnly(HelpKind.STATS)
+        assertEquals(id, InstallId.of(app).current())
+        back(activity)
+        agree(activity)
+        assertOnly(*HelpKind.entries.toTypedArray())
+        back(activity)
+        assertTrue("all on, nothing to ask", shows(activity, R.string.wizard_help_all_on))
+        repeat(2) { if (!shows(activity, R.string.common_done)) tap(activity, R.string.wizard_next) }
+        tap(activity, R.string.common_done)
+        assertTrue(shows(activity, R.string.wizard_again))
+    }
+
+    @Test
+    fun `an install in use, and a link, never bring it up`() {
+        assertFalse(SettingsPage.WIZARD.linkable)
+        launch(SettingsPage.THEMES).get().let { assertFalse(shows(it, R.string.wizard_keyboard_title)) }
+        launch(SettingsPage.WIZARD).get().let { assertOn(WizardPage.KEYBOARD, it) } // the home list, where a fresh install's opens
+        FirstRunHelp.wizard(app).finish()
+        FirstRunHelp.keyboardReadyForTests = true
+        assertHome(launch(SettingsPage.WIZARD).get())
+        assertHome(launch().get())
+    }
+
+    @Test
+    fun `an old install whose logs step still waited gets the help page once`() {
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.DONE
+            tutorial = TutorialStep.State.DONE
+        }
+        val controller = launch()
+        assertHome(controller.get())
+        FirstRunHelp.keyboardReadyForTests = true
+        focus(controller.get())
+        assertOn(WizardPage.HELP, controller.get())
+        tap(controller.get(), R.string.wizard_help_not_now)
+        assertNothingOn()
+        assertHome(reopen(controller).get())
+    }
+}

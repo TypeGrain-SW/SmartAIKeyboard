@@ -105,8 +105,8 @@ internal fun Activity.typingLogsSettings(age: AgeCheckUi): View = column {
 }
 
 /**
- * "Anonymous typing stats"' consent (#336), the same wherever it is asked: Settings' switch and the
- * first-run step (#455). Turn on turns the stats on ([RelayLogs.setStats]), then runs [agreed]; Cancel,
+ * "Anonymous typing stats"' consent (#336), the same wherever it is asked: Settings' switch (the
+ * first start's wizard says it on its own page, #1180). Turn on turns the stats on ([RelayLogs.setStats]), then runs [agreed]; Cancel,
  * or the dialog closed, turns nothing on and runs [declined].
  */
 internal fun Activity.askStatsConsent(agreed: () -> Unit, declined: () -> Unit) {
