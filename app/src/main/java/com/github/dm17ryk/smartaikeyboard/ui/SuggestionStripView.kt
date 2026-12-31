@@ -14,6 +14,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 
 /**
@@ -64,6 +65,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     private var theme = Themes.GRAPHITE
     private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
     private var textScale = 1f
+    private var size = SuggestionSize.DEFAULT
     private val popup = HoldPopup(this)
     internal val listShowing get() = popup.showing
     private val hold = HoldGesture(this, popup, { longPressMs }, ::openList, { super.dispatchTouchEvent(it) }) { x ->
@@ -116,7 +118,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         emojiSlot = TextView(context).apply {
             gravity = Gravity.CENTER
             maxLines = 1
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP)
             isFocusable = false
             visibility = GONE
             setOnClickListener { onEmoji(text.toString()) }
@@ -131,6 +133,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         emojiSlot.contentDescription = emoji?.let { context.getString(R.string.toolbar_emoji_desc, it) }
         emojiSlot.visibility = if (emoji == null) GONE else VISIBLE
         emojiDivider.visibility = emojiSlot.visibility
+        fitWords(width, height)
     }
 
     /** Colors from the keyboard theme: the strip sits on the keyboard deck, the space-bar pick is an accent pill. */
@@ -140,11 +143,19 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         frame: com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame? = null,
         longPressMs: Int = KeyboardStyle.DEFAULT_LONG_PRESS_MS,
         textScale: Float = 1f,
+        /** How large the words are (#27). */
+        size: SuggestionSize = SuggestionSize.DEFAULT,
     ) {
         dismissList()
         this.theme = theme
         this.longPressMs = longPressMs
         this.textScale = textScale
+        if (size != this.size) {
+            this.size = size
+            // The usual size as the strip was built with it; any other is fitted to its word ([fitWords]).
+            slots.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, SuggestionSize.DEFAULT.textSp); it.maxLines = 1 }
+            emojiSlot.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * size.textSp / SuggestionSize.DEFAULT.textSp)
+        }
         if (frame == null) setBackgroundColor(theme.deck)
         else background = com.github.dm17ryk.smartaikeyboard.ui.theme.skins.StripFrameDrawable(theme.deck, frame, resources.displayMetrics.density)
         text = theme.stripText
@@ -180,7 +191,43 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
             tv.isClickable = item != null
         }
         dividers.forEach { it.visibility = if (items.size > 1) VISIBLE else INVISIBLE }
+        fitWords(width, height)
     }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // The words' sizes are set before the slots are measured: they follow the room the bar gives them now.
+        fitWords(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /**
+     * Larger words (#27) in a strip [w] x [h] px: each at the chosen size, or as large as its slot holds it, so
+     * that a long word is seen whole. One that would be smaller than [MIN_SP] in one line takes two. At the
+     * default size the slots stay as they always were.
+     */
+    private fun fitWords(w: Int, h: Int) {
+        if (size == SuggestionSize.DEFAULT || w <= 0 || h <= 0) return
+        val emoji = if (emojiSlot.visibility == VISIBLE) dp(EMOJI_SLOT_DP) + dp(1) else 0
+        val slot = (w - paddingLeft - paddingRight - emoji - dividers.size * dp(1)) / SLOTS - 1
+        val high = h - 2 * dp(PILL_INSET_DP)
+        slots.forEach { tv ->
+            val room = (slot - tv.paddingLeft - tv.paddingRight).toFloat()
+            if (room <= 0f || high <= 0) return@forEach
+            val full = minOf(sp(size.textSp), high / LINE_HEIGHT)
+            val paint = android.text.TextPaint(tv.paint).apply { textSize = full }
+            val wide = paint.measureText(tv.text, 0, tv.text.length)
+            val one = if (wide <= room) full else full * room / wide * FIT_SLACK
+            val twoHigh = high / LINE_HEIGHT / 2
+            // Two lines lose up to a letter at the end of the first; they are as large as the bar holds them.
+            val min = minOf(sp(MIN_SP), twoHigh)
+            val px = if (one >= min) one else minOf(twoHigh, full * TWO_LINES_ROOM * room / wide).coerceAtLeast(one)
+            val lines = if (one >= min || px == one) 1 else 2
+            if (tv.maxLines != lines) tv.maxLines = lines
+            if (tv.textSize != px) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        }
+    }
+
+    private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
     /** A single informational line in the middle of the strip (not clickable). */
     fun showStatus(text: String) {
@@ -191,6 +238,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         slots[1].background = null
         slots[1].typeface = Typeface.DEFAULT
         dividers.forEach { it.visibility = INVISIBLE }
+        fitWords(width, height)
     }
 
     /** Observe the whole words area, including gaps and vacant slots, but leave the emoji alone. */
@@ -209,6 +257,16 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         const val SLOTS = 3
         const val MAX_ROWS = 6
         const val EMOJI_SLOT_DP = 48
+        const val EMOJI_SP = 20f
+        /** The room above and below the highlighted word's pill. */
+        const val PILL_INSET_DP = 4
+        /** The smallest a long word gets in one line, before it takes two (#27). */
+        const val MIN_SP = 11f
+        /** A line of text is about this many times as high as its size. */
+        const val LINE_HEIGHT = 1.3f
+        /** Just under the slot's width, so that rounding never cuts the last letter. */
+        const val FIT_SLACK = 0.98f
+        const val TWO_LINES_ROOM = 1.7f
         const val BACKGROUND = 0xFF161616.toInt()
         const val DIVIDER = 0xFF3A3A3A.toInt()
         const val TEXT = 0xFFE0E0E0.toInt()

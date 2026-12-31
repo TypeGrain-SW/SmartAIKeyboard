@@ -22,6 +22,12 @@
     <string name="look_key_width">Ширина клавиш</string>
     <string name="look_key_gap">Расстояние между клавишами</string>
     <string name="look_key_spring">Упругость клавиш</string>
+    <string name="look_suggestion_size">Размер подсказок</string>
+    <string name="look_suggestion_size_note">Более крупные слова на панели над клавишами; сама панель становится выше. Длинное слово рисуется мельче, чтобы было видно его целиком.</string>
+    <string name="label_suggestions_default">Обычный</string>
+    <string name="label_suggestions_large">Крупный</string>
+    <string name="label_suggestions_larger">Крупнее</string>
+    <string name="label_suggestions_largest">Самый крупный</string>
     <string name="look_section_legends">Надписи</string>
     <string name="look_font_heading">Шрифт</string>
     <string name="look_corner_hints">Символы в углу клавиш</string>

@@ -22,6 +22,12 @@
     <string name="look_key_width">רוחב המקשים</string>
     <string name="look_key_gap">רווח בין המקשים</string>
     <string name="look_key_spring">קפיציות המקשים</string>
+    <string name="look_suggestion_size">גודל ההצעות</string>
+    <string name="look_suggestion_size_note">מילים גדולות יותר בסרגל שמעל המקשים, שנעשה גבוה יותר יחד איתן. מילה ארוכה מוצגת קטנה יותר, כדי שתראו את כולה.</string>
+    <string name="label_suggestions_default">רגיל</string>
+    <string name="label_suggestions_large">גדול</string>
+    <string name="label_suggestions_larger">גדול יותר</string>
+    <string name="label_suggestions_largest">הגדול ביותר</string>
     <string name="look_section_legends">כיתובים</string>
     <string name="look_font_heading">גופן</string>
     <string name="look_corner_hints">סמלים בפינת המקשים</string>

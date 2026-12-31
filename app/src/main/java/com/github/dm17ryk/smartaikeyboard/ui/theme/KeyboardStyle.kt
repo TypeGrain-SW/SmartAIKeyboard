@@ -85,6 +85,8 @@ data class KeyboardStyle(
     val longPressMs: Int = DEFAULT_LONG_PRESS_MS,
     val uppercaseLegends: Boolean = false,
     val showHints: Boolean = true,
+    /** How large the words in the suggestion bar are, and how high the bar is (#27). */
+    val suggestionSize: SuggestionSize = SuggestionSize.DEFAULT,
     val keyPreview: Boolean = true,
     /** Shift and Delete use the accent color, like Enter. */
     val accentKeys: Boolean = false,
@@ -418,6 +420,7 @@ data class KeyboardStyle(
         LONG_PRESS to longPressMs.toString(),
         UPPERCASE to uppercaseLegends.toString(),
         HINTS to showHints.toString(),
+        SUGGESTION_SIZE to suggestionSize.name,
         PREVIEW to keyPreview.toString(),
         ACCENT_KEYS to accentKeys.toString(),
         GLOW to glowLegends.toString(),
@@ -501,6 +504,7 @@ data class KeyboardStyle(
         const val LONG_PRESS = "long_press_ms"
         const val UPPERCASE = "uppercase_legends"
         const val HINTS = "show_hints"
+        const val SUGGESTION_SIZE = "suggestion_size"
         const val PREVIEW = "key_preview"
         const val ACCENT_KEYS = "accent_keys"
         const val GLOW = "glow_legends"
@@ -650,6 +654,7 @@ data class KeyboardStyle(
                 longPressMs = m[LONG_PRESS]?.toIntOrNull()?.let(::longPressStep) ?: d.longPressMs,
                 uppercaseLegends = bool(UPPERCASE, d.uppercaseLegends),
                 showHints = bool(HINTS, d.showHints),
+                suggestionSize = SuggestionSize.byName(m[SUGGESTION_SIZE]),
                 keyPreview = bool(PREVIEW, d.keyPreview),
                 accentKeys = bool(ACCENT_KEYS, d.accentKeys),
                 glowLegends = bool(GLOW, d.glowLegends),

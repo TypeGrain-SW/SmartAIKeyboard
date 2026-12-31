@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import java.util.Locale
@@ -218,6 +219,12 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(legendSlider)
         addView(ctx.slider(R.string.look_key_gap, KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
         addView(ctx.slider(R.string.look_key_spring, KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        // Larger words in the suggestion bar (#27).
+        addView(ctx.subheading(R.string.look_suggestion_size))
+        addView(ctx.choiceRow(SuggestionSize.entries.map { it.label(ctx) }, style.suggestionSize.ordinal) {
+            host.update(host.style.copy(suggestionSize = SuggestionSize.entries[it]))
+        })
+        addView(ctx.note(R.string.look_suggestion_size_note))
         // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
         addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
         addView(ctx.note(ctx.getString(R.string.lens_note)))

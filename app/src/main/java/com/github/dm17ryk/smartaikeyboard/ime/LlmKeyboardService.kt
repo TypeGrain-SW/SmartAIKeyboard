@@ -1702,7 +1702,13 @@ class LlmKeyboardService : InputMethodService() {
         strip?.applyTheme(
             style.theme, style.deck?.stripFrame, style.longPressMs,
             textScale = style.legendPct / 100f * KeyboardSize.legendScale(style),
+            size = style.suggestionSize,
         )
+        // The bar's row grows with its words (#27).
+        inputRoot?.findViewById<View>(R.id.suggestion_strip)?.let { row ->
+            val height = KeyboardSize.toolbarRowPx(style, resources.displayMetrics.density)
+            if (row.layoutParams.height != height) row.layoutParams = row.layoutParams.apply { this.height = height }
+        }
         toolbar?.applyTheme(style.theme, style.longPressMs, style.legendPct / 100f * KeyboardSize.legendScale(style))
         emojiPanel?.applyTheme(style.theme, style)
         stylePanel?.applyTheme(style.theme, style)

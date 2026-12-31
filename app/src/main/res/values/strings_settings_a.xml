@@ -22,6 +22,12 @@
     <string name="look_key_width">Key width</string>
     <string name="look_key_gap">Space between keys</string>
     <string name="look_key_spring">Key spring</string>
+    <string name="look_suggestion_size">Suggestion size</string>
+    <string name="look_suggestion_size_note">Larger words in the bar above the keys, which gets higher with them. A long word is drawn smaller, so that you see all of it.</string>
+    <string name="label_suggestions_default">Default</string>
+    <string name="label_suggestions_large">Large</string>
+    <string name="label_suggestions_larger">Larger</string>
+    <string name="label_suggestions_largest">Largest</string>
     <string name="look_section_legends">Legends</string>
     <string name="look_font_heading">Font</string>
     <string name="look_corner_hints">Symbols in the corner of keys</string>

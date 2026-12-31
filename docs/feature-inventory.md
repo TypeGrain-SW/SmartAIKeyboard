@@ -256,7 +256,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 |---|---|---|---|---|---|---|
 | 1 | Autocorrect on/off + strength (Off/Moderate/Aggressive) | yes (3 levels) | on/off | have (Off/Gentle/Normal/Strong) | - | H |
 | 2 | Undo autocorrect on backspace | implicit | toggle | have | - | H |
-| 3 | Suggestion strip | toggle + size 4 steps | yes + compact mode | have, hold for full words (#511), no toggle/size | S | M |
+| 3 | Suggestion strip | toggle + size 4 steps | yes + compact mode | have, hold for full words (#511), size 4 steps (#27), no toggle | S | M |
 | 4 | Space after picked suggestion toggle | yes | auto space | have (#40, Typing > Automatic space) | - | M |
 | 5 | Quick prediction insert (space inserts middle prediction) | no | yes | missing | S | L |
 | 6 | Auto-capitalization | yes | yes | have | - | H |
@@ -300,7 +300,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 44 | Space below keyboard / bottom padding | yes | no | missing | S | M |
 | 45 | Gap between keys / rows | keys + rows | no | partial (keys only) | S | L |
 | 46 | Letter size | yes | large key text toggle | have | - | M |
-| 47 | Suggestion bar size | 4 steps | compact | missing | S | L |
+| 47 | Suggestion bar size | 4 steps | compact | have (#27) | S | L |
 | 48 | One-handed mode (left/right) | yes | yes | missing | M | M |
 | 49 | Floating keyboard | sideways/landscape | Float mode | missing | L | L |
 | 50 | Split / thumb keyboard | auto/always/never + gap | Thumb mode | missing | L | L |
