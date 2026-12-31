@@ -140,9 +140,10 @@ internal abstract class Endings {
 
         /**
          * Built from the pairs of [BigramModel] ([pairs] keyed by context and word id, the sentence
-         * start being context [Lexicon.size]); [followerTotals] are the pairs counted per context.
+         * start being context [Lexicon.size]); [followerTotals] are the pairs counted per context;
+         * [others] of them are of no word [pairs] names ([BigramModel.load]), nor of an ending: they are in the totals only.
          */
-        fun build(lexicon: Lexicon, pairs: LongIntMap, followerTotals: IntArray): HeapEndings {
+        fun build(lexicon: Lexicon, pairs: LongIntMap, followerTotals: IntArray, others: IntArray): HeapEndings {
             val endingIds = HashMap<String, Int>()
             val endingOfWord = IntArray(lexicon.size) { id -> endingIds.getOrPut(followerKey(lexicon.word(id))) { endingIds.size } }
             val classIds = HashMap<String, Int>()
@@ -166,7 +167,11 @@ internal abstract class Endings {
                     wordTotals[context] += count
                 }
             }
-            val total = endingCounts.sum().toDouble()
+            for (context in others.indices) {
+                classTotals[classOfContext[context]] += others[context]
+                if (wordTotals[context] > 0) wordTotals[context] += others[context]
+            }
+            val total = (endingCounts.sum() + others.sumOf { it.toLong() }).toDouble()
             val shares = DoubleArray(endingCounts.size) { if (total == 0.0) 0.0 else endingCounts[it] / total }
             return HeapEndings(endingOfWord, endingIds, shares, classOfContext, byClass, classTotals, byWord, wordTotals)
         }
