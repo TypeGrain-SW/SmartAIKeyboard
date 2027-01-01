@@ -237,6 +237,18 @@ class SpeechStoreTest {
     }
 
     @Test
+    fun `the part of a model the catalogue took back goes with the next list`() {
+        publish(entry(id = "newer-he"))
+        serve(upTo = 70_000)
+        val models = listed()
+        models.download(models.of("he").last())
+        assertEquals(1, File(root, ".download").list()!!.size)
+        publish()
+        models.check()
+        assertEquals(emptyList<String>(), File(root, ".download").list().orEmpty().toList())
+    }
+
+    @Test
     fun `a model in use is removed only once the engine let go of it`() {
         publish()
         serve()

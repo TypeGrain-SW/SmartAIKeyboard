@@ -97,6 +97,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
     private fun showList() {
         list.removeAllViews()
         if (!models.canCheck) return
+        list.setPadding(0, 0, 0, ctx.dp(8))
         if (models.checking) {
             list.addView(progressBar(ctx, -1, running = true))
             return

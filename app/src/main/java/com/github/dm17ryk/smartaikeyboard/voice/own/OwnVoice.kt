@@ -206,6 +206,7 @@ internal class PhoneSpeechModels(
                     is CatalogAnswer.Ok -> {
                         offered = answer.catalog.speech.associateBy { it.id }
                         known = null
+                        store.keepPartials(offers().keys + running.keys)
                     }
                     is CatalogAnswer.Failed -> listProblem = problem(answer.failure)
                     is CatalogAnswer.Refused ->

@@ -50,8 +50,14 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
 
     fun deletePartial(id: String): Boolean = parts(id).map { it.delete() }.all { it }
 
-    private fun parts(id: String): List<File> =
-        downloads.listFiles().orEmpty().filter { it.name.endsWith(PART) && it.name.removeSuffix(PART).substringBeforeLast('_') == id }
+    /** Deletes the parts of the models that are not in [ids]: one the catalogue took back has no card to remove it on. */
+    fun keepPartials(ids: Set<String>) {
+        downloads.listFiles().orEmpty().filter { idOf(it) !in ids }.forEach { it.delete() }
+    }
+
+    private fun parts(id: String): List<File> = downloads.listFiles().orEmpty().filter { idOf(it) == id }
+
+    private fun idOf(part: File): String = part.name.removeSuffix(PART).substringBeforeLast('_')
 
     /**
      * Downloads [entry]'s zip, going on where a broken download stopped, checks it and installs it. [progress] gets
