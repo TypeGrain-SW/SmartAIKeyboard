@@ -745,7 +745,9 @@ class WizardTest {
         )
         for ((page, label) in buttons) {
             ShadowToast.reset()
-            val activity = launch(page).get()
+            val activity = launch().get()
+            if (page != null) activity.open(page)
+            idle()
             assertEquals("said before the tap", 0, ShadowToast.shownToastCount())
             tap(activity, label)
             assertEquals("$page", Settings.ACTION_INPUT_METHOD_SETTINGS, started(activity)?.action)
