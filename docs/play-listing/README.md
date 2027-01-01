@@ -24,9 +24,10 @@
 ## Decided
 
 - **2026-12-15 (#454):** the application id `com.typegrain.keyboard` and our own signing key.
-- **2026-12-22 (#675):** developer name TypeGrain; contact and developer e-mail typegrainsw@gmail.com; target age 13+; a personal developer account, so a closed test with 12 testers for 14 days, which starts with English, Russian and Hebrew. The public release waits for all languages (#476).
+- **2026-12-22 (#675):** developer name TypeGrain; the contact address (now support@typegrain-sw.com, see below); target age 13+; a personal developer account, so a closed test with 12 testers for 14 days, which starts with English, Russian and Hebrew. The public release waits for all languages (#476).
 - **2026-12-22, later that day:** the app names in the three listing pages; category Tools; feedback messages are kept for one year; the law of Israel and the competent courts in Israel for the [terms](../legal/terms-of-use.md#13-which-law-applies); no tablet screenshots in the closed test; the microphone mark on the comma key is hidden until voice input exists (#692, #53).
 - **2026-12-22, last:** the feature graphic is the owner's own picture, [feature-graphic.png](feature-graphic.png). The 18+ sounds "Rude jokes" are left out of the Play build only (#695), so upload only a bundle that contains #695. The steampunk skins (#556) must be in the build before the listing goes public, as the picture shows one. Feedback older than a year is to be deleted by a scheduled job (#694). A bad AI result can be reported from inside the app (#676). **#676, #692 and #695 must be in the bundle before the first upload.**
+- **Since policy 1.1 (1 January 2027):** people write to support@typegrain-sw.com, and about privacy to privacy@typegrain-sw.com. The privacy policy's URL is the page that the app itself links to, [privacy-policy.md on `master`](https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md).
 - **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle.
 
 ## Open questions
@@ -34,6 +35,5 @@
 No lawyer reviews `docs/legal/` before the first test (the owner's decision of 2026-12-26).
 
 1. **Key backup:** where the two copies are kept.
-2. **Privacy policy URL:** the GitHub file view is proposed.
-3. **Translations:** a native read of the Russian and Hebrew texts.
-4. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
+2. **Translations:** a native read of the Russian and Hebrew texts.
+3. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
