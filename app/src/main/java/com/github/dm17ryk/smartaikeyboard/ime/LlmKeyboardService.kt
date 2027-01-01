@@ -719,6 +719,7 @@ class LlmKeyboardService : InputMethodService() {
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
+        session.onUndoneInToken = { restored, after -> learner.onUndone(restored, after = after, inToken = true) }
         session.rejectedHere = learner::rejectedHere
         session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
@@ -4351,7 +4352,7 @@ class LlmKeyboardService : InputMethodService() {
         // typed in this message is journaled as that part alone, so its entry is found by it.
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
-                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START),
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, inToken = found.inToken),
             now.textBefore, now.fieldStart,
             fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
         )

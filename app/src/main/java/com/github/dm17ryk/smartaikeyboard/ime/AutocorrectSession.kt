@@ -224,6 +224,9 @@ class AutocorrectSession(
      */
     var onUndone: (restored: String, learned: String?, after: Int) -> Unit = { _, _, _ -> }
 
+    /** [onUndone] for a piece of a user name or an address ([CodeToken], #1229): it stays as typed here, and teaches no word. */
+    var onUndoneInToken: (restored: String, after: Int) -> Unit = { restored, after -> onUndone(restored, null, after) }
+
     /**
      * Whether the user rejected the correction of typed to corrected in this field (FinalEditLearner.rejectedHere,
      * #410): Space then keeps the typed word, though the strip may still offer the correction.
@@ -288,10 +291,11 @@ class AutocorrectSession(
      * Text an undo put back, waiting to be kept (learned) or edited (not): right before the cursor, or, with
      * [entriesAfter] ([Undo.entriesAfter]), before the stray letter and the mark after it, which a letter
      * typed next does not edit: it keeps the undo (#774). [journaled]: its words that have a journal entry
-     * ([Undo.journaled]); [lastJournaled]: the last one has.
+     * ([Undo.journaled]); [lastJournaled]: the last one has. [inToken]: it is a piece of a user name or an address ([CodeToken]).
      */
     private data class Restored(
         val text: String, val learnWord: String?, val entriesAfter: Int? = null, val journaled: String = text, val lastJournaled: Boolean = true,
+        val inToken: Boolean = false,
     )
     private var restored: Restored? = null
     /**
@@ -688,6 +692,10 @@ class AutocorrectSession(
      * flag, which tells the keyboard the field holds an address (#742).
      */
     private var inEmail = false
+    /** The text glued before the word being typed ([headBefore]), for [inToken]. */
+    private var tokenHead = ""
+    /** The word being typed is a piece of a user name or an address by the text before it: a pick for it teaches nothing ([CodeToken], #1229). */
+    private val inToken: Boolean get() = (tokenHead + currentWord).let { CodeToken.holds(it, tokenHead.length until it.length) }
     /** The word being typed is in an e-mail address by the text before it ([inEmail]), whoever put that text there (#742). */
     val wordInEmail: Boolean get() = inEmail
 
@@ -1154,6 +1162,7 @@ class AutocorrectSession(
         val head = headBefore(existing?.length ?: 0)
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
+        tokenHead = head.orEmpty()
         pickedUp = existing
         madeOver = existing ?: erased
         erased = null
@@ -1184,12 +1193,13 @@ class AutocorrectSession(
         val r = restored ?: return
         restored = null
         val entered = r.journaled.isNotEmpty()
-        val teaches = learningEnabled && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
+        val teaches = learningEnabled && !r.inToken && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
-        if (!teaches) r.learnWord?.let { corrector()?.keepWhileHere(it) }
+        if (!teaches && !r.inToken) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
-        if (entered) onUndone(r.journaled, learned, r.entriesAfter ?: 0)
+        if (!entered) return
+        if (r.inToken) onUndoneInToken(r.journaled, r.entriesAfter ?: 0) else onUndone(r.journaled, learned, r.entriesAfter ?: 0)
     }
 
     /** The corrector of the language of [word], the keys' own while that one is not at hand. */
@@ -1222,7 +1232,7 @@ class AutocorrectSession(
      * ([continuesText]), nor in private fields, nor made from a dictated word (#947). Call before [pick]; returns whether it was added.
      */
     fun learnTypedPick(): Boolean {
-        if (!correctionEnabled || word.isEmpty() || attached) return false
+        if (!correctionEnabled || word.isEmpty() || attached || inToken) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
         if (!learningEnabled || madeFromDictated) return false.also { corrector()?.keepWhileHere(currentWord) }
         return learnConfirmed(currentWord, WordSource.PICKED)
@@ -1483,10 +1493,18 @@ class AutocorrectSession(
             (u.own ?: u).takeIf { it.behind }?.let { undoneBehind += it.original.lowercase() to it.committed.trimEnd().lowercase() }
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
-            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled)
+            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled, backInToken(u.original, u.tail))
             return true
         }
         return false
+    }
+
+    /** [original], put back right before the cursor with [tail] after it, is a piece of a user name or an address ([CodeToken]). */
+    private fun backInToken(original: String, tail: String): Boolean {
+        val length = original.length + tail.length
+        val before = target.textBefore(length + ADDRESS_LOOKBACK)?.toString()?.takeIf { it.length >= length } ?: return false
+        val start = before.length - length
+        return CodeToken.holds(before + (target.textAfter(ADDRESS_LOOKBACK) ?: ""), start until start + original.length)
     }
 
     /**
@@ -1523,8 +1541,9 @@ class AutocorrectSession(
         prefixSlip = null
         val typed = currentWord
         val touched = touches.toList()
+        val piece = inToken
         // One of the user's own words picked: they asked for it once more (#750).
-        if (typed.isNotEmpty() && !madeFromDictated) askedAgain(suggestion)
+        if (typed.isNotEmpty() && !madeFromDictated && !piece) askedAgain(suggestion)
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         if (typedIn == null) pageChosen = false
@@ -1542,7 +1561,7 @@ class AutocorrectSession(
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
             val entry = CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic,
-                startOfSentence = sentenceStart, pickedUp = pickedUp)
+                startOfSentence = sentenceStart, pickedUp = pickedUp, inToken = piece)
             // The words before it are still to be checked, and are reported before it (#641). An undo of their check
             // leaves the word picked.
             if (waiting.isEmpty()) onCommitted(entry) else addWaiting(Previous(typed, suggestion, asTyped = suggestion), entry)
