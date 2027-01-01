@@ -10,18 +10,16 @@ app's private folder with run-as (a debug build allows that), and checked again 
 
 .EXAMPLE
 tools\own_speech\push_models.ps1 -Device R58N12345AB
-tools\own_speech\push_models.ps1 -Device R58N12345AB -Model gigaam
+tools\own_speech\push_models.ps1 -Device R58N12345AB -Model tiny
 tools\own_speech\push_models.ps1 -Device R58N12345AB -Remove
 #>
 [CmdletBinding()]
 param(
     # The phone's serial number, as "adb devices" shows it. Always asked for: another phone may be connected.
     [Parameter(Mandatory)][ValidatePattern('^[\w.:\-]+$')][string]$Device,
-    [ValidateSet('all', 'gigaam', 'hebrew')][string]$Model = 'all',
+    [ValidateSet('all', 'gigaam', 'tiny', 'tinyhebrew')][string]$Model = 'all',
     # Where the models are on this PC.
     [string]$Source = 'D:\Temp\asr53',
-    # Hebrew's list of word pieces with their scores; made from the model's bpe.model, so not in its download.
-    [string]$HebrewPieces = 'D:\Temp\asr53_scripts\out\he_ivrit.vocab',
     [ValidatePattern('^[\w.]+$')][string]$Package = 'com.typegrain.keyboard',
     [string]$Adb = 'adb',
     # Deletes the models from the app instead.
@@ -35,7 +33,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $list = Join-Path $PSScriptRoot '..\..\app\src\main\java\com\github\dm17ryk\smartaikeyboard\voice\own\ModelFiles.kt'
 $text = Get-Content -LiteralPath $list -Raw
 $names = @{}
-foreach ($m in [regex]::Matches($text, 'const val (GIGAAM|HEBREW) = "([\w.\-]+)"')) { $names[$m.Groups[1].Value] = $m.Groups[2].Value }
+foreach ($m in [regex]::Matches($text, 'const val (GIGAAM|TINY|TINY_HEBREW) = "([\w.\-]+)"')) { $names[$m.Groups[1].Value] = $m.Groups[2].Value }
 
 function Get-Expected([string]$constant) {
     $block = [regex]::Match($text, "(?s)\b$constant to listOf\((.*?)\n            \)").Groups[1].Value
@@ -58,14 +56,13 @@ function Invoke-AsApp([string]$command) { Invoke-Adb @('shell', "run-as $Package
 # Where a file is on this PC.
 function Find-Local([string]$constant, [string]$name) {
     if ($name -eq 'silero_vad.int8.onnx') { return Join-Path $Source "vad\$name" }
-    if ($name -eq 'bpe.vocab') { return $HebrewPieces }
-    if ($constant -eq 'HEBREW') { return Join-Path $Source "he_ivrit\$name" }
+    if ($constant -ne 'GIGAAM') { return Join-Path $Source "tinyasr\models\$name" } # unpacked, as they stay on the phone
     $folder = Get-ChildItem -LiteralPath (Join-Path $Source 'ru_giga4\x') -Directory | Select-Object -First 1
     if (-not $folder) { throw "No GigaAM folder under $Source\ru_giga4\x" }
     Join-Path $folder.FullName $name
 }
 
-$wanted = switch ($Model) { 'gigaam' { 'GIGAAM' } 'hebrew' { 'HEBREW' } default { 'GIGAAM', 'HEBREW' } }
+$wanted = switch ($Model) { 'gigaam' { 'GIGAAM' } 'tiny' { 'TINY' } 'tinyhebrew' { 'TINY_HEBREW' } default { 'GIGAAM', 'TINY', 'TINY_HEBREW' } }
 $folderInApp = 'no_backup/own_speech'
 
 if (-not $Remove) {
@@ -89,6 +86,8 @@ if ("$(Invoke-AsApp 'echo ok')".Trim() -ne 'ok') { throw "run-as $Package does n
 
 if ($Remove) {
     foreach ($constant in $wanted) { [void](Invoke-AsApp "rm -rf $folderInApp/$($names[$constant])"); "Removed: $($names[$constant])" }
+    # Hebrew's model of the first tries (#998), which nothing uses any more.
+    if ($Model -eq 'all') { [void](Invoke-AsApp "rm -rf $folderInApp/zipformer2-he") }
     return
 }
 

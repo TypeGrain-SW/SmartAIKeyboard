@@ -73,10 +73,12 @@
     <string name="voice_own_not_yet">Модели Typegrain пока нельзя скачать. Используется распознавание речи телефона.</string>
     <string name="voice_own_unfit">Модели Typegrain не работают на этом телефоне. Используется распознавание речи телефона.</string>
     <string name="voice_models_section">Модели Typegrain</string>
-    <string name="voice_model_ru_en">Русский и английский</string>
+    <string name="voice_model_ru_en">Русский и английский, точнее</string>
+    <string name="voice_model_ru_en_light">Русский и английский, меньше и быстрее</string>
     <string name="voice_model_he">Иврит (бета)</string>
-    <string name="voice_model_ru_en_does">Пишет после каждой паузы, со знаками препинания.</string>
-    <string name="voice_model_he_does">Показывает слова, пока вы говорите, знаков препинания мало. Ошибок пока много.</string>
+    <string name="voice_model_ru_en_does">Пишет после каждой паузы, со знаками препинания. Занимает больше места и памяти.</string>
+    <string name="voice_model_ru_en_light_does">Пишет после каждой паузы, со знаками препинания. Ошибок немного больше. Если у вас есть обе модели, используется более точная.</string>
+    <string name="voice_model_he_does">Пишет после каждой паузы, со знаками препинания. Ошибок пока много.</string>
     <string name="voice_model_size">Размер: %1$s</string>
     <string name="voice_model_here">Готова, на этом телефоне</string>
     <string name="voice_model_not_yet">Пока нельзя скачать</string>
@@ -85,7 +87,7 @@
     <string name="voice_model_memory">Недоступно: на этом телефоне мало оперативной памяти. Нужно около %1$s.</string>
     <string name="voice_model_gb">%1$d ГБ</string>
     <string name="voice_model_remove_title">Удалить модель «%1$s»?</string>
-    <string name="voice_model_remove_text">Освободится %1$s. Для этих языков будет использоваться распознавание речи телефона.</string>
+    <string name="voice_model_remove_text">Освободится %1$s. Для языков, которые останутся без модели, будет использоваться распознавание речи телефона.</string>
     <string name="voice_lang_own">готов, с моделью Typegrain</string>
     <string name="voice_own_offer">Модель Typegrain (%1$s)</string>
 </resources>

@@ -5,9 +5,10 @@ import android.util.Log
 import dalvik.system.BaseDexClassLoader
 
 /**
- * The library of Typegrain's own speech recognition (#996): sherpa-onnx with ONNX Runtime inside, one
- * arm64 file of about 25 MB. It is loaded by the first [load] and never before: nothing at the keyboard's
- * start asks for it, so a user who does not use own recognition pays neither time nor memory.
+ * A library of Typegrain's own speech recognition, for arm64 only. [shared] is sherpa-onnx with ONNX Runtime
+ * inside (#996), about 25 MB; [light] is TinyASR (#1198), about 1 MB. Each is loaded by its first [load] and never
+ * before: nothing at the keyboard's start asks for it, so a user who does not use own recognition pays neither time
+ * nor memory.
  *
  * Whatever goes wrong is an [Outcome], not a crash; the phone's own recognizer is used then. The outcome is
  * kept: Android loads a library once per process, and one that failed would only fail again.
@@ -73,19 +74,23 @@ class SpeechLibrary internal constructor(
     companion object {
         private const val TAG = "SpeechLibrary"
         private const val PROCESSOR = "arm64-v8a"
-        private const val NAME = "sherpa-onnx-jni"
+        private const val SHERPA = "sherpa-onnx-jni"
+        private const val TINY = "typegrain_tinyasr"
 
-        /** The one of this process. */
+        /** sherpa-onnx, the one of this process. */
         val shared = ofThisPhone()
 
-        internal fun ofThisPhone() = SpeechLibrary(
+        /** TinyASR, the one of this process. */
+        val light = ofThisPhone(TINY)
+
+        internal fun ofThisPhone(name: String = SHERPA) = SpeechLibrary(
             processors = { Build.SUPPORTED_64_BIT_ABIS },
             isInstalled = {
                 // Looks where System.loadLibrary looks. Another class loader cannot be asked: then the load says it.
                 val loader = SpeechLibrary::class.java.classLoader
-                loader !is BaseDexClassLoader || loader.findLibrary(NAME) != null
+                loader !is BaseDexClassLoader || loader.findLibrary(name) != null
             },
-            loadIt = { System.loadLibrary(NAME) },
+            loadIt = { System.loadLibrary(name) },
         )
     }
 }

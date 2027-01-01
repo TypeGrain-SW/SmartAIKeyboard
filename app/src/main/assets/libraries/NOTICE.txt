@@ -139,6 +139,21 @@ License link: https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE
 Link: https://github.com/microsoft/onnxruntime
 Note: Built into sherpa-onnx; it runs the speech models. The file also has the notices for the software of others in it.
 
+Name: TinyASR
+Files: tinyasr-licenses.txt
+By: dkaraush and the TinyASR contributors
+License: Apache License 2.0
+License link: https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE
+Link: https://github.com/dkaraush/tinyasr
+Note: Runs the smaller models of Typegrain's own speech recognition. Built from native/tinyasr, with the Rust standard library in it.
+
+Name: TinyASR speech models for Hebrew, Russian and English (not in the app)
+By: The TinyASR authors; the speech detector in them, Silero VAD, by the Silero Team (MIT License)
+License: Apache License 2.0
+License link: https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE
+Link: https://huggingface.co/TelegramMessenger/TinyASR
+Note: Trained mainly on YODAS v3 (https://huggingface.co/datasets/espnet/yodas3), which is under CC BY 3.0.
+
 Name: Gemma 4 E4B language model (not in the app; downloaded when you tap Download)
 By: Google DeepMind; GGUF conversion by Unsloth
 License: Apache License 2.0

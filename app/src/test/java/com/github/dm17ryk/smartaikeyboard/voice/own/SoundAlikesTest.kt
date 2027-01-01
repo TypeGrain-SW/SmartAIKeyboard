@@ -3,25 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class HintWordsTest {
-    private val pieces = HintWords.pieces(sequenceOf("<blk>\t0.0", "\u2581ש\t-3.1", "ש 7", "ל 8", "ו 9", "ם 10", "\u2581ל 11"))
-
-    @Test
-    fun `only words the model can write reach the library`() {
-        assertEquals(
-            listOf("שלום", "לו"),
-            HintWords.usable(listOf(" שלום ", "לו", "שלום", "ש", "של:2", "ש/ל", "של ום", "Anna", "שלוםx", "ולו", "#של", ""), pieces),
-        )
-        assertEquals(emptyList<String>(), HintWords.usable(listOf("שלום"), emptySet()))
-    }
-
-    @Test
-    fun `not more words than measured`() {
-        val letters = ('a'..'z').map { it.toString() }
-        val words = letters.flatMap { a -> letters.map { a + it } }
-        assertEquals(HintWords.MOST, HintWords.usable(words, letters.toSet() + "\u2581").size)
-    }
-
+class SoundAlikesTest {
     private fun fix(text: String, own: List<String>, dictionary: Set<String> = setOf("грот", "поехали", "года", "кода")) =
         SoundAlikes(Hints(own) { it in dictionary }).fix(text)
 

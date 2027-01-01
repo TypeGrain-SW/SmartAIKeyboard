@@ -31,7 +31,7 @@ object OwnVoice {
     fun models(context: Context): SpeechModels = models ?: PhoneSpeechModels(
         root = folder(context),
         files = files,
-        processor = { SpeechLibrary.shared.unfit() },
+        processor = { (if (it.parts is OwnModel.Parts.Tiny) SpeechLibrary.light else SpeechLibrary.shared).unfit() },
         memory = phoneMemory(context),
         whenFree = { task -> engine?.free(task) ?: background.execute(task) },
     ).also { models = it }
@@ -56,17 +56,17 @@ object OwnVoice {
 
     internal fun modelFor(context: Context, language: String): OwnModel? {
         if (!VoicePrefs(context).ownEngine) return null
-        val model = SpeechModel.of(language) ?: return null
         val models = models(context)
-        return model.files(folder(context)).takeIf { models.unfit(model) == null && models.state(model) is SpeechModels.State.Installed }
+        return SpeechModel.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
+            ?.files(folder(context))
     }
 
-    /** The size of the model that the voice panel offers for [language]; null when it is here, cannot run, or was not asked for. */
+    /** The size of the model that the voice panel offers for [language]; null when one is here, none can run, or none was asked for. */
     fun offerFor(context: Context, language: String): Long? {
         if (!VoicePrefs(context).ownEngine) return null
-        val model = SpeechModel.of(language) ?: return null
         val models = models(context)
-        return if (models.unfit(model) == null && models.state(model) is SpeechModels.State.Absent) models.offer(model) else null
+        val fit = SpeechModel.of(language).filter { models.unfit(it) == null }
+        return if (fit.all { models.state(it) is SpeechModels.State.Absent }) fit.firstNotNullOfOrNull(models::offer) else null
     }
 
     /** [phone]'s recognizers, with own recognition in front for the languages [modelFor] has a model for. */
@@ -94,7 +94,8 @@ object OwnVoice {
 internal class PhoneSpeechModels(
     private val root: File,
     private val files: ModelFiles,
-    private val processor: () -> SpeechLibrary.Outcome?,
+    /** Why the library of a model cannot be had here; null when it can. */
+    private val processor: (OwnModel) -> SpeechLibrary.Outcome?,
     private val memory: () -> OwnSpeech.Memory,
     /** Runs a task off the main thread, once the engine has let go of its model and while it can load none. */
     private val whenFree: (() -> Unit) -> Unit,
@@ -106,7 +107,7 @@ internal class PhoneSpeechModels(
     override var listener: (() -> Unit)? = null
 
     override fun unfit(model: SpeechModel): SpeechModels.Unfit? = when {
-        processor() != null -> SpeechModels.Unfit.PROCESSOR
+        processor(model.files(root)) != null -> SpeechModels.Unfit.PROCESSOR
         OwnSpeech.isTooSmall(memory(), model.files(root)) -> SpeechModels.Unfit.MEMORY
         else -> null
     }

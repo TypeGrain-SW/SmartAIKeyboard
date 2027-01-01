@@ -62,8 +62,9 @@ internal class FakeLoader : ModelLoader {
     val answers = ArrayDeque<String>()
     var whileRecognizing: () -> Unit = {}
     val hints = mutableListOf<List<String>>()
+    val languages = mutableListOf<String>()
 
-    override fun hasLibrary() = library
+    override fun hasLibrary(model: OwnModel) = library
 
     override fun load(model: OwnModel): LoadedModel {
         loadError?.let { throw it }
@@ -74,7 +75,8 @@ internal class FakeLoader : ModelLoader {
     }
 
     private inner class Live : LiveModel {
-        override fun open(hints: Hints): LiveStream {
+        override fun open(language: String, hints: Hints): LiveStream {
+            languages += language
             this@FakeLoader.hints += hints.words
             openStreams++
             return Stream()
@@ -121,8 +123,10 @@ internal class FakeLoader : ModelLoader {
             override fun reset() = Unit
         }
 
-        override fun recognize(samples: FloatArray): String {
+        override fun recognize(samples: FloatArray, language: String, hints: Hints): String {
             pieces += samples
+            languages += language
+            this@FakeLoader.hints += hints.words
             whileRecognizing()
             recognizeError?.let { throw it }
             return answers.removeFirstOrNull() ?: "piece ${pieces.size}"
@@ -141,5 +145,5 @@ internal object Sound {
 
 internal fun model(folder: File, kind: OwnModel.Kind, name: String = "test"): OwnModel {
     val file = File(folder, "model").apply { writeText("x") }
-    return OwnModel(name, kind, file, file, file, file, memoryMb = 400, phoneMb = 3000)
+    return OwnModel(name, kind, OwnModel.Parts.Tiny(file, file), memoryMb = 400, phoneMb = 3000)
 }

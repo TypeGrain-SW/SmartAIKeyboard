@@ -63,10 +63,13 @@ class OwnSpeechTryTest {
         assertEquals(ModelFiles.GIGAAM, OwnSpeechTry.modelFor(app, "ru-RU")?.name)
         assertEquals(ModelFiles.GIGAAM, OwnSpeechTry.modelFor(app, "en-GB")?.name)
         assertNull(OwnSpeechTry.modelFor(app, "he-IL"))
+        OwnSpeechTry.choose(app, OwnSpeechTry.Choice.RUSSIAN_ENGLISH_LIGHT)
+        for (tag in listOf("ru-RU", "en-GB")) assertEquals(ModelFiles.TINY, OwnSpeechTry.modelFor(app, tag)?.name)
+        assertNull(OwnSpeechTry.modelFor(app, "he-IL"))
         OwnSpeechTry.choose(app, OwnSpeechTry.Choice.HEBREW)
-        for (tag in listOf("he", "he-IL", "iw-IL")) assertEquals(ModelFiles.HEBREW, OwnSpeechTry.modelFor(app, tag)?.name)
+        for (tag in listOf("he", "he-IL", "iw-IL")) assertEquals(ModelFiles.TINY_HEBREW, OwnSpeechTry.modelFor(app, tag)?.name)
         assertNull(OwnSpeechTry.modelFor(app, "ru-RU"))
-        val dir = OwnSpeechTry.modelFor(app, "he")!!.encoder.parentFile!!
+        val dir = OwnSpeechTry.modelFor(app, "he")!!.files.first().parentFile!!
         assertTrue("only from the app's private folder", dir.startsWith(app.noBackupFilesDir))
     }
 
@@ -96,7 +99,7 @@ class OwnSpeechTryTest {
             assertTrue(OwnSpeechReport.TITLE.uppercase() in texts())
             for (choice in OwnSpeechTry.Choice.entries) assertTrue(choice.label in texts())
             val status = texts().single { "Files missing" in it }
-            assertTrue(status, "encoder.int8.onnx" in status && "It cannot run" in status)
+            assertTrue(status, "he.tzf" in status && "It cannot run" in status)
         }
     }
 

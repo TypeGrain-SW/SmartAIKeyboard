@@ -60,14 +60,14 @@ class OwnSpeech internal constructor(
      * the library the first time: call it off the main thread.
      */
     fun refusal(model: OwnModel): Refusal? = when {
-        !loader.hasLibrary() -> Refusal.NO_LIBRARY
+        !loader.hasLibrary(model) -> Refusal.NO_LIBRARY
         isTooSmall(memory(), model) -> Refusal.SMALL_PHONE
         else -> null
     }
 
-    /** Begins to listen with [model]; what goes wrong is told as [SpeechEvent.Failed]. */
-    fun listen(model: OwnModel, hints: Hints = Hints(), onEvent: (SpeechEvent) -> Unit): Listening {
-        val session = Session(model, hints, onEvent)
+    /** Begins to listen with [model] to [language] ("ru"), one of its own; what goes wrong is told as [SpeechEvent.Failed]. */
+    fun listen(model: OwnModel, hints: Hints = Hints(), language: String = "", onEvent: (SpeechEvent) -> Unit): Listening {
+        val session = Session(model, hints, language, onEvent)
         synchronized(this) {
             current?.cancel()
             current = session
@@ -176,6 +176,7 @@ class OwnSpeech internal constructor(
     private inner class Session(
         private val wanted: OwnModel,
         private val hints: Hints,
+        private val language: String,
         private val onEvent: (SpeechEvent) -> Unit,
     ) : Listening {
         @Volatile
@@ -240,8 +241,8 @@ class OwnSpeech internal constructor(
             inUse = this
             kept = 0
             hearing = when (val it = ensure(wanted, times)) {
-                is LiveModel -> LiveHearing(it.open(hints), { cancelled }, ::tell)
-                is PauseModel -> PauseHearing(it, hints, { cancelled }, ::tell)
+                is LiveModel -> LiveHearing(it.open(language, hints), { cancelled }, ::tell)
+                is PauseModel -> PauseHearing(it, language, hints, { cancelled }, ::tell)
             }
         }
 
@@ -302,6 +303,7 @@ class OwnSpeech internal constructor(
         /** ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW: deprecated, but older phones send it. */
         private const val RUNNING_LOW = 10
 
-        internal fun isTooSmall(memory: Memory, model: OwnModel) = memory.smallPhone || memory.total < model.phoneMb
+        internal fun isTooSmall(memory: Memory, model: OwnModel) =
+            memory.smallPhone && !model.isLight || memory.total < model.phoneMb
     }
 }

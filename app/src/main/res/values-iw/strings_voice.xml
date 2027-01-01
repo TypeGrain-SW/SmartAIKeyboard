@@ -73,10 +73,12 @@
     <string name="voice_own_not_yet">עדיין אי אפשר להוריד את המודלים של Typegrain. בינתיים פועל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_own_unfit">המודלים של Typegrain לא פועלים בטלפון הזה. פועל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_models_section">המודלים של Typegrain</string>
-    <string name="voice_model_ru_en">רוסית ואנגלית</string>
+    <string name="voice_model_ru_en">רוסית ואנגלית, מדויק יותר</string>
+    <string name="voice_model_ru_en_light">רוסית ואנגלית, קטן ומהיר יותר</string>
     <string name="voice_model_he">עברית (בטא)</string>
-    <string name="voice_model_ru_en_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק.</string>
-    <string name="voice_model_he_does">מציג את המילים בזמן הדיבור, עם מעט סימני פיסוק. עדיין יש בו הרבה טעויות.</string>
+    <string name="voice_model_ru_en_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק. גדול יותר וצריך יותר זיכרון.</string>
+    <string name="voice_model_ru_en_light_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק. עושה קצת יותר טעויות. אם שני המודלים בטלפון, פועל המדויק יותר.</string>
+    <string name="voice_model_he_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק. עדיין יש בו הרבה טעויות.</string>
     <string name="voice_model_size">גודל: %1$s</string>
     <string name="voice_model_here">מוכן, בטלפון הזה</string>
     <string name="voice_model_not_yet">עדיין אי אפשר להוריד</string>
@@ -85,7 +87,7 @@
     <string name="voice_model_memory">לא זמין: אין בטלפון הזה מספיק זיכרון. נדרשים בערך %1$s.</string>
     <string name="voice_model_gb">%1$d GB</string>
     <string name="voice_model_remove_title">להסיר את המודל \"%1$s\"?</string>
-    <string name="voice_model_remove_text">ההסרה תפנה %1$s. בשפות האלה יפעל זיהוי הדיבור של הטלפון.</string>
+    <string name="voice_model_remove_text">ההסרה תפנה %1$s. בשפות שיישארו בלי מודל יפעל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_lang_own">מוכנה, עם המודל של Typegrain</string>
     <string name="voice_own_offer">המודל של Typegrain: %1$s</string>
 </resources>

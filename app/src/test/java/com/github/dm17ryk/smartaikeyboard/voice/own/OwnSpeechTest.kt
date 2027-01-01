@@ -364,7 +364,7 @@ class OwnSpeechTest {
         assertEquals(Refusal.NO_LIBRARY, refused())
         assertTold("failed NO_LIBRARY")
         loader.library = true
-        afterPause.encoder.delete()
+        afterPause.files.first().delete()
         assertNull(refused())
         assertTold("failed NO_MODEL")
     }

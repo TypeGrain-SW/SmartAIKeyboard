@@ -3,7 +3,10 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import java.io.File
 import java.util.Locale
 
-/** The speech models of Typegrain, as the settings show them (#999): the owner's choice on #53. */
+/**
+ * The speech models of Typegrain, as the settings show them (#999): the owner's choice on #53 and #1198. Of two models
+ * for one language the earlier one is used when both are here: who downloaded the larger one wants it.
+ */
 enum class SpeechModel(
     /** Its folder and its name in [ModelFiles]. */
     internal val id: String,
@@ -14,19 +17,28 @@ enum class SpeechModel(
     /** GigaAM v4: a text after each pause, with punctuation. */
     RUSSIAN_ENGLISH(ModelFiles.GIGAAM, listOf("ru", "en"), phoneGb = 4),
 
-    /** Zipformer2: the words while they are spoken; "beta", as it makes many more mistakes. */
-    HEBREW(ModelFiles.HEBREW, listOf("he"), phoneGb = 3),
+    /** TinyASR (#1198): a fifth of the memory and a sixth of the size, and 5.3 instead of 3.3 % wrong words in Russian. Its Ukrainian was not measured, so it is not offered (#1001). */
+    RUSSIAN_ENGLISH_LIGHT(ModelFiles.TINY, listOf("ru", "en"), phoneGb = 2),
+
+    /** TinyASR as well; "beta", as it makes many more mistakes in Hebrew. */
+    HEBREW(ModelFiles.TINY_HEBREW, listOf("he"), phoneGb = 2),
     ;
 
     /** What its files take. */
     val bytes: Long get() = ModelFiles.KNOWN.getValue(id).sumOf { it.size }
 
     /** Its files, in a folder of their own in [root]. */
-    internal fun files(root: File): OwnModel = File(root, id).let { if (this == HEBREW) OwnModel.hebrew(it) else OwnModel.gigaAm(it) }
+    internal fun files(root: File): OwnModel = File(root, id).let {
+        when (this) {
+            RUSSIAN_ENGLISH -> OwnModel.gigaAm(it)
+            RUSSIAN_ENGLISH_LIGHT -> OwnModel.tiny(it)
+            HEBREW -> OwnModel.tinyHebrew(it)
+        }
+    }
 
     companion object {
-        /** The model of a keyboard language or a tag ("ru", "ru-RU"); null when there is none. */
-        fun of(language: String): SpeechModel? = code(language).let { code -> entries.firstOrNull { code in it.languages } }
+        /** The models of a keyboard language or a tag ("ru", "ru-RU"), the one to be used first; empty when there is none. */
+        fun of(language: String): List<SpeechModel> = code(language).let { code -> entries.filter { code in it.languages } }
 
         /** The language of a tag as the keyboard names it. */
         internal fun code(tag: String): String = when (val code = Locale.forLanguageTag(tag).language) {
@@ -57,7 +69,7 @@ interface SpeechModels {
     var listener: (() -> Unit)?
 
     enum class Unfit {
-        /** The library is for 64-bit ARM processors only. */
+        /** The libraries are for 64-bit ARM processors only. */
         PROCESSOR,
         MEMORY,
     }

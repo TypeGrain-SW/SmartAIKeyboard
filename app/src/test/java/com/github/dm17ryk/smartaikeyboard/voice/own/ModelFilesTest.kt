@@ -60,10 +60,10 @@ class ModelFilesTest {
     }
 
     @Test
-    fun `the list has every file of both models`() {
+    fun `the list has every file of each model`() {
         val list = ModelFiles.KNOWN
         val dir = File("x")
-        for (model in listOf(OwnModel.gigaAm(dir), OwnModel.hebrew(dir))) {
+        for (model in listOf(OwnModel.gigaAm(dir), OwnModel.tiny(dir), OwnModel.tinyHebrew(dir))) {
             assertEquals(model.files.map { it.name }.toSet(), list.getValue(model.name).map { it.name }.toSet())
         }
         assertTrue(list.values.flatten().all { it.sha256.length == 64 && it.size > 0 })

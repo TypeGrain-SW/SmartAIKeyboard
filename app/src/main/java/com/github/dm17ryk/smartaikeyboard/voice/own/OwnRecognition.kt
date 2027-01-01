@@ -50,7 +50,7 @@ internal class OwnRecognition(
         val mine = ++run
         isStopping = false
         last.clear()
-        val opened = engine.listen(model, hints(language)) { if (mine == run) heard(it) }
+        val opened = engine.listen(model, hints(language), SpeechModel.code(language)) { if (mine == run) heard(it) }
         listening = opened
         microphone.open(object : Microphone.Events {
             override fun opened() {

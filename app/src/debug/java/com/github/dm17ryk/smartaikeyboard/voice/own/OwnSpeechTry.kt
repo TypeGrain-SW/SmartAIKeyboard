@@ -27,6 +27,7 @@ object OwnSpeechTry {
     internal enum class Choice(val label: String, val model: SpeechModel?) {
         OFF("Off", null),
         RUSSIAN_ENGLISH("Russian and English", SpeechModel.RUSSIAN_ENGLISH),
+        RUSSIAN_ENGLISH_LIGHT("Russian and English, light", SpeechModel.RUSSIAN_ENGLISH_LIGHT),
         HEBREW("Hebrew", SpeechModel.HEBREW),
     }
 
@@ -79,7 +80,7 @@ object OwnSpeechTry {
 
     /** The model for [language] ("ru-RU"), when it was chosen. */
     internal fun modelFor(context: Context, language: String): OwnModel? =
-        choice(context).takeIf { it.model != null && it.model == SpeechModel.of(language) }?.let { model(context, it) }
+        choice(context).takeIf { it.model in SpeechModel.of(language) }?.let { model(context, it) }
 
     /** The keyboard's speech service: [phone]'s own, with ours in front for the languages chosen. */
     fun service(

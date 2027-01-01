@@ -176,12 +176,14 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
     private val SpeechModel.title: Int
         get() = when (this) {
             SpeechModel.RUSSIAN_ENGLISH -> R.string.voice_model_ru_en
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> R.string.voice_model_ru_en_light
             SpeechModel.HEBREW -> R.string.voice_model_he
         }
 
     private val SpeechModel.does: Int
         get() = when (this) {
             SpeechModel.RUSSIAN_ENGLISH -> R.string.voice_model_ru_en_does
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> R.string.voice_model_ru_en_light_does
             SpeechModel.HEBREW -> R.string.voice_model_he_does
         }
 

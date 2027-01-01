@@ -97,6 +97,7 @@ class VoiceScreenshotTest {
     @Test fun unfitEnglish() = ownPage("en", Look.LIGHT, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.PROCESSOR } }
     @Test fun unfitRussian() = ownPage("ru", Look.LIGHT, "own_unfit") { unfits[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.Unfit.MEMORY }
     @Test fun unfitHebrew() = ownPage("he", Look.RTL, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.MEMORY } }
+    @Test fun ownLightRussian() = ownPage("ru", Look.LIGHT, "own_light") { states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = SpeechModels.State.Installed() }
     @Test fun ownOffer() = panel("own_offer", "en", Look.LIGHT, State.Off, offer = SpeechModel.RUSSIAN_ENGLISH)
     @Test fun ownOfferHebrew() = panel("own_offer", "he", Look.RTL, State.Unavailable(VoiceRoute.NoLanguage), offer = SpeechModel.HEBREW)
     @Test fun ownOfferLargest() = panel("own_offer_largest", "ru", Look.LARGEST_FONT, State.Failed(SpeechError.NOTHING_HEARD), offer = SpeechModel.RUSSIAN_ENGLISH)

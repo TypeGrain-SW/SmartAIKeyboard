@@ -78,10 +78,12 @@
     <string name="voice_own_not_yet">Typegrain\'s models cannot be downloaded yet. This phone\'s speech recognition is used.</string>
     <string name="voice_own_unfit">Typegrain\'s models do not run on this phone. This phone\'s speech recognition is used.</string>
     <string name="voice_models_section">Typegrain\'s models</string>
-    <string name="voice_model_ru_en">Russian and English</string>
+    <string name="voice_model_ru_en">Russian and English, more accurate</string>
+    <string name="voice_model_ru_en_light">Russian and English, smaller and faster</string>
     <string name="voice_model_he">Hebrew (beta)</string>
-    <string name="voice_model_ru_en_does">Writes after each pause, with punctuation.</string>
-    <string name="voice_model_he_does">Shows the words while you speak, with little punctuation. It still makes many mistakes.</string>
+    <string name="voice_model_ru_en_does">Writes after each pause, with punctuation. Larger, and needs more memory.</string>
+    <string name="voice_model_ru_en_light_does">Writes after each pause, with punctuation. Makes a few more mistakes. If you have both models, the more accurate one is used.</string>
+    <string name="voice_model_he_does">Writes after each pause, with punctuation. It still makes many mistakes.</string>
     <!-- %1$s: a size ("248 MB"). -->
     <string name="voice_model_size">Size: %1$s</string>
     <string name="voice_model_here">Ready, on this phone</string>
@@ -93,7 +95,7 @@
     <string name="voice_model_gb">%1$d GB</string>
     <!-- %1$s: a model's languages ("Russian and English"). -->
     <string name="voice_model_remove_title">Remove the model \"%1$s\"?</string>
-    <string name="voice_model_remove_text">This frees %1$s. This phone\'s speech recognition is then used for its languages.</string>
+    <string name="voice_model_remove_text">This frees %1$s. Languages left without a model then use this phone\'s speech recognition.</string>
     <string name="voice_lang_own">ready, with Typegrain\'s model</string>
     <!-- A button under the microphone; %1$s: a size ("248 MB"). It opens the settings, where the download is. -->
     <string name="voice_own_offer">Get Typegrain\'s model (%1$s)</string>

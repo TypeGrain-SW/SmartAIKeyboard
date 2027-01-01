@@ -12,7 +12,10 @@ import java.util.concurrent.TimeUnit
 internal fun ownSpeechOfThisPhone(context: Context, files: ModelFiles, meter: RunMeter? = null): OwnSpeech {
     val main = Handler(Looper.getMainLooper())
     return OwnSpeech(
-        loader = SherpaLoader { SpeechLibrary.shared.load() == SpeechLibrary.Outcome.READY },
+        loader = EachByItsLibrary(
+            sherpa = SherpaLoader { SpeechLibrary.shared.load() == SpeechLibrary.Outcome.READY },
+            tiny = TinyLoader({ SpeechLibrary.light.load() == SpeechLibrary.Outcome.READY }),
+        ),
         worker = OneThread(),
         answers = { main.post(it) },
         memory = phoneMemory(context),

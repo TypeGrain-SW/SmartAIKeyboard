@@ -10,9 +10,9 @@ import kotlin.system.exitProcess
  * Runs the app's own speech recognition (voice/own, the very same classes) on a PC with the real models, on
  * recorded sentences whose text is known, and counts the wrong words. See README.md. Not part of the app.
  *
- * Arguments: gigaam|hebrew, the model's folder, a list (one a line: a 16 kHz 16-bit mono WAV file, a tab, its
+ * Arguments: gigaam|tiny|tinyhebrew, the model's folder, a list (one a line: a 16 kHz 16-bit mono WAV file, a tab, its
  * text), the file for the results, and any of
- *   detector=<file>  pieces=<file>  words=<file, one a line>  dictionary=<file, the word first in each line>
+ *   language=<"ru", for the light models>  detector=<file, for gigaam>  words=<file, one a line>  dictionary=<file, the word first in each line>
  *   part=<n>/<of>    only every <of>-th sentence, to run several parts at once
  *   join=<n>         <n> sentences in one go, without a stop between them
  *   gain=<x>         the sound made louder or quieter first
@@ -23,13 +23,15 @@ fun main(args: Array<String>) {
     val options = args.drop(4).associate { it.substringBefore('=') to it.substringAfter('=', "") }
     // Windows has an old onnxruntime.dll of its own, which it would take instead: load ours by its place.
     val native = File(checkNotNull(System.getProperty("java.library.path")))
-    System.load(File(native, "onnxruntime.dll").path)
+    if (kind == "gigaam") System.load(File(native, "onnxruntime.dll").path) else System.load(File(native, "typegrain_tinyasr.dll").path)
     val folder = File(dir)
     val model = when (kind) {
         "gigaam" -> OwnModel.gigaAm(folder, File(options.getValue("detector")))
-        "hebrew" -> OwnModel.hebrew(folder, File(options.getValue("pieces")))
-        else -> error("gigaam or hebrew")
+        "tiny" -> OwnModel.tiny(folder)
+        "tinyhebrew" -> OwnModel.tinyHebrew(folder)
+        else -> error("gigaam, tiny or tinyhebrew")
     }
+    val language = options["language"].orEmpty()
     val dictionary = options["dictionary"]?.let { file -> File(file).useLines { l -> l.map { it.substringBefore('\t').substringBefore(' ') }.toHashSet() } }
     val hints = Hints(options["words"]?.let { File(it).readLines() }.orEmpty()) { dictionary == null || it in dictionary }
     val gain = options["gain"]?.toFloat() ?: 1f
@@ -42,21 +44,21 @@ fun main(args: Array<String>) {
                 for ((sound, _) in some) { sound.copyInto(all, at); at += sound.size }
             } to some.joinToString(" ") { it.second }
         }
-    if ("cancel" in options) return cancelTest(model, hints, sentences.first().first)
+    if ("cancel" in options) return cancelTest(model, hints, language, sentences.first().first)
 
-    val speech = OwnSpeech(SherpaLoader { true }, AtOnce, answers = { it() }, memory = { OwnSpeech.Memory(16_000, 8_000) })
+    val speech = OwnSpeech(EachByItsLibrary(SherpaLoader { true }, TinyLoader({ true })), AtOnce, answers = { it() }, memory = { OwnSpeech.Memory(16_000, 8_000) })
     var wrong = 0
     var words = 0
     var pieces = 0
     var nanos = 0L
     var seconds = 0.0
     // Loads the model, so that its time is not counted.
-    speech.listen(model, hints) { if (it is SpeechEvent.Failed) error(it.why) }.finish()
+    speech.listen(model, hints, language) { if (it is SpeechEvent.Failed) error(it.why) }.finish()
     File(out).printWriter().use { file ->
         for ((sound, text) in sentences) {
             val heard = mutableListOf<String>()
             val began = System.nanoTime()
-            val listening = speech.listen(model, hints) {
+            val listening = speech.listen(model, hints, language) {
                 if (it is SpeechEvent.Final) heard += it.text
                 if (it is SpeechEvent.Failed) error(it.why)
             }
@@ -71,7 +73,7 @@ fun main(args: Array<String>) {
             file.println("$text\t$said")
         }
     }
-    println("$kind ${options.filterKeys { it in setOf("part", "join", "gain") }} sentences ${sentences.size} pieces $pieces " +
+    println("$kind ${options.filterKeys { it in setOf("part", "join", "gain", "language") }} sentences ${sentences.size} pieces $pieces " +
         "wrong $wrong of $words = %.2f%% time per second %.3f".format(100.0 * wrong / words, nanos / 1e9 / seconds))
     exitProcess(0)
 }
@@ -83,12 +85,12 @@ private object AtOnce : OwnSpeech.Worker {
 }
 
 /** With the app's own thread: cancels in the middle of speech and listens again. */
-private fun cancelTest(model: OwnModel, hints: Hints, sound: FloatArray) {
-    val speech = OwnSpeech(SherpaLoader { true }, OneThread(), answers = { it() }, memory = { OwnSpeech.Memory(16_000, 8_000) })
+private fun cancelTest(model: OwnModel, hints: Hints, language: String, sound: FloatArray) {
+    val speech = OwnSpeech(EachByItsLibrary(SherpaLoader { true }, TinyLoader({ true })), OneThread(), answers = { it() }, memory = { OwnSpeech.Memory(16_000, 8_000) })
     val late = java.util.concurrent.atomic.AtomicInteger()
     for (turn in 0 until 6) {
         val cancelled = java.util.concurrent.atomic.AtomicBoolean()
-        val first = speech.listen(model, hints) { if (cancelled.get()) late.incrementAndGet() }
+        val first = speech.listen(model, hints, language) { if (cancelled.get()) late.incrementAndGet() }
         first.feed(sound)
         first.finish()
         Thread.sleep(if (turn == 0) 4000L else 150L * turn)
@@ -97,7 +99,7 @@ private fun cancelTest(model: OwnModel, hints: Hints, sound: FloatArray) {
         first.cancel()
         val done = java.util.concurrent.CountDownLatch(1)
         val returned = System.nanoTime()
-        speech.listen(model, hints) { if (it == SpeechEvent.Ended) done.countDown() }.finish()
+        speech.listen(model, hints, language) { if (it == SpeechEvent.Ended) done.countDown() }.finish()
         check(done.await(60, java.util.concurrent.TimeUnit.SECONDS))
         println("cancel returned after %.2f ms, ready again after %.0f ms".format((returned - t) / 1e6, (System.nanoTime() - t) / 1e6))
     }

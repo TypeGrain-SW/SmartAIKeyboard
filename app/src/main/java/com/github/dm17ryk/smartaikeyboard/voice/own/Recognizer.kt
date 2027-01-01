@@ -1,24 +1,36 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
 /**
- * The models as [OwnSpeech] uses them; [SherpaLoader] has the real ones, the tests have their own.
+ * The models as [OwnSpeech] uses them; [SherpaLoader] and [TinyLoader] have the real ones, the tests have their own.
  * All of it is called on one thread.
  */
 internal interface ModelLoader {
-    /** Whether the library is there. May take a moment the first time. */
-    fun hasLibrary(): Boolean
+    /** Whether the library that runs [model] is there. May take a moment the first time. */
+    fun hasLibrary(model: OwnModel): Boolean
 
     /** Loads [model]; throws when it cannot. */
     fun load(model: OwnModel): LoadedModel
+}
+
+/** Each model by the library its files are for. */
+internal class EachByItsLibrary(private val sherpa: ModelLoader, private val tiny: ModelLoader) : ModelLoader {
+    private fun of(model: OwnModel) = when (model.parts) {
+        is OwnModel.Parts.Sherpa -> sherpa
+        is OwnModel.Parts.Tiny -> tiny
+    }
+
+    override fun hasLibrary(model: OwnModel) = of(model).hasLibrary(model)
+
+    override fun load(model: OwnModel) = of(model).load(model)
 }
 
 internal sealed interface LoadedModel {
     fun release()
 }
 
-/** A model with live text. */
+/** A model with live text. No model has it now; TinyASR's can, and will be the next (#1198). */
 internal interface LiveModel : LoadedModel {
-    fun open(hints: Hints): LiveStream
+    fun open(language: String, hints: Hints): LiveStream
 }
 
 internal interface LiveStream {
@@ -38,7 +50,8 @@ internal interface LiveStream {
 internal interface PauseModel : LoadedModel {
     val detector: SpeechDetector
 
-    fun recognize(samples: FloatArray): String
+    /** The text of a piece in [language] ("ru"); the model may prefer the user's words of [hints]. */
+    fun recognize(samples: FloatArray, language: String, hints: Hints): String
 }
 
 internal interface SpeechDetector {

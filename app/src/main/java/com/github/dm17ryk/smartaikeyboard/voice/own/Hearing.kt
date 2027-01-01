@@ -82,7 +82,8 @@ internal class LiveHearing(
 
 internal class PauseHearing(
     private val model: PauseModel,
-    hints: Hints,
+    private val language: String,
+    private val hints: Hints,
     /** Whether nobody waits for the text any more: a piece takes a second or more to recognize. */
     private val isOver: () -> Boolean,
     private val tell: (SpeechEvent) -> Unit,
@@ -106,7 +107,7 @@ internal class PauseHearing(
 
     private fun recognize(piece: FloatArray) {
         if (isOver()) return
-        tell(SpeechEvent.Final(own.fix(model.recognize(Level.whole(piece)).trim())))
+        tell(SpeechEvent.Final(own.fix(model.recognize(Level.whole(piece), language, hints).trim())))
     }
 
     override fun finish() {

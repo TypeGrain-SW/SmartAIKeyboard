@@ -68,7 +68,8 @@ internal class ModelFiles(private val lists: Map<String, List<Expected>> = KNOWN
         const val DIR = "own_speech"
 
         const val GIGAAM = "gigaam-v4"
-        const val HEBREW = "zipformer2-he"
+        const val TINY = "tinyasr-en-ru-uk"
+        const val TINY_HEBREW = "tinyasr-he"
 
         @Suppress("MaxLineLength")
         val KNOWN = mapOf(
@@ -79,12 +80,13 @@ internal class ModelFiles(private val lists: Map<String, List<Expected>> = KNOWN
                 Expected("tokens.txt", 9_982, "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"),
                 Expected("silero_vad.int8.onnx", 212_860, "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"),
             ),
-            HEBREW to listOf(
-                Expected("encoder.int8.onnx", 70_478_964, "6c6febcb74a09435315a1d872a6539f6e7fc2c333533f14c74edc0e85c49ffcd"),
-                Expected("decoder.int8.onnx", 1_049_105, "feb03e7c8aa761593a9284a6fa1e91259be3702de75f630062256c1a59c5a906"),
-                Expected("joiner.int8.onnx", 771_805, "1d2c6d8e6dabc5eb52de52e95718e9bdfbffbfe7ead3808fb5ffd74e83bd9cae"),
-                Expected("tokens.txt", 17_086, "e4ebb5e72a6aeef47437a55fa2308ebbedb7c51c557de7a89bf965c23ea9af4a"),
-                Expected("bpe.vocab", 39_121, "9e6534080d66310a383c77dde1fa26e04c1c53162a7de734b559181a1d4a422e"),
+            TINY to listOf(
+                Expected("en-ru-uk.tzf", 38_257_705, "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"),
+                Expected("silero_vad.onnx", 2_204_103, "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"),
+            ),
+            TINY_HEBREW to listOf(
+                Expected("he.tzf", 42_249_722, "5e31c234cc34fa53237b0064ddf077f2d82379948b7897390817b63c9e6e02bf"),
+                Expected("silero_vad.onnx", 2_204_103, "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"),
             ),
         )
     }

@@ -184,6 +184,15 @@ class OpenSourceNoticesTest {
         }
     }
 
+    @Test
+    fun `TinyASR is credited with its license text, and what its models were trained on`() {
+        assertTrue(find("../native/tinyasr/Cargo.toml", "native/tinyasr/Cargo.toml").isFile)
+        val library = credits.single { it.name == "TinyASR" }
+        assertFalse(library.isData)
+        assertTrue("Apache License" in File(assets, library.files.single()).readText())
+        assertTrue(credits.any { "TinyASR speech models" in it.name && "YODAS v3" in it.note && "CC BY 3.0" in it.note })
+    }
+
     /**
      * The "group:name" of every dependency the app ships, read from app/build.gradle.kts and the
      * version catalog. Test-only and project dependencies are not shipped (or are our own code).

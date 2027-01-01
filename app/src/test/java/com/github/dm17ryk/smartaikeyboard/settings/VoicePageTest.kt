@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.own.FakeSpeechModels
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
+import com.github.dm17ryk.smartaikeyboard.voice.own.ModelFiles
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.Problem
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.State
@@ -134,7 +135,7 @@ class VoicePageTest {
         assertEquals(listOf(true, false), page.engines().map { it.isEnabled })
         val shown = page.shown()
         assertTrue(shown.toString(), text(R.string.voice_own_not_yet) in shown)
-        for (name in listOf(R.string.voice_model_ru_en, R.string.voice_model_he)) assertTrue(text(name) in shown)
+        for (name in listOf(R.string.voice_model_ru_en, R.string.voice_model_ru_en_light, R.string.voice_model_he)) assertTrue(text(name) in shown)
         assertTrue(text(R.string.voice_model_size, app.size(SpeechModel.HEBREW.bytes)) in shown)
         assertFalse(text(R.string.packs_download) in shown)
     }
@@ -144,7 +145,7 @@ class VoicePageTest {
         models.offers[SpeechModel.HEBREW] = 72_000_000
         val page = open(SettingsPage.VOICE)
         assertTrue(page.engines().all { it.isEnabled })
-        assertTrue("the other one says it itself", text(R.string.voice_model_not_yet) in page.shown())
+        assertTrue("the others say it themselves", text(R.string.voice_model_not_yet) in page.shown())
         page.tap(R.string.packs_download)
         models.set(SpeechModel.HEBREW, State.Downloading(0, 72_000_000))
         assertTrue(text(R.string.packs_downloading) in page.shown())
@@ -177,6 +178,23 @@ class VoicePageTest {
     }
 
     @Test
+    fun `of two models for a language the more accurate one is used, else the light one`() {
+        prefs.ownEngine = true
+        models.offers[SpeechModel.RUSSIAN_ENGLISH] = 248_000_000
+        models.offers[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = 40_000_000
+        assertEquals(248_000_000L, OwnVoice.offerFor(app, "ru"))
+        models.states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = State.Installed()
+        assertEquals(ModelFiles.TINY, OwnVoice.modelFor(app, "ru-RU")?.name)
+        assertEquals("one is enough", null, OwnVoice.offerFor(app, "ru"))
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = State.Installed()
+        assertEquals(ModelFiles.GIGAAM, OwnVoice.modelFor(app, "ru-RU")?.name)
+        models.unfits[SpeechModel.RUSSIAN_ENGLISH] = Unfit.MEMORY
+        assertEquals(ModelFiles.TINY, OwnVoice.modelFor(app, "en-US")?.name)
+        models.states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = State.Absent()
+        assertEquals("the one that fits", 40_000_000L, OwnVoice.offerFor(app, "en"))
+    }
+
+    @Test
     fun `a model is removed after a question, and its languages go back to the phone's recognizer`() {
         prefs.ownEngine = true
         models.states[SpeechModel.HEBREW] = State.Installed()
@@ -199,13 +217,13 @@ class VoicePageTest {
         val processor = open(SettingsPage.VOICE)
         assertEquals(listOf(true, false), processor.engines().map { it.isEnabled })
         assertTrue(text(R.string.voice_own_unfit) in processor.shown())
-        assertEquals(2, processor.shown().count { it == text(R.string.voice_model_processor) })
+        assertEquals(3, processor.shown().count { it == text(R.string.voice_model_processor) })
         assertFalse(text(R.string.packs_download) in processor.shown())
         models.unfits.clear()
         models.unfits[SpeechModel.RUSSIAN_ENGLISH] = Unfit.MEMORY
         val memory = open(SettingsPage.VOICE)
-        assertEquals("Hebrew runs on it", listOf(true, true), memory.engines().map { it.isEnabled })
+        assertEquals("the light ones run on it", listOf(true, true), memory.engines().map { it.isEnabled })
         assertTrue(text(R.string.voice_model_memory, "4 GB") in memory.shown())
-        assertEquals(1, memory.shown().count { it == text(R.string.packs_download) })
+        assertEquals(2, memory.shown().count { it == text(R.string.packs_download) })
     }
 }

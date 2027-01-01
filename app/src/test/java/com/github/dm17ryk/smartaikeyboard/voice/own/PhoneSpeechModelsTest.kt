@@ -21,10 +21,11 @@ class PhoneSpeechModelsTest {
         model.id to model.files(File("x")).files.map { ModelFiles.Expected(it.name, it.name.length.toLong(), "") }
     }
     private var processor: SpeechLibrary.Outcome? = null
+    private var tinyLibrary: SpeechLibrary.Outcome? = null
     private var memory = OwnSpeech.Memory(total = 7_400, free = 3_000)
     private val tasks = mutableListOf<() -> Unit>()
     private val models by lazy {
-        PhoneSpeechModels(folder.root, ModelFiles(list), { processor }, { memory }, { tasks += it }, { it() })
+        PhoneSpeechModels(folder.root, ModelFiles(list), { if (it.parts is OwnModel.Parts.Tiny) processor ?: tinyLibrary else processor }, { memory }, { tasks += it }, { it() })
     }
 
     private fun put(model: SpeechModel) = model.files(folder.root).files.forEach {
@@ -33,11 +34,13 @@ class PhoneSpeechModelsTest {
     }
 
     @Test
-    fun `each keyboard language has its model, and other languages have none`() {
-        for (tag in listOf("ru", "en", "ru-RU", "en-GB")) assertEquals(SpeechModel.RUSSIAN_ENGLISH, SpeechModel.of(tag))
-        for (tag in listOf("he", "iw", "he-IL")) assertEquals(SpeechModel.HEBREW, SpeechModel.of(tag))
-        assertNull(SpeechModel.of("de"))
-        assertNull(SpeechModel.of(""))
+    fun `each keyboard language has its models, the more accurate one first, and other languages have none`() {
+        for (tag in listOf("ru", "en", "ru-RU", "en-GB")) {
+            assertEquals(listOf(SpeechModel.RUSSIAN_ENGLISH, SpeechModel.RUSSIAN_ENGLISH_LIGHT), SpeechModel.of(tag))
+        }
+        for (tag in listOf("he", "iw", "he-IL")) assertEquals(listOf(SpeechModel.HEBREW), SpeechModel.of(tag))
+        // Ukrainian is in the light model's file, and was not measured.
+        for (tag in listOf("de", "uk", "")) assertEquals(emptyList<SpeechModel>(), SpeechModel.of(tag))
     }
 
     @Test
@@ -46,7 +49,7 @@ class PhoneSpeechModelsTest {
         put(SpeechModel.HEBREW)
         assertEquals(State.Installed(), models.state(SpeechModel.HEBREW))
         assertEquals(State.Absent(), models.state(SpeechModel.RUSSIAN_ENGLISH))
-        File(folder.root, "${SpeechModel.HEBREW.id}/tokens.txt").appendText("x")
+        File(folder.root, "${SpeechModel.HEBREW.id}/he.tzf").appendText("x")
         assertEquals(State.Absent(), models.state(SpeechModel.HEBREW))
     }
 
@@ -65,9 +68,17 @@ class PhoneSpeechModelsTest {
         for (model in SpeechModel.entries) assertNull(models.unfit(model))
         memory = OwnSpeech.Memory(total = 2_800, free = 1_000) // a phone sold with 3 GB
         assertEquals(Unfit.MEMORY, models.unfit(SpeechModel.RUSSIAN_ENGLISH))
-        assertNull(models.unfit(SpeechModel.HEBREW))
-        memory = OwnSpeech.Memory(total = 1_800, free = 900)
-        assertEquals(Unfit.MEMORY, models.unfit(SpeechModel.HEBREW))
+        val light = listOf(SpeechModel.RUSSIAN_ENGLISH_LIGHT, SpeechModel.HEBREW)
+        for (model in light) assertNull(models.unfit(model))
+        memory = OwnSpeech.Memory(total = 1_800, free = 400, smallPhone = true) // 2 GB, and Android counts it as small
+        assertEquals(Unfit.MEMORY, models.unfit(SpeechModel.RUSSIAN_ENGLISH))
+        for (model in light) assertNull(models.unfit(model))
+        memory = OwnSpeech.Memory(total = 900, free = 300, smallPhone = true)
+        for (model in light) assertEquals(Unfit.MEMORY, models.unfit(model))
+        memory = OwnSpeech.Memory(total = 7_400, free = 3_000)
+        tinyLibrary = SpeechLibrary.Outcome.MISSING
+        assertNull("each library for itself", models.unfit(SpeechModel.RUSSIAN_ENGLISH))
+        for (model in light) assertEquals(Unfit.PROCESSOR, models.unfit(model))
         processor = SpeechLibrary.Outcome.WRONG_PROCESSOR
         for (model in SpeechModel.entries) assertEquals(Unfit.PROCESSOR, models.unfit(model))
     }

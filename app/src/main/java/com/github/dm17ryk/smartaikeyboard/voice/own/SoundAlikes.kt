@@ -1,29 +1,5 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
-/** The user's own words as hints for the search of a model that writes words in pieces (#998). */
-internal object HintWords {
-    /** With more words the search gets slower and finds words nobody said; measured with 212. */
-    const val MOST = 200
-    private const val LONGEST = 40
-    private const val WORD_START = "\u2581"
-
-    /**
-     * The words of [words] that can be written with [pieces]. The others must not reach the library: one
-     * of them makes it drop all hints, and it writes them into the phone's log.
-     */
-    fun usable(words: List<String>, pieces: Set<String>): List<String> = words.asSequence()
-        .map { it.trim() }
-        .filter { word ->
-            word.length in 2..LONGEST && word.all { it.isLetter() && it.toString() in pieces } &&
-                (WORD_START in pieces || WORD_START + word.first() in pieces)
-        }
-        .distinct().take(MOST).toList()
-
-    /** The pieces in a model's list: one a line, then a space or a tab and its number. */
-    fun pieces(lines: Sequence<String>): Set<String> =
-        lines.map { it.substringBefore('\t').substringBefore(' ') }.filter { it.isNotEmpty() }.toSet()
-}
-
 /**
  * Puts the user's own Russian words right after recognition (#998), for GigaAM, which takes no hints: a word
  * that no dictionary knows and that sounds like one of the user's words is that word ("Качама" is "Кочамо").
