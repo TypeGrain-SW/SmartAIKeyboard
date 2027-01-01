@@ -18,6 +18,8 @@ enum class SpeechError {
     BUSY,
     /** This phone has no such recognizer. */
     NO_RECOGNIZER,
+    /** What was ready is written, but not all that was said (#1222). */
+    CUT_SHORT,
     /** Anything else: the speech service failed, or did not answer. */
     SERVICE,
 }

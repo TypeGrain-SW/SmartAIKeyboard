@@ -9,6 +9,8 @@ package com.github.dm17ryk.smartaikeyboard.voice
  *   or by silence: an utterance in which nothing was heard. [Listener.onEnd] comes once, except after [cancel].
  * - Words the user has seen are not lost: when an utterance ends in an error or without an answer, its last
  *   partial text is its segment.
+ * - After [stop], or when the microphone is taken away, it waits for the rest as long as there is progress. What is
+ *   ready in the end is told, and that something is missing too ([SpeechError.CUT_SHORT]).
  * - A recognizer may answer late or twice: what does not belong to the utterance going on is let go.
  * - A recognizer whose service went away (error 11) is opened again, once in a session (#1222).
  * - [mayListen] is asked right before the microphone opens, for every utterance: when it says no, it ends.
@@ -31,6 +33,9 @@ class VoiceSession(
 
         /** The microphone is off for a moment: the recognizer is opened again. */
         fun onReopening() = Unit
+
+        /** The microphone is gone; what it heard is still being written. */
+        fun onWriting() = Unit
 
         /** The segment being spoken, as understood so far. */
         fun onPartial(text: String)
@@ -64,6 +69,9 @@ class VoiceSession(
     /** Something of it came back as text. */
     val wrote: Boolean get() = segments > 0
 
+
+    /** Why the microphone went off, when it was not the user: told at the end, after what was still written. */
+    private var lost: SpeechError? = null
     private var startedAt = 0L
     private var stopTimer: () -> Unit = {}
 
@@ -86,14 +94,23 @@ class VoiceSession(
             State.STARTING -> end(null) // nothing can have been said yet
             State.LISTENING -> {
                 state = State.STOPPING
-                restartTimer(recognition?.finalMs ?: FINAL_MS) {
-                    finishSegment("")
-                    end(null)
-                }
+                waitForRest()
                 recognition?.stop()
             }
             State.STOPPING, State.ENDED -> Unit
         }
+    }
+
+    private fun waitForRest() = restartTimer(recognition?.finalMs ?: FINAL_MS) {
+        finishSegment("")
+        end(missing(SpeechError.SERVICE))
+    }
+
+    /** How it ends when the rest did not come because of [why]; null where the recognizer may have had nothing more to say. */
+    private fun missing(why: SpeechError): SpeechError? = lost ?: when {
+        recognition?.tellsItsEnd != true -> null
+        segments > 0 -> SpeechError.CUT_SHORT
+        else -> why
     }
 
     /** Ends at once: nothing more is told, not even [Listener.onEnd]. */
@@ -105,7 +122,8 @@ class VoiceSession(
     }
 
     private fun listen() {
-        if (!mayListen()) return end(null)
+        // No microphone opens for what was recorded before it went off.
+        if (recognition?.isOnlyWriting != true && !mayListen()) return end(null)
         val mine = ++utterance
         partial = ""
         restartTimer(READY_MS) {
@@ -136,6 +154,21 @@ class VoiceSession(
                 listener.onPartial(text)
             }
 
+            override fun onProgress() {
+                if (current() && state == State.STOPPING) waitForRest()
+            }
+
+            override fun onMicrophoneLost(code: Int) {
+                if (!current()) return
+                opened()
+                if (state != State.LISTENING) return
+                state = State.STOPPING
+                lost = SpeechErrors.of(code)
+                log(line("error") + listOf("code" to code, "sound" to sound, "ms" to timer.now() - startedAt))
+                waitForRest()
+                listener.onWriting()
+            }
+
             override fun onFinal(text: String) {
                 if (current()) heard(text)
             }
@@ -161,7 +194,7 @@ class VoiceSession(
         val some = finishSegment(text)
         if (state == State.ENDED) return // cancelled by the one who got the segment
         when {
-            stopping || state == State.STOPPING -> end(null)
+            stopping || state == State.STOPPING -> end(lost)
             some -> again(0)
             else -> end(if (segments == 0) SpeechError.NOTHING_HEARD else null)
         }
@@ -180,7 +213,7 @@ class VoiceSession(
         val some = finishSegment("")
         if (state == State.ENDED) return
         when {
-            stopping || state == State.STOPPING -> end(null)
+            stopping || state == State.STOPPING -> end(missing(error))
             code == SpeechErrors.SERVER_DISCONNECTED && !reopened -> reopen()
             // Nothing understood of the words shown, which are kept: as good as an end of the utterance.
             error == SpeechError.NOTHING_HEARD && some -> again(0)

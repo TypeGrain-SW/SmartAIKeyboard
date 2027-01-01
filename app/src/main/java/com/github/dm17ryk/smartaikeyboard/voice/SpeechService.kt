@@ -100,6 +100,12 @@ interface SpeechRecognition {
     /** How long the last text may take after [stop]. */
     val finalMs: Long get() = VoiceSession.FINAL_MS
 
+    /** It always tells when all is written after [stop]: when it does not in time, words are missing. */
+    val tellsItsEnd: Boolean get() = false
+
+    /** The microphone is off, and only what it heard before is still told. */
+    val isOnlyWriting: Boolean get() = false
+
     interface Listener {
         /** The microphone is open: the user may speak. */
         fun onReady()
@@ -112,6 +118,12 @@ interface SpeechRecognition {
 
         /** What was understood so far; it may still change. */
         fun onPartial(text: String)
+
+        /** Something more was done of what is still to be written after the microphone went off. */
+        fun onProgress() = Unit
+
+        /** The microphone is gone, for the reason [code] ([SpeechErrors]); what it heard before is still told. */
+        fun onMicrophoneLost(code: Int) = Unit
 
         /** The utterance as understood in the end; blank when nothing was. */
         fun onFinal(text: String)

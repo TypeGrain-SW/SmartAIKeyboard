@@ -25,6 +25,8 @@
     <string name="voice_busy">Speech recognition is busy. Try again in a moment.</string>
     <string name="voice_no_recognizer">This phone has no speech recognition that Typegrain can use.</string>
     <string name="voice_failed">Speech recognition stopped working. Try again.</string>
+    <!-- After a stop, when not all was recognized (#1222): what was ready is in the field. -->
+    <string name="voice_cut_short">The end of what you said may be missing.</string>
     <string name="voice_start">Start listening</string>
     <string name="voice_stop">Stop listening</string>
     <string name="voice_allow">Set up</string>

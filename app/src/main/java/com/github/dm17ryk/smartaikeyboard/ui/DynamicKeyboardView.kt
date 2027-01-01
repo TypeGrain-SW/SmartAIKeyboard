@@ -1426,7 +1426,9 @@ class DynamicKeyboardView(
                     longAfter = style.longPressMs.toLong()
                     handler.postDelayed(longPressRunnable, longAfter)
                 }
-                MotionEvent.ACTION_MOVE -> { if (longTriggered && options.isNotEmpty()) popup.selectByTouch(ev.rawX, ev.rawY) }
+                MotionEvent.ACTION_MOVE -> {
+                    if (longTriggered && options.isNotEmpty() && popup.isOpenFor(cell)) popup.selectByTouch(ev.rawX, ev.rawY)
+                }
                 MotionEvent.ACTION_UP -> {
                     buttonBg.isPressed = false
                     handler.removeCallbacks(longPressRunnable)
@@ -1436,6 +1438,8 @@ class DynamicKeyboardView(
                         popup.hideAll()
                     }
                     if (longTriggered && options.isNotEmpty()) {
+                        // Another finger's key closed this grid: there is nothing to pick from any more (#1222).
+                        if (!popup.isOpenFor(cell)) return@setOnTouchListener true
                         val open = mic
                         val at = popup.pickedIndex() - if (open != null) 1 else 0
                         val picked = popup.getSelected()

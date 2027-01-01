@@ -21,6 +21,7 @@
     <string name="voice_busy">זיהוי הדיבור עסוק. נסו שוב בעוד רגע.</string>
     <string name="voice_no_recognizer">אין בטלפון הזה זיהוי דיבור ש-Typegrain יכולה להשתמש בו.</string>
     <string name="voice_failed">זיהוי הדיבור הפסיק לפעול. נסו שוב.</string>
+    <string name="voice_cut_short">ייתכן שסוף הדברים שאמרתם חסר.</string>
     <string name="voice_start">התחלת ההקשבה</string>
     <string name="voice_stop">הפסקת ההקשבה</string>
     <string name="voice_allow">הגדרה</string>

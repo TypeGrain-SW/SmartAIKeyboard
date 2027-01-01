@@ -84,7 +84,9 @@ class VoicePanelServiceTest {
         idle()
     }
 
-    private fun comma(): View = descendants(keyboard.keysContainer).filterIsInstance<TextView>().first { it.text.toString() == "," }
+    private fun comma(): View = key(",")
+
+    private fun key(label: String): View = descendants(keyboard.keysContainer).filterIsInstance<TextView>().first { it.text.toString().equals(label, ignoreCase = true) }
         .let { text ->
             // The touch is taken by the key's background, next to its text.
             generateSequence(text.parent as? View) { it.parent as? View }
@@ -359,5 +361,42 @@ class VoicePanelServiceTest {
         assertEquals(SettingsPage.VOICE.name, shadowOf(app).nextStartedActivity.getStringExtra(SettingsActivity.EXTRA_PAGE))
         assertEquals(emptyList<String>(), models.calls)
         assertFalse(VoicePrefs(app).ownEngine)
+    }
+
+    private fun pass(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+
+    /** All keys share one popup: a second finger's key closes the comma's grid, and the microphone in it. */
+    @Test
+    fun `letting go of the comma after another key closed its grid does nothing`() {
+        allow()
+        val comma = comma()
+        val other = key("g")
+        touch(comma, MotionEvent.ACTION_DOWN)
+        pass(1500)
+        touch(other, MotionEvent.ACTION_DOWN)
+        touch(other, MotionEvent.ACTION_UP)
+        pass(500)
+        touch(comma, MotionEvent.ACTION_UP)
+        idle()
+        assertNull(panel)
+        assertEquals(0, speech.questions.size + speech.opened.size)
+    }
+
+    @Test
+    fun `letting go of the comma while another key's grid is open does nothing to either`() {
+        allow()
+        val comma = comma()
+        val other = key("e")
+        touch(comma, MotionEvent.ACTION_DOWN)
+        pass(1500)
+        touch(other, MotionEvent.ACTION_DOWN)
+        pass(1500)
+        touch(comma, MotionEvent.ACTION_UP)
+        idle()
+        assertNull(panel)
+        assertEquals(0, speech.questions.size + speech.opened.size)
+        touch(other, MotionEvent.ACTION_UP)
+        idle()
+        assertNull(panel)
     }
 }

@@ -49,7 +49,7 @@ class VoiceTyping(
         /** The user may speak; [text] is what was understood of the segment so far. */
         class Listening(val text: String) : State
 
-        /** Stopped by the user: the last words are still on their way. */
+        /** Stopped by the user, or the microphone was taken away: the last words are still on their way. */
         class Finishing(val text: String) : State
 
         /** It cannot listen: [route] says why, and what would help. */
@@ -162,6 +162,10 @@ class VoiceTyping(
 
             override fun onReopening() {
                 if (mine == run) tell(State.Starting)
+            }
+
+            override fun onWriting() {
+                if (mine == run) tell(State.Finishing((state as? State.Listening)?.text.orEmpty()))
             }
 
             override fun onPartial(text: String) {

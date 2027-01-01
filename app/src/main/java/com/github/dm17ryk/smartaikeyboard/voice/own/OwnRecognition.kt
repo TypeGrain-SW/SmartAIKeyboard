@@ -16,6 +16,8 @@ import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
  * microphone and the engine go on between them, so nothing said meanwhile is lost, and what is ready before the
  * next utterance is asked for waits for it.
  *
+ * What was recorded is recognized to the end also when the microphone is taken away; the reason is told after it.
+ *
  * The microphone is free at once with [stop], [cancel] and [close], and when the engine ends.
  */
 internal class OwnRecognition(
@@ -31,26 +33,43 @@ internal class OwnRecognition(
     /** Answers that came before their utterance was asked for. */
     private val waiting = ArrayDeque<(SpeechRecognition.Listener) -> Unit>()
 
-    /** After [stop]: the texts still coming are one answer. */
+    /** After [stop], or without the microphone: the texts still coming are one answer, shown as it grows. */
     private var isStopping = false
     private val last = mutableListOf<String>()
+
+    /** What the model shows of the piece after [last]. */
+    private var live = ""
+    private val shown: String get() = (last + live).filter { it.isNotBlank() }.joinToString(" ")
+
+    /** Why the microphone is gone, by Android's number. */
+    private var lost: Int? = null
+
+    /** Sound came in, and not only the zeros that Android gives while another app has the microphone; set on the microphone's thread. */
+    @Volatile
+    private var hasSound = false
 
     /** What belongs to an older listening is let go. */
     private var run = 0
 
     /** A model may have to be loaded first, and of its text the user may have seen nothing yet. */
     override val finalMs: Long get() = FINAL_MS
+    override val tellsItsEnd: Boolean get() = true
+    override val isOnlyWriting: Boolean get() = lost != null
 
     override fun start(language: String, listener: SpeechRecognition.Listener) {
         this.listener = listener
         if (listening != null || waiting.isNotEmpty()) {
             if (listening != null) listener.onReady()
+            if (waiting.isEmpty()) tellRest(listener)
             return next()
         }
         val model = modelFor(language) ?: return answer { it.onError(SpeechErrors.LANGUAGE_UNAVAILABLE) }
         val mine = ++run
         isStopping = false
+        lost = null
+        hasSound = false
         last.clear()
+        live = ""
         val opened = engine.listen(model, hints(language), SpeechModel.code(language)) { if (mine == run) heard(it) }
         listening = opened
         microphone.open(object : Microphone.Events {
@@ -58,25 +77,48 @@ internal class OwnRecognition(
                 if (mine == run) this@OwnRecognition.listener?.onReady()
             }
 
-            override fun sound(samples: ShortArray, count: Int) = opened.feed(samples, count)
+            override fun sound(samples: ShortArray, count: Int) {
+                if (!hasSound) hasSound = (0 until count).any { samples[it] != 0.toShort() }
+                opened.feed(samples, count)
+            }
 
             override fun failed(problem: Microphone.Problem) {
                 if (mine != run) return
-                end()
                 val code = if (problem == Microphone.Problem.NOT_ALLOWED) SpeechErrors.INSUFFICIENT_PERMISSIONS else SpeechErrors.AUDIO
-                answer { it.onError(code) }
+                if (!hasSound) {
+                    end()
+                    return answer { it.onError(code) }
+                }
+                lost = code
+                stop()
+                this@OwnRecognition.listener?.let(::tellRest)
             }
         })
+    }
+
+    /** Without the microphone: why, and what there is of the text so far. */
+    private fun tellRest(to: SpeechRecognition.Listener) {
+        to.onMicrophoneLost(lost ?: return)
+        if (shown.isNotEmpty()) to.onPartial(shown)
     }
 
     private fun heard(event: SpeechEvent) {
         when (event) {
             SpeechEvent.Began -> listener?.onSpeechBegan() ?: Unit
-            is SpeechEvent.Live -> if (waiting.isEmpty()) listener?.onPartial((last + event.text).joinToString(" "))
-            is SpeechEvent.Final -> when {
-                event.text.isBlank() -> Unit // a cough: the user may go on
-                isStopping -> last += event.text
-                else -> answer { it.onFinal(event.text) }
+            is SpeechEvent.Live -> {
+                live = event.text
+                progress()
+            }
+            is SpeechEvent.Final -> {
+                live = ""
+                when {
+                    isStopping -> {
+                        last += event.text
+                        progress()
+                    }
+                    event.text.isBlank() -> Unit // a cough: the user may go on
+                    else -> answer { it.onFinal(event.text) }
+                }
             }
             // As Android's own recognizer ends when nobody speaks.
             SpeechEvent.Silence -> if (!isStopping) {
@@ -84,16 +126,32 @@ internal class OwnRecognition(
                 answer { it.onError(SpeechErrors.SPEECH_TIMEOUT) }
             }
             SpeechEvent.Ended -> {
-                val text = last.joinToString(" ")
+                val text = shown
+                val lost = lost
                 end()
-                answer { it.onFinal(text) }
+                answer {
+                    if (lost != null) it.onMicrophoneLost(lost)
+                    it.onFinal(text)
+                }
             }
             is SpeechEvent.Failed -> {
-                val text = last.joinToString(" ")
+                val text = shown
+                val lost = lost
                 end()
-                if (text.isNotEmpty()) answer { it.onFinal(text) } else answer { it.onError(code(event.why)) }
+                answer {
+                    if (lost != null) it.onMicrophoneLost(lost)
+                    if (text.isNotEmpty()) it.onPartial(text) // the words on the panel are kept
+                    it.onError(code(event.why))
+                }
             }
         }
+    }
+
+    private fun progress() {
+        if (waiting.isNotEmpty()) return
+        val to = listener ?: return
+        if (shown.isNotEmpty()) to.onPartial(shown)
+        to.onProgress()
     }
 
     private fun answer(it: (SpeechRecognition.Listener) -> Unit) {
@@ -122,10 +180,12 @@ internal class OwnRecognition(
         listening?.cancel()
         listening = null
         last.clear()
+        live = ""
     }
 
     override fun cancel() {
         end()
+        lost = null
         listener = null
         waiting.clear()
     }
@@ -133,7 +193,7 @@ internal class OwnRecognition(
     override fun close() = cancel()
 
     companion object {
-        /** Loading a model and recognizing 20 s of speech, on a slow phone. */
+        /** Loading a model and recognizing 20 s of speech, on a slow phone: one piece. Each one that is ready begins it anew. */
         const val FINAL_MS = 30_000L
 
         internal fun code(why: Refusal): Int = when (why) {
@@ -190,6 +250,8 @@ internal class OwnSpeechService(
         private var chosen: SpeechRecognition? = null
 
         override val finalMs: Long get() = chosen?.finalMs ?: super.finalMs
+        override val tellsItsEnd: Boolean get() = chosen?.tellsItsEnd ?: super.tellsItsEnd
+        override val isOnlyWriting: Boolean get() = chosen?.isOnlyWriting ?: super.isOnlyWriting
 
         override fun start(language: String, listener: SpeechRecognition.Listener) {
             val to = chosen ?: (if (modelFor(language) != null) own() else phone.open(SpeechSource.ON_DEVICE)).also { chosen = it }

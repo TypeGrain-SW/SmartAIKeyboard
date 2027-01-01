@@ -87,6 +87,19 @@ class VoiceScreenshotTest {
     @Test fun muteLargestHebrew() = panel("mute_largest", "he", Look.RTL_LARGEST_FONT, mute, ownReady = true)
     @Test fun muteSmallPhone() = panel("mute_small", "ru", Look.LIGHT, mute, ownReady = true, small = true)
 
+    // Not all that was said could be written (#1222).
+    private val cut = State.Failed(SpeechError.CUT_SHORT)
+    @Test fun cutEnglish() = panel("cut_short", "en", Look.LIGHT, cut)
+    @Test fun cutRussian() = panel("cut_short", "ru", Look.DARK, cut)
+    @Test fun cutHebrew() = panel("cut_short", "he", Look.RTL, cut)
+    @Test fun cutEnglishDark() = panel("cut_short_dark", "en", Look.DARK, cut)
+    @Test fun cutRussianLight() = panel("cut_short_light", "ru", Look.LIGHT, cut)
+    @Test fun cutHebrewDark() = panel("cut_short_dark", "he", Look.RTL_DARK, cut)
+    @Test fun cutLargest() = panel("cut_short_largest", "en", Look.LARGEST_FONT, cut)
+    @Test fun cutLargestRussian() = panel("cut_short_largest", "ru", Look.LARGEST_FONT, cut)
+    @Test fun cutLargestHebrew() = panel("cut_short_largest", "he", Look.RTL_LARGEST_FONT, cut)
+    @Test fun writingRussian() = panel("writing", "ru", Look.LIGHT, State.Finishing("буду в семь, займи мне"), who = Recognizer.Own)
+
     @Test fun permission() = panel("permission", "en", Look.LIGHT, State.NeedsPermission)
     @Test fun permissionHebrew() = panel("permission", "he", Look.RTL, State.NeedsPermission)
     @Test fun nothingHeard() = panel("nothing_heard", "en", Look.LIGHT, State.Failed(SpeechError.NOTHING_HEARD))

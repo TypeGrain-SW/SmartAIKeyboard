@@ -229,6 +229,7 @@ internal data class VoiceMessage(@StringRes val text: Int, val help: VoiceHelp? 
             SpeechError.MICROPHONE -> VoiceMessage(R.string.voice_microphone_busy)
             SpeechError.BUSY -> VoiceMessage(R.string.voice_busy)
             SpeechError.NO_RECOGNIZER -> VoiceMessage(R.string.voice_no_recognizer)
+            SpeechError.CUT_SHORT -> VoiceMessage(R.string.voice_cut_short)
             SpeechError.SERVICE -> VoiceMessage(R.string.voice_failed)
         }
 

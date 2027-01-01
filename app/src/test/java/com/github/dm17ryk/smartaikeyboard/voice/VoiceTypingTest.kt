@@ -393,4 +393,17 @@ class VoiceTypingTest {
         assertEquals(1, phone.listeners.size)
         assertEquals(State.Off, voice.state)
     }
+
+    @Test
+    fun `a microphone taken away - the panel writes on, then tells why`() {
+        listening()
+        phone.listener.onPartial("so far")
+        phone.listener.onMicrophoneLost(SpeechErrors.AUDIO)
+        assertEquals("so far", (voice.state as State.Finishing).text)
+        phone.listener.onPartial("so far and")
+        assertEquals("so far and", (voice.state as State.Finishing).text)
+        phone.listener.onFinal("So far and on.")
+        assertEquals(listOf("So far and on."), inserted)
+        assertEquals(State.Failed(SpeechError.MICROPHONE), voice.state)
+    }
 }

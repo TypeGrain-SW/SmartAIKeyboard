@@ -21,6 +21,7 @@
     <string name="voice_busy">Распознавание речи занято. Попробуйте чуть позже.</string>
     <string name="voice_no_recognizer">На этом телефоне нет распознавания речи, которое может использовать Typegrain.</string>
     <string name="voice_failed">Распознавание речи прервалось. Попробуйте ещё раз.</string>
+    <string name="voice_cut_short">Конец сказанного мог не записаться.</string>
     <string name="voice_start">Начать слушать</string>
     <string name="voice_stop">Перестать слушать</string>
     <string name="voice_allow">Настроить</string>
