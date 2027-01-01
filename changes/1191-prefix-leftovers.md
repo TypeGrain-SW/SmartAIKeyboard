@@ -5,8 +5,8 @@ A wrong key for a Hebrew prefix before an English word ("ך-update" for "ל-upda
 the same chat, and before a word corrected into two ("alot"). It no longer changes a prefix in another line.
 
 Test:
-- On the Hebrew page type "זה ך-", switch to English, type "update" and a space: "זה ל-update". Send it with the app's own button
-  and type the same again: it is put right again.
+- On the Hebrew page type "זה ך-", switch to English, type "update" and a space: "זה ל-update".
+- Send it with the app's own button and type the same again: it is put right again.
 - The same with "alot": "זה ל-a lot".
 
 Watch for:
