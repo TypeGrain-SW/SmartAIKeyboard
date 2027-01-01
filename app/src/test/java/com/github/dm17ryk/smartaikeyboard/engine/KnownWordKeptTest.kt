@@ -1,0 +1,42 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A rare word of the dictionary, one key from a word the user types often, stays where the sentence has it about as
+ * likely as the common word with a slip (#918): "и др" is not "и до" ([Corrector.Config.commonNeighbourLead]).
+ */
+class KnownWordKeptTest {
+
+    private fun corrector(lang: String, vararg typedBefore: String) = TestData.corrector(lang, withNames = true, withAbbreviations = true).apply {
+        personal = PersonalModel(lang).apply { typedBefore.forEach { learnWord(null, it) } }
+    }
+
+    @Test
+    fun `a rare word that is in its place stays, the user's common word is offered`() {
+        val wrong = ArrayList<String>()
+        for ((lang, before, typed, common) in listOf(
+            listOf("ru", "и", "др", "до"), listOf("en", "birds", "ate", "are"), listOf("he", "עם", "אופי", "אולי"),
+        )) {
+            val r = corrector(lang, common).correct(typed, before, typed.map { Touch(0f, 0f) })
+            if (r.autoCorrection != null) wrong += "$before $typed: ${r.autoCorrection}"
+            else if (r.suggestions.none { it.text == common }) wrong += "$before $typed: $common is not offered"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun `with no touches the pair data must have the word there`() {
+        assertNull(corrector("ru", "до").correct("др", "и").autoCorrection)
+    }
+
+    @Test
+    fun `a rare word out of its place is still the user's common word`() {
+        for ((lang, before, typed, common) in listOf(
+            listOf("ru", "что", "т", "и"), listOf("ru", "сейчас", "кхал", "ехал"),
+        )) assertEquals("$before $typed", common, corrector(lang, common).correct(typed, before).autoCorrection)
+    }
+}

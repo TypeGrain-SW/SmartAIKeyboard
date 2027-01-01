@@ -542,6 +542,14 @@ class Corrector(
          */
         val commonNeighbourContextRatio: Double = ln(5.0),
         /**
+         * Score lead such a word needs over the typed word's own score in the sentence ([commonPick], #918); its own score counts
+         * the slip, which [commonNeighbourContextRatio] does not. "др" after "и" is 30 times rarer than "до" there, but with the
+         * slip they are close. With the fitted typist, the user's words learned from the other half of the tuning sentences
+         * (10 to 14 passes), a lead under 2 was a right word changed 61 times, a slip put right 7 times; from 2 to 2.5 it was
+         * 14 and 11, from 2.5 to 3 16 and 13.
+         */
+        val commonNeighbourLead: Double = 2.0,
+        /**
          * Below this frequency (log share of all words), a typed dictionary word of three letters or
          * more ([MIN_VERY_RARE_LETTERS]) gives way to its [commonNeighbour] without the user's own
          * words to back it ([commonPick], #512), where there is a word before to read it after: a
@@ -1705,6 +1713,10 @@ class Corrector(
         // The typed word's own score, which [common] must lead when undone fixes made the user's
         // boldness negative (#647).
         val typedWordScore = common?.let { lexicon.rank(lower)?.let { id -> lp(id) + personalBonus(lower) } } ?: typedScore
+        // Whether the slip's cost may speak for the typed word ([Config.commonNeighbourLead], #918): with no touches it is a
+        // guess, so only where the pair data has the typed word right after the word before (any word may start a sentence).
+        val weighsSlip = touched || (common != null && context != null && (said ?: previous) != BigramModel.START &&
+            lexicon.rank(lower)?.let { bigrams!!.hasPair(context, it) } == true)
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1865,10 +1877,10 @@ class Corrector(
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
-                    typedWordScore))
+                    typedWordScore, weighsSlip))
             }
             else -> otherForm(lower, commonPick(lower, common, prefixedPick(lower, typing.touches, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount),
-                otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare, typedWordScore))
+                otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare, typedWordScore, weighsSlip))
         }
         val glued = if (!asUnknownWord || misspelled != null) null else ranked.firstOrNull { it.text == judgedByKeys.text && it.text !in learned }
             ?.let { gluedFirstWord(lower, it, touches?.takeIf { t -> t.size == lower.length }?.first(), context) }
@@ -2606,6 +2618,9 @@ class Corrector(
      * word. Caution learned from undone fixes of other words does not end the rule: [common] must
      * then lead the typed word's own score [typedWordScore] by half of it, as a real word's fix in
      * context does ("таи" with no word before it is "там" for a user who types "там", #647).
+     * Where the slip's cost can be weighed ([weighsSlip]), [common] must lead [typedWordScore] by
+     * [Config.commonNeighbourLead]: a rare word that is in its place in the sentence stays ("и др", #918),
+     * and [common] is only offered.
      */
     private fun commonPick(
         typed: String,
@@ -2618,6 +2633,7 @@ class Corrector(
         farKeyDiscount: (Suggestion) -> Double,
         veryRare: Boolean,
         typedWordScore: Double,
+        weighsSlip: Boolean,
     ): Pick {
         val me = habits
         if (usual.text != null || common == null) return usual
@@ -2625,7 +2641,9 @@ class Corrector(
         val userTypesCommon = me != null && me.wordCount(common.text) >= 1.0
         if (!userTypesCommon && !veryRare) return usual
         val learnedCaution = boldness < 0 && strength >= 0
-        if (learnedCaution && common.score - typedWordScore < -boldness / 2) return Pick(null, Kept.TYPED)
+        val lead = common.score - typedWordScore
+        if (learnedCaution && lead < -boldness / 2) return Pick(null, Kept.TYPED)
+        if (weighsSlip && lead < config.commonNeighbourLead) return Pick(null, Kept.KNOWN)
         val bar = common.score - config.oovMargin - (if (learnedCaution) 0.0 else boldness) / 2
         val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
