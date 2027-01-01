@@ -40,7 +40,7 @@ class MissedSpaceTest {
 
     @Test
     fun `ordinary words stay`() {
-        for (word in listOf("также", "зато", "потом", "итак", "атак", "мыс", "ион", "томна", "вася", "ане", "ладе", "меняя")) {
+        for (word in listOf("также", "зато", "потом", "итак", "атак", "мыс", "ион", "томна", "вася", "ладе", "меняя", "вводе", "ивы")) {
             for (before in listOf("ну", "и", "вот", null)) {
                 val put = ru.correct(word, before).autoCorrection
                 assertTrue("$before $word: $put", put == null || ' ' !in put)
@@ -50,9 +50,9 @@ class MissedSpaceTest {
 
     @Test
     fun `with weaker evidence the two words are only offered`() {
-        val result = ru.correct("выбудете", "если")
+        val result = ru.correct("выдумаете", "если")
         assertEquals(null, result.autoCorrection)
-        assertTrue("${offers(result)}", "вы будете" in offers(result))
+        assertTrue("${offers(result)}", "вы думаете" in offers(result))
     }
 
     @Test

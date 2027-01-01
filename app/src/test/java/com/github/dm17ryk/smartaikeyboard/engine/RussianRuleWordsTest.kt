@@ -131,14 +131,41 @@ class RussianRuleWordsTest {
     private val counts = dictionary.takeWhile { !it.startsWith("#generated") }.filter { !it.startsWith("#") }
         .associate { it.substringBefore('\t') to it.substringAfter('\t').trim().toDouble() }
 
+    /** The uses of each recorded pair, by the pair with no space between its words. */
+    private val pairs: Map<String, Int> by lazy {
+        val uses = HashMap<String, Int>()
+        File(TestData.assetsDir, "dict/ru.bigrams.txt").forEachLine(Charsets.UTF_8) { line ->
+            if (!line.startsWith("#")) uses.merge(line.substringBefore('\t').replace(" ", ""), line.substringAfter('\t').trim().toInt(), ::maxOf)
+        }
+        uses
+    }
+
     @Test
     fun `no form of the rule is two words often written together by a missed space`() {
-        val pairs = HashMap<String, Int>()
-        File(TestData.assetsDir, "dict/ru.bigrams.txt").forEachLine(Charsets.UTF_8) { line ->
-            if (!line.startsWith("#")) pairs.merge(line.substringBefore('\t').replace(" ", ""), line.substringAfter('\t').trim().toInt(), ::maxOf)
-        }
         // The pair data holds 1 in 26 of the corpus: a pair seen 20 times there loses 5 spaces, at 1 in 100.
         assertEquals(emptyList<String>(), ruleForms.values.flatten().distinct().filter { (pairs[it] ?: 0) > 20 })
+    }
+
+    /** Forms older than the rule (#1213): "ане" is "а не", and a "не" written together is two words. */
+    @Test
+    fun `a rare form that hides a missed space is put right`() {
+        for ((typed, meant) in listOf(
+            "выбудете" to "вы будете", "ненужны" to "не нужны", "ненужна" to "не нужна", "ненужен" to "не нужен",
+            "выговорили" to "вы говорили", "ядам" to "я дам", "кокну" to "к окну",
+        )) for (previous in listOf(BigramModel.START, "если", "что")) assertEquals("$previous $typed", meant, ru.correct(typed, previous).autoCorrection)
+        for (previous in listOf(BigramModel.START, "ну")) assertEquals("$previous", "а не", ru.correct("ане", previous).autoCorrection)
+        for (previous in listOf("и", "вот", "если", null)) {
+            val result = ru.correct("ане", previous)
+            assertEquals("$previous", "а не", result.autoCorrection ?: result.suggestions.first().text)
+        }
+    }
+
+    @Test
+    fun `no generated form is two words often written together by a missed space, but for those people write`() {
+        val many = generated.distinct().filter { (pairs[it] ?: 0) > 20 }.toSet()
+        // New here: a form rarer than its missed spaces goes to exclude/ru.txt (README.md), any other one to the list.
+        assertEquals(emptyList<String>(), (many - PAIRS_THAT_ARE_WORDS).sorted())
+        assertEquals("not generated any more, take it off the list", emptyList<String>(), (PAIRS_THAT_ARE_WORDS - many).sorted())
     }
 
     @Test
@@ -180,6 +207,14 @@ class RussianRuleWordsTest {
 val NOUN_ENDINGS = " а я у ю о е ы и ь й ой ей ом ем ью ов ев ам ям ами ями ах ях".split(' ')
         val VERB_ENDINGS = "юсь ешься ется емся етесь ются йся йтесь ясь".split(' ')
         val PAST_ENDINGS = "ться лся лась лось лись".split(' ')
+
+        /** Generated forms that are a recorded pair too, and stay (#1213): used more than the spaces missed in the pair, or not split without it. */
+        val PAIRS_THAT_ARE_WORDS = (
+            "аза былая быстроты вводе веде всели вывернулись выедете выждали выскажете вычитали домене ивы ион летя " +
+            "меняя моги могучем наеду недруг неженаты неидеален неона неуверены неучи нов обедая папане поводе погод " +
+            "поданным подумало поняло поря посей почтив рази рассказало рассказывало спалив стечением сходив томим " +
+            "томна томно томя туту ужиная"
+            ).split(' ').toSet()
 
         /** "небо" came with "небожитель" (#788): the word is worth as much as the missed spaces. */
         val COMMON_PREFIXES = (
