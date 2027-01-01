@@ -291,6 +291,8 @@ private fun helpPart(host: SettingsHost): WizardPart {
     AgeGate.enforce(ctx)
     val age = AgeGate.minAge(ctx)
     val open = HelpKind.entries.filter { !WizardConsents.isOn(ctx, it) }
+    // A page with no boxes has no Choose to go back from.
+    if (WizardConsents.blocked(ctx) || open.isEmpty()) WizardUi.choosing = false
     if (WizardConsents.blocked(ctx)) {
         // Too young, as said before or by Google Play: nothing is asked. The answer is changed in Help & feedback.
         val view = ctx.column {
@@ -301,7 +303,8 @@ private fun helpPart(host: SettingsHost): WizardPart {
     }
     if (open.isEmpty()) {
         val view = ctx.column {
-            addTop(null, R.string.wizard_help_title, R.string.wizard_help_all_on)
+            addTop(null, R.string.wizard_help_title, null)
+            addView(ctx.bodyText(ctx.helpIntro(choosing = false)))
             HelpKind.entries.forEach { addView(ctx.helpCard(it, on = true), gapAbove(8)) }
             addView(ctx.detailsButton(), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
@@ -323,7 +326,8 @@ private fun helpPart(host: SettingsHost): WizardPart {
     }
     val view = ctx.column {
         // No sign here: the whole text should be seen at once.
-        addTop(null, R.string.wizard_help_title, ctx.helpIntro(choosing, someOn = open.size < HelpKind.entries.size))
+        addTop(null, R.string.wizard_help_title, null)
+        addView(ctx.bodyText(ctx.helpIntro(choosing)))
         if (choosing) {
             addBoxes(ctx, open) { agree.isEnabled = WizardUi.ticked.isNotEmpty() }
         } else {
@@ -409,16 +413,24 @@ private fun Context.cardText(@StringRes text: Int) = TextView(this).apply {
 private fun Activity.detailsButton() = textButton(getString(R.string.wizard_help_details)) { showHelpDetails() }
 
 /**
- * The text over the three. It says that nothing is sent before the user agrees only where that is so: not with a
- * kind already on ([someOn], marked on its card or in its place among the boxes), nor with Debug mode's full log
- * going out.
+ * The first text of the help page. It says that nothing is sent before the user agrees only where that is so: not with
+ * a kind already on (marked on its card or in its place among the boxes), nor with Debug mode's full log going out,
+ * which it names whatever else is on.
  */
-@StringRes
-private fun Context.helpIntro(choosing: Boolean, someOn: Boolean): Int = when {
-    someOn -> R.string.wizard_help_intro_some_on
-    LogLevel.FULL in RelayLogs.sentLevels(this) -> R.string.wizard_help_intro_debug_on
-    choosing -> R.string.wizard_help_choose_intro
-    else -> R.string.wizard_help_intro
+internal fun Context.helpIntro(choosing: Boolean): String {
+    val on = HelpKind.entries.count { WizardConsents.isOn(this, it) }
+    val full = LogLevel.FULL in RelayLogs.sentLevels(this)
+    if (on == 0) {
+        return getString(
+            when {
+                full -> R.string.wizard_help_intro_debug_on
+                choosing -> R.string.wizard_help_choose_intro
+                else -> R.string.wizard_help_intro
+            },
+        )
+    }
+    val kinds = getString(if (on == HelpKind.entries.size) R.string.wizard_help_all_on else R.string.wizard_help_intro_some_on)
+    return if (full) "$kinds ${getString(R.string.wizard_help_intro_also_debug)}" else kinds
 }
 
 /** All details: the full texts the switches' own dialogs show in Help & feedback, unchanged, and the policy. */

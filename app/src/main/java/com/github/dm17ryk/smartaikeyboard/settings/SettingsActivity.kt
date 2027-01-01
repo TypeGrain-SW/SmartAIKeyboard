@@ -117,6 +117,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         }
         // Through the wizard's pages (#1180) as they came; from the one this visit began on, out of it.
         if (page == SettingsPage.WIZARD) {
+            // From the boxes under Choose first back to the three cards.
+            if (WizardUi.closeChoose()) return show(SettingsPage.WIZARD)
             val previous = WizardUi.previous ?: return closeWizard()
             WizardUi.go(previous)
             show(SettingsPage.WIZARD)

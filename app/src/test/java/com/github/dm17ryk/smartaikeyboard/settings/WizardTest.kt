@@ -346,7 +346,9 @@ class WizardTest {
         val activity = toHelp().get()
         tap(activity, R.string.wizard_help_choose)
         boxes(activity).forEach { it.performClick() }
-        back(activity)
+        back(activity) // to the three cards
+        assertTrue(boxes(activity).isEmpty())
+        back(activity) // a page back
         assertNothingOn()
         tap(activity, R.string.wizard_next)
         assertTrue(boxes(activity).isEmpty())
@@ -1164,6 +1166,69 @@ class WizardTest {
         assertOn(WizardPage.READY, activity)
         assertEquals(!Distribution.DEBUG_MODE, shows(activity, R.string.wizard_ready_not_sent))
         assertEquals(Distribution.DEBUG_MODE, shows(activity, R.string.wizard_ready_debug_on))
+    }
+
+    /** Under Choose, [leave] returns to the three cards with nothing ticked; returns the screen then. */
+    private fun backToCards(activity: SettingsActivity, leave: (SettingsActivity) -> Unit) {
+        leave(activity)
+        assertOn(WizardPage.HELP, activity)
+        assertTrue("boxes still shown", boxes(activity).isEmpty())
+        tap(activity, R.string.wizard_help_choose)
+        assertTrue("a tick stayed", boxes(activity).none { it.isChecked })
+        leave(activity)
+        assertNothingOn()
+    }
+
+    private fun arrowBack(activity: SettingsActivity) {
+        settle()
+        descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.isShown && it.text.toString() == "←" }.performClick()
+        idle()
+    }
+
+    private fun chooseAndTick(activity: SettingsActivity) {
+        tap(activity, R.string.wizard_help_choose)
+        box(activity, R.string.wizard_help_stats).performClick()
+        idle()
+    }
+
+    @Test
+    fun `Back under Choose returns to the cards first, on a visit that began there too`() {
+        val activity = laterStart().get()
+        chooseAndTick(activity)
+        backToCards(activity, ::back)
+        back(activity)
+        assertHome(activity)
+    }
+
+    @Test
+    fun `the arrow under Choose returns to the cards first`() {
+        val activity = laterStart().get()
+        chooseAndTick(activity)
+        backToCards(activity, ::arrowBack)
+        arrowBack(activity)
+        assertHome(activity)
+    }
+
+    @Test
+    fun `Back under Choose returns to the cards after a stopped process, then goes a page back`() {
+        var controller = toHelp()
+        chooseAndTick(controller.get())
+        controller = processDeath(controller)
+        backToCards(controller.get(), ::back)
+        back(controller.get())
+        assertOn(WizardPage.FEEL, controller.get())
+    }
+
+    @Test
+    fun `the help page names a kind already sent and the full log together`() {
+        RelayLogs.setStats(app, true)
+        RelayPrefs(app).logsStatsConsent = LogChoice.STATS_CONSENT_VERSION
+        DebugPrefs(app).enabled = true
+        RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+        val activity = toHelp().get()
+        val some = app.getString(R.string.wizard_help_intro_some_on)
+        val both = some + " " + app.getString(R.string.wizard_help_intro_also_debug)
+        assertTrue(texts(activity).toString(), (if (Distribution.DEBUG_MODE) both else some) in texts(activity))
     }
 
     @Test

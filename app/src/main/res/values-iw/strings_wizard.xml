@@ -31,6 +31,7 @@
     <string name="wizard_help_intro">אם תסכימו, Typegrain תשלח למפתח שלושה דברים. לפני כן שום דבר לא נשלח.</string>
     <string name="wizard_help_intro_some_on">חלק מזה אתם כבר שולחים, והוא מסומן למטה. השאר יישלח רק אם תסכימו.</string>
     <string name="wizard_help_intro_debug_on">מצב ניפוי באגים כבר שולח את היומן המלא שלו. מה שלמטה יישלח רק אם תסכימו.</string>
+    <string name="wizard_help_intro_also_debug">מצב ניפוי באגים שולח גם את היומן המלא שלו.</string>
     <string name="wizard_help_crashes">דוחות קריסה</string>
     <string name="wizard_help_crashes_text">מה השתבש ובאיזה מצב הייתה האפליקציה. בלי הטקסט שלכם. דגם הטלפון, הגרסאות והמקום בקוד גלויים לכולם ב-GitHub.</string>
     <string name="wizard_help_stats">סטטיסטיקת הקלדה אנונימית</string>

@@ -249,6 +249,14 @@ object WizardUi {
         ticked.clear()
     }
 
+    /** Back under Choose: the boxes give way to the cards, and nothing stays ticked. False when they were not open. */
+    internal fun closeChoose(): Boolean {
+        if (!choosing) return false
+        choosing = false
+        ticked.clear()
+        return true
+    }
+
     internal val next: WizardPage? get() = pages.getOrNull(pages.indexOf(page) + 1)
     internal val previous: WizardPage? get() = pages.getOrNull(pages.indexOf(page) - 1)?.takeIf { it >= first }
 
