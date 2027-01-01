@@ -78,8 +78,10 @@ class KeyPressRedrawTest {
         val rest = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { screen.cap.draw(Canvas(it)) }
         screen.press(true)
         screen.run(80)
+        assertFalse("$what $role held: drawn itself, not from its pictures", screen.cap.picturesShown)
         screen.press(false)
         screen.run(480)
+        assertFalse("$what $role at rest: drawn itself, not from its pictures", screen.cap.picturesShown)
         val after = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { screen.cap.draw(Canvas(it)) }
         assertTrue("$what $role: as before the press", rest.sameAs(after))
         return screen.draws
@@ -102,7 +104,7 @@ class KeyPressRedrawTest {
             val screen = Screen(id, style.keycap(style.theme.letter, DENSITY, KeyRole.LETTER, 7))
             assertTrue("$id: in parts", screen.inParts)
             assertFalse("$id at rest", screen.cap.picturesShown)
-            screen.press(true); screen.run(16)
+            screen.press(true); screen.run(32)
             assertTrue("$id on the way down", screen.cap.picturesShown)
             screen.run(80)
             assertFalse("$id held", screen.cap.picturesShown)
