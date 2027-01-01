@@ -260,7 +260,8 @@ class PackStore(
         response.use {
             val goesOn = have > 0 && it.code == HTTP_PARTIAL && it.header("content-range")?.startsWith("bytes $have-") == true
             if (!goesOn && it.code != HTTP_OK) {
-                if (have > 0) part.delete() // what is here does not fit what is there
+                // Only a range the file does not have says that what is here is wrong: a busy server keeps it.
+                if (have > 0 && (it.code == HTTP_PARTIAL || it.code == HTTP_NO_RANGE)) part.delete()
                 throw Stop(PackFailure.SERVER)
             }
             write(part, append = goesOn) { out ->
@@ -614,6 +615,7 @@ class PackStore(
         private const val BLOCK = 64 * 1024
         private const val HTTP_OK = 200
         private const val HTTP_PARTIAL = 206
+        private const val HTTP_NO_RANGE = 416
         private const val KEPT = "catalog.json"
         private val VERSION = Regex("[1-9][0-9]{0,9}")
     }

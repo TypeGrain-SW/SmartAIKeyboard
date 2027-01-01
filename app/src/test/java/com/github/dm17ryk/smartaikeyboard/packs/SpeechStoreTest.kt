@@ -169,6 +169,22 @@ class SpeechStoreTest {
     }
 
     @Test
+    fun `a busy server keeps what came, and a range the file does not have starts again`() {
+        publish()
+        serve(upTo = 70_000)
+        val models = listed()
+        models.download(SpeechModel.HEBREW)
+        for (code in listOf(429, 503)) {
+            server[url] = { HttpResponse(code, emptyMap(), ByteArray(0).inputStream()) }
+            models.download(SpeechModel.HEBREW)
+            assertEquals(State.Absent(Problem.SERVER, partial = true), models.state(SpeechModel.HEBREW))
+        }
+        server[url] = { HttpResponse(416, emptyMap(), ByteArray(0).inputStream()) }
+        models.download(SpeechModel.HEBREW)
+        assertEquals(State.Absent(Problem.SERVER), models.state(SpeechModel.HEBREW))
+    }
+
+    @Test
     fun `a server that takes no range gives the file from its start`() {
         publish()
         serve(upTo = 70_000)
