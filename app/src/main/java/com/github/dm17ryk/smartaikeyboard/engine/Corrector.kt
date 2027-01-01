@@ -663,6 +663,24 @@ class Corrector(
          */
         val splitBackMargin: Double = 6.0,
         /**
+         * Only a listed word rarer than this (log share of all words) typed with no capital of the user's may be two
+         * words with the space missed ([missedSpace], #1200): "яне" is 0.01 in a million, "сним" 0.37, "мыс" 1.2, "атак" 2.7.
+         */
+        val missedSpaceLogProb: Double = ln(0.4e-6),
+        /**
+         * What a listed word counts for at least there (log share): the forms from the names list and the other added
+         * forms stand in the list with a made-up count of 1 to 20, which says nothing of how rare they are.
+         */
+        val missedSpaceFloor: Double = ln(0.13e-6),
+        /**
+         * How many times (log) as large a share of all word pairs the two words must have as the word has of all words, to
+         * go in. "я не" has 52,000 times the share of "яне"; below the bar stay the Hebrew name "ליאת" (3,100, "לי את"),
+         * "сним" (2,100), "ане" (1,300), "выдумаете" (800) and "томна" (450): right words, or too near to some.
+         */
+        val missedSpaceRatio: Double = ln(5000.0),
+        /** The same for the two words to be offered in the strip only. */
+        val missedSpaceOfferRatio: Double = ln(400.0),
+        /**
          * Lead a reading of the word before the newest one needs over that word, both read with the
          * words on either side, to replace it once the newest word is finished ([recheckBack], #495).
          * In the message eval (MessageRecheckEvalTest, held-out half) 12 fixes en 24, ru 16, he 29
@@ -1877,7 +1895,15 @@ class Corrector(
         val heldFix = byName.text?.takeIf {            it != misspelled && askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
                 !(rareSlipFixed && it == common?.text) && !(prefixedSlip && it != hyphenated)
         }
+        // A very rare listed word that is two very common words with the space missed (#1200): "яне" is "я не".
+        val ownCase = typed != lower && !(autoCapital && typed.drop(1) == lower.drop(1))
+        val missed = if (!known || kept || ownCase || misspelled != null || hyphenated != null || stretched != null || learned.isNotEmpty() ||
+            nameParticle || afterOtherScript || (me?.wordCount(lower) ?: 0.0) > 0.0) null
+        else missedSpace(lower, context, boldness)?.takeUnless { withheld(it.split.text, typed) }
+        val missedGoesIn = missed != null && missed.made &&
+            (byName.text == null || ranked.none { it.text == byName.text && it.score >= missed.split.score })
         val pick = when {
+            missedGoesIn -> Pick(missed!!.split.text)
             askedFor != null -> Pick(null, Kept.FORM)
             heldFix != null -> Pick(null, if (known) Kept.KNOWN else Kept.SHORT)
             // A form that is a common word misspelt is not put in ([misspeltPick], #829).
@@ -1903,6 +1929,7 @@ class Corrector(
                 ranked.firstOrNull { it.text == stretched }
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
+            missedGoesIn -> listOf(missed!!.split) + inStrip
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
             particleSplit != null -> listOf(particleSplit) + inStrip.filter { it.text != particleSplit.text }
             // Put in, it leads; not sure enough for that, it is the second word, still in view.
@@ -1922,6 +1949,7 @@ class Corrector(
         val ordered = strip.firstOrNull()?.let { first -> misspeltForms[first.text] }
             ?.let { words -> strip.firstOrNull { it.text in words } }
             ?.let { word -> listOf(word) + strip.filter { it !== word } } ?: strip
+            .let { if (missed == null || missedGoesIn) it else it.take(OFFERED_AT) + missed.split + it.drop(OFFERED_AT) }
         // The user's Never suggest words (#45) and rude words (#907) leave their places to the next words: looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
         val unblocked = when {
@@ -3666,6 +3694,47 @@ class Corrector(
         val lead = bestScore - whole
         val asName = word[0].isUpperCase() && context != BigramModel.START && properNouns.lookup(w) != null
         return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
+    }
+
+    /** Whether [word] alone is read as two words with the space missed, put in or offered ([missedSpace]): for the count over the whole list. */
+    internal fun mayBeMissedSpace(word: String): Boolean = missedSpace(word.lower(), null, 0.0) != null
+
+    /** The two words a rare listed word may be ([missedSpace]), and whether they go in or are only offered. */
+    private class MissedSpace(val split: Suggestion, val made: Boolean)
+
+    /**
+     * The rare listed word [typed] read as two words with the space missed (#1200), before the next word is known
+     * ([splitBack] weighs that one): "яне" is listed as a form of the name Яна, and "я не" is one of the most frequent
+     * pairs there are. Only for a word rarer than [Config.missedSpaceLogProb] and two words the word pair data has
+     * together. By [Config.missedSpaceRatio] they go in, by [Config.missedSpaceOfferRatio] they are offered; less is null.
+     * After a word before, only where the pair data has the first of the two after it ("ну я", not "позвони я": there the
+     * name is meant) and not the typed word. The user's [boldness] only
+     * raises the bar. A few lookups, nothing is searched; every language alike.
+     */
+    private fun missedSpace(typed: String, context: Int?, boldness: Double): MissedSpace? {
+        val model = bigrams ?: return null
+        val id = lexicon.rank(typed) ?: return null
+        val own = lexicon.logProb(id)
+        if (own >= config.missedSpaceLogProb) return null
+        val bar = ln(exp(own) + exp(config.missedSpaceFloor))
+        var best: String? = null
+        var bestLead = config.missedSpaceOfferRatio
+        for (i in 1 until typed.length) {
+            val a = typed.substring(0, i)
+            val b = typed.substring(i)
+            val idA = lexicon.rank(a) ?: continue
+            val idB = lexicon.rank(b) ?: continue
+            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || !model.hasPair(idA, idB)) continue
+            val lead = model.pairShare(idA, idB)!! - bar
+            if (lead >= bestLead) { bestLead = lead; best = a + " " + b }
+        }
+        val text = best ?: return null
+        val space = text.indexOf(' ')
+        val inContext = splitLogProb(context, text.substring(0, space), text.substring(space + 1)) ?: return null
+        val needed = config.missedSpaceRatio + maxOf(0.0, -boldness)
+        val first = lexicon.rank(text.substring(0, space))!!
+        val made = bestLead >= needed && (context == null || model.hasPair(context, first) && !model.hasPair(context, id))
+        return MissedSpace(split(text.substring(0, space), text.substring(space + 1), inContext, config.splitCost), made)
     }
 
     /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
