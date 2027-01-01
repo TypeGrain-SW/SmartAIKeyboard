@@ -669,6 +669,12 @@ NEAR_LIMIT = 1.7
 NEAR_SPREAD = 0.8
 ROW_HEIGHT = 1.35
 EDGE_KEYS = 1.5
+# Forms of first names that are two frequent words with the space missed, which the slip measure does not
+# see: (the two words, the spaces missed in the pair at 1 in 100, the uses of the form), measured by the
+# pair rule of tools/dict_paradigms (#1213). Left out of the dictionary as slips, and marked " ^".
+MISSED_SPACES = {
+    'ru': {'ане': ('а не', 391.7, 109.0)},
+}
 # Forms of first names checked by hand that the rules above take for ordinary words wrongly: names, with
 # the reason, which their proof gives. The ordinary readings of the second group are hardly ever written,
 # the names every day (#725 review); not "рома", "рому" ("стакан рома"), nor "коле", "пашу", "жене".
@@ -1796,7 +1802,8 @@ def given_names(lang, folder, rank, entries, capital, lower, counts):
         elif word not in rank:
             # Added to the dictionary: only when a slip of a frequent word does not type it clearly more
             # often than people mean it (slip_measure).
-            measure = slip_measure(word, forms_of[lemma], anchors, shares, common, near, letters, counts, capital, scale)
+            measure = MISSED_SPACES.get(lang, {}).get(word) or slip_measure(
+                word, forms_of[lemma], anchors, shares, common, near, letters, counts, capital, scale)
             if measure:
                 source, slips, meant = measure
                 slip = '%s %.1f / %.1f' % (source, slips, meant)

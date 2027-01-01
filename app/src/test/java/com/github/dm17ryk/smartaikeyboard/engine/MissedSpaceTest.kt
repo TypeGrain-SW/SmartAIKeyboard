@@ -26,7 +26,7 @@ class MissedSpaceTest {
     @Test
     fun `typed with a capital by hand it stays`() {
         for (before in listOf("ну", "к", "позвони")) {
-            assertEquals("after $before", null, ru.correct("Яне", before, ownCapital = true).autoCorrection)
+            for (name in listOf("Яне", "Ане")) assertEquals("$name after $before", null, ru.correct(name, before, ownCapital = true).autoCorrection)
         }
     }
 
