@@ -59,12 +59,16 @@ class SuggestionSizeTest {
 
     private fun show(k: KeyboardHarness, items: List<String>, emoji: String? = null) {
         val strip = k.strip as SuggestionStripView
+        // The new field's own suggestions come from another thread: arriving late, they take the strip off the bar again.
+        k.toolbar.setTyping(true)
         strip.show(items.mapIndexed { i, w -> SuggestionStripView.Item(w, highlighted = i == 1) })
         strip.showEmoji(emoji)
         // Laid out here and now: were the main thread let run, the keyboard's own late suggestions could take the words' place.
-        val (w, h) = strip.width to strip.height
-        strip.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
-        strip.layout(strip.left, strip.top, strip.left + w, strip.top + h)
+        // The whole keyboard, not the strip alone: put in the bar since the last layout, it has no width of its own yet (#1216).
+        val input = k.input
+        input.measure(View.MeasureSpec.makeMeasureSpec(input.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(input.height, View.MeasureSpec.EXACTLY))
+        input.layout(input.left, input.top, input.right, input.bottom)
+        assertTrue("the strip is laid out", strip.width > 0 && strip.parent != null)
     }
 
     private fun whole(what: String, k: KeyboardHarness) = slots(k).forEach { tv ->
