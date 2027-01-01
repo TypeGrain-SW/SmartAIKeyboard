@@ -4,18 +4,22 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * What of a fit goes into the repository (#1132): nothing that says when its owner typed, and every count in fives
- * ([MIN_COUNT]; under five is written as none), so that no sum, difference or rate of the written numbers gives a count of 1 to 4 (#1193). Rates
- * are worked out again from the counts as written. A count of 1 to 4 that a rate needs is said to be that
- * ([Rate.few]); thin places and times are joined with their neighbours first. Every fit can be cleaned.
+ * What of a fit goes into the repository (#1132): nothing that says when its owner typed, and counts in fives
+ * ([MIN_COUNT]; under five is written as none). Rates are worked out again from the counts as written, a count of
+ * 1 to 4 that a rate needs is said to be that ([Rate.few]), and thin places and times are joined with their
+ * neighbours. Every fit can be cleaned.
+ *
+ * The "fewer than five" rule keeps the published file tidy and free of one-off events. It is not an anonymity
+ * guarantee: a count of 1 to 4 can sometimes be worked out from the other numbers (#1193). The file holds no text,
+ * no words and no order of letters, so that tells nothing about what was written.
  */
 internal object PublicFit {
     const val MIN_COUNT = 5
 
-    /** The count a rate is worked out with when the true one is 1 to 4 and left out: the same for all, so it does not tell which. */
+    /** The count a rate is worked out with when the true one is 1 to 4 and left out: the same for all of these. */
     private const val FEW = 2.5
 
-    /** What the cells of a touch shape add up to: only their shares matter, and their sum must not say how many presses. */
+    /** What the cells of a touch shape add up to: only their shares matter. */
     private const val SHAPE = 100_000.0
 
     private fun thin(n: Int) = n in 1 until MIN_COUNT
@@ -55,7 +59,8 @@ internal object PublicFit {
         if (r.few || thin(r.count)) return few(of, if (of == 0) r.rate else minOf(1.0, FEW / of))
         val count = minOf(of, fives(r.count))
         return when {
-            of == 0 -> r
+            // No base to work a rate out of: the guess stays.
+            of == 0 -> r.copy(count = fives(r.count))
             r.fromData -> Rate(count, of, count.toDouble() / of, true)
             // Seen not once: at most one in so many, and that many as written, not as counted.
             r.rate >= 1.0 / r.of -> Rate(count, of, 1.0 / of, false)
@@ -75,23 +80,28 @@ internal object PublicFit {
     /**
      * Spaces missed by row. The rows' rates are raised to the level of all [missed] ones, those of the logs without
      * letters too: here each row's share of that level is worked out from the written numbers. A row with 1 to 4
-     * counts as [FEW]; when all missed are too few, or no row says anything, every row gets the rate of all.
+     * counts as [FEW]. A row with none keeps its cap of one in so many, and the others share what is left, so the
+     * rows together stay at the rate of all. When all missed are too few, the others all get the same rate.
      */
     private fun missedAfter(rows: Map<String, Rate>, missed: Rate): Map<String, Rate> {
         val of = rows.mapValues { if (thin(it.value.of)) 0 else fives(it.value.of) }
         val count = rows.mapValues { (k, r) ->
             if (of.getValue(k) == 0) 0.0 else if (r.few || thin(r.count)) FEW else minOf(of.getValue(k), fives(r.count)).toDouble()
         }
-        val level = count.values.sum() / maxOf(1, of.values.sum())
+        // Seen not once: not never, but no more than one in so many, as in [total].
+        fun none(n: Int) = minOf(missed.rate, 1.0 / n)
+        val counted = rows.keys.filter { count.getValue(it) > 0 }
+        val left = missed.rate * of.values.sum() - rows.keys.sumOf { k -> of.getValue(k).let { n -> if (n > 0 && count.getValue(k) == 0.0) none(n) * n else 0.0 } }
+        val counts = counted.sumOf { count.getValue(it) }
+        val chances = counted.sumOf { of.getValue(it) }
         return rows.mapValues { (k, r) ->
             val n = of.getValue(k)
             val few = r.few || thin(r.count) || n == 0 || (missed.few && count.getValue(k) > 0)
             val rate = when {
                 n == 0 -> missed.rate
-                // Seen not once: not never, but no more than one in so many, as in [total].
-                count.getValue(k) == 0.0 -> minOf(missed.rate, 1.0 / n)
-                missed.few -> missed.rate
-                else -> minOf(1.0, missed.rate * (count.getValue(k) / n) / level)
+                count.getValue(k) == 0.0 -> none(n)
+                missed.few -> minOf(1.0, left / chances)
+                else -> minOf(1.0, left * (count.getValue(k) / counts) / n)
             }
             if (few) few(n, rate) else Rate(count.getValue(k).toInt(), n, rate, r.fromData)
         }

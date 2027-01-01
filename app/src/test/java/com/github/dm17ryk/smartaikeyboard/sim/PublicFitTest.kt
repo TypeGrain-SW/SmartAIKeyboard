@@ -127,24 +127,21 @@ class PublicFitTest {
 
     private fun written(m: TypistModel) = Json.parse(json(PublicFit.of(m)))
 
-    /**
-     * What a reader can work out: sums and differences of the numbers in the file. All of them in fives, no sum or
-     * difference of any can be 1 to 4, whatever tables they come from.
-     */
-    private fun assertNothingToWorkOut(m: TypistModel) {
+    /** Every count in the file is in fives. */
+    private fun assertCountsInFives(m: TypistModel) {
         val all = counts(written(m))
         assertTrue(all.size > 20)
         assertEquals(emptyList<Pair<String, Double>>(), all.filter { it.second % PublicFit.MIN_COUNT != 0.0 })
     }
 
-    /** A rate and its base say no more than the numbers beside them: it is worked out from those. */
+    /** A rate is worked out from the numbers written beside it. */
     private fun assertRatesOfWhatIsWritten(m: TypistModel) {
         val c = PublicFit.of(m)
         val plain = c.slips.values + c.letterForSpace + c.spaceForLetter + c.missedSpace + c.gapPresses + c.spacePlaces!!.extraAfter.values
         for (r in plain) {
             if (r.of == 0) continue
             val expected = if (r.few) 2.5 / r.of else if (r.count == 0) minOf(r.rate, 1.0 / r.of) else r.count.toDouble() / r.of
-            assertEquals("$r", expected, r.rate, 1e-4)
+            assertEquals("$r", expected, r.rate, expected * 1e-9)
         }
     }
 
@@ -171,10 +168,10 @@ class PublicFitTest {
     }
 
     @Test
-    fun `no hidden count can be worked back from the file`() {
+    fun `small counts planted in the tables are not written, nor left as a plain difference`() {
         for (hidden in 1..4) {
             val m = telling(hidden)
-            assertNothingToWorkOut(m)
+            assertCountsInFives(m)
             assertRatesOfWhatIsWritten(m)
             val c = PublicFit.of(m)
             val across = c.touchCounts!!.across.getValue("top").n
@@ -229,10 +226,31 @@ class PublicFitTest {
         val rows = mapOf("top" to rate(10), "middle" to rate(10), "bottom" to Rate.of(0, 300, missed.rate))
         val c = clean(base.copy(missedSpace = missed, spacePlaces = places(missed = rows))).spacePlaces!!.missedAfter
         assertEquals(1.0 / 300, c.getValue("bottom").rate, 1e-5)
-        assertEquals(0.01, c.getValue("top").rate, 1e-4)
+        // The bottom row's one in 300 is taken out of the 20 first: the other two rows share 19.
+        assertEquals(0.0095, c.getValue("top").rate, 1e-6)
         // No row with one: the rate of all, and still no more than one in so many.
         val none = clean(base.copy(missedSpace = missed, spacePlaces = places(missed = mapOf("bottom" to Rate.of(0, 300, missed.rate))))).spacePlaces!!
         assertEquals(1.0 / 300, none.missedAfter.getValue("bottom").rate, 1e-5)
+    }
+
+    @Test
+    fun `a count without a base is written in fives, and the fit can be written`() {
+        val r = clean(base.copy(letterForSpace = Rate.of(6, 0, TypistFitter.PRIOR_SPACE))).letterForSpace
+        assertEquals(5, r.count)
+        assertEquals(0, r.of)
+        assertEquals(TypistFitter.PRIOR_SPACE, r.rate, 1e-4)
+    }
+
+    @Test
+    fun `the rows together are as often as all, also beside a row with no missed space`() {
+        for (missed in listOf(rate(2, 200), rate(4, 400))) {
+            val rows = mapOf("top" to Rate.of(2, 100, missed.rate), "bottom" to Rate.of(0, 100, missed.rate))
+            val m = base.copy(missedSpace = missed, spacePlaces = places(missed = rows))
+            val c = PublicFit.of(m)
+            val written = c.spacePlaces!!.missedAfter.values
+            assertEquals(c.missedSpace.rate, written.sumOf { it.rate * it.of } / written.sumOf { it.of }, 1e-9)
+            clean(m)
+        }
     }
 
     @Test
@@ -263,13 +281,13 @@ class PublicFitTest {
     }
 
     @Test
-    fun `wrong keys are counted in fives, and none of their sums says a small number`() {
+    fun `wrong keys are counted in fives`() {
         val m = base.copy(
             slips = base.slips + (SlipKind.NEIGHBOUR to rate(3)),
             touchCounts = TouchCounts(mapOf("top" to cells(100.0)), mapOf("top" to cells(100.0)), mapOf("top/right" to cells(7.0)), mapOf("top/right" to cells(7.0)),
                 linkedMapOf("inWordsWithOneSlip" to 3, "inWordsWithSeveral" to 4, "withTheirTouch" to 7, "withoutLetters" to 0, "wordsWithSeveralRead" to 2, "wordsWithSeveralNotRead" to 1)),
         )
-        assertNothingToWorkOut(m)
+        assertCountsInFives(m)
         assertTrue(clean(m).slips.getValue(SlipKind.NEIGHBOUR).few)
     }
     @Test
