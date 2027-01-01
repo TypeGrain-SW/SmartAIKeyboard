@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Material library's own m3_alert_dialog (material 1.14.0), with one view added at the end:
-     LargeFontDialog, which lets titles and buttons wrap at a large font (#1226). It is GONE, so
-     AlertDialogLayout measures and places the panels exactly as before. Compare with the library's
-     layout when the library is updated. -->
-<androidx.appcompat.widget.AlertDialogLayout
+<!-- The Material library's own m3_alert_dialog (material 1.14.0), with one change: the root is
+     LargeFontDialog, a subclass of the library's AlertDialogLayout, which lets titles and buttons wrap and
+     keeps the answers in view at a large font (#1226). At the normal size it measures and places the panels
+     exactly as the library does. Compare with the library's layout when the library is updated. -->
+<com.github.dm17ryk.smartaikeyboard.settings.LargeFontDialog
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="PrivateResource"
@@ -91,11 +91,4 @@
   <include layout="@layout/m3_alert_dialog_actions"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"/>
-
-
-  <com.github.dm17ryk.smartaikeyboard.settings.LargeFontDialog
-      android:layout_width="0dp"
-      android:layout_height="0dp"
-      android:visibility="gone"/>
-
-</androidx.appcompat.widget.AlertDialogLayout>
+</com.github.dm17ryk.smartaikeyboard.settings.LargeFontDialog>

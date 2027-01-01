@@ -9,7 +9,10 @@ import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import java.util.Locale
 
-/** The title and the buttons of one of the app's dialogs, as its call site sets them (#1226). */
+/**
+ * The title, the buttons and the text of one of the app's dialogs, without its fields (#1226): every
+ * dialog's words at once. [AppDialog] opens the ones with fields as the app builds them.
+ */
 class DialogWords(
     val name: String,
     val title: Int,
@@ -49,7 +52,7 @@ class DialogWords(
             DialogWords("words", R.string.logs_words_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.logs_words_consent_text)),
             DialogWords("stats_again", R.string.logs_stats_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_stats_reask_intro, R.string.logs_stats_consent_text)),
             DialogWords("words_again", R.string.logs_words_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_words_reask_intro, R.string.logs_words_consent_text)),
-            DialogWords("attach", R.string.help_attach_title, R.string.help_attach_logs, message = listOf(R.string.help_attach_text)),
+            DialogWords("attach", R.string.help_attach_title, R.string.help_attach_logs, R.string.common_cancel, R.string.help_open_form, message = listOf(R.string.help_attach_text)),
             DialogWords("not_fit", R.string.catalog_not_fit, OK),
             DialogWords("age", R.string.age_title, R.string.age_old_enough, R.string.age_younger, positiveArg = 18, message = listOf(R.string.age_question)),
             DialogWords("model_add", R.string.models_add_title, negative = R.string.common_cancel),
@@ -72,11 +75,11 @@ class DialogWords(
     }
 }
 
-/** Runs [check] on the Settings of a 360x640 phone in [language] at [fontScale]. */
-fun onSmallPhone(language: String, fontScale: Float, check: (SettingsActivity) -> Unit) {
+/** Runs [check] on the Settings of a phone 360 dp wide and [height] high in [language] at [fontScale]. */
+fun onSmallPhone(language: String, fontScale: Float, height: Int = 640, check: (SettingsActivity) -> Unit) {
     val rtl = language == "iw"
     RuntimeEnvironment.setQualifiers(
-        listOfNotNull(if (rtl) "iw-rIL" else language, "ldrtl".takeIf { rtl }, "w360dp-h640dp-port-notnight-xhdpi")
+        listOfNotNull(if (rtl) "iw-rIL" else language, "ldrtl".takeIf { rtl }, "w360dp-h${height}dp-port-notnight-xhdpi")
             .joinToString("-"),
     )
     RuntimeEnvironment.setFontScale(fontScale)

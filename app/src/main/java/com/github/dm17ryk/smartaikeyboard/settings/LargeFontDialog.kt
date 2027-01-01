@@ -2,41 +2,50 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.widget.AlertDialogLayout
 import androidx.appcompat.widget.ButtonBarLayout
+import androidx.core.widget.NestedScrollView
 import kotlin.math.roundToInt
 
 /**
- * What a dialog needs when the system font is larger than normal (#1226). The library holds a title to two
- * lines and a button to one, and cuts the rest with "…". Here the title takes all the lines it needs and
- * scrolls with the text, a button's label wraps, the answers stay in view, and stacked buttons stand clear
- * of the line above them.
+ * The layout of every dialog of the app (layout/dialog_typegrain, set by the theme): the library's own, with
+ * what a dialog needs when the system font is larger than normal (#1226). At the normal size it does nothing
+ * of its own.
  *
- * It is a view with nothing to show, placed in layout/dialog_typegrain, so every dialog of the app gets it
- * from the theme. At the normal font size it does nothing at all.
+ * The library holds a title to two lines and a button to one, and cuts the rest with "…". Here a button's
+ * label wraps, and everything above the buttons (title, text, and a field or other view of the dialog's own)
+ * is one scrolling area, so that the buttons keep their own place below it, with the keyboard open too. A
+ * dialog with a list is the exception: a list scrolls by itself and stays as the library lays it out.
  */
-class LargeFontDialog(context: Context, attrs: AttributeSet?) : View(context, attrs) {
+// AlertDialogLayout is the library's own; only its public view methods are overridden.
+@SuppressLint("RestrictedApi")
+class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayout(context, attrs) {
 
     private val large = resources.configuration.fontScale > 1f
 
-    private val afterLayout = ViewTreeObserver.OnGlobalLayoutListener { fitButtons() }
+    private val afterLayout = ViewTreeObserver.OnGlobalLayoutListener {
+        fitButtons()
+        showFieldAfterResize()
+    }
+
+    /** The scrolling area's height at the last layout: it changes when the keyboard comes or goes. */
+    private var scrollHeight = 0
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (!large) return
-        val dialog = parent as ViewGroup
-        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { wrap(it) }
-        scrollTitleWithText(dialog)
-        buttonBar(dialog)?.let {
-            val space = (SPACE_DP * resources.displayMetrics.density).roundToInt()
-            it.setPadding(it.paddingLeft, it.paddingTop + space, it.paddingRight, it.paddingBottom)
-        }
+        findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { wrap(it) }
+        scrollAllButTheButtons()
+        buttonBar()?.let { it.setPadding(it.paddingLeft, it.paddingTop + dp(SPACE_DP), it.paddingRight, it.paddingBottom) }
         viewTreeObserver.addOnGlobalLayoutListener(afterLayout)
     }
 
@@ -45,59 +54,80 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : View(context, at
         super.onDetachedFromWindow()
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (large) keepButtonsInView(widthMeasureSpec, heightMeasureSpec)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private fun wrap(text: TextView) {
         text.isSingleLine = false
         text.maxLines = Int.MAX_VALUE
         text.ellipsize = null
     }
 
-    /** A title of several lines must not push the text off a small screen: it moves into the text's scroll. */
-    private fun scrollTitleWithText(dialog: ViewGroup) {
-        val title = dialog.findViewById<View>(androidx.appcompat.R.id.topPanel) ?: return
-        val message = dialog.findViewById<TextView>(android.R.id.message) ?: return
-        val text = message.parent as? ViewGroup ?: return
-        val content = dialog.findViewById<View>(androidx.appcompat.R.id.contentPanel) ?: return
-        if (title.visibility != VISIBLE || content.visibility != VISIBLE) return
-        (title.parent as ViewGroup).removeView(title)
-        text.addView(title, 0)
+    /** Moves the title and the dialog's own view into the text's scroll, above and below the text. */
+    private fun scrollAllButTheButtons() {
+        // A list takes this scroll's place: such a dialog has none.
+        val column = scroll()?.getChildAt(0) as? ViewGroup ?: return
+        val content = findViewById<View>(androidx.appcompat.R.id.contentPanel) ?: return
+        fun move(id: Int, to: Int) {
+            val panel = findViewById<View>(id)?.takeIf { it.visibility == VISIBLE } ?: return
+            (panel.parent as ViewGroup).removeView(panel)
+            column.addView(panel, to)
+            content.visibility = VISIBLE // hidden by the library in a dialog without a text
+        }
+        move(androidx.appcompat.R.id.topPanel, 0)
+        move(androidx.appcompat.R.id.customPanel, -1)
     }
 
-    private fun buttonBar(dialog: View): ViewGroup? =
-        dialog.findViewById<Button>(android.R.id.button1)?.parent as? ViewGroup
+    private fun scroll(): NestedScrollView? = findViewById(androidx.appcompat.R.id.scrollView)
+
+    private fun buttonBar(): ViewGroup? = findViewById<Button>(android.R.id.button1)?.parent as? ViewGroup
+
+    private fun buttons(bar: ViewGroup): List<Button> =
+        (0 until bar.childCount).map { bar.getChildAt(it) }.filterIsInstance<Button>().filter { it.visibility == VISIBLE }
+
+    /**
+     * On a short screen the library leaves the buttons room for the first answer and a peek of the next. They
+     * get their whole height here, as long as the area above keeps room for a line or for its field; on a
+     * screen too short for both, the buttons scroll and keep one answer in view. It is settled before the
+     * panels are measured: settled a layout later, the area above is left with nothing for a moment when the
+     * keyboard opens, and the field loses the focus.
+     */
+    private fun keepButtonsInView(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) return
+        val bar = buttonBar() ?: return
+        val panel = bar.parent as View
+        if (panel.visibility == GONE) return
+        val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        bar.measure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val first = buttons(bar).firstOrNull() ?: return
+        val field = findViewById<View>(androidx.appcompat.R.id.custom)?.let { firstField(it) }
+        val room = maxOf(field?.measuredHeight ?: 0, dp(ROOM_ABOVE_DP))
+        val left = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom - room
+        val height = minOf(bar.measuredHeight, maxOf(left, bar.paddingTop + first.measuredHeight))
+        if (panel.minimumHeight != height) panel.minimumHeight = height
+    }
 
     /**
      * Runs after each layout. Buttons side by side that would have to be cut are stacked, and stacked
      * buttons may wrap. Either change asks for one more layout; after it there is nothing left to do.
      */
-    // The library has no public way to keep its buttons stacked.
-    @SuppressLint("RestrictedApi")
     private fun fitButtons() {
-        val bar = buttonBar(parent as View) as? ButtonBarLayout ?: return
-        val buttons = (0 until bar.childCount).map { bar.getChildAt(it) }
-            .filterIsInstance<Button>().filter { it.visibility == VISIBLE }
+        val bar = buttonBar() as? ButtonBarLayout ?: return
+        val buttons = buttons(bar)
         if (bar.orientation != ButtonBarLayout.VERTICAL) {
             if (buttons.none { cut(it) }) return
+            // The library has no public way to keep its buttons stacked.
             bar.setAllowStacking(false)
             bar.orientation = ButtonBarLayout.VERTICAL
             bar.gravity = Gravity.END
             bar.findViewById<View>(androidx.appcompat.R.id.spacer)?.visibility = GONE
         }
         buttons.filter { it.ellipsize != null }.forEach { wrap(it) }
-        keepInView(bar)
-    }
-
-    /**
-     * With a long text the library leaves the buttons room for the first answer and a peek of the next. They
-     * get their whole height here, at most half of the screen, and the title and text scroll in the rest.
-     * A dialog with a view of its own, such as a field to type in, keeps the library's sharing: with the
-     * keyboard open the field must not be squeezed out.
-     */
-    private fun keepInView(bar: ViewGroup) {
-        val panel = bar.parent as View
-        val custom = (parent as View).findViewById<View>(androidx.appcompat.R.id.customPanel)
-        if (custom?.visibility == VISIBLE) return
-        val height = minOf(bar.height, resources.displayMetrics.heightPixels / 2)
-        if (panel.minimumHeight != height) panel.minimumHeight = height
     }
 
     private fun cut(button: Button): Boolean {
@@ -105,7 +135,22 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : View(context, at
         return (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 }
     }
 
+    private fun firstField(view: View): EditText? = view as? EditText
+        ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { firstField(group.getChildAt(it)) } }
+
+    /** When the keyboard opens and the area above the buttons shrinks, the field in use is scrolled into it. */
+    private fun showFieldAfterResize() {
+        val height = scroll()?.height ?: return
+        if (height == scrollHeight) return
+        scrollHeight = height
+        val field = findFocus() as? EditText ?: return
+        field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height), true)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
     private companion object {
         const val SPACE_DP = 8
+        const val ROOM_ABOVE_DP = 72
     }
 }
