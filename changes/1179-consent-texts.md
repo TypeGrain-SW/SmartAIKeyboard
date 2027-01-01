@@ -1,5 +1,6 @@
 title: The consent texts say what is built from the logs
 issue: 1179
+pr: 1223
 events: log_start
 ---
 Where you agree to send logs, the app now says that a model of typing is built from them: numbers only, no text, kept after the logs are deleted. If you had agreed before, it asks you once more, and sends nothing until you answer.
