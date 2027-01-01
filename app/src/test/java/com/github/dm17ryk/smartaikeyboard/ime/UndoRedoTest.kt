@@ -1724,13 +1724,24 @@ class UndoRedoTest {
         type("של״")
         val strip = SuggestionStripView::class.java.getDeclaredField("lastItems").apply { isAccessible = true }
         fun items() = (strip.get(keyboard.strip) as List<*>).map { it as SuggestionStripView.Item }
-        idleUntil("the offer") { items().any { it.text == "שלך" } }
+        // "שלך" is there as a completion of "של" too: a tap before the strip answers for the mark as well is ignored (#1216).
+        idleUntilStripAnswers()
+        assertTrue("the offer: ${items()}", items().any { it.text == "שלך" })
         assertTrue("Space takes none of them: ${items()}", items().none { it.highlighted })
         val slots = (keyboard.strip as ViewGroup).let { s -> (0 until s.childCount).map(s::getChildAt) }.filterIsInstance<TextView>().take(3)
         tap(slots.single { it.text.toString() == "שלך" })
         assertEquals("שלך ", text())
         tapUndo()
         assertEquals("no space is left behind", "של״", text())
+    }
+
+    /**
+     * Waits until the strip's words are the answer for the word now before the cursor: the keyboard ignores a tap on an
+     * older word's strip, and an older strip may show the wanted word already.
+     */
+    private fun idleUntilStripAnswers() {
+        val word = text().take(field.selectionStart).substringAfterLast(' ')
+        idleUntil("the strip's answer for \"$word\"") { field("suggestionsWord") == word }
     }
 
     /** "ך-" for "ל-" on the Hebrew page, hit in the middle of its key, then [word] on the English page (#1168). */
