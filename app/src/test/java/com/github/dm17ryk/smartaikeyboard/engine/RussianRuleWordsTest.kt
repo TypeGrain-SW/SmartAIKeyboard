@@ -36,8 +36,8 @@ class RussianRuleWordsTest {
 
     @Test
     fun `a common word keeps the fixes a rare form near it would take`() {
-        for (form in listOf("двушка", "зачес", "обираюсь", "быт")) assertTrue(form, !ru.isKnown(form))
-        for ((typed, meant) in listOf("зачес" to "зачем", "обираюсь" to "собираюсь", "двушка" to "девушка")) {
+        for (form in listOf("двушка", "двушку", "зачес", "обираюсь", "обираемся", "обираетесь", "егоза", "быт")) assertTrue(form, !ru.isKnown(form))
+        for ((typed, meant) in listOf("зачес" to "зачем", "обираюсь" to "собираюсь", "обираемся" to "собираемся", "двушка" to "девушка", "двушку" to "девушку")) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
     }
@@ -45,10 +45,11 @@ class RussianRuleWordsTest {
     @Test
     fun `a missed space or a misspelling near an added word is put right`() {
         // "мы" must not count as a prefix for the forms of "мыслиться" (Corrector.prefixWords).
-        for ((typed, meant) in listOf("мызащищали" to "мы защищали", "мыизбавимся" to "мы избавимся")) {
+        for ((typed, meant) in listOf("мызащищали" to "мы защищали", "мыизбавимся" to "мы избавимся", "часработали" to "час работали")) {
             assertEquals(typed, meant, ru.correct(typed, BigramModel.START).autoCorrection)
         }
         assertEquals("ты на", ru.correct("тына", "думал").autoCorrection)
+        assertEquals("его за", ru.correct("егоза", "люблю").autoCorrection)
         for ((typed, meant) in listOf("экстроверт" to "экстраверт", "экстроверты" to "экстраверты")) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
@@ -111,5 +112,85 @@ class RussianRuleWordsTest {
             "$typed ($word) -> $now".takeIf { typed != word && (added(typed) || (now != null && added(now))) }
         }
         assertEquals(emptyList<String>(), lost)
+    }
+
+    /** The forms the list got from each rule seed, by its stem and the usual endings. */
+    private val ruleForms: Map<String, List<String>> by lazy {
+        val byFold = generated.distinct().groupBy { it.fold() }
+        ruleSeeds.associateWith { seed ->
+            val s = seed.fold()
+            val forms = when {
+                !s.endsWith("ся") && !s.endsWith("сь") -> (if (s.last() in "аяоеьйыи") s.dropLast(1) else s).let { stem -> NOUN_ENDINGS.map { stem + it } }
+                s.endsWith("оваться") && s.length > 10 -> VERB_ENDINGS.map { s.dropLast(7) + "у" + it } + PAST_ENDINGS.map { s.dropLast(4) + it }
+                s.length > 7 -> (VERB_ENDINGS + PAST_ENDINGS).map { s.dropLast(4) + it }
+                else -> emptyList()
+            }
+            (forms + s).distinct().flatMap { byFold[it].orEmpty() }
+        }
+    }
+    private val counts = dictionary.takeWhile { !it.startsWith("#generated") }.filter { !it.startsWith("#") }
+        .associate { it.substringBefore('\t') to it.substringAfter('\t').trim().toDouble() }
+
+    @Test
+    fun `no form of the rule is two words often written together by a missed space`() {
+        val pairs = HashMap<String, Int>()
+        File(TestData.assetsDir, "dict/ru.bigrams.txt").forEachLine(Charsets.UTF_8) { line ->
+            if (!line.startsWith("#")) pairs.merge(line.substringBefore('\t').replace(" ", ""), line.substringAfter('\t').trim().toInt(), ::maxOf)
+        }
+        // The pair data holds 1 in 26 of the corpus: a pair seen 20 times there loses 5 spaces, at 1 in 100.
+        assertEquals(emptyList<String>(), ruleForms.values.flatten().distinct().filter { (pairs[it] ?: 0) > 20 })
+    }
+
+    @Test
+    fun `no word of the rule takes more from common words than it is used`() {
+        val uses = seeds.filter { it.isNotBlank() && !it.startsWith("#") }.associate { l -> l.split('\t').let { it[0] to it[1].toDouble() } }
+        val geometry = TestData.geometry("ru")
+        val letters = TestData.letterRows("ru").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+        val forms = ruleForms.values.flatten().toSet()
+        // The slips of the common words that land on a form, as often as a typist makes them: 6 words in 100 have one.
+        val landing = HashMap<String, MutableMap<String, Double>>()
+        for ((word, count) in counts) if (count >= 1000 && word.length > 2) {
+            val random = Random(word.hashCode())
+            repeat(SLIPS) {
+                val typed = Typos.typo(word, Typos.pickOp(random, Typos.IN_WORD_WEIGHTS), geometry, letters, random)
+                if (typed != null && typed in forms) landing.getOrPut(typed) { HashMap() }.merge(word, count * 0.06 / SLIPS, Double::plus)
+            }
+        }
+        assertTrue("${landing.size}", landing.size > 50)
+        val before = TestData.correctorLeaving("ru", forms)
+        val taken = landing.mapValues { (form, from) -> before.correct(form).autoCorrection.let { from[it] ?: 0.0 } }
+        val dear = ruleForms.mapNotNull { (seed, own) ->
+            val sum = own.distinctBy { it.fold() }.sumOf { taken[it] ?: 0.0 }
+            "$seed takes %.1f, used %.0f: %s".format(sum, uses.getValue(seed), own.filter { (taken[it] ?: 0.0) > 0 }).takeIf { sum >= 5 && sum > uses.getValue(seed) }
+        }
+        assertEquals(emptyList<String>(), dear)
+    }
+
+    /** A word that starts 20 words of the list counts as a prefix, and its missed spaces are only offered (#369). */
+    @Test
+    fun `the common words that count as a prefix are the known ones`() {
+        val prefixes = Corrector.prefixWords(TestData.lexicon("ru"), Corrector.Config().prefixWords).filter { (counts[it] ?: 0.0) >= 2000 }
+        // New here: take the rarest new forms out (exclude/ru.txt), or add the word if they are worth more than its missed spaces.
+        assertEquals(emptyList<String>(), (prefixes - COMMON_PREFIXES).sorted())
+        assertEquals("no prefix any more, take it off the list", emptyList<String>(), (COMMON_PREFIXES - prefixes.toSet()).sorted())
+    }
+
+    private companion object {
+        const val SLIPS = 300
+val NOUN_ENDINGS = " а я у ю о е ы и ь й ой ей ом ем ью ов ев ам ям ами ями ах ях".split(' ')
+        val VERB_ENDINGS = "юсь ешься ется емся етесь ются йся йтесь ясь".split(' ')
+        val PAST_ENDINGS = "ться лся лась лось лись".split(' ')
+
+        /** "небо" came with "небожитель" (#788): the word is worth as much as the missed spaces. */
+        val COMMON_PREFIXES = (
+            "ад ай ак ам бал бар бара без бен би бо бог бой бы вас везде вес вечно видео вино вне во волос вор вот все вы " +
+            "выбор выше да двух де ди до добро док долго дон же живо жил за зад зак закон зале зато земле земля зло зуб игр " +
+            "из изо им ин ка кан кино ко ком коп кот ла легко лес ли лице лу ма мак мало мам ме мен мер место меч ми мило " +
+            "мимо мин много мо на над надо нас не небо ней нем нет ни ниже но ну нью об обе обо ого один одно ок от отце ох " +
+            "пап пара перед по под пока пол поле полно полу пор пора порно после пост право при приду приз про прямо псих " +
+            "пяти равно рад радио раз разве разу роз роман сам само сан свое се семи си слово со сок спи стал стар сто су " +
+            "супер та те теле тело тепло тех ти то том трех три трёх ту ум ума уме ура фото фу ха хи хо цвет цели че чисто " +
+            "чудо чё шести эд эл"
+            ).split(' ').toSet()
     }
 }
