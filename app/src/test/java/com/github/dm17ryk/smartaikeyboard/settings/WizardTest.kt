@@ -35,6 +35,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.materialswitch.MaterialSwitch
 import org.junit.After
@@ -1027,6 +1028,76 @@ class WizardTest {
         tap(it.get(), R.string.wizard_next)
         back(it.get())
         it
+    }
+
+    private fun sizeChosen(activity: SettingsActivity): String? =
+        descendants(activity.window.decorView).filterIsInstance<MaterialButtonToggleGroup>().single { it.isShown }.let { row ->
+            row.findViewById<Button>(row.checkedButtonId)?.text?.toString()
+        }
+
+    /** Page 3 from a fresh wizard. */
+    private fun toFeel(): SettingsActivity {
+        val activity = launch().get()
+        tap(activity, R.string.wizard_next)
+        tap(activity, R.string.wizard_next)
+        return activity
+    }
+
+    private fun heightNotOffered(height: Int) {
+        StylePrefs.save(app, StylePrefs.load(app).copy(heightPct = height))
+        val activity = toFeel()
+        assertNull(sizeChosen(activity))
+        tap(activity, R.string.wizard_next)
+        assertEquals(height, StylePrefs.load(app).heightPct)
+        back(activity)
+        assertNull(sizeChosen(activity))
+        tap(activity, R.string.wizard_feel_size_standard)
+        assertEquals(100, StylePrefs.load(app).heightPct)
+        assertEquals(app.getString(R.string.wizard_feel_size_standard), sizeChosen(activity))
+    }
+
+    @Test
+    fun `a height of 107 has no size chosen, and a tap sets one`() = heightNotOffered(107)
+
+    @Test
+    fun `a height of 125 has no size chosen, and a tap sets one`() = heightNotOffered(125)
+
+    @Test
+    fun `an offered height is shown as chosen`() {
+        StylePrefs.save(app, StylePrefs.load(app).copy(heightPct = 115))
+        assertEquals(app.getString(R.string.wizard_feel_size_large), sizeChosen(toFeel()))
+    }
+
+    @Test
+    fun `odd strengths are on, stay when left alone and come back after off and on`() {
+        SoundPrefs(app).volumePct = 37
+        StylePrefs.save(app, StylePrefs.load(app).copy(hapticPct = 93))
+        val activity = toFeel()
+        tap(activity, R.string.wizard_next)
+        assertEquals(37, SoundPrefs(app).volumePct)
+        assertEquals(93, StylePrefs.load(app).hapticPct)
+        back(activity)
+        listOf(R.string.wizard_feel_sound, R.string.wizard_feel_vibration).forEach {
+            val row = switchOf(activity, app.getString(it))
+            assertTrue(row.isChecked)
+            row.performClick()
+            row.performClick()
+            idle()
+        }
+        assertEquals(37, SoundPrefs(app).volumePct)
+        assertEquals(93, StylePrefs.load(app).hapticPct)
+    }
+
+    /** The last page's own line, with Debug mode's full log going out. */
+    @Test
+    fun `the last page names the full log that is sent`() {
+        DebugPrefs(app).enabled = true
+        RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+        val activity = toHelp().get()
+        tap(activity, R.string.wizard_help_not_now)
+        assertOn(WizardPage.READY, activity)
+        assertEquals(!Distribution.DEBUG_MODE, shows(activity, R.string.wizard_ready_not_sent))
+        assertEquals(Distribution.DEBUG_MODE, shows(activity, R.string.wizard_ready_debug_on))
     }
 
     @Test

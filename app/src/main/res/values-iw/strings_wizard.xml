@@ -55,6 +55,7 @@
     <string name="wizard_ready_languages">שפות: %1$s.</string>
     <string name="wizard_ready_sent">מופעל: %1$s. תודה! אפשר לכבות בכל עת בהגדרות, תחת עזרה ומשוב.</string>
     <string name="wizard_ready_not_sent">דוחות קריסה ויומני הקלדה כבויים. אפשר להפעיל אותם בכל עת בהגדרות, תחת עזרה ומשוב.</string>
+    <string name="wizard_ready_debug_on">מצב ניפוי באגים פועל ושולח את היומן המלא. אפשר לכבות אותו בדף Debug.</string>
     <string name="wizard_ready_name_crashes">דוחות קריסה</string>
     <string name="wizard_ready_name_stats">סטטיסטיקת הקלדה</string>
     <string name="wizard_ready_name_words">מילים שתוקנו</string>

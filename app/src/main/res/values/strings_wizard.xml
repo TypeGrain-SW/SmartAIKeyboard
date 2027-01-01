@@ -55,6 +55,7 @@
     <string name="wizard_ready_languages">Languages: %1$s.</string>
     <string name="wizard_ready_sent">Turned on: %1$s. Thank you! You can turn it off any time in Settings, under Help &amp; feedback.</string>
     <string name="wizard_ready_not_sent">Crash reports and typing logs are off. You can turn them on any time in Settings, under Help &amp; feedback.</string>
+    <string name="wizard_ready_debug_on">Debug mode is on and sends its full log. You can turn it off on the Debug page.</string>
     <string name="wizard_ready_name_crashes">crash reports</string>
     <string name="wizard_ready_name_stats">typing stats</string>
     <string name="wizard_ready_name_words">corrected words</string>

@@ -42,7 +42,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlin.math.abs
 
 // The first start's wizard (#1180): five short pages, one tap for each. Which page is open and when the wizard
 // opens by itself is in FirstWizard.kt; SettingsActivity shows it and handles Back.
@@ -222,8 +221,8 @@ private fun feelPart(host: SettingsHost): WizardPart {
         })
         addView(ctx.subheading(R.string.wizard_feel_size))
         val sizes = intArrayOf(R.string.wizard_feel_size_small, R.string.wizard_feel_size_standard, R.string.wizard_feel_size_large)
-        val nearest = WIZARD_SIZES.indices.minBy { abs(WIZARD_SIZES[it] - host.style.heightPct) }
-        addView(ctx.choiceRow(sizes, nearest) { host.update(host.style.copy(heightPct = WIZARD_SIZES[it])) })
+        // A height set elsewhere to another value has no button chosen (-1): a tap on any of them sets its size.
+        addView(ctx.choiceRow(sizes, WIZARD_SIZES.indexOf(host.style.heightPct)) { host.update(host.style.copy(heightPct = WIZARD_SIZES[it])) })
         addView(ctx.subheading(R.string.wizard_feel_skin))
         addView(HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
@@ -487,8 +486,8 @@ private fun EditText.tryAtOnce() {
     }
 }
 
-/** What is sent from now on, or that nothing is. */
-private fun Context.sentLine(): String {
+/** What is sent from now on, Debug mode's full log included, or that nothing is. */
+internal fun Context.sentLine(): String {
     val on = HelpKind.entries.filter { WizardConsents.isOn(this, it) }.map {
         getString(when (it) {
             HelpKind.CRASHES -> R.string.wizard_ready_name_crashes
@@ -496,7 +495,9 @@ private fun Context.sentLine(): String {
             HelpKind.WORDS -> R.string.wizard_ready_name_words
         })
     }
-    return if (on.isEmpty()) getString(R.string.wizard_ready_not_sent) else getString(R.string.wizard_ready_sent, on.joinToString(", "))
+    val kinds = if (on.isEmpty()) null else getString(R.string.wizard_ready_sent, on.joinToString(", "))
+    val debug = if (LogLevel.FULL in RelayLogs.sentLevels(this)) getString(R.string.wizard_ready_debug_on) else null
+    return listOfNotNull(kinds, debug).joinToString(" ").ifEmpty { getString(R.string.wizard_ready_not_sent) }
 }
 
 // The parts every page is made of.

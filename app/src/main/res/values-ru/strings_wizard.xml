@@ -55,6 +55,7 @@
     <string name="wizard_ready_languages">Языки: %1$s.</string>
     <string name="wizard_ready_sent">Включено: %1$s. Спасибо! Выключить можно в любой момент в настройках, в разделе «Помощь и отзывы».</string>
     <string name="wizard_ready_not_sent">Отчёты о сбоях и логи набора выключены. Включить их можно в любой момент в настройках, в разделе «Помощь и отзывы».</string>
+    <string name="wizard_ready_debug_on">Включён режим отладки: отправляется полный лог. Выключить его можно на странице Debug.</string>
     <string name="wizard_ready_name_crashes">отчёты о сбоях</string>
     <string name="wizard_ready_name_stats">статистика набора</string>
     <string name="wizard_ready_name_words">исправленные слова</string>
