@@ -2,12 +2,10 @@ package com.github.dm17ryk.smartaikeyboard
 
 import android.Manifest
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Button
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -26,7 +24,6 @@ import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.TutorialStep
-import com.google.android.material.checkbox.MaterialCheckBox
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +34,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 
 /**
  * The Google Play build (#180): no Debug mode, no dev self-update (#338) and no release updater (#335),
@@ -195,19 +191,21 @@ class PlayBuildTest {
     }
 
     @Test
-    fun `first run goes on to the typing logs' step (#455), with their consents, and nothing about Debug mode`() {
+    fun `the first start's wizard (#1180) turns on crash reports and typing logs with one tap, and nothing about Debug mode`() {
+        // An old install whose first-run steps still waited: the wizard opens on its help page.
         FirstRunPrefs(app).apply {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
-            tutorial = TutorialStep.State.DONE // seen before the keyboard was turned on (#114)
+            tutorial = TutorialStep.State.DONE
         }
         FirstRunHelp.keyboardReadyForTests = true
         try {
-            firstRunLogsStep()
+            wizardHelpPage()
         } finally {
             FirstRunHelp.keyboardReadyForTests = null
         }
         val relay = RelayPrefs(app)
+        assertTrue(relay.autoSend)
         assertTrue(relay.logsAutoSend)
         assertTrue(relay.logsWords)
         assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
@@ -216,31 +214,20 @@ class PlayBuildTest {
         assertEquals(LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
     }
 
-    /** The help step opens by itself, Skip leads to the logs step: Turn on with the words ticked, both consents agreed. */
-    private fun firstRunLogsStep() {
+    /** The wizard's help page: what it says, then the agree button. */
+    private fun wizardHelpPage() {
         Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
             val activity = controller.setup().get()
             idle()
             activity.onWindowFocusChanged(true)
             idle()
-            val skip = app.getString(R.string.help_us_skip)
-            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == skip }.performClick()
-            idle()
             val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
-            assertTrue("no logs step: $texts", app.getString(R.string.first_logs_intro) in texts)
-            assertTrue(app.getString(R.string.logs_stats_switch) in texts)
-            assertTrue(app.getString(R.string.logs_words_switch) in texts)
+            assertTrue("no help page: $texts", app.getString(R.string.wizard_help_intro) in texts)
             assertFalse(texts.any { "Debug" in it })
             assertNull(RelayLogs.level(app))
-
-            // Turn on with the words ticked: both consents, then the same prefs as Settings' switches.
-            descendants(activity.window.decorView).filterIsInstance<MaterialCheckBox>().single().isChecked = true
-            val turnOn = app.getString(R.string.logs_turn_on)
-            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == turnOn }.performClick()
-            idle()
-            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
-            idle()
-            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+            val agree = app.getString(R.string.wizard_help_agree, com.github.dm17ryk.smartaikeyboard.feedback.AgeRule.MIN_AGE)
+            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == agree }.performClick()
             idle()
         }
         idle()

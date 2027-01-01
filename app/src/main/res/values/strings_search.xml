@@ -52,4 +52,5 @@
     <string name="search_words_about">version, build, update, changes, new</string>
     <string name="search_words_help">guide, how to, wiki, manual, tips, tutorial</string>
     <string name="search_words_start">turn on, enable, set up, choose, default keyboard</string>
+    <string name="search_words_first_steps">first steps, getting started, setup wizard</string>
 </resources>

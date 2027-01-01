@@ -53,4 +53,5 @@
     <string name="search_words_about">גרסה, עדכון, שינויים, חדש</string>
     <string name="search_words_help">מדריך, איך, ויקי, הוראות, טיפים</string>
     <string name="search_words_start">הפעלה, הגדרה, בחירה, מקלדת ברירת מחדל</string>
+    <string name="search_words_first_steps">צעדים ראשונים, תחילת העבודה, אשף ההגדרה</string>
 </resources>

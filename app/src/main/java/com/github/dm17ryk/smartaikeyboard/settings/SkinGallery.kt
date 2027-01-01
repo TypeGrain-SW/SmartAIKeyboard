@@ -227,9 +227,10 @@ private const val SKIN_SAMPLE_ROW = 1
 /**
  * A few keys of [skin] drawn by the keyboard's own keycaps on its deck, in [look] (a style wearing the
  * skin): a Latin, a Cyrillic and a Hebrew letter and Enter. Only a sample: hidden from accessibility, the
- * view it is part of speaks for it. A skin card's picture, and an announcement's (#181).
+ * view it is part of speaks for it. A skin card's picture, and an announcement's (#181). Without a [skin], the
+ * keys of [look] on its theme's deck (the wizard's standard look, #1180).
  */
-internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
+internal fun Context.skinSample(skin: Skin?, look: KeyboardStyle): LinearLayout {
     val samples = ArrayList<SampleKey>()
     return skinSampleKeys(skin, look, samples).also { drawSampleKeys(samples, look, it) }
 }
@@ -253,19 +254,19 @@ private fun Context.drawSampleKeys(keys: List<SampleKey>, look: KeyboardStyle, r
  * whose deck [SkinCardPictures] renders off the main thread.
  */
 private fun Context.skinSampleKeys(
-    skin: Skin, look: KeyboardStyle, samples: MutableList<SampleKey>, inGallery: Boolean = false,
+    skin: Skin?, look: KeyboardStyle, samples: MutableList<SampleKey>, inGallery: Boolean = false,
 ): SampleRow {
     val t = look.theme
     val density = resources.displayMetrics.density
-    val keys = SampleRow(this, skin.deck?.middle ?: t.deck).apply {
+    val keys = SampleRow(this, skin?.deck?.middle ?: t.deck).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         setPadding(dp(6), dp(8), dp(6), dp(8))
         if (inGallery) {
             shown = false
-            deck = skin.deck?.let { CardDeck(it, density) }
+            deck = skin?.deck?.let { CardDeck(it, density) }
         }
-        background = skin.deck?.let { (deck ?: DeckDrawable(it, density)).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
+        background = skin?.deck?.let { (deck ?: DeckDrawable(it, density)).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
             ?: android.graphics.drawable.ColorDrawable(t.deck)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }

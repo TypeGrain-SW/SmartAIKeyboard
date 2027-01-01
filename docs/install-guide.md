@@ -4,7 +4,7 @@
 
 Typegrain is an Android keyboard for every language. English, Russian and Hebrew are the first languages with their own keys and dictionaries, and more are on the way. This page shows how to install it, turn it on, keep it up to date and tell the developer about a problem. You need Android 7.0 or newer.
 
-Most Settings pages are in English for now. The first-run page and the feedback form follow the phone's language.
+Most Settings pages are in English for now. The first steps and the feedback form follow the phone's language.
 
 ## 1. Download and install
 
@@ -30,10 +30,10 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 
 ## 3. The first run: crash reports
 
-Once Typegrain is turned on and chosen, Settings opens **Help make Typegrain better** once by itself. It explains how crash reports help. Nothing is turned on until you say so.
+The first time you open Typegrain, a few short pages help you set it up: the keyboard, the languages, how it looks and feels. The page **Help the keyboard get better** offers crash reports, anonymous typing stats and corrected words. Nothing is turned on until you say so.
 
-- **Turn it on** opens **Help & feedback** and points to the switch **Send crash reports automatically**. Tap it, read what a report holds, and tap **Turn on**. A crash is then sent the next time the app or the keyboard starts.
-- **Skip** or **Done** leaves it off. If the keyboard crashes, Settings shows the card **Typegrain stopped unexpectedly** the next time it opens. **Report** sends that one crash (it asks once first), **Open on GitHub** posts it from your own GitHub account, and **Dismiss** deletes it.
+- **I agree, I'm 16 or older** turns all three on. **Choose** lets you tick only some of them. A crash is then sent the next time the app or the keyboard starts.
+- **Not now** leaves them off. If the keyboard crashes, Settings shows the card **Typegrain stopped unexpectedly** the next time it opens. **Report** sends that one crash (it asks once first), **Open on GitHub** posts it from your own GitHub account, and **Dismiss** deletes it.
 
 A crash report holds the phone model, the Android version, the app version, the lines of code that failed and a small dump (memory, temperature, keyboard language). It never holds anything you typed. It needs no account: it goes through the developer's crash relay, which opens a public GitHub issue without the dump. The dump stays private in the relay's own storage, never in a repository, and is deleted once processed, within 30 days. The relay keeps no IP address.
 
@@ -41,7 +41,7 @@ A crash report holds the phone model, the Android version, the app version, the 
 - **Send crash reports automatically**: off by default.
 - **Offer to report crashes**: shows the crash card after a crash. On by default.
 
-**Help make Typegrain better** can be opened again from the same page.
+The first steps can be opened again from **Settings > About**. **Help make Typegrain better**, on the Help & feedback page, says more about crash reports and feedback.
 
 ## 4. Updates
 

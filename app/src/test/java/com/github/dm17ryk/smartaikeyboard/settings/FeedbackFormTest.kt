@@ -204,7 +204,7 @@ class FeedbackFormTest {
         // From the home list's own Feedback row (#116).
         assertNull(backFrom(SettingsPage.FEEDBACK, stepFromHome = false, feedbackFrom = null, feedbackFromHome = true))
         // The first-run step itself is unchanged.
-        assertNull(backFrom(SettingsPage.HELP_US, stepFromHome = true, feedbackFrom = null))
+        assertNull(backFrom(SettingsPage.WIZARD, stepFromHome = true, feedbackFrom = null))
         assertEquals(SettingsPage.HELP, backFrom(SettingsPage.HELP_US, stepFromHome = false, feedbackFrom = null))
         assertNull(backFrom(SettingsPage.THEMES, stepFromHome = false, feedbackFrom = null))
     }
