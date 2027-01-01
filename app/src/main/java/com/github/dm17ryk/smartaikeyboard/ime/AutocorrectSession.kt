@@ -1729,9 +1729,7 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        // A gershayim typed for the final kaf beside it is checked (#1187, [mendsMark]).
-        val slippedMark = mendsMark(asTyped)
-        val checkable = correctionEnabled && !cut && (!attached || behind != null) && (slippedMark || !hasUncheckedMark(asTyped)) && emojiCodeAt() == null && !emoticon
+        val checkable = correctionEnabled && !cut && (!attached || behind != null) && !hasUncheckedMark(asTyped) && emojiCodeAt() == null && !emoticon
         // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
         // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",
         // "как - то", "по- моему"): joined with the words beside it, as typed, never corrected ([hyphenParts]).
@@ -1775,8 +1773,7 @@ class AutocorrectSession(
             val page = reading?.page?.lang ?: lang
             previousWords = previousWords.drop(previousWords.indexOfLast { (it.lang ?: page) != lang } + 1)
         }
-        // A word with its mark put right is not joined with the one before as well (#1187).
-        val joins = elsewhere == null && !slippedMark && reading?.isElsewhere(typed) != true
+        val joins = elsewhere == null && reading?.isElsewhere(typed) != true
 
         // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
         val started = System.nanoTime()
@@ -1807,9 +1804,6 @@ class AutocorrectSession(
         val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
-        // A word with its mark that was only left alone stays as unchecked as ever: not journaled, so never learned, nor
-        // read again with its neighbours. Only an undo or a word added by hand says that it was meant (#1187).
-        val leftMark = slippedMark && auto == null
         if (auto != null) fixedHere[typed.lowercase()] = auto.lowercase()
         // It holds for the rest of the field, as after an undo (#1078).
         else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) onTakenBack(typed)
@@ -1848,7 +1842,7 @@ class AutocorrectSession(
         ownCapitalWord = out.takeIf { own && it.firstOrNull() == asTyped.firstOrNull() }
         // The word before, read again now that this one, kept as typed, shows it was two words (#190).
         // Not when this word goes on as an identifier, a contraction or a hyphenated word.
-        val split = if (c != null && autoCorrectEnabled && elsewhere == null && ofLead && auto == null && !leftMark && replaces == 0 && apostrophe == null && !identifier && !address &&
+        val split = if (c != null && autoCorrectEnabled && elsewhere == null && ofLead && auto == null && replaces == 0 && apostrophe == null && !identifier && !address &&
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
@@ -1859,14 +1853,14 @@ class AutocorrectSession(
             heldBack = heldBack(answer?.part?.corrector ?: c, answered), address = inLink || AddressToken.isAddress(asTyped),
             startOfSentence = context == BigramModel.START, shortForm = (keptForMark || identifier && splits(result, typed)) && auto == null, pickedUp = madeFrom, by = answer?.part?.lang)
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
-        val recheck = if (split == null && !leftMark && c != null && result != null && elsewhere == null && ofLead && replaces == 0 && apostrophe == null && !identifier &&
+        val recheck = if (split == null && c != null && result != null && elsewhere == null && ofLead && replaces == 0 && apostrophe == null && !identifier &&
             (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
         if (split != null) {
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
                 replaces = 1, id = split.id, startOfSentence = split.entry.startOfSentence, pickedUp = madeFrom, by = reading?.lead?.lang))
-        } else if ((correctable || joinable) && !leftMark && late == null && behind == null) {
+        } else if ((correctable || joinable) && late == null && behind == null) {
             // A word left open at a hyphen too: a join with the words after it takes its entry's place.
             // The word before changed: its entry, still the journal's last, is now the correction.
             if (recheck != null) {
@@ -1901,7 +1895,7 @@ class AutocorrectSession(
         // finished while the corrector loaded is still checked once it is there ([checkLate], #796).
         val mergeable = trailing == " " && (correctable || joinable) && !address && behind == null
         val before = when {
-            split != null || leftMark -> emptyList()
+            split != null -> emptyList()
             // The word before as it is now, never read again.
             recheck != null -> previousWords.dropLast(1) + recheck.earlier.copy(committed = recheck.fix, result = null, locked = true)
             else -> previousWords
@@ -2051,8 +2045,8 @@ class AutocorrectSession(
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
         if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null ||
-            // A word with this mark at its end is checked by Space only where it is mended (#1187).
-            result.typed.lastOrNull() == Corrector.GERSHAYIM && !mendsMark(currentWord)) null
+            // Space leaves such a word unchecked ("של״"): its fix is only offered, never shown as Space's (#1187).
+            hasUncheckedMark(result.typed)) null
         else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
@@ -2414,44 +2408,6 @@ class AutocorrectSession(
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */
     private fun hasUncheckedMark(word: String): Boolean =
         word.any(::isMark) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
-    /**
-     * Whether Space puts the final kaf in for the gershayim ending [word] (#1187, [Corrector.slippedMark]): with automatic
-     * correction on and not Gentle, for a word on its own, its mark not picked with the lens, and one that closes no quote.
-     * A correction the user undid is dropped later, with every other one ([autoCorrection]).
-     */
-    private fun mendsMark(word: String): Boolean {
-        if (!correctionEnabled || !autoCorrectEnabled || attached || touches.lastOrNull()?.picked == true) return false
-        val c = corrector() ?: return false
-        return c.strength >= 0 && c.slippedMark(word) != null && !closesQuote(word)
-    }
-
-    /**
-     * Whether the mark at the end of [word], still before the cursor, may close a quote opened before it. Any doubt says
-     * yes: a lost closing mark is worse than a missed mend. Every earlier mark opens a quote, whatever stands before it
-     * ("ב״ספר"), unless it clearly closes one ([closes]) or is an abbreviation's own ([abbreviationMark]). Also yes where
-     * the text before is cut off and holds no mark to tell by.
-     */
-    private fun closesQuote(word: String): Boolean {
-        val read = target.textBefore(QUOTE_SCAN)?.toString() ?: return true
-        if (!read.endsWith(word)) return true
-        var open = 0
-        var seen = false
-        for (i in 0 until read.length - word.length) {
-            if (read[i] !in QUOTES || abbreviationMark(read, i)) continue
-            seen = true
-            if (closes(read, i)) open = maxOf(0, open - 1) else open++
-        }
-        return open > 0 || !seen && read.length >= QUOTE_SCAN
-    }
-
-    /** A mark with a letter before it and exactly one after it in its word ("צה״ל", "ד״ר"). */
-    private fun abbreviationMark(text: String, at: Int): Boolean = text.getOrNull(at - 1)?.isLetter() == true &&
-        text.getOrNull(at + 1)?.isLetter() == true && text.getOrNull(at + 2)?.isLetter() != true
-
-    /** A quote mark right after a word or its punctuation, with a space or punctuation after it. */
-    private fun closes(text: String, at: Int): Boolean =
-        text.getOrNull(at - 1)?.let { it.isLetterOrDigit() || it in BEFORE_CLOSING_QUOTE } == true &&
-            text.getOrNull(at + 1)?.let { it.isWhitespace() || it in AFTER_CLOSING_QUOTE } == true
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
@@ -2688,12 +2644,6 @@ class AutocorrectSession(
 
     companion object {
         private const val CONTEXT_CHARS = 48
-        /** How far back a quote left open is looked for ([closesQuote], #1187), and the marks of one. */
-        private const val QUOTE_SCAN = 200
-        /** What a closing quote may follow besides a letter or a digit, and what may follow it besides a space. */
-        private const val BEFORE_CLOSING_QUOTE = ".,!?…)]}%'׳"
-        private const val AFTER_CLOSING_QUOTE = ".,;:!?…)]}-־–—"
-        private const val QUOTES = "\"״“”„"
         /** The longest word a letter or Backspace picks up again; a longer run may be cut off. */
         private const val MAX_PICKED_UP = 48
         /** The letters that number the items of a Hebrew list, from one to ten: before a hyphen they may be meant (#1168). */

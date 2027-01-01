@@ -1,13 +1,13 @@
-title: Hebrew: a gershayim typed for ך is mended
+title: Hebrew: a fix for a word ending in ״ is offered, not shown as what Space does
 issue: 1187
 ---
-The key ״ sits beside ך, and a word with that mark at its end was never checked: "של״" for "שלך" stayed. Now it is put
-right when no quote is open. With the Gentle setting it is only offered, and a word on "Never suggest" is not put in.
+The key ״ sits beside ך. For "של״" the suggestion strip already offered "שלך", but highlighted it as what Space would
+put in, and Space left the word. Now it is a plain suggestion: tap it to take it.
 
 Test:
-- In Hebrew, type "של" and hit ״ for ך, then a space: "שלך".
-- Press Backspace right after it: "של״" is back.
-- Type ״אני אל״ and a space: the closing mark stays.
+- In Hebrew, type "של" and hit ״ for ך: "שלך" is among the suggestions, not highlighted.
+- Press Space: "של״" stays.
+- Type it again and tap "שלך": the word is replaced. Press Undo in the toolbar: "של״" is back.
 
 Watch for:
-- A closing quote mark turned into ך.
+- A highlighted suggestion that Space does not put in.
