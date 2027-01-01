@@ -126,6 +126,7 @@ class VoicePageTest {
 
     private fun SettingsActivity.engines() = descendants(window.decorView).filterIsInstance<RadioButton>().toList()
     private fun SettingsActivity.shown() = texts().map { it.text.toString() }.toList()
+    private fun isDownload(text: String) = text.startsWith("Download (")
     private fun text(id: Int, vararg values: Any) = app.getString(id, *values)
 
     @Test
@@ -136,8 +137,8 @@ class VoicePageTest {
         val shown = page.shown()
         assertTrue(shown.toString(), text(R.string.voice_own_not_yet) in shown)
         for (name in listOf(R.string.voice_model_ru_en, R.string.voice_model_ru_en_light, R.string.voice_model_he)) assertTrue(text(name) in shown)
-        assertTrue(text(R.string.voice_model_size, app.size(SpeechModel.HEBREW.bytes)) in shown)
-        assertFalse(text(R.string.packs_download) in shown)
+        assertTrue(text(R.string.voice_model_will_take, app.size(SpeechModel.HEBREW.bytes)) in shown)
+        assertFalse(shown.any(::isDownload))
     }
 
     @Test
@@ -146,7 +147,9 @@ class VoicePageTest {
         val page = open(SettingsPage.VOICE)
         assertTrue(page.engines().all { it.isEnabled })
         assertTrue("the others say it themselves", text(R.string.voice_model_not_yet) in page.shown())
-        page.tap(R.string.packs_download)
+        assertTrue("the room, not the download", text(R.string.voice_model_will_take, app.size(SpeechModel.HEBREW.bytes)) in page.shown())
+        page.texts().first { it.text.toString() == text(R.string.voice_model_download, app.size(72_000_000)) }.performClick()
+        idle()
         models.set(SpeechModel.HEBREW, State.Downloading(0, 72_000_000))
         assertTrue(text(R.string.packs_downloading) in page.shown())
         models.set(SpeechModel.HEBREW, State.Downloading(36_000_000, 72_000_000))
@@ -199,6 +202,7 @@ class VoicePageTest {
         prefs.ownEngine = true
         models.states[SpeechModel.HEBREW] = State.Installed()
         val page = open(SettingsPage.VOICE)
+        assertTrue(text(R.string.voice_model_takes, app.size(SpeechModel.HEBREW.bytes)) in page.shown())
         page.tap(R.string.language_packs_remove)
         assertEquals(emptyList<String>(), models.calls)
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
@@ -218,7 +222,7 @@ class VoicePageTest {
         assertEquals(listOf(true, false), processor.engines().map { it.isEnabled })
         assertTrue(text(R.string.voice_own_unfit) in processor.shown())
         assertEquals(3, processor.shown().count { it == text(R.string.voice_model_processor) })
-        assertFalse(text(R.string.packs_download) in processor.shown())
+        assertFalse(processor.shown().any(::isDownload))
         SpeechModel.entries.forEach { models.unfits[it] = Unfit.VERSION }
         val version = open(SettingsPage.VOICE)
         assertEquals(3, version.shown().count { it == text(R.string.voice_model_version) })
@@ -228,6 +232,6 @@ class VoicePageTest {
         val memory = open(SettingsPage.VOICE)
         assertEquals("the light ones run on it", listOf(true, true), memory.engines().map { it.isEnabled })
         assertTrue(text(R.string.voice_model_memory, "4 GB") in memory.shown())
-        assertEquals(2, memory.shown().count { it == text(R.string.packs_download) })
+        assertEquals(2, memory.shown().count(::isDownload))
     }
 }

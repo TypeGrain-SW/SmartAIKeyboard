@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.packs
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
 import com.github.dm17ryk.smartaikeyboard.engine.pack.TestCatalog
@@ -7,8 +9,14 @@ import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpRequest
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
+import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
+import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
 import com.github.dm17ryk.smartaikeyboard.voice.own.ModelFiles
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeech
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
 import com.github.dm17ryk.smartaikeyboard.voice.own.PhoneSpeechModels
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.Problem
@@ -72,7 +80,7 @@ class SpeechStoreTest {
     }
 
     /** The models as after a start of the app: they know nothing but the folders. */
-    private fun models() = PhoneSpeechModels(
+    private fun models(downloads: Executor = Executor { it.run() }) = PhoneSpeechModels(
         root, ModelFiles(), { null }, { OwnSpeech.Memory(total = 7_400, free = 3_000) }, { removals += it }, { it() },
         store = SpeechStore(
             root,
@@ -83,7 +91,7 @@ class SpeechStoreTest {
         ),
         online = true,
         installed = { installs++ },
-        downloads = Executor { it.run() },
+        downloads = downloads,
         lists = Executor { it.run() },
     )
 
@@ -101,12 +109,12 @@ class SpeechStoreTest {
         return out.toByteArray()
     }
 
-    private fun entry(id: String = this.id, engine: String = "tinyasr", content: ByteArray = zip): JSONObject {
+    private fun entry(id: String = this.id, engine: String = "tinyasr", content: ByteArray = zip, language: String = "he"): JSONObject {
         val listed = JSONObject()
         files.forEach { (name, bytes) -> listed.put(name, JSONObject().put("bytes", bytes.size).put("sha256", sha(bytes))) }
         return JSONObject()
             .put("kind", "speech").put("id", id).put("version", 1).put("engine", engine)
-            .put("languages", JSONArray(listOf("he"))).put("name", "TinyASR Hebrew").put("license", "Apache-2.0")
+            .put("languages", JSONArray(listOf(language))).put("name", "TinyASR Hebrew").put("license", "Apache-2.0")
             .put("author", "The TinyASR authors").put("memoryMb", 125).put("phoneMb", 1500)
             .put("live", true).put("punctuation", false).put("sparing", true)
             .put("size", content.size).put("sha256", sha(content)).put("urls", JSONArray(listOf(url))).put("files", listed)
@@ -302,6 +310,60 @@ class SpeechStoreTest {
         val all = models.of("he").map { it.toString() }
         assertEquals(listOf("HEBREW", "newer-he"), all)
         assertEquals(zip.size.toLong(), models.offer(models.of("he").last()))
+    }
+
+    @Test
+    fun `a model for a language the app has none for is asked for it, and after Remove the phone is`() {
+        publish(entry(id = "tinyasr-de", language = "de"))
+        serve()
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val models = listed()
+        OwnVoice.use(models)
+        VoicePrefs(app).ownEngine = true
+        try {
+            val own = OwnVoice.service(app, FakeSpeechService(), { Hints() })
+            val before = own.setup
+            assertFalse(own.available(SpeechSource.ON_DEVICE))
+            val model = models.of("de").single()
+            models.download(model)
+            assertTrue(own.available(SpeechSource.ON_DEVICE))
+            assertEquals(Recognizer.Own, own.recognizer(SpeechSource.ON_DEVICE, "de-DE"))
+            val installed = own.setup
+            assertFalse("voice typing asks again", before == installed)
+            models.remove(model)
+            removals.single()()
+            assertFalse(own.available(SpeechSource.ON_DEVICE))
+            assertFalse(own.recognizer(SpeechSource.ON_DEVICE, "de-DE") == Recognizer.Own)
+            assertFalse("voice typing asks again", installed == own.setup)
+        } finally {
+            OwnVoice.use(null)
+            VoicePrefs(app).ownEngine = false
+        }
+    }
+
+    @Test
+    fun `a waiting download leaves the queue at once when it is cancelled, and can be asked for again`() {
+        publish(entry(), entry(id = "newer-he"))
+        serve()
+        val queue = ArrayList<Runnable>()
+        val models = models { queue += it }.also { it.check() }
+        val waiting = models.of("he").last()
+        models.download(SpeechModel.HEBREW)
+        models.download(waiting)
+        var told = 0
+        models.listener = { told++ }
+        models.cancel(waiting)
+        assertEquals(State.Absent(), models.state(waiting))
+        assertEquals(1, told)
+        models.download(waiting)
+        assertEquals(State.Downloading(0, zip.size.toLong()), models.state(waiting))
+        requests.clear()
+        queue[0].run()
+        queue[1].run()
+        assertEquals("the cancelled one does nothing", State.Downloading(0, zip.size.toLong()), models.state(waiting))
+        queue[2].run()
+        assertEquals(listOf(url, url), requests.map { it.url })
+        assertEquals(List(2) { State.Installed() }, models.of("he").map(models::state))
     }
 
     @Test

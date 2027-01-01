@@ -39,9 +39,12 @@ class OwnRecognitionTest {
     private val timer = FakeVoiceTimer()
     private var kind: OwnModel.Kind? = OwnModel.Kind.AFTER_PAUSE
 
-    private fun modelFor(language: String) = kind?.takeIf { language.startsWith("ru") }?.let { model(folder.root, it, it.name) }
+    /** The languages of the models here. */
+    private var languages = listOf("ru")
 
-    private val service = OwnSpeechService(phone, ::modelFor) {
+    private fun modelFor(language: String) = kind?.takeIf { languages.any(language::startsWith) }?.let { model(folder.root, it, it.name) }
+
+    private val service = OwnSpeechService(phone, ::modelFor, { languages }) {
         OwnRecognition(engine, microphone, ::modelFor) { Hints() }
     }
     private val told = mutableListOf<String>()
@@ -351,6 +354,18 @@ class OwnRecognitionTest {
         assertEquals(before, service.setup)
         kind = null
         assertFalse(before == service.setup)
+    }
+
+    @Test
+    fun `a model of any language listens, and once it is removed the phone does`() {
+        languages = listOf("de")
+        session("de-DE")
+        settle()
+        assertTrue(microphone.isOpen)
+        assertTrue(phone.opened.isEmpty())
+        languages = emptyList()
+        session("de-DE")
+        assertEquals(listOf("start de-DE"), phone.recognition.calls)
     }
 
     @Test

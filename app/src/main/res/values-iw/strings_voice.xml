@@ -82,7 +82,9 @@
     <string name="voice_model_ru_en_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק. גדול יותר וצריך יותר זיכרון.</string>
     <string name="voice_model_ru_en_light_does">מציג את המילים בזמן הדיבור, עם סימני פיסוק; בטלפון איטי כותב אחרי כל הפסקה. עושה קצת יותר טעויות. אם שני המודלים בטלפון, פועל המדויק יותר.</string>
     <string name="voice_model_he_does">מציג את המילים בזמן הדיבור, עם סימני פיסוק; בטלפון איטי כותב אחרי כל הפסקה. עדיין יש בו הרבה טעויות.</string>
-    <string name="voice_model_size">גודל: %1$s</string>
+    <string name="voice_model_will_take">יתפוס %1$s בטלפון</string>
+    <string name="voice_model_takes">תופס %1$s בטלפון</string>
+    <string name="voice_model_download">הורדה (%1$s)</string>
     <string name="voice_model_here">מוכן, בטלפון הזה</string>
     <string name="voice_model_not_yet">עדיין אי אפשר להוריד</string>
     <string name="voice_models_ask">להציג מה אפשר להוריד</string>

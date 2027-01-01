@@ -139,16 +139,18 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         val name = model.title
         addView(ctx.cardTitle(name))
         addView(ctx.note(model.does))
-        addView(ctx.note(ctx.getString(R.string.voice_model_size, ctx.voiceSize(models.offer(model) ?: model.bytes))))
+        val here = models.state(model).let { it is State.Installed || it == State.Removing }
+        addView(ctx.note(ctx.getString(if (here) R.string.voice_model_takes else R.string.voice_model_will_take, ctx.voiceSize(model.bytes))))
         val unfit = unfitText(model)
         when (val state = models.state(model)) {
             is State.Absent -> {
-                val had = unfit == null && models.offer(model) != null
+                val offer = models.offer(model).takeIf { unfit == null }
                 when {
                     unfit != null -> addView(ctx.note(unfit))
-                    had -> {
+                    offer != null -> {
                         state.problem?.let { addView(ctx.note(text(it))) }
-                        addView(action(if (state.problem == null) R.string.packs_download else R.string.downloads_retry, name) { models.download(model) })
+                        val label = if (state.problem == null) ctx.getString(R.string.voice_model_download, ctx.voiceSize(offer)) else ctx.getString(R.string.downloads_retry)
+                        addView(action(label, name) { models.download(model) })
                     }
                     within && !unasked() -> addView(ctx.note(R.string.voice_model_not_yet))
                 }
@@ -176,7 +178,9 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         }
     }
 
-    private fun action(@StringRes label: Int, name: String, onClick: () -> Unit) = ctx.button(label, onClick).apply {
+    private fun action(@StringRes label: Int, name: String, onClick: () -> Unit) = action(ctx.getString(label), name, onClick)
+
+    private fun action(label: String, name: String, onClick: () -> Unit) = ctx.button(label, onClick).apply {
         contentDescription = ctx.getString(R.string.language_packs_named, text, name)
     }
 

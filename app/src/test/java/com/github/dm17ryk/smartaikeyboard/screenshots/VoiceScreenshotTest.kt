@@ -131,7 +131,7 @@ class VoiceScreenshotTest {
         states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
     }
     @Test fun ownRussian() = ownPage("ru", Look.DARK) {
-        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Downloading(100_000_000, SpeechModel.RUSSIAN_ENGLISH.bytes)
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Downloading(64_400_000, DOWNLOADS.getValue(SpeechModel.RUSSIAN_ENGLISH))
     }
     @Test fun ownHebrew() = ownPage("he", Look.RTL) { states[SpeechModel.HEBREW] = SpeechModels.State.Installed() }
     @Test fun ownLargest() = ownPage("ru", Look.LARGEST_FONT, "own_largest") {
@@ -159,7 +159,7 @@ class VoiceScreenshotTest {
 
     private fun ownPage(language: String, look: Look, name: String = "own", prepare: FakeSpeechModels.() -> Unit) {
         VoicePrefs(ApplicationProvider.getApplicationContext()).ownEngine = true
-        SpeechModel.entries.forEach { models.offers[it] = it.bytes }
+        models.offers += DOWNLOADS
         models.prepare()
         page(name, SettingsPage.VOICE, language, look)
     }
@@ -216,5 +216,14 @@ class VoiceScreenshotTest {
             val scroll = descendants(activity.window.decorView).filterIsInstance<ScrollView>().first()
             assertEquals(emptyList<String>(), LayoutChecks.rightToLeft(scroll) + LayoutChecks.page(scroll, activity.resources.displayMetrics.density))
         }
+    }
+
+    private companion object {
+        /** What the zips of tools/packs/speech_zip.py have. */
+        val DOWNLOADS = mapOf(
+            SpeechModel.RUSSIAN_ENGLISH to 161_000_632L,
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT to 35_272_195L,
+            SpeechModel.HEBREW to 39_646_832L,
+        )
     }
 }

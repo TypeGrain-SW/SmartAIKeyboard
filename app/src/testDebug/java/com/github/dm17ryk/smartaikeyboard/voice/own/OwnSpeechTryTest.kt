@@ -112,7 +112,7 @@ class OwnSpeechTryTest {
         val phone = FakeSpeechService(SpeechSource.ON_DEVICE)
         val modelFor = { _: String -> model(folder.root, OwnModel.Kind.AFTER_PAUSE) }
         made.service.speechService = {
-            OwnSpeechService(phone, modelFor) { OwnRecognition(engine, microphone, modelFor) { Hints() } }
+            OwnSpeechService(phone, modelFor, { listOf("ru", "en", "he") }) { OwnRecognition(engine, microphone, modelFor) { Hints() } }
         }
         return made
     }

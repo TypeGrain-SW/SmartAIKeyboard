@@ -92,7 +92,9 @@
     <string name="voice_model_ru_en_light_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. Makes a few more mistakes. If you have both models, the more accurate one is used.</string>
     <string name="voice_model_he_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. It still makes many mistakes.</string>
     <!-- %1$s: a size ("248 MB"). -->
-    <string name="voice_model_size">Size: %1$s</string>
+    <string name="voice_model_will_take">It will take %1$s on the phone</string>
+    <string name="voice_model_takes">Takes %1$s on the phone</string>
+    <string name="voice_model_download">Download (%1$s)</string>
     <string name="voice_model_here">Ready, on this phone</string>
     <string name="voice_model_not_yet">Cannot be downloaded yet</string>
     <string name="voice_models_ask">Show what can be downloaded</string>

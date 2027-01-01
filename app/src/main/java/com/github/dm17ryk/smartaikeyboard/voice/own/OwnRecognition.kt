@@ -219,15 +219,19 @@ internal class OwnRecognition(
 internal class OwnSpeechService(
     private val phone: SpeechService,
     private val modelFor: (language: String) -> OwnModel?,
+    /** All the languages there are models for now: a catalogue may bring more than the app came with (#997). */
+    private val languages: () -> Collection<String>,
     private val own: () -> SpeechRecognition,
 ) : SpeechService {
     /** The models in use: another choice, or one removed, and the phone is asked again. */
-    override val setup: Any get() = LANGUAGES.map { modelFor(it)?.name }
+    override val setup: Any get() = languages().mapNotNull { language -> modelFor(language)?.let { language to it.name } }
+
+    private fun hasModel() = languages().any { modelFor(it) != null }
 
     private fun isOwn(source: SpeechSource, language: String) = source == SpeechSource.ON_DEVICE && modelFor(language) != null
 
     override fun available(source: SpeechSource) =
-        phone.available(source) || source == SpeechSource.ON_DEVICE && LANGUAGES.any { modelFor(it) != null }
+        phone.available(source) || source == SpeechSource.ON_DEVICE && hasModel()
 
     override fun askSupport(source: SpeechSource, language: String, answer: (SupportAnswer) -> Unit): (() -> Unit)? = when {
         isOwn(source, language) -> known(answer, language)
@@ -240,7 +244,7 @@ internal class OwnSpeechService(
         return {}
     }
 
-    /** Own models are not downloaded yet (#997). */
+    /** Own models are downloaded in the settings only (#997). */
     override fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit) =
         !isOwn(source, language) && phone.download(source, language, report)
 
@@ -248,7 +252,7 @@ internal class OwnSpeechService(
         if (isOwn(source, language)) Recognizer.Own else phone.recognizer(source, language)
 
     override fun open(source: SpeechSource): SpeechRecognition? = when {
-        source != SpeechSource.ON_DEVICE || LANGUAGES.none { modelFor(it) != null } -> phone.open(source)
+        source != SpeechSource.ON_DEVICE || !hasModel() -> phone.open(source)
         else -> ByLanguage()
     }
 
@@ -272,10 +276,5 @@ internal class OwnSpeechService(
             chosen?.close()
             chosen = null
         }
-    }
-
-    companion object {
-        /** All the languages there are models for. */
-        val LANGUAGES = listOf("ru", "en", "he")
     }
 }

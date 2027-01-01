@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Typegrain's own speech recognition in the app (#999): the one engine of this process, its models, and which
@@ -97,7 +98,7 @@ object OwnVoice {
         phone: SpeechService,
         hints: (language: String) -> Hints,
         modelFor: (language: String) -> OwnModel? = { OwnVoice.modelFor(context, it) },
-    ): SpeechService = OwnSpeechService(phone, modelFor) {
+    ): SpeechService = OwnSpeechService(phone, modelFor, { models(context).all.flatMap { it.languages }.distinct() }) {
         OwnRecognition(engine(context), phoneMicrophone(context), modelFor) { hints(SpeechModel.code(it)) }
     }
 
@@ -134,6 +135,9 @@ internal class PhoneSpeechModels(
 
         @Volatile
         var cancelled = false
+
+        /** Set once: by the thread that begins it, or by a Cancel that came before. */
+        val taken = AtomicBoolean()
     }
 
     private val running = HashMap<String, Job>()
@@ -227,6 +231,7 @@ internal class PhoneSpeechModels(
         failed -= model.id
         tell()
         downloads.execute {
+            if (!job.taken.compareAndSet(false, true)) return@execute
             var shown = -1L
             val answer = if (job.cancelled) FileAnswer.Failed(PackFailure.CANCELLED) else store.install(
                 entry,
@@ -263,7 +268,13 @@ internal class PhoneSpeechModels(
     }
 
     override fun cancel(model: SpeechModel) {
-        running[model.id]?.cancelled = true
+        val job = running[model.id] ?: return
+        job.cancelled = true
+        // One that waits for another download leaves the queue at once.
+        if (!job.taken.compareAndSet(false, true)) return
+        running -= model.id
+        store?.deletePartial(model.id)
+        tell()
     }
 
     override fun remove(model: SpeechModel) {
