@@ -117,11 +117,18 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
     scroll.postDelayed({
-        if (!target.isAttachedToWindow) return@postDelayed
-        target.requestFocus() // keyboard and switch access users
-        target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        // Built anew meanwhile (#1195): the setting that has the ring now, unless the user is already on another
+        // control of the page.
+        val now = ringed
+        if (!now.isAttachedToWindow || (now !== target && scroll.holdsAccessibilityFocus())) return@postDelayed
+        now.requestFocus() // keyboard and switch access users
+        now.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }, FOCUS_DELAY_MS)
 }
+
+/** Whether a screen reader is on this view or on one inside it. */
+private fun View.holdsAccessibilityFocus(): Boolean =
+    isAccessibilityFocused || (this is ViewGroup && (0 until childCount).any { getChildAt(it).holdsAccessibilityFocus() })
 
 /** How far [scroll] scrolls to show [target] in the upper third of the screen. */
 private fun placeFor(target: View, scroll: ScrollView) = (topIn(target, scroll) - scroll.height / 3).coerceAtLeast(0)
