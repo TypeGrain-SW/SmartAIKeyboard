@@ -189,6 +189,19 @@ class KeyPopupWindowsTest {
     }
 
     @Test
+    fun `the way in and out runs no longer than it is seen`() {
+        popup.showSingle(keys[1], "a")
+        val shown = popup.previewForTests!!
+        pass(SEEN_AND_A_FRAME_MS)
+        assertTrue("whole: ${shown.alpha}, ${shown.scaleX}", shown.alpha == 1f && shown.scaleX == 1f && shown.scaleY == 1f)
+        popup.hideAll()
+        pass(SEEN_AND_A_FRAME_MS / 2)
+        assertTrue("still on its way out: ${shown.alpha}", shown.visibility == View.VISIBLE && shown.alpha in 0.01f..0.99f)
+        pass(SEEN_AND_A_FRAME_MS / 2)
+        assertEquals("gone, with no frame of it left", View.INVISIBLE, shown.visibility)
+    }
+
+    @Test
     fun `a key held for long keeps its bubble`() {
         press(0, "a"); popup.hideAll()
         val shown = press(1, "b")
@@ -218,5 +231,7 @@ class KeyPopupWindowsTest {
     private companion object {
         /** The bubble's color before the theme sets one. */
         const val BUBBLE = 0xFF333333.toInt()
+        /** The 120 ms of a way in or out, the frame it starts with, and no more: the whole fade would take 150. */
+        const val SEEN_AND_A_FRAME_MS = 144L
     }
 }
