@@ -82,6 +82,9 @@ The recordings used are from [FLEURS](https://huggingface.co/datasets/google/fle
 to -18 dBFS with peaks under -1. FLEURS says only whether a woman or a man spoke, not who: in Russian and English both
 are there, in Hebrew only men. A second source with other speakers is still to be found.
 
+`-StopAfter <s>` taps Stop that far into each recording. `-Res <folder>` gives the app's `res` folder when the build on the
+listener has other texts than this checkout. The runs of 2027-01-01 are in `air_results.tsv` (numbers only).
+
 Needed: a debug build on the listener with the models (`push_models.ps1`), our keyboard chosen, the microphone allowed
 (the panel's page and Android's question), and for building the two small programs Java, the Android SDK and the Kotlin
 compiler that Gradle has downloaded.

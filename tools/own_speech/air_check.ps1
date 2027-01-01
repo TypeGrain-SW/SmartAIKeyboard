@@ -40,6 +40,10 @@ param(
     # The volume to leave on the speaker; the one it had, when not given.
     [int]$RestoreVolume = -1,
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'typegrain-air'),
+    # The app's res folder with the texts of the build on the listener, when that is not the one of this checkout.
+    [string]$Res = '',
+    # Stop is tapped this many seconds into each recording, and the speaker stops: what was said until then must be there.
+    [int]$StopAfter = 0,
     # Leaves the run without air out.
     [switch]$NoFile,
     [string]$Package = 'com.typegrain.keyboard',
@@ -213,7 +217,7 @@ function Get-Wrong([string]$right, [string]$said) {
 # The panel's texts in the languages of the app, as patterns: the device may show any of them.
 $strings = @{}
 foreach ($file in 'values', 'values-ru', 'values-iw' | ForEach-Object { "$_/strings_voice.xml", "$_/strings_keyboard.xml" }) {
-    $xml = [xml](Get-Content (Join-Path $repo "app/src/main/res/$file") -Raw -Encoding utf8)
+    $xml = [xml](Get-Content (Join-Path ($Res ? $Res : (Join-Path $repo 'app/src/main/res')) $file) -Raw -Encoding utf8)
     foreach ($s in $xml.resources.string) {
         $pattern = [regex]::Escape(($s.InnerText -replace "\\'", "'" -replace '\\"', '"' -replace '%1\$[sd]', "`u{1}")).Replace("`u{1}", '.*')
         $strings[$s.name] = @($strings[$s.name]) + "^$pattern`$" | Where-Object { $_ }
@@ -267,6 +271,10 @@ function Get-Panel($screen) {
         # the words are the panel's text under its status
         $words = ($ours | Where-Object { $_.Class -like '*TextView' -and $_.Text -and $_.Text -ne $status -and -not (Test-Says $_.Text 'voice_on_phone_note') -and $_.Text.Length -gt 3 } | ForEach-Object Text) -join ' '
     }
+    # Who listens, as the panel says it while it does.
+    $note = $ours | Where-Object { $_.Text -and (Test-Says $_.Text 'voice_on_phone_note') } | Select-Object -First 1
+    if ($note) { $script:named = $note.Text }
+    if ($ours | Where-Object { $_.Text -and (Test-Says $_.Text 'voice_cut_short') }) { $script:named += ' CUT-SHORT-SAID' }
     [pscustomobject]@{ State = $state; Status = $status; Words = $words; Mic = $mic }
 }
 
@@ -477,6 +485,7 @@ try {
         for ($turn = 1; $turn -le $turns; $turn++) {
             if ($turn -eq 1) { Clear-Field }
             $row = [ordered]@{ Nr = $nr; Turn = $turn; File = $file; Keyboard = ''; Recorder = ''; Silenced = $false; State = ''; Message = ''; StartS = $null; SaidListening = $false; FirstS = $null; LastS = $null; Text = ''; Right = $s.raw }
+            $script:named = ''; $stopped = $false
             $logged = @(Get-VoiceLines)
             $row.Keyboard = (Invoke-On $Listener 'settings get secure default_input_method') -join ''
             $f = Get-Field (Get-Screen)
@@ -521,9 +530,15 @@ try {
                     if ($null -eq $row.FirstS -and $p.Words) { $row.FirstS = [Math]::Round($played.Elapsed.TotalSeconds - 0.5, 1) }
                     if ($p.State -eq 'listening') { $row.SaidListening = $true }
                     if ($p.State -in 'failed', 'off', 'closed') { $row.Message = "ended during the sound: $($p.Status)"; break }
+                    if ($StopAfter -and $played.Elapsed.TotalSeconds -ge $StopAfter + 0.5) {
+                        Tap $p.Mic; $stopped = $true
+                        $row.Message = "Stop tapped $([Math]::Round($played.Elapsed.TotalSeconds - 0.5, 1)) s into the sound"
+                        Invoke-On $Speaker 'pkill -f AirPlayer || true' | Out-Null
+                        break
+                    }
                 }
                 $play.WaitForExit(30000) | Out-Null
-                if ($play.StandardOutput.ReadToEnd() -notmatch 'DONE') { $row.Message = "the speaker did not play; $($row.Message)" }
+                if ($play.StandardOutput.ReadToEnd() -notmatch 'DONE' -and -not $stopped) { $row.Message = "the speaker did not play; $($row.Message)" }
                 # Listening ends by itself after 5 s without speech. The last words are there when the field stops changing.
                 $after = [Diagnostics.Stopwatch]::StartNew()
                 $seen = @()
@@ -554,7 +569,7 @@ try {
             $row.Wrong = $w.Wrong; $row.Words = $w.Of
             if ($withoutAir.ContainsKey($file)) { $row.FileWrong = (Get-Wrong $s.raw $withoutAir[$file]).Wrong }
             $rows.Add([pscustomobject]$row)
-            "$name $nr/$($chosen.Count) turn $turn : $($row.Recorder) silenced=$($row.Silenced) $($row.State) wrong $($row.Wrong)/$($row.Words) file $($row.FileWrong) sound $($row.StartS) s after the mic $($row.Message)"
+            "$name $nr/$($chosen.Count) turn $turn : $($row.Recorder) silenced=$($row.Silenced) $($row.State) wrong $($row.Wrong)/$($row.Words) file $($row.FileWrong) sound $($row.StartS) s after the mic $($row.Message) [$script:named]"
         }
     }
 } finally {
