@@ -231,6 +231,12 @@
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
 
+
+        <!-- Wakes the first start's wizard once the keyboard is turned on in Android's list (#1180). -->
+        <service
+            android:name="com.github.dm17ryk.smartaikeyboard.settings.KeyboardWatchJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

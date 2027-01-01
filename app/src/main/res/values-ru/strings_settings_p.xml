@@ -42,7 +42,6 @@
     <string name="page_token_guide">Как получить токен GitHub</string>
     <string name="page_token_guide_desc">Шаг за шагом, с картинками страниц GitHub</string>
     <string name="page_help_us_desc">Отчёты о сбоях и обратная связь</string>
-    <string name="page_logs_step_desc">Анонимная статистика набора и исправленные слова, предлагается один раз</string>
     <string name="page_feedback_desc">Ошибка, функция, идея или вопрос, отправляются приватно</string>
     <!-- The home list's rows under Help & feedback (#116). -->
     <string name="home_guides">Справка по функциям</string>

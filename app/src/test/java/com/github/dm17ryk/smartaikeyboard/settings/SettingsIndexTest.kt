@@ -208,7 +208,7 @@ class SettingsIndexTest {
             SettingsPage.HELP -> named(R.string.age_answer, R.string.age_change)
             // The samples of the vibration test, and the token guide, a page of its own.
             SettingsPage.DEBUG -> control.heading == "Vibration test" || control.name == "How to get a token"
-            // The tutorial is a page; the two texts are found on Help & feedback.
+            // The wizard and the tutorial are pages; the two texts are found on Help & feedback.
             SettingsPage.ABOUT -> named(R.string.tutorial_again, R.string.help_us_privacy, R.string.help_terms)
             // How its list is sorted, and which language of it is shown.
             SettingsPage.LEARNED_WORDS -> control.kind == "choice under" && control.name.isEmpty()

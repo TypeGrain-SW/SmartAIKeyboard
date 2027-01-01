@@ -22,12 +22,11 @@ private val TRICKS = listOf(
 
 /**
  * The tutorial (#114): one short page. Turn the keyboard on and choose it, the main tricks, and what
- * stays on the phone. Opened once by itself on a fresh install ([TutorialStep]), and again from About.
+ * stays on the phone. Opened from About; a fresh install starts with the wizard (#1180).
  * It turns nothing on; Skip, Done and Back all leave it.
  */
 fun tutorialPage(host: SettingsHost): PageContent {
     val ctx = host.activity
-    FirstRunHelp.tutorial(ctx).markShown()
     val leave = { ctx.onBackPressedDispatcher.onBackPressed() }
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         addView(ctx.textButton(ctx.getString(R.string.help_us_skip), leave), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {

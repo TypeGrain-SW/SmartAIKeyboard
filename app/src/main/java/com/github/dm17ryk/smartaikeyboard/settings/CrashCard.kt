@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Paint
 import android.util.TypedValue
 import android.view.View
@@ -246,17 +247,13 @@ private fun Activity.autoSendSwitch(age: AgeCheckUi): View = column {
             return@setOnCheckedChangeListener
         }
         if (!on) {
-            prefs.autoSend = false
+            turnOffCrashReports(this@autoSendSwitch)
             show()
-            // With offers off, crashes kept only to be sent automatically are not wanted any more.
-            val app = applicationContext
-            crashWork.execute { CrashCatcher.forgetUnoffered(app) }
             return@setOnCheckedChangeListener
         }
         if (prefs.autoSend && prefs.consent) return@setOnCheckedChangeListener
         confirmRelay(R.string.crash_relay_auto_consent_title, R.string.crash_relay_consent_turn_on, onNo = { show() }) {
-            prefs.autoSendSince = System.currentTimeMillis()
-            prefs.autoSend = true
+            turnOnCrashReports(this@autoSendSwitch)
         }
     }
     addView(switch)
@@ -311,3 +308,11 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
 
 /** Reads the system's exit records and the kept crashes, one job at a time, off the main thread. */
 private val crashWork = Executors.newSingleThreadExecutor { r -> Thread(r, "crash-exits").apply { isDaemon = true } }
+
+/** "Send crash reports automatically" goes off, by its switch or by the wizard's page (#1180). */
+internal fun turnOffCrashReports(context: Context) {
+    RelayPrefs(context).autoSend = false
+    // With offers off, crashes kept only to be sent automatically are not wanted any more.
+    val app = context.applicationContext
+    crashWork.execute { CrashCatcher.forgetUnoffered(app) }
+}

@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 
 /**
@@ -60,14 +61,14 @@ enum class SettingsPage(
     DOWNLOADS("⬇️", R.string.page_downloads, R.string.page_downloads_desc, false, parent = MODELS),
     /** How a friend makes a GitHub token for Debug mode (#307), opened from the Debug page. */
     TOKEN_GUIDE("🔑", R.string.page_token_guide, R.string.page_token_guide_desc, false, parent = DEBUG),
-    /** The first-run step (#260): opened once by itself after setup, and from Help & feedback. */
+    /** How to help the keyboard (#260), opened from Help & feedback; the first start asks for it in the wizard ([WIZARD]). */
     HELP_US("🌱", R.string.help_us_title, R.string.page_help_us_desc, false, parent = HELP),
     /**
-     * The typing logs' first-run step (#455): opened only by itself, right after the help step
-     * ([LogsOffer]); never from a link ([linkable]) or a list. Back goes home ([backFrom]).
+     * The first start's wizard (#1180): its pages one after another ([WizardUi.page]). Opened by itself on a fresh
+     * install ([FirstWizard]), and from About; never from a link ([linkable]). It shows the live keyboard on one page only.
      */
-    LOGS_STEP("📊", R.string.logs_section, R.string.page_logs_step_desc, false, parent = HELP_US),
-    /** The tutorial (#114): opened once by itself on a fresh install, and from About ([TutorialStep]). */
+    WIZARD("🚀", R.string.wizard_title, R.string.wizard_desc, false, parent = ABOUT),
+    /** The tutorial (#114): the main tricks and privacy, opened from About. */
     TUTORIAL("🎓", R.string.tutorial_title, R.string.tutorial_desc, false, parent = ABOUT),
     /** The emoticons and their emoji, both ways (#288), opened from Help & feedback. */
     EMOTICONS("🙂", R.string.emoticons_title, R.string.emoticons_row_desc, false, parent = HELP),
@@ -99,10 +100,10 @@ enum class SettingsPage(
     val available: Boolean get() = Distribution.DEBUG_MODE || (this != DEBUG && parent != DEBUG)
 
     /**
-     * Whether a link (the intent's page name) may open this page. The typing logs' step (#455) opens
-     * only by itself, during first run, and a sound's part (#702) only with a sound, and a language's page (#476) only with a language; restoring the screen one was on still brings it back.
+     * Whether a link (the intent's page name) may open this page. The wizard (#1180) opens
+     * only by itself or from About, a sound's part (#702) only with a sound, and a language's page (#476) only with a language; restoring the screen one was on still brings it back.
      */
-    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART && this != SOUND_CUT && this != LANGUAGE
+    val linkable: Boolean get() = this != WIZARD && this != SOUND_PART && this != SOUND_CUT && this != LANGUAGE
 
     companion object {
         fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
@@ -113,10 +114,9 @@ enum class SettingsPage(
 }
 
 /**
- * Where Back goes from [page]: from the tutorial or the first-run step opened by itself ([stepFromHome]), the home
- * list; from the feedback form opened on the first-run step ([feedbackFrom]), back to the step
- * (#278), or opened from the home list itself ([feedbackFromHome], #116), back to that list; from the
- * typing logs' step (#455), the home list; else the page's parent (the home list for
+ * Where Back goes from [page]: from the wizard opened by itself ([stepFromHome]), the home
+ * list; from the feedback form opened on the help page ([feedbackFrom]), back to that page
+ * (#278), or opened from the home list itself ([feedbackFromHome], #116), back to that list; else the page's parent (the home list for
  * a page without one).
  */
 internal fun backFrom(
@@ -126,8 +126,7 @@ internal fun backFrom(
     feedbackFromHome: Boolean = false,
 ): SettingsPage? = when {
     page == SettingsPage.FEEDBACK && feedbackFromHome -> null
-    (page == SettingsPage.HELP_US || page == SettingsPage.TUTORIAL) && stepFromHome -> null
-    page == SettingsPage.LOGS_STEP -> null
+    page == SettingsPage.WIZARD && stepFromHome -> null
     page == SettingsPage.FEEDBACK && feedbackFrom == SettingsPage.HELP_US -> SettingsPage.HELP_US
     else -> page?.parent
 }
@@ -138,6 +137,8 @@ interface SettingsHost {
     val style: KeyboardStyle
     /** Saves [newStyle] and redraws the live keyboard. */
     fun update(newStyle: KeyboardStyle)
+    /** Opens Android's list of keyboards, and comes back by itself once Typegrain is turned on there (#1180). */
+    fun turnKeyboardOn() {}
     /** Opens the system photo picker; a picked photo becomes the background (see BackdropPhoto). */
     fun pickPhoto()
     /** Opens the system file picker; a picked GGUF file is added as a model (ModelImporter, #327). */
@@ -164,6 +165,8 @@ interface SettingsHost {
     fun askForMicrophone(onResult: (Boolean) -> Unit) = onResult(false)
     /** Opens [page] (a page of this one, see [SettingsPage.parent]). */
     fun open(page: SettingsPage)
+    /** Leaves the wizard (#1180) for good, to where it was opened from. */
+    fun closeWizard() {}
     /** Opens the page of [target] and points out its setting ([Highlight], #260). */
     fun openAt(target: Highlight) = openAt(target.page, activity.getString(target.label))
     /**
@@ -182,12 +185,18 @@ interface SettingsHost {
 /**
  * A built page: its views, how it follows a style change (to re-mark the chosen card, ...), and what
  * it does each time Settings comes back to the screen (look for a new crash, ...). [actions] go in the
- * header, at its end side (Models' Refresh and Downloads, #327).
+ * header, at its end side (Models' Refresh and Downloads, #327). [footer] stays at the bottom of the screen while
+ * the page scrolls (the wizard's buttons, #1180). [preview] says whether the live keyboard shows, for a page that
+ * has it only at times; null goes by [SettingsPage.preview]. [previewLetters] is the language whose letters it shows
+ * (#1180); null is English.
  */
 class PageContent(
     val root: View,
     val onStart: () -> Unit = {},
     val actions: List<View> = emptyList(),
+    val footer: View? = null,
+    val preview: Boolean? = null,
+    val previewLetters: KeyboardLanguage? = null,
     // Last, so a page can pass it as a trailing lambda: PageContent(root) { style -> ... }.
     val onStyle: (KeyboardStyle) -> Unit = {},
 )
@@ -220,7 +229,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.MODEL -> modelPage(host)
     SettingsPage.DOWNLOADS -> downloadsPage(host)
     SettingsPage.HELP_US -> helpUsPage(host)
-    SettingsPage.LOGS_STEP -> logsStepPage(host)
+    SettingsPage.WIZARD -> wizardPage(host)
     SettingsPage.TUTORIAL -> tutorialPage(host)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)
