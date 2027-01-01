@@ -1,4 +1,3 @@
----
 title: Speech models can be downloaded
 issue: 997
 events: settings_voice
