@@ -21,6 +21,8 @@ internal data class RunNumbers(
     /** The app's memory in MB: before the model was loaded (null when it was already), and at the end. */
     val memoryBeforeMb: Long?,
     val memoryAfterMb: Long,
+    /** "live", "pause", or "slow": live text was too much for the phone, and it went on after pauses. */
+    val way: String = "pause",
 ) {
     /** The time a second of sound took. */
     val perSecond: Double? get() = if (soundMs > 0) workMs.toDouble() / soundMs else null

@@ -28,8 +28,8 @@ internal sealed interface LoadedModel {
     fun release()
 }
 
-/** A model with live text. No model has it now; TinyASR's can, and will be the next (#1198). */
-internal interface LiveModel : LoadedModel {
+/** A model with live text (#1198). It can work after a pause as well, for a phone that is too slow for live text. */
+internal interface LiveModel : PauseModel {
     fun open(language: String, hints: Hints): LiveStream
 }
 
@@ -39,6 +39,9 @@ internal interface LiveStream {
 
     /** Whether the speaker made a pause after some text. */
     fun isPause(): Boolean
+
+    /** No more sound comes: the whole text of the piece. Only [next] and [release] may follow. */
+    fun finish(): String
 
     /** Forgets the piece; the next one begins. */
     fun next()

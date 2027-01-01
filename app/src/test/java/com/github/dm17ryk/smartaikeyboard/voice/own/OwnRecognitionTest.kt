@@ -95,6 +95,9 @@ class OwnRecognitionTest {
         session()
         say(Sound.speech(200), Sound.silence(1000))
         assertTold("listening", "partial w1", "partial w1 w2", "text w1 w2", "listening")
+        microphone.fail(Microphone.Problem.BUSY)
+        settle()
+        assertEquals("live", runs.single().way)
     }
 
     @Test

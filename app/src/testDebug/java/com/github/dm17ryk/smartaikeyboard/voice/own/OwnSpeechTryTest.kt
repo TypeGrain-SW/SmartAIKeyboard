@@ -182,9 +182,10 @@ class OwnSpeechTryTest {
         val run = RunNumbers("m", "ended", 5, 900, 4000, 800, 600, 650, 200, 640)
         val text = OwnSpeechReport.text(ModelFiles.Found(emptyList(), emptyList()), null, run, 210)
         for (part in listOf("all there and right", "It can run", "loaded in 900 ms", "4.0 s of sound", "0.20 s of work per second",
-            "200 MB before, 640 MB after", "takes 210 MB now")) assertTrue("$part in $text", part in text)
+            "200 MB before, 640 MB after", "takes 210 MB now", "text after a pause")) assertTrue("$part in $text", part in text)
+        for (way in listOf("live", "slow")) assertTrue("live text" in OwnSpeechReport.text(ModelFiles.Found(emptyList(), emptyList()), null, run.copy(way = way), null))
         for (why in Refusal.entries) assertTrue(OwnSpeechReport.reason(why).isNotEmpty())
         val logged = OwnSpeechReport.fields(run)
-        assertTrue(logged.all { (_, value) -> value is Number || value in setOf("own_run", "m", "ended") })
+        assertTrue(logged.all { (_, value) -> value is Number || value in setOf("own_run", "m", "ended", "pause") })
     }
 }

@@ -17,7 +17,8 @@ class OwnSpeechTest {
     private val worker = FakeWorker()
     private val loader = FakeLoader()
     private var memory = OwnSpeech.Memory(total = 6000, free = 2000)
-    private val speech = OwnSpeech(loader, worker, answers = { it() }, memory = { memory })
+    private var nanos = 0L
+    private val speech = OwnSpeech(loader, worker, answers = { it() }, memory = { memory }, nanos = { nanos })
     private val told = mutableListOf<String>()
 
     private val afterPause by lazy { model(folder.root, OwnModel.Kind.AFTER_PAUSE) }
@@ -88,6 +89,89 @@ class OwnSpeechTest {
         listening.finishNow()
         assertTold("Began", "live w1", "live w1 w2", "final w1 w2", "Began", "live w1", "final w1", "Ended")
         assertEquals("the stream is given back", 0, loader.openStreams)
+    }
+
+    /** Each block of 0.1 s takes the live model [ms] of work. */
+    private fun liveTakes(ms: Int) {
+        loader.whileRecognizing = { nanos += ms * 1_000_000L }
+    }
+
+    @Test
+    fun `a phone too slow for live text goes on with text after a pause, with the same model`() {
+        liveTakes(100)
+        val listening = listen(live)
+        listening.say(Sound.speech(11_000))
+        assertEquals("the piece that was begun stays live", "live ${(1..110).joinToString(" ") { "w$it" }}", told.last())
+        listening.say(Sound.silence(1_000))
+        assertEquals("its stream is given back", 0, loader.openStreams)
+        told.clear()
+        listening.say(Sound.speech(1_000), Sound.silence(1_000), Sound.speech(1_000))
+        listening.finishNow()
+        assertTold("Began", "final piece 1", "Began", "final piece 2", "Ended")
+        told.clear()
+        useOnceWith(live, Hints())
+        assertTold("Began", "final piece 3", "Ended")
+        assertEquals(1, loader.loads)
+        nanos += Pace.REST_MS * 1_000_000
+        told.clear()
+        useOnceWith(live, Hints())
+        assertEquals("it may have been busy or hot: another try", "Began, live w1", told.take(2).joinToString())
+    }
+
+    @Test
+    fun `short dictations show a slow phone as well`() {
+        liveTakes(100)
+        repeat(3) {
+            val listening = listen(live)
+            listening.say(Sound.speech(4_000))
+            listening.finishNow()
+        }
+        told.clear()
+        useOnceWith(live, Hints())
+        assertTold("Began", "final piece 1", "Ended")
+    }
+
+    @Test
+    fun `a phone fast enough stays with live text, also when it stumbles for a moment`() {
+        liveTakes(60)
+        val listening = listen(live)
+        for ((ms, seconds) in listOf(60 to 5, 120 to 3, 60 to 11, 120 to 3, 60 to 5)) { // too slow for less than two spans
+            liveTakes(ms)
+            listening.say(Sound.speech(seconds * 1_000))
+            nanos += 3_000_000_000 // not work: nobody fed anything
+            listening.say(Sound.silence(1_000))
+        }
+        listening.say(Sound.speech(200))
+        listening.finishNow()
+        assertEquals(listOf("live w1 w2", "final w1 w2", "Ended"), told.takeLast(3))
+        assertTrue(loader.pieces.isEmpty())
+    }
+
+    @Test
+    fun `live text far behind is cut in the middle of a piece, and no sound is lost`() {
+        liveTakes(200)
+        val listening = listen(live)
+        worker.run()
+        for (i in 0 until 300) listening.feed(Sound.speech(100)) // 30 s without a pause
+        listening.finishNow()
+        val finals = told.filter { it.startsWith("final") }
+        assertEquals("live up to the tenth second, then the rest", "final ${(1..101).joinToString(" ") { "w$it" }}", finals.first())
+        assertTrue(finals.size > 1)
+        assertEquals(19_900.0, loader.pieces.sumOf { it.size } / 16.0, 200.0)
+        assertEquals("Ended", told.last())
+    }
+
+    @Test
+    fun `a cancel while live text is too slow is the end as well`() {
+        liveTakes(100)
+        val listening = listen(live)
+        listening.say(Sound.speech(11_000), Sound.silence(1_000), Sound.speech(1_000))
+        told.clear()
+        listening.cancel()
+        worker.run()
+        assertTold()
+        assertEquals(0, loader.openStreams)
+        assertTrue(loader.pieces.isEmpty())
     }
 
     @Test

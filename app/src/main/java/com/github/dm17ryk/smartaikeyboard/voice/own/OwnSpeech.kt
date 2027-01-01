@@ -25,6 +25,8 @@ class OwnSpeech internal constructor(
     private val check: (OwnModel) -> Refusal? = { model -> if (model.files.all { it.isFile }) null else Refusal.NO_MODEL },
     /** For a try on a phone: hears what each listening took. */
     private val meter: RunMeter? = null,
+    /** A clock that only goes on, in ns: how long the work takes ([Pace]). */
+    private val nanos: () -> Long = System::nanoTime,
 ) {
     /** One thread, on which everything runs in order. */
     internal interface Worker {
@@ -53,6 +55,9 @@ class OwnSpeech internal constructor(
     private var loaded: LoadedModel? = null
     private var inUse: Session? = null
     private var kept = 0L
+
+    /** By the model's name. */
+    private val paces = mutableMapOf<String, Pace>()
     private var stopLooking: () -> Unit = {}
 
     /**
@@ -168,8 +173,8 @@ class OwnSpeech internal constructor(
             last = meter.now() - stopped
         }
 
-        fun tell(model: String, end: String) = meter.ran(
-            RunNumbers(model, end, checkMs, loadMs, samples * 1000 / SAMPLE_RATE, work, longest, last, before, meter.memoryMb()),
+        fun tell(model: String, end: String, way: String) = meter.ran(
+            RunNumbers(model, end, checkMs, loadMs, samples * 1000 / SAMPLE_RATE, work, longest, last, before, meter.memoryMb(), way),
         )
     }
 
@@ -193,6 +198,9 @@ class OwnSpeech internal constructor(
         private var hearing: Hearing? = null
         private var ended = false
         private val times = meter?.let { Times(it) }
+
+        /** As in [RunNumbers.way]. */
+        private var way = "pause"
 
         /** Nobody spoke for a while: the caller ends it then. */
         private var isQuiet = false
@@ -240,10 +248,23 @@ class OwnSpeech internal constructor(
         fun open() = inTurn {
             inUse = this
             kept = 0
-            hearing = when (val it = ensure(wanted, times)) {
-                is LiveModel -> LiveHearing(it.open(language, hints), { cancelled }, ::tell)
-                is PauseModel -> PauseHearing(it, language, hints, { cancelled }, ::tell)
+            val model = ensure(wanted, times)
+            hearing = if (model is LiveModel && wanted.kind == OwnModel.Kind.LIVE) live(model) else afterPauses(model)
+        }
+
+        private fun live(model: LiveModel): Hearing {
+            val pace = paces.getOrPut(wanted.name) { Pace(nanos) }
+            val slow = {
+                way = "slow"
+                afterPauses(model)
             }
+            if (pace.isTooSlow) return slow()
+            way = "live"
+            return LiveHearing(model.open(language, hints), hints, { cancelled }, pace, { waiting.get() > FAR_BEHIND }, slow, ::tell)
+        }
+
+        private fun afterPauses(model: LoadedModel) = when (model) {
+            is PauseModel -> PauseHearing(model, language, hints, { cancelled }, ::tell)
         }
 
         /**
@@ -282,6 +303,7 @@ class OwnSpeech internal constructor(
                     is SpeechEvent.Failed -> last.why.name.lowercase()
                     else -> "ended"
                 },
+                way,
             )
             if (broken) unload() else keep()
             if (last != null) tell(last)
@@ -295,6 +317,9 @@ class OwnSpeech internal constructor(
         /** So much sound may wait, while the model loads or the phone is slow. */
         const val BEHIND_MS = 60_000L
         private const val BEHIND = BEHIND_MS * SAMPLE_RATE / 1000
+
+        /** So much may wait before live text that is too slow is cut in the middle of a piece. */
+        private const val FAR_BEHIND = 15 * SAMPLE_RATE
 
         /** The model is kept so long after its last use. */
         const val KEEP_MS = 120_000L

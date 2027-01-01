@@ -74,16 +74,12 @@ internal class FakeLoader : ModelLoader {
         return if (model.kind == OwnModel.Kind.LIVE) Live() else AfterPause()
     }
 
-    private inner class Live : LiveModel {
+    private inner class Live : AfterPause(), LiveModel {
         override fun open(language: String, hints: Hints): LiveStream {
             languages += language
             this@FakeLoader.hints += hints.words
             openStreams++
             return Stream()
-        }
-
-        override fun release() {
-            loadedNow--
         }
     }
 
@@ -107,6 +103,8 @@ internal class FakeLoader : ModelLoader {
 
         override fun isPause() = silence >= 10
 
+        override fun finish() = (1..words).joinToString(" ") { "w$it" }
+
         override fun next() {
             words = 0
             silence = 0
@@ -117,7 +115,7 @@ internal class FakeLoader : ModelLoader {
         }
     }
 
-    private inner class AfterPause : PauseModel {
+    private open inner class AfterPause : PauseModel {
         override val detector = object : SpeechDetector {
             override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) 0.9f else 0.1f
             override fun reset() = Unit

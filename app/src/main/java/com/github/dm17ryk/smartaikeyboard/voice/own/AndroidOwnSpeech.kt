@@ -5,8 +5,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLibrary
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /** [OwnSpeech] on this phone: events on the main thread. One for the whole process, as it holds the model. */
 internal fun ownSpeechOfThisPhone(context: Context, files: ModelFiles, meter: RunMeter? = null): OwnSpeech {
@@ -37,17 +35,3 @@ internal fun phoneMemory(context: Context): () -> OwnSpeech.Memory {
 }
 
 private const val MB = 1024L * 1024
-
-/** The one thread of [OwnSpeech]; it starts with the first task. */
-internal class OneThread : OwnSpeech.Worker {
-    private val executor = ScheduledThreadPoolExecutor(1) { task ->
-        Thread(task, "own-speech").apply { isDaemon = true }
-    }.apply { removeOnCancelPolicy = true }
-
-    override fun post(task: () -> Unit) = executor.execute(task)
-
-    override fun after(delayMs: Long, task: () -> Unit): () -> Unit {
-        val later = executor.schedule(task, delayMs, TimeUnit.MILLISECONDS)
-        return { later.cancel(false) }
-    }
-}

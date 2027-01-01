@@ -27,12 +27,17 @@ internal object OwnSpeechReport {
     private fun run(n: RunNumbers): String = buildList {
         add("Last time (${n.model}): ${n.end}")
         add(if (n.loadMs == null) "was loaded already" else "loaded in ${n.loadMs} ms, files read in ${n.checkMs ?: 0} ms")
+        add(ways.getValue(n.way))
         add("${seconds(n.soundMs)} s of sound")
         n.perSecond?.let { add("${String.format(Locale.ROOT, "%.2f", it)} s of work per second") }
         add("longest wait ${n.longestMs} ms")
         n.lastTextMs?.let { add("last text $it ms after Stop") }
         add("memory ${n.memoryBeforeMb?.let { "$it MB before, " }.orEmpty()}${n.memoryAfterMb} MB after")
     }.joinToString("; ")
+
+    private val ways = mapOf(
+        "live" to "live text", "pause" to "text after a pause", "slow" to "too slow for live text, so text after a pause",
+    )
 
     private fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
 
@@ -49,6 +54,6 @@ internal object OwnSpeechReport {
     fun fields(n: RunNumbers): List<Pair<String, Any?>> = listOf(
         "what" to "own_run", "model" to n.model, "end" to n.end, "check_ms" to n.checkMs, "load_ms" to n.loadMs,
         "sound_ms" to n.soundMs, "work_ms" to n.workMs, "longest_ms" to n.longestMs, "last_text_ms" to n.lastTextMs,
-        "memory_before_mb" to n.memoryBeforeMb, "memory_after_mb" to n.memoryAfterMb,
+        "memory_before_mb" to n.memoryBeforeMb, "memory_after_mb" to n.memoryAfterMb, "way" to n.way,
     )
 }

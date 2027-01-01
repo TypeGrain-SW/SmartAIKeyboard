@@ -37,7 +37,7 @@ internal class OwnRecognition(
     /** What belongs to an older listening is let go. */
     private var run = 0
 
-    /** A model may have to be loaded first, and nothing of the text was seen yet. */
+    /** A model may have to be loaded first, and of its text the user may have seen nothing yet. */
     override val finalMs: Long get() = FINAL_MS
 
     override fun start(language: String, listener: SpeechRecognition.Listener) {

@@ -38,7 +38,12 @@ data class OwnModel(
         }
 
         /** For TinyASR ([TinyLoader]), with the speech detector (Silero); both unpacked. */
-        data class Tiny(val recognizer: File, val detector: File) : Parts {
+        data class Tiny(
+            val recognizer: File,
+            val detector: File,
+            /** Live text with less work: the newest sentence is recognized again less often. */
+            val isSparing: Boolean = false,
+        ) : Parts {
             override val files get() = listOf(recognizer, detector)
         }
     }
@@ -59,12 +64,15 @@ data class OwnModel(
         /** TinyASR's model for English, Russian and Ukrainian (#1198), in [dir]. */
         fun tiny(dir: File) = tiny(ModelFiles.TINY, dir, "en-ru-uk.tzf", memoryMb = 90)
 
-        /** TinyASR's model for Hebrew (#1198), in [dir]. */
-        fun tinyHebrew(dir: File) = tiny(ModelFiles.TINY_HEBREW, dir, "he.tzf", memoryMb = 125)
+        /**
+         * TinyASR's model for Hebrew (#1198), in [dir]. It is twice as large as the other: on a fast phone live text took
+         * 0.60 to 0.76 s of work per second of speech, and 0.44 to 0.57 s in the sparing way.
+         */
+        fun tinyHebrew(dir: File) = tiny(ModelFiles.TINY_HEBREW, dir, "he.tzf", memoryMb = 125, isSparing = true)
 
-        private fun tiny(name: String, dir: File, recognizer: String, memoryMb: Int) = OwnModel(
-            name = name, kind = Kind.AFTER_PAUSE,
-            parts = Parts.Tiny(File(dir, recognizer), File(dir, "silero_vad.onnx")),
+        private fun tiny(name: String, dir: File, recognizer: String, memoryMb: Int, isSparing: Boolean = false) = OwnModel(
+            name = name, kind = Kind.LIVE,
+            parts = Parts.Tiny(File(dir, recognizer), File(dir, "silero_vad.onnx"), isSparing),
             memoryMb = memoryMb,
             // A phone sold with 2 GB reports about 1,800 MB. On a phone the whole process took 80 to 110 MB with one
             // of these models, a fifth of GigaAM, so such a phone can hold it beside the app the user writes in.

@@ -82,8 +82,8 @@
     <string name="voice_model_ru_en_light">Russian and English, smaller and faster</string>
     <string name="voice_model_he">Hebrew (beta)</string>
     <string name="voice_model_ru_en_does">Writes after each pause, with punctuation. Larger, and needs more memory.</string>
-    <string name="voice_model_ru_en_light_does">Writes after each pause, with punctuation. Makes a few more mistakes. If you have both models, the more accurate one is used.</string>
-    <string name="voice_model_he_does">Writes after each pause, with punctuation. It still makes many mistakes.</string>
+    <string name="voice_model_ru_en_light_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. Makes a few more mistakes. If you have both models, the more accurate one is used.</string>
+    <string name="voice_model_he_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. It still makes many mistakes.</string>
     <!-- %1$s: a size ("248 MB"). -->
     <string name="voice_model_size">Size: %1$s</string>
     <string name="voice_model_here">Ready, on this phone</string>

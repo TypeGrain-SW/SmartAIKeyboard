@@ -59,7 +59,7 @@ are in the debug log too (`voice`, `own_run`). Neither has a word of what you sa
 | 8 | A few names from your own words, in Russian | spell them as you do |
 | 9 | Whisper; then with music or a street behind you | say how much worse it gets |
 | 10 | Speak a short "да" or "yes" alone | not lose it |
-| 11 | Choose **Hebrew**, Hebrew keyboard, two sentences | write each after its pause, with punctuation |
+| 11 | Choose **Hebrew**, Hebrew keyboard, two sentences | show the words while you speak, and write each sentence after its pause, with punctuation |
 | 12 | Start a voice recorder or a call, then the microphone in the keyboard | say that the microphone is busy, not hang |
 | 13 | Take the microphone permission away in Android's settings, then tap the microphone | lead to the page that asks for it |
 | 14 | Use another app for more than two minutes, then "Look again" | say that the model was let go, with less memory than before |
@@ -68,11 +68,25 @@ are in the debug log too (`voice`, `own_run`). Neither has a word of what you sa
 
 Do 1 to 10 with both choices for Russian and English: the light one should be faster and make a few more mistakes.
 
+The light models show the words while you speak; they may still change until the pause. Look also at this:
+
+| # | Do | It should |
+|---|---|---|
+| 17 | One long sentence | show the first words in the first two seconds or so, and go on without falling behind |
+| 18 | Think for a second or two in the middle of a sentence | go on with the same sentence, or write the first half; lose nothing |
+| 19 | Close the panel while words are shown | write nothing more |
+| 20 | Speak for five minutes; on an old phone too | stay live, or go over to text after each pause by itself. The row then says "too slow for live text, so text after a pause" |
+
 ## What to write down
 
 For each phone: its name, Android version and memory, and from the row: time to load, seconds of work per second of
 speech, the longest wait, the time from Stop to the last text, memory before and after. Also whether the phone got
 warm after five minutes of speech.
+
+Live text takes much more work than text after a pause: 0.35 to 0.57 s per second of speech on a fast phone. When it takes
+more than 0.9 s over two spans of 5 s of speech in a row, the phone is too slow for it: after the next pause the text comes
+after each pause, with the same loaded model, and after half an hour live text is tried again. `tools/own_speech/phone_check.ps1`
+measures it with recorded sentences.
 
 Work per second must stay well below 1. If it is near 1, the text comes later and later, and after a minute of
 waiting sound it ends with "the phone is too slow".

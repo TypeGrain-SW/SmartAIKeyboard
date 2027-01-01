@@ -25,6 +25,30 @@ class TinyLoaderTest {
             assertTrue(recording in alive)
             return text
         }
+        override fun openLive(model: Long, language: String, words: List<String>, isSparing: Boolean) =
+            make("live $language $words${if (isSparing) " sparing" else ""}").also { quiet = 0; isOpen = false }
+
+        /** The next answers; without any, one word for speech, and [text] fixed after half a second of silence. */
+        val changes = ArrayDeque<LiveChange>()
+        private var quiet = 0
+        private var isOpen = false
+
+        override fun push(live: Long, samples: FloatArray): LiveChange? {
+            assertTrue(live in alive)
+            changes.removeFirstOrNull()?.let { return it }
+            quiet = if (Level.peak(samples) > 0.1f) 0 else quiet + 1
+            return when {
+                quiet == 0 -> LiveChange("", if (isOpen) null else " Привет").also { isOpen = true }
+                quiet == 5 && isOpen -> finish(live)
+                else -> LiveChange("", null)
+            }
+        }
+
+        override fun finish(live: Long): LiveChange? {
+            assertTrue(live in alive)
+            return if (isOpen) text?.let { LiveChange(it, "") }.also { isOpen = false } else LiveChange("", null)
+        }
+
         override fun openDetector(model: Long) = make("detector")
         override fun speech(detector: Long, window: FloatArray): Float {
             assertTrue(detector in alive)
@@ -82,6 +106,58 @@ class TinyLoaderTest {
         assertEquals(emptySet<Long>(), asr.alive)
     }
 
+    private fun open(vararg changes: LiveChange): LiveStream {
+        asr.changes += changes
+        return (load(OwnModel.tiny(File("x"))) as LiveModel).open("ru", Hints())
+    }
+
+    private fun LiveStream.next(count: Int) = List(count) { accept(FloatArray(1600)) to isPause() }
+
+    @Test
+    fun `live words may change until they are fixed, and the piece ends with no open ones`() {
+        val stream = open(
+            LiveChange("", " При"), LiveChange("", null), LiveChange("", " Привет, мир. Как"),
+            LiveChange(" Привет, мир.", " Как"), LiveChange(" Как дела?", ""), LiveChange("", null),
+        )
+        assertEquals(
+            listOf("При", "При", "Привет, мир. Как", "Привет, мир. Как", "Привет, мир. Как дела?").map { it to (it.endsWith("?")) },
+            stream.next(5),
+        )
+        stream.next()
+        assertEquals("" to false, stream.next(1).single())
+    }
+
+    @Test
+    fun `words taken back for a moment are no pause, and for a second they are`() {
+        val stream = open(LiveChange("", " Да"), LiveChange("", ""), LiveChange("", " Дом"), LiveChange("", ""))
+        assertEquals(listOf(false, false, false, false), stream.next(4).map { it.second })
+        assertEquals(List(9) { false } + true, stream.next(10).map { it.second })
+        stream.next()
+        assertEquals("silence alone is none", List(20) { false }, stream.next(20).map { it.second })
+    }
+
+    @Test
+    fun `the sparing way is for Hebrew only, and live text and whole pieces share one model`() {
+        for ((model, language) in listOf(OwnModel.tiny(File("x")) to "ru", hebrew to "he")) {
+            val loaded = loader.load(model) as LiveModel
+            loaded.open(language, Hints(listOf("Anna"))).release()
+            loaded.recognize(FloatArray(5), language, Hints())
+            loaded.release()
+        }
+        assertEquals(listOf("live ru [Anna]", "live he [Anna] sparing"), asr.calls.filter { it.startsWith("live") })
+        assertEquals(2, asr.calls.count { it.startsWith("load") })
+        assertEquals(emptySet<Long>(), asr.alive)
+    }
+
+    @Test
+    fun `the library's answer is the fixed words, and the open ones only when they changed`() {
+        fun change(text: String) = NativeTinyAsr.change(text.toByteArray()).let { it.fixed to it.open }
+        assertEquals("" to null, change(""))
+        assertEquals(" שלום." to null, change(" שלום."))
+        assertEquals("" to " Да", change("\u0000 Да"))
+        assertEquals(" Да." to "", change(" Да.\u0000"))
+    }
+
     @Test
     fun `without the library nothing is loaded`() {
         val none = TinyLoader({ false }, { error("touched") })
@@ -103,7 +179,8 @@ class TinyLoaderTest {
         say()
         assertEquals(listOf("Привет, мир."), events.filterIsInstance<SpeechEvent.Final>().map { it.text })
         assertEquals(SpeechEvent.Ended, events.last())
-        assertTrue("recording he [דנה]" in asr.calls)
+        assertTrue("the words are seen before", events.indexOfFirst { it is SpeechEvent.Live } in 0 until events.indexOfFirst { it is SpeechEvent.Final })
+        assertTrue("live he [דנה] sparing" in asr.calls)
         asr.text = null
         say()
         assertEquals(SpeechEvent.Failed(Refusal.BROKEN), events.last())

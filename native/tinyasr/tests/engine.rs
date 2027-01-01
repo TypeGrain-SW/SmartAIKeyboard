@@ -213,7 +213,7 @@ fn live_text_comes_early_and_ends_close_to_the_measured_one() {
         let model = model(name);
         let (mut all, mut all_heard) = (String::new(), String::new());
         for (path, text) in known(file).iter().take(5) {
-            let live = open_live(model, language, vec![], true).unwrap();
+            let live = open_live(model, language, vec![], language == "he").unwrap(); // as the app does
             let sound = wav(path);
             let (mut fixed, mut first) = (String::new(), None);
             for (at, block) in sound.chunks(1600).enumerate() {

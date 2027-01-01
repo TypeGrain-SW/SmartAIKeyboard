@@ -16,6 +16,7 @@ import kotlin.system.exitProcess
  *   part=<n>/<of>    only every <of>-th sentence, to run several parts at once
  *   join=<n>         <n> sentences in one go, without a stop between them
  *   gain=<x>         the sound made louder or quieter first
+ *   pause            the light models without live text: each piece after its pause
  *   cancel           instead of all this: how soon it is ready again after a cancel in the middle of speech
  */
 fun main(args: Array<String>) {
@@ -30,7 +31,7 @@ fun main(args: Array<String>) {
         "tiny" -> OwnModel.tiny(folder)
         "tinyhebrew" -> OwnModel.tinyHebrew(folder)
         else -> error("gigaam, tiny or tinyhebrew")
-    }
+    }.let { if ("pause" in options) it.copy(kind = OwnModel.Kind.AFTER_PAUSE) else it }
     val language = options["language"].orEmpty()
     val dictionary = options["dictionary"]?.let { file -> File(file).useLines { l -> l.map { it.substringBefore('\t').substringBefore(' ') }.toHashSet() } }
     val hints = Hints(options["words"]?.let { File(it).readLines() }.orEmpty()) { dictionary == null || it in dictionary }
@@ -51,18 +52,30 @@ fun main(args: Array<String>) {
     var words = 0
     var pieces = 0
     var nanos = 0L
+    var live = 0
+    val firstAt = mutableListOf<Double>() // seconds of sound until the first live words
     var seconds = 0.0
     // Loads the model, so that its time is not counted.
     speech.listen(model, hints, language) { if (it is SpeechEvent.Failed) error(it.why) }.finish()
     File(out).printWriter().use { file ->
         for ((sound, text) in sentences) {
             val heard = mutableListOf<String>()
+            var fed = 0
+            var isFirst = true
             val began = System.nanoTime()
             val listening = speech.listen(model, hints, language) {
                 if (it is SpeechEvent.Final) heard += it.text
+                if (it is SpeechEvent.Live) {
+                    live++
+                    if (isFirst) firstAt += fed / 16_000.0
+                    isFirst = false
+                }
                 if (it is SpeechEvent.Failed) error(it.why)
             }
-            for (at in sound.indices step 1600) listening.feed(sound.copyOfRange(at, minOf(at + 1600, sound.size)))
+            for (at in sound.indices step 1600) {
+                fed = minOf(at + 1600, sound.size)
+                listening.feed(sound.copyOfRange(at, fed))
+            }
             listening.finish()
             nanos += System.nanoTime() - began
             seconds += sound.size / 16_000.0
@@ -75,6 +88,7 @@ fun main(args: Array<String>) {
     }
     println("$kind ${options.filterKeys { it in setOf("part", "join", "gain", "language") }} sentences ${sentences.size} pieces $pieces " +
         "wrong $wrong of $words = %.2f%% time per second %.3f".format(100.0 * wrong / words, nanos / 1e9 / seconds))
+    if (live > 0) println("live texts $live, the first after %.1f s of sound (middle of ${firstAt.size} sentences)".format(firstAt.sorted()[firstAt.size / 2]))
     exitProcess(0)
 }
 

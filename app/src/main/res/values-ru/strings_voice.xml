@@ -77,8 +77,8 @@
     <string name="voice_model_ru_en_light">Русский и английский, меньше и быстрее</string>
     <string name="voice_model_he">Иврит (бета)</string>
     <string name="voice_model_ru_en_does">Пишет после каждой паузы, со знаками препинания. Занимает больше места и памяти.</string>
-    <string name="voice_model_ru_en_light_does">Пишет после каждой паузы, со знаками препинания. Ошибок немного больше. Если у вас есть обе модели, используется более точная.</string>
-    <string name="voice_model_he_does">Пишет после каждой паузы, со знаками препинания. Ошибок пока много.</string>
+    <string name="voice_model_ru_en_light_does">Показывает слова, пока вы говорите, и ставит знаки препинания; на медленном телефоне пишет после каждой паузы. Ошибок немного больше. Если у вас есть обе модели, используется более точная.</string>
+    <string name="voice_model_he_does">Показывает слова, пока вы говорите, и ставит знаки препинания; на медленном телефоне пишет после каждой паузы. Ошибок пока много.</string>
     <string name="voice_model_size">Размер: %1$s</string>
     <string name="voice_model_here">Готова, на этом телефоне</string>
     <string name="voice_model_not_yet">Пока нельзя скачать</string>
