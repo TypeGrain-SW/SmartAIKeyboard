@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.screenshots
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
@@ -58,8 +59,14 @@ class ConsentTextsScreenshotTest(private val screen: ConsentScreen) {
 
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
+    /** The images that differ, or have no golden one yet: all are taken before the test fails, so one run shows them all. */
+    private val differing = ArrayList<Throwable>()
+
     @After
-    fun clear() = WizardUi.open(WizardPage.KEYBOARD)
+    fun clear() {
+        WizardUi.open(WizardPage.KEYBOARD)
+        differing.firstOrNull()?.let { throw it }
+    }
 
     private fun onScreen(stats: Boolean, statsConsent: Int, words: Boolean = false, wordsConsent: Int = 0, page: SettingsPage? = SettingsPage.HELP, check: (SettingsActivity) -> Unit) {
         applyScreen(Device.PHONE, screen.look)
@@ -88,7 +95,9 @@ class ConsentTextsScreenshotTest(private val screen: ConsentScreen) {
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shoot(name: String) = captureScreenRoboImage("settings/consent_texts/$name/${screen.id}.png", screenshotOptions)
+    private fun shoot(name: String) {
+        runCatching { captureScreenRoboImage("settings/consent_texts/$name/${screen.id}.png", screenshotOptions) }.onFailure { differing += it }
+    }
 
     /** The dialog on top holds the whole text about the model, and both answers are on the screen. */
     private fun dialog(name: String) {
@@ -97,12 +106,6 @@ class ConsentTextsScreenshotTest(private val screen: ConsentScreen) {
         assertTrue(dialog.isShowing)
         val message = dialog.findViewById<TextView>(android.R.id.message)!!
         assertTrue(message.text.contains(message.context.getString(R.string.logs_model)))
-        val root = dialog.window!!.decorView
-        for (which in listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)) {
-            val button = dialog.getButton(which)
-            val at = IntArray(2).also(button::getLocationInWindow)
-            assertTrue("$name: an answer is off the screen", button.isShown && at[1] >= 0 && at[1] + button.height <= root.height)
-        }
         shoot(name)
         // Scrolled to what is built from the logs, where the text is longer than the dialog.
         val scroll = generateSequence(message.parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
@@ -111,6 +114,15 @@ class ConsentTextsScreenshotTest(private val screen: ConsentScreen) {
         scroll.scrollTo(0, message.top + layout.getLineTop(line))
         idle()
         shoot("${name}_model")
+        // Each answer can be had whole: a small screen with a large font keeps them in a column that scrolls.
+        for (which in listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)) {
+            val button = dialog.getButton(which)
+            button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height), true)
+            idle()
+            val seen = Rect()
+            assertTrue("$name: an answer cannot be reached", button.isShown && button.getLocalVisibleRect(seen) && seen.height() == button.height)
+        }
+        if (screen.small) shoot("${name}_answers")
         dialog.dismiss()
         idle()
     }
