@@ -26,8 +26,11 @@ class WordLessons {
     /** Some word waits to be told what follows it: only then is the editor worth reading for [settle]. */
     val waits: Boolean get() = open.isNotEmpty()
 
-    /** The word of [length] characters ending [before], with [after] following it as far as known. */
-    fun word(before: String, length: Int, after: String = ""): Word {
+    /**
+     * The word of [length] characters ending [before], with [after] following it as far as known; null when it is
+     * already known to stand alone, so there is nothing to wait for.
+     */
+    fun word(before: String, length: Int, after: String = ""): Word? {
         // Kept short: after a key it is looked for in a window of the text before the cursor.
         val word = Word(before.takeLast(length + MAX_ANCHOR), length.coerceAtMost(before.length))
         decide(word, before + after, before.length, ended = false)
@@ -35,7 +38,7 @@ class WordLessons {
             open += word
             if (open.size > MAX_OPEN) open.removeAt(0)
         }
-        return word
+        return word.takeIf { it.alone != true }
     }
 
     /** Runs [block], whose [teach] calls are about [word]. */

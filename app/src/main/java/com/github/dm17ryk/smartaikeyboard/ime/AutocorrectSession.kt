@@ -1252,7 +1252,7 @@ class AutocorrectSession(
      * [picked], about to take the place of the word being typed, for what the pick teaches ([WordLessons]). With no space
      * after a pick, what follows it is not typed yet.
      */
-    private fun pickedWord(picked: String): WordLessons.Word {
+    private fun pickedWord(picked: String): WordLessons.Word? {
         val space = autoSpace.pickTrailing
         if (space.isNotEmpty()) return lessons.word(tokenHead + picked, picked.length, space)
         val before = target.textBefore(LESSON_LOOKBACK)?.toString()?.removeSuffix(currentWord) ?: tokenHead
