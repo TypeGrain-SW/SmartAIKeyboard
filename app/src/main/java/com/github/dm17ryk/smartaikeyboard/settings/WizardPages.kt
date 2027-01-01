@@ -333,6 +333,7 @@ private fun helpPart(host: SettingsHost): WizardPart {
         } else {
             HelpKind.entries.forEach { addView(ctx.helpCard(it, on = it !in open), gapAbove(8)) }
         }
+        addView(ctx.cardText(R.string.logs_model), gapAbove(8))
         addView(ctx.cardText(R.string.wizard_help_note), gapAbove(8))
         addView(LinearLayout(ctx).apply {
             if (!choosing) addView(ctx.textButton(ctx.getString(R.string.wizard_help_choose)) {
@@ -446,7 +447,7 @@ private fun Activity.showHelpDetails() {
     part(R.string.crash_relay_auto_switch, getString(R.string.crash_relay_consent_text) + "\n\n" + getString(R.string.crash_relay_auto_note))
     part(R.string.logs_stats_switch, getString(R.string.logs_stats_consent_text))
     part(R.string.logs_words_switch, getString(R.string.logs_words_consent_text))
-    part(R.string.logs_section, getString(R.string.logs_access))
+    part(R.string.logs_section, getString(R.string.logs_model) + "\n\n" + getString(R.string.logs_access))
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.wizard_help_details)
         .setMessage(text)

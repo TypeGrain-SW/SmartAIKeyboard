@@ -227,7 +227,7 @@ object DumpScrubber {
             "corrected" to B, "forgotten" to B, "added" to B, "skipped" to ID, "missed" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG,
         ),
         // The app version the file was written by: it is sent with the file, perhaps after an update.
-        "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
+        "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION, "forModel" to B),
         "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),
     )
 

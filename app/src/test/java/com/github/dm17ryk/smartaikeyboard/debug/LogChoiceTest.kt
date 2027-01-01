@@ -236,4 +236,14 @@ class LogChoiceTest {
         RelayLogSwitch(Memory(), InstallId(slot)) {}.turnOff()
         assertNull(slot.value)
     }
+
+    @Test
+    fun `what was agreed to before the model of typing was named sends nothing until asked again`() {
+        // Version 1 of each consent: the texts before #1179 named no model.
+        assertTrue(LogChoice.STATS_CONSENT_VERSION > 1 && LogChoice.WORDS_CONSENT_VERSION > 1 && LogChoice.FULL_CONSENT_VERSION > 1)
+        assertTrue(LogChoice.statsConsentPending(stats = true, relay = true, statsConsent = 1))
+        assertTrue(LogChoice.wordsConsentPending(stats = true, words = true, relay = true, wordsConsent = 1))
+        assertFalse(LogChoice.fullConsented(1))
+        assertEquals(emptySet<LogLevel>(), LogChoice.sent(debugMode = true, stats = true, words = true, relay = true, fullConsent = 1, wordsConsent = 1, statsConsent = 1))
+    }
 }
