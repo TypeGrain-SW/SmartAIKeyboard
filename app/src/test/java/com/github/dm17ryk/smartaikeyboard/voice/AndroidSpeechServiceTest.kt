@@ -3,7 +3,10 @@ package com.github.dm17ryk.smartaikeyboard.voice
 import android.app.Application
 import android.content.ComponentName
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionService
 import android.speech.RecognitionSupport
 import android.speech.RecognizerIntent
@@ -48,6 +51,8 @@ class AndroidSpeechServiceTest {
     private class Heard : SpeechRecognition.Listener {
         val told = mutableListOf<String>()
         override fun onReady() { told += "ready" }
+        override fun onLevel(db: Float) { told += "level $db" }
+        override fun onSpeechBegan() { told += "began" }
         override fun onPartial(text: String) { told += "partial $text" }
         override fun onFinal(text: String) { told += "final $text" }
         override fun onError(code: Int) { told += "error $code" }
@@ -116,11 +121,13 @@ class AndroidSpeechServiceTest {
         recognition.start("ru-RU", heard)
         ShadowLooper.idleMainLooper()
         phone.triggerOnReadyForSpeech(Bundle())
+        phone.triggerOnBeginningOfSpeech()
+        phone.triggerOnRmsChanged(4f)
         phone.triggerOnPartialResults(texts("привет"))
         phone.triggerOnPartialResults(Bundle())
         phone.triggerOnResults(texts("", " Привет, мир. ", "привет мир"))
         phone.triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)
-        assertEquals(listOf("ready", "partial привет", "partial ", "final Привет, мир.", "error 7"), heard.told)
+        assertEquals(listOf("ready", "began", "level 4.0", "partial привет", "partial ", "final Привет, мир.", "error 7"), heard.told)
 
         val asked = phone.lastRecognizerIntent
         assertEquals("ru-RU", asked.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
@@ -185,5 +192,30 @@ class AndroidSpeechServiceTest {
     @Test
     fun `the usual country of a language`() {
         assertEquals(listOf("US", "RU", "IL"), listOf("en", "ru", "he").map(AndroidSpeechService::regionOf))
+    }
+
+    @Test
+    fun `the default service is named as Android names its app`() {
+        fun chosen(service: String?) = Settings.Secure.putString(app.contentResolver, AndroidSpeechService.DEFAULT_SERVICE, service)
+        assertEquals(Recognizer.Phone(), service.recognizer(SpeechSource.DEFAULT, "ru-RU"))
+        chosen("com.example.speech/.Service")
+        assertEquals("not seen by us", Recognizer.Phone("com.example.speech"), service.recognizer(SpeechSource.DEFAULT, "ru-RU"))
+        shadowOf(app.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName = "com.example.speech"
+                applicationInfo = ApplicationInfo().apply { packageName = "com.example.speech"; name = "Speech"; nonLocalizedLabel = "Speech" }
+            },
+        )
+        assertEquals(Recognizer.Phone("com.example.speech", "Speech"), service.recognizer(SpeechSource.DEFAULT, "ru-RU"))
+        for (broken in listOf("", "no component")) {
+            chosen(broken)
+            assertEquals(Recognizer.Phone(), service.recognizer(SpeechSource.DEFAULT, "ru-RU"))
+        }
+    }
+
+    @Test
+    fun `an on-device recognizer that Android does not name is no error`() {
+        val who = service.recognizer(SpeechSource.ON_DEVICE, "ru-RU") as Recognizer.Phone
+        assertEquals(null, who.label)
     }
 }

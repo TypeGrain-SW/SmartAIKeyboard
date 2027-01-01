@@ -9,6 +9,7 @@
     <string name="voice_finishing">Дописываю последние слова…</string>
     <string name="voice_needs_permission">Для голосового ввода нужно ваше разрешение на микрофон.</string>
     <string name="voice_nothing_heard">Ничего не слышно.</string>
+    <string name="voice_not_answering">Распознавание речи телефона не отвечает.</string>
     <string name="voice_no_network">Нет подключения к интернету.</string>
     <string name="voice_no_language">Распознавание речи на этом телефоне не знает этого языка: %1$s.</string>
     <string name="voice_needs_online">Без интернета на этом телефоне недоступно: %1$s. Онлайн-распознавание можно разрешить в настройках голосового ввода.</string>
@@ -25,8 +26,9 @@
     <string name="voice_allow">Настроить</string>
     <string name="voice_download">Скачать</string>
     <string name="voice_open_settings">Настройки</string>
-    <string name="voice_on_phone_note">Распознаётся на этом телефоне</string>
-    <string name="voice_online_note">Звук может отправляться в интернет</string>
+    <string name="voice_on_phone_note">Звук остаётся на телефоне. Распознаёт: %1$s</string>
+    <string name="voice_online_note">Звук может уйти в интернет. Распознаёт: %1$s</string>
+    <string name="voice_phone_recognizer">служба телефона</string>
 
     <string name="page_voice">Голосовой ввод</string>
     <string name="page_voice_desc">Говорите вместо набора: распознавание речи, языки, приватность</string>
@@ -91,4 +93,5 @@
     <string name="voice_model_remove_text">Освободится %1$s. Для языков, которые останутся без модели, будет использоваться распознавание речи телефона.</string>
     <string name="voice_lang_own">готов, с моделью Typegrain</string>
     <string name="voice_own_offer">Модель Typegrain (%1$s)</string>
+    <string name="voice_use_own">Включить Typegrain</string>
 </resources>

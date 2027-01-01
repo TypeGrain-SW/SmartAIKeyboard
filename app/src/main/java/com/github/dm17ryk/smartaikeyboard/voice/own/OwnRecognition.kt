@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
 import com.github.dm17ryk.smartaikeyboard.voice.DownloadReport
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechErrors
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechRecognition
@@ -70,7 +71,7 @@ internal class OwnRecognition(
 
     private fun heard(event: SpeechEvent) {
         when (event) {
-            SpeechEvent.Began -> Unit
+            SpeechEvent.Began -> listener?.onSpeechBegan() ?: Unit
             is SpeechEvent.Live -> if (waiting.isEmpty()) listener?.onPartial((last + event.text).joinToString(" "))
             is SpeechEvent.Final -> when {
                 event.text.isBlank() -> Unit // a cough: the user may go on
@@ -175,6 +176,9 @@ internal class OwnSpeechService(
     /** Own models are not downloaded yet (#997). */
     override fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit) =
         !isOwn(source, language) && phone.download(source, language, report)
+
+    override fun recognizer(source: SpeechSource, language: String) =
+        if (isOwn(source, language)) Recognizer.Own else phone.recognizer(source, language)
 
     override fun open(source: SpeechSource): SpeechRecognition? = when {
         source != SpeechSource.ON_DEVICE || LANGUAGES.none { modelFor(it) != null } -> phone.open(source)

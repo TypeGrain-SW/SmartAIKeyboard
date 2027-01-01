@@ -299,7 +299,7 @@ class LogMask {
          * belongs here; LogMaskFieldsTest keeps it so and lists where each name is used.
          */
         internal val APP_FIELDS = setOf(
-            EVENT, TIME, "app", "lang", "mode", "model", "sha", "quant", "font", "packs", "engine",
+            EVENT, TIME, "app", "lang", "mode", "model", "sha", "quant", "font", "packs", "engine", "recognizer",
             "rule", "rules", "tool", "error", "why", "what", "action", "outcome", "finish", "thermal", "stop",
             "problem", "item", "direction",
         )

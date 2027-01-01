@@ -10,8 +10,10 @@ package com.github.dm17ryk.smartaikeyboard.voice
  * - Words the user has seen are not lost: when an utterance ends in an error or without an answer, its last
  *   partial text is its segment.
  * - A recognizer may answer late or twice: what does not belong to the utterance going on is let go.
+ * - A recognizer whose service went away (error 11) is opened again, once in a session (#1222).
  * - [mayListen] is asked right before the microphone opens, for every utterance: when it says no, it ends.
- * - [log] gets the engine, the language, times and error codes; never a text, nor its length.
+ * - [log] gets the engine, the recognizer's name, the language, times, error codes and whether there was sound;
+ *   never a text, nor its length.
  */
 class VoiceSession(
     private val service: SpeechService,
@@ -20,11 +22,15 @@ class VoiceSession(
     private val language: String,
     private val listener: Listener,
     private val mayListen: () -> Boolean = { true },
+    private val recognizer: Recognizer = Recognizer.Phone(),
     private val log: (List<Pair<String, Any?>>) -> Unit = {},
 ) {
     interface Listener {
         /** The microphone is open. */
         fun onListening()
+
+        /** The microphone is off for a moment: the recognizer is opened again. */
+        fun onReopening() = Unit
 
         /** The segment being spoken, as understood so far. */
         fun onPartial(text: String)
@@ -46,6 +52,18 @@ class VoiceSession(
     private var partial = ""
     private var segments = 0
     private var busyTries = 0
+    private var reopened = false
+
+    /** The one new try is under way: nothing else is tried until it listens. */
+    private var reopening = false
+    private val soundCheck = SoundCheck()
+
+    /** The recognizer got sound, in any utterance. */
+    val sound: Boolean get() = soundCheck.heard
+
+    /** Something of it came back as text. */
+    val wrote: Boolean get() = segments > 0
+
     private var startedAt = 0L
     private var stopTimer: () -> Unit = {}
 
@@ -91,7 +109,7 @@ class VoiceSession(
         val mine = ++utterance
         partial = ""
         restartTimer(READY_MS) {
-            log(listOf("what" to "no_answer", "engine" to source.logName, "lang" to language))
+            log(line("no_answer"))
             end(SpeechError.SERVICE)
         }
         recognition?.start(language, object : SpeechRecognition.Listener {
@@ -99,6 +117,14 @@ class VoiceSession(
 
             override fun onReady() {
                 if (current()) opened()
+            }
+
+            override fun onLevel(db: Float) {
+                if (current()) soundCheck.level(db)
+            }
+
+            override fun onSpeechBegan() {
+                if (current()) soundCheck.speechBegan()
             }
 
             override fun onPartial(text: String) {
@@ -124,8 +150,9 @@ class VoiceSession(
         if (state != State.STARTING) return
         state = State.LISTENING
         busyTries = 0
+        reopening = false
         stopTimer()
-        if (segments == 0) log(listOf("what" to "ready", "engine" to source.logName, "lang" to language, "ms" to timer.now() - startedAt))
+        if (segments == 0) log(line("ready") + ("ms" to timer.now() - startedAt))
         listener.onListening()
     }
 
@@ -143,22 +170,33 @@ class VoiceSession(
     private fun failed(code: Int) {
         val error = SpeechErrors.of(code)
         // Still busy with the utterance before, or with the one of the panel opened a moment ago: soon free.
-        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
+        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES && !reopening) {
             busyTries++
             recognition?.cancel()
             return again(BUSY_MS)
         }
-        log(listOf("what" to "error", "engine" to source.logName, "lang" to language, "code" to code, "ms" to timer.now() - startedAt))
+        log(line("error") + listOf("code" to code, "sound" to sound, "ms" to timer.now() - startedAt))
         val stopping = state == State.STOPPING
         val some = finishSegment("")
         if (state == State.ENDED) return
         when {
             stopping || state == State.STOPPING -> end(null)
+            code == SpeechErrors.SERVER_DISCONNECTED && !reopened -> reopen()
             // Nothing understood of the words shown, which are kept: as good as an end of the utterance.
             error == SpeechError.NOTHING_HEARD && some -> again(0)
             error == SpeechError.NOTHING_HEARD && segments > 0 -> end(null)
             else -> end(error)
         }
+    }
+
+    /** The service went away, often because Android restarted it: one new try, which the user need not ask for. */
+    private fun reopen() {
+        reopened = true
+        reopening = true
+        log(line("reopen"))
+        recognition?.cancel()
+        again(REOPEN_MS)
+        listener.onReopening()
     }
 
     /** Listens to the next utterance after [delayMs], out of the recognizer's own call. */
@@ -199,11 +237,13 @@ class VoiceSession(
     }
 
     private fun logEnd(what: String, error: SpeechError?) = log(
-        listOf(
-            "what" to what, "engine" to source.logName, "lang" to language, "error" to error?.name?.lowercase(),
-            "segments" to segments, "ms" to timer.now() - startedAt,
+        line(what) + listOf(
+            "error" to error?.name?.lowercase(), "segments" to segments, "sound" to sound, "ms" to timer.now() - startedAt,
         ),
     )
+
+    private fun line(what: String): List<Pair<String, Any?>> =
+        listOf("what" to what, "engine" to source.logName, "recognizer" to recognizer.logName, "lang" to language)
 
     private fun restartTimer(delayMs: Long, task: () -> Unit) {
         stopTimer()
@@ -220,5 +260,8 @@ class VoiceSession(
         /** A busy recognizer is asked again this many times, [BUSY_MS] apart. */
         const val BUSY_TRIES = 3
         const val BUSY_MS = 250L
+
+        /** Before a recognizer that went away is opened again: its service needs a moment to start. */
+        const val REOPEN_MS = 500L
     }
 }

@@ -10,6 +10,8 @@
     <string name="voice_finishing">Writing the last words…</string>
     <string name="voice_needs_permission">Voice typing needs your permission to use the microphone.</string>
     <string name="voice_nothing_heard">Nothing was heard.</string>
+    <!-- Two listenings in a row with sound and no word back (#1222). -->
+    <string name="voice_not_answering">The phone\'s recognizer does not answer.</string>
     <string name="voice_no_network">No internet connection.</string>
     <string name="voice_no_language">This phone\'s speech recognition does not have this language: %1$s.</string>
     <string name="voice_needs_online">Not available on this phone without the internet: %1$s. Voice typing settings can allow online recognition.</string>
@@ -28,8 +30,11 @@
     <string name="voice_allow">Set up</string>
     <string name="voice_download">Download</string>
     <string name="voice_open_settings">Settings</string>
-    <string name="voice_on_phone_note">Recognized on this phone</string>
-    <string name="voice_online_note">The audio may be sent online</string>
+    <!-- Who listens (#1222). %1$s: the speech app as Android names it ("Google"), "Typegrain", or voice_phone_recognizer. -->
+    <string name="voice_on_phone_note">Sound stays on this phone. Recognizer: %1$s</string>
+    <string name="voice_online_note">Sound may go online. Recognizer: %1$s</string>
+    <!-- In the two notes above, when Android does not tell the app. -->
+    <string name="voice_phone_recognizer">the phone\'s own</string>
 
     <string name="page_voice">Voice typing</string>
     <string name="page_voice_desc">Speak instead of typing: the speech engine, languages, privacy</string>
@@ -100,4 +105,6 @@
     <string name="voice_lang_own">ready, with Typegrain\'s model</string>
     <!-- A button under the microphone; %1$s: a size ("248 MB"). It opens the settings, where the download is. -->
     <string name="voice_own_offer">Get Typegrain\'s model (%1$s)</string>
+    <!-- A button after voice_not_answering: switches to Typegrain's own recognition and listens. -->
+    <string name="voice_use_own">Use Typegrain\'s own</string>
 </resources>

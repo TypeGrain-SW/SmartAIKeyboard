@@ -4,6 +4,8 @@ package com.github.dm17ryk.smartaikeyboard.voice
 enum class SpeechError {
     /** Nothing was said, or nothing of it was understood. */
     NOTHING_HEARD,
+    /** The phone's recognizer got sound and gave no word back, more than once in a row (#1222). */
+    NOT_ANSWERING,
     NO_NETWORK,
     /** The recognizer does not have this language. */
     LANGUAGE_NOT_SUPPORTED,

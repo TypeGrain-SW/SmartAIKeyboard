@@ -9,6 +9,7 @@
     <string name="voice_finishing">כותב את המילים האחרונות…</string>
     <string name="voice_needs_permission">הקלדה קולית צריכה את רשותכם להשתמש במיקרופון.</string>
     <string name="voice_nothing_heard">לא נשמע דבר.</string>
+    <string name="voice_not_answering">זיהוי הדיבור של הטלפון לא עונה.</string>
     <string name="voice_no_network">אין חיבור לאינטרנט.</string>
     <string name="voice_no_language">זיהוי הדיבור בטלפון הזה לא מכיר את השפה: %1$s.</string>
     <string name="voice_needs_online">לא זמין בטלפון הזה בלי אינטרנט: %1$s. אפשר לאשר זיהוי מקוון בהגדרות ההקלדה הקולית.</string>
@@ -25,8 +26,9 @@
     <string name="voice_allow">הגדרה</string>
     <string name="voice_download">הורדה</string>
     <string name="voice_open_settings">הגדרות</string>
-    <string name="voice_on_phone_note">הזיהוי נעשה בטלפון הזה</string>
-    <string name="voice_online_note">ייתכן שהשמע יישלח לאינטרנט</string>
+    <string name="voice_on_phone_note">השמע נשאר בטלפון. מזהה: %1$s</string>
+    <string name="voice_online_note">ייתכן שהשמע יישלח לאינטרנט. מזהה: %1$s</string>
+    <string name="voice_phone_recognizer">שירות של הטלפון</string>
 
     <string name="page_voice">הקלדה קולית</string>
     <string name="page_voice_desc">לדבר במקום להקליד: זיהוי הדיבור, שפות, פרטיות</string>
@@ -91,4 +93,5 @@
     <string name="voice_model_remove_text">ההסרה תפנה %1$s. בשפות שיישארו בלי מודל יפעל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_lang_own">מוכנה, עם המודל של Typegrain</string>
     <string name="voice_own_offer">המודל של Typegrain: %1$s</string>
+    <string name="voice_use_own">הזיהוי של Typegrain</string>
 </resources>

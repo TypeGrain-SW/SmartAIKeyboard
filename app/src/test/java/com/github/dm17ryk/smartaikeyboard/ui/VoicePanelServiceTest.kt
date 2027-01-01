@@ -22,6 +22,8 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.voice.DownloadReport
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechErrors
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
@@ -272,5 +274,90 @@ class VoicePanelServiceTest {
     fun `nobody's toolbar changes`() {
         assertFalse(Tool.VOICE in Tools.DEFAULT_PINNED)
         assertEquals(Tool.VOICE, Tool.entries.last())
+    }
+
+    /** Two listenings with sound and without a word, in English (#1222). */
+    private fun mute() {
+        allow()
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        repeat(2) {
+            if (it > 0) tap(R.string.voice_start)
+            speech.recognition.listener.onReady()
+            speech.recognition.listener.onSpeechBegan()
+            speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+            idle()
+        }
+        assertTrue(shown().toString(), app.getString(R.string.voice_not_answering) in shown())
+    }
+
+    private fun tapText(text: String) = descendants(panel!!).filterIsInstance<TextView>().first { it.isShown && it.text.toString() == text }.performClick()
+
+    @Test
+    fun `the panel names who listens, only while it listens`() {
+        allow()
+        speech.recognizer = Recognizer.Phone("com.example.speech", "Google")
+        val note = app.getString(R.string.voice_on_phone_note, "Google")
+        keyboard.useTool(Tool.VOICE)
+        assertFalse("nobody yet", note in shown())
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        speech.recognition.listener.onReady()
+        assertTrue(shown().toString(), note in shown())
+        speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+        idle()
+        assertFalse(note in shown())
+        speech.recognizer = Recognizer.Own
+        tap(R.string.voice_start)
+        speech.recognition.listener.onReady()
+        assertTrue(shown().toString(), app.getString(R.string.voice_on_phone_note, app.getString(R.string.app_name)) in shown())
+    }
+
+    @Test
+    fun `a phone that does not answer hands over to our own recognition at a tap`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+        mute()
+        assertFalse("nothing changes by itself", VoicePrefs(app).ownEngine)
+        val opened = speech.opened.size
+        speech.setup = "own"
+        tapText(app.getString(R.string.voice_use_own))
+        assertTrue(VoicePrefs(app).ownEngine)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        assertEquals("it listens at once", opened + 1, speech.opened.size)
+    }
+
+    @Test
+    fun `a model removed meanwhile is not switched to`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+        mute()
+        val opened = speech.opened.size
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Absent()
+        tapText(app.getString(R.string.voice_use_own))
+        idle()
+        assertFalse(VoicePrefs(app).ownEngine)
+        assertEquals(opened, speech.opened.size)
+        assertFalse(app.getString(R.string.voice_use_own) in shown())
+    }
+
+    @Test
+    fun `a model that can be downloaded is offered, and without one there is only the sentence`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        mute()
+        assertFalse(shown().toString(), app.getString(R.string.voice_use_own) in shown())
+        keyboard.useTool(Tool.VOICE)
+        models.offers[SpeechModel.RUSSIAN_ENGLISH] = 248_000_000
+        keyboard.useTool(Tool.VOICE)
+        speech.recognition.listener.onReady()
+        speech.recognition.listener.onSpeechBegan()
+        speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+        idle()
+        tapText(app.getString(R.string.voice_own_offer, "248 MB"))
+        assertEquals(SettingsPage.VOICE.name, shadowOf(app).nextStartedActivity.getStringExtra(SettingsActivity.EXTRA_PAGE))
+        assertEquals(emptyList<String>(), models.calls)
+        assertFalse(VoicePrefs(app).ownEngine)
     }
 }

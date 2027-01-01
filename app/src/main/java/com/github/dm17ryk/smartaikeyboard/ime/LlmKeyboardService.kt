@@ -79,6 +79,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.DictatedText
 import com.github.dm17ryk.smartaikeyboard.voice.MainVoiceTimer
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
@@ -5433,13 +5434,26 @@ class LlmKeyboardService : InputMethodService() {
     private fun showVoice(state: VoiceTyping.State) {
         val panel = voicePanel?.takeIf { voiceOpen } ?: return
         val language = TranslateLogic.localName(currentLangCode(), resources.configuration.locales[0])
-        panel.show(state, language, voice.onlyHere, voice.online, OwnVoice.offerFor(this, currentLangCode())?.let { voiceSize(it) })
+        val isMute = state == VoiceTyping.State.Failed(SpeechError.NOT_ANSWERING)
+        panel.show(
+            state, language, voice.onlyHere, voice.online, OwnVoice.offerFor(this, currentLangCode(), always = isMute)?.let { voiceSize(it) },
+            voice.recognizer, ownReady = isMute && OwnVoice.canListenTo(this, currentLangCode()),
+        )
     }
 
     private fun helpVoice(help: VoiceHelp) = when (help) {
         VoiceHelp.DOWNLOAD -> voice.download()
         VoiceHelp.ALLOW -> openVoicePage(SettingsPage.VOICE_CONSENT)
         VoiceHelp.SETTINGS, VoiceHelp.OWN_MODEL -> openVoicePage(SettingsPage.VOICE)
+        VoiceHelp.USE_OWN -> useOwnVoice()
+    }
+
+    /** The user's tap chooses Typegrain's own recognition, as the settings page does, and it listens at once (#1222). */
+    private fun useOwnVoice() {
+        // Its model was removed meanwhile: the phone's recognizer must not listen under this button.
+        if (!OwnVoice.canListenTo(this, currentLangCode())) return showVoice(voice.state)
+        voicePrefs.ownEngine = true
+        voice.start()
     }
 
     private fun openVoicePage(page: SettingsPage) {
@@ -5456,7 +5470,7 @@ class LlmKeyboardService : InputMethodService() {
     private var fieldDictated = false
 
     /**
-     * A line about listening: the engine, the language, times and error codes, never a text. Written also when
+     * A line about listening: the engine, the recognizer's app, the language, times, error codes and whether there was sound, never a text. Written also when
      * the field's own lines are paused for its dictated text, but in no private field and never in incognito.
      */
     private fun logVoice(fields: List<Pair<String, Any?>>) {

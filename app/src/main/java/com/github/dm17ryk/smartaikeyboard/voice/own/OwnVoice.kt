@@ -56,14 +56,23 @@ object OwnVoice {
 
     internal fun modelFor(context: Context, language: String): OwnModel? {
         if (!VoicePrefs(context).ownEngine) return null
-        val models = models(context)
-        return SpeechModel.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
-            ?.files(folder(context))
+        return installed(context, language)?.files(folder(context))
     }
 
-    /** The size of the model that the voice panel offers for [language]; null when one is here, none can run, or none was asked for. */
-    fun offerFor(context: Context, language: String): Long? {
-        if (!VoicePrefs(context).ownEngine) return null
+    private fun installed(context: Context, language: String): SpeechModel? {
+        val models = models(context)
+        return SpeechModel.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
+    }
+
+    /** Whether own recognition could listen to [language] now, chosen or not (#1222). */
+    fun canListenTo(context: Context, language: String): Boolean = installed(context, language) != null
+
+    /**
+     * The size of the model that the voice panel offers for [language]; null when one is here, none can run or be had,
+     * or own recognition was not chosen. [always]: also when it was not, as the phone's recognizer does not answer (#1222).
+     */
+    fun offerFor(context: Context, language: String, always: Boolean = false): Long? {
+        if (!always && !VoicePrefs(context).ownEngine) return null
         val models = models(context)
         val fit = SpeechModel.of(language).filter { models.unfit(it) == null }
         return if (fit.all { models.state(it) is SpeechModels.State.Absent }) fit.firstNotNullOfOrNull(models::offer) else null

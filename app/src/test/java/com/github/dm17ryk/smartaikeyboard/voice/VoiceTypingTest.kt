@@ -308,4 +308,89 @@ class VoiceTypingTest {
         voice.start()
         assertEquals(2, service.questions.size)
     }
+
+    private val dead = State.Failed(SpeechError.NOT_ANSWERING)
+    private val silent = State.Failed(SpeechError.NOTHING_HEARD)
+
+    /** One listening, from the tap to its end by [end]. */
+    private fun listening(sound: Boolean, end: () -> Unit = { phone.listener.onError(SpeechErrors.NO_MATCH) }): State {
+        voice.start()
+        if (voice.recognizer == null) service.questions.last()(english) // later it is known, and listens at once
+        phone.listener.onReady()
+        if (sound) phone.listener.onSpeechBegan()
+        end()
+        return voice.state
+    }
+
+    @Test
+    fun `sound and no word, twice in a row, is a recognizer that does not answer`() {
+        assertEquals(silent, listening(sound = true))
+        assertEquals(dead, listening(sound = true))
+        assertEquals("until a word comes", dead, listening(sound = true))
+        listening(sound = true) { phone.listener.onFinal("Word."); voice.stop() }
+        assertEquals(silent, listening(sound = true))
+    }
+
+    @Test
+    fun `a user who says nothing hears that nothing was heard, however often`() {
+        repeat(4) { assertEquals(silent, listening(sound = false)) }
+        listening(sound = true)
+        listening(sound = false)
+        assertEquals("not in a row", silent, listening(sound = true))
+    }
+
+    @Test
+    fun `a stop after speaking in vain counts, leaving does not`() {
+        val stop = { voice.stop(); timer.advance(VoiceSession.FINAL_MS) }
+        assertEquals(State.Off, listening(sound = true, stop))
+        assertEquals(State.Off, listening(sound = true) { voice.cancel() })
+        assertEquals(dead, listening(sound = true, stop))
+    }
+
+    @Test
+    fun `an error with a reason of its own is told as that`() {
+        listening(sound = true)
+        assertEquals(State.Failed(SpeechError.NO_NETWORK), listening(sound = true) { phone.listener.onError(SpeechErrors.NETWORK) })
+        assertEquals(silent, listening(sound = true))
+    }
+
+    @Test
+    fun `another recognizer starts anew, and Typegrain's own is never the phone's`() {
+        listening(sound = true)
+        service.recognizer = Recognizer.Phone("com.example.other", "Other")
+        assertEquals(silent, listening(sound = true))
+        service.recognizer = Recognizer.Own
+        repeat(3) { assertEquals(silent, listening(sound = true)) }
+    }
+
+    @Test
+    fun `who listens is known while it listens`() {
+        service.recognizer = Recognizer.Phone("com.example.speech", "Speech")
+        voice.start()
+        assertEquals(null, voice.recognizer)
+        service.questions.last()(english)
+        assertEquals(service.recognizer, voice.recognizer)
+        phone.listener.onReady()
+        phone.listener.onError(SpeechErrors.SERVER_DISCONNECTED)
+        assertEquals("the microphone is off for a moment", State.Starting, voice.state)
+        timer.advance(VoiceSession.REOPEN_MS)
+        phone.listener.onReady()
+        assertTrue(voice.state is State.Listening)
+        assertEquals(1, service.opened.size)
+        voice.cancel()
+        assertEquals(null, voice.recognizer)
+    }
+
+    @Test
+    fun `made private before the new try, the default service is not opened again`() {
+        host.onlineConsent = true
+        voice.start()
+        service.questions.toList().forEach { it(nothing) }
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        phone.listener.onError(SpeechErrors.SERVER_DISCONNECTED)
+        host.incognito = true
+        timer.advance(60_000)
+        assertEquals(1, phone.listeners.size)
+        assertEquals(State.Off, voice.state)
+    }
 }
