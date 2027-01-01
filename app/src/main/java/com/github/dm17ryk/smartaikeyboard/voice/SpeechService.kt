@@ -106,6 +106,9 @@ interface SpeechRecognition {
     /** The microphone is off, and only what it heard before is still told. */
     val isOnlyWriting: Boolean get() = false
 
+    /** Something it heard is not told yet: it waits for the next [start], or is being recognized. */
+    val hasMore: Boolean get() = false
+
     interface Listener {
         /** The microphone is open: the user may speak. */
         fun onReady()

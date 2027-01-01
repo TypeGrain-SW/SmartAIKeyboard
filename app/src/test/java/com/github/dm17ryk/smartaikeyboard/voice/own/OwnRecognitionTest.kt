@@ -414,4 +414,79 @@ class OwnRecognitionTest {
         worker.pass(OwnSpeech.KEEP_MS)
         assertEquals(listOf(100L), freed)
     }
+
+    // ------------------------------------------------------------------ nothing said is lost (the second review of #1222)
+
+    @Test
+    fun `speech that begins late in a quiet stretch is heard, though the live model has no text for it yet`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 15
+        session()
+        say(Sound.silence(4000), Sound.speech(1500))
+        assertTold("listening")
+        say(Sound.speech(100))
+        assertEquals("partial ${(1..16).joinToString(" ") { "w$it" }}", told.last())
+    }
+
+    @Test
+    fun `a sound that never becomes a text ends as silence, counted from its end`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 100
+        session()
+        say(Sound.silence(4000), Sound.speech(500), Sound.silence(4500))
+        assertTold("listening")
+        say(Sound.silence(1000))
+        assertTold("listening", "end NOTHING_HEARD")
+    }
+
+    @Test
+    fun `silence is not the end while speech waits behind it, as when the model is still loading`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            told.clear()
+            val session = session()
+            microphone.say(Sound.silence(6000), Sound.speech(1000), Sound.silence(1000))
+            settle()
+            assertEquals("$kind", 1, written().size)
+            assertTrue("$kind $told", written().single().startsWith("text"))
+            session.cancel()
+        }
+    }
+
+    @Test
+    fun `the sound not read yet at Stop is recognized too`() {
+        val session = session()
+        microphone.say(Sound.speech(1000))
+        microphone.heldBack = Sound.speech(100)
+        session.stop()
+        assertFalse(microphone.isOpen)
+        settle()
+        assertEquals(listOf("text piece 1", "end null"), written())
+        assertEquals(1100.0, loader.pieces.single().size / 16.0, 32.0)
+    }
+
+    @Test
+    fun `a Stop in the instant between two pieces drops nothing`() {
+        val session = session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        worker.run() // two are ready, the session was told one and has not asked for the next yet
+        assertEquals(listOf("text piece 1"), written())
+        allowed = false // no microphone opens any more: this must not matter
+        session.stop()
+        assertFalse(microphone.isOpen)
+        settle()
+        assertEquals(listOf("text piece 1", "text piece 2", "text piece 3", "end null"), written())
+    }
+
+    @Test
+    fun `a microphone that failed just before Stop still lets the text come, with no error`() {
+        val session = session()
+        microphone.say(Sound.speech(1000))
+        val late = microphone.events!!
+        microphone.isBroken = true
+        session.stop()
+        late.failed(Microphone.Problem.BUSY)
+        settle()
+        assertEquals(listOf("text piece 1", "end null"), written())
+    }
 }

@@ -406,4 +406,19 @@ class VoiceTypingTest {
         assertEquals(listOf("So far and on."), inserted)
         assertEquals(State.Failed(SpeechError.MICROPHONE), voice.state)
     }
+
+    @Test
+    fun `an error with a reason after Stop is told as that reason, and is never a recognizer that does not answer`() {
+        for (code in listOf(
+            SpeechErrors.NETWORK, SpeechErrors.AUDIO, SpeechErrors.RECOGNIZER_BUSY, SpeechErrors.INSUFFICIENT_PERMISSIONS,
+            SpeechErrors.LANGUAGE_NOT_SUPPORTED, SpeechErrors.LANGUAGE_UNAVAILABLE, SpeechErrors.SERVER_DISCONNECTED,
+        )) {
+            repeat(3) {
+                val state = listening(sound = true) { voice.stop(); phone.listener.onError(code) }
+                assertEquals("$code", State.Failed(SpeechErrors.of(code)), state)
+            }
+            assertEquals("$code did not count", silent, listening(sound = true))
+            listening(sound = false)
+        }
+    }
 }

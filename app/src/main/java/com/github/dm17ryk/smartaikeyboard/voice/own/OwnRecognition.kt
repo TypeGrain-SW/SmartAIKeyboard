@@ -54,7 +54,8 @@ internal class OwnRecognition(
     /** A model may have to be loaded first, and of its text the user may have seen nothing yet. */
     override val finalMs: Long get() = FINAL_MS
     override val tellsItsEnd: Boolean get() = true
-    override val isOnlyWriting: Boolean get() = lost != null
+    override val isOnlyWriting: Boolean get() = isStopping
+    override val hasMore: Boolean get() = listening != null || waiting.isNotEmpty()
 
     override fun start(language: String, listener: SpeechRecognition.Listener) {
         this.listener = listener
@@ -82,23 +83,29 @@ internal class OwnRecognition(
                 opened.feed(samples, count)
             }
 
+            // The engine takes no more after this, so the last sound goes first.
+            override fun drained() = opened.finish()
+
             override fun failed(problem: Microphone.Problem) {
                 if (mine != run) return
+                if (isStopping) return opened.finish() // the user is done: what it has is all there is
                 val code = if (problem == Microphone.Problem.NOT_ALLOWED) SpeechErrors.INSUFFICIENT_PERMISSIONS else SpeechErrors.AUDIO
                 if (!hasSound) {
                     end()
                     return answer { it.onError(code) }
                 }
                 lost = code
-                stop()
+                isStopping = true
+                opened.finish()
                 this@OwnRecognition.listener?.let(::tellRest)
             }
         })
     }
 
-    /** Without the microphone: why, and what there is of the text so far. */
+    /** Without the microphone: why, if it was taken away, and what there is of the text so far. */
     private fun tellRest(to: SpeechRecognition.Listener) {
-        to.onMicrophoneLost(lost ?: return)
+        if (!isStopping) return
+        lost?.let(to::onMicrophoneLost)
         if (shown.isNotEmpty()) to.onPartial(shown)
     }
 
@@ -167,10 +174,9 @@ internal class OwnRecognition(
     }
 
     override fun stop() {
-        val now = listening ?: return
-        microphone.close()
+        if (listening == null || isStopping) return
         isStopping = true
-        now.finish()
+        microphone.finish() // and then the engine's, in drained()
     }
 
     /** The listening is over; its answers may still wait. */
@@ -185,6 +191,7 @@ internal class OwnRecognition(
 
     override fun cancel() {
         end()
+        isStopping = false
         lost = null
         listener = null
         waiting.clear()
@@ -252,6 +259,7 @@ internal class OwnSpeechService(
         override val finalMs: Long get() = chosen?.finalMs ?: super.finalMs
         override val tellsItsEnd: Boolean get() = chosen?.tellsItsEnd ?: super.tellsItsEnd
         override val isOnlyWriting: Boolean get() = chosen?.isOnlyWriting ?: super.isOnlyWriting
+        override val hasMore: Boolean get() = chosen?.hasMore ?: super.hasMore
 
         override fun start(language: String, listener: SpeechRecognition.Listener) {
             val to = chosen ?: (if (modelFor(language) != null) own() else phone.open(SpeechSource.ON_DEVICE)).also { chosen = it }

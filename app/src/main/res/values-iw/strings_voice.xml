@@ -33,7 +33,7 @@
 
     <string name="page_voice">הקלדה קולית</string>
     <string name="page_voice_desc">לדבר במקום להקליד: זיהוי הדיבור, שפות, פרטיות</string>
-    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על "הקלדה קולית" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
+    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על \"הקלדה קולית\" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
     <string name="voice_engine_section">זיהוי דיבור</string>
     <string name="voice_engine_phone">זיהוי הדיבור של הטלפון</string>
     <string name="voice_engine_own">הזיהוי של Typegrain</string>

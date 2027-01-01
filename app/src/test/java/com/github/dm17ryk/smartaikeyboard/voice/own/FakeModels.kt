@@ -53,6 +53,9 @@ internal class FakeLoader : ModelLoader {
     var loadedNow = 0
     var openStreams = 0
 
+    /** So many blocks of speech the live model hears before it has a text for them. */
+    var textAfter = 0
+
     /** Blocks the live model has recognized. */
     var blocks = 0
     val names = mutableListOf<String>()
@@ -98,7 +101,7 @@ internal class FakeLoader : ModelLoader {
             } else {
                 silence++
             }
-            return (1..words).joinToString(" ") { "w$it" }
+            return if (words <= textAfter) "" else (1..words).joinToString(" ") { "w$it" }
         }
 
         override fun isPause() = silence >= 10

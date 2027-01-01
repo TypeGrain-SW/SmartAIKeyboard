@@ -326,7 +326,7 @@ class VoiceSessionTest {
         session.stop()
         phone.listener.onError(gone)
         timer.advance(60_000)
-        assertEquals(listOf("end null"), toldNow())
+        assertEquals("told as what it is", listOf("end SERVICE"), toldNow())
         assertEquals(1, phone.listeners.size)
     }
 

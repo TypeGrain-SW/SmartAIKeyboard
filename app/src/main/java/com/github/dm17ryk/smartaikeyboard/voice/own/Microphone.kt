@@ -17,6 +17,12 @@ internal interface Microphone {
     /** Records until [close]; what goes wrong is told, never thrown. */
     fun open(events: Events)
 
+    /**
+     * The user is done: nothing more is recorded when this returns. What was recorded until then is still handed on, and
+     * then [Events.drained] is told.
+     */
+    fun finish()
+
     /** The microphone is free when this returns, and no event comes after it. */
     fun close()
 
@@ -26,6 +32,9 @@ internal interface Microphone {
 
         /** The next [count] samples of [samples], on the microphone's own thread. The array is used again. */
         fun sound(samples: ShortArray, count: Int)
+
+        /** After [finish]: all the sound is handed on; on the microphone's own thread. */
+        fun drained()
 
         /** It does not record, or not any more; on the main thread. */
         fun failed(problem: Problem)
@@ -48,7 +57,7 @@ internal class ThreadedMicrophone(
     private val onMain: (() -> Unit) -> Unit,
     private val source: () -> Source,
 ) : Microphone {
-    /** Android's recorder. [start] and [read] are called on the microphone's thread, [release] on any. */
+    /** Android's recorder. [start] and [read] are called on the microphone's thread, [stop] and [release] on any. */
     interface Source {
         /** Null when it records now. */
         fun start(): Microphone.Problem?
@@ -58,6 +67,9 @@ internal class ThreadedMicrophone(
 
         /** Why it hears nothing though it reads: another app was given the microphone. Null when all is well. */
         fun problem(): Microphone.Problem?
+
+        /** Records no more, at once; a [read] that waits returns with what it has, the next ones give the rest, then 0. */
+        fun stop()
 
         /** Stops at once and lets go; a [read] that waits returns. */
         fun release()
@@ -72,6 +84,10 @@ internal class ThreadedMicrophone(
         Thread(run, "own-speech-mic").apply { isDaemon = true }.start()
     }
 
+    override fun finish() {
+        current?.finish()
+    }
+
     override fun close() {
         current?.end()
         current = null
@@ -84,21 +100,33 @@ internal class ThreadedMicrophone(
         @Volatile
         private var ended = false
 
+        /** The user is done: only what is recorded already is still read. */
+        @Volatile
+        private var isLast = false
+
         override fun run() {
             val from = source() // records nothing yet
             // Under the lock, so that a close meanwhile either finds it recording and stops it, or keeps it from starting.
             val problem = synchronized(lock) {
                 if (ended) return from.release()
                 opened = from
+                if (isLast) return drained() // done before it began
                 from.start()
             }
             if (problem != null) return fail(problem)
             tell { events.opened() }
             val buffer = ShortArray(BLOCK)
             var blocks = 0
+            var rest = 0
             while (!ended) {
                 val count = from.read(buffer)
                 if (ended) break
+                if (isLast) {
+                    if (count > 0) events.sound(buffer, count)
+                    if (count > 0 && ++rest < MOST_REST) continue
+                    drained()
+                    break
+                }
                 if (count < 0) {
                     fail(from.problem() ?: Microphone.Problem.BUSY)
                     break
@@ -111,6 +139,16 @@ internal class ThreadedMicrophone(
                 }
             }
             buffer.fill(0)
+        }
+
+        private fun drained() {
+            synchronized(lock) { letGo() }
+            if (!ended) events.drained()
+        }
+
+        fun finish() = synchronized(lock) {
+            isLast = true
+            opened?.stop()
         }
 
         private fun fail(problem: Microphone.Problem) {
@@ -141,6 +179,9 @@ internal class ThreadedMicrophone(
     private companion object {
         /** 0.1 s. */
         const val BLOCK = SAMPLE_RATE / 10
+
+        /** More blocks than the recorder has room for: it did not stop. */
+        const val MOST_REST = 20
 
         /** Asked once a second whether another app got the microphone. */
         const val LOOK_EVERY = 10
@@ -200,14 +241,18 @@ private class PhoneSource(private val context: Context) : ThreadedMicrophone.Sou
         false // let go of meanwhile
     }
 
-    override fun release() {
-        val made = record ?: return
-        record = null
+    override fun stop() {
         try {
-            made.stop()
+            record?.stop()
         } catch (_: IllegalStateException) {
-            // it never began
+            // it never began, or is let go of
         }
-        made.release()
+    }
+
+    override fun release() {
+        stop()
+        val made = record
+        record = null
+        made?.release()
     }
 }
