@@ -121,13 +121,12 @@ class AndroidSpeechServiceTest {
         recognition.start("ru-RU", heard)
         ShadowLooper.idleMainLooper()
         phone.triggerOnReadyForSpeech(Bundle())
-        phone.triggerOnBeginningOfSpeech()
         phone.triggerOnRmsChanged(4f)
         phone.triggerOnPartialResults(texts("привет"))
         phone.triggerOnPartialResults(Bundle())
         phone.triggerOnResults(texts("", " Привет, мир. ", "привет мир"))
         phone.triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)
-        assertEquals(listOf("ready", "began", "level 4.0", "partial привет", "partial ", "final Привет, мир.", "error 7"), heard.told)
+        assertEquals(listOf("ready", "level 4.0", "partial привет", "partial ", "final Привет, мир.", "error 7"), heard.told)
 
         val asked = phone.lastRecognizerIntent
         assertEquals("ru-RU", asked.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
@@ -135,6 +134,14 @@ class AndroidSpeechServiceTest {
         assertEquals(RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY, asked.getStringExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING))
         recognition.close()
         assertTrue(phone.isDestroyed)
+    }
+
+    /** Robolectric's recognizer cannot say it. */
+    @Test
+    fun `the begin of speech is handed on`() {
+        val heard = Heard()
+        AndroidSpeechService.Relay(heard).onBeginningOfSpeech()
+        assertEquals(listOf("began"), heard.told)
     }
 
     @Test

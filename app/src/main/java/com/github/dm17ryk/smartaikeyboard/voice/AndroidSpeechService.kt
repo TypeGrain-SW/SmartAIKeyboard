@@ -205,7 +205,7 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     /** Hands on what matters of an utterance; the audio ([onBufferReceived]) is not looked at. */
-    private class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
+    internal class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = to.onReady()
         override fun onBeginningOfSpeech() = to.onSpeechBegan()
         override fun onRmsChanged(rmsdB: Float) = to.onLevel(rmsdB)
