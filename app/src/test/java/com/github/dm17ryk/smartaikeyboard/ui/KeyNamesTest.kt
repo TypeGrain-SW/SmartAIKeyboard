@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.FrameLayout
@@ -46,8 +47,10 @@ class KeyNamesTest {
 
     private enum class Page { LETTERS, NUM, SYM, PAD_NUMBER, PAD_PHONE, PAD_DATE }
 
-    /** A built page and its keyboard. */
-    private class Built(val keyboard: DynamicKeyboardView, val keys: List<View>)
+    /** A built page and its keyboard, with what its keys sent since the last [take]. */
+    private class Built(val keyboard: DynamicKeyboardView, val keys: List<View>, val sent: MutableList<String>) {
+        fun take(): List<String> = sent.toList().also { sent.clear() }
+    }
 
     @Test
     fun `every key of every page and language has a name`() = checkAll()
@@ -126,6 +129,69 @@ class KeyNamesTest {
         }
     }
 
+    @Test
+    fun `a screen reader's click on any key does what a tap does, once`() {
+        val pages = KeyboardLanguage.all(context).map { Page.LETTERS to it } + Page.entries.filter { it != Page.LETTERS }.map { it to null }
+        for ((page, language) in pages) for (tablet in listOf(false, true)) {
+            val built = build(page, language, tablet)
+            built.keys.forEachIndexed { i, key ->
+                val what = "$page ${language?.label.orEmpty()} tablet=$tablet key $i (${key.contentDescription ?: written(key)})"
+                // A letter's touches go to its keycap, under the label.
+                val touched = if (key is FrameLayout && key !is SpaceBarView) key.getChildAt(0) else key
+                val isShift = key.contentDescription == "Shift off"
+                touch(touched, holdMs = 0)
+                val tapped = built.take()
+                if (isShift) {
+                    assertEquals("$what: tapped", "Shift on", key.contentDescription)
+                    touch(touched, holdMs = 0)
+                } else {
+                    assertEquals("$what: a tap sends one key: $tapped", 1, tapped.count { !it.startsWith("down ") })
+                }
+                val node = key.createAccessibilityNodeInfo()
+                assertTrue("$what: not clickable for a screen reader", node.isClickable)
+                assertTrue("$what: its node has no name", !node.contentDescription.isNullOrBlank())
+                val offered = key.createAccessibilityNodeInfo().actionList.mapNotNull { it.label?.toString() }
+                val extras = built.keyboard.lensTargetsForTests.single { it.view === touched }.extras()
+                assertEquals("$what: the long press's characters", extras, offered)
+                click(key)
+                assertEquals("$what: clicked", tapped, built.take())
+                if (isShift) {
+                    assertEquals("$what: clicked", "Shift on", key.contentDescription)
+                    click(key)
+                    assertEquals("$what: clicked again", "Shift off", key.contentDescription)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a long click on Shift is Caps Lock and a key offers its other characters`() {
+        val built = build(Page.LETTERS, KeyboardLanguage.all(context).first { it.spec.lang == "en" })
+        val shift = built.keys.filterIsInstance<ImageButton>().first()
+        assertTrue(shift.createAccessibilityNodeInfo().isLongClickable)
+        shift.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)
+        assertEquals("Caps Lock on", shift.contentDescription)
+        shift.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)
+        assertEquals("Shift off", shift.contentDescription)
+
+        val e = built.keys.first { it.createAccessibilityNodeInfo().contentDescription?.toString() == "e" }
+        fun offered() = e.createAccessibilityNodeInfo().actionList.filter { it.label != null }
+        val small = offered()
+        assertTrue("e offers nothing", small.isNotEmpty())
+        built.take()
+        e.performAccessibilityAction(small.last().id, null)
+        assertEquals(listOf("down e", "${small.last().label} auto=false"), built.take())
+        // As Shift shows them, and the key's name with them.
+        click(shift)
+        assertEquals("E", e.createAccessibilityNodeInfo().contentDescription.toString())
+        assertEquals(small.map { it.label.toString().uppercase() }, offered().map { it.label.toString() })
+    }
+
+    private fun click(key: View) {
+        key.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
+        idle()
+    }
+
     private fun functionNames(built: Built): List<String?> =
         built.keys.filter { it is ImageButton || it is Button || it is SpaceBarView }.map { it.contentDescription?.toString() }
 
@@ -154,7 +220,10 @@ class KeyNamesTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
-        val keyboard = DynamicKeyboardView(activity) { }
+        val sent = mutableListOf<String>()
+        // Without where and when the finger was: a click has no finger.
+        val keyboard = DynamicKeyboardView(activity) { sent += "${it.special ?: it.text} auto=${it.autoCapital}" }
+        keyboard.onKeyDown = { sent += "down $it" }
         keyboard.style = style.copy(entrance = false)
         keyboard.onTablet = tablet
         keyboard.enterAction = enterAction
@@ -182,6 +251,6 @@ class KeyNamesTest {
             // Each key sits in a frame that takes the gaps round it.
             (0 until row.childCount).map { (row.getChildAt(it) as ViewGroup).getChildAt(0) }
         }
-        return Built(keyboard, keys)
+        return Built(keyboard, keys, sent)
     }
 }
