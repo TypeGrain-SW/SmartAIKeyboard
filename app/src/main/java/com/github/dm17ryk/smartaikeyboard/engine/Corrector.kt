@@ -684,6 +684,11 @@ class Corrector(
          */
         val splitBackMargin: Double = 6.0,
         /**
+         * The same for a word no list has ("מיזה" for "מי זה", #414), over the score it was kept with. In half of the eval
+         * sentences no right word and no word with a slip is split from 8 up; at 6 "tablecloth" and "книгас" are.
+         */
+        val unknownSplitBackMargin: Double = 8.0,
+        /**
          * Only a listed word rarer than this (log share of all words) typed with no capital of the user's may be two
          * words with the space missed ([missedSpace], #1200): "яне" is 0.01 in a million, "сним" 0.37, "мыс" 1.2, "атак" 2.7.
          */
@@ -2720,15 +2725,18 @@ class Corrector(
         val shortest = minOf(letterCount(left), letterCount(right))
         if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
         if (bigrams != null && shortest >= MIN_SHORT_HALF && lead < config.unpairedSplitLead) return Pick(null, Kept.UNPAIRED_SPLIT)
-        if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
-        if (shortTail(leftId, right)) return Pick(null, Kept.SHORT_TAIL)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
         // with a slip in one half ([slipSplits]) is always a missed space.
         val letterForSpace = text.length == typed.length && typed.startsWith(left) && typed.endsWith(right)
-        if (!letterForSpace && left in prefixWordSet && rightId != null && right.length >= MIN_PREFIXED_REST) {
-            return Pick(null, Kept.PREFIXED)
-        }
-        return Pick(text)
+        return refusedAtAnyLead(left, leftId, right, rightId, missedSpace = !letterForSpace)?.let { Pick(null, it) } ?: Pick(text)
+    }
+
+    /** Why a split with no recorded pair is not made whatever its lead ([splitPick]), or null: asked by [splitBack] too (#414). */
+    private fun refusedAtAnyLead(left: String, leftId: Int?, right: String, rightId: Int?, missedSpace: Boolean = true): Kept? = when {
+        weakSplitHalf(leftId) || weakSplitHalf(rightId) -> Kept.RARE_SPLIT
+        shortTail(leftId, right) -> Kept.SHORT_TAIL
+        missedSpace && left in prefixWordSet && rightId != null && right.length >= MIN_PREFIXED_REST -> Kept.PREFIXED
+        else -> null
     }
 
     /** [gluedParticle]'s answer: what goes in, and the two words, which lead the strip. */
@@ -3744,16 +3752,25 @@ class Corrector(
      * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
      * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
-     * A name of the list typed with its capital inside a sentence is that name (#1081): the Czech "Toma" is no "Tom a", however
-     * common "tom" and "a" are. Never [SplitBack.made] then.
+     * A word typed with a capital inside a sentence may be a name, listed or not (#1081, #414): the Czech "Toma" is no "Tom a",
+     * "Сильверадо" no "Сильвера до". Never [SplitBack.made] then. A listed word in all capitals, or with a capital the keyboard
+     * put in ([keyboardCapital]), is a name only where the list of names has it.
+     *
+     * A word the dictionary lacks (#414) is weighed by [result], what [correct] gave for it after [context]: see [keptUnknown].
+     * Its two words need no pair evidence, but a higher lead ([Config.unknownSplitBackMargin]), and must also lead every
+     * reading of it as one word by [Config.autoMargin]: a slip ("книгас") is no missed space. A split Space refuses whatever its
+     * lead ([refusedAtAnyLead]) stays refused. A word counted as right ([isKnown]: a Hebrew prefix and a listed word, "לישנים")
+     * is never split, listed or not. Null without [result].
      */
-    fun splitBack(word: String, context: String?, next: String): SplitBack? {
+    fun splitBack(word: String, context: String?, next: String, result: Result? = null, keyboardCapital: Boolean = false): SplitBack? {
         val model = bigrams ?: return null
         val w = word.lower()
         val n = next.lower()
-        if (!lexicon.contains(w) || keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
+        if (keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
+        val listed = lexicon.contains(w)
+        if (!listed && (result == null || isKnown(w) || !keptUnknown(w, result))) return null
         val start = context?.let { model.contextId(it) }
-        val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
+        val whole = if (listed) logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!! else result!!.typedScore + logProbOf(n)!!
         var best: String? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (i in 1 until w.length) {
@@ -3761,16 +3778,39 @@ class Corrector(
             val b = w.substring(i)
             val idA = lexicon.rank(a) ?: continue
             val idB = lexicon.rank(b) ?: continue
-            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || !model.hasPair(idA, idB)) continue
+            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || listed && !model.hasPair(idA, idB)) continue
             val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
                 logProbInContext(idB, n)!! - config.alpha * config.splitCost
             if (score > bestScore) { bestScore = score; best = "$a $b" }
         }
         val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
-        val asName = word[0].isUpperCase() && context != BigramModel.START && properNouns.lookup(w) != null
+        val capitalInside = word[0].isUpperCase() && context != BigramModel.START
+        if (!listed) {
+            val space = split.indexOf(' ')
+            val a = split.substring(0, space).lower()
+            val b = split.substring(space + 1).lower()
+            val idA = lexicon.rank(a)!!
+            if (!model.hasPair(idA, lexicon.rank(b)!!) && refusedAtAnyLead(a, idA, b, lexicon.rank(b)!!) != null) return null
+
+            val oneWord = result!!.suggestions.filter { it.kind != Kind.SPLIT && ' ' !in it.text }
+                .maxOfOrNull { it.score + logProbInContext(model.contextId(it.text.lower()), n)!! }
+            val clear = oneWord == null || bestScore - oneWord > config.autoMargin
+            return SplitBack(split, lead, made = clear && lead > config.unknownSplitBackMargin && !capitalInside)
+        }
+        val allCapitals = word.length > 1 && word.none(Char::isLowerCase)
+        val asName = capitalInside && (!allCapitals && !keyboardCapital || properNouns.lookup(w) != null)
         return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
     }
+
+    /**
+     * Whether the word [w] the dictionary lacks, kept as typed with [result], may still be two words once the next word is known
+     * ([splitBack]). A name, an abbreviation, a word drawn out, a compound and a word behind a prefix word ("незадолго") are meant as
+     * one, and so is a word the user has typed before and left.
+     */
+    private fun keptUnknown(w: String, result: Result): Boolean =
+        result.autoCorrection == null && result.typed.lower() == w && result.kept !in MEANT_AS_ONE &&
+            properNouns.lookup(w) == null && nounRules?.isCompound(w) != true && (habits?.wordCount(w) ?: 0.0) <= 0.0
 
     /** Whether [word] alone is read as two words with the space missed, put in or offered ([missedSpace]): for the count over the whole list. */
     internal fun mayBeMissedSpace(word: String): Boolean = missedSpace(word.lower(), null, 0.0) != null
@@ -5244,6 +5284,8 @@ class Corrector(
         /** Less than any slip's cost: a word that costs this much less with the spelling slips took one ([byKeySlip]). */
         private const val KEY_SLIP_EPSILON = 1e-6
         private const val UNKNOWN_WORD_SCORE = -25.0
+        /** Words kept for what they are, never split by the next word ([keptUnknown]). */
+        private val MEANT_AS_ONE = setOf(Kept.NAME, Kept.ABBREVIATION, Kept.STRETCHED, Kept.PREFIXED, Kept.BLOCKED, Kept.OTHER_LANGUAGE)
         /** Shortest unknown word read as a longer word missing its last letter. */
         private const val MIN_TRUNCATED = 3
         /**
