@@ -116,8 +116,8 @@ internal class Pace(private val nanos: () -> Long) {
  * after each pause; when so much sound waits that the text is far [isBehind], the piece is cut there instead.
  */
 internal class LiveHearing(
-    private val stream: LiveStream,
-    hints: Hints,
+    private val hints: Hints,
+    private val open: () -> LiveStream,
     /** Whether nobody waits for the text any more. */
     private val isOver: () -> Boolean,
     private val pace: Pace,
@@ -128,11 +128,18 @@ internal class LiveHearing(
     private val tell: (SpeechEvent) -> Unit,
 ) : Hearing {
     private val own = SoundAlikes(hints)
+
+    /** The user's words that [stream] was opened with. */
+    private var words = hints.words
+    private var stream = open()
     private var instead: Hearing? = null
     private val blocks = Blocks(STEP)
     private val level = RunningLevel()
     private val quiet = Quiet(isWaiting, tell)
     private var ear = Ear(detector)
+
+    /** The last sound was speech, or the begin of it. */
+    private var isSpeech = false
     private var text = ""
 
     override fun add(samples: FloatArray) = blocks.add(samples, ::hear)
@@ -140,11 +147,13 @@ internal class LiveHearing(
     private fun hear(block: FloatArray) {
         if (isOver()) return
         instead?.let { return it.add(block) }
+        if (text.isEmpty() && !isSpeech) followWords()
         val sound = level.next(block)
         // Silence is little work, and would hide how much speech takes.
         show(if (text.isEmpty()) stream.accept(sound) else pace.measure(block.size) { stream.accept(sound) })
         // Only while there is no text: the detector is a little more work.
-        quiet.add(block.size, text.isNotEmpty() || ear.hears(sound))
+        isSpeech = text.isNotEmpty() || ear.hears(sound)
+        quiet.add(block.size, isSpeech)
         // The words shown so far are a text before the listening ends.
         quiet.check(canEnd = true) {
             if (text.isNotEmpty()) {
@@ -160,6 +169,16 @@ internal class LiveHearing(
             end()
             goOnSlowly()
         }
+    }
+
+    /** The user blocked a word: a stream cannot forget one, so another takes over between two pieces (#1222). */
+    private fun followWords() {
+        val now = hints.words
+        if (now === words) return
+        val old = stream
+        stream = open()
+        words = now
+        old.release()
     }
 
     private fun goOnSlowly() {

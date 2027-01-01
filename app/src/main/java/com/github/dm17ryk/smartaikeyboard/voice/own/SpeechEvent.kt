@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
+
 /**
  * What [OwnSpeech] tells while it listens. Every [Began] is followed by one [Final], unless listening is
  * cancelled or fails. The texts are not in toString, so that no log can hold them by mistake.
@@ -67,13 +70,35 @@ interface Listening {
     fun cancel()
 }
 
-/** The user's own words, which the recognizer should know. [read] is called once at most, off the main thread. */
+/**
+ * The user's own words, which the recognizer should know. [read] is called once at most, off the main thread. The
+ * words that are [blocked] (Never suggest) are left out, also those that came on that list since (#1222).
+ */
 class Hints(
     read: () -> List<String> = { emptyList() },
+    private val casing: Casing = Casing.PLAIN,
+    private val blocked: () -> BlockedWords = { BlockedWords.EMPTY },
     /** Whether a word, in small letters, is in the dictionary: such a word is never replaced. Called off the main thread. */
     val isWord: (String) -> Boolean = { true },
 ) {
-    constructor(words: List<String>, isWord: (String) -> Boolean = { true }) : this({ words }, isWord)
+    constructor(words: List<String>, blocked: () -> BlockedWords = { BlockedWords.EMPTY }, isWord: (String) -> Boolean = { true }) :
+        this({ words }, blocked = blocked, isWord = isWord)
 
-    val words: List<String> by lazy(read)
+    /** With the blocked ones: what the user says is still a word. */
+    val learned: List<String> by lazy(read)
+    private var left: List<String>? = null
+    private var leftFor: BlockedWords? = null
+
+    /** What a recognizer may prefer or put in now; the same list until it has other words. */
+    val words: List<String>
+        @Synchronized get() {
+            val now = blocked()
+            val before = left
+            if (before != null && now === leftFor) return before
+            leftFor = now
+            val next = learned.filterNot { now.hits(it, casing) }
+            return if (next == before) before else next.also { left = it }
+        }
+
+    fun isBlocked(word: String): Boolean = blocked().hits(word, casing)
 }

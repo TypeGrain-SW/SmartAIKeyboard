@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -26,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
@@ -40,6 +42,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
+import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -538,6 +541,100 @@ class DictationServiceTest {
         phone.listener.onError(SpeechErrors.NETWORK)
         pause(100)
         assertTrue(saysMissing())
+    }
+
+    // ------------------------------------------------------------------ the fourth review of #1222
+
+    /** The one-tap tools with a model that answers [answer] at once. */
+    private fun fixAnswers(answer: String) {
+        val host = Class.forName("${LlmKeyboardService::class.java.name}\$QuickFixHost").declaredConstructors
+            .first { it.parameterCount == 1 }.apply { isAccessible = true }.newInstance(service) as QuickFixController.Host
+        LlmKeyboardService::class.java.getDeclaredField("quickFix").apply { isAccessible = true }
+            .set(service, QuickFixController(service, host, AiReportButtonTest.FakeEngine(answer)))
+    }
+
+    private fun notice(text: Int) = views(keyboard.toolbar).filterIsInstance<TextView>()
+        .firstOrNull { it.isShown && it.text.toString() == app.getString(text) }
+
+    @Test
+    fun `missing words are said after the notice of a fix, whose Undo stays, and a tap on them undoes nothing`() {
+        prefill("Helo there", 10)
+        fixAnswers("Hello there")
+        dictate()
+        voice().stop()
+        keyboard.quickFix(Tool.FIX_ERRORS)
+        assertEquals("Hello there", text())
+        words("Last words.")
+        assertEquals("Hello there", text())
+        assertTrue("the fix's own notice", notice(R.string.quick_fix_done) != null)
+        assertFalse(saysMissing())
+        pause(QuickFix.UNDO_MS)
+        assertTrue(saysMissing())
+        notice(R.string.voice_cut_short)!!.performClick()
+        pause(100)
+        assertEquals("Hello there", text())
+        assertFalse(saysMissing())
+    }
+
+    @Test
+    fun `the Undo of a fix made while missing words are said stays as long as ever`() {
+        fixAnswers("Hello there")
+        stopAndClose()
+        prefill("Helo there", 10)
+        words("Last words.")
+        assertTrue(saysMissing())
+        keyboard.quickFix(Tool.FIX_ERRORS)
+        pause(QuickFix.UNDO_MS - 500)
+        notice(R.string.quick_fix_done)!!.performClick()
+        pause(100)
+        assertEquals("Helo there", text())
+    }
+
+    /** Listening by a service that goes online, as the user allowed. */
+    private fun dictateOnline() {
+        VoicePrefs(app).onlyOnPhone = false
+        keyboard.useTool(Tool.VOICE)
+        speech.questions.toList().forEachIndexed { i, answer ->
+            answer(SupportAnswer.Languages(if (i == 0) SpeechLanguages() else SpeechLanguages(online = listOf("en-US"))))
+        }
+        phone.listener.onReady()
+        idle()
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Listening)
+    }
+
+    @Test
+    fun `words that incognito stops are said to be missing, with the panel closed or open`() {
+        for (isClosed in listOf(true, false)) {
+            dictateOnline()
+            voice().stop()
+            if (isClosed) closePanel()
+            keyboard.useTool(Tool.INCOGNITO)
+            assertEquals(VoiceTyping.State.Off, voice().state)
+            assertTrue("closed: $isClosed", saysMissing())
+            keyboard.useTool(Tool.INCOGNITO)
+            pause(5000)
+            assertFalse(saysMissing())
+            closePanelIfOpen()
+            speech.questions.clear()
+        }
+    }
+
+    private fun closePanelIfOpen() {
+        if (panel() != null) closePanel()
+    }
+
+    @Test
+    fun `own recognition gets no word of the Never suggest list, also one put there while it listens`() {
+        val learned = (field("correctors") as CorrectorRepository).learnedWordsOf("en")!!
+        learned.add("zorbly", WordSource.NAME, System.currentTimeMillis())
+        learned.add("quibbix", WordSource.NAME, System.currentTimeMillis())
+        val hints = call("ownSpeechHints", "en") as Hints
+        assertEquals(setOf("zorbly", "quibbix"), hints.words.toSet())
+        assertTrue(NeverSuggest(app).add("Zorbly"))
+        idle()
+        assertEquals(listOf("quibbix"), hints.words)
+        assertEquals(listOf("quibbix"), (call("ownSpeechHints", "en") as Hints).words)
     }
 
     private fun voice() = service.voice

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import android.content.ComponentCallbacks2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -498,6 +499,41 @@ class OwnSpeechTest {
         told.clear()
         useOnceWith(afterPause, hints)
         assertTold("Began", "final Озеро Кочамо.", "Ended")
+    }
+
+    @Test
+    fun `a word blocked while it listens is given to no model from the next piece on`() {
+        for (model in listOf(live, afterPause)) {
+            var blocked = BlockedWords.EMPTY
+            loader.hints.clear()
+            loader.answers.clear()
+            repeat(2) { loader.answers += "Качама" }
+            told.clear()
+            val listening = listen(model, Hints(listOf("Кочамо", "Соланки"), blocked = { blocked }) { false })
+            listening.say(Sound.speech(1000), Sound.silence(1100))
+            assertEquals("${model.kind}", listOf("Кочамо", "Соланки"), loader.hints.last())
+            blocked = BlockedWords.of(listOf("Кочамо"))
+            listening.say(Sound.silence(200), Sound.speech(1000), Sound.silence(1100))
+            assertEquals("${model.kind}", listOf("Соланки"), loader.hints.last())
+            if (model === afterPause) assertEquals(listOf("final Кочамо", "final Качама"), told.filter { it.startsWith("final") })
+            listening.finishNow()
+            assertEquals(0, loader.openStreams)
+        }
+    }
+
+    @Test
+    fun `a word blocked in the middle of speech loses nothing of it`() {
+        var blocked = BlockedWords.EMPTY
+        val listening = listen(live, Hints(listOf("Кочамо"), blocked = { blocked }) { false })
+        listening.say(Sound.speech(300))
+        blocked = BlockedWords.of(listOf("Кочамо"))
+        listening.say(Sound.speech(300), Sound.silence(1100))
+        assertEquals("final w1 w2 w3 w4 w5 w6", told.last { it.startsWith("final") })
+        listening.say(Sound.silence(200))
+        assertEquals(listOf(listOf("Кочамо"), emptyList()), loader.hints)
+        assertEquals(1, loader.openStreams)
+        listening.finishNow()
+        assertEquals(0, loader.openStreams)
     }
 
     private fun useOnceWith(model: OwnModel, hints: Hints) {

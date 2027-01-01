@@ -821,7 +821,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipPanelExpiry)
             mainHandler.removeCallbacks(clipStoreExpiry)
             mainHandler.removeCallbacks(keysCheck)
-            mainHandler.removeCallbacks(hideVoiceNotice)
+            barNotices.destroy()
             // The field's last learning is in (super.onDestroy): saved now, on the personal data's thread.
             if (::correctors.isInitialized) correctors.saveNow()
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
@@ -1772,7 +1772,7 @@ class LlmKeyboardService : InputMethodService() {
             fieldDictated = false
         }
         applyLearning(attribute)
-        if (sameField) voiceIfUsed?.privacyChanged() // the app may have made it a private one (#947)
+        if (sameField) voicePrivacyChanged() // the app may have made it a private one (#947)
         startHistory(attribute, restarting)
         DebugLog.event(
             "field", "app" to attribute?.packageName, "inputType" to attribute?.inputType,
@@ -1901,7 +1901,8 @@ class LlmKeyboardService : InputMethodService() {
         // incognito is never learned after the switch is turned off (a second call finds no word).
         session.reset()
         applyLearning(currentInputEditorInfo)
-        voiceIfUsed?.let { it.privacyChanged(); showVoice(it.state) }
+        voicePrivacyChanged()
+        voiceIfUsed?.let { showVoice(it.state) }
         if (typingPrefs.incognito) artPanel?.stopRemembering()
         toolbar?.setSwitchedOn(switchedOnTools())
         if (toolsOpen) refreshToolsPanel()
@@ -2802,7 +2803,7 @@ class LlmKeyboardService : InputMethodService() {
             }
             t.onOpenClipboard = { openClipboard() }
             t.onEmoji = { e -> addEmojiAfterWord(e) }
-            t.onNotice = { quickFix?.tapNotice() }
+            t.onNotice = { barNotices.tap { quickFix?.tapNotice() } }
             t.onCheck = { textCheck?.tapChip() }
             t.setSeparateRedo(typingPrefs.separateRedo)
             t.editingActions = ::editingActions
@@ -2816,6 +2817,7 @@ class LlmKeyboardService : InputMethodService() {
         updateUndoButtons()
         // The old toolbar showed a one-tap tool's progress or notice: that tool stops with it.
         quickFix?.fieldChanged()
+        barNotices.barMade()
         textCheck?.fieldChanged() // and the text check's chip (#126)
         // A new input view starts with its keys; the old panel belonged to the old view.
         emojiPanel?.dismiss()
@@ -4742,7 +4744,10 @@ class LlmKeyboardService : InputMethodService() {
         fix.tap(tool, currentLangCode())
     }
 
-    /** The one-tap tools' controller, which also owns the toolbar's notice; made the first time it is needed. */
+    /** Whose notice the toolbar shows. */
+    private val barNotices by lazy { BarNotices(mainHandler) { text, description -> toolbar?.showNotice(text, description) } }
+
+    /** The one-tap tools' controller; made the first time it is needed. */
     private fun quickFixController(): QuickFixController =
         quickFix ?: QuickFixController(this, QuickFixHost()).also { quickFix = it }
 
@@ -4759,9 +4764,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun finishWord() = shared.finishWord()
         override fun <T> limited(block: () -> T): T = shared.limited(block)
         override fun openAiSettings() = shared.openAiSettings()
-        override fun showNotice(text: String?, description: String?) {
-            toolbar?.showNotice(text, description)
-        }
+        override fun showNotice(text: String?, description: String?) = barNotices.showTools(text, description)
 
         override fun runningChanged(tool: Tool?) {
             // The row stayed open while the tool ran (see useTool); now that it is over it closes, and the
@@ -5400,6 +5403,8 @@ class LlmKeyboardService : InputMethodService() {
             val words = if (typingPrefs.personalSuggestions) correctors.learnedWordsOf(language)?.entries() else null
             words.orEmpty().sortedByDescending { it.count }.map { it.word }
         },
+        casing = Casing.of(language),
+        blocked = { correctors.blocked },
         isWord = { correctors.loaded(language)?.isKnown(it) ?: true },
     )
 
@@ -5492,21 +5497,20 @@ class LlmKeyboardService : InputMethodService() {
         if (voiceIfUsed?.state !is VoiceTyping.State.Finishing) voiceIfUsed?.fieldGone() else closeVoice()
     }
 
-    private fun voiceFieldGone() {
-        val isWriting = writesOn != null
-        voiceIfUsed?.fieldGone()
-        if (isWriting) sayWordsMissing()
+    private fun voiceFieldGone() = maySpoilWords { it.fieldGone() }
+
+    private fun voicePrivacyChanged() = maySpoilWords { it.privacyChanged() }
+
+    /** Runs [change], which may end the voice typing; when that drops words still being written, it is said (#1222). */
+    private fun maySpoilWords(change: (VoiceTyping) -> Unit) {
+        val voice = voiceIfUsed ?: return
+        val isWriting = voice.state is VoiceTyping.State.Finishing
+        change(voice)
+        if (isWriting && voice.state !is VoiceTyping.State.Finishing) sayWordsMissing()
     }
 
-    private val hideVoiceNotice = Runnable { if (quickFix?.running == null) toolbar?.showNotice(null, null) }
-
-    /** With the panel closed, on the bar: what was said is not all in the text. */
-    private fun sayWordsMissing() {
-        val text = getString(R.string.voice_cut_short)
-        toolbar?.showNotice(text, text)
-        mainHandler.removeCallbacks(hideVoiceNotice)
-        mainHandler.postDelayed(hideVoiceNotice, VOICE_NOTICE_MS)
-    }
+    /** On the bar: what was said is not all in the text. */
+    private fun sayWordsMissing() = barNotices.sayMissing(getString(R.string.voice_cut_short))
 
     private fun showVoice(state: VoiceTyping.State) {
         val panel = voicePanel?.takeIf { voiceOpen } ?: return
@@ -5564,7 +5568,12 @@ class LlmKeyboardService : InputMethodService() {
         override val onlineConsent get() = !voicePrefs.onlyOnPhone
         override val microphoneAllowed get() = voicePrefs.disclosureAccepted &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        override fun insert(segment: String) = insertDictated(segment)
+        override fun insert(segment: String): Boolean {
+            val isIn = insertDictated(segment)
+            // With the panel closed nothing else tells it.
+            if (!isIn && writesOn != null) sayWordsMissing()
+            return isIn
+        }
         override fun changed(state: VoiceTyping.State) {
             if (writesOn != null && state !is VoiceTyping.State.Finishing) {
                 writesOn = null
@@ -5586,8 +5595,6 @@ class LlmKeyboardService : InputMethodService() {
         if (info == null || ic == null || !FieldPrivacy.of(info).voice) return@duringTap false
         // With the panel closed the user may have typed or moved on: never into the middle of that.
         if (writesOn?.let { it.spot == null || it.spot != voiceSpot() } == true) {
-            writesOn = null
-            sayWordsMissing()
             return@duringTap false
         }
         // Before the text is in: what an edit of it logs reads the words around the cursor.
@@ -5818,8 +5825,6 @@ class LlmKeyboardService : InputMethodService() {
         private const val EMOJI_KIND = "emoji"
         /** A dictated segment put in (#947). */
         private const val VOICE_KIND = "voice"
-        /** So long the bar says that words are missing. */
-        private const val VOICE_NOTICE_MS = 4_000L
         /** The languages that write every noun with a capital. */
         private val NOUN_CAPITALS = setOf("de", "lb")
         private const val SETTLE_KIND = "settle"
