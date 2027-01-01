@@ -707,7 +707,8 @@ class LlmKeyboardService : InputMethodService() {
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
-        learner.countsIn = { if (countsHere()) touchPlace?.let(typingCounts::mark) else null }
+        session.countsIn = { if (countsHere()) touchPlace?.let(typingCounts::mark) else null }
+        learner.countsIn = { session.typedAt }
         learner.onWordStayed = typingCounts::word
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         // A word left before its dictionary is loaded waits for it (#1003).
@@ -3748,11 +3749,11 @@ class LlmKeyboardService : InputMethodService() {
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
-        touchPlace = touchPlaceOf(code, shown)
+        touchPlace = touchPlaceOf(code, shown, keys.standardKeysAcross)
     }
 
     /** The place the presses on [shown], the letter page of [code], count in (#1179): the one there is while nothing of it changed. */
-    private fun touchPlaceOf(code: String, shown: KeyboardSpec): TouchPlace {
+    private fun touchPlaceOf(code: String, shown: KeyboardSpec, across: Int?): TouchPlace {
         val area = KeyboardWindow.area(this)
         val place = TouchPlace(
             lang = code,
@@ -3765,6 +3766,7 @@ class LlmKeyboardService : InputMethodService() {
                 abs(dyn.rowStretch(shown) - 1.0) > 0.01 -> TouchPlace.Keys.STRETCHED
                 else -> TouchPlace.Keys.STANDARD
             },
+            standardAcross = across,
         )
         return touchPlace?.takeIf { it == place } ?: place
     }

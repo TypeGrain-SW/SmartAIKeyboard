@@ -1,8 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.store
 
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
 import com.github.dm17ryk.smartaikeyboard.engine.TouchTable
+import com.github.dm17ryk.smartaikeyboard.ime.CorrectorRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -228,5 +230,63 @@ class TypingCountsTest {
         }
         println("TypingCounts.press: $best ns")
         assertTrue("$best ns", best < 20_000)
+    }
+
+    @Test
+    fun `neighbours are told by the keys as drawn - on a tablet, and on large keys`() {
+        val en = TouchPlace("en", "qwerty", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), tablet = false, sideways = false)
+        fun meant(place: TouchPlace): Map<Char, Double> {
+            counts.forget()
+            press('d', place = place); delete(); press('z', place = place)
+            return read().getValue("en").single().keys.getValue('d').meant
+        }
+        assertEquals("a phone", mapOf('z' to 1.0), meant(en))
+        assertEquals("a tablet: Shift is as wide as a letter", emptyMap<Char, Double>(), meant(en.copy(tablet = true)))
+        assertEquals("large keys", emptyMap<Char, Double>(), meant(en.copy(keys = TouchPlace.Keys.LARGE)))
+    }
+
+    /** The folder, its files of now read but not deleted (as when the folder is read-only). */
+    private fun undeletable(stuck: () -> Boolean) = object : File(dir.path) {
+        override fun listFiles(): Array<File>? = super.listFiles()?.map { f ->
+            object : File(f.path) { override fun delete() = !stuck() && super.delete() } as File
+        }?.toTypedArray()
+    }
+
+    @Test
+    fun `numbers that cannot be deleted never come back, what is counted after them stays (#751)`() {
+        var stuck = true
+        fun start() = TypingCounts(undeletable { stuck }, executor) { 20_000L }
+        press('а'); press('п')
+        counts.save()
+        counts.await()
+        val first = start()
+        assertFalse("not all of it could be deleted", first.forget())
+        assertTrue(File(dir, "ru.txt").exists())
+        assertTrue("gone for the page", read(first).isEmpty())
+        assertTrue("and at the next start", read(start()).isEmpty())
+
+        // Counts written later in its place are others: they are read.
+        File(dir, "ru.txt").writeText(TouchTable.encode(listOf(TouchTable(ru, 20_000L).apply { press('о', 0f, 0f) })))
+        assertEquals(setOf('о'), read(start()).getValue("ru").single().keys.keys)
+
+        stuck = false
+        assertTrue(start().forget())
+        assertTrue(dir.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `the keys are as far apart as the corrector has them, stretched rows as usual ones`() {
+        val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+        val letters = rows.map { row -> row.map(Char::toString) }
+        val en = TouchPlace("en", "qwerty", rows, tablet = false, sideways = false)
+        val drawn = mapOf(
+            en to CorrectorRepository.Keys(letters, true),
+            en.copy(keys = TouchPlace.Keys.STRETCHED) to CorrectorRepository.Keys(letters, true),
+            en.copy(tablet = true) to CorrectorRepository.Keys(letters, true, tablet = TabletKeys(0.2, 0.8)),
+            en.copy(keys = TouchPlace.Keys.LARGE, standardAcross = 12) to CorrectorRepository.Keys(letters, true, standardKeysAcross = 12),
+        )
+        for ((place, keys) in drawn) for (a in rows.joinToString("")) for (b in rows.joinToString("")) {
+            assertEquals("$place $a $b", keys.geometry().distance(a, b)!!, place.geometry.distance(a, b)!!, 1e-9)
+        }
     }
 }

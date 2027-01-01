@@ -4,6 +4,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.Selection
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -18,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
@@ -29,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -39,6 +42,8 @@ class TypingCountsServiceTest {
     private lateinit var keyboard: KeyboardHarness
     private lateinit var service: LlmKeyboardService
     private lateinit var counts: TypingCounts
+    private lateinit var field: EditText
+    private var reported = 0
 
     @Before
     fun setUp() {
@@ -53,19 +58,21 @@ class TypingCountsServiceTest {
     fun tearDown() = keyboard.close()
 
     private fun open(inputType: Int = InputType.TYPE_CLASS_TEXT, imeOptions: Int = 0) {
-        val field = EditText(keyboard.window)
+        field = EditText(keyboard.window)
+        reported = 0
         keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         val info = EditorInfo().apply { this.inputType = inputType; this.imeOptions = imeOptions }
-        val connection = object : BaseInputConnection(field, true) { override fun getEditable() = field.text }
-        serviceField("mStartedInputConnection", connection)
+        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
         idle()
-        idleUntil("the Russian dictionary") {
-            val f = LlmKeyboardService::class.java.getDeclaredField("correctors").apply { isAccessible = true }
-            (f.get(service) as CorrectorRepository).get("ru") != null
-        }
+        waitForDictionary("ru")
+    }
+
+    private fun waitForDictionary(lang: String) = idleUntil("the dictionary of $lang") {
+        val f = LlmKeyboardService::class.java.getDeclaredField("correctors").apply { isAccessible = true }
+        (f.get(service) as CorrectorRepository).get(lang) != null
     }
 
     private fun type(text: String) {
@@ -76,8 +83,17 @@ class TypingCountsServiceTest {
             val m = LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }
             m.isAccessible = true
             m.invoke(service, event)
-            idle()
+            report()
         }
+    }
+
+    /** What the editor tells the keyboard after a key: the cursor and the composing region. */
+    private fun report() {
+        val text = field.text
+        val at = Selection.getSelectionEnd(text)
+        service.onUpdateSelection(reported, reported, at, at, BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text))
+        reported = at
+        idle()
     }
 
     private fun tables(): List<TouchTable> {
@@ -148,5 +164,60 @@ class TypingCountsServiceTest {
         PersonalData.of(service).forgetAll { done.countDown() }
         assertTrue(done.await(30, TimeUnit.SECONDS))
         assertTrue(tables().isEmpty())
+    }
+
+    /** The next language's page, by the key for it, its dictionary loaded. */
+    private fun switchLanguage(to: String) {
+        val m = LlmKeyboardService::class.java.getDeclaredMethod("switchLang", Int::class.javaPrimitiveType).apply { isAccessible = true }
+        val now = LlmKeyboardService::class.java.getDeclaredMethod("currentLangCode").apply { isAccessible = true }
+        repeat(6) { if (now.invoke(service) != to) { m.invoke(service, 1); idle() } }
+        assertEquals(to, now.invoke(service))
+        waitForDictionary(to)
+    }
+
+    @Test
+    fun `a word open at a language switch counts in the language it was typed in`() {
+        open()
+        type("пнивет")
+        switchLanguage("en")
+        type(" ")
+        service.onFinishInput() // the message is done
+        val all = tables().associateBy { it.place.lang }
+        val ru = all.getValue("ru")
+        assertEquals(1.0, ru.words, 0.0)
+        assertEquals(1.0, ru.putRight, 0.0)
+        assertEquals(mapOf('р' to 1.0), ru.keys.getValue('н').meant)
+        assertEquals(0.0, all["en"]?.words ?: 0.0, 0.0)
+    }
+
+    @Test
+    fun `a word begun before incognito and ended after it is not counted`() {
+        val prefs = TypingPrefs(service)
+        open()
+        type("при")
+        prefs.incognito = true
+        idle()
+        type("вет")
+        prefs.incognito = false
+        idle()
+        type(" ")
+        open()
+        type("дом ")
+        service.onFinishInput()
+        assertEquals("only the word of the next field", 1.0, tables().sumOf { it.words }, 0.0)
+    }
+
+    @Test
+    fun `counts that cannot be deleted do not keep the forget all for the next starts (#751)`() {
+        // No file, so no file's delete takes it away.
+        val stuck = File(File(service.noBackupFilesDir, TypingCounts.DIR), "ru.txt").apply { mkdirs() }
+        File(stuck, "x").writeText("")
+        var all: Boolean? = null
+        val done = CountDownLatch(1)
+        PersonalData.of(service).forgetAll { all = it; done.countDown() }
+        assertTrue(done.await(30, TimeUnit.SECONDS))
+        assertEquals("not all of it could be deleted", false, all)
+        assertTrue(stuck.exists())
+        assertEquals("made again at each start, it would delete what was learned since", false, PersonalStore.of(service).forgetAllPending())
     }
 }

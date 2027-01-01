@@ -6,16 +6,26 @@ import kotlin.math.sqrt
 /**
  * Where a [TouchTable] was counted (#1179): the page's own language ([lang]), its letter [layout] and the rows drawn
  * ([rows], lower case), on a tablet or a phone, upright or [sideways]. [keys] is how the letter keys were drawn: the
- * simulator's fit takes [Keys.STANDARD] only, as it does with logs (`large`, `stretched`).
+ * simulator's fit takes [Keys.STANDARD] only, as it does with logs (`large`, `stretched`). [standardAcross]: on large keys, the
+ * keys in the widest row of the standard layout, which the wider ones are measured against; a table read from a file has none.
  */
-data class TouchPlace(val lang: String, val layout: String, val rows: List<String>, val tablet: Boolean, val sideways: Boolean, val keys: Keys = Keys.STANDARD) {
+data class TouchPlace(val lang: String, val layout: String, val rows: List<String>, val tablet: Boolean, val sideways: Boolean, val keys: Keys = Keys.STANDARD, val standardAcross: Int? = null) {
     enum class Keys(val id: String) { STANDARD("standard"), LARGE("large"), STRETCHED("stretched") }
 
     /** What the table is kept under; made once, as it is looked up at each key press. */
     val id: String = listOf(layout, if (tablet) "tablet" else "phone", if (sideways) "sideways" else "upright", keys.id, rows.joinToString(" ")).joinToString("\t")
 
-    /** Which keys are neighbours: by key centres, as [com.github.dm17ryk.smartaikeyboard.debug.WordFree.slip] and the simulator tell it. */
-    val geometry: KeyGeometry by lazy { KeyGeometry(rows.map { row -> row.map(Char::toString) }, shiftKey = rows.any { row -> row.any { it.uppercaseChar() != it } }) }
+    /**
+     * Which keys are neighbours: by key centres as drawn, as [com.github.dm17ryk.smartaikeyboard.debug.WordFree.slip] and the
+     * simulator tell it. A tablet and large keys have Shift and Delete as wide as a letter. Stretched rows are taken as far
+     * apart as usual: a key above or below is still the next one (#514).
+     */
+    val geometry: KeyGeometry by lazy {
+        val letters = rows.map { row -> row.map(Char::toString) }
+        val shift = rows.any { row -> row.any { it.uppercaseChar() != it } }
+        if (keys == Keys.LARGE && standardAcross != null) KeyGeometry.large(letters, shift, standardAcross)
+        else KeyGeometry(letters, shift, edgeKeysAsLetters = tablet || keys == Keys.LARGE)
+    }
 
     fun holds(ch: Char): Boolean = rows.any { ch in it }
 }

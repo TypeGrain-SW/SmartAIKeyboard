@@ -29,6 +29,12 @@ class TypingCounts @VisibleForTesting internal constructor(
     /** Counted and not yet saved, by [TouchPlace]. Guarded by this object. */
     private var fresh = HashMap<String, TouchTable>()
 
+    /**
+     * The files [forget] could not delete, each by its name, time and length, as [PersonalStore.knowFiles] notes one (#751): never
+     * read again, only deleted once they can be. A file written there later is another one. Beside [dir], which may be read-only.
+     */
+    private val left = File(dir.path + ".left")
+
     /** Goes up as everything is forgotten: what was counted or noted before never comes back. Guarded by this object. */
     private var generation = 0
 
@@ -82,7 +88,7 @@ class TypingCounts @VisibleForTesting internal constructor(
         deleted = NONE
     }
 
-    /** Where a word was typed, noted as it ended, to count it there once the message is done. */
+    /** Where a word was typed, noted as it began, to count it there once the message is done. */
     class Mark internal constructor(internal val place: TouchPlace, internal val generation: Int)
 
     @Synchronized
@@ -125,6 +131,7 @@ class TypingCounts @VisibleForTesting internal constructor(
 
     /** Under [files]. What cannot be written (a full disk, a phone not unlocked yet) waits for the next save. */
     private fun saveNow() {
+        deleteLeft()
         val taken = synchronized(this) { fresh.also { fresh = HashMap() } }
         for ((lang, tables) in taken.values.groupBy { it.place.lang }) {
             try {
@@ -142,7 +149,22 @@ class TypingCounts @VisibleForTesting internal constructor(
         }
     }
 
-    private fun readFile(lang: String): List<TouchTable> = file(lang).takeIf(File::isFile)?.let { TouchTable.decode(lang, it.readText()) }.orEmpty()
+    private fun readFile(lang: String): List<TouchTable> =
+        file(lang).takeIf { it.isFile && !(left.isFile && noteOf(it) in left.readLines()) }?.let { TouchTable.decode(lang, it.readText()) }.orEmpty()
+
+    private fun noteOf(file: File) = "${file.name}\t${file.lastModified()}\t${file.length()}"
+
+    /** Under [files]: deletes what [left] names, as far as it can be by now. */
+    private fun deleteLeft() {
+        try {
+            if (!left.isFile) return
+            val notes = left.readLines()
+            val there = dir.listFiles() ?: if (dir.exists()) return else emptyArray()
+            if (there.filter { noteOf(it) in notes }.filterNot(File::delete).isEmpty()) left.delete()
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "old counts not deleted: ${e.javaClass.simpleName}")
+        }
+    }
 
     /** Every table, by language, what was just counted included; [done] is called on [executor], with null when they cannot be read. */
     fun read(done: (Map<String, List<TouchTable>>?) -> Unit) = executor.execute {
@@ -158,18 +180,27 @@ class TypingCounts @VisibleForTesting internal constructor(
         done(all)
     }
 
-    /** Deletes every count, in memory and on the disk. Does disk work: not for the main thread. True when nothing is left. */
+    /**
+     * Deletes every count, in memory and on the disk. Does disk work: not for the main thread. True when nothing is left. A file
+     * that cannot be deleted is noted in [left], so its numbers are gone all the same; throws when it cannot be noted either.
+     */
     fun forget(): Boolean = synchronized(files) {
         synchronized(this) {
             fresh = HashMap()
             generation++
             pause()
         }
-        dir.listFiles().orEmpty().map { it.delete() || !it.exists() }.all { it }
+        val kept = dir.listFiles().orEmpty().filterNot { it.delete() || !it.exists() }
+        if (kept.isEmpty()) left.delete()
+        else {
+            Log.w(TAG, "${kept.size} files of counts could not be deleted: never read again, deleted later")
+            left.writeText(kept.joinToString("\n", transform = ::noteOf))
+        }
+        kept.isEmpty()
     }
 
     /** [forget] on [executor]; [done] hears there whether nothing is left. */
-    fun forget(done: (Boolean) -> Unit) = executor.execute { done(forget()) }
+    fun forget(done: (Boolean) -> Unit) = executor.execute { done(try { forget() } catch (e: java.io.IOException) { false }) }
 
     /** Waits until everything queued so far has run. */
     @VisibleForTesting

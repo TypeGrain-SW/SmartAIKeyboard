@@ -63,4 +63,78 @@ class WordStayedTest {
         learner.finish("дом")
         assertEquals(listOf(Triple("толь", "толь", false)), told)
     }
+
+    /** A learner whose dictionary is still loading, and where each word it tells of was typed. */
+    private inner class Loading {
+        var dictionary: Corrector? = null
+        var here: TouchPlace? = place
+        val where = ArrayList<Pair<String, String>>()
+        val learner = FinalEditLearner { dictionary }.apply {
+            language = { "ru" }
+            loading = { dictionary == null }
+            countsIn = { here?.let(counts::mark) }
+            onWordStayed = { mark, typed, _, _ -> if (mark.generation == counts.mark(place).generation) where += mark.place.lang to typed }
+        }
+
+        fun type(word: String) = learner.onCommitted(CommittedWord(word, word, corrected = false, touches = null))
+        fun loaded() { dictionary = ru; learner.onLoaded("ru", ru) }
+    }
+
+    private val english = TouchPlace("en", "en", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), tablet = false, sideways = false)
+
+    @Test
+    fun `a word that waited for its dictionary is told where it was typed, not where the keys are by then`() {
+        for (sentFirst in listOf(true, false)) {
+            val l = Loading()
+            l.type("привет")
+            if (sentFirst) l.learner.finish("привет")
+            l.here = english
+            l.loaded()
+            if (!sentFirst) l.learner.finish("привет")
+            assertEquals("sent first: $sentFirst", listOf("ru" to "привет"), l.where)
+        }
+    }
+
+    @Test
+    fun `a word that waited counts by the field it was typed in, not by the one open as its dictionary comes`() {
+        val ordinary = Loading()
+        ordinary.type("привет")
+        ordinary.learner.finish("привет")
+        ordinary.here = null // a password field now
+        ordinary.loaded()
+        assertEquals(listOf("ru" to "привет"), ordinary.where)
+
+        val dictated = Loading()
+        dictated.here = null
+        dictated.type("привет")
+        dictated.learner.finish("привет")
+        dictated.here = place
+        dictated.loaded()
+        assertEquals(emptyList<Any>(), dictated.where)
+    }
+
+    @Test
+    fun `a word that waited while the numbers were deleted is not counted after`() {
+        val l = Loading()
+        l.type("привет")
+        l.learner.finish("привет")
+        counts.forget()
+        l.loaded()
+        assertEquals(emptyList<Any>(), l.where)
+    }
+
+    @Test
+    fun `a word put back or picked for later stays where it was typed`() {
+        val l = Loading().apply { loaded() }
+        l.learner.onCommitted(CommittedWord("дома", "дом", corrected = true, touches = null))
+        l.here = english
+        l.learner.onUndone("дома", null, 0)
+        l.learner.finish("дома")
+        l.here = place
+        l.type("толь")
+        l.here = english
+        l.learner.onReplaced(CommittedWord("толь", "только", corrected = false, touches = null, picked = true), "", true, null)
+        l.learner.finish("только")
+        assertEquals(listOf("ru" to "дома", "ru" to "толь"), l.where)
+    }
 }
