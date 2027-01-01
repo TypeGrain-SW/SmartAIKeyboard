@@ -116,12 +116,17 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   After them come words chosen by a rule, not read one by one: nouns in both dictionaries seen 15 to 29 times over their
   forms, and verbs in -ся in both dictionaries whose plain verb the list has, seen 5 times or more, or unseen when the plain
   verb is imperfective, transitive and has 200 uses or more ("продуваются"). Nouns the hand read had left out stay out.
+  Then verbs and adjectives of both dictionaries with no form in the list, seen 20 times or more over all their forms
+  ("затупить", "незатейливый"). Out of it: words the morphology marks archaic or colloquial, words of `assets/rude`, and a
+  few read out by hand.
   A form is in `exclude` when the sweep found a loss of 0.2 uses or more that is no smaller than its gain.
   A word goes whole when it takes 2 uses or more and as much as it gives, or when its own or most used form is out. The
   sweep does not see missed spaces. Out as well: a form that is a recorded pair ("егоза", "его за") when 1 in 100 of the
   pair's uses are more than its own, and the rarest new forms that make a common word start 20 words of the list
   (`Corrector.prefixWords`), when its lost splits are 2 uses or more and more than the forms give.
   `RussianRuleWordsTest` checks all three over the generated list.
+  Of the forms older than that rule, only one that is no word or that #1213 names ("ане", "выбудете", "ненужны",
+  "ненужна", "ненужен") is left out for its missed space; every real word stays (`RussianRuleWordsTest`).
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
