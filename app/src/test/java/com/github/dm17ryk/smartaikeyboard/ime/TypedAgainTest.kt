@@ -109,4 +109,43 @@ class TypedAgainTest {
         again.begins("David")
         assertTrue(stays())
     }
+
+    /** An open field's "Davidk" carried into a private one, [after] that long. */
+    private fun privateField(after: Long) {
+        again.forget()
+        again.isPrivate = false
+        deleted()
+        again.fieldStarted()
+        time += after
+        again.isPrivate = true
+    }
+
+    @Test
+    fun `a private field keeps its own, whatever the open field left`() {
+        // The open entry is over its time, has the same correction or another one, or runs out in the private field.
+        for ((after, auto) in listOf(2 * TypedAgain.TYPED_AGAIN_MS to "David", 0L to "Davids", 0L to "David")) {
+            privateField(after)
+            again.corrected("Davidk", auto)
+            again.begins(auto)
+            assertTrue("$after $auto", again.keeps("Davidk", auto))
+            again.confirmed("Davidk")
+            again.wordEnded()
+            time += 2 * TypedAgain.TYPED_AGAIN_MS
+            again.begins(null)
+            assertTrue("later, $after $auto", again.keeps("Davidk", auto))
+        }
+    }
+
+    @Test
+    fun `a private field leaves the open one as it was`() {
+        privateField(0)
+        again.corrected("Davidk", "Davids")
+        again.fieldStarted()
+        again.isPrivate = false
+        again.begins("David")
+        assertTrue(stays())
+        again.wordEnded()
+        again.begins("Davids")
+        assertFalse(again.keeps("Davidk", "Davids"))
+    }
 }

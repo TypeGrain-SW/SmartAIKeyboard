@@ -6,14 +6,25 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * made over.
  *
  * Inside one field this holds for as long as the field does, also when the app restarts it (some apps do after every key).
- * Carried to another field of the same app it holds for [TYPED_AGAIN_MS] (#1230). What was typed privately (a field that
- * learns nothing) holds in that field only. A correction being deleted as the app restarts is known only while the word in
+ * Carried to another field of the same app it holds for [TYPED_AGAIN_MS] (#1230). What is typed privately (a field that
+ * learns nothing) is kept apart: it holds in that field only and leaves what was typed openly as it was. A correction being deleted as the app restarts is known only while the word in
  * progress can still be that retyping: not once the field was emptied (a send), nor for a word that has nothing to do
  * with it. In memory only.
  */
 internal class TypedAgain(private val clock: () -> Long) {
     /** What was put in for a word, and until when that is told where it was carried to; null: in its own field, for good. */
-    private class Kept(val auto: String, val private: Boolean, var until: Long? = null)
+    private class Kept(val auto: String, var until: Long? = null)
+
+    /** By the word typed: the [corrections] of it, and whether it was typed again and so [meant]. */
+    private class Memory {
+        val corrections = HashMap<String, Kept>()
+        val meant = HashMap<String, Kept>()
+
+        fun clear() {
+            corrections.clear()
+            meant.clear()
+        }
+    }
 
     /**
      * The word being typed as the app restarted the field: [typed] so far, made [over] a correction or new (null), so a
@@ -24,8 +35,8 @@ internal class TypedAgain(private val clock: () -> Long) {
     /** The field learns nothing: what is typed in it is forgotten as it is left. */
     var isPrivate = false
 
-    private val corrections = HashMap<String, Kept>()
-    private val meant = HashMap<String, Kept>()
+    private val open = Memory()
+    private val private = Memory()
     private var app: String? = null
     /** The word in the text that the word being typed is made from, letters deleted from its end, all of them too. */
     private var over: String? = null
@@ -39,25 +50,24 @@ internal class TypedAgain(private val clock: () -> Long) {
     val carriesOver: Boolean get() = over != null || erased != null || pending != null
 
     /** The keyboard put [auto] in for [typed]. */
-    fun corrected(typed: String, auto: String) = remember(corrections, typed, auto)
+    fun corrected(typed: String, auto: String) = remember(memory().corrections, typed, auto)
 
     /** Whether [typed] is to stay where [auto] would go in for it. Asks only: [confirmed] tells it did stay. */
     fun keeps(typed: String, auto: String): Boolean {
         val word = typed.lowercase()
         val other = auto.lowercase()
         // Typed again once, it holds for every other word, as after an undo (#1078); a capital still may go in.
-        if (word != other && meant[word]?.let(::holds) == true) return true
-        return over?.lowercase() == other && corrections[word]?.let { it.auto == other && holds(it) } == true
+        if (word != other && listOf(open, private).any { held(it.meant, word) != null }) return true
+        return over?.lowercase() == other && listOf(open, private).any { held(it.corrections, word)?.auto == other }
     }
 
     /** [typed] stayed as [keeps] said. */
-    fun confirmed(typed: String) = remember(meant, typed, typed)
+    fun confirmed(typed: String) = remember(memory().meant, typed, typed)
+
+    private fun memory(): Memory = if (isPrivate) private else open
 
     private fun remember(into: HashMap<String, Kept>, typed: String, auto: String) {
-        val word = typed.lowercase()
-        // Typed privately, what was typed openly stays as it was: it must not go with the private field.
-        if (isPrivate && into[word]?.private == false) return
-        into[word] = Kept(auto.lowercase(), isPrivate)
+        into[typed.lowercase()] = Kept(auto.lowercase())
     }
 
     /** A word begins: [existing] is the one before the cursor it is picked up from, null for a new word. */
@@ -111,10 +121,7 @@ internal class TypedAgain(private val clock: () -> Long) {
     }
 
     /** What was typed privately goes: its field is left, or learns again. */
-    fun dropPrivate() {
-        corrections.values.removeAll { it.private }
-        meant.values.removeAll { it.private }
-    }
+    fun dropPrivate() = private.clear()
 
     /** A field of [app] starts: another app's words stay its own. */
     fun fieldOf(app: String?) {
@@ -124,21 +131,29 @@ internal class TypedAgain(private val clock: () -> Long) {
 
     /** What was typed is forgotten, all of it. */
     fun forget() {
-        corrections.clear()
-        meant.clear()
+        open.clear()
+        private.clear()
         pending = null
     }
 
     private fun carry() {
         val until = clock() + TYPED_AGAIN_MS
-        for (kept in corrections.values + meant.values) if (kept.until == null) kept.until = until
+        for (kept in open.corrections.values + open.meant.values) if (kept.until == null) kept.until = until
     }
 
-    private fun holds(kept: Kept): Boolean = kept.until.let { it == null || clock() < it }
+    /** What [map] has for [word]; an entry over its time goes as it is met. */
+    private fun held(map: HashMap<String, Kept>, word: String): Kept? {
+        val kept = map[word] ?: return null
+        if (kept.until.let { it == null || clock() < it }) return kept
+        map.remove(word)
+        return null
+    }
 
     /** [typed], so far, may be [over] being deleted, or a word corrected into [over] being typed again. */
     private fun retypes(typed: String, over: String): Boolean = over.startsWith(typed, ignoreCase = true) ||
-        corrections.any { (word, kept) -> word.startsWith(typed.lowercase()) && kept.auto == over.lowercase() }
+        listOf(open, private).any { memory ->
+            memory.corrections.any { (word, kept) -> word.startsWith(typed.lowercase()) && kept.auto == over.lowercase() }
+        }
 
     companion object {
         /** How long a word typed again in place of its correction is left alone where it was carried to (#1230). */
