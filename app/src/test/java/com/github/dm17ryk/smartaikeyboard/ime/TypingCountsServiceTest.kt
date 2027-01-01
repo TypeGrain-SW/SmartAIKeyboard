@@ -24,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -222,14 +223,142 @@ class TypingCountsServiceTest {
         assertEquals("made again at each start, it would delete what was learned since", false, PersonalStore.of(service).forgetAllPending())
     }
 
-    private fun backspace(times: Int) = repeat(times) {
-        // A plain Delete goes out as a key event, which does not reach this field: the letter is taken here.
-        val before = field.text.toString()
-        val m = LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }
-        m.isAccessible = true
-        m.invoke(service, DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
-        if (field.text.toString() == before) field.text.delete(before.length - 1, before.length)
+    private fun call(name: String, vararg args: Any?): Any? =
+        LlmKeyboardService::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }.apply { isAccessible = true }.invoke(service, *args)
+
+    private fun key(special: SpecialKey, count: Int = 1) {
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = special, count = count))
         report()
+    }
+
+    /** A plain Delete goes out as a key event, which does not reach this field: what it takes is taken here. */
+    private fun backspace(times: Int) = repeat(times) {
+        val before = field.text.toString()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        val from = Selection.getSelectionStart(field.text)
+        val to = Selection.getSelectionEnd(field.text)
+        if (field.text.toString() == before) field.text.delete(if (from < to) from else maxOf(0, to - 1), to)
+        report()
+    }
+
+    /** The time in which the keyboard reads the field after an edit. */
+    private fun pause() {
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        idle()
+    }
+
+    /** The words counted, saved or not: where a file cannot be renamed over another (tests on Windows), a second save waits in memory. */
+    private fun words(): Double {
+        val saved = tables().sumOf { it.words }
+        val fresh = TypingCounts::class.java.getDeclaredField("fresh").apply { isAccessible = true }.get(counts) as Map<*, *>
+        return saved + synchronized(counts) { fresh.values.sumOf { (it as TouchTable).words } }
+    }
+
+    private fun appSends() {
+        pause()
+        field.setText("")
+        report()
+        pause()
+    }
+
+    private fun cursorAt(at: Int) {
+        Selection.setSelection(field.text, at)
+        report()
+        pause()
+    }
+
+    /** Each way the keyboard can leave the field empty, and each thing it can do last before the app's own Send. */
+    @Test
+    fun `text the keyboard took away is not sent, text the app took is - whatever was done last`() {
+        val message = "дом как дом "
+        val wrong = ArrayList<String>()
+        fun check(what: String, expected: Any, found: Any) { if (expected != found) wrong += "$what: $found, not $expected" }
+        fun selectAll() { call("editAction", EditAction.SELECT_ALL); report() }
+        val deleted = mapOf<String, () -> Unit>(
+            "Delete, letter by letter" to { backspace(message.length) },
+            "Delete, letter by letter, read in between" to { repeat(message.length) { backspace(1); pause() } },
+            "a slide over the words" to { key(SpecialKey.SELECT_WORDS, 3); key(SpecialKey.DELETE_WORD, 3) },
+            "a held Delete, word by word" to { repeat(3) { key(SpecialKey.DELETE_WORD) } },
+            "letters, then words" to { backspace(4); repeat(3) { key(SpecialKey.DELETE_WORD) } },
+            "the sentence" to { key(SpecialKey.DELETE_SENTENCE) },
+            "words after the cursor" to { cursorAt(0); repeat(3) { key(SpecialKey.DELETE_WORD_FORWARD) }; key(SpecialKey.DELETE_FORWARD) },
+            "the sentence after the cursor" to { cursorAt(0); key(SpecialKey.DELETE_SENTENCE_FORWARD); key(SpecialKey.DELETE_FORWARD) },
+            "letters after the cursor" to { cursorAt(0); repeat(message.length) { key(SpecialKey.DELETE_FORWARD) } },
+            "Select all and Cut" to { selectAll(); call("editAction", EditAction.CUT); report() },
+            "Select all and Delete" to { selectAll(); backspace(1) },
+            "Undo, to the empty field" to { repeat(8) { call("undoTap"); report() } },
+        )
+        for ((how, empty) in deleted) {
+            counts.forget()
+            open()
+            type(message)
+            pause()
+            empty()
+            pause()
+            check("$how: the field is empty", "", field.text.toString().trim())
+            check("$how: nothing was sent", 0.0, words())
+            type("дом ")
+            appSends()
+            check("$how: typed again and sent", 1.0, words())
+        }
+
+        val sent = mapOf<String, Pair<Double, () -> Unit>>(
+            "typing" to (3.0 to {}),
+            "a Delete in the last word" to (4.0 to { type("домм"); backspace(1) }),
+            "a Delete of a whole word" to (3.0 to { type("дом "); key(SpecialKey.DELETE_WORD) }),
+            "a word from the strip after a Delete" to (4.0 to { type("домм"); backspace(1); pick("дома") }),
+            "a paste after a Delete" to (3.0 to { type("д"); backspace(1); call("pasteToolbarText", "и мир", false); report() }),
+            "an emoji after a Delete" to (3.0 to { type("д"); backspace(1); call("commitEmoji", "🦄"); report() }),
+            "a cursor key after a Delete" to (3.0 to { type("д"); backspace(1); pause(); key(SpecialKey.CURSOR_LEFT) }),
+            "Undo of a Delete" to (3.0 to { key(SpecialKey.DELETE_WORD); pause(); call("undoTap"); report() }),
+        )
+        for ((how, case) in sent) {
+            val (expected, last) = case
+            counts.forget()
+            open()
+            type(message)
+            pause()
+            last()
+            pause()
+            check("$how: there is text", true, field.text.isNotBlank())
+            check("$how: not sent yet", 0.0, words())
+            appSends()
+            check("$how: sent", expected, words())
+        }
+        assertEquals("", wrong.joinToString("; "))
+    }
+
+    private fun pick(word: String) {
+        val item = SuggestionStripView.Item(word)
+        idleUntil("the suggestions") { LlmKeyboardService::class.java.getDeclaredField("suggestionsWord").apply { isAccessible = true }.get(service) != null }
+        call("onSuggestionPicked", item)
+        report()
+    }
+
+    @Test
+    fun `the keyboard hidden between a word and the same word typed again counts it once`() {
+        open()
+        type("превет дом ")
+        pause()
+        service.onWindowHidden()
+        service.onWindowShown()
+        idle()
+        repeat(2) { key(SpecialKey.DELETE_WORD) }
+        pause()
+        type("привет ")
+        appSends()
+        assertEquals(1.0, words(), 0.0)
+
+        counts.forget()
+        open()
+        type("дом ")
+        service.onWindowHidden()
+        service.onWindowShown()
+        idle()
+        type("дом ")
+        service.onFinishInput()
+        assertEquals("what stayed is counted, before and after", 2.0, words(), 0.0)
     }
 
     @Test

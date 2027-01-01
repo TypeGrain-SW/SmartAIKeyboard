@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  *
  * While the person types only the memory is touched, and no file is read: what was counted since the last [save] is a
  * table of its own, added to the file's on [executor] when the keyboard hides. A keyboard killed while it shows loses
- * that showing's counts, nothing else.
+ * that showing's counts, nothing else. Words come once their message ends.
  *
  * Who calls decides what counts: the keyboard leaves out every field it does not learn in.
  */

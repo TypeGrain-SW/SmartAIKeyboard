@@ -1958,6 +1958,7 @@ class LlmKeyboardService : InputMethodService() {
         val state = if (historyAllowed) fieldState(ic, before, after) else null
         // Cut while reading: what was read may be only part of the field, which is no field at all.
         if (readLimit.refusing) return false
+        val sent = !expected.mayHaveEmptied // asked before the history starts it again with what was read
         if (historyAllowed) noteHistory(state)
         // Between keys, once for a field: whether a key can read the selection with the text around it in one (#345).
         if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
@@ -1970,7 +1971,7 @@ class LlmKeyboardService : InputMethodService() {
             // A pick in pasted text can confirm a fix without a journal entry (#501).
             // End the message even then, but only log sent text for journaled words.
             if (learner.pending > 0) logFieldText("sent")
-            learner.finish(fieldText?.takeIf { it.isNotBlank() }, counts = !lastKeyDeleted)
+            learner.finish(fieldText?.takeIf { it.isNotBlank() }, counts = sent)
         }
         fieldWindow = window
         return true
@@ -1983,6 +1984,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
+        typingCounts.save() // the words of a message end with it, maybe after the keyboard was hidden
         learner.newField()
         session.fieldStarted()
         fieldWindow = null
@@ -3092,9 +3094,6 @@ class LlmKeyboardService : InputMethodService() {
     /** Where the letter keys are now, for the counts of My typing (#1179); null before the first page. */
     private var touchPlace: TouchPlace? = null
 
-    /** The last key was Delete: a field empty now may have been emptied by it, its text not sent (#1179). */
-    private var lastKeyDeleted = false
-
     /**
      * Whether this field counts for My typing (#1179): only where the keyboard learns and logs, so never in a password, e-mail, web
      * address or private field, in incognito, with learning off, in dictated text, or in an address typed in any other field.
@@ -3105,7 +3104,6 @@ class LlmKeyboardService : InputMethodService() {
     /** Counts the key for My typing (#1179): in memory, a few lookups; the files are written when the keyboard hides. */
     private fun countKey(ev: DynamicKeyboardView.KeyEvent) {
         if (ev.special == SpecialKey.SHIFT) return
-        lastKeyDeleted = ev.special == SpecialKey.DELETE
         val place = touchPlace
         if (place == null || mode != Mode.ALPHA || !countsHere()) return typingCounts.pause()
         when (ev.special) {

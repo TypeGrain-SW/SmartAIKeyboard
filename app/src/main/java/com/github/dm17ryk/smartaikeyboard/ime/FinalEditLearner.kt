@@ -139,7 +139,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     /** False in private fields: nothing is journaled or learned. */
     var enabled: Boolean = true
-        set(value) { field = value; if (!value) { journal.clear(); held.clear(); forgetRejected() } }
+        set(value) { field = value; if (!value) { journal.clear(); held.clear(); hidden = emptyList(); forgetRejected() } }
 
     /**
      * The language of a word at the cursor when it is another one than that of the keys, null when it is that or not
@@ -193,11 +193,32 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     var onWordStayed: (TypingCounts.Mark, String, String, Boolean) -> Unit = { _, _, _, _ -> }
 
     /** [e] stayed as [final]: counted, unless it was typed where nothing counts or tells nothing of the fingers. */
-    private fun stayed(e: Entry, final: String, putRight: Boolean) {
+    private fun stayed(e: Entry, final: String, putRight: Boolean, shown: String = final) {
         val mark = e.mark ?: return
         // A letter picked with the lens (#401) was not pressed: such a word tells no slip.
         val told = if (e.word.touches.orEmpty().any { it?.picked == true }) e.typedLower else final
-        if (!e.word.address && !e.word.dropped) onWordStayed(mark, e.typedLower, told, putRight)
+        if (e.word.address || e.word.dropped) return
+        val word = Stayed(shown) { onWordStayed(mark, e.typedLower, told, putRight) }
+        finishing?.add(word) ?: word.tell()
+    }
+
+    /** A word that stayed, as it stands in the text ([shown]), and how it is told ([stayed]). */
+    private class Stayed(val shown: String, val tell: () -> Unit)
+
+    /** The words that stayed of the message being finished, while it is ([finish]). */
+    private var finishing: ArrayList<Stayed>? = null
+
+    /** The words that stayed as the keyboard was hidden, their text still in the field: told once it ends, those still in it (#1179). */
+    private var hidden: List<Stayed> = emptyList()
+
+    /** Tells the words [now] of a message that ended as [finalText], and the [hidden] ones still in it beside them; or keeps them while it [stays]. */
+    private fun tellStayed(now: List<Stayed>, finalText: String?, stays: Boolean) {
+        val left = finalText?.let { tokens(it) }.orEmpty().toMutableList()
+        fun inText(w: Stayed) = tokens(w.shown).let { parts -> parts.isNotEmpty() && parts.map(left::remove).all { it } }
+        now.forEach(::inText)
+        val all = hidden.filter(::inText) + now
+        hidden = if (stays) all.takeLast(MAX_JOURNAL) else emptyList()
+        if (!stays) all.forEach { it.tell() }
     }
 
     /**
@@ -781,10 +802,14 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * [counts] false: the text may have been deleted, not sent, so none of its words counts for My typing (#1179).
      */
     fun finish(finalText: String?, stays: Boolean = false, counts: Boolean = true) {
-        if (!counts) journal.forEach { it.mark = null }
+        if (!counts) { journal.forEach { it.mark = null }; hidden = emptyList() }
+        val now = ArrayList<Stayed>()
+        finishing = now
         try {
             learnFinalText(finalText)
         } finally {
+            finishing = null
+            tellStayed(now, finalText, stays)
             if (!stays) dictated.leave()
             // Sending a message can leave the same editor open, including after a cursor-only pick.
             confirmedHere.clear()
@@ -887,7 +912,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         for ((entry, parts) in matches.groupingBy { typedTokens[it.first].second }.eachCount()) {
             if (parts != partsOf[entry]) continue
             val completed = entry.word.picked && pickSkipped(entry.typedLower, entry.committedLower) != null
-            stayed(entry, if (completed) entry.typedLower else entry.committedLower.trim(), putRight = entry.word.corrected)
+            stayed(entry, if (completed) entry.typedLower else entry.committedLower.trim(), putRight = entry.word.corrected, shown = entry.committedLower)
         }
         val replaced = replacements(aligned, typedTokens.size, finalTokens.size).filter { isDue(it.first) && it.second !in dictatedAt }
         for ((ti, fi) in replaced) {
