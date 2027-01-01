@@ -161,12 +161,25 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
                 line.strokeWidth = EDGE_DP * density
                 canvas.drawPath(plate, line)
             }
-            if (press > 0f) {
-                fill.color = ColorUtils.setAlphaComponent(BLACK, pressAlpha(press))
-                canvas.drawPath(setting, fill)
-            }
+            drawDark(canvas, press)
             canvas.restore()
         }
+    }
+
+    /** The dark of a key pressed [press] of the way alone, as [drawFace] lays it over the stone. */
+    fun drawPressed(canvas: Canvas, face: Path, box: RectF, press: Float) {
+        val g = gem ?: return
+        canvas.save()
+        canvas.clipPath(face)
+        canvas.translate(box.left, box.top)
+        stoneFor(g, box).drawDark(canvas, press)
+        canvas.restore()
+    }
+
+    private fun Stone.drawDark(canvas: Canvas, press: Float) {
+        if (press <= 0f) return
+        fill.color = ColorUtils.setAlphaComponent(BLACK, pressAlpha(press))
+        canvas.drawPath(setting, fill)
     }
 
     /** Whether a key pressed [a] and [b] of the way looks the same. */

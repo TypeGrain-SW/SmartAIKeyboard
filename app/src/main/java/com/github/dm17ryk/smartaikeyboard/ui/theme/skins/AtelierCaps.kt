@@ -163,6 +163,9 @@ internal class AtelierCaps(look: CapLook, private val density: Float, private va
         builtW = -1f
     }
 
+    /** Whether its drawing follows the press at all. */
+    val followsPress: Boolean get() = sun != null
+
     /** Whether a key pressed [a] and [b] of the way looks the same. */
     fun pressedAlike(a: Float, b: Float): Boolean = sun == null || pressAlpha(a) == pressAlpha(b)
 

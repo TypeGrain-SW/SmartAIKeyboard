@@ -163,6 +163,9 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
         }
     }
 
+    /** Whether its drawing follows the press at all. */
+    val followsPress: Boolean get() = covers
+
     /** Whether a key pressed [a] and [b] of the way looks the same. */
     fun pressedAlike(a: Float, b: Float): Boolean = !covers || pressAlpha(a) == pressAlpha(b)
 

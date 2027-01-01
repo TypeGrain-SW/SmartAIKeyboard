@@ -116,6 +116,15 @@ internal class CapExtras(look: CapLook, private val density: Float, legendInk: R
     /** How far a gem's plate reaches past its corner hint's line, px (#611); 0 with no plate. */
     val hintPlatePad: Float get() = gems?.platePad ?: 0f
 
+    /** Whether its drawing follows the press, other than by a gem's dark ([drawPressed]). */
+    val followsPress: Boolean get() = facets != null || hatch != null || atelier?.followsPress == true
+
+    /** Whether it is a gem alone on the face, its press a dark over the whole of it ([drawPressed]). */
+    val darkensOnly: Boolean get() = gems != null && facets == null && hatch == null && atelier == null
+
+    /** A gem's dark of the press alone ([GemCaps.drawPressed]). */
+    fun drawPressed(canvas: Canvas, face: Path, box: RectF, press: Float) { gems?.drawPressed(canvas, face, box, press) }
+
     /**
      * Whether a key pressed [a] and [b] of the way looks the same. Crystal facets and a pressed key's hatching change
      * all the way: only the same press is alike on them.
