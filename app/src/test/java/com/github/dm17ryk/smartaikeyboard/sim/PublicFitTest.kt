@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import java.io.File
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -79,7 +80,7 @@ class PublicFitTest {
         // It types, and makes about as many slips as the fit before cleaning.
         val lang = SimLanguage.load("en")
         fun slips(fit: TypistModel) = (1..4).sumOf { seed ->
-            val typist = FittedTypist(lang.keyboard(), fit, kotlin.random.Random(seed), "en")
+            val typist = FittedTypist(lang.keyboard(), fit, Random(seed), "en")
             lang.sentences.take(300).sumOf { TypingSimulator.type(it, lang.keyboard(), typist).slips.size }
         }
         assertEquals(1.0, slips(read).toDouble() / slips(m), 0.35)
@@ -254,11 +255,81 @@ class PublicFitTest {
     }
 
     @Test
-    fun `more missed spaces than space presses keep their count and rate`() {
+    fun `a row with too few spaces takes the rate of all`() {
+        // The review's numbers: 5 missed beside 2 spaces, 3 beside 1,000.
+        val missed = Rate.of(8, 1002, 0.002)
+        val c = clean(base.copy(missedSpace = missed, spacePlaces = places(missed = mapOf("top" to Rate.of(5, 7, missed.rate), "middle" to Rate.of(3, 1003, missed.rate)))))
+        assertEquals(0.01, c.missedSpace.rate, 1e-9)
+        for (r in c.spacePlaces!!.missedAfter.values) assertEquals(0.01, r.rate, 1e-9)
+        // Letters likewise: 5 spaces too many after 5 letters, 10 after 1,000.
+        val extra = clean(base.copy(spacePlaces = places(extra = mapOf("top" to rate(5, 5), "middle" to rate(10))))).spacePlaces!!.extraAfter
+        for (r in extra.values) assertEquals(0.01, r.rate, 1e-9)
+    }
+
+    @Test
+    fun `the wrong keys with their touch are no more than the wrong keys`() {
+        // The review's numbers: 24, in three cells across and one along.
+        val wrong = linkedMapOf("inWordsWithOneSlip" to 24, "inWordsWithSeveral" to 0, "withTheirTouch" to 24)
+        val c = clean(base.copy(touchCounts = TouchCounts(emptyMap(), emptyMap(), mapOf("top/right" to cells(8.0, 8.0, 8.0)), mapOf("top/right" to cells(24.0)), wrong))).touchCounts!!
+        assertEquals(25, c.wrong["withTheirTouch"])
+        assertEquals(25.0, c.wrongAcross.getValue("top/right").n, 0.0)
+        assertEquals(25.0, c.wrongAlong.getValue("top/right").n, 0.0)
+    }
+
+    @Test
+    fun `whatever the small counts, no part is above its whole and no rate above the cap`() {
+        val rnd = Random(1196)
+        val rows = listOf("top", "middle", "bottom")
+        fun base(count: Int) = count + if (rnd.nextBoolean()) rnd.nextInt(20) else rnd.nextInt(3000)
+        /** [n] in cells of five or more, as [TouchCells.of] makes them. */
+        fun split(n: Int): TouchCells {
+            val out = ArrayList<Double>()
+            var left = n
+            while (left >= 10 && rnd.nextInt(4) > 0) { val k = rnd.nextInt(5, left - 4); out += k.toDouble(); left -= k }
+            return cells(*(out + left.toDouble()).toDoubleArray())
+        }
+        repeat(3000) { round ->
+            val missed = rows.associateWith { rnd.nextInt(12).let { it to base(it) } }
+            val apart = rnd.nextInt(12).let { it to base(it) }
+            val all = Rate.of(missed.values.sumOf { it.first } + apart.first, missed.values.sumOf { it.second } + apart.second, 0.002)
+            val extra = rows.associateWith { rnd.nextInt(12).let { Rate.of(it, base(it), 0.002) } }
+            val sides = listOf("top/left", "top/right", "middle/below").associateWith { rnd.nextInt(30) }.filterValues { it >= 5 }
+            val touch = sides.values.sum()
+            val one = rnd.nextInt(touch + 1)
+            val along = rows.associateWith { rnd.nextInt(5, 60) }
+            val m = this.base.copy(
+                missedSpace = all,
+                spacePlaces = places(missed = missed.mapValues { (_, r) -> Rate.of(r.first, r.second, all.rate) }, extra = extra),
+                touchCounts = TouchCounts(
+                    along.mapValues { split(rnd.nextInt(5, it.value + 1)) }, along.mapValues { split(it.value) }, sides.mapValues { split(it.value) }, sides.mapValues { split(it.value) },
+                    linkedMapOf("inWordsWithOneSlip" to one, "inWordsWithSeveral" to touch - one + rnd.nextInt(3), "withTheirTouch" to touch),
+                ),
+            )
+            val c = PublicFit.of(m)
+            val p = c.spacePlaces!!
+            val what = "round $round: $missed, $apart, $extra, ${m.touchCounts}"
+            for (r in p.missedAfter.values + p.extraAfter.values) {
+                assertTrue(what, r.count <= r.of)
+                assertTrue(what, r.rate > 0 && (r.rate < 1 || r.rate == c.missedSpace.rate))
+            }
+            assertTrue(what, c.missedSpace.rate <= 1)
+            val mean = p.missedAfter.values.sumOf { it.rate * it.of } / maxOf(1, p.missedAfter.values.sumOf { it.of })
+            assertTrue(what, mean <= c.missedSpace.rate + 1e-9)
+            val t = c.touchCounts!!
+            for (row in rows) assertTrue(what, t.across.getValue(row).n <= t.along.getValue(row).n)
+            val with = t.wrong.getValue("withTheirTouch")
+            assertTrue(what, with <= t.wrong.getValue("inWordsWithOneSlip") + t.wrong.getValue("inWordsWithSeveral"))
+            assertEquals(what, with.toDouble(), t.wrongAcross.values.sumOf { it.n }, 0.0)
+            assertEquals(what, with.toDouble(), t.wrongAlong.values.sumOf { it.n }, 0.0)
+            if (round % 20 == 0) assertEquals(what, emptyList<String>(), problems(c))
+        }
+    }
+    @Test
+    fun `more missed spaces than space presses keep their count, at a chance of 1`() {
         val r = clean(base.copy(letterForSpace = Rate.of(10, 5, TypistFitter.PRIOR_SPACE))).letterForSpace
         assertEquals(10, r.count)
         assertEquals(5, r.of)
-        assertEquals(2.0, r.rate, 1e-9)
+        assertEquals("a chance is no more than 1", 1.0, r.rate, 1e-9)
     }
 
     @Test
@@ -273,6 +344,7 @@ class PublicFitTest {
         // The letters typed in place of a space are drawn by these counts: in fives, the gates would type other letters.
         assertEquals(emptyList<String>(), PublicFit.problems(json).filterNot { it.startsWith("/space/places/letterForSpace/") })
     }
+
     @Test
     fun `a fit with anonymous presses and a few known letters in a row is written (#1193)`() {
         val lines = ArrayList<String>()
@@ -304,6 +376,7 @@ class PublicFitTest {
         assertCountsInFives(m)
         assertTrue(clean(m).slips.getValue(SlipKind.NEIGHBOUR).few)
     }
+
     @Test
     fun `the committed fit is as clean as it gets, and stays as it is`() {
         val text = File(TestData.resourceDir, TypistModel.RESOURCE).readText(Charsets.UTF_8).replace("\r\n", "\n")

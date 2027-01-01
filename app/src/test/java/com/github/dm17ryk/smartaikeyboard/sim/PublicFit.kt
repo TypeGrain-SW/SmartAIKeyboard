@@ -16,6 +16,12 @@ import kotlin.math.roundToInt
 internal object PublicFit {
     const val MIN_COUNT = 5
 
+    /**
+     * So many spaces (or letters) a row needs for a rate of its own; with fewer it takes the rate of all. Below 100 a
+     * single slip is more than 1 %, more than a typist's whole rate (0.7 % in the committed fit): it says nothing of the row.
+     */
+    const val MIN_ROW = 100
+
     /** The count a rate is worked out with when the true one is 1 to 4 and left out: the same for all of these. */
     private const val FEW = 2.5
 
@@ -26,7 +32,23 @@ internal object PublicFit {
 
     private fun fives(n: Int) = if (n < MIN_COUNT) 0 else (n + MIN_COUNT / 2) / MIN_COUNT * MIN_COUNT
 
-    private fun fives(c: TouchCells) = c.copy(counts = c.counts.map { fives(it.roundToInt()).toDouble() })
+    /**
+     * The cells of [tables] in fives that add up to [whole], itself in fives: each border between two cells is rounded,
+     * not each cell, so the parts are never more than their whole.
+     */
+    private fun fives(tables: Map<String, TouchCells>, whole: Int): Map<String, TouchCells> {
+        val sum = tables.values.sumOf { it.n }
+        if (sum == 0.0) return tables
+        var counted = 0.0
+        var written = 0
+        return tables.mapValues { (_, c) ->
+            c.copy(counts = c.counts.map { n ->
+                counted += n
+                val upTo = (counted * whole / sum / MIN_COUNT).roundToInt() * MIN_COUNT
+                (upTo - written).toDouble().also { written = upTo }
+            })
+        }
+    }
 
     fun of(m: TypistModel): TypistModel {
         val omission = total(m.slips.getValue(SlipKind.OMISSION))
@@ -62,52 +84,39 @@ internal object PublicFit {
         return when {
             // No base to work a rate out of: the guess stays.
             of == 0 -> r.copy(count = fives(r.count))
-            r.fromData -> Rate(count, of, count.toDouble() / of, true)
+            r.fromData -> Rate(count, of, minOf(1.0, count.toDouble() / of), true)
             // Seen not once: at most one in so many, and that many as written, not as counted.
             r.rate >= 1.0 / r.of -> Rate(count, of, 1.0 / of, false)
             else -> Rate(count, of, minOf(r.rate, 1.0 / of), false)
         }
     }
 
-    /** Spaces too many by row; a row with fewer than five letters gets the rate of the others together. */
+    /** Spaces too many by row; a row with fewer than [MIN_ROW] letters gets the rate of the others together, or the guess when there are none. */
     private fun extraAfter(rows: Map<String, Rate>): Map<String, Rate> {
         val written = rows.mapValues { total(it.value) }
-        val known = written.values.filter { it.of > 0 }
-        if (known.isEmpty()) return written
-        val level = known.sumOf { it.rate * it.of } / known.sumOf { it.of }
-        return written.mapValues { if (it.value.of > 0) it.value else few(0, level) }
+        val own = written.values.filter { it.of >= MIN_ROW }
+        val all = if (own.isEmpty()) TypistFitter.PRIOR_SPACE else own.sumOf { it.rate * it.of } / own.sumOf { it.of }
+        return written.mapValues { (_, r) -> if (r.of >= MIN_ROW) r else few(r.of, all) }
     }
 
     /**
-     * Spaces missed by row. The rows' rates are raised to the level of all [missed] ones, those of the logs without
-     * letters too: here each row's share of that level is worked out from the written numbers. A row with 1 to 4
-     * counts as [FEW]. A row with none keeps its cap of one in so many, and the others share what is left, so the
-     * rows together stay at the rate of all. When all missed are too few, the others all get the same rate.
+     * Spaces missed by row. A row with fewer than [MIN_ROW] spaces takes the rate of all [missed] ones. The others
+     * share that level, those of the logs without letters too, by their written numbers, 1 to 4 counting as [FEW]; a
+     * row with none keeps its cap of one in so many. When that gives a row a chance of 1, no row has a rate of its own.
      */
     private fun missedAfter(rows: Map<String, Rate>, missed: Rate): Map<String, Rate> {
-        val of = rows.mapValues { if (thin(it.value.of)) 0 else fives(it.value.of) }
-        val count = rows.mapValues { (k, r) ->
-            if (of.getValue(k) == 0) 0.0 else if (r.few || thin(r.count)) FEW else minOf(of.getValue(k), fives(r.count)).toDouble()
-        }
-        // Seen not once: not never, but no more than one in so many, as in [total].
-        fun none(n: Int) = minOf(missed.rate, 1.0 / n)
-        val counted = rows.keys.filter { count.getValue(it) > 0 }
-        val left = missed.rate * of.values.sum() - rows.keys.sumOf { k -> of.getValue(k).let { n -> if (n > 0 && count.getValue(k) == 0.0) none(n) * n else 0.0 } }
-        val counts = counted.sumOf { count.getValue(it) }
-        val chances = counted.sumOf { of.getValue(it) }
+        val of = rows.mapValues { fives(it.value.of) }
+        val (none, counted) = rows.filterKeys { of.getValue(it) >= MIN_ROW }.entries.partition { (_, r) -> r.count == 0 && !r.few }
+        val own = none.associateTo(HashMap()) { (k, _) -> k to minOf(missed.rate, 1.0 / of.getValue(k)) }
+        val left = missed.rate * (none + counted).sumOf { of.getValue(it.key) } - own.entries.sumOf { it.value * of.getValue(it.key) }
+        val weight = counted.associate { (k, r) -> k to if (r.few || thin(r.count)) FEW else fives(r.count).toDouble() }
+        for ((k, w) in weight) own[k] = left * w / weight.values.sum() / of.getValue(k)
+        if (own.values.any { it >= 1 }) own.clear()
         return rows.mapValues { (k, r) ->
-            val n = of.getValue(k)
-            val few = r.few || thin(r.count) || n == 0 || (missed.few && count.getValue(k) > 0)
-            val rate = when {
-                n == 0 -> missed.rate
-                count.getValue(k) == 0.0 -> none(n)
-                missed.few -> minOf(1.0, left / chances)
-                else -> minOf(1.0, left * (count.getValue(k) / counts) / n)
-            }
-            if (few) few(n, rate) else Rate(count.getValue(k).toInt(), n, rate, r.fromData)
+            val rate = own[k] ?: missed.rate
+            if (r.few || thin(r.count) || of.getValue(k) < MIN_ROW) few(of.getValue(k), rate) else Rate(fives(r.count), of.getValue(k), rate, r.fromData)
         }
     }
-
     /** The numbers of presses behind the offsets, times and sources, in fives: nothing types by them. */
     private fun presses(m: TypistModel): TypistModel {
         fun offset(o: Offset) = o.copy(n = fives(o.n))
@@ -166,16 +175,17 @@ internal object PublicFit {
 
     /** Where the presses and wrong keys landed, and how the wrong keys were counted: all in fives. */
     private fun touches(c: TouchCounts): TouchCounts {
-        val across = c.wrongAcross.mapValues { fives(it.value) }
+        fun rows(all: Map<String, TouchCells>) = all.mapValues { (k, cells) -> fives(mapOf(k to cells), fives(cells.n.roundToInt())).getValue(k) }
         val wrong = c.wrong.mapValues { fives(it.value) }
+        // Those with their touch are the ones in the table, and no more than all of them as written.
+        val touched = fives(c.wrongAcross.values.sumOf { it.n }.roundToInt())
+        val whole = if (wrong.isEmpty()) touched else minOf(touched, (wrong["inWordsWithOneSlip"] ?: 0) + (wrong["inWordsWithSeveral"] ?: 0))
         return c.copy(
-            across = c.across.mapValues { fives(it.value) }, along = c.along.mapValues { fives(it.value) },
-            wrongAcross = across, wrongAlong = c.wrongAlong.mapValues { fives(it.value) },
-            // Those with their touch are the ones in the table.
-            wrong = if (wrong.isEmpty()) wrong else wrong + ("withTheirTouch" to across.values.sumOf { it.n }.toInt()),
+            across = rows(c.across), along = rows(c.along),
+            wrongAcross = fives(c.wrongAcross, whole), wrongAlong = fives(c.wrongAlong, whole),
+            wrong = if (wrong.isEmpty()) wrong else wrong + ("withTheirTouch" to whole),
         )
     }
-
     private fun shares(shape: TouchShape): TouchShape {
         // A sum off by no more than the four decimals written is left, so cleaning again changes nothing.
         fun share(c: TouchCells) = c.n.let { n -> if (n == 0.0 || abs(n - SHAPE) <= c.counts.size * 5e-5 + 1e-6) c else c.copy(counts = c.counts.map { it * SHAPE / n }) }

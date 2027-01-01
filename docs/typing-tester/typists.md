@@ -82,6 +82,9 @@ sometimes be worked out from the other numbers. The file holds no text, no words
 A rate seen 1 to 4 times has no `count` and is the same for 1 as for 4 (2.5 / `of`); a chance under 0.01 is written with four digits, so it does not
 come out as none. Thin places and times are joined with their neighbours first. The cells of the touch shape add up to 100,000, whatever the number
 of presses. A fit from few logs can be written too.
+A row of keys with fewer than 100 spaces (or letters) has no rate of its own and takes the rate of all: below 100 a single slip is more than 1 %,
+more than the whole rate (0.7 % of the spaces are missed). When a row would still come to a chance of 1, no row has a rate of its own.
+The cells of the wrong keys add up to the number of wrong keys with their touch, which is never more than all wrong keys.
 One kept fit, `typist_fitted_2026-12-31.json` (two gates type with it), has its counts in fives and its rates as they were, with one exception:
 `space.places.letterForSpace` is still as counted, because the typist draws letters by these numbers and the gates' results would change.
 The estimates worked out of the presses (offsets, times, the touch shape, `caught`, `otherwise`) are written as fitted.
