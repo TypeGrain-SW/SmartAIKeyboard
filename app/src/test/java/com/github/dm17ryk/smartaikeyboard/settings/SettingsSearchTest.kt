@@ -211,9 +211,10 @@ class SettingsSearchTest {
             val a = c.setup().get()
             val old = Button(a)
             val other = Button(a)
-            val page = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(old); addView(other) }
+            val page = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(old) }
             val scroll = ScrollView(a).apply { addView(page) }
-            a.setContentView(scroll)
+            // The other control stands beside the scroll view, as the header's Back button does.
+            a.setContentView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(other); addView(scroll) })
             idle()
             var asked = false
             val rebuilt = Button(a).apply {

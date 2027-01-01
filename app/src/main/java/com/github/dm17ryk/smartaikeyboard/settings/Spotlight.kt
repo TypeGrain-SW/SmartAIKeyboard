@@ -118,9 +118,9 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     // After the page change settled, so its own accessibility events do not take the focus back.
     scroll.postDelayed({
         // Built anew meanwhile (#1195): the setting that has the ring now, unless the user is already on another
-        // control of the page.
+        // control, on the page or in the header beside it.
         val now = ringed
-        if (!now.isAttachedToWindow || (now !== target && scroll.holdsAccessibilityFocus())) return@postDelayed
+        if (!now.isAttachedToWindow || (now !== target && scroll.rootView.holdsAccessibilityFocus())) return@postDelayed
         now.requestFocus() // keyboard and switch access users
         now.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }, FOCUS_DELAY_MS)
