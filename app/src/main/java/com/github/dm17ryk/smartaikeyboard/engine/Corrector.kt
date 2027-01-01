@@ -683,8 +683,8 @@ class Corrector(
         val missedSpaceFloor: Double = ln(0.13e-6),
         /**
          * How many times (log) as large a share of all word pairs the two words must have as the word has of all words, to
-         * go in. "я не" has 52,000 times the share of "яне"; below the bar stay the Hebrew name "ליאת" (3,100, "לי את"),
-         * "сним" (2,100), "ане" (1,300), "выдумаете" (800) and "томна" (450): right words, or too near to some.
+         * go in. "я не" has 26,000 times the share of "яне"; below the bar stay the Hebrew name "ליאת" (3,000, "לי את"),
+         * "сним" (2,000), "ане" (1,200) and "выдумаете" (770), which are offered ([missedSpaceOfferRatio]), and "томна" (380), which is not.
          */
         val missedSpaceRatio: Double = ln(5000.0),
         /** The same for the two words to be offered in the strip only. */

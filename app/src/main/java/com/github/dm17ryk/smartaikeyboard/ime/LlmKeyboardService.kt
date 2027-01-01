@@ -2504,6 +2504,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         // Read only with the cursor at the very start and a word to forget (#1006): a late report may tell that place too.
         if (newSelStart == 0 && newSelEnd == 0 && session.hasLeftWord && (emptied || fieldEmpty())) session.forgetLeftWord()
+        // Not where the user deleted it all: what they type again is meant (#1191).
+        if (newSelStart == 0 && newSelEnd == 0 && session.remembersPrefixes && (emptied || movedByOthers && fieldEmpty())) session.forgetPrefixes()
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
