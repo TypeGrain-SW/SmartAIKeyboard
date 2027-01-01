@@ -57,6 +57,7 @@ internal object SettingsIndex {
         SettingsPage.BACKGROUND -> listOf(R.string.search_words_background)
         SettingsPage.KEYS -> listOf(R.string.search_words_skins, R.string.search_words_size)
         SettingsPage.LIGHTS -> listOf(R.string.search_words_lights)
+        SettingsPage.VOICE, SettingsPage.VOICE_CONSENT -> listOf(R.string.search_words_voice)
         SettingsPage.VIBRATION -> listOf(R.string.search_words_sound, R.string.search_words_vibration)
         SettingsPage.LANGUAGES -> listOf(R.string.search_words_languages)
         SettingsPage.AUTOCORRECT -> listOf(R.string.search_words_autocorrect, R.string.search_words_suggestions)
@@ -210,6 +211,15 @@ internal object SettingsIndex {
             add(R.string.emoticons_switch, R.string.emoticons_switch_note, R.string.search_words_emoji)
             add(R.string.rude_words_switch, R.string.rude_words_note, R.string.search_words_rude)
             add(R.string.text_check_title, R.string.text_check_note, R.string.search_words_autocorrect)
+        }
+        on(SettingsPage.VOICE) {
+            add(R.string.voice_engine_section, words = R.string.search_words_voice)
+            add(R.string.voice_engine_phone, words = R.string.search_words_voice)
+            add(R.string.voice_engine_own, R.string.voice_own_note, R.string.search_words_voice)
+            add(R.string.voice_models_section, words = R.string.search_words_voice)
+            add(R.string.voice_microphone_section, words = R.string.search_words_voice)
+            add(R.string.voice_only_phone, R.string.voice_only_phone_note, R.string.search_words_voice)
+            add(R.string.voice_languages_section, R.string.voice_languages_note, R.string.search_words_voice)
         }
         on(SettingsPage.DICTIONARY) {
             add(R.string.dict_learn_switch, R.string.dict_learn_note, R.string.search_words_learning)
