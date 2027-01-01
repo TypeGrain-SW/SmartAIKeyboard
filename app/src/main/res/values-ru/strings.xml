@@ -290,6 +290,17 @@
     <string name="key_name_space">Пробел</string>
     <string name="key_name_enter">Ввод</string>
     <string name="key_name_emoji">Эмодзи</string>
+    <string name="key_name_shift_off">Shift выключен</string>
+    <string name="key_name_shift_on">Shift включён</string>
+    <string name="key_name_caps_lock">Caps Lock включён</string>
+    <string name="key_name_search">Найти</string>
+    <string name="key_name_send">Отправить</string>
+    <string name="key_name_go">Перейти</string>
+    <string name="key_name_next">Далее</string>
+    <string name="key_name_done">Готово</string>
+    <string name="key_name_numbers">Цифры</string>
+    <string name="key_name_more_symbols">Другие символы</string>
+    <string name="key_name_space_language">Пробел, %1$s</string>
     <string name="tool_lens">Лупа</string>
     <string name="tool_lens_desc">Режим лупы</string>
     <string name="lens_tool_on">Режим лупы включён: коснитесь, ведите пальцем и отпустите.</string>
