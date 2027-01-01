@@ -56,3 +56,42 @@ well, and whether nothing comes after a cancel. It prints the texts, the work pe
 came, how soon the last text was there, and the memory; then `ALL WELL`, or `BAD` with what was wrong. Three sentences a
 language take about two minutes. A device too slow for live words says so; that is not an error. Compile it from the
 sources the app was built from. `-BuildOnly` needs no device.
+
+# Over the air
+
+`air_check.ps1` (#1221) is the standing test of voice typing: one device plays recorded sentences, the other one listens
+with the keyboard's voice panel in the try field of the app's settings. It taps the microphone, plays when the microphone
+opened, waits for the listening to end, reads the field and counts the wrong words.
+
+```
+tools\own_speech\air_check.ps1 -Listener <serial> -Speaker <serial> -Language ru -Recognizer gigaam -Count 5 -Sentences <folder> -Out <folder>
+```
+
+- `-Recognizer gigaam`, `tiny` (the GigaAM folder is put aside for the run) or `phone` (the device's own recognizer).
+- `-Case plain`, `long` (long recordings, with `-MaxSeconds`), `room` (nothing is played, nothing may be written), `pause` (3 s of silence in the middle), `again` (a
+  second listening at once), `fresh` (the keyboard's process is new), `quiet`, `loud`.
+- A further language needs only its recordings: `<folder>\<language>*.json`, a list of `{"f": <WAV file>, "raw": <its
+  text>, "dur": <seconds>, "g": "FEMALE" or "MALE"}`. The keyboard must have the language.
+
+Nothing is played from 21:00 to 09:00. Every run shows that the sound went through the microphone (`dumpsys audio`: who records, and whether it was silenced)
+and how far the speech is above the room's noise at that microphone. Under about 15 dB a run says nothing about the
+recognizer. It adds a line to `<Out>\results.tsv`, which is kept to compare a later model or build. The sentences are
+kept in `<Out>` on this PC only; in the repository and in issues go numbers only.
+
+The recordings used are from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0), each sentence brought
+to -18 dBFS with peaks under -1. FLEURS says only whether a woman or a man spoke, not who: in Russian and English both
+are there, in Hebrew only men. A second source with other speakers is still to be found.
+
+Needed: a debug build on the listener with the models (`push_models.ps1`), our keyboard chosen, the microphone allowed
+(the panel's page and Android's question), and for building the two small programs Java, the Android SDK and the Kotlin
+compiler that Gradle has downloaded.
+
+## Long speech, loudness and noise, from files
+
+`long_check.py make` joins short recordings into ones of 30, 60, 120 and 300 s (with pauses, and without), for
+`OwnSpeechBench.kt` with the option `marks`; `long_check.py count` then counts the words lost, doubled and changed at
+the places where the recording was cut. `noise_check.py` makes the same sentences at several levels, clipped, and under
+noises at 20 to 0 dB, one list a condition for the same bench.
+
+Cafe and street noise: `PCAFETER` and `STRAFFIC` (first channel) from
+[DEMAND](https://zenodo.org/records/1227121) (CC BY 4.0). Nothing of the recordings is in the repository.
