@@ -17,7 +17,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -64,7 +63,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var heading: TextView
     /** The open page's header buttons ([PageContent.actions]), at the header's end side. */
     private lateinit var actions: LinearLayout
-    private lateinit var scroll: ScrollView
+    private lateinit var scroll: PageScrollView
     private lateinit var preview: LinearLayout
     /** The language whose letters the live keyboard shows ([PageContent.previewLetters]); null is English. */
     private var previewLetters: KeyboardLanguage? = null
@@ -460,6 +459,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // Turning the entrance animation on shows it on the keyboard below the page.
         if (turnedOn && preview.visibility == View.VISIBLE) previewKeyboard.playEntrance()
         content?.onStyle?.invoke(style)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        scroll.onUserInput?.invoke()
     }
 
     /** Header, the scrolling page, and the pinned keyboard under it. */
