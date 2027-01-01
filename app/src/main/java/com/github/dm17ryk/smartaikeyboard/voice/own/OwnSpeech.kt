@@ -260,7 +260,7 @@ class OwnSpeech internal constructor(
             }
             if (pace.isTooSlow) return slow()
             way = "live"
-            return LiveHearing(model.open(language, hints), hints, { cancelled }, pace, { waiting.get() > FAR_BEHIND }, slow, model.detector, ::isWaiting, ::tell)
+            return LiveHearing(hints, { model.open(language, hints) }, { cancelled }, pace, { waiting.get() > FAR_BEHIND }, slow, model.detector, ::isWaiting, ::tell)
         }
 
         private fun afterPauses(model: LoadedModel) = when (model) {
