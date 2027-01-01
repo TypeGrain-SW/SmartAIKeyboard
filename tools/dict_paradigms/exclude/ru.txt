@@ -955,3 +955,12 @@
 # in as "ты не" whether the list has it or not (MissedSpaceTest).
 платежкой
 тыне
+# Hides a missed space: "ты на".
+тына
+# "мы" and a word ("слиться"): with these "мы" starts 20 words of the list and counts as a prefix (Corrector.prefixWords),
+# so "мызащищали" was only offered as "мы защищали".
+мыслилась
+мыслились
+мыслилось
+мыслился
+мыслиться
