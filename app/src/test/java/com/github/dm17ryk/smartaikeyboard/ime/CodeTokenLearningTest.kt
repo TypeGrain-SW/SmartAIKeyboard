@@ -164,6 +164,7 @@ class CodeTokenLearningTest {
 
     private class Editor : TextTarget {
         val text = StringBuilder()
+        var after = ""
         private var composingStart = -1
         private fun clearComposing() {
             if (composingStart >= 0) text.setLength(composingStart)
@@ -178,7 +179,7 @@ class CodeTokenLearningTest {
         override fun finishComposing() { composingStart = -1 }
         override fun deleteBefore(count: Int) { text.setLength(maxOf(0, text.length - count)) }
         override fun textBefore(count: Int): CharSequence = text.takeLast(count)
-        override fun textAfter(count: Int): CharSequence = ""
+        override fun textAfter(count: Int): CharSequence = after.take(count)
         override fun composeBefore(count: Int, text: CharSequence) {
             composingStart = maxOf(0, this.text.length - count)
             setComposing(text)
@@ -265,6 +266,22 @@ class CodeTokenLearningTest {
         assertEquals("alone it does", setOf("zorbex"), l.model.fixesOf("zorbez"))
     }
 
+    @Test
+    fun `a word picked right before the rest of a name teaches nothing, unless a space parts them`() {
+        for (rest in listOf("-7", "7", "@qrnt", "_qrnt", ".qrnt")) for (space in listOf(false, true)) {
+            val l = Lang("en", "zorbex", "hello")
+            val k = Keys(l)
+            k.session.autoSpace = AutoSpace(afterPick = space)
+            k.editor.after = rest
+            k.type("zorbez")
+            k.session.pick("zorbex")
+            assertEquals("$rest, space $space", if (space) setOf("zorbex") else emptySet<String>(), l.model.fixesOf("zorbez"))
+            k.send(readable = false)
+            l.model.learnWord(null, "zorbex")
+            k.type("zorbex")
+            assertEquals("$rest, space $space", space, k.session.learnTypedPick())
+        }
+    }
     @Test
     fun `a word picked at the cursor inside a name teaches no fix`() {
         val l = languages[0]

@@ -700,10 +700,17 @@ class AutocorrectSession(
      * flag, which tells the keyboard the field holds an address (#742).
      */
     private var inEmail = false
-    /** The text glued before the word being typed ([headBefore]), for [inToken]. */
+    /** The text glued before the word being typed ([headBefore]), for [pickInToken]. */
     private var tokenHead = ""
-    /** The word being typed is a piece of a user name or an address by the text before it: a pick for it teaches nothing ([CodeToken], #1229). */
-    private val inToken: Boolean get() = (tokenHead + currentWord).let { CodeToken.holds(it, tokenHead.length until it.length) }
+    /**
+     * The word being typed is a piece of a user name or an address by the text around it, once picked: a pick for it
+     * teaches nothing ([CodeToken], #1229). Reads the text after the cursor, so it is asked only for a pick.
+     */
+    private fun pickInToken(): Boolean {
+        val upTo = tokenHead + currentWord
+        val after = autoSpace.pickTrailing + (target.textAfter(ADDRESS_LOOKBACK) ?: "")
+        return CodeToken.holds(upTo + after, tokenHead.length until upTo.length)
+    }
     /** The word being typed is in an e-mail address by the text before it ([inEmail]), whoever put that text there (#742). */
     val wordInEmail: Boolean get() = inEmail
 
@@ -1240,7 +1247,7 @@ class AutocorrectSession(
      * ([continuesText]), nor in private fields, nor made from a dictated word (#947). Call before [pick]; returns whether it was added.
      */
     fun learnTypedPick(): Boolean {
-        if (!correctionEnabled || word.isEmpty() || attached || inToken) return false
+        if (!correctionEnabled || word.isEmpty() || attached || pickInToken()) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
         if (!learningEnabled || madeFromDictated) return false.also { corrector()?.keepWhileHere(currentWord) }
         return learnConfirmed(currentWord, WordSource.PICKED)
@@ -1550,7 +1557,7 @@ class AutocorrectSession(
         prefixSlip = null
         val typed = currentWord
         val touched = touches.toList()
-        val piece = inToken
+        val piece = correctionEnabled && typed.isNotEmpty() && pickInToken()
         // One of the user's own words picked: they asked for it once more (#750).
         if (typed.isNotEmpty() && !madeFromDictated && !piece) askedAgain(suggestion)
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
