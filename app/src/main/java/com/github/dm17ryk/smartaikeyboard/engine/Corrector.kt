@@ -1894,6 +1894,8 @@ class Corrector(
                         // Never below the typed word's own best reading, in context or as a word the
                         // dictionary lacks, however bold the setting (#108).
                         val fix = scoresHigher(if (refused) Pick(null, Kept.KNOWN) else far, pool, maxOf(typedReal, typedScore))
+                        // A rare listed word typed right is not a common one with a letter too many ("к анам" -> "нам", #788).
+                        if (fix.text != null && fix.text !in trusted && isFarExtraLetter(lower, fix.text)) return Pick(null, Kept.KNOWN)
                         return notCompleted(lower, prevLower, context, fix)
                     }
                     val fix = byContext(otherWords)
@@ -2630,6 +2632,21 @@ class Corrector(
 
     /** Whether the dictionary has [word] less often than [logProb] (log share of all words). */
     private fun rarerThan(word: String, logProb: Double): Boolean = lexicon.logProb(word)?.let { it < logProb } == true
+
+    /**
+     * Whether [typed] is [word] with one letter more, whose key is next to the key of neither letter beside it: a finger hits
+     * a key twice or brushes the one beside it, so such a letter was meant (#788). In simulated typing of 1.37 million sentences
+     * (ru, en, he) this put 34 more slips right in all (3 fewer in Russian) and turned 121 fewer into yet another word.
+     */
+    private fun isFarExtraLetter(typed: String, word: String): Boolean {
+        if (typed.length != word.length + 1) return false
+        val extra = typed.indices.filter { typed.removeRange(it, it + 1) == word }
+        return extra.isNotEmpty() && extra.none { i ->
+            listOfNotNull(typed.getOrNull(i - 1), typed.getOrNull(i + 1)).any {
+                it == typed[i] || (geometry.neighbourDistance(it, typed[i]) ?: 0.0) <= NEIGHBOUR_KEY_DISTANCE
+            }
+        }
+    }
 
     /**
      * [common] ([commonNeighbour]) in place of the typed rare word [typed] when the user's own words

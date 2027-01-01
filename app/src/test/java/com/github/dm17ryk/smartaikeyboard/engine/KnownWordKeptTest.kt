@@ -28,6 +28,26 @@ class KnownWordKeptTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** A finger hits a key twice or brushes the one beside it: "к анам" is not "к нам" with a letter from across the keyboard (#788). */
+    @Test
+    fun `a listed word is not a common one with an extra letter from a far key`() {
+        val wrong = ArrayList<String>()
+        for ((lang, before, typed, common) in listOf(
+            listOf("ru", "к", "анам", "нам"), listOf("ru", "к", "ивам", "вам"), listOf("ru", "не", "искажу", "скажу"),
+            listOf("ru", "очень", "занятна", "занята"), listOf("ru", "старые", "домна", "дома"),
+        )) {
+            val r = TestData.corrector(lang, withNames = true).correct(typed, before)
+            if (r.autoCorrection != null) wrong += "$before $typed: ${r.autoCorrection}"
+            else if (r.suggestions.none { it.text == common }) wrong += "$before $typed: $common is not offered"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun `a letter hit twice in a listed word is still put right`() {
+        assertEquals("the", TestData.corrector("en", withNames = true).correct("thee", "help").autoCorrection)
+    }
+
     @Test
     fun `with no touches the pair data must have the word there`() {
         assertNull(corrector("ru", "до").correct("др", "и").autoCorrection)
