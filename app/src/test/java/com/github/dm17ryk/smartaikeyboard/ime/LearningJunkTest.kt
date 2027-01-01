@@ -292,6 +292,36 @@ class LearningJunkTest {
         type("клавиаткрв ")
         assertEquals("клавиатура ", editor.toString())
     }
+    @Test
+    fun `a word typed again in incognito is forgotten when incognito goes off in the same field (#1230)`() {
+        session.learningEnabled = false
+        typeAgainOverRestart()
+        session.reset()
+        session.learningEnabled = true
+        session.fieldStarted()
+        learner.newField()
+        editor.text.setLength(0)
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `a correction deleted in one field is not being typed again in the next one (#1230)`() {
+        for (left in listOf(0, 3)) { // all of it deleted, or a part
+            type("клавиаткрв ")
+            session.restarted()
+            repeat("клавиатура ".length - left) { session.onBackspace { editor.deleteBefore(1) } }
+            session.restarted()
+            session.reset()
+            learner.newField()
+            session.fieldStarted()
+            editor.text.setLength(0)
+            type("клавиаткрв ")
+            assertEquals("$left letters left", "клавиатура ", editor.toString())
+            session.reset()
+            editor.text.setLength(0)
+        }
+    }
     /** The cursor put into the "и", and "т" picked from its strip. */
     @Test
     fun `a word picked back over its correction is not corrected again (#918)`() {

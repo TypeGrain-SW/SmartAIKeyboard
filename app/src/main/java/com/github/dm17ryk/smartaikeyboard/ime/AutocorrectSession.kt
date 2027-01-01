@@ -141,6 +141,7 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
         set(value) {
+            if (value && !field) forgetTypedAgain() // what was typed privately holds nowhere else (#1230)
             field = value
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
@@ -552,6 +553,7 @@ class AutocorrectSession(
         undoneBehind.clear()
         unsplitHere.clear()
         forgetPrefixes()
+        overAtRestart = null // the word being typed again was in that field
         if (!learningEnabled) forgetTypedAgain()
     }
 
