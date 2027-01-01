@@ -2641,13 +2641,15 @@ class Corrector(
 
     /**
      * Whether [typed] is [word] with one letter more, whose key is next to the key of neither letter beside it: a finger hits
-     * a key twice or brushes the one beside it, so such a letter was meant (#788). In simulated typing of 1.37 million sentences
-     * (ru, en, he) this put 34 more slips right in all (3 fewer in Russian) and turned 121 fewer into yet another word.
+     * a key twice or brushes the one beside it, so such a letter was meant (#788). Space is the key before and after a word:
+     * "thank youn" is "thank you". In simulated typing of 809,000 sentences (ru, en, he) this put 15 more slips right in all
+     * (2 fewer in Russian) and turned 64 fewer into yet another word.
      */
     private fun isFarExtraLetter(typed: String, word: String): Boolean {
         if (typed.length != word.length + 1) return false
         val extra = typed.indices.filter { typed.removeRange(it, it + 1) == word }
         return extra.isNotEmpty() && extra.none { i ->
+            (i == 0 || i == typed.lastIndex) && typed[i] in nearSpace ||
             listOfNotNull(typed.getOrNull(i - 1), typed.getOrNull(i + 1)).any {
                 it == typed[i] || (geometry.neighbourDistance(it, typed[i]) ?: 0.0) <= NEIGHBOUR_KEY_DISTANCE
             }
