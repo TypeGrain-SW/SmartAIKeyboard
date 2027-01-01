@@ -151,6 +151,46 @@ class TypedAgainRestartTest {
         assertEquals("davidk ", field.text.toString())
     }
 
+    @Test
+    fun `a visit to a field without correction does not end it`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete("David ok ".length)
+        type("Davidk ")
+        assertEquals("Davidk ", field.text.toString())
+        val kinds = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_NULL,
+        )
+        for (kind in kinds) {
+            moveTo(info(id = OTHER_ID, type = kind))
+            moveTo(info())
+            type("Davidk ")
+            assertEquals("after a field of type $kind", "Davidk ", field.text.toString())
+        }
+    }
+
+    @Test
+    fun `the same slip made twice is corrected twice where the field restarts after every key`() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        service = keyboard.service
+        field = newField()
+        startInput(info(), restarting = false)
+        idleUntil("the English dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        idle()
+        // The restart comes before the last letter, which then picks up the "David" typed so far.
+        repeat(2) {
+            for (c in "David") {
+                type(c.toString())
+                restart()
+            }
+            type("k ")
+        }
+        assertEquals("David David ", field.text.toString())
+    }
+
     private fun moveTo(info: EditorInfo) {
         service.onFinishInputView(true)
         service.onFinishInput()
@@ -159,8 +199,8 @@ class TypedAgainRestartTest {
         pause()
     }
 
-    private fun info(app: String = "org.example.chat", id: Int = FIELD_ID) = EditorInfo().apply {
-        inputType = InputType.TYPE_CLASS_TEXT
+    private fun info(app: String = "org.example.chat", id: Int = FIELD_ID, type: Int = InputType.TYPE_CLASS_TEXT) = EditorInfo().apply {
+        inputType = type
         imeOptions = EditorInfo.IME_ACTION_SEND
         packageName = app
         fieldId = id

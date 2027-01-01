@@ -408,6 +408,32 @@ class LearningJunkTest {
         type("клавиаткрв ")
         assertTrue("corrected: $editor", editor.toString().startsWith("вот клавиатур"))
     }
+    @Test
+    fun `a field that restarted keeps a correction however old, as the same field (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        type("клавиаткрв да ")
+        session.restarted()
+        time += 60 * 60_000L
+        repeat(editor.toString().length) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a correction deleted before other text does not go into the next message (#1230)`() {
+        type("клавиаткрв ")
+        // The cursor is put right after the correction, before " да".
+        session.reset()
+        editor.text.setLength(editor.text.length - 1)
+        editor.after = " да"
+        repeat(editor.toString().length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("", editor.toString())
+        editor.after = ""
+        appSends()
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
     /** The cursor put into the "и", and "т" picked from its strip. */
     @Test
     fun `a word picked back over its correction is not corrected again (#918)`() {

@@ -5,17 +5,24 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * something is typed after the correction; this holds for the corrections made before, by the text the word being typed is
  * made over.
  *
- * Inside one open field this holds for as long as the field does. What is carried over to a restarted field (some apps
- * restart theirs after every key) or to another field of the same app holds for [TYPED_AGAIN_MS] (#1230), and a
- * correction being deleted as the app restarts is known only while the word in progress can still be that retyping: not
- * once the field was emptied (a send), nor for a word that has nothing to do with it. In memory only.
+ * Inside one field this holds for as long as the field does, also when the app restarts it (some apps do after every key).
+ * Carried to another field of the same app it holds for [TYPED_AGAIN_MS] (#1230). What was typed privately (a field that
+ * learns nothing) holds in that field only. A correction being deleted as the app restarts is known only while the word in
+ * progress can still be that retyping: not once the field was emptied (a send), nor for a word that has nothing to do
+ * with it. In memory only.
  */
 internal class TypedAgain(private val clock: () -> Long) {
     /** What was put in for a word, and until when that is told where it was carried to; null: in its own field, for good. */
-    private class Kept(val auto: String, var until: Long? = null)
+    private class Kept(val auto: String, val private: Boolean, var until: Long? = null)
 
-    /** The correction being replaced as the app restarted the field: [typed] so far in its place, [over] it. */
-    private class Pending(val typed: String, val over: String, val hadTextBefore: Boolean)
+    /**
+     * The word being typed as the app restarted the field: [typed] so far, made [over] a correction or new (null), so a
+     * word put together again after the restart is not taken for one typed on to the end of another.
+     */
+    private class Pending(val typed: String, val over: String?, val hadOtherText: Boolean)
+
+    /** The field learns nothing: what is typed in it is forgotten as it is left. */
+    var isPrivate = false
 
     private val corrections = HashMap<String, Kept>()
     private val meant = HashMap<String, Kept>()
@@ -24,17 +31,15 @@ internal class TypedAgain(private val clock: () -> Long) {
     private var over: String? = null
     /** [over] of the word whose last letter Backspace has just taken, for the word typed next in its place. */
     private var erased: String? = null
-    /** Whether text stood before the [erased] word, so an emptied field later is the app's doing, not the deleting. */
-    private var erasedAfterText = false
+    /** Whether other text stood beside the [erased] word, so an emptied field later is the app's doing, not the deleting. */
+    private var erasedBesideText = false
     private var pending: Pending? = null
 
     /** The text a restarted field is told by: only then is it worth reading. */
     val carriesOver: Boolean get() = over != null || erased != null || pending != null
 
     /** The keyboard put [auto] in for [typed]. */
-    fun corrected(typed: String, auto: String) {
-        corrections[typed.lowercase()] = Kept(auto.lowercase())
-    }
+    fun corrected(typed: String, auto: String) = remember(corrections, typed, auto)
 
     /** Whether [typed] is to stay where [auto] would go in for it. Asks only: [confirmed] tells it did stay. */
     fun keeps(typed: String, auto: String): Boolean {
@@ -46,23 +51,28 @@ internal class TypedAgain(private val clock: () -> Long) {
     }
 
     /** [typed] stayed as [keeps] said. */
-    fun confirmed(typed: String) {
-        meant[typed.lowercase()] = Kept(typed.lowercase())
+    fun confirmed(typed: String) = remember(meant, typed, typed)
+
+    private fun remember(into: HashMap<String, Kept>, typed: String, auto: String) {
+        val word = typed.lowercase()
+        // Typed privately, what was typed openly stays as it was: it must not go with the private field.
+        if (isPrivate && into[word]?.private == false) return
+        into[word] = Kept(auto.lowercase(), isPrivate)
     }
 
     /** A word begins: [existing] is the one before the cursor it is picked up from, null for a new word. */
     fun begins(existing: String?) {
         val carried = pending
         over = if (existing == null) erased ?: carried?.takeIf { it.typed.isEmpty() }?.over
-        else carried?.takeIf { it.typed == existing }?.over ?: existing
+        else if (carried?.typed == existing) carried.over else existing
         erased = null
         pending = null
     }
 
-    /** Backspace took the last letter of the word being typed; [textBefore] says whether anything stands before it. */
-    fun erasedAll(textBefore: () -> Boolean) {
+    /** Backspace took the last letter of the word being typed; [otherText] says whether anything else is in the field. */
+    fun erasedAll(otherText: () -> Boolean) {
         erased = over
-        erasedAfterText = over != null && textBefore()
+        erasedBesideText = over != null && otherText()
     }
 
     /** The word being typed is finished or left. What a restart carried over waits on. */
@@ -76,16 +86,14 @@ internal class TypedAgain(private val clock: () -> Long) {
      * not read. Called before the word is ended.
      */
     fun restarted(typed: String, before: String?, after: String?) {
-        carry()
-        val from = if (typed.isNotEmpty()) over else erased
         when {
-            from != null -> pending = Pending(typed, from, typed.isEmpty() && erasedAfterText)
-            typed.isNotEmpty() -> pending = null
+            typed.isNotEmpty() -> pending = Pending(typed, over, false)
+            erased != null -> pending = Pending("", erased, erasedBesideText)
         }
         val saved = pending ?: return
         if (before == null) return
-        val emptied = before.isEmpty() && after.isNullOrEmpty() && (saved.typed.isNotEmpty() || saved.hadTextBefore)
-        if (emptied || !before.endsWith(saved.typed) || !retypes(saved.typed, saved.over)) pending = null
+        val emptied = before.isEmpty() && after.isNullOrEmpty() && (saved.typed.isNotEmpty() || saved.hadOtherText)
+        if (emptied || !before.endsWith(saved.typed) || saved.over != null && !retypes(saved.typed, saved.over)) pending = null
     }
 
     /** The app emptied the field: nothing of the message that went is being typed again. */
@@ -94,12 +102,18 @@ internal class TypedAgain(private val clock: () -> Long) {
         pending = null
     }
 
-    /** Another field starts; [learns]: what was typed may be remembered there. */
-    fun fieldStarted(learns: Boolean) {
+    /** Another field starts. */
+    fun fieldStarted() {
+        dropPrivate()
         carry()
         wordEnded()
         pending = null
-        if (!learns) forget()
+    }
+
+    /** What was typed privately goes: its field is left, or learns again. */
+    fun dropPrivate() {
+        corrections.values.removeAll { it.private }
+        meant.values.removeAll { it.private }
     }
 
     /** A field of [app] starts: another app's words stay its own. */

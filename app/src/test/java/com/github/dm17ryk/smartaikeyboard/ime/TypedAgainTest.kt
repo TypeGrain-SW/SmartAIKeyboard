@@ -37,7 +37,11 @@ class TypedAgainTest {
         time += 10 * TypedAgain.TYPED_AGAIN_MS
         again.begins(null)
         assertTrue(stays())
-        again.fieldStarted(learns = true)
+        again.restarted("", "", "")
+        time += 10 * TypedAgain.TYPED_AGAIN_MS
+        again.begins("David")
+        assertTrue("the same field restarted", stays())
+        again.fieldStarted()
         again.begins("David")
         time += TypedAgain.TYPED_AGAIN_MS - 1
         assertTrue(stays())
@@ -86,9 +90,23 @@ class TypedAgainTest {
         again.fieldOf("notes")
         again.begins("David")
         assertFalse(stays())
+        again.forget()
+        again.isPrivate = true
         deleted()
-        again.fieldStarted(learns = false)
+        again.fieldStarted()
         again.begins("David")
         assertFalse(stays())
+    }
+
+    @Test
+    fun `what was typed openly stays through a private field`() {
+        deleted()
+        again.fieldStarted()
+        again.isPrivate = true
+        again.corrected("Davidk", "David")
+        again.fieldStarted()
+        again.isPrivate = false
+        again.begins("David")
+        assertTrue(stays())
     }
 }

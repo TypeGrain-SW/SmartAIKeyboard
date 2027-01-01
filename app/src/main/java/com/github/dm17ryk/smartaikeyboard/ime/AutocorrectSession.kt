@@ -141,7 +141,8 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
         set(value) {
-            if (value && !field) typedAgain.forget() // what was typed privately holds nowhere else (#1230)
+            typedAgain.isPrivate = !value
+            if (value && !field) typedAgain.dropPrivate() // what was typed privately holds nowhere else (#1230)
             field = value
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
@@ -553,7 +554,7 @@ class AutocorrectSession(
         undoneBehind.clear()
         unsplitHere.clear()
         forgetPrefixes()
-        typedAgain.fieldStarted(learningEnabled)
+        typedAgain.fieldStarted()
     }
 
     /** A field of [app] starts: what was typed again holds in it only when it is the app it was typed in (#1230). */
@@ -565,6 +566,9 @@ class AutocorrectSession(
         typedAgain.restarted(currentWord, if (read) target.textBefore(ADDRESS_LOOKBACK)?.toString() else null, if (read) target.textAfter(1)?.toString() else null)
         reset()
     }
+
+    /** The field holds something beside the cursor. */
+    private fun otherText(): Boolean = target.textBefore(1)?.isNotEmpty() == true || target.textAfter(1)?.isNotEmpty() == true
 
     /** Something typed again may still be carried over, so an emptied field is worth telling of ([fieldEmptied]). */
     val carriesOver: Boolean get() = typedAgain.carriesOver
@@ -1404,7 +1408,7 @@ class AutocorrectSession(
             // The letters after a period that made the word before it an address are all gone (#774).
             if (word.isEmpty()) {
                 correctionBack()
-                typedAgain.erasedAll { target.textBefore(1)?.isNotEmpty() == true }
+                typedAgain.erasedAll { otherText() }
             }
             noteWordKind()
             onWordChanged(currentWord)
@@ -1518,7 +1522,7 @@ class AutocorrectSession(
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
         wordStart = target.cursorKept()?.minus(word.length)
-        if (word.isEmpty()) typedAgain.erasedAll { target.textBefore(1)?.isNotEmpty() == true }
+        if (word.isEmpty()) typedAgain.erasedAll { otherText() }
         noteWordKind()
         onWordChanged(currentWord)
         return true
