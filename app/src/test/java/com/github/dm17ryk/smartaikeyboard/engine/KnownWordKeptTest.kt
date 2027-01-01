@@ -7,12 +7,12 @@ import org.junit.Test
 
 /**
  * A rare word of the dictionary, one key from a word the user types often, stays where the sentence has it about as
- * likely as the common word with a slip (#918): "и др" is not "и до" ([Corrector.Config.commonNeighbourLead]).
+ * likely as the common word with a slip (#918), however often they type that one: "и др" is not "и до" ([Corrector.Config.commonNeighbourLead]).
  */
 class KnownWordKeptTest {
 
     private fun corrector(lang: String, vararg typedBefore: String) = TestData.corrector(lang, withNames = true, withAbbreviations = true).apply {
-        personal = PersonalModel(lang).apply { typedBefore.forEach { learnWord(null, it) } }
+        personal = PersonalModel(lang).apply { typedBefore.forEach { w -> repeat(300) { learnWord(null, w) } } }
     }
 
     @Test
