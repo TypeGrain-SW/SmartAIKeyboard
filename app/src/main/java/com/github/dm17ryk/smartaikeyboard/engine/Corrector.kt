@@ -1827,8 +1827,8 @@ class Corrector(
                         noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                 } ?: usualVerdict
                 // Only where nothing goes in by any other reading, a word one key away that was hit towards the right one may
-                // (#849): it fills a gap and never takes another correction's place. A bold setting never lowers its lead.
-                val filled = if (read.text != null || usual.text != null) null else pickAutoCorrection(lower, pickable, search.maxCost,
+                // (#849): it fills a gap and never takes another correction's place, nor that of a fix the user confirmed by hand. A bold setting never lowers its lead.
+                val filled = if (read.text != null || usual.text != null || trusted.isNotEmpty()) null else pickAutoCorrection(lower, pickable, search.maxCost,
                     typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                     noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord,
                     ownScore = typedScore + maxOf(0.0, -boldness))

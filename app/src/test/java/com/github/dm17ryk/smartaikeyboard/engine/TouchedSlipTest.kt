@@ -76,6 +76,21 @@ class TouchedSlipTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** Where the user has fixed the typed word by hand, the rule changes nothing, wherever that word ranks. */
+    @Test
+    fun `a fix the user has confirmed stands in the way`() {
+        val wrong = ArrayList<String>()
+        for (fixed in listOf("booted", "bloated", "batted", "knotted", "spotted", "noted")) {
+            val me = PersonalModel("en").also { m -> repeat(2) { m.learnFix("bkotted", fixed) } }
+            val (off, on) = listOf(Corrector.Config(touchedSlipCost = 0.0), Corrector.Config()).map { config ->
+                TestData.corrector("en", config, withNames = true, withAbbreviations = true).also { it.personal = me }
+                    .correct("bkotted", "he", touches("en", "bkotted", "blotted", 0.4)).autoCorrection
+            }
+            if (on != off) wrong += "fixed to $fixed: $on, without the rule $off"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
     /** Right words the dictionary lacks, one key from a listed word that barely leads them: nothing goes in, however the key was hit. */
     @Test
     fun `a word the dictionary lacks stays where the listed word barely leads it`() {
