@@ -96,6 +96,11 @@ class KeyGeometry(
         return hypot(pa.x - pb.x, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
     }
 
+    /** [spaceDistance] with the rows as far apart as usual, as [neighbourDistance] has them (#788). */
+    fun neighbourSpaceDistance(ch: Char): Double? = positions[ch]?.let {
+        spaceDistance(Pos(it.x, spaceY - SPACE_ROW_EXTRA - (spaceY - SPACE_ROW_EXTRA - it.y) / rowHeight * ROW_HEIGHT))
+    }
+
     /** Centre of the key of [ch] (x, y) in key widths; null when the key is not on the layout. */
     fun center(ch: Char): Pair<Double, Double>? = positions[ch]?.let { it.x to it.y }
 

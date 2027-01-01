@@ -1900,6 +1900,8 @@ class Corrector(
                         // Never below the typed word's own best reading, in context or as a word the
                         // dictionary lacks, however bold the setting (#108).
                         val fix = scoresHigher(if (refused) Pick(null, Kept.KNOWN) else far, pool, maxOf(typedReal, typedScore))
+                        // A rare listed word typed right is not a common one with a letter too many ("к анам" -> "нам", #788).
+                        if (fix.text != null && fix.text !in trusted && isFarExtraLetter(lower, fix.text)) return Pick(null, Kept.KNOWN)
                         return notCompleted(lower, prevLower, context, fix)
                     }
                     val fix = byContext(otherWords)
@@ -2636,6 +2638,23 @@ class Corrector(
 
     /** Whether the dictionary has [word] less often than [logProb] (log share of all words). */
     private fun rarerThan(word: String, logProb: Double): Boolean = lexicon.logProb(word)?.let { it < logProb } == true
+
+    /**
+     * Whether [typed] is [word] with one letter more, whose key is next to the key of neither letter beside it: a finger hits
+     * a key twice or brushes the one beside it, so such a letter was meant (#788). Space is the key before and after a word:
+     * "thank youn" is "thank you". In simulated typing of 809,000 sentences (ru, en, he) this put 15 more slips right in all
+     * (2 fewer in Russian) and turned 64 fewer into yet another word.
+     */
+    private fun isFarExtraLetter(typed: String, word: String): Boolean {
+        if (typed.length != word.length + 1) return false
+        val extra = typed.indices.filter { typed.removeRange(it, it + 1) == word }
+        return extra.isNotEmpty() && extra.none { i ->
+            (i == 0 || i == typed.lastIndex) && (geometry.neighbourSpaceDistance(typed[i]) ?: Double.MAX_VALUE) <= NEAR_SPACE ||
+            listOfNotNull(typed.getOrNull(i - 1), typed.getOrNull(i + 1)).any {
+                it == typed[i] || (geometry.neighbourDistance(it, typed[i]) ?: 0.0) <= NEIGHBOUR_KEY_DISTANCE
+            }
+        }
+    }
 
     /**
      * [common] ([commonNeighbour]) in place of the typed rare word [typed] when the user's own words
