@@ -265,6 +265,18 @@ class SpeechStoreTest {
     }
 
     @Test
+    fun `removing also deletes what a killed process left of unpacking`() {
+        publish()
+        serve(upTo = 70_000)
+        listed().download(SpeechModel.HEBREW)
+        File(root, ".tmp/$id").mkdirs()
+        File(root, ".tmp/$id/he.tzf").writeText("half")
+        models().remove(SpeechModel.HEBREW)
+        assertFalse(File(root, ".tmp/$id").exists())
+        assertEquals(emptyList<String>(), File(root, ".download").list().orEmpty().toList())
+    }
+
+    @Test
     fun `a model in use is removed only once the engine let go of it`() {
         publish()
         serve()
