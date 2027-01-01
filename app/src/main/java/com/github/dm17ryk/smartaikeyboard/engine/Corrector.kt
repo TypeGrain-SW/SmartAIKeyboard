@@ -119,7 +119,7 @@ class Corrector(
          * before a reading of two slips or more that costs [touchedSlipLead] more ([touchedSlip], #849). Only where nothing else
          * goes in, and only by the press itself ([hitTowards]).
          * With the fitted typist on the tuning sentences (new seeds; en 9, ru 2, he 6 half sets) the rule put 40 more slips right and 2 wrong,
-         * and changed none of 12,121 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
+         * and changed none of 12,272 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
          */
         val touchedSlipCost: Double = 0.8,
         /** How much more such a reading must cost ([slipsOf]) than the word one key away ([touchedSlipCost]). */
