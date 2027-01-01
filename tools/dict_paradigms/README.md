@@ -124,7 +124,10 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   `RussianRuleWordsTest` checks all three over the generated list.
   The forms older than that rule had the same test for pairs (#1213), a little stricter: the spaces missed count only where
   the corrector puts the split in, they must be 2 uses or more, and a form used 8 times or more goes out only when they
-  are more at 0.36 in 100 too, the rate the tests type with. What stays is named in `PAIRS_THAT_ARE_WORDS` of the test.
+  are more at 0.36 in 100 too, the rate the tests type with. The totals do not look at the word before, so a real word
+  the keyboard would change where it is typed right stays ("мы согнём", not "мы с огнём"): only non-words, a "не" written
+  together and words never changed there go out. `words/real_forms_ru.tsv` names the real ones with the words before them.
+  What stays and is a recorded pair is named in `PAIRS_THAT_ARE_WORDS` of the test.
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
