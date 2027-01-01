@@ -30,7 +30,7 @@ class TouchedSlipTest {
         val wrong = ArrayList<String>()
         for ((lang, before, typed, meant) in listOf(
             listOf("en", "he", "bkotted", "blotted"), listOf("ru", "и", "выезал", "выехал"),
-            listOf("ru", "и", "траам", "травм"), listOf("he", "של", "סכן", "סגן"),
+            listOf("ru", "и", "измеги", "измени"), listOf("he", "של", "סכן", "סגן"),
         )) for (lean in listOf(0.4, 0.45)) {
             val without = correct(lang, Corrector.Config(touchedSlipCost = 0.0), before, typed, meant, lean)
             if (without.autoCorrection != null && lean < 0.45) wrong += "$typed is ${without.autoCorrection} without the rule"

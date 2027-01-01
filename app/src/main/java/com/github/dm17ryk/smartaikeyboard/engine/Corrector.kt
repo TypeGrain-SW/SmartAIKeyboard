@@ -117,8 +117,8 @@ class Corrector(
         /**
          * Below this cost the one wrong key of a word was hit towards the right one: in a close call ([autoMargin]) the word goes
          * before a reading of two slips or more that costs [touchedSlipLead] more ([touchedSlip], #849).
-         * With the fitted typist on the tuning sentences (new seeds; en 9, ru 2, he 5 half sets) the rule put 44 more slips right and 2 wrong,
-         * and changed none of 11,542 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
+         * With the fitted typist on the tuning sentences (new seeds; en 9, ru 2, he 6 half sets) the rule put 40 more slips right and 2 wrong,
+         * and changed none of 12,121 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
          */
         val touchedSlipCost: Double = 0.8,
         /** How much more such a reading must cost ([slipsOf]) than the word one key away ([touchedSlipCost]). */
@@ -3451,10 +3451,11 @@ class Corrector(
     /**
      * The word of [pool] within [Config.autoMargin] of [first] that goes before it, as [first] needs two slips or more and the
      * word one key that was hit towards the right one ([isTwoSlipsBeside], #849); null when there is none. "выезал", the з
-     * hit towards х, is "выехал" whatever farther word scores a little higher.
+     * hit towards х, is "выехал" whatever farther word scores a little higher. Not before a word too far to go in itself: behind
+     * such a one the near word is only offered ([Config.nearBehindCost], #803).
      */
     private fun touchedSlip(typed: String, first: Suggestion, pool: List<Suggestion>, ownScore: Double): Suggestion? =
-        if (ownScore.isInfinite() || trustedFix(typed, first.text)) null
+        if (ownScore.isInfinite() || first.cost > config.autoMaxCost || trustedFix(typed, first.text)) null
         else pool.firstOrNull { it !== first && first.score - it.score < config.autoMargin && isTwoSlipsBeside(typed, first, it, ownScore) }
 
     /**
