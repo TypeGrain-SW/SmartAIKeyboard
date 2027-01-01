@@ -24,7 +24,6 @@
 Амазонки	counts: 4 with a capital, 0 in lower case; also амазонка (NOUN) 44
 Амидала	OpenCorpora: no reading but a name; Wikidata: a character in 51 Wikipedias, counts: 0 with a capital, 0 in lower case
 Анд	OpenCorpora: a place in every reading, counts: 1 with a capital, 0 in lower case
-Ане	counts: 3 with a capital, 0 in lower case; also ана (NOUN) 1943
 Аню	hand list HAND_NAMES, counts: 1 with a capital, 0 in lower case
 Арагорн	OpenCorpora: no reading but a name; Wikidata: a character in 54 Wikipedias, counts: 0 with a capital, 0 in lower case
 Аркадии	OpenCorpora: its other reading аркадия (NOUN): no other form counted, counts: 0 with a capital, 0 in lower case

@@ -131,14 +131,60 @@ class RussianRuleWordsTest {
     private val counts = dictionary.takeWhile { !it.startsWith("#generated") }.filter { !it.startsWith("#") }
         .associate { it.substringBefore('\t') to it.substringAfter('\t').trim().toDouble() }
 
+    /** The uses of each recorded pair, by the pair with no space between its words. */
+    private val pairs: Map<String, Int> by lazy {
+        val uses = HashMap<String, Int>()
+        File(TestData.assetsDir, "dict/ru.bigrams.txt").forEachLine(Charsets.UTF_8) { line ->
+            if (!line.startsWith("#")) uses.merge(line.substringBefore('\t').replace(" ", ""), line.substringAfter('\t').trim().toInt(), ::maxOf)
+        }
+        uses
+    }
+
     @Test
     fun `no form of the rule is two words often written together by a missed space`() {
-        val pairs = HashMap<String, Int>()
-        File(TestData.assetsDir, "dict/ru.bigrams.txt").forEachLine(Charsets.UTF_8) { line ->
-            if (!line.startsWith("#")) pairs.merge(line.substringBefore('\t').replace(" ", ""), line.substringAfter('\t').trim().toInt(), ::maxOf)
-        }
         // The pair data holds 1 in 26 of the corpus: a pair seen 20 times there loses 5 spaces, at 1 in 100.
         assertEquals(emptyList<String>(), ruleForms.values.flatten().distinct().filter { (pairs[it] ?: 0) > 20 })
+    }
+
+    /** Forms older than the rule (#1213): "ане" is "а не", and a "не" written together is two words. */
+    @Test
+    fun `a rare form that hides a missed space is put right`() {
+        for ((typed, meant) in listOf(
+            "выбудете" to "вы будете", "ненужны" to "не нужны", "ненужна" to "не нужна", "ненужен" to "не нужен",
+        )) for (previous in listOf(BigramModel.START, "если", "что")) assertEquals("$previous $typed", meant, ru.correct(typed, previous).autoCorrection)
+        for (previous in listOf(BigramModel.START, "ну")) assertEquals("$previous", "а не", ru.correct("ане", previous).autoCorrection)
+        for (previous in listOf("и", "вот", "если", null)) {
+            val result = ru.correct("ане", previous)
+            assertEquals("$previous", "а не", result.autoCorrection ?: result.suggestions.first().text)
+        }
+    }
+
+    /**
+     * The real words among the forms that are a recorded pair stay: "мы согнём" is not "мы с огнём" (#1213). A word of the
+     * list may be changed into another word (a word of the context), never split; one left out is not changed at all.
+     */
+    @Test
+    fun `a real form typed right where it belongs is not changed`() {
+        val lines = File(TestData.resourceDir, "words/real_forms_ru.tsv").readLines(Charsets.UTF_8).filter { it.isNotBlank() && !it.startsWith("#") }
+        assertTrue("${lines.size}", lines.size > 70)
+        val named = TestData.corrector("ru", withNames = true)
+        val changed = lines.mapNotNull { line ->
+            val (form, before) = line.split('\t')
+            val wrong = before.split(' ').mapNotNull { previous ->
+                named.correct(form, previous.takeIf { it != "-" }).autoCorrection
+                    ?.takeIf { ' ' in it || !named.isKnown(form) }?.let { "$previous -> $it" }
+            }
+            "$form: $wrong".takeIf { wrong.isNotEmpty() }
+        }
+        assertEquals("changed where typed right", emptyList<String>(), changed)
+    }
+
+    @Test
+    fun `no generated form is two words often written together by a missed space, but for those people write`() {
+        val many = generated.distinct().filter { (pairs[it] ?: 0) > 20 }.toSet()
+        // New here: a form rarer than its missed spaces goes to exclude/ru.txt (README.md), any other one to the list.
+        assertEquals(emptyList<String>(), (many - PAIRS_THAT_ARE_WORDS).sorted())
+        assertEquals("not generated any more, take it off the list", emptyList<String>(), (PAIRS_THAT_ARE_WORDS - many).sorted())
     }
 
     @Test
@@ -180,6 +226,18 @@ class RussianRuleWordsTest {
 val NOUN_ENDINGS = " а я у ю о е ы и ь й ой ей ом ем ью ов ев ам ям ами ями ах ях".split(' ')
         val VERB_ENDINGS = "юсь ешься ется емся етесь ются йся йтесь ясь".split(' ')
         val PAST_ENDINGS = "ться лся лась лось лись".split(' ')
+
+        /** Generated forms that are a recorded pair too, and stay: they are real words (#788, #1213). */
+        val PAIRS_THAT_ARE_WORDS = (
+            "аза амой амы анам асам былая быстроты вводе вводу веде вменю водно всели выбывали вывернулись выговорили " +
+            "выговорите выедете выедите выели выесть выждали вымоете выпросили выпросите выработаете выскажете " +
+            "высмеете выспрашиваете выспрашивали высчитаете вычитаете вычитали далей делана детине домене домна " +
+            "заправило затри ивам ивы ион кеде кокну летно летя литы мамане меняя моги могучем мысами навесь наеду " +
+            "нареку недруг неженаты нежил неидеален неона несилён неуверены неумел неучи нов номы обедая папане поводе " +
+            "погод поданным подумало пожалело поняло поря посей почтив рази разно разув разя рассказало рассказывало " +
+            "сглазу согнём спалив стечением сходив томатам томили томим томна томно томя туту тычем ужи ужиная ушив " +
+            "ядам яза"
+            ).split(' ').toSet()
 
         /** "небо" came with "небожитель" (#788): the word is worth as much as the missed spaces. */
         val COMMON_PREFIXES = (
