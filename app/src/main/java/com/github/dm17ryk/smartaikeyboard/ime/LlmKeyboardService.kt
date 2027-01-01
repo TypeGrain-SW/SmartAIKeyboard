@@ -2846,7 +2846,8 @@ class LlmKeyboardService : InputMethodService() {
         voicePanel = null
         voiceOpen = false
         // The phone turned, or its theme changed: a dictation that goes on gets its panel in the new view.
-        if (!keepVoice) voiceIfUsed?.cancel()
+        // Words still written after its panel was closed need no panel.
+        if (!keepVoice && writesOn == null) voiceIfUsed?.cancel()
         // Dropped with the old view: its model client is released too, so no binding is left behind.
         artPanel?.let { it.close(); it.destroy() }
         artPanel = null
@@ -3505,7 +3506,7 @@ class LlmKeyboardService : InputMethodService() {
             // Keys are also built for reasons nobody asked for (the app gave the field another action, the size,
             // the look): that ends no dictation (#1222). What the user asks for leaves its panel first.
             val keepVoice = voiceOpen && voiceGoesOn
-            leavePanels(keepTyping = true, keepVoice = keepVoice)
+            leavePanels(keepTyping = true)
             val container = inputRoot?.findViewById<LinearLayout>(R.id.keyboard_container) ?: return
             renderCurrentLayout(container)
             if (keepVoice) voicePanel?.let { showInPlaceOfKeys(it) }
@@ -4533,7 +4534,7 @@ class LlmKeyboardService : InputMethodService() {
      * Marks the open panel as gone (the caller puts the keys or the other panel in its place). Typing for
      * Translate ends too, unless [keepTyping] (the keys are only being rebuilt: Shift, 123, a language).
      */
-    private fun leavePanels(keepTyping: Boolean = false, keepVoice: Boolean = false) {
+    private fun leavePanels(keepTyping: Boolean = false) {
         if (emojiOpen) {
             emojiOpen = false
             emojiPanel?.dismiss()
@@ -4562,7 +4563,8 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipPanelExpiry)
         }
         editOpen = false
-        if (!keepVoice) leaveVoicePanel()
+        // With [keepTyping] the keys are only built again: a dictation that goes on keeps its panel (#1222).
+        if (!keepTyping || !voiceGoesOn) leaveVoicePanel()
         if (artOpen) {
             artOpen = false
             artPanel?.close()

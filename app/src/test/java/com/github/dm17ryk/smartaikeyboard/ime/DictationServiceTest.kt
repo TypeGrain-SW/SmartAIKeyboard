@@ -469,6 +469,19 @@ class DictationServiceTest {
     }
 
     @Test
+    fun `a new input view after the panel closed still writes the last words`() {
+        stopAndClose()
+        val info = service.currentInputEditorInfo
+        service.onStartInput(info, true)
+        service.setInputView(service.onCreateInputView())
+        service.onStartInputView(info, false)
+        idle()
+        assertTrue("no panel", panel() == null)
+        words("Last words.")
+        assertEquals("Last words.", text())
+    }
+
+    @Test
     fun `hiding the keyboard after Stop still writes the last words into the field`() {
         dictate()
         voice().stop()
