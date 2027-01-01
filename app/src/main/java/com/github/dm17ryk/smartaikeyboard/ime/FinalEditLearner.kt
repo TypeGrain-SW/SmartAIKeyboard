@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 
 /** A word the keyboard put into the editor. */
 data class CommittedWord(
@@ -182,6 +183,21 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** Count a capital right after a comma as a use too: off, the evals measure what it would cost (#679). */
     var countAfterComma: Boolean = false
 
+    /** Where a word that ends now is counted for My typing (#1179); null in a field where nothing is counted. */
+    var countsIn: () -> TypingCounts.Mark? = { null }
+
+    /**
+     * A word typed (its second argument) that was still in the text when the message ended, as the third: for the counts only.
+     * The last one: the keyboard changed it by itself. Told once a word, never while typing.
+     */
+    var onWordStayed: (TypingCounts.Mark, String, String, Boolean) -> Unit = { _, _, _, _ -> }
+
+    /** [e] stayed as [final]: counted, unless it was typed where nothing counts or tells nothing of the fingers. */
+    private fun stayed(e: Entry, final: String, putRight: Boolean) {
+        val mark = e.mark ?: return
+        if (!e.word.address && !e.word.dropped) onWordStayed(mark, e.typedLower, final, putRight)
+    }
+
     /**
      * A journaled word with the model of its language. Only the model is kept, not the corrector:
      * a corrector holds a whole dictionary, and a language switch builds a new one.
@@ -223,6 +239,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
         // The same model follows layout changes within a field (e.g. switching to one-handed mode).
         val largeKeys = read?.largeKeys == true
+
+        val mark: TypingCounts.Mark? = countsIn()
 
         // The final spelling is not known yet. Remember which sources need the dictionary
         // to rule out a word choice, without retaining the dictionary across a switch (#500).
@@ -842,6 +860,13 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             changed += model
             changed += entry.page
         }
+        // Each word once, when all of it stayed (a correction may have made two of it). A word completed from the strip is no slip.
+        val partsOf = typedTokens.groupingBy { it.second }.eachCount()
+        for ((entry, parts) in matches.groupingBy { typedTokens[it.first].second }.eachCount()) {
+            if (parts != partsOf[entry]) continue
+            val completed = entry.word.picked && pickSkipped(entry.typedLower, entry.committedLower) != null
+            stayed(entry, if (completed) entry.typedLower else entry.committedLower.trim(), putRight = entry.word.corrected)
+        }
         val replaced = replacements(aligned, typedTokens.size, finalTokens.size).filter { isDue(it.first) && it.second !in dictatedAt }
         for ((ti, fi) in replaced) {
             val (token, entry) = typedTokens[ti]
@@ -1078,12 +1103,14 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             // Reverted the keyboard's correction: the typed word was right. A dictionary word is kept
             // as typed at once; an unknown one joins once confirmed.
             entry.fixer.learnRejectedCorrection(typed, token)
+            stayed(entry, typed, putRight = false)
             val added = c != null && (confirmed || c.isKnown(final)) && c.addUserWord(final, WordSource.UNDO)
             trace("learn_revert", withFlag(w, listOf("typed" to typed, "corrected" to token, "added" to added) + about))
         } else {
             // Only a change that looks like a typo fixed is a habit of the user's, and tells that the
             // keyboard should have been bolder (#475).
             val notTypo = skipFix(model, typed, final, entry.dictionarySource, c)
+            if (notTypo == null || notTypo == "repeated") stayed(entry, final, putRight = false)
             val missed = notTypo == null && !w.corrected && !w.picked && final in w.heldBack
             if (notTypo == null) {
                 model.learnFix(typed, final)

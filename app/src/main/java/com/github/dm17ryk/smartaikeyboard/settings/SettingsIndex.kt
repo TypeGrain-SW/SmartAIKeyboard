@@ -61,6 +61,7 @@ internal object SettingsIndex {
         SettingsPage.LANGUAGES -> listOf(R.string.search_words_languages)
         SettingsPage.AUTOCORRECT -> listOf(R.string.search_words_autocorrect, R.string.search_words_suggestions)
         SettingsPage.DICTIONARY, SettingsPage.LEARNED_WORDS -> listOf(R.string.search_words_learning)
+        SettingsPage.MY_TYPING -> listOf(R.string.search_words_my_typing)
         SettingsPage.NEVER_SUGGEST -> listOf(R.string.search_words_suggestions, R.string.search_words_rude)
         SettingsPage.BACKUP -> listOf(R.string.search_words_backup)
         SettingsPage.AI -> listOf(R.string.search_words_ai)
@@ -221,6 +222,9 @@ internal object SettingsIndex {
         }
         on(SettingsPage.NEVER_SUGGEST) {
             add(R.string.never_suggest_add, R.string.never_suggest_intro, R.string.search_words_suggestions)
+        }
+        on(SettingsPage.MY_TYPING) {
+            add(R.string.my_typing_delete, R.string.my_typing_delete_note, R.string.search_words_my_typing)
         }
         on(SettingsPage.BACKUP) {
             add(R.string.backup_save, R.string.backup_save_note, R.string.search_words_backup)

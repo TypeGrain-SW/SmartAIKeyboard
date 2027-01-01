@@ -65,6 +65,9 @@ import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
@@ -161,6 +164,8 @@ enum class SettingsScreen(
     val russian: Boolean = false,
     /** Learned words with a few learned words and the names the keyboard offers with a capital (#811). */
     val learnedNames: Boolean = false,
+    /** My typing (#1179) with numbers made up ([MyTypingShot]). */
+    val myTyping: Boolean = false,
 ) {
     HOME("home", null),
     /** Home with an announcement (the new key sounds) and a tip ("Did you know?") above the categories (#181). */
@@ -283,6 +288,12 @@ enum class SettingsScreen(
     /** Learned words (#811): a few words, then the Names section, with a name an undo stopped; the page in English or Russian, or Hebrew over English names. */
     LEARNED_NAMES("learned_names", SettingsPage.LEARNED_WORDS, learnedNames = true, atRes = R.string.learned_names_section),
     LEARNED_NAMES_RU("learned_names_ru", SettingsPage.LEARNED_WORDS, learnedNames = true, atRes = R.string.learned_names_section, russian = true),
+    /** My typing (#1179): the top, and the keys missed most; in English, Russian or Hebrew, and before anything was typed. */
+    MY_TYPING("my_typing", SettingsPage.MY_TYPING, myTyping = true),
+    MY_TYPING_RU("my_typing_ru", SettingsPage.MY_TYPING, myTyping = true, russian = true),
+    MY_TYPING_KEYS("my_typing_keys", SettingsPage.MY_TYPING, myTyping = true, atEnd = true),
+    MY_TYPING_KEYS_RU("my_typing_keys_ru", SettingsPage.MY_TYPING, myTyping = true, atEnd = true, russian = true),
+    MY_TYPING_EMPTY("my_typing_empty", SettingsPage.MY_TYPING),
     /**
      * Keys & look with Antique chosen, tuned to 30% rounding on a taller wall (#434), with the live keyboard:
      * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
@@ -644,6 +655,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.logsSent) DebugPrefs(app).logStatus = "12:00 " + LogSendStatus.of(app.resources, LogRun(3, 0, null), 3)
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
+        if (case.screen.myTyping) MyTypingShot.prepare(app, case)
         case.screen.mySounds?.prepare(app)
         case.screen.languages?.prepare(app)
         val nameExecutor = NameWork.executor
@@ -682,6 +694,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             NameWork.executor = nameExecutor
             NameWork.open = nameOpen
             Usage.usesForTests = null
+            TypingCounts.dayForTests = null
         }
         idle()
         CatalogScreens.clear()
@@ -705,6 +718,10 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 PersonalData.of(activity).await()
                 idle()
             }
+        }
+        if (case.screen.page == SettingsPage.MY_TYPING) {
+            TypingCounts.of(activity).await()
+            idle()
         }
         case.screen.soundPart?.show(activity)
         case.screen.soundCut?.show(activity)
@@ -962,7 +979,15 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val move = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.MOVE_CARD, Device.PHONE, it) }
             val neverSuggest = listOf(SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
+            // My typing (#1179): the phone and a tablet sideways, light and dark, in English, Hebrew and Russian.
+            val myTyping = listOf(Device.PHONE, Device.TABLET10_LAND).flatMap { d ->
+                listOf(SettingsScreen.MY_TYPING, SettingsScreen.MY_TYPING_KEYS).flatMap { s ->
+                    listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.RTL_DARK).map { SettingsCase(s, d, it) }
+                } + listOf(SettingsScreen.MY_TYPING_RU, SettingsScreen.MY_TYPING_KEYS_RU).flatMap { s -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } }
+            } + listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.MY_TYPING_EMPTY, Device.PHONE, it) } +
+                SettingsCase(SettingsScreen.MY_TYPING_RU, Device.PHONE, Look.LARGEST_FONT)
             val own = setOf(
+                SettingsScreen.MY_TYPING, SettingsScreen.MY_TYPING_RU, SettingsScreen.MY_TYPING_KEYS, SettingsScreen.MY_TYPING_KEYS_RU, SettingsScreen.MY_TYPING_EMPTY,
                 SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST,
                 SettingsScreen.DEBUG_LOGS_SENT, SettingsScreen.HOME_DEBUG,
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
@@ -1004,7 +1029,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + mode + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds + languages +
+            return home + myTyping + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + mode + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds + languages +
                 listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU, SettingsScreen.SOUND_CUT_LEFT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
     }
@@ -1041,5 +1066,38 @@ object LearnedNamesShot {
         val lexicon = Languages.lexicon(source, Languages.misspellings(source)) { reason, e -> if (e != null) throw AssertionError(reason, e) }!!
         val rules = NameRules(lexicon, Languages.properNouns(source))
         NameWork.open = { _, asked -> rules.takeIf { asked == lang } }
+    }
+}
+/** My typing (#1179) after some weeks of typing: made-up counts, the same each time. */
+object MyTypingShot {
+    fun prepare(app: Context, case: SettingsCase) {
+        val lang = if (case.screen.russian) "ru" else if (case.look.rtl) "he" else "en"
+        val rows = when (lang) {
+            "ru" -> listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю")
+            "he" -> listOf("קראטוןםפ", "שדגכעיחלךף", "זסבהנמצתץ")
+            else -> listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+        }
+        // Each: the key meant, the neighbour hit, how often.
+        val misses = when (lang) {
+            "ru" -> listOf("ап" to 21, "ит" to 14, "ор" to 12, "ек" to 9, "нг" to 6)
+            "he" -> listOf("יח" to 21, "וט" to 14, "הנ" to 12, "לח" to 9, "בה" to 6)
+            else -> listOf("er" to 21, "io" to 14, "as" to 12, "nb" to 9, "ty" to 6)
+        }
+        val place = TouchPlace(lang, lang, rows, case.device.tablet, case.device.landscape)
+        val letters = rows.joinToString("")
+        TypingCounts.dayForTests = 20_454 // 2026-01-01
+        val counts = TypingCounts.of(app)
+        var at = 1_000L
+        // The last letters of the bottom row are typed too seldom to say anything of them.
+        repeat(5_200) { i ->
+            at += 230
+            counts.press(place, letters[i % (letters.length - 2)], Touch(0.05f, 0.1f), at)
+        }
+        for ((pair, n) in misses) repeat(n) { counts.word(counts.mark(place), "${pair[1]}${pair[1]}", "${pair[0]}${pair[1]}", putRight = true) }
+        repeat(940) { counts.word(counts.mark(place), "a", "a", putRight = false) }
+        // Once more, sideways: the page offers the choice.
+        val turned = place.copy(sideways = !place.sideways)
+        repeat(300) { i -> at += 260; counts.press(turned, letters[i % letters.length], Touch(0f, 0f), at) }
+        counts.await()
     }
 }

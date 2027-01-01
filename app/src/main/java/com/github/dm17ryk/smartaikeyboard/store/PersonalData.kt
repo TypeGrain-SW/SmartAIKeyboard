@@ -726,7 +726,11 @@ class PersonalData @VisibleForTesting internal constructor(
                     executor = executor,
                     unlocked = { UserManagerCompat.isUserUnlocked(app) },
                     textDirs = textDirsIn(app.filesDir),
-                    alsoForget = { LongPressPicks.of(app).clear() },
+                    alsoForget = {
+                        LongPressPicks.of(app).clear()
+                        // The counts of My typing (#1179). Ones left on the disk throw, so the forget all is made again at the next start.
+                        check(TypingCounts.of(app).forget()) { "typing counts left" }
+                    },
                     letGoOf = { TypingPrefs(app).markDictionaryChanged() },
                 )
                 if (!UserManagerCompat.isUserUnlocked(app)) {

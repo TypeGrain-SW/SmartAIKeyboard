@@ -32,6 +32,9 @@ import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
+import kotlin.math.abs
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
 import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -598,6 +601,9 @@ class LlmKeyboardService : InputMethodService() {
         currentCorrector()?.lowerFollowsShortForm(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
+
+    /** The counts of My typing (#1179). */
+    private val typingCounts by lazy { TypingCounts.of(this) }
     /**
      * How long a key, a pick or a report waits for the editor (#782), in every mode: past it, reads give
      * null and the readers that would write by them go the safe way ([ReadLimit.refusing]).
@@ -701,6 +707,8 @@ class LlmKeyboardService : InputMethodService() {
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
+        learner.countsIn = { if (countsHere()) touchPlace?.let(typingCounts::mark) else null }
+        learner.onWordStayed = typingCounts::word
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         // A word left before its dictionary is loaded waits for it (#1003).
         learner.language = { session.typedInLanguage ?: currentLangCode() }
@@ -811,6 +819,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipStoreExpiry)
             mainHandler.removeCallbacks(keysCheck)
             // The field's last learning is in (super.onDestroy): saved now, on the personal data's thread.
+            typingCounts.save()
             if (::correctors.isInitialized) correctors.saveNow()
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
@@ -968,6 +977,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.finish(fieldText, stays = true)
         // What was learned is saved now, on the personal data's thread (#736): the app may be killed hidden.
         if (::correctors.isInitialized) correctors.saveNow()
+        typingCounts.save()
         RelayLogs.onKeyboardHidden(this)
         // The dev self-update (#338) and the release updater (#335); nothing in the Play build (#180).
         Distribution.onKeyboardHidden(this)
@@ -3066,12 +3076,41 @@ class LlmKeyboardService : InputMethodService() {
             val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
             DebugLog.event("key", *fields.toTypedArray())
         }
+        countKey(ev)
         // What the key tells of the token is noted once the key is handled (#742): the word a Space or Enter ends is logged while
         // the key is handled, still as part of the token, so in an editor that gives no text the last word of an address is hidden.
         try {
             typeKey(ic, ev)
         } finally {
             noteKeyToken(ev)
+        }
+    }
+
+    /** Where the letter keys are now, for the counts of My typing (#1179); null before the first page. */
+    private var touchPlace: TouchPlace? = null
+
+    /**
+     * Whether this field counts for My typing (#1179): only where the keyboard learns and logs, so never in a password, e-mail, web
+     * address or private field, in incognito, with learning off, in dictated text, or in an address typed in any other field.
+     */
+    private fun countsHere(): Boolean =
+        session.learningEnabled && !fieldHadIncognito && !fieldDictated && !tokenInAddress && !session.wordInEmail
+
+    /** Counts the key for My typing (#1179): in memory, a few lookups; the files are written when the keyboard hides. */
+    private fun countKey(ev: DynamicKeyboardView.KeyEvent) {
+        if (ev.special == SpecialKey.SHIFT) return
+        val place = touchPlace
+        if (place == null || mode != Mode.ALPHA || !countsHere()) return typingCounts.pause()
+        when (ev.special) {
+            null -> {
+                val letter = ev.text?.let { Casing.of(place.lang).lower(it) }?.singleOrNull()?.takeIf(Char::isLetter)
+                val touch = ev.touch
+                if (letter == null || touch == null) typingCounts.pause()
+                else typingCounts.press(place, letter, touch, ev.upAt ?: SystemClock.uptimeMillis())
+            }
+            SpecialKey.SPACE -> typingCounts.space(place)
+            SpecialKey.DELETE -> typingCounts.delete(SystemClock.uptimeMillis())
+            else -> typingCounts.pause()
         }
     }
 
@@ -3707,6 +3746,25 @@ class LlmKeyboardService : InputMethodService() {
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
+        touchPlace = touchPlaceOf(code, shown)
+    }
+
+    /** The place the presses on [shown], the letter page of [code], count in (#1179): the one there is while nothing of it changed. */
+    private fun touchPlaceOf(code: String, shown: KeyboardSpec): TouchPlace {
+        val area = KeyboardWindow.area(this)
+        val place = TouchPlace(
+            lang = code,
+            layout = languages.firstOrNull { it.id == code }?.layout.orEmpty(),
+            rows = shown.letterRows.map { row -> row.keys.mapNotNull { it.label.singleOrNull()?.lowercaseChar() }.joinToString("") }.filter { it.isNotEmpty() },
+            tablet = area.tablet,
+            sideways = area.widthPx > area.heightPx,
+            keys = when {
+                shown.largeKeys -> TouchPlace.Keys.LARGE
+                abs(dyn.rowStretch(shown) - 1.0) > 0.01 -> TouchPlace.Keys.STRETCHED
+                else -> TouchPlace.Keys.STANDARD
+            },
+        )
+        return touchPlace?.takeIf { it == place } ?: place
     }
 
     /** Where the letter keys of [shown] are, a page drawn from its layout file's [standard] page. */

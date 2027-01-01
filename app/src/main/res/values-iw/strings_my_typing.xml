@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- My typing (#1179). Not yet read by a native speaker. -->
+    <string name="my_typing_title">ההקלדה שלי</string>
+    <string name="my_typing_desc">באיזו תדירות אתם פוגעים במקשים, ואיפה אתם מפספסים</string>
+    <string name="my_typing_intro">נספר בטלפון הזה מההקלדה שלכם. המספרים האלה נשארים בטלפון הזה. שום דבר לא נספר בשדות סיסמה, דואר אלקטרוני, כתובות אינטרנט ושדות פרטיים, וגם לא במצב אנונימי.</string>
+    <string name="my_typing_learning_off">האפשרות "ללמוד מההקלדה שלי" כבויה, ולכן שום דבר חדש לא נספר.</string>
+    <string name="my_typing_empty">עדיין יש מעט מדי לחיצות. המספרים יופיעו אחרי כ-200 לחיצות, ומקש אחרי כ-40.</string>
+    <string name="my_typing_failed">לא ניתן היה לקרוא את המספרים.</string>
+    <string name="my_typing_words_section">מילים שתוקנו</string>
+    <string name="my_typing_words">מילים שהמקלדת תיקנה והשארתם כך: %1$s מתוך %2$s.</string>
+    <string name="my_typing_hits_section">לחיצות שפגעו</string>
+    <string name="my_typing_hits">%1$s מהלחיצות שלכם פגעו במקש הנכון.</string>
+    <string name="my_typing_hits_note">מחושב לפי תיקונים. פספוס שאיש לא תיקן אינו נראה.</string>
+    <string name="my_typing_keys_section">המקשים שמפספסים הכי הרבה</string>
+    <string name="my_typing_keys_none">אין מקש שמפספסים לעתים קרובות.</string>
+    <string name="my_typing_key">%1$s: פספוס %2$s מתוך %3$s, לרוב אל %4$s (%5$s)</string>
+    <string name="my_typing_left">משמאל</string>
+    <string name="my_typing_right">מימין</string>
+    <string name="my_typing_up">בשורה שמעל</string>
+    <string name="my_typing_down">בשורה שמתחת</string>
+    <string name="my_typing_map_note">ככל שהצבע חזק יותר, מפספסים את המקש יותר. החץ מראה לאן פגעה האצבע. אות חיוורת: עדיין מעט מדי לחיצות.</string>
+    <string name="my_typing_map_desc">המקלדת שלכם עם המקשים שמפספסים הכי הרבה. %1$s</string>
+    <string name="my_typing_speed_section">מהירות הקלדה</string>
+    <string name="my_typing_speed">בין %1$s ל-%2$s אותיות בדקה</string>
+    <string name="my_typing_speed_over">יותר מ-%1$s אותיות בדקה</string>
+    <string name="my_typing_speed_note">הזמן הרגיל מאות אחת לאות הבאה. הפסקות לא נספרות.</string>
+    <string name="my_typing_since">נספר מאז %1$s. ככל שמקלידים עוד, ללחיצות ישנות יש פחות משקל.</string>
+    <string name="my_typing_delete">מחיקת המספרים האלה</string>
+    <string name="my_typing_delete_note">המילים שנלמדו נשארות. "לשכוח את כל מה שנלמד" מוחק גם את המספרים האלה.</string>
+    <string name="my_typing_delete_title">למחוק את המספרים האלה?</string>
+    <string name="my_typing_delete_message">הספירות של כל השפות יימחקו מהטלפון הזה. אי אפשר לבטל פעולה זו.</string>
+    <string name="my_typing_delete_yes">מחיקה</string>
+    <string name="my_typing_delete_failed">לא הכול נמחק. נסו שוב.</string>
+    <string name="search_words_my_typing">סטטיסטיקה, מהירות, דיוק, פספוסים, שגיאות הקלדה, מספרים</string>
+</resources>
