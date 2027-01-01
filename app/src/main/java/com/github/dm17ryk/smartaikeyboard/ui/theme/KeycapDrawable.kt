@@ -622,10 +622,10 @@ class KeycapDrawable(
     private fun takesPictures() = hasPictures && depth <= 0f && shadow <= 0f
 
     /** The cap in [b] as it is now: [lay] draws each part that stays as it is, between them goes what the press changes. */
-    private inline fun drawInParts(canvas: Canvas, skin: SkinCapPainter, b: android.graphics.Rect, lay: (Int, (Canvas) -> Unit) -> Unit) {
+    private inline fun drawInParts(canvas: Canvas, skin: SkinCapPainter, b: android.graphics.Rect, lay: (KeyPart, (Canvas) -> Unit) -> Unit) {
         rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
         face.set(b.left + inset, b.top + topInset, b.right - inset, b.bottom.toFloat())
-        if (skin.drawsUnder) lay(KeyPictures.UNDER) { c ->
+        if (skin.drawsUnder) lay(KeyPart.UNDER) { c ->
             skin.drawBehind(c, skin.outline.at(CapOutline.SIDE, rect, cornerRatio))
             skin.drawUnder(c, skin.outline.at(CapOutline.FACE, face, cornerRatio))
         }
@@ -633,10 +633,10 @@ class KeycapDrawable(
         fill.color = faceColor(press)
         part(canvas, CapOutline.FACE, face, radius(face), fill)
         val dark = skin.followsPress == SkinCapPainter.Press.DARK
-        lay(KeyPictures.OVER) { c -> drawFaceBelow(c, 0f); if (!dark) drawFaceAbove(c, plainLip) }
+        lay(KeyPart.OVER) { c -> drawFaceBelow(c, 0f); if (!dark) drawFaceAbove(c, plainLip) }
         if (dark) {
             skin.drawPressed(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
-            lay(KeyPictures.TOP) { c -> drawFaceAbove(c, plainLip) }
+            lay(KeyPart.TOP) { c -> drawFaceAbove(c, plainLip) }
         }
         drawCapLights(canvas)
     }
