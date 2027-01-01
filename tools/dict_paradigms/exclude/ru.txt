@@ -1125,28 +1125,10 @@
 частушкой
 # Found by the tests: "платёжкой" holds back the slip "платёжеой" of "платёжной" (FormNearWordTest).
 платежкой
-# Forms older than the rule of #788 that are a recorded pair ("а не", "вы будете", "не нужны"), where the spaces missed
-# in the pair (1 in 100) are more than the form's own uses (#1213), and that are no word, a "не" written together, or a
-# word the keyboard does not change where it is typed right (words/real_forms_ru.tsv). A form it would change there
-# ("мы согнём" is not "мы с огнём") stays in the list, whatever the totals say:
+# The forms issue #1213 names, each two words with the space missed ("а не", "вы будете", "не нужны"). Rule: a form older
+# than that of #788 is left out for its missed space only when it is no word or #1213 names it; every real word stays.
 ане
 выбудете
 ненужны
 ненужна
 ненужен
-амы
-затри
-водно
-томили
-томатам
-несилён
-амой
-разно
-анам
-головане
-томного
-несильна
-играна
-хлебана
-мерена
-нестрашны
