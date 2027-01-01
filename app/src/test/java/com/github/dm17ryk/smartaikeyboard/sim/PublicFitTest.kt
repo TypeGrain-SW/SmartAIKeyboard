@@ -267,6 +267,12 @@ class PublicFitTest {
     }
 
     @Test
+    fun `when every row has too few letters they take the rate of all rows together`() {
+        val extra = clean(base.copy(spacePlaces = places(extra = listOf("top", "middle", "bottom").associateWith { rate(5, 50) }))).spacePlaces!!.extraAfter
+        for (r in extra.values) assertEquals(0.1, r.rate, 1e-9)
+    }
+
+    @Test
     fun `the wrong keys with their touch are no more than the wrong keys`() {
         // The review's numbers: 24, in three cells across and one along.
         val wrong = linkedMapOf("inWordsWithOneSlip" to 24, "inWordsWithSeveral" to 0, "withTheirTouch" to 24)
@@ -310,7 +316,7 @@ class PublicFitTest {
             val what = "round $round: $missed, $apart, $extra, ${m.touchCounts}"
             for (r in p.missedAfter.values + p.extraAfter.values) {
                 assertTrue(what, r.count <= r.of)
-                assertTrue(what, r.rate > 0 && (r.rate < 1 || r.rate == c.missedSpace.rate))
+                assertTrue(what, r.rate > 0 && (r.rate < 1 || r.rate == c.missedSpace.rate || (r.rate == 1.0 && p.extraAfter.values.all { it.of < PublicFit.MIN_ROW })))
             }
             assertTrue(what, c.missedSpace.rate <= 1)
             val mean = p.missedAfter.values.sumOf { it.rate * it.of } / maxOf(1, p.missedAfter.values.sumOf { it.of })

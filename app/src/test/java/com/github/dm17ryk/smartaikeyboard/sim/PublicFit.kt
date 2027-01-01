@@ -91,12 +91,20 @@ internal object PublicFit {
         }
     }
 
-    /** Spaces too many by row; a row with fewer than [MIN_ROW] letters gets the rate of the others together, or the guess when there are none. */
+    /** Spaces too many by row; a row with fewer than [MIN_ROW] letters gets the rate of the others together, or of all rows together when none has so many. */
     private fun extraAfter(rows: Map<String, Rate>): Map<String, Rate> {
         val written = rows.mapValues { total(it.value) }
         val own = written.values.filter { it.of >= MIN_ROW }
-        val all = if (own.isEmpty()) TypistFitter.PRIOR_SPACE else own.sumOf { it.rate * it.of } / own.sumOf { it.of }
-        return written.mapValues { (_, r) -> if (r.of >= MIN_ROW) r else few(r.of, all) }
+        val of = written.values.sumOf { it.of }
+        val count = written.values.filter { it.of > 0 }.sumOf { if (it.few) FEW else it.count.toDouble() }
+        val all = when {
+            own.isNotEmpty() -> own.sumOf { it.rate * it.of } / own.sumOf { it.of }
+            count > 0 -> minOf(1.0, count / of)
+            // No letters, or not one space too many: the guess, at most one in so many.
+            else -> minOf(TypistFitter.PRIOR_SPACE, 1.0 / maxOf(1, of))
+        }
+        // The count stays beside the rate of all: the rate is worked out from the counts of all rows.
+        return written.mapValues { (_, r) -> if (r.of >= MIN_ROW) r else r.copy(rate = all, fromData = false) }
     }
 
     /**
