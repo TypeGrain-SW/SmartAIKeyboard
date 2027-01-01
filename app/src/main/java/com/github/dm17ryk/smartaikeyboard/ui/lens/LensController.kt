@@ -60,6 +60,8 @@ class LensController(
     private val size: LensSize = LensSize(),
     /** The labels the keys lay out but do not draw (blank keys, #50): the lens shows them all the same. */
     private val unseen: () -> List<View> = { emptyList() },
+    /** Runs the taking of the keys' picture, the keys dressed for those labels while it lasts. */
+    private val picturing: (take: () -> Unit) -> Unit = { it() },
 ) {
     /** The lens while a finger is down. */
     private class Open(
@@ -381,14 +383,16 @@ class LensController(
         }
         bitmap.eraseColor(0)
         val canvas = Canvas(bitmap)
-        host.draw(canvas)
         // Into the picture only (#1178): the views stay as they are, so nothing shows on the keyboard and a screen
         // reader hears of no change.
-        unseen().forEach { view ->
-            canvas.save()
-            canvas.moveTo(view, host)
-            view.draw(canvas)
-            canvas.restore()
+        picturing {
+            host.draw(canvas)
+            unseen().forEach { view ->
+                canvas.save()
+                canvas.moveTo(view, host)
+                view.draw(canvas)
+                canvas.restore()
+            }
         }
         return bitmap
     }

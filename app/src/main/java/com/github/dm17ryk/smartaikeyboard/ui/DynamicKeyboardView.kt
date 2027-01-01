@@ -562,6 +562,11 @@ class DynamicKeyboardView(
         longPressed = ::doHapticLong,
         voice = { lensVoice },
         unseen = { blankLabels.filter { it.isAttachedToWindow } },
+        picturing = { take ->
+            reportBlankInk(pictured = true)
+            take()
+            reportBlankInk(pictured = false)
+        },
     )
 
     private val scaledDensity: Float get() = density * context.resources.configuration.fontScale
@@ -678,6 +683,9 @@ class DynamicKeyboardView(
 
     /** The labels blank keys lay out but do not draw (#50), the comma's and the full stop's too: the lens draws them. */
     private val blankLabels = mutableListOf<TextView>()
+
+    /** The capital's drop each blank label's face would have been told with its box ([reportLegendInk]). */
+    private val blankDrops = HashMap<TextView, Int>()
     /** Every key label of the page, fitted to one size clear of the corner hints (#266). */
     private val legends = mutableListOf<KeyLegend>()
     /** The labels of the large keys layout (#387) and how far down each capital is moved now, in px ([dropCapital]). */
@@ -984,6 +992,7 @@ class DynamicKeyboardView(
         container.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         letterViews.clear()
         blankLabels.clear()
+        blankDrops.clear()
         legends.clear()
         capitalShift.clear()
         largeCaps.clear()
@@ -1291,13 +1300,15 @@ class DynamicKeyboardView(
             largeCaps[tvMain] = cap
             cap.largeKey = true
         }
+        // A blank label too: it is placed as a drawn one is, which the lens shows (#1178).
+        if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         if (blankPage()) {
             // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes. A screen
             // reader leaves out what is not drawn: the key itself has the name.
             tvMain.alpha = 0f
             blankLabels += tvMain
             cell.contentDescription = displayMain(k.label)
-        } else if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
+        }
         cap.onFaceMoved = { dy ->
             tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0) + (rimShift[tvMain] ?: 0f)
             corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
@@ -2163,9 +2174,12 @@ class DynamicKeyboardView(
      * shade under the legend ([KeycapDrawable.followsLegend]) reaches a large key's larger, lower letters too.
      * The letters' box, from the resting face's middle: the label is centred on it, a large key's lower.
      */
-    private fun reportLegendInk(tv: TextView, drop: Int) {
+    private fun reportLegendInk(tv: TextView, drop: Int, pictured: Boolean = false) {
         val (cap, labelDrop) = legendShades[tv] ?: return
-        val shown = tv.text.toString()
+        // A blank key's face has no letter to make way for, but in the lens's picture ([pictured]).
+        val blank = tv in blankLabels
+        if (blank) blankDrops[tv] = drop
+        val shown = if (pictured || !blank) tv.text.toString() else ""
         val styled = tv as? StyledLegendView
         // A ring glyph is laid out by the key, not on the text's line: the shade keeps its own size.
         if (shown.isEmpty() || styled?.letterStyle == LetterStyle.RINGS) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
@@ -2966,6 +2980,11 @@ class DynamicKeyboardView(
         for (tv in legendShades.keys) if (tv !in letters) reportLegendInk(tv, 0)
     }
 
+    /** Tells the blank keys' faces where their labels are, or with [pictured] false that none is drawn (#1178). */
+    private fun reportBlankInk(pictured: Boolean) {
+        for ((tv, drop) in blankDrops) reportLegendInk(tv, drop, pictured)
+    }
+
     /**
      * Tells each large key's face that follows its label ([KeycapDrawable.followsLegend]) the box its label takes
      * with Shift off and on together, each form at its size and place then (#669): a glint's dot keeps clear of
@@ -2975,6 +2994,7 @@ class DynamicKeyboardView(
         val paint = Paint()
         for (tv in largeCaps.keys) {
             val (cap, labelDrop) = legendShades[tv] ?: continue
+            if (tv in blankLabels) continue
             val legend = legends.firstOrNull { it.main === tv } ?: continue
             if ((tv as? StyledLegendView)?.letterStyle == LetterStyle.RINGS) continue
             val box = RectF()

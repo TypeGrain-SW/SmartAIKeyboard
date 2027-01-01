@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,6 +112,12 @@ class BlankKeysTest {
         var seen: Pair<List<Pair<String, IntArray>>, List<String>>? = null
         on(style, device, language) { k ->
             val keys = k.keysContainer
+            fun drawn(): IntArray {
+                val picture = Bitmap.createBitmap(keys.width, keys.height, Bitmap.Config.ARGB_8888)
+                keys.draw(Canvas(picture))
+                return IntArray(keys.width * keys.height).also { picture.getPixels(it, 0, keys.width, 0, 0, keys.width, keys.height) }
+            }
+            val before = drawn()
             val shown = k.keyboardView.lensTargetsForTests.toList().map { target ->
                 assertTrue(k.keyboardView.lensForTests.showAt({ it === target }))
                 val frame = checkNotNull(k.keyboardView.lensForTests.frame)
@@ -125,6 +132,7 @@ class BlankKeysTest {
                 target.label() to pixels
             }
             k.keyboardView.closeLens()
+            assertArrayEquals("the keys after the lens", before, drawn())
             seen = shown to legends(k, language)
         }
         return checkNotNull(seen)
@@ -141,9 +149,12 @@ class BlankKeysTest {
             Triple(Device.PHONE, "he", lettered),
             Triple(Device.TABLET8, "en", lettered),
             Triple(Device.PHONE, "en", lettered.withLargeKeys().withNumberRow(true)),
+            // Skins whose faces make way for a letter, and lift one with a tail (#598).
+            Triple(Device.PHONE, "ru", lettered.withSkin(checkNotNull(Skins.byId("watch_dial")))),
+            Triple(Device.PHONE, "ru", lettered.withSkin(checkNotNull(Skins.byId("pearl_rose")))),
         )
         for ((device, language, style) in shapes) {
-            val what = "$device $language large=${style.largeKeysLayout}"
+            val what = "$device $language large=${style.largeKeysLayout} ${style.skin}"
             val (with, _) = lenses(style, device, language)
             val (blank, left) = lenses(style.copy(blankKeys = true), device, language)
             assertTrue("$what: the comma and the full stop are picked too", with.map { it.first }.containsAll(listOf(",", ".")))
