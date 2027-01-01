@@ -126,6 +126,31 @@ class TypedAgainRestartTest {
         assertEquals("David David ", field.text.toString())
     }
 
+    @Test
+    fun `the correction of a message that was sent does not go into the next one`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete("David ok ".length)
+        assertEquals("", field.text.toString())
+        type("Hi")
+        field.setText("")
+        restart()
+        type("Davidk ")
+        assertEquals("David ", field.text.toString())
+    }
+
+    @Test
+    fun `a restart while the word is typed again keeps it`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete("David ok ".length)
+        assertEquals("", field.text.toString())
+        type("davi")
+        restart()
+        type("dk ")
+        assertEquals("davidk ", field.text.toString())
+    }
+
     private fun moveTo(info: EditorInfo) {
         service.onFinishInputView(true)
         service.onFinishInput()

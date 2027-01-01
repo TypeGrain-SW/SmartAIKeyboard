@@ -271,12 +271,12 @@ class LearningJunkTest {
         typeAgainOverRestart()
         send()
         session.fieldStarted()
-        time += AutocorrectSession.TYPED_AGAIN_MS - 1
+        time += TypedAgain.TYPED_AGAIN_MS - 1
         type("клавиаткрв ")
         assertEquals("клавиаткрв ", editor.toString())
         send()
         session.fieldStarted()
-        time += AutocorrectSession.TYPED_AGAIN_MS
+        time += TypedAgain.TYPED_AGAIN_MS
         type("клавиаткрв ")
         assertEquals("клавиатура ", editor.toString())
     }
@@ -321,6 +321,92 @@ class LearningJunkTest {
             session.reset()
             editor.text.setLength(0)
         }
+    }
+    /** "клавиаткрв" is corrected, something typed after it (so Backspace deletes, no undo), and the correction deleted. */
+    private fun correctedAndDeleted(before: String = "") {
+        type("${before}клавиаткрв да ")
+        assertTrue("corrected: $editor", editor.toString().startsWith("${before}клавиатур"))
+        repeat(editor.toString().length - before.length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals(before, editor.toString())
+    }
+    @Test
+    fun `in one open field a word typed again stays however long ago it was corrected (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        type("клавиаткрв да ")
+        time += 60 * 60_000L
+        repeat("клавиатура да ".length) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        time += 60 * 60_000L
+        type("клавиаткрв ")
+        assertEquals("and for the rest of the field", "клавиаткрв клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a restart while the word is being typed again keeps the choice, whatever its letters and capitals (#1230)`() {
+        for ((first, rest) in listOf("клавиатк" to "рв ", "Кл" to "авиаткрв ", "К" to "лавиаткрв ")) {
+            correctedAndDeleted()
+            type(first)
+            session.restarted()
+            type(rest)
+            assertEquals(first + rest, editor.toString())
+            send(readable = false)
+            session.fieldStarted()
+            session.fieldOf(null)
+        }
+    }
+
+    @Test
+    fun `a field restarted after every key keeps the choice (#1230)`() {
+        type("клавиаткрв да ")
+        session.restarted()
+        repeat("клавиатура да ".length) {
+            session.onBackspace { editor.deleteBefore(1) }
+            session.restarted()
+        }
+        for (ch in "клавиаткрв") {
+            type(ch.toString())
+            session.restarted()
+            session.restarted()
+        }
+        // Typed on after the last restart: checked at the Space.
+        repeat(1) { session.onBackspace { editor.deleteBefore(1) } }
+        session.restarted()
+        type("в ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    /** The app's Send: the field is emptied and restarted. */
+    private fun appSends() {
+        editor.finishComposing()
+        editor.text.setLength(0)
+        session.restarted()
+    }
+
+    @Test
+    fun `a saved correction does not go over to the next message (#1230)`() {
+        // Another word in progress, a field emptied of it, and a field emptied of the text before the deleted word.
+        for ((before, typedThen) in listOf("" to "ка", "" to "кла", "вот " to "")) {
+            correctedAndDeleted(before)
+            type(typedThen)
+            appSends()
+            type("клавиаткрв ")
+            assertTrue("$before|$typedThen: $editor", editor.toString().startsWith("клавиатур"))
+            send(readable = false)
+            session.fieldStarted()
+            session.fieldOf(null)
+        }
+    }
+
+    @Test
+    fun `a word in progress with nothing of the correction forgets it at a restart (#1230)`() {
+        correctedAndDeleted("вот ")
+        type("ну")
+        session.restarted()
+        repeat(2) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertTrue("corrected: $editor", editor.toString().startsWith("вот клавиатур"))
     }
     /** The cursor put into the "и", and "т" picked from its strip. */
     @Test

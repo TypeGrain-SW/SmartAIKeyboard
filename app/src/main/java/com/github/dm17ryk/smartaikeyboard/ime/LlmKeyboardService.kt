@@ -2520,6 +2520,8 @@ class LlmKeyboardService : InputMethodService() {
         if (newSelStart == 0 && newSelEnd == 0 && session.hasLeftWord && (emptied || fieldEmpty())) session.forgetLeftWord()
         // Not where the user deleted it all: what they type again is meant (#1191).
         if (newSelStart == 0 && newSelEnd == 0 && session.remembersPrefixes && (emptied || movedByOthers && fieldEmpty())) session.forgetPrefixes()
+        // The app emptied the field (its Send): a correction being deleted there is not typed again in the next message (#1230).
+        if (newSelStart == 0 && newSelEnd == 0 && session.carriesOver && (emptied || movedByOthers && fieldEmpty())) session.fieldEmptied()
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return

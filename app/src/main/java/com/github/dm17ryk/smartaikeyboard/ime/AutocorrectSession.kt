@@ -141,7 +141,7 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
         set(value) {
-            if (value && !field) forgetTypedAgain() // what was typed privately holds nowhere else (#1230)
+            if (value && !field) typedAgain.forget() // what was typed privately holds nowhere else (#1230)
             field = value
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
@@ -553,31 +553,24 @@ class AutocorrectSession(
         undoneBehind.clear()
         unsplitHere.clear()
         forgetPrefixes()
-        overAtRestart = null // the word being typed again was in that field
-        if (!learningEnabled) forgetTypedAgain()
+        typedAgain.fieldStarted(learningEnabled)
     }
 
-    /**
-     * A field of [app] starts: what was typed again in place of its correction holds over a restart and in the next fields
-     * of the same app, for [TYPED_AGAIN_MS] (#1230). In memory only, and nothing is kept of a field that learns nothing.
-     */
-    fun fieldOf(app: String?) {
-        if (app == null || app != typedAgainApp) forgetTypedAgain()
-        typedAgainApp = app
-    }
-
-    private fun forgetTypedAgain() {
-        fixedHere.clear()
-        meant.clear()
-    }
+    /** A field of [app] starts: what was typed again holds in it only when it is the app it was typed in (#1230). */
+    fun fieldOf(app: String?) = typedAgain.fieldOf(app)
 
     /** The app restarted the field: [reset], but a correction the user is deleting to type its word again is still known (#1230). */
     fun restarted() {
-        val over = (if (word.isNotEmpty()) madeOver else erased) ?: overAtRestart
+        val read = typedAgain.carriesOver
+        typedAgain.restarted(currentWord, if (read) target.textBefore(ADDRESS_LOOKBACK)?.toString() else null, if (read) target.textAfter(1)?.toString() else null)
         reset()
-        overAtRestart = over
     }
 
+    /** Something typed again may still be carried over, so an emptied field is worth telling of ([fieldEmptied]). */
+    val carriesOver: Boolean get() = typedAgain.carriesOver
+
+    /** The app emptied the field (its Send): what was being typed again went with it (#1230). */
+    fun fieldEmptied() = typedAgain.fieldEmptied()
     /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
      * ([sentenceStartsAfter]): not after "e.g. " or "Wait... ", whatever the field asks for.
@@ -749,35 +742,8 @@ class AutocorrectSession(
     /** The corrections behind an elided part that were undone in this field (#410): these words have no journal entry to tell. */
     private val undoneBehind = HashSet<Pair<String, String>>()
 
-    /** A correction that put [auto] in, at [at] by the [clock]. */
-    private class Fixed(val auto: String, val at: Long)
-    /** The corrections made in this app of late, by the word typed, in lower case: for a word typed again in place of its correction ([typedAgain]). */
-    private val fixedHere = HashMap<String, Fixed>()
-    /** The words typed again in place of their corrections, in lower case, and when they last were (#1230). */
-    private val meant = HashMap<String, Long>()
-    /** The app [fixedHere] and [meant] are of. */
-    private var typedAgainApp: String? = null
-    /** [madeOver] or [erased] as the app restarted the field, for the word typed or picked up next. */
-    private var overAtRestart: String? = null
-    /** The word in the text that the word being typed is made from, letters deleted from its end, all of them too (#918); null for a new word. */
-    private var madeOver: String? = null
-    /** [madeOver] of the word whose last letter Backspace has just taken, for the word typed next in its place. */
-    private var erased: String? = null
-
-    /**
-     * The user deleted the correction [auto] of [typed] and typed the same word again: it was meant, so it stays (#918).
-     * An undo tells the same ([rejectedHere]), but it is gone once something is typed after the correction.
-     * Once typed again it holds for every other word, as after an undo (#1078); a capital still may go in.
-     */
-    private fun typedAgain(typed: String, auto: String): Boolean {
-        val word = typed.lowercase()
-        val other = auto.lowercase()
-        if (word != other && meant[word].let { it != null && ofLate(it) }) return true
-        return madeOver?.lowercase() == other && fixedHere[word].let { it != null && it.auto == other && ofLate(it.at) }
-    }
-
-    private fun ofLate(at: Long): Boolean = clock() - at < TYPED_AGAIN_MS
-
+    /** The words typed again in place of their corrections (#918, #1230). */
+    private val typedAgain = TypedAgain { clock() }
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -1202,9 +1168,7 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
-        madeOver = if (existing == null) erased ?: overAtRestart else overAtRestart?.takeIf { it.startsWith(existing) } ?: existing
-        erased = null
-        overAtRestart = null
+        typedAgain.begins(existing)
         if (existing == null) return 0
         // Typed again: it waits anew once finished (#641).
         if (waiting.lastOrNull()?.word?.committed == existing) waiting = waiting.dropLast(1)
@@ -1440,7 +1404,7 @@ class AutocorrectSession(
             // The letters after a period that made the word before it an address are all gone (#774).
             if (word.isEmpty()) {
                 correctionBack()
-                erased = madeOver
+                typedAgain.erasedAll { target.textBefore(1)?.isNotEmpty() == true }
             }
             noteWordKind()
             onWordChanged(currentWord)
@@ -1554,7 +1518,7 @@ class AutocorrectSession(
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
         wordStart = target.cursorKept()?.minus(word.length)
-        if (word.isEmpty()) erased = madeOver
+        if (word.isEmpty()) typedAgain.erasedAll { target.textBefore(1)?.isNotEmpty() == true }
         noteWordKind()
         onWordChanged(currentWord)
         return true
@@ -1720,8 +1684,7 @@ class AutocorrectSession(
         beforeLetters = false
         replacesUndone = false
         pickedUp = null
-        madeOver = null
-        erased = null
+        typedAgain.wordEnded()
         word.setLength(0)
         touches.clear()
         previousWords = emptyList()
@@ -1883,11 +1846,11 @@ class AutocorrectSession(
         val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
-        if (auto != null) fixedHere[typed.lowercase()] = Fixed(auto.lowercase(), clock())
+        if (auto != null) typedAgain.corrected(typed, auto)
         // It holds for the rest of the field, as after an undo (#1078).
-        else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) {
+        else if (result?.autoCorrection?.let { typedAgain.keeps(typed, it) } == true) {
             onTakenBack(typed)
-            meant[typed.lowercase()] = clock()
+            typedAgain.confirmed(typed)
         }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
@@ -2096,7 +2059,7 @@ class AutocorrectSession(
         // Typed while the dictionary loaded, or in another language: "col·legi" is no typo of an English word (#994).
         if (typed.any { it in WordMarks.letters } && hasUncheckedMark(typed)) return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
-        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain(typed, auto)) return null
+        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain.keeps(typed, auto)) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto, result.casing).takeIf { it != typed }
@@ -2779,8 +2742,6 @@ class AutocorrectSession(
         private val STRAY_SCRIPTS = setOf(UnicodeScript.CYRILLIC, UnicodeScript.HEBREW)
         /** How far back the text glued before a word is read to tell whether it is an address (#411). */
         private const val ADDRESS_LOOKBACK = 64
-        /** How long a word typed again in place of its correction is left alone in the same app (#1230). */
-        internal const val TYPED_AGAIN_MS = 5 * 60_000L
         /** Characters that glue words into an identifier, a user name, an address or a path (#370). */
         private const val IDENTIFIER_GLUE = "_@＠﹫/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
