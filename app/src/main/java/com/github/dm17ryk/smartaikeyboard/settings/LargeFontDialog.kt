@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
+import android.text.method.ScrollingMovementMethod
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -24,7 +25,8 @@ import kotlin.math.roundToInt
  * The library holds a title to two lines and a button to one, and cuts the rest with "…". Here a button's
  * label wraps, and everything above the buttons (title, text, and a field or other view of the dialog's own)
  * is one scrolling area, so that the buttons keep their own place below it, with the keyboard open too. A
- * dialog with a list is the exception: a list scrolls by itself and stays as the library lays it out.
+ * dialog with a list is the exception: a list scrolls by itself and stays as the library lays it out, and
+ * its title scrolls on its own when it is too long.
  */
 // AlertDialogLayout is the library's own; only its public view methods are overridden.
 @SuppressLint("RestrictedApi")
@@ -55,8 +57,24 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (large) keepButtonsInView(widthMeasureSpec, heightMeasureSpec)
+        if (large) {
+            keepButtonsInView(widthMeasureSpec, heightMeasureSpec)
+            leaveListRoom(heightMeasureSpec)
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /**
+     * A list's dialog keeps its title above the list, where the library gives it all it asks for: a long
+     * one (a learned word is a title) takes at most two fifths of the height, and scrolls in that.
+     */
+    private fun leaveListRoom(heightMeasureSpec: Int) {
+        if (scroll() != null || MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) return
+        val title = findViewById<TextView>(androidx.appcompat.R.id.alertTitle) ?: return
+        val most = MeasureSpec.getSize(heightMeasureSpec) * 2 / 5
+        if (title.maxHeight == most) return
+        title.maxHeight = most
+        title.movementMethod = ScrollingMovementMethod.getInstance()
     }
 
     private fun wrap(text: TextView) {

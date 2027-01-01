@@ -16,7 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.limit
 import com.github.dm17ryk.smartaikeyboard.screenshots.onSmallPhone
 import com.github.dm17ryk.smartaikeyboard.screenshots.roomFor
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -48,6 +50,24 @@ class LargeFontDialogRoomTest {
 
     @Test
     fun `in Hebrew on 360x720`() = check("iw", 720)
+
+    /** As a learned word's actions: the word, up to 64 letters, is the title of a list. */
+    @Test
+    fun `a long title leaves a list its room`() = onSmallPhone("ru", 2f) { activity ->
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle("достопримечательность".repeat(3))
+            .setItems(arrayOf("Изменить", "Забыть", "Никогда не предлагать")) { _, _ -> }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        idle()
+        dialog.limit(roomFor(640, false))
+        val density = activity.resources.displayMetrics.density
+        val list = dialog.listView
+        assertTrue("the list shows ${shown(list) / density} dp", shown(list) >= 96 * density)
+        val title = dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)!!
+        val hidden = title.layout.height > title.height - title.compoundPaddingTop - title.compoundPaddingBottom
+        assertTrue("the rest of the title can be scrolled to", !hidden || title.canScrollVertically(1))
+    }
 
     private fun check(language: String, screen: Int) {
         val found = mutableListOf<String>()
