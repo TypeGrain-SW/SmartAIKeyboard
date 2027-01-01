@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import java.io.File
 import kotlin.math.hypot
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,8 +13,9 @@ import org.junit.Test
 class TouchedSlipTest {
 
     /** [typed] with every key hit in its middle, but the one that differs from [meant], hit [lean] key widths towards the right key. */
-    private fun touches(lang: String, typed: String, meant: String, lean: Double): List<Touch?> {
-        val keys = TestData.geometry(lang)
+    private fun touches(lang: String, typed: String, meant: String, lean: Double): List<Touch?> = touches(TestData.geometry(lang), typed, meant, lean)
+
+    private fun touches(keys: KeyGeometry, typed: String, meant: String, lean: Double): List<Touch?> {
         return typed.indices.map { i ->
             if (typed[i] == meant[i]) Touch(0f, 0f) else {
                 val from = keys.center(typed[i])!!; val to = keys.center(meant[i])!!
@@ -87,6 +90,36 @@ class TouchedSlipTest {
                     .correct("bkotted", "he", touches("en", "bkotted", "blotted", 0.4)).autoCorrection
             }
             if (on != off) wrong += "fixed to $fixed: $on, without the rule $off"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** One fix by hand is enough to leave the word alone (#1227), as for the rules beside this one. */
+    @Test
+    fun `a fix made once by hand stands in the way`() {
+        val me = PersonalModel("en").also { it.learnFix("bkotted", "booted") }
+        val on = TestData.corrector("en", withNames = true, withAbbreviations = true).also { it.personal = me }
+        assertEquals(null, on.correct("bkotted", "he", touches("en", "bkotted", "blotted", 0.4)).autoCorrection)
+    }
+
+    /** The same lean on every row (#1227): the keys of a narrow last row are so near that a press near the middle costs little. */
+    @Test
+    fun `a press near the middle of a key decides nothing on a narrow row either`() {
+        val rows = TestData.letterRows(File("src/main/assets/layouts/dvorak.xml"))
+        val dvorak = Languages.buildCorrector(
+            TestData.source("en").rules, TestData.lexicon("en"), rows, TestData.shiftKey("en"), Corrector.Config(),
+            bigrams = TestData.bigrams("en"), misspellings = TestData.misspellings("en"), spellingSlips = TestData.spellingSlips("en"),
+        )
+        val wrong = ArrayList<String>()
+        for ((corrector, keys, words) in listOf(
+            Triple(TestData.corrector("ru"), TestData.geometry("ru"), "иорем морем,джиси джими"),
+            Triple(dvorak, KeyGeometry(rows, TestData.shiftKey("en")), "tojen token,cooje cooke,wenue venue"),
+        )) for (pair in words.split(",")) {
+            val (typed, meant) = pair.split(" ")
+            for (lean in listOf(0.02, 0.15, 0.3)) {
+                val got = corrector.correct(typed, null, touches(keys, typed, meant, lean)).autoCorrection
+                if (got != meant.takeIf { lean > 0.2 }) wrong += "$typed at $lean: $got"
+            }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }

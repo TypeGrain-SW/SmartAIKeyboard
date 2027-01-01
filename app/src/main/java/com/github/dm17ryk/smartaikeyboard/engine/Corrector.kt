@@ -6,6 +6,7 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.ln
 
 /**
@@ -122,6 +123,11 @@ class Corrector(
          * and changed none of 12,272 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
          */
         val touchedSlipCost: Double = 0.8,
+        /**
+         * How many key widths towards the right key that press must lean at least. Between keys a whole width apart [touchedSlipCost]
+         * asks for as much; on a narrow row it alone let a press in the very middle count (#1227).
+         */
+        val touchedSlipLean: Double = 0.2,
         /** How much more such a reading must cost ([slipsOf]) than the word one key away ([touchedSlipCost]). */
         val touchedSlipLead: Double = 0.7,
         /** Score lead over the unknown typed word that the word one key away needs for it ([touchedSlipCost]): with less, real words the dictionary lacks changed. */
@@ -1832,8 +1838,8 @@ class Corrector(
                         noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                 } ?: usualVerdict
                 // Only where nothing goes in by any other reading, a word one key away that was hit towards the right one may
-                // (#849): it fills a gap and never takes another correction's place, nor that of a fix the user confirmed by hand. A bold setting never lowers its lead.
-                val filled = if (read.text != null || usual.text != null || trusted.isNotEmpty()) null else pickAutoCorrection(lower, pickable, search.maxCost,
+                // (#849): it fills a gap and never takes another correction's place, and one fix by hand leaves the word alone (#1227). A bold setting never lowers its lead.
+                val filled = if (read.text != null || usual.text != null || learned.isNotEmpty()) null else pickAutoCorrection(lower, pickable, search.maxCost,
                     typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                     noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord,
                     ownScore = typedScore + maxOf(0.0, -boldness))
@@ -3502,7 +3508,7 @@ class Corrector(
 
     /**
      * Whether the press of the one letter where [typed] differs from [word] leaned so far towards [word]'s key that it costs under
-     * [Config.touchedSlipCost] by the press alone: no learned habit and no usual aim of the user makes it so.
+     * [Config.touchedSlipCost] by the press alone, and at least [Config.touchedSlipLean]: no learned habit and no usual aim of the user makes it so.
      */
     private fun hitTowards(typed: String, word: String, touches: List<Touch?>?): Boolean {
         if (touches?.size != typed.length || word.length != typed.length) return false
@@ -3512,7 +3518,8 @@ class Corrector(
         val (tx, ty) = geometry.center(typed[i]) ?: return false
         val px = tx + touch.dx * geometry.keyWidth
         val py = ty + touch.dy * geometry.keyWidth
-        return 0.5 + 0.5 * ((px - ix) * (px - ix) + (py - iy) * (py - iy) - (px - tx) * (px - tx) - (py - ty) * (py - ty)) < config.touchedSlipCost
+        val lean = ((px - tx) * (ix - tx) + (py - ty) * (iy - ty)) / hypot(ix - tx, iy - ty) / geometry.keyWidth
+        return lean >= config.touchedSlipLean && 0.5 + 0.5 * ((px - ix) * (px - ix) + (py - iy) * (py - iy) - (px - tx) * (px - tx) - (py - ty) * (py - ty)) < config.touchedSlipCost
     }
 
     /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
