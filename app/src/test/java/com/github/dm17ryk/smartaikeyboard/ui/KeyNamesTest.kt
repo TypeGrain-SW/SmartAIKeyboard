@@ -147,7 +147,9 @@ class KeyNamesTest {
                 } else {
                     assertEquals("$what: a tap sends one key: $tapped", 1, tapped.count { !it.startsWith("down ") })
                 }
-                assertTrue("$what: not clickable for a screen reader", key.createAccessibilityNodeInfo().isClickable)
+                val node = key.createAccessibilityNodeInfo()
+                assertTrue("$what: not clickable for a screen reader", node.isClickable)
+                assertTrue("$what: its node has no name", !node.contentDescription.isNullOrBlank())
                 val offered = key.createAccessibilityNodeInfo().actionList.mapNotNull { it.label?.toString() }
                 val extras = built.keyboard.lensTargetsForTests.single { it.view === touched }.extras()
                 assertEquals("$what: the long press's characters", extras, offered)
@@ -172,15 +174,16 @@ class KeyNamesTest {
         shift.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)
         assertEquals("Shift off", shift.contentDescription)
 
-        val e = built.keys.first { it.contentDescription == "e" }
+        val e = built.keys.first { it.createAccessibilityNodeInfo().contentDescription?.toString() == "e" }
         fun offered() = e.createAccessibilityNodeInfo().actionList.filter { it.label != null }
         val small = offered()
         assertTrue("e offers nothing", small.isNotEmpty())
         built.take()
         e.performAccessibilityAction(small.last().id, null)
         assertEquals(listOf("down e", "${small.last().label} auto=false"), built.take())
-        // As Shift shows them.
+        // As Shift shows them, and the key's name with them.
         click(shift)
+        assertEquals("E", e.createAccessibilityNodeInfo().contentDescription.toString())
         assertEquals(small.map { it.label.toString().uppercase() }, offered().map { it.label.toString() })
     }
 

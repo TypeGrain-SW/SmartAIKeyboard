@@ -961,6 +961,8 @@ class DynamicKeyboardView(
 
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(host, info)
+            // A character's key is named by what it types now, Shift and all.
+            if (target.character && info.contentDescription == null) info.contentDescription = target.label()
             info.isClickable = true
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
             if (isShift) {
@@ -1366,12 +1368,13 @@ class DynamicKeyboardView(
         // A blank label too: it is placed as a drawn one is, which the lens shows (#1178).
         if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         if (blankPage()) {
-            // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes.
+            // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes. A screen
+            // reader leaves out what is not drawn: the key itself has the name.
             tvMain.alpha = 0f
             blankLabels += tvMain
+            cell.contentDescription = displayMain(k.label)
         }
-        // A screen reader takes the key as one thing, named by what it types: the click is on it (#1214).
-        cell.contentDescription = displayMain(k.label)
+        // A screen reader takes the key as one thing (#1214, [KeyClicks]), not its label and corner sign each.
         tvMain.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         cap.onFaceMoved = { dy ->
             tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0) + (rimShift[tvMain] ?: 0f)
@@ -3458,7 +3461,7 @@ class DynamicKeyboardView(
         val dropsWithFit = fits && largeCaps.isEmpty()
         letterViews.forEach { v ->
             v.mainLabel.showText(displayMain(v.base))
-            v.root.contentDescription = v.mainLabel.text
+            if (v.root.contentDescription != null) v.root.contentDescription = v.mainLabel.text
             if (!dropsWithFit) dropCapital(v.mainLabel)
             v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(displayAlt(it)) } }
         }
