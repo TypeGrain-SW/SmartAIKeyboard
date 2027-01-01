@@ -536,6 +536,23 @@ class DictationServiceTest {
     }
 
     @Test
+    fun `the panel opened again, and closed again, does not let the words in where the cursor went since`() {
+        for (closesAgain in listOf(false, true)) {
+            prefill("Hello there", 11)
+            stopAndClose()
+            select(0, 0)
+            keyboard.useTool(Tool.VOICE)
+            if (closesAgain) closePanel()
+            words("Last words.")
+            assertEquals("closed again: $closesAgain", "Hello there", text())
+            assertTrue("closed again: $closesAgain", saysMissing())
+            assertEquals(VoiceTyping.State.Off, voice().state)
+            closePanelIfOpen()
+            pause(5000)
+        }
+    }
+
+    @Test
     fun `words that fail after the panel closed are said to be missing`() {
         stopAndClose()
         phone.listener.onError(SpeechErrors.NETWORK)
