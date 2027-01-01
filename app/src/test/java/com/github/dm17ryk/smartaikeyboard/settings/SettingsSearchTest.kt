@@ -20,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
@@ -186,57 +187,109 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun `a setting built anew at once gets the screen reader's focus`() = builtAnewAtOnce { asked, _ ->
-        assertTrue(asked())
+    fun `a setting built anew at once gets the screen reader's focus`() = focusing { f ->
+        f.rebuild()
+        f.due()
+        assertTrue(f.rebuilt.given)
     }
 
     @Test
-    fun `a screen reader that moved on is not pulled back to a setting built anew`() = builtAnewAtOnce(movedOn = true) { asked, other ->
-        assertFalse(asked())
-        assertTrue(other.isAccessibilityFocused)
+    fun `a screen reader that moved on is not pulled back to a setting built anew`() = focusing { f ->
+        f.rebuild()
+        f.readerMovesOn()
+        f.due()
+        assertFalse(f.rebuilt.asked)
+    }
+
+    @Test
+    fun `a screen reader that moved on is not pulled back to a setting still there`() = focusing { f ->
+        f.step()
+        f.readerMovesOn()
+        f.due()
+        assertFalse(f.old.asked)
+    }
+
+    @Test
+    fun `a keyboard that moved on keeps its focus`() = focusing { f ->
+        assertTrue(f.other.requestFocus())
+        f.rebuild()
+        f.due()
+        assertFalse(f.rebuilt.asked)
+        assertTrue(f.other.isFocused)
+    }
+
+    @Test
+    fun `a setting built anew after the focus was given gets it too, once`() = focusing(touch = true) { f ->
+        f.due()
+        assertTrue("first", f.old.given)
+        f.rebuild()
+        assertTrue("second", f.rebuilt.given)
+        f.page.removeView(f.rebuilt)
+        f.next = Asked(f.page.context)
+        f.page.addView(f.next, 0)
+        f.step()
+        assertTrue("it has no ring: the test checks nothing", f.next.foreground is GradientDrawable)
+        assertFalse(f.next.asked)
+    }
+
+    /** A button that notes whether it was told to take the screen reader's focus, and whether it took it. */
+    private class Asked(context: Context) : Button(context) {
+        var asked = false
+        var given = false
+        override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+            val done = super.performAccessibilityAction(action, arguments)
+            if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) {
+                asked = true
+                given = given || done
+            }
+            return done
+        }
     }
 
     /**
-     * A setting the page builds anew before the focus is given (#1195); [movedOn]: the screen reader is on [check]'s other
-     * button by then. [check]'s asked: whether the new setting was told to take the screen reader's focus (the test
-     * window's next pass drops the focus itself again, so that is not what is looked at).
+     * A page whose setting [old] is pointed out, with [other] beside the scroll view, as the header's Back button is. The
+     * test window's next pass drops the screen reader's focus by itself, so what is looked at is what was asked.
      */
-    private fun builtAnewAtOnce(movedOn: Boolean = false, check: (asked: () -> Boolean, other: View) -> Unit) {
+    private class Focusing(a: Activity) {
+        val old = Asked(a)
+        val rebuilt = Asked(a)
+        val other = Button(a)
+        var next = rebuilt
+        val page = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(old) }
+        private val scroll = ScrollView(a).apply { addView(page) }
+
+        init {
+            a.setContentView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(other); addView(scroll) })
+            idle()
+            spotlight(scroll, old, again = { next })
+        }
+
+        /** A short step of the clock, short of the moment the focus is given. */
+        fun step() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        fun due() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SCROLLED_MS))
+
+        fun readerMovesOn() = assertTrue(other.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
+
+        fun rebuild() {
+            page.removeView(old)
+            page.addView(rebuilt, 0)
+            step()
+            assertTrue("it has no ring: the test checks nothing", rebuilt.foreground is GradientDrawable)
+        }
+    }
+
+    /**
+     * [touch]: touch mode, as under a screen reader's touch. Outside it Android itself hands a removed control's keyboard
+     * focus to the first one of the window, and there it is left.
+     */
+    private fun focusing(touch: Boolean = false, check: (Focusing) -> Unit) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
         systemAnimations(false) // else idle() runs the ring's pulses, and the clock with them
         shadowOf(app.getSystemService(AccessibilityManager::class.java)).apply {
             setEnabled(true)
             setTouchExplorationEnabled(true)
         }
-        Robolectric.buildActivity(Activity::class.java).use { c ->
-            val a = c.setup().get()
-            val old = Button(a)
-            val other = Button(a)
-            val page = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(old) }
-            val scroll = ScrollView(a).apply { addView(page) }
-            // The other control stands beside the scroll view, as the header's Back button does.
-            a.setContentView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(other); addView(scroll) })
-            idle()
-            var asked = false
-            val rebuilt = Button(a).apply {
-                accessibilityDelegate = object : View.AccessibilityDelegate() {
-                    override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-                        if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) asked = true
-                        return super.performAccessibilityAction(host, action, args)
-                    }
-                }
-            }
-            spotlight(scroll, old, again = { rebuilt })
-            page.removeView(old)
-            page.addView(rebuilt, 0)
-            // A short step of the clock, short of the moment the focus is given.
-            val main = shadowOf(Looper.getMainLooper())
-            main.idleFor(Duration.ofMillis(100))
-            assertTrue("it has no ring: the test checks nothing", rebuilt.foreground is GradientDrawable)
-            assertFalse("the focus was given already: the test checks nothing", asked)
-            if (movedOn) assertTrue(other.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
-            main.idleFor(Duration.ofMillis(SCROLLED_MS))
-            check({ asked }, other)
-        }
+        Robolectric.buildActivity(Activity::class.java).use { c -> check(Focusing(c.setup().get())) }
     }
 
     /** A screen reader and keys scroll without a touch. */

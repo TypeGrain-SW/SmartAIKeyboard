@@ -92,8 +92,16 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     var faded = false
     putRing(target)
-    // Built anew, it gets the ring while that lasts, not the focus: the user may have moved to another control since.
-    holdPlace(scroll, target, again) { rebuilt -> if (!faded) putRing(rebuilt) }
+    // Whether a setting built anew after the focus was given is to get it too (#1195): once.
+    var follow = false
+    holdPlace(scroll, target, again) { rebuilt ->
+        if (faded) return@holdPlace
+        putRing(rebuilt)
+        if (follow) {
+            follow = false
+            takeFocus(rebuilt)
+        }
+    }
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
             duration = PULSE_MS
@@ -117,13 +125,21 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
     scroll.postDelayed({
-        // Built anew meanwhile (#1195): the setting that has the ring now, unless the user is already on another
-        // control, on the page or in the header beside it.
-        val now = ringed
-        if (!now.isAttachedToWindow || (now !== target && scroll.rootView.holdsAccessibilityFocus())) return@postDelayed
-        now.requestFocus() // keyboard and switch access users
-        now.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        // The setting that has the ring now: it may be built anew already, or be about to be.
+        follow = !ringed.isAttachedToWindow || takeFocus(ringed)
     }, FOCUS_DELAY_MS)
+}
+
+/**
+ * Moves the keyboard's and the screen reader's focus to [view], unless either of them is on another control of the
+ * window by now: then the user has moved on, and it is left there. False when it was left.
+ */
+private fun takeFocus(view: View): Boolean {
+    val root = view.rootView
+    if ((root.findFocus() ?: view) !== view || (!view.isAccessibilityFocused && root.holdsAccessibilityFocus())) return false
+    view.requestFocus() // keyboard and switch access users
+    view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    return true
 }
 
 /** Whether a screen reader is on this view or on one inside it. */
