@@ -719,7 +719,7 @@ class LlmKeyboardService : InputMethodService() {
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
-        session.onUndoneInToken = { restored, after -> learner.onUndone(restored, after = after, inToken = true) }
+        session.lessons = learner.lessons
         session.rejectedHere = learner::rejectedHere
         session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
@@ -4350,11 +4350,13 @@ class LlmKeyboardService : InputMethodService() {
         // takes the replaced word's place in the journal, which follows the text's order; what it teaches
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
+        // What the pick teaches waits for what follows the word in the field (#1229).
+        val follow = learner.lessons.word(now.textBefore + written, written.length, ic.getTextAfterCursor(CursorWord.READ_AFTER, 0)?.toString().orEmpty())
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
-                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, inToken = found.inToken),
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, follow = follow),
             now.textBefore, now.fieldStart,
-            fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
+            fix = found.learnedPick(item.text), head = found.headPick(item.text, id)?.copy(follow = follow),
         )
         showSuggestions(session.currentWord)
     }

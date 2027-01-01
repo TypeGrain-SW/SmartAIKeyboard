@@ -42,8 +42,6 @@ data class CursorWord(
     val fieldStart: Boolean = false,
     /** A period follows the word ("кв. 7"): a short form is not offered, its period is there (#795). */
     val periodAfter: Boolean = false,
-    /** It is a piece of a user name or a model number ("covid" of "covid-19"): a pick for it teaches nothing ([CodeToken], #1229). */
-    val inToken: Boolean = false,
 ) {
     /** How many of its characters are after the cursor. */
     val after: Int get() = word.length - before
@@ -100,7 +98,7 @@ data class CursorWord(
     fun headPick(picked: String, id: Int): CommittedWord? {
         if (ending.isEmpty()) return null
         val committed = learnedPick(picked)?.second ?: picked
-        return CommittedWord(checked, committed, corrected = false, touches = null, picked = true, id = id, startOfSentence = context == BigramModel.START, inToken = inToken)
+        return CommittedWord(checked, committed, corrected = false, touches = null, picked = true, id = id, startOfSentence = context == BigramModel.START)
     }
 
     /**
@@ -166,7 +164,7 @@ data class CursorWord(
             val textBefore = text.substring(0, start)
             val context = AutocorrectSession.previousWordOf(textBefore, atFieldStart = beforeWhole)
             return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole,
-                periodAfter = text.getOrNull(end) == '.', inToken = CodeToken.holds(text, start until end))
+                periodAfter = text.getOrNull(end) == '.')
         }
 
         /** Editing uses the same boundaries, including marks, without the corrector's exclusions. */

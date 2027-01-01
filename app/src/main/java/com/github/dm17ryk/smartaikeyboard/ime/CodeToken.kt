@@ -23,7 +23,7 @@ internal object CodeToken {
         return (start until end).any { marks(text, it) }
     }
 
-    private fun breaks(c: Char): Boolean = c.isWhitespace() || c in BREAKS
+    fun breaks(c: Char): Boolean = c.isWhitespace() || c in BREAKS
 
     private fun marks(text: CharSequence, i: Int): Boolean = when (val c = text[i]) {
         '_' -> true
