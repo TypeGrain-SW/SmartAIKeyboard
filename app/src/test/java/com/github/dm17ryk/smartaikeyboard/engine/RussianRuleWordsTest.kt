@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Russian nouns and verbs in -ся the list had no form of, chosen by a rule (#788), from
+ * Russian nouns, verbs and adjectives the list had no form of, chosen by a rule (#788), from
  * tools/dict_paradigms/seeds/ru.txt: known in their usual forms, and the forms that would take a common word's
  * fixes left out.
  */
@@ -24,6 +24,22 @@ class RussianRuleWordsTest {
         assertEquals(emptyList<String>(), forms.filterNot(ru::isKnown))
         for (previous in listOf(null, "и")) {
             assertEquals("$previous", emptyList<String>(), forms.filter { ru.correct(it, previous).autoCorrection != null })
+        }
+    }
+
+    @Test
+    fun `everyday verbs and adjectives are known in their forms and stay as typed`() {
+        val forms = listOf(
+            "затупить", "затупил", "затупила", "затупили", "затупит", "затупят", "промокать", "промокает", "зарычал",
+            "накидывает", "распиливать", "распиливаю", "перекачивает", "незатейливый", "незатейливая", "докучливые",
+            "сердобольная", "рассыпчатый", "рассыпчатые", "зигзагообразный",
+        )
+        assertEquals(emptyList<String>(), forms.filterNot(ru::isKnown))
+        for (previous in listOf(null, "и", "я", "он")) {
+            assertEquals("$previous", emptyList<String>(), forms.filter { ru.correct(it, previous).autoCorrection != null })
+        }
+        for ((typed, meant) in listOf("затупмл" to "затупил", "перекачивпет" to "перекачивает", "рассыпчптый" to "рассыпчатый")) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
     }
 
@@ -61,6 +77,8 @@ class RussianRuleWordsTest {
     private fun String.fold() = replace('ё', 'е')
     private val seeds = File(tools, "seeds/ru.txt").readLines(Charsets.UTF_8)
     private val ruleSeeds = words(seeds.dropWhile { "chosen by a rule (#788)" !in it })
+    private val verbSeeds = words(seeds.dropWhile { !it.startsWith("# Verbs (") }.drop(1).takeWhile { !it.startsWith("# Adjectives:") }).toSet()
+    private val adjectiveSeeds = words(seeds.dropWhile { !it.startsWith("# Adjectives:") }).toSet()
     private val excluded = words(File(tools, "exclude/ru.txt").readLines(Charsets.UTF_8)).map { it.fold() }.toSet()
     private val dictionary = File(TestData.assetsDir, "dict/ru.txt").readLines(Charsets.UTF_8)
     private val generated = words(dictionary.dropWhile { !it.startsWith("#generated") }.drop(1).takeWhile { !it.startsWith("#generated") })
@@ -74,8 +92,9 @@ class RussianRuleWordsTest {
         assertEquals("the seed's own form is missing", emptyList<String>(), ruleSeeds.filter { it !in listed && it.fold() !in excluded })
         // Another form of the same stem; only a few words have none ("контральто") or change their stem ("клубень", "клубня").
         val sorted = generated.map { it.fold() }.distinct().sorted()
+        val verbs = verbSeeds.map { it.fold() }.toSet()  // "сгрести", "сгреб"
         val alone = ruleSeeds.map { it.fold() }.filter { seed ->
-            val stem = seed.dropLast(if (seed.endsWith("ся") || seed.endsWith("сь")) 5 else 2).ifEmpty { seed }.let { if (it.length < 3) seed.take(3) else it }
+            val stem = seed.dropLast(if (seed.endsWith("ся") || seed.endsWith("сь")) 5 else if (seed in verbs) 3 else 2).ifEmpty { seed }.let { if (it.length < 3) seed.take(3) else it }
             val from = sorted.binarySearch(stem).let { if (it < 0) -it - 1 else it }
             sorted.subList(from, sorted.size).asSequence().takeWhile { it.startsWith(stem) }.none { it != seed }
         }
@@ -100,7 +119,8 @@ class RussianRuleWordsTest {
     fun `no everyday word loses to a word of the rule`() {
         val stems = ruleSeeds.map { it.fold() }.map { it.dropLast(if (it.endsWith("ся") || it.endsWith("сь")) 4 else 1) }.filter { it.length >= 4 }.toSet()
         val listed = generated.toHashSet()
-        fun added(word: String) = word in listed && word.fold().let { w -> (4..w.length).any { w.take(it) in stems } }
+        val verbsAndAdjectives = (verbSeeds + adjectiveSeeds).flatMap { ruleForms.getValue(it) }.toSet()
+        fun added(word: String) = word in verbsAndAdjectives || (word in listed && word.fold().let { w -> (4..w.length).any { w.take(it) in stems } })
         val top = words(dictionary.takeWhile { !it.startsWith("#generated") }.take(20000)).filter { w -> w.length >= 4 && w.all { it in 'а'..'я' } }.take(2000)
         assertEquals(2000, top.size)
         val geometry = TestData.geometry("ru")
@@ -120,6 +140,8 @@ class RussianRuleWordsTest {
         ruleSeeds.associateWith { seed ->
             val s = seed.fold()
             val forms = when {
+                seed in verbSeeds && !s.endsWith("ся") && !s.endsWith("сь") -> plainVerbForms(s)
+                seed in adjectiveSeeds -> ADJECTIVE_ENDINGS.map { s.dropLast(2) + it }
                 !s.endsWith("ся") && !s.endsWith("сь") -> (if (s.last() in "аяоеьйыи") s.dropLast(1) else s).let { stem -> NOUN_ENDINGS.map { stem + it } }
                 s.endsWith("оваться") && s.length > 10 -> VERB_ENDINGS.map { s.dropLast(7) + "у" + it } + PAST_ENDINGS.map { s.dropLast(4) + it }
                 s.length > 7 -> (VERB_ENDINGS + PAST_ENDINGS).map { s.dropLast(4) + it }
@@ -128,6 +150,12 @@ class RussianRuleWordsTest {
             (forms + s).distinct().flatMap { byFold[it].orEmpty() }
         }
     }
+
+    /** More than the real forms ("затупаю" too): only those of the list count. */
+    private fun plainVerbForms(verb: String): List<String> =
+        PRESENT_ENDINGS.flatMap { listOf(verb.dropLast(2) + it, verb.dropLast(3) + it) } + "ть л ла ло ли в".split(' ').map { verb.dropLast(2) + it } +
+            (if (verb.endsWith("овать") || verb.endsWith("евать")) PRESENT_ENDINGS.flatMap { listOf(verb.dropLast(5) + "у" + it, verb.dropLast(5) + "ю" + it) } else emptyList())
+
     private val counts = dictionary.takeWhile { !it.startsWith("#generated") }.filter { !it.startsWith("#") }
         .associate { it.substringBefore('\t') to it.substringAfter('\t').trim().toDouble() }
 
@@ -143,7 +171,7 @@ class RussianRuleWordsTest {
     @Test
     fun `no form of the rule is two words often written together by a missed space`() {
         // The pair data holds 1 in 26 of the corpus: a pair seen 20 times there loses 5 spaces, at 1 in 100.
-        assertEquals(emptyList<String>(), ruleForms.values.flatten().distinct().filter { (pairs[it] ?: 0) > 20 })
+        assertEquals(emptyList<String>(), (ruleForms.values.flatten().distinct() - PAIRS_THAT_ARE_WORDS).filter { (pairs[it] ?: 0) > 20 })
     }
 
     /** Forms older than the rule (#1213): "ане" is "а не", and a "не" written together is two words. */
@@ -160,23 +188,22 @@ class RussianRuleWordsTest {
     }
 
     /**
-     * The real words among the forms that are a recorded pair stay: "мы согнём" is not "мы с огнём" (#1213). A word of the
-     * list may be changed into another word (a word of the context), never split; one left out is not changed at all.
+     * The real words among the forms that are a recorded pair stay: "мы согнём" is not "мы с огнём" (#1213). None is split,
+     * and none is changed into another word, but for the changes of KNOWN_CHANGES, which are wrong too.
      */
     @Test
     fun `a real form typed right where it belongs is not changed`() {
         val lines = File(TestData.resourceDir, "words/real_forms_ru.tsv").readLines(Charsets.UTF_8).filter { it.isNotBlank() && !it.startsWith("#") }
         assertTrue("${lines.size}", lines.size > 70)
         val named = TestData.corrector("ru", withNames = true)
-        val changed = lines.mapNotNull { line ->
+        val changed = lines.flatMap { line ->
             val (form, before) = line.split('\t')
-            val wrong = before.split(' ').mapNotNull { previous ->
-                named.correct(form, previous.takeIf { it != "-" }).autoCorrection
-                    ?.takeIf { ' ' in it || !named.isKnown(form) }?.let { "$previous -> $it" }
+            before.split(' ').mapNotNull { previous ->
+                named.correct(form, previous.takeIf { it != "-" }).autoCorrection?.let { "$previous $form -> $it" }
             }
-            "$form: $wrong".takeIf { wrong.isNotEmpty() }
         }
-        assertEquals("changed where typed right", emptyList<String>(), changed)
+        assertEquals("changed where typed right", emptyList<String>(), (changed - KNOWN_CHANGES).sorted())
+        assertEquals("not changed any more, take it off the list", emptyList<String>(), (KNOWN_CHANGES - changed.toSet()).sorted())
     }
 
     @Test
@@ -226,6 +253,21 @@ class RussianRuleWordsTest {
 val NOUN_ENDINGS = " а я у ю о е ы и ь й ой ей ом ем ью ов ев ам ям ами ями ах ях".split(' ')
         val VERB_ENDINGS = "юсь ешься ется емся етесь ются йся йтесь ясь".split(' ')
         val PAST_ENDINGS = "ться лся лась лось лись".split(' ')
+        val PRESENT_ENDINGS = "ю у ешь ишь ет ит ем им ете ите ют ут ят ат й йте и ь ьте".split(' ')
+        val ADJECTIVE_ENDINGS = "ый ий ой ая яя ое ее ые ие ого его ому ему ым им ом ем ей ую юю ых их ыми ими".split(' ')
+
+        /** Real forms typed right that the keyboard changes into another word today: wrong, and not mended yet (the same before the verbs of #788). */
+        val KNOWN_CHANGES = (
+            "<s> амой -> мой; с амой -> мамой; эти амы -> дамы; у амы -> мамы; <s> анам -> нам; к анам -> нам; " +
+            "к асам -> часам; по асам -> часам; <s> вводу -> воду; в вводу -> воду; на вводу -> воду; " +
+            "за вводу -> воду; к вводу -> выводу; по вводу -> воду; по вторниками -> вторникам; мы выели -> вели; " +
+            "все выели -> вели; она делана -> сделана; работа делана -> сделана; эти домна -> дома; " +
+            "большие домна -> дома; старые домна -> дома; все домна -> дома; очень занятна -> занята; " +
+            "<s> ивам -> вам; к ивам -> вам; по ивам -> вам; благодаря ивам -> вам; я искажу -> скажу; " +
+            "не искажу -> скажу; в кеде -> еде; о кеде -> еде; к кеде -> еде; эти номы -> нормы; " +
+            "он пожалело -> пожалел; по средами -> средам; на ужи -> ужин; за ужи -> ужин; он упомянуло -> упомянул; " +
+            "по ядам -> рядам"
+            ).split("; ").toSet()
 
         /** Generated forms that are a recorded pair too, and stay: they are real words (#788, #1213). */
         val PAIRS_THAT_ARE_WORDS = (
