@@ -5,8 +5,8 @@ For #998. Only a debug build has it, and it is off until you choose it. How the 
 
 ## Before you start
 
-1. A phone with an arm64 processor. GigaAM (Russian and English) needs about 4 GB of memory or more, Hebrew about
-   3 GB.
+1. A phone with an arm64 processor. GigaAM (Russian and English) needs about 4 GB of memory or more, the light models
+   (Russian and English, Hebrew) about 2 GB.
 2. Install the debug build from the pull request's CI run (artifact `app-debug`). CI signs it with a key of its
    own, so sign it again with this PC's debug key first, the one the dev builds have. Then it goes over the dev build
    and keeps your settings and words (`-d`, because its version number is lower):
@@ -20,14 +20,22 @@ For #998. Only a debug build has it, and it is off until you choose it. How the 
    A phone with a GitHub token saved in the Debug settings puts the newest dev build back by itself when the
    keyboard hides. Remove the token there for the time of the try. Without one, this build does not update itself;
    install a dev build by hand afterwards.
-3. Copy the models (305 MB) from the PC. First only a check on the PC, then the copy:
+   The light models need the library of `native/tinyasr`, which is in CI's builds only once it is published. Until
+   then make the library and the app yourself:
+
+   ```
+   python native\tinyasr\build.py --out D:\Temp\tinyasr
+   .\gradlew.bat :app:assembleDebug -PtinyAsrNativeZip=D:\Temp\tinyasr\typegrain-tinyasr-1.zip -PtinyAsrNativeSha256=<the SHA-256 it printed>
+   ```
+
+3. Copy the models (317 MB; `-Model tiny` 39 MB, `-Model tinyhebrew` 42 MB) from the PC. First only a check on the PC, then the copy:
 
    ```
    tools\own_speech\push_models.ps1 -Device <serial> -CheckOnly
    tools\own_speech\push_models.ps1 -Device <serial>
    ```
 
-4. Settings > Debug > "Our own recognition (test)": choose **Russian and English**. The row must say "Files: all
+4. Settings > Debug > "Our own recognition (test)": choose **Russian and English** or **Russian and English, light**. The row must say "Files: all
    there and right" and "It can run on this phone". If not, it says why.
 5. Voice typing itself must be on: the first tap on the microphone asks for it, as always.
 
@@ -48,12 +56,14 @@ are in the debug log too (`voice`, `own_run`). Neither has a word of what you sa
 | 8 | A few names from your own words, in Russian | spell them as you do |
 | 9 | Whisper; then with music or a street behind you | say how much worse it gets |
 | 10 | Speak a short "да" or "yes" alone | not lose it |
-| 11 | Choose **Hebrew**, Hebrew keyboard, two sentences | show the words while you speak, and keep them at the pause |
+| 11 | Choose **Hebrew**, Hebrew keyboard, two sentences | write each after its pause, with punctuation |
 | 12 | Start a voice recorder or a call, then the microphone in the keyboard | say that the microphone is busy, not hang |
 | 13 | Take the microphone permission away in Android's settings, then tap the microphone | lead to the page that asks for it |
 | 14 | Use another app for more than two minutes, then "Look again" | say that the model was let go, with less memory than before |
 | 15 | Type right after dictating, and while the model loads | type as fast as always |
 | 16 | Choose **Off** | use the phone's own recognizer again |
+
+Do 1 to 10 with both choices for Russian and English: the light one should be faster and make a few more mistakes.
 
 ## What to write down
 

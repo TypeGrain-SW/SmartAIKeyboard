@@ -9,16 +9,16 @@ what was measured for the models themselves (#53). It is not part of the app and
 
 Needed, in folders outside the repository:
 
-- a model with its files (see `OwnModel.gigaAm` and `OwnModel.hebrew`); the speech detector
-  `silero_vad.int8.onnx` from sherpa-onnx's release `asr-models`; for Hebrew the pieces of words with their
-  scores (`piece<tab>score`), made from the model's `bpe.model`;
-- `sherpa-onnx-native-lib-win-x64-2.0.4.jar` from sherpa-onnx's release v2.0.4, its two DLLs unpacked;
+- a model with its files (see `OwnModel.gigaAm`, `OwnModel.tiny` and `OwnModel.tinyHebrew`); for GigaAM the
+  speech detector `silero_vad.int8.onnx` from sherpa-onnx's release `asr-models`;
+- for GigaAM `sherpa-onnx-native-lib-win-x64-2.0.4.jar` from sherpa-onnx's release v2.0.4, its two DLLs unpacked;
+  for the light models `typegrain_tinyasr.dll`, which `python native/tinyasr/build.py --host` makes;
 - `classes.jar` of the app's sherpa-onnx package (2.0.4), and `android.jar` of the SDK, as the classes name it;
 - sentences as 16 kHz 16-bit mono WAV files, and a list of them: `file<tab>text` in each line. We used 150
   sentences a language of [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0). Never use
   recordings of users.
 
-Compile `voice/own/*.kt`, `voice/SpeechLibrary.kt` and `OwnSpeechBench.kt` with kotlinc, `classes.jar` and
+Compile `voice/own/*.kt` (without `Microphone`, `OwnRecognition` and `OwnVoice`), `voice/SpeechLibrary.kt` and `OwnSpeechBench.kt` with kotlinc, `classes.jar` and
 `android.jar` on the class path. Then:
 
 ```
@@ -26,6 +26,11 @@ java -Djava.library.path=<folder of the DLLs> -cp <classes>;<kotlin-stdlib>;<cla
   com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechBenchKt
   gigaam <model's folder> <list> <results file> detector=<silero_vad.int8.onnx>
 ```
+
+For the light models: `tiny <folder> <list> <results file> language=ru` and `tinyhebrew ... language=he`. On the 150
+sentences they made 5.3 % wrong words in Russian and 16.7 % in Hebrew. With 64 words of the user, half of them names in
+the sentences and half not, 34 instead of 29 of 34 names were right in Russian and 25 instead of 17 of 32 in Hebrew,
+and none was put in wrongly. The library takes the first 64 words.
 
 The options are in the comment at the top of the file: the user's words, a part of the list, several
 sentences without a stop, quieter sound, and how soon it is ready after a cancel. Take care: it loads one

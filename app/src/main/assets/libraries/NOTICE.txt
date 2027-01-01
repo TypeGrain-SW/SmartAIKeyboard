@@ -140,6 +140,7 @@ Link: https://github.com/microsoft/onnxruntime
 Note: Built into sherpa-onnx; it runs the speech models. The file also has the notices for the software of others in it.
 
 Name: TinyASR
+Artifacts: native:tinyasr
 Files: tinyasr-licenses.txt
 By: dkaraush and the TinyASR contributors
 License: Apache License 2.0

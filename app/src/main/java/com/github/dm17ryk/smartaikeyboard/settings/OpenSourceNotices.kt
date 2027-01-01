@@ -31,7 +31,7 @@ data class Credit(
  * A credit is a paragraph (lines between blank lines) whose first line starts with "Name:". Each of
  * its lines is "Key: value"; an indented line continues the value above it. Keys: Name, By, License,
  * Link, and optionally License link, Note, Files (space-separated names in the NOTICE's folder) and
- * Artifacts (space-separated Gradle module patterns). Every other paragraph is prose for people and
+ * Artifacts (space-separated Gradle module patterns; native:<folder> for a library built from native/). Every other paragraph is prose for people and
  * is skipped. An unknown key is an error, so a typo cannot silently drop a license.
  */
 object OpenSourceNotices {
