@@ -218,6 +218,47 @@ class ContextEvalTest {
         }
     }
 
+    /**
+     * Words no list has, kept as typed and read again with the word after them (#414), on the sentences that did not choose
+     * [Corrector.Config.unknownSplitBackMargin] (every second one). Harm: held-out right words in the place of a word of a
+     * sentence. Fixed: two words of a sentence typed glued that stayed as typed.
+     */
+    @Test
+    fun splitUnknownByNextWord() {
+        for ((lang, least) in listOf("en" to 30, "ru" to 70, "he" to 140)) {
+            val c = TestData.corrector(lang)
+            val lexicon = TestData.lexicon(lang)
+            val slots = ArrayList<Triple<String, String, String>>()
+            var kept = 0; var fixed = 0; var wrong = 0
+            File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8).filterIndexed { i, _ -> i % 2 == 1 }.map(::spacedTokens).forEach { (w, spaced) ->
+                for (i in 0 until w.size - 1) {
+                    if (!spaced[i + 1]) continue
+                    val previous = previousOf(w, i)
+                    slots += Triple(previous, w[i], w[i + 1])
+                    if (i + 2 >= w.size || !spaced[i + 2] || lexicon.contains(w[i] + w[i + 1])) continue
+                    val r = c.correct(w[i] + w[i + 1], previous)
+                    if (r.autoCorrection != null) continue
+                    kept++
+                    val s = c.splitBack(r.typed, previous, w[i + 2], r)?.takeIf { it.made } ?: continue
+                    if (s.split == w[i] + " " + w[i + 1]) fixed++ else wrong++
+                }
+            }
+            val rnd = Random(SEED)
+            val harmed = ArrayList<String>()
+            val right = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8).map { it.trim().lowercase() }
+                .filter { it.length > 1 && it.all(Char::isLetter) && !lexicon.contains(it) }
+            for (word in right) {
+                val (previous, _, next) = slots[rnd.nextInt(slots.size)]
+                val r = c.correct(word, previous)
+                if (r.autoCorrection == null && c.splitBack(word, previous, next, r)?.made == true) harmed += "$previous [$word] $next"
+            }
+            println("SPLIT UNKNOWN BY NEXT WORD %s: glued pairs kept %d, then split right %d, wrong %d; right words split %d of %d %s".format(
+                lang, kept, fixed, wrong, harmed.size, right.size, harmed.take(5)))
+            assertTrue("$lang: right words split $harmed", harmed.size <= MAX_SPLIT_BY_NEXT_WORD)
+            assertTrue("$lang: glued pairs split right $fixed of $kept", fixed >= least)
+        }
+    }
+
     private fun tally(t: IntArray, c: Corrector, left: String, right: String, previous: String, expected: String) {
         t[1]++; if (c.tryMerge(left, right, previous) == expected) t[0]++
         t[3]++; if (c.tryMerge(left, right) == expected) t[2]++

@@ -672,6 +672,11 @@ class Corrector(
          */
         val splitBackMargin: Double = 6.0,
         /**
+         * The same for a word no list has ("מיזה" for "מי זה", #414), over the score it was kept with. In half of the eval
+         * sentences no right word and no word with a slip is split from 8 up; at 6 "tablecloth" and "книгас" are.
+         */
+        val unknownSplitBackMargin: Double = 8.0,
+        /**
          * Only a listed word rarer than this (log share of all words) typed with no capital of the user's may be two
          * words with the space missed ([missedSpace], #1200): "яне" is 0.01 in a million, "сним" 0.37, "мыс" 1.2, "атак" 2.7.
          */
@@ -3687,14 +3692,20 @@ class Corrector(
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
      * A name of the list typed with its capital inside a sentence is that name (#1081): the Czech "Toma" is no "Tom a", however
      * common "tom" and "a" are. Never [SplitBack.made] then.
+     *
+     * A word the dictionary lacks (#414) is weighed by [result], what [correct] gave for it after [context]: see [keptUnknown].
+     * Its two words need no pair evidence, but a higher lead ([Config.unknownSplitBackMargin]), and must also lead every
+     * reading of it as one word by [Config.autoMargin]: a slip ("книгас") is no missed space. Null without [result].
      */
-    fun splitBack(word: String, context: String?, next: String): SplitBack? {
+    fun splitBack(word: String, context: String?, next: String, result: Result? = null): SplitBack? {
         val model = bigrams ?: return null
         val w = word.lower()
         val n = next.lower()
-        if (!lexicon.contains(w) || keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
+        if (keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
+        val listed = lexicon.contains(w)
+        if (!listed && (result == null || !keptUnknown(w, result))) return null
         val start = context?.let { model.contextId(it) }
-        val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
+        val whole = if (listed) logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!! else result!!.typedScore + logProbOf(n)!!
         var best: String? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (i in 1 until w.length) {
@@ -3702,16 +3713,30 @@ class Corrector(
             val b = w.substring(i)
             val idA = lexicon.rank(a) ?: continue
             val idB = lexicon.rank(b) ?: continue
-            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || !model.hasPair(idA, idB)) continue
+            if (a in wordPrefixes || b in wordPrefixes || isElided(a, b) || listed && !model.hasPair(idA, idB)) continue
             val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
                 logProbInContext(idB, n)!! - config.alpha * config.splitCost
             if (score > bestScore) { bestScore = score; best = "$a $b" }
         }
         val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
+        if (!listed) {
+            val oneWord = result!!.suggestions.filter { it.kind != Kind.SPLIT && ' ' !in it.text }
+                .maxOfOrNull { it.score + logProbInContext(model.contextId(it.text.lower()), n)!! }
+            val clear = oneWord == null || bestScore - oneWord > config.autoMargin
+            return SplitBack(split, lead, made = clear && lead > config.unknownSplitBackMargin)
+        }
         val asName = word[0].isUpperCase() && context != BigramModel.START && properNouns.lookup(w) != null
         return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
     }
+
+    /**
+     * Whether the word [w] the dictionary lacks, kept as typed with [result], may still be two words once the next word is known
+     * ([splitBack]). A name, an abbreviation, a word drawn out, a compound and a word behind a prefix word ("незадолго") are meant as one.
+     */
+    private fun keptUnknown(w: String, result: Result): Boolean =
+        result.autoCorrection == null && result.typed.lower() == w && result.kept !in MEANT_AS_ONE &&
+            properNouns.lookup(w) == null && nounRules?.isCompound(w) != true
 
     /** Whether [word] alone is read as two words with the space missed, put in or offered ([missedSpace]): for the count over the whole list. */
     internal fun mayBeMissedSpace(word: String): Boolean = missedSpace(word.lower(), null, 0.0) != null
@@ -5185,6 +5210,8 @@ class Corrector(
         /** Less than any slip's cost: a word that costs this much less with the spelling slips took one ([byKeySlip]). */
         private const val KEY_SLIP_EPSILON = 1e-6
         private const val UNKNOWN_WORD_SCORE = -25.0
+        /** Words kept for what they are, never split by the next word ([keptUnknown]). */
+        private val MEANT_AS_ONE = setOf(Kept.NAME, Kept.ABBREVIATION, Kept.STRETCHED, Kept.PREFIXED, Kept.BLOCKED, Kept.OTHER_LANGUAGE)
         /** Shortest unknown word read as a longer word missing its last letter. */
         private const val MIN_TRUNCATED = 3
         /**

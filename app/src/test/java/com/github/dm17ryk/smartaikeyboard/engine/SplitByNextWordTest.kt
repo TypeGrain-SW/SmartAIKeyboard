@@ -106,6 +106,18 @@ class SplitByNextWordTest {
     }
 
     @Test
+    fun `a word no list has is split only by what the corrector gave for it, and never one the user kept (#414)`() {
+        val c = TestData.corrector("ru")
+        val result = c.correct("значатв", "многое")
+        assertNull(result.autoCorrection)
+        assertNull(c.splitBack("значатв", "многое", "политических"))
+        assertNull(c.splitBack("значатв", "многое", "вобщеее", result))
+        assertEquals("значат в", c.splitBack("значатв", "многое", "политических", result)!!.takeIf { it.made }?.split)
+        c.addUserWord("значатв")
+        assertNull(c.splitBack("значатв", "многое", "политических", result))
+    }
+
+    @Test
     fun `the lead says how far the split is ahead of the word`() {
         val s = ru.splitBack("такты", null, "думаешь")!!
         assertTrue(s.made)

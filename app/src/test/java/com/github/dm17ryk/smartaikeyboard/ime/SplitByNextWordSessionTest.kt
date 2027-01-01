@@ -208,4 +208,32 @@ class SplitByNextWordSessionTest {
         s.onBackspace { editor.deleteBefore(1) }
         assertEquals("it is howwe do", editor.toString())
     }
+
+    /** Types [text] with the corrector of [lang], and gives what the editor then holds. */
+    private fun typed(lang: String, text: String, set: (AutocorrectSession, Editor) -> Unit = { _, _ -> }): String {
+        val c = TestData.corrector(lang)
+        val editor = Editor()
+        val s = AutocorrectSession(editor) { c }
+        for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
+        set(s, editor)
+        return editor.toString()
+    }
+
+    @Test
+    fun `glued words no list has are split once the next word shows it, and Backspace puts them back (#414)`() {
+        for ((lang, glued, meant) in listOf(
+            Triple("he", "אפגוש אותךבשש וחצי ", "אפגוש אותך בשש וחצי "), Triple("ru", "многое значатв политических ", "многое значат в политических "),
+        )) {
+            assertEquals("before the next word", glued.substringBeforeLast(' ').substringBeforeLast(' ') + " ", typed(lang, glued.substringBeforeLast(' ').substringBeforeLast(' ') + " "))
+            assertEquals(meant, typed(lang, glued))
+            assertEquals(glued.trimEnd(), typed(lang, glued) { s, e -> s.onBackspace { e.deleteBefore(1) } })
+        }
+    }
+
+    @Test
+    fun `a right word no list has stays whole whatever follows it (#414)`() {
+        for ((lang, text) in listOf("en" to "over the smartwatchband is ", "ru" to "мне кому незадолго до ", "he" to "מעט יירד גשם ", "he" to "שאלתי מיזה הוא ")) {
+            assertEquals(text, typed(lang, text))
+        }
+    }
 }

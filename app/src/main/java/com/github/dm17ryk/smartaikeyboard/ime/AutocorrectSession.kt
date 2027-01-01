@@ -2567,8 +2567,7 @@ class AutocorrectSession(
     }
 
     /**
-     * The word before the one just finished, a dictionary word put in as typed with one space after
-     * it, split in two now that the word after it ([out], typed as [typed], followed by [trailing])
+     * The word before the one just finished, put in as typed with one space after it (a dictionary word, or one no list has, #414), split in two now that the word after it ([out], typed as [typed], followed by [trailing])
      * shows it was two words (#190): "атак" + "вообще" is "а так вообще" ([Corrector.splitBack]). The
      * word before is read in the context of the word before it, as the corrector reads every word.
      * Logged as `split_back` with the split's lead over the word, when it is made and when it leads
@@ -2588,7 +2587,10 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
+        // A word no list has is weighed by what the corrector gave for it, unless the user typed it back or the word before it changed (#414).
+        val after = p.readAfter(context)
+        val kept = p.result?.takeIf { !p.locked && after == (p.said ?: p.scoredAfter) }
+        val s = c.splitBack(p.typed, after, out, kept)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(
