@@ -113,6 +113,10 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   times or more together in the full FrequencyWords 2018 list, in both dictionaries, read by hand. Their size is those uses,
   so they get the forms both dictionaries have (as #703 fills a paradigm). Each form was measured before it went in: the times
   it is typed and changed against the slips of common words that land on it; those that cost more are in `exclude`.
+  After them come words chosen by a rule, not read one by one: nouns in both dictionaries seen 15 to 29 times over their
+  forms, and verbs in -ся in both dictionaries whose plain verb the list has, seen 5 times or more, or unseen when the plain
+  verb is imperfective, transitive and has 200 uses or more ("продуваются"). Nouns the hand read had left out stay out.
+  A form is in `exclude` when the sweep found a loss of 0.2 uses or more that is no smaller than its gain.
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
