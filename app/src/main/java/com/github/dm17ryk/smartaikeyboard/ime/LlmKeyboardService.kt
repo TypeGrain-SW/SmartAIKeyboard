@@ -1970,7 +1970,7 @@ class LlmKeyboardService : InputMethodService() {
             // A pick in pasted text can confirm a fix without a journal entry (#501).
             // End the message even then, but only log sent text for journaled words.
             if (learner.pending > 0) logFieldText("sent")
-            learner.finish(fieldText?.takeIf { it.isNotBlank() })
+            learner.finish(fieldText?.takeIf { it.isNotBlank() }, counts = !lastKeyDeleted)
         }
         fieldWindow = window
         return true
@@ -3092,6 +3092,9 @@ class LlmKeyboardService : InputMethodService() {
     /** Where the letter keys are now, for the counts of My typing (#1179); null before the first page. */
     private var touchPlace: TouchPlace? = null
 
+    /** The last key was Delete: a field empty now may have been emptied by it, its text not sent (#1179). */
+    private var lastKeyDeleted = false
+
     /**
      * Whether this field counts for My typing (#1179): only where the keyboard learns and logs, so never in a password, e-mail, web
      * address or private field, in incognito, with learning off, in dictated text, or in an address typed in any other field.
@@ -3102,6 +3105,7 @@ class LlmKeyboardService : InputMethodService() {
     /** Counts the key for My typing (#1179): in memory, a few lookups; the files are written when the keyboard hides. */
     private fun countKey(ev: DynamicKeyboardView.KeyEvent) {
         if (ev.special == SpecialKey.SHIFT) return
+        lastKeyDeleted = ev.special == SpecialKey.DELETE
         val place = touchPlace
         if (place == null || mode != Mode.ALPHA || !countsHere()) return typingCounts.pause()
         when (ev.special) {
@@ -3759,6 +3763,7 @@ class LlmKeyboardService : InputMethodService() {
             lang = code,
             layout = languages.firstOrNull { it.id == code }?.layout.orEmpty(),
             rows = shown.letterRows.map { row -> row.keys.mapNotNull { it.label.singleOrNull()?.lowercaseChar() }.joinToString("") }.filter { it.isNotEmpty() },
+            cased = shown.cased,
             tablet = area.tablet,
             sideways = area.widthPx > area.heightPx,
             keys = when {

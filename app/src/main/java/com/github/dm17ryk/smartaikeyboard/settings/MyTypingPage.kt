@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
 import com.github.dm17ryk.smartaikeyboard.engine.TouchTable
 import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -33,6 +34,7 @@ fun myTypingPage(host: SettingsHost): PageContent {
 private class MyTypingScreen(private val ctx: Context) {
     private val counts = TypingCounts.of(ctx)
     private val numbers = ctx.column()
+    private var capitals = false
     private val delete = ctx.button(R.string.my_typing_delete) { confirmDelete() }.apply { isEnabled = false }
 
     /** The tables by language; null until they are read. */
@@ -63,6 +65,7 @@ private class MyTypingScreen(private val ctx: Context) {
 
     private fun render(): Unit = numbers.run {
         removeAllViews()
+        capitals = StylePrefs.loadShown(ctx).uppercaseLegends
         if (!TypingPrefs(ctx).learnFromTyping) addView(ctx.bodyText(ctx.getString(R.string.my_typing_learning_off)))
         val all = tables.orEmpty()
         delete.isEnabled = all.isNotEmpty() || failed
@@ -115,31 +118,32 @@ private class MyTypingScreen(private val ctx: Context) {
         val worst = known.filter { it.missed >= LEAST_MISSES }.sortedByDescending { it.share }.take(MOST_KEYS)
         addView(ctx.section(R.string.my_typing_keys_section))
         val lines = worst.map { line(t, it) }
-        val casing = Casing.of(t.place.lang)
-        val label = { ch: Char -> casing.upper(ch.toString()) }
         val byKey = known.associateBy { it.key }
-        val marks = t.place.rows.flatMap { it.toList() }.associate { ch ->
+        val marks = t.place.rows.map { row -> row.map { ch ->
             val miss = byKey[ch]
-            label(ch) to LayoutPreview.Mark(
+            LayoutPreview.Mark(
                 strength = if (miss in worst) (miss!!.share / FULL_SHARE).coerceIn(0.1, 1.0).toFloat() else 0f,
                 towards = miss?.takeIf { it in worst }?.by?.firstOrNull()?.let { t.direction(ch, it.first) },
                 pale = miss == null,
             )
-        }
+        } }
         val said = if (lines.isEmpty()) ctx.getString(R.string.my_typing_keys_none) else lines.joinToString(". ")
         addView(
-            LayoutPreview(ctx).apply { showMarks(t.place.rows.map { row -> row.map(label) }, marks, ctx.getString(R.string.my_typing_map_desc, said)) },
+            LayoutPreview(ctx).apply { showMarks(t.place.rows.map { row -> row.map { label(t.place, it) } }, marks, ctx.getString(R.string.my_typing_map_desc, said)) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
         )
         addView(ctx.note(R.string.my_typing_map_note))
         if (lines.isEmpty()) addView(ctx.bodyText(said)) else lines.forEach { addView(ctx.bodyText(it)) }
     }
 
-    /** "А: missed 12 of 340, most often onto П (to the right)". */
+    /** The letter [ch] as the keyboard draws it without Shift: small, or a capital by the setting of the keys' look where the layout has capitals. */
+    private fun label(place: TouchPlace, ch: Char): String =
+        if (capitals && place.cased) Casing.of(place.lang).upper(ch.toString()) else ch.toString()
+
+    /** "а: missed 12 of 340, most often onto п (to the right)". */
     private fun line(t: TouchTable, miss: TouchTable.Miss): String {
-        val casing = Casing.of(t.place.lang)
         val bidi = BidiFormatter.getInstance()
-        fun key(ch: Char) = bidi.unicodeWrap(casing.upper(ch.toString()))
+        fun key(ch: Char) = bidi.unicodeWrap(label(t.place, ch))
         val onto = miss.by.first().first
         val way = when (t.direction(miss.key, onto)) {
             TouchTable.Direction.LEFT -> R.string.my_typing_left

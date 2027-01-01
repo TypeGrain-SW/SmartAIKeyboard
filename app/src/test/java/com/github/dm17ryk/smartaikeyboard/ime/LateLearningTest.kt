@@ -511,7 +511,7 @@ class LateLearningTest {
     fun `words waiting for the dictionary each keep the place they were typed in`() {
         for (moved in listOf(true, false)) {
             val counts = TypingCounts(java.io.File("unused"), java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }) { 1L }
-            val upright = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), tablet = false, sideways = false)
+            val upright = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), cased = true, tablet = false, sideways = false)
             var here: TouchPlace? = upright
             val where = ArrayList<Pair<String, Boolean>>()
             val p = Phone("ru")

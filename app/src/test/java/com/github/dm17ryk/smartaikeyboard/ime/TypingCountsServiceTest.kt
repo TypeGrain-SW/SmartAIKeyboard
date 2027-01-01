@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
@@ -219,5 +220,51 @@ class TypingCountsServiceTest {
         assertEquals("not all of it could be deleted", false, all)
         assertTrue(stuck.exists())
         assertEquals("made again at each start, it would delete what was learned since", false, PersonalStore.of(service).forgetAllPending())
+    }
+
+    private fun backspace(times: Int) = repeat(times) {
+        // A plain Delete goes out as a key event, which does not reach this field: the letter is taken here.
+        val before = field.text.toString()
+        val m = LlmKeyboardService::class.java.declaredMethods.first { it.name == "timedKey" && it.parameterCount == 1 }
+        m.isAccessible = true
+        m.invoke(service, DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        if (field.text.toString() == before) field.text.delete(before.length - 1, before.length)
+        report()
+    }
+
+    @Test
+    fun `a word deleted letter by letter and typed again is one word`() {
+        TypingPrefs(service).autocorrect = AutocorrectStrength.OFF
+        open()
+        type("превет ")
+        backspace(7)
+        assertEquals("", field.text.toString())
+        type("привет ")
+        service.onFinishInput()
+        assertEquals("привет ", field.text.toString())
+        assertEquals(1.0, tables().sumOf { it.words }, 0.0)
+    }
+
+    @Test
+    fun `a message sent counts its words, with the field emptied by the app`() {
+        open()
+        type("дом ")
+        field.setText("")
+        report()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        type("дома ")
+        service.onFinishInput()
+        assertEquals(2.0, tables().sumOf { it.words }, 0.0)
+    }
+
+    @Test
+    fun `a word picked up again is not counted, its letters may be the keyboard's`() {
+        open()
+        type("дом ")
+        backspace(2)
+        type("ма ")
+        service.onFinishInput()
+        assertEquals("дома ", field.text.toString().lowercase())
+        assertEquals(0.0, tables().sumOf { it.words }, 0.0)
     }
 }

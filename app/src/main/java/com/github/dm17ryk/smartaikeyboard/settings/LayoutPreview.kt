@@ -28,10 +28,10 @@ internal class LayoutPreview(context: Context) : View(context) {
     class Mark(val strength: Float, val towards: TouchTable.Direction?, val pale: Boolean = false)
 
     private var marked: List<List<String>>? = null
-    private var marks: Map<String, Mark> = emptyMap()
+    private var marks: List<List<Mark>> = emptyList()
 
-    /** Shows [rows] with the [marks] on their keys; a screen reader reads [description]. */
-    fun showMarks(rows: List<List<String>>, marks: Map<String, Mark>, description: String) {
+    /** Shows [rows] with the [marks] on their keys, one for each; a screen reader reads [description]. */
+    fun showMarks(rows: List<List<String>>, marks: List<List<Mark>>, description: String) {
         marked = rows
         this.marks = marks
         contentDescription = description
@@ -76,7 +76,7 @@ internal class LayoutPreview(context: Context) : View(context) {
             val top = r * key * KEY_HEIGHT
             row.forEachIndexed { i, label ->
                 val x = left + i * key
-                val mark = marks[label]
+                val mark = marks.getOrNull(r)?.getOrNull(i)
                 if (mark != null && mark.strength > 0f) {
                     fill.alpha = (FILL_LEAST + (FILL_MOST - FILL_LEAST) * mark.strength).toInt()
                     canvas.drawRoundRect(x + gap, top + gap, x + key - gap, top + key * KEY_HEIGHT - gap, round, round, fill)

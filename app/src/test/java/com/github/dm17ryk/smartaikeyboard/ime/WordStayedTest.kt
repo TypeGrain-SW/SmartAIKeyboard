@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
 import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ import java.util.concurrent.Executors
 /** Which words the learner tells the counts of My typing (#1179): those that stayed, each once. */
 class WordStayedTest {
     private val ru: Corrector = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
-    private val place = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), tablet = false, sideways = false)
+    private val place = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), cased = true, tablet = false, sideways = false)
     private val counts = TypingCounts(File("unused"), Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }) { 1L }
     private val told = ArrayList<Triple<String, String, Boolean>>()
     private var counting = true
@@ -80,7 +81,7 @@ class WordStayedTest {
         fun loaded() { dictionary = ru; learner.onLoaded("ru", ru) }
     }
 
-    private val english = TouchPlace("en", "en", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), tablet = false, sideways = false)
+    private val english = TouchPlace("en", "en", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), cased = true, tablet = false, sideways = false)
 
     @Test
     fun `a word that waited for its dictionary is told where it was typed, not where the keys are by then`() {
@@ -136,5 +137,51 @@ class WordStayedTest {
         l.learner.onReplaced(CommittedWord("толь", "только", corrected = false, touches = null, picked = true), "", true, null)
         l.learner.finish("только")
         assertEquals(listOf("ru" to "дома", "ru" to "толь"), l.where)
+    }
+
+    @Test
+    fun `a word deleted and typed again is one word`() {
+        commit("превет")
+        commit("привет")
+        learner.finish("привет")
+        assertEquals(listOf(Triple("привет", "привет", false)), told)
+    }
+
+    @Test
+    fun `a pick over a corrected word blames no key, over a word as typed the one pressed`() {
+        fun pick(over: String, word: String) =
+            learner.onReplaced(CommittedWord(over, word, corrected = false, touches = null, picked = true), "", true, null)
+        commit("дпм", "дом", corrected = true)
+        pick("дом", "дым")
+        learner.finish("дым")
+        assertEquals("о was never pressed", emptyList<Any>(), told)
+        commit("дпм")
+        pick("дпм", "дом")
+        learner.finish("дом")
+        assertEquals(listOf(Triple("дпм", "дом", false)), told)
+    }
+
+    @Test
+    fun `a word put back that was not typed so blames no key`() {
+        // The undo of a later change puts a correction back, not what was typed.
+        commit("дпм", "дом", corrected = true)
+        learner.onUndone("дом", null, 0)
+        learner.finish("дым")
+        assertEquals(emptyList<Any>(), told)
+    }
+
+    @Test
+    fun `a word of two parts with one part mended by hand is not told as that part`() {
+        commit("кто-тл")
+        learner.finish("кто-то")
+        assertEquals(emptyList<Any>(), told)
+    }
+
+    @Test
+    fun `a letter picked with the lens is blamed for nothing`() {
+        val hit = Touch(0f, 0f)
+        learner.onCommitted(CommittedWord("дпм", "дом", corrected = true, touches = listOf(hit, Touch(0f, 0f, picked = true), hit)))
+        learner.finish("дом")
+        assertEquals(listOf(Triple("дпм", "дпм", true)), told)
     }
 }

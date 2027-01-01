@@ -30,7 +30,7 @@ class TypingCountsTest {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var dir: File
     private lateinit var counts: TypingCounts
-    private val ru = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), tablet = false, sideways = false)
+    private val ru = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), cased = true, tablet = false, sideways = false)
     private var now = 1_000L
 
     @Before
@@ -179,7 +179,7 @@ class TypingCountsTest {
     }
 
     @Test
-    fun `a language takes at most 20 KB, the places typed in least go first`() {
+    fun `a language takes at most 20 KB, the last of them go first`() {
         val tables = (1..12).map { n ->
             TouchTable(ru.copy(layout = "layout$n"), 20_000).apply {
                 for (row in ru.rows) for (ch in row) {
@@ -191,8 +191,8 @@ class TypingCountsTest {
         val text = TouchTable.encode(tables)
         assertTrue("${text.toByteArray().size}", text.toByteArray().size <= 20_000)
         val kept = TouchTable.decode("ru", text).map { it.place.layout }
-        assertEquals("layout12", kept.first())
-        assertFalse("layout1" in kept)
+        assertEquals("layout1", kept.first())
+        assertFalse("layout12" in kept)
         assertTrue("two ways of holding always fit: $kept", kept.size >= 2)
     }
 
@@ -234,7 +234,7 @@ class TypingCountsTest {
 
     @Test
     fun `neighbours are told by the keys as drawn - on a tablet, and on large keys`() {
-        val en = TouchPlace("en", "qwerty", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), tablet = false, sideways = false)
+        val en = TouchPlace("en", "qwerty", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), cased = true, tablet = false, sideways = false)
         fun meant(place: TouchPlace): Map<Char, Double> {
             counts.forget()
             press('d', place = place); delete(); press('z', place = place)
@@ -278,7 +278,7 @@ class TypingCountsTest {
     fun `the keys are as far apart as the corrector has them, stretched rows as usual ones`() {
         val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
         val letters = rows.map { row -> row.map(Char::toString) }
-        val en = TouchPlace("en", "qwerty", rows, tablet = false, sideways = false)
+        val en = TouchPlace("en", "qwerty", rows, cased = true, tablet = false, sideways = false)
         val drawn = mapOf(
             en to CorrectorRepository.Keys(letters, true),
             en.copy(keys = TouchPlace.Keys.STRETCHED) to CorrectorRepository.Keys(letters, true),
@@ -288,5 +288,52 @@ class TypingCountsTest {
         for ((place, keys) in drawn) for (a in rows.joinToString("")) for (b in rows.joinToString("")) {
             assertEquals("$place $a $b", keys.geometry().distance(a, b)!!, place.geometry.distance(a, b)!!, 1e-9)
         }
+    }
+
+    @Test
+    fun `in a full file the place used longest ago gives way, never the one in use`() {
+        val all = ru.rows.joinToString("")
+        var text = ""
+        var uses = 0L
+        fun kept() = TouchTable.decode("ru", text).map { it.place.layout }
+        fun use(layout: String, times: Int) {
+            val t = TouchTable(ru.copy(layout = layout), 20_000)
+            repeat(times) { for (ch in all) t.press(ch, -0.33f, 0.27f) }
+            for (a in all) for (b in all) if (ru.geometry.distance(a, b)!! in 0.1..1.6) t.missed(a, b)
+            t.used = ++uses
+            text = TouchTable.encode(TouchTable.merged(TouchTable.decode("ru", text), listOf(t)))
+        }
+        for (n in 1..12) use("layout$n", 30)
+        use("new", 1)
+        assertEquals(listOf("new", "layout12"), kept().take(2))
+        assertFalse("the file is full: ${kept()}", "layout1" in kept())
+        // The oldest one left, used again, is not the next to go.
+        val oldest = kept().last()
+        use(oldest, 1)
+        use("newer", 1)
+        assertEquals(listOf("newer", oldest), kept().take(2))
+    }
+
+    @Test
+    fun `the place typed in last is told by its presses, not by a word of an earlier message`() {
+        press('а')
+        val before = counts.mark(ru)
+        press('а', place = ru.copy(sideways = true))
+        counts.word(before, "дом", "дом", false)
+        assertEquals(listOf(true, false), read().getValue("ru").map { it.place.sideways })
+    }
+
+    /** A letter page without Shift, though Unicode has capitals of its letters (Georgian). */
+    private val ka = TouchPlace("ka", "georgian-qwerty", listOf("ქწერტყუიოპ", "ასდფგჰჯკლ", "ზხცვბნმ"), cased = false, tablet = false, sideways = false)
+
+    @Test
+    fun `a page without Shift has its bottom row where it is drawn`() {
+        fun neighbour(hit: Char, then: Char): Boolean {
+            counts.forget()
+            press(hit, place = ka); delete(); press(then, place = ka)
+            return read().getValue("ka").single().keys.getValue(hit).meant.isNotEmpty()
+        }
+        for ((a, b) in listOf('ზ' to 'ა', 'ს' to 'ხ', 'დ' to 'ც', 'ფ' to 'ვ', 'გ' to 'ბ', 'ჰ' to 'ნ')) assertTrue("$a $b", neighbour(a, b))
+        for ((a, b) in listOf('დ' to 'ზ', 'ჯ' to 'მ')) assertFalse("$a $b", neighbour(a, b))
     }
 }

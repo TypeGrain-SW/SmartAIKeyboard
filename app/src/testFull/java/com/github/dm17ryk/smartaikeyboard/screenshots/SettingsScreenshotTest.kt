@@ -1083,7 +1083,7 @@ object MyTypingShot {
             "he" -> listOf("יח" to 21, "וט" to 14, "הנ" to 12, "לח" to 9, "בה" to 6)
             else -> listOf("er" to 21, "io" to 14, "as" to 12, "nb" to 9, "ty" to 6)
         }
-        val place = TouchPlace(lang, lang, rows, case.device.tablet, case.device.landscape)
+        val place = TouchPlace(lang, lang, rows, lang != "he", case.device.tablet, case.device.landscape)
         val letters = rows.joinToString("")
         TypingCounts.dayForTests = 20_454 // 2026-01-01
         val counts = TypingCounts.of(app)

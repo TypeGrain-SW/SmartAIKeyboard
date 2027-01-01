@@ -5,15 +5,15 @@ import kotlin.math.sqrt
 
 /**
  * Where a [TouchTable] was counted (#1179): the page's own language ([lang]), its letter [layout] and the rows drawn
- * ([rows], lower case), on a tablet or a phone, upright or [sideways]. [keys] is how the letter keys were drawn: the
+ * ([rows], lower case), whether that page has capitals, so Shift ([cased], as its layout says: never told from the letters), on a tablet or a phone, upright or [sideways]. [keys] is how the letter keys were drawn: the
  * simulator's fit takes [Keys.STANDARD] only, as it does with logs (`large`, `stretched`). [standardAcross]: on large keys, the
  * keys in the widest row of the standard layout, which the wider ones are measured against; a table read from a file has none.
  */
-data class TouchPlace(val lang: String, val layout: String, val rows: List<String>, val tablet: Boolean, val sideways: Boolean, val keys: Keys = Keys.STANDARD, val standardAcross: Int? = null) {
+data class TouchPlace(val lang: String, val layout: String, val rows: List<String>, val cased: Boolean, val tablet: Boolean, val sideways: Boolean, val keys: Keys = Keys.STANDARD, val standardAcross: Int? = null) {
     enum class Keys(val id: String) { STANDARD("standard"), LARGE("large"), STRETCHED("stretched") }
 
     /** What the table is kept under; made once, as it is looked up at each key press. */
-    val id: String = listOf(layout, if (tablet) "tablet" else "phone", if (sideways) "sideways" else "upright", keys.id, rows.joinToString(" ")).joinToString("\t")
+    val id: String = listOf(layout, if (tablet) "tablet" else "phone", if (sideways) "sideways" else "upright", keys.id, if (cased) "cased" else "caseless", rows.joinToString(" ")).joinToString("\t")
 
     /**
      * Which keys are neighbours: by key centres as drawn, as [com.github.dm17ryk.smartaikeyboard.debug.WordFree.slip] and the
@@ -22,9 +22,8 @@ data class TouchPlace(val lang: String, val layout: String, val rows: List<Strin
      */
     val geometry: KeyGeometry by lazy {
         val letters = rows.map { row -> row.map(Char::toString) }
-        val shift = rows.any { row -> row.any { it.uppercaseChar() != it } }
-        if (keys == Keys.LARGE && standardAcross != null) KeyGeometry.large(letters, shift, standardAcross)
-        else KeyGeometry(letters, shift, edgeKeysAsLetters = tablet || keys == Keys.LARGE)
+        if (keys == Keys.LARGE && standardAcross != null) KeyGeometry.large(letters, cased, standardAcross)
+        else KeyGeometry(letters, cased, edgeKeysAsLetters = tablet || keys == Keys.LARGE)
     }
 
     fun holds(ch: Char): Boolean = rows.any { ch in it }
@@ -77,6 +76,9 @@ class TouchTable(val place: TouchPlace, var since: Long) {
         }
     }
 
+    /** When it was last typed in, as a running number of [com.github.dm17ryk.smartaikeyboard.store.TypingCounts]; 0: not since the last save. Never stored. */
+    var used = 0L
+
     val keys = HashMap<Char, Key>()
 
     /** Times from one letter to the next, in the classes of [SPEED_EDGES_MS]. */
@@ -117,6 +119,7 @@ class TouchTable(val place: TouchPlace, var since: Long) {
     /** Adds what [other], a table of the same place, counted. */
     fun add(other: TouchTable) {
         since = minOf(since, other.since)
+        used = maxOf(used, other.used)
         for ((ch, k) in other.keys) key(ch).run { add(k.numbers()); k.meant.forEach { (c, n) -> meant.merge(c, n, Double::plus) } }
         for (i in speed.indices) speed[i] += other.speed[i]
         words += other.words; putRight += other.putRight; spaces += other.spaces
@@ -202,7 +205,7 @@ class TouchTable(val place: TouchPlace, var since: Long) {
         const val MIN_PRESSES = 40.0
         /** Presses the page needs to say a share or a speed for them all. */
         const val MIN_TOTAL = 200.0
-        /** The most a language's tables take on the disk; the places typed in least go first. */
+        /** The most a language's tables take on the disk; the place used longest ago goes first. */
         const val MAX_BYTES = 20_000
         private const val LEAST = 0.25
         private const val HEADER = "typegrain-touch\t1"
@@ -210,9 +213,19 @@ class TouchTable(val place: TouchPlace, var since: Long) {
         private fun short(v: Double): String =
             String.format(Locale.ROOT, "%.2f", v).trimEnd('0').trimEnd('.').let { if (it == "-0") "0" else it }
 
-        /** The [tables] of one language as text, at most [MAX_BYTES] long. */
+        /**
+         * The tables of a language's file with the [fresh] ones added, the one used last first: as the file has them, but those
+         * typed in since go to the front. One that only got a word of an earlier message keeps its turn.
+         */
+        fun merged(file: List<TouchTable>, fresh: List<TouchTable>): List<TouchTable> {
+            val all = file.associateByTo(LinkedHashMap()) { it.place.id }
+            for (t in fresh) all[t.place.id]?.add(t) ?: all.put(t.place.id, t)
+            return all.values.sortedByDescending { it.used }
+        }
+
+        /** The [tables] of one language, the one used last first, as text at most [MAX_BYTES] long: what does not fit goes from the end. */
         fun encode(tables: Collection<TouchTable>): String {
-            var kept = tables.sortedByDescending { it.presses }
+            var kept = tables.toList()
             while (true) {
                 val text = StringBuilder(HEADER).append('\n').also { out -> kept.forEach { it.write(out) } }.toString()
                 if (kept.size <= 1 || text.toByteArray().size <= MAX_BYTES) return text
@@ -249,10 +262,10 @@ class TouchTable(val place: TouchPlace, var since: Long) {
             f.mapNotNull { it.toDoubleOrNull()?.takeIf(Double::isFinite) }.takeIf { it.size == n && f.size == n }?.toDoubleArray()
 
         private fun tableOf(lang: String, f: List<String>): TouchTable? {
-            if (f.size != 7) return null
+            if (f.size != 8 || f[5] != "cased" && f[5] != "caseless") return null
             val keys = TouchPlace.Keys.entries.firstOrNull { it.id == f[4] } ?: return null
-            val since = f[6].toLongOrNull() ?: return null
-            return TouchTable(TouchPlace(lang, f[1], f[5].split(' '), f[2] == "tablet", f[3] == "sideways", keys), since)
+            val since = f[7].toLongOrNull() ?: return null
+            return TouchTable(TouchPlace(lang, f[1], f[6].split(' '), f[5] == "cased", f[2] == "tablet", f[3] == "sideways", keys), since)
         }
     }
 }

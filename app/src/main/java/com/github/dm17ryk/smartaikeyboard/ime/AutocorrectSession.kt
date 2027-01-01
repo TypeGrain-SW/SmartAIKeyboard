@@ -198,7 +198,7 @@ class AutocorrectSession(
 
     /**
      * Where the word being typed, or the last one, was begun ([countsIn]); during [onCommitted] that of the word reported. It
-     * goes with the word: another page, field or dictionary that comes before the word is done does not change it.
+     * goes with the word: another page, field or dictionary that comes before the word is done does not change it. Null for a word picked up again: its letters may be the keyboard's.
      */
     var typedAt: TypingCounts.Mark? = null
         private set
@@ -998,7 +998,7 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
-        if (fresh) typedAt = typedAt?.takeIf { picked > 0 } ?: countsIn()
+        if (fresh) typedAt = if (picked == 0) countsIn() else null
         if (fresh) begunUnread = readsCut()
         if (fresh && picked == 0) {
             this.autoCapital = autoCapital && sentenceStartsAtCursor()
@@ -1100,9 +1100,7 @@ class AutocorrectSession(
             // The word just finished stays what it was in its own language: Backspace takes its fix back, and back on
             // its page the next word is joined with it, or read after it, as if nothing had happened (#978).
             val (words, fix, own) = Triple(previousWords, undo, typedIn)
-            val at = typedAt
             reset()
-            typedAt = at
             previousWords = words
             undo = fix
             typedIn = own
@@ -1502,7 +1500,7 @@ class AutocorrectSession(
         if (selected ?: target.hasSelection()) return false
         val picked = pickUpWord(checkSelection = selected == false)
         if (picked == 0) return false
-        typedAt = typedAt ?: countsIn()
+        typedAt = null
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
@@ -2427,7 +2425,9 @@ class AutocorrectSession(
      * waited has an entry of its own to replace; words before them that wait are reported first (#641).
      */
     private fun commitJoined(entry: CommittedWord, parts: Int, p: Previous) {
-        val learn = waiting.takeLast(parts).all { it.learn }
+        val joined = waiting.takeLast(parts)
+        val learn = joined.all { it.learn }
+        if (joined.any { it.typedAt == null }) typedAt = null // one of them does not count, so the word they make does not
         waiting = waiting.dropLast(parts)
         when {
             waiting.isNotEmpty() -> addWaiting(p, entry, learn && learningEnabled)

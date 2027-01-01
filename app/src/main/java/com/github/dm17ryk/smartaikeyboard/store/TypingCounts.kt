@@ -47,6 +47,9 @@ class TypingCounts @VisibleForTesting internal constructor(
     private var deleted = NONE
     private var lastAt = 0L
 
+    /** The presses so far, to tell which place was used last ([TouchTable.used]). Guarded by this object. */
+    private var uses = 0L
+
     private fun table(place: TouchPlace) = fresh.getOrPut(place.lang + "\t" + place.id) { TouchTable(place, today()) }
 
     // ---------------------------------------------------------------- typing
@@ -58,6 +61,7 @@ class TypingCounts @VisibleForTesting internal constructor(
         if (place !== lastPlace) pause()
         val table = table(place)
         table.press(ch, touch.dx, touch.dy)
+        table.used = ++uses
         if (lastLetter != NONE) table.interval(at - lastAt)
         if (deleted != NONE && at - lastAt in 0..TouchTable.MAX_INTERVAL_MS && areNeighbours(place, deleted, ch)) table.missed(deleted, ch)
         lastPlace = place
@@ -68,7 +72,7 @@ class TypingCounts @VisibleForTesting internal constructor(
 
     @Synchronized
     fun space(place: TouchPlace) {
-        table(place).spaces += 1
+        table(place).run { spaces += 1; used = ++uses }
         pause()
     }
 
@@ -135,12 +139,11 @@ class TypingCounts @VisibleForTesting internal constructor(
         val taken = synchronized(this) { fresh.also { fresh = HashMap() } }
         for ((lang, tables) in taken.values.groupBy { it.place.lang }) {
             try {
-                val all = readFile(lang).associateByTo(LinkedHashMap()) { it.place.id }
-                for (t in tables) all[t.place.id]?.add(t) ?: all.put(t.place.id, t)
-                all.values.forEach(TouchTable::fade)
+                val all = TouchTable.merged(readFile(lang), tables).onEach(TouchTable::fade)
+
                 dir.mkdirs()
                 val next = File(dir, "$lang.tmp")
-                next.writeText(TouchTable.encode(all.values))
+                next.writeText(TouchTable.encode(all))
                 if (!next.renameTo(file(lang))) throw java.io.IOException("not renamed")
             } catch (e: java.io.IOException) {
                 Log.w(TAG, "counts not saved: ${e.javaClass.simpleName}")
