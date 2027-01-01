@@ -42,7 +42,6 @@
     <string name="page_token_guide">Get a GitHub token</string>
     <string name="page_token_guide_desc">Step by step, with pictures of GitHub\'s pages</string>
     <string name="page_help_us_desc">Crash reports and feedback</string>
-    <string name="page_logs_step_desc">Anonymous typing stats and corrected words, offered once</string>
     <string name="page_feedback_desc">A bug, a feature, an idea or a question, sent privately</string>
     <!-- The home list's rows under Help & feedback (#116). -->
     <string name="home_guides">Feature guides</string>

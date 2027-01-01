@@ -68,6 +68,7 @@ class SettingsSearchTest {
         assertFinds("dark", R.string.look_mode_heading)
         assertFinds("wifi", R.string.packs_wifi_only, top = 8)
         assertFinds("digits", R.string.number_row_switch)
+        for (typed in listOf("first steps", "getting started")) assertFinds(typed, R.string.wizard_again)
         // The page's name narrows down.
         assertFinds("typing comma", R.string.comma_key_switch)
     }
@@ -80,6 +81,8 @@ class SettingsSearchTest {
         assertFinds("темная", R.string.look_mode_heading)
         assertFinds("тёмная", R.string.look_mode_heading)
         assertFinds("шрифты", R.string.look_font_heading)
+        assertFinds("первые шаги", R.string.wizard_again)
+        assertFinds("начало работы", R.string.wizard_again)
     }
 
     @Test
@@ -88,6 +91,8 @@ class SettingsSearchTest {
         for (typed in listOf("רטט", "הרטט", "זמזום", "ויברציה")) assertFinds(typed, R.string.vibration_title, top = 8)
         assertFinds("יד אחת", R.string.typing_mode_section)
         assertFinds("גופן", R.string.look_font_heading)
+        assertFinds("צעדים ראשונים", R.string.wizard_again)
+        assertFinds("תחילת העבודה", R.string.wizard_again)
     }
 
     @Test

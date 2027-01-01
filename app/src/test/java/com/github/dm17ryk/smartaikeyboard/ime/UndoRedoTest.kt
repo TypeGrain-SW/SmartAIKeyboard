@@ -41,6 +41,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1713,6 +1714,21 @@ class UndoRedoTest {
         type("a fsr ")
         assertEquals("a far ", text())
         assertFalse("an Undo that cannot check the field does nothing, so it is greyed out", undoButton().isEnabled)
+    }
+
+    @Test
+    fun `the word offered for a mark hit instead of a letter is put in by a tap, and undo brings the typed one back`() {
+        start("he", corrects = true)
+        type("של״")
+        val strip = SuggestionStripView::class.java.getDeclaredField("lastItems").apply { isAccessible = true }
+        fun items() = (strip.get(keyboard.strip) as List<*>).map { it as SuggestionStripView.Item }
+        idleUntil("the offer") { items().any { it.text == "שלך" } }
+        assertTrue("Space takes none of them: ${items()}", items().none { it.highlighted })
+        call("onSuggestionPicked", items().first { it.text == "שלך" })
+        settle()
+        assertEquals("שלך ", text())
+        tapUndo()
+        assertEquals("של״", text().trimEnd())
     }
 
     // ------------------------------------------------------------------ helpers

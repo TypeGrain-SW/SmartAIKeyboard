@@ -196,7 +196,7 @@ object BackupContents {
         ),
         DebugPrefs.FILE to Include(mapOf(DebugPrefs.KEY_ENABLED to BOOLEAN)),
         // Both first-run steps' answers (#260, #455): a friend who moves in is not offered them again.
-        FirstRunPrefs.FILE to Include(mapOf(FirstRunPrefs.KEY_HELP_STEP to STRING, FirstRunPrefs.KEY_LOGS_OFFER to STRING, FirstRunPrefs.KEY_TUTORIAL to STRING)),
+        FirstRunPrefs.FILE to Include(mapOf(FirstRunPrefs.KEY_HELP_STEP to STRING, FirstRunPrefs.KEY_LOGS_OFFER to STRING, FirstRunPrefs.KEY_TUTORIAL to STRING, FirstRunPrefs.KEY_WIZARD_PAGE to STRING, FirstRunPrefs.KEY_HELP_ASKED to STRING, FirstRunPrefs.KEY_LANGUAGES_DUE to BOOLEAN)),
         SettingsReset.RELEASE_UPDATES_FILE to Include(mapOf(SettingsReset.RELEASE_UPDATES_BETAS to BOOLEAN)),
     )
 

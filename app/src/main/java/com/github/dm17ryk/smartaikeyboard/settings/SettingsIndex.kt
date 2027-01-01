@@ -244,6 +244,9 @@ internal object SettingsIndex {
             add(R.string.downloads_mobile_data, R.string.downloads_mobile_data_note, R.string.search_words_downloads)
             add(R.string.downloads_token_title, R.string.downloads_token_note, R.string.search_words_downloads)
         }
+        on(SettingsPage.ABOUT) {
+            add(R.string.wizard_again, R.string.wizard_desc, R.string.search_words_first_steps)
+        }
         on(SettingsPage.HELP) {
             add(R.string.feedback_bug, R.string.feedback_bug_desc_form, R.string.search_words_feedback)
             add(R.string.feedback_feature, R.string.feedback_feature_desc, R.string.search_words_feedback)

@@ -22,8 +22,8 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.google.android.material.button.MaterialButton
 
 /**
- * "Help make Typegrain better" (#260): the first-run step, opened once by itself after the keyboard
- * is turned on and chosen ([FirstRunHelp]), and again from Help & feedback. It asks for crash
+ * "Help make Typegrain better" (#260): opened from Help & feedback (the first start asks in the wizard, #1180).
+ * It asks for crash
  * reports, with pictures of how they work, and shows how to send feedback: the in-app form with the
  * crash relay, GitHub without it.
  *
@@ -38,7 +38,6 @@ import com.google.android.material.button.MaterialButton
  */
 fun helpUsPage(host: SettingsHost): PageContent {
     val ctx = host.activity
-    FirstRunHelp.step(ctx).markShown()
     val twoColumns = ctx.resources.getBoolean(R.bool.help_step_two_columns)
     val leave = { ctx.onBackPressedDispatcher.onBackPressed() }
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
