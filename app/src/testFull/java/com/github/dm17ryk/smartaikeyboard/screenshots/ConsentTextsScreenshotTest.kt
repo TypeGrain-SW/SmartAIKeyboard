@@ -5,6 +5,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Rect
 import android.view.View
+import android.widget.Button
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -201,6 +202,33 @@ class ConsentTextsScreenshotTest(private val screen: ConsentScreen) {
     fun `Debug mode asked again`() = onScreen(stats = false, statsConsent = 0) { activity ->
         activity.confirmFullConsent {}
         dialog("debug_again")
+    }
+
+    @Test
+    fun `the Debug page`() = onScreen(stats = false, statsConsent = 0, page = SettingsPage.DEBUG) { activity ->
+        scrollTo(activity, activity.getString(R.string.logs_model))
+        shoot("debug_page")
+    }
+
+    /** The wizard's All details: the full texts of the switches in one dialog. */
+    @Test
+    fun `the wizard's details`() = onScreen(stats = false, statsConsent = 0, page = null) { activity ->
+        FirstRunPrefs(app).languagesDue = true
+        WizardUi.open(WizardPage.LANGUAGES)
+        activity.open(SettingsPage.WIZARD)
+        idle()
+        WizardUi.open(WizardPage.HELP)
+        activity.open(SettingsPage.WIZARD)
+        idle()
+        descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text == activity.getString(R.string.wizard_help_details) }.performClick()
+        idle()
+        val message = (ShadowDialog.getLatestDialog() as AlertDialog).findViewById<TextView>(android.R.id.message)!!
+        val scroll = generateSequence(message.parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
+        val at = message.text.indexOf(message.context.getString(R.string.logs_model))
+        assertTrue(at >= 0)
+        scroll.scrollTo(0, message.top + message.layout.getLineTop(message.layout.getLineForOffset(at)))
+        idle()
+        shoot("details")
     }
 
     companion object {
