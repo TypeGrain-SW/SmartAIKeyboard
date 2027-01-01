@@ -36,6 +36,17 @@ MAX_MANIFEST_BYTES = 64 * 1024
 MAX_FILES = 15
 MAX_UNPACKED_BYTES = 64 * 1024 * 1024
 MAX_SIGNATURE_BYTES = 72
+
+# Speech models (#997): SpeechEntry.kt.
+MAX_SPEECH_BYTES = 1 << 30
+MAX_SPEECH_UNPACKED_BYTES = 2 << 30
+SPEECH_ID = re.compile(r'[a-z0-9]+([.-][a-z0-9]+)*')
+SPEECH_LICENSE = 'LICENSE.txt'
+SPEECH_ENGINES = {
+    'nemo-transducer': lambda rest: rest == {'encoder.int8.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt', 'silero_vad.int8.onnx'},
+    'tinyasr': lambda rest: len(rest) == 2 and 'silero_vad.onnx' in rest
+        and sum(bool(re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*\.tzf', name)) for name in rest) == 1,
+}
 INT_MAX = 2**31 - 1
 LONG_MAX = 2**63 - 1
 
@@ -329,6 +340,100 @@ def read_pack(path):
     }
 
 
+# --- speech models ---
+
+def is_speech_id(value):
+    return isinstance(value, str) and len(value) <= 40 and bool(SPEECH_ID.fullmatch(value))
+
+
+def is_languages(value):
+    return isinstance(value, list) and 1 <= len(value) <= 16 and len(value) == len(set(value)) \
+        and all(isinstance(v, str) and re.fullmatch('[a-z]{2,3}', v) for v in value)
+
+
+def is_flag(value):
+    return isinstance(value, bool)
+
+
+# What model.json says of a model; with size, sha256, files and urls this is its catalogue entry.
+SPEECH_FIELDS = {
+    'id': is_speech_id,
+    'version': lambda v: whole(v, 1, INT_MAX),
+    'engine': lambda v: v in SPEECH_ENGINES,
+    'languages': is_languages,
+    'name': is_name,
+    'license': lambda v: is_text(v, 64),
+    'author': lambda v: is_text(v, 128),
+    'memoryMb': lambda v: whole(v, 1, 100_000),
+    'phoneMb': lambda v: whole(v, 1, 100_000),
+    'live': is_flag,
+    'punctuation': is_flag,
+    'sparing': is_flag,
+}
+
+
+def is_speech_files(value):
+    return isinstance(value, dict) and all(
+        isinstance(f, dict) and set(f) == {'bytes', 'sha256'} and whole(f['bytes'], 1, MAX_SPEECH_UNPACKED_BYTES)
+        and isinstance(f['sha256'], str) and SHA256.fullmatch(f['sha256']) for f in value.values())
+
+
+def digest_of(stream):
+    digest, size = hashlib.sha256(), 0
+    while block := stream.read(1 << 20):
+        digest.update(block)
+        size += len(block)
+    return digest.hexdigest(), size
+
+
+def read_speech(path):
+    """The catalogue entry of the speech model's zip at [path], without its urls: model.json, the model's files and LICENSE.txt."""
+    if os.path.getsize(path) > MAX_SPEECH_BYTES:
+        raise Refused(f'over {MAX_SPEECH_BYTES} bytes')
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = [i.filename for i in z.infolist()]
+            if len(names) != len(set(names)):
+                raise Refused('a file twice')
+            if 'model.json' not in names or z.getinfo('model.json').file_size > MAX_MANIFEST_BYTES:
+                raise Refused('no model.json, or one that is too big')
+            model = parse_json(z.read('model.json'), 'model')
+            if set(model) != set(SPEECH_FIELDS):
+                raise Refused(f'model.json: not exactly the fields {", ".join(SPEECH_FIELDS)}')
+            for key, good in SPEECH_FIELDS.items():
+                if not good(model[key]):
+                    raise Refused(f'model.json: {key}: a bad value')
+            listed = set(names) - {'model.json'}
+            if SPEECH_LICENSE not in listed:
+                raise Refused('no LICENSE.txt: the licence text and the author go with every model')
+            if not SPEECH_ENGINES[model['engine']](listed - {SPEECH_LICENSE}):
+                raise Refused(f'not the files of a {model["engine"]} model: {", ".join(sorted(listed))}')
+            if sum(z.getinfo(name).file_size for name in listed) > MAX_SPEECH_UNPACKED_BYTES:
+                raise Refused(f'more than {MAX_SPEECH_UNPACKED_BYTES} bytes unpacked')
+            files = {}
+            for name in sorted(listed):
+                with z.open(name) as f:
+                    sha256, size = digest_of(f)
+                files[name] = {'bytes': size, 'sha256': sha256}
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as e:
+        raise Refused(f'not a plain zip ({type(e).__name__})') from None
+    with open(path, 'rb') as f:
+        sha256, size = digest_of(f)
+    return {'kind': 'speech', **model, 'size': size, 'sha256': sha256, 'files': files}
+
+
+def is_speech_zip(name):
+    return name.startswith('speech-')
+
+
+def read_any(path):
+    return read_speech(path) if is_speech_zip(os.path.basename(path)) else read_pack(path)
+
+
+def zip_name(entry):
+    return f'{"speech" if entry["kind"] == "speech" else "lang"}-{entry["id"]}-{entry["version"]}.zip'
+
+
 # --- the catalogue ---
 
 def build(paths, serial, urls):
@@ -336,14 +441,14 @@ def build(paths, serial, urls):
     packs = []
     for path in paths:
         try:
-            entry = read_pack(path)
+            entry = read_any(path)
         except Refused as e:
             raise Refused(f'{os.path.basename(path)}: {e}') from None
-        file_name = f'lang-{entry["id"]}-{entry["version"]}.zip'
+        file_name = zip_name(entry)
         if os.path.basename(path) != file_name:
             raise Refused(f'{os.path.basename(path)}: must be named {file_name}')
         packs.append({**entry, 'urls': [f'{url.rstrip("/")}/{file_name}' for url in urls]})
-    packs.sort(key=lambda p: p['id'])
+    packs.sort(key=lambda p: (p['kind'], p['id']))
     catalog = {'format': CATALOG_FORMAT, 'serial': serial, 'packs': packs}
     data = (json.dumps(catalog, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
     validate(data)
@@ -375,29 +480,39 @@ def validate(data):
         'sha256': lambda v: isinstance(v, str) and bool(SHA256.fullmatch(v)),
         'urls': lambda v: isinstance(v, list) and 1 <= len(v) <= 4 and all(map(is_https, v)) and len(v) == len(set(v)),
     }
+    speech_checks = {
+        **SPEECH_FIELDS,
+        'kind': lambda v: v == 'speech',
+        'size': lambda v: whole(v, 1, MAX_SPEECH_BYTES),
+        'sha256': checks['sha256'],
+        'urls': checks['urls'],
+        'files': is_speech_files,
+    }
     ids = set()
     for i, pack in enumerate(packs):
-        if not isinstance(pack, dict) or set(pack) != set(checks):
-            raise Refused(f'catalog.packs[{i}]: not exactly the fields {", ".join(checks)}')
-        for key, good in checks.items():
+        speech = isinstance(pack, dict) and pack.get('kind') == 'speech'
+        fields = speech_checks if speech else checks
+        if not isinstance(pack, dict) or set(pack) != set(fields):
+            raise Refused(f'catalog.packs[{i}]: not exactly the fields {", ".join(fields)}')
+        for key, good in fields.items():
             if not good(pack[key]):
                 raise Refused(f'catalog.packs[{i}].{key}: a bad value')
-        if pack['id'] in ids:
+        if (pack['kind'], pack['id']) in ids:
             raise Refused(f'catalog.packs[{i}].id: {pack["id"]} is listed twice')
-        ids.add(pack['id'])
+        ids.add((pack['kind'], pack['id']))
     return catalog
 
 
 def check_packs(catalog, paths):
     """Refuses a zip of [paths] that is not the one [catalog] lists."""
-    entries = {p['id']: p for p in catalog['packs']}
+    entries = {(p['kind'], p['id']): p for p in catalog['packs']}
     for path in paths:
         name = os.path.basename(path)
         try:
-            entry = read_pack(path)
+            entry = read_any(path)
         except Refused as e:
             raise Refused(f'{name}: {e}') from None
-        listed = {k: v for k, v in entries.get(entry['id'], {}).items() if k != 'urls'}
+        listed = {k: v for k, v in entries.get((entry['kind'], entry['id']), {}).items() if k != 'urls'}
         if listed != entry:
             raise Refused(f'{name}: not the pack the catalogue lists')
 

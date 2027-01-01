@@ -4,10 +4,19 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
+import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogResult
+import com.github.dm17ryk.smartaikeyboard.engine.pack.SpeechEntry
+import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
+import com.github.dm17ryk.smartaikeyboard.packs.CatalogAnswer
+import com.github.dm17ryk.smartaikeyboard.packs.FileAnswer
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
+import com.github.dm17ryk.smartaikeyboard.packs.PackFailure
+import com.github.dm17ryk.smartaikeyboard.packs.SpeechStore
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLibrary
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import java.io.File
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /**
@@ -34,6 +43,10 @@ object OwnVoice {
         library = { (if (it.parts is OwnModel.Parts.Tiny) SpeechLibrary.light else SpeechLibrary.shared).unfit() },
         memory = phoneMemory(context),
         whenFree = { task -> engine?.free(task) ?: background.execute(task) },
+        store = SpeechStore(folder(context), LanguagePacks.store(context)),
+        online = LanguagePacks.CATALOG_ADDRESS.isNotEmpty(),
+        // A downloaded model is used without a further switch, for its languages only; the settings change it back.
+        installed = context.applicationContext.let { app -> { VoicePrefs(app).ownEngine = true } },
     ).also { models = it }
 
     @VisibleForTesting
@@ -61,7 +74,7 @@ object OwnVoice {
 
     private fun installed(context: Context, language: String): SpeechModel? {
         val models = models(context)
-        return SpeechModel.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
+        return models.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
     }
 
     /** Whether own recognition could listen to [language] now, chosen or not (#1222). */
@@ -74,7 +87,7 @@ object OwnVoice {
     fun offerFor(context: Context, language: String, always: Boolean = false): Long? {
         if (!always && !VoicePrefs(context).ownEngine) return null
         val models = models(context)
-        val fit = SpeechModel.of(language).filter { models.unfit(it) == null }
+        val fit = models.of(language).filter { models.unfit(it) == null }
         return if (fit.all { models.state(it) is SpeechModels.State.Absent }) fit.firstNotNullOfOrNull(models::offer) else null
     }
 
@@ -96,9 +109,8 @@ object OwnVoice {
 }
 
 /**
- * The models in [root]. Nothing can be downloaded yet: the download and its catalogue are #997, and until then
- * [offer] is always null and the settings show no button. The files are compared by size here; their checksums are
- * read before each load ([ModelFiles.look]).
+ * The models in [root], and those the signed catalogue offers (#997), downloaded one at a time. The files are
+ * compared by size here; their checksums are read before each load ([ModelFiles.look]).
  */
 internal class PhoneSpeechModels(
     private val root: File,
@@ -109,11 +121,53 @@ internal class PhoneSpeechModels(
     /** Runs a task off the main thread, once the engine has let go of its model and while it can load none. */
     private val whenFree: (() -> Unit) -> Unit,
     private val onMain: (() -> Unit) -> Unit = Handler(Looper.getMainLooper()).let { main -> { main.post(it) } },
+    private val store: SpeechStore? = null,
+    /** Whether there is a catalogue to ask. */
+    private val online: Boolean = false,
+    /** A model was downloaded and installed. */
+    private val installed: () -> Unit = {},
+    private val downloads: Executor = thread("speech-download"),
+    private val lists: Executor = thread("speech-list"),
 ) : SpeechModels {
+    private class Job(val total: Long) {
+        var done = 0L
+
+        @Volatile
+        var cancelled = false
+    }
+
+    private val running = HashMap<String, Job>()
+    private val failed = HashMap<String, SpeechModels.Problem>()
     private val removing = mutableSetOf<SpeechModel>()
     private val notRemoved = mutableSetOf<SpeechModel>()
+    private var offered: Map<String, SpeechEntry>? = null
+    private var known: List<SpeechModel>? = null
 
     override var listener: (() -> Unit)? = null
+    override var checking = false
+        private set
+    override var listProblem: SpeechModels.Problem? = null
+        private set
+    override val canCheck: Boolean get() = online && store != null
+
+    private fun offers(): Map<String, SpeechEntry> = offered ?: store?.offers().orEmpty().associateBy { it.id }.also { offered = it }
+
+    override val all: List<SpeechModel> get() = known ?: find().also { known = it }
+
+    /** What an installed model was installed as comes first, then the files the app knows, then the catalogue. */
+    private fun find(): List<SpeechModel> {
+        val here = store?.installedIds().orEmpty()
+        val ids = LinkedHashSet(SpeechModel.entries.map { it.id }) + (offers().keys + here).sorted()
+        return ids.mapNotNull { id ->
+            val own = SpeechModel.entries.firstOrNull { it.id == id }
+            files.use(id, null)
+            val model = store?.definition(id)?.let(SpeechModel::from)
+                ?: own?.takeIf { files.isThere(it.files(root)) }
+                ?: offers()[id]?.let(SpeechModel::from)
+                ?: own
+            model?.also { if (it !== own) files.use(id, it.expected) }
+        }
+    }
 
     override fun unfit(model: SpeechModel): SpeechModels.Unfit? {
         val files = model.files(root)
@@ -126,27 +180,124 @@ internal class PhoneSpeechModels(
         }
     }
 
-    override fun state(model: SpeechModel): SpeechModels.State = when {
-        model in removing -> SpeechModels.State.Removing
-        files.isThere(model.files(root)) -> SpeechModels.State.Installed(SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved })
-        else -> SpeechModels.State.Absent()
+    override fun state(model: SpeechModel): SpeechModels.State {
+        val job = running[model.id]
+        return when {
+            model in removing -> SpeechModels.State.Removing
+            job != null -> SpeechModels.State.Downloading(job.done, job.total)
+            files.isThere(model.files(root)) -> SpeechModels.State.Installed(SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved })
+            else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) == true)
+        }
     }
 
-    override fun offer(model: SpeechModel): Long? = null
-    override fun download(model: SpeechModel) = Unit
-    override fun cancel(model: SpeechModel) = Unit
+    override fun offer(model: SpeechModel): Long? = offers()[model.id]?.size
+
+    override fun check() {
+        val store = store ?: return
+        if (checking || !online) return
+        checking = true
+        listProblem = null
+        tell()
+        lists.execute {
+            val answer = store.fetchCatalog()
+            onMain {
+                checking = false
+                when (answer) {
+                    is CatalogAnswer.Ok -> {
+                        offered = answer.catalog.speech.associateBy { it.id }
+                        known = null
+                    }
+                    is CatalogAnswer.Failed -> listProblem = problem(answer.failure)
+                    is CatalogAnswer.Refused ->
+                        listProblem = if (answer.why is CatalogResult.TooNew) SpeechModels.Problem.NEW_APP else SpeechModels.Problem.LIST_REFUSED
+                    CatalogAnswer.Off -> Unit
+                }
+                tell()
+            }
+        }
+    }
+
+    override fun download(model: SpeechModel) {
+        val store = store ?: return
+        val entry = offers()[model.id] ?: return
+        if (state(model) !is SpeechModels.State.Absent) return
+        val job = Job(entry.size)
+        running[model.id] = job
+        failed -= model.id
+        tell()
+        downloads.execute {
+            var shown = -1L
+            val answer = if (job.cancelled) FileAnswer.Failed(PackFailure.CANCELLED) else store.install(
+                entry,
+                progress = { done ->
+                    val percent = done * PERCENT / entry.size
+                    if (percent != shown) {
+                        shown = percent
+                        onMain {
+                            job.done = done
+                            tell()
+                        }
+                    }
+                },
+                cancelled = { job.cancelled },
+            )
+            // The part of a stopped download goes, so that nothing stays that the user did not want.
+            if (job.cancelled) store.deletePartial(entry.id)
+            onMain { ended(model, job, answer) }
+        }
+    }
+
+    private fun ended(model: SpeechModel, job: Job, answer: FileAnswer) {
+        running -= model.id
+        known = null
+        when (answer) {
+            // Cancel may have come once the store had asked for the last time.
+            FileAnswer.Done -> if (job.cancelled) return remove(model) else installed()
+            is FileAnswer.Waiting -> if (!job.cancelled) {
+                failed[model.id] = if (answer.decision == NetworkRule.Decision.WAIT_FOR_WIFI) SpeechModels.Problem.WIFI else SpeechModels.Problem.OFFLINE
+            }
+            is FileAnswer.Failed -> if (!job.cancelled) failed[model.id] = problem(answer.failure)
+        }
+        tell()
+    }
+
+    override fun cancel(model: SpeechModel) {
+        running[model.id]?.cancelled = true
+    }
 
     override fun remove(model: SpeechModel) {
+        if (model.id in running) return
+        failed -= model.id
+        store?.deletePartial(model.id)
+        if (!File(root, model.id).exists()) return tell()
         if (!removing.add(model)) return
         notRemoved -= model
-        listener?.invoke()
+        tell()
         whenFree {
             val gone = File(root, model.id).deleteRecursively()
             onMain {
                 removing -= model
+                known = null
                 if (!gone) notRemoved += model
-                listener?.invoke()
+                tell()
             }
         }
+    }
+
+    private fun tell() {
+        listener?.invoke()
+    }
+
+    private fun problem(failure: PackFailure) = when (failure) {
+        PackFailure.NETWORK, PackFailure.CANCELLED -> SpeechModels.Problem.NETWORK
+        PackFailure.SERVER -> SpeechModels.Problem.SERVER
+        PackFailure.WRONG_FILE, PackFailure.BROKEN -> SpeechModels.Problem.BROKEN
+        PackFailure.STORAGE -> SpeechModels.Problem.NO_SPACE
+    }
+
+    private companion object {
+        const val PERCENT = 100
+
+        fun thread(name: String): Executor = Executors.newSingleThreadExecutor { Thread(it, name).apply { isDaemon = true } }
     }
 }

@@ -10,6 +10,8 @@ class FakeSpeechModels : SpeechModels {
     val calls = mutableListOf<String>()
 
     override var listener: (() -> Unit)? = null
+    override var canCheck = false
+    override fun check() { calls += "check" }
 
     fun set(model: SpeechModel, state: State) {
         states[model] = state

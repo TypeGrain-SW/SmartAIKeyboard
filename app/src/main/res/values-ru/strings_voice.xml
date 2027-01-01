@@ -85,6 +85,7 @@
     <string name="voice_model_size">Размер: %1$s</string>
     <string name="voice_model_here">Готова, на этом телефоне</string>
     <string name="voice_model_not_yet">Пока нельзя скачать</string>
+    <string name="voice_models_ask">Показать, что можно скачать</string>
     <string name="voice_model_version">Недоступно в этой версии Typegrain</string>
     <string name="voice_model_removing">Удаляется…</string>
     <string name="voice_model_processor">Недоступно: модель не работает на процессоре этого телефона. Нужен 64-битный процессор ARM.</string>

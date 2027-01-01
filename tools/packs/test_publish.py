@@ -150,6 +150,36 @@ class PublishTest(unittest.TestCase):
         found = catalog.validate(files[publish.CATALOG])
         return found['serial'], {p['id']: p['version'] for p in found['packs']}
 
+    def speech(self, version=1, license_text='Apache License 2.0', **changed):
+        model = {'id': 'tinyasr-he', 'version': version, 'engine': 'tinyasr', 'languages': ['he'], 'name': 'TinyASR Hebrew',
+                 'license': 'Apache-2.0', 'author': 'The TinyASR authors', 'memoryMb': 125, 'phoneMb': 1500,
+                 'live': True, 'punctuation': False, 'sparing': True, **changed}
+        path = os.path.join(self.dir, f'speech-tinyasr-he-{version}.zip')
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr('model.json', json.dumps(model))
+            z.writestr('he.tzf', 'weights')
+            z.writestr('silero_vad.onnx', 'detector')
+            if license_text:
+                z.writestr('LICENSE.txt', license_text)
+        return path
+
+    def test_a_speech_model_goes_to_both_addresses_beside_the_packs(self):
+        self.pack('de'), self.speech()
+        self.good(self.publish('--first'))
+        self.assertEqual(self.world.main, self.world.spare)
+        self.assertIn('speech-tinyasr-he-1.zip', self.world.main)
+        entry = [p for p in json.loads(self.world.main[publish.CATALOG])['packs'] if p['kind'] == 'speech'][0]
+        self.assertEqual([publish.MAIN + '/speech-tinyasr-he-1.zip', publish.SPARE + '/speech-tinyasr-he-1.zip'], entry['urls'])
+        self.assertEqual({'LICENSE.txt', 'he.tzf', 'silero_vad.onnx'}, set(entry['files']))
+        os.remove(os.path.join(self.dir, 'speech-tinyasr-he-1.zip'))
+        self.refused('--take-back tinyasr-he', self.publish())
+
+    def test_a_speech_model_without_its_licence_or_with_other_files_is_refused(self):
+        for bad in ({'license_text': None}, {'engine': 'nemo-transducer'}, {'engine': 'zipformer2'}, {'author': ''}):
+            self.speech(**bad)
+            self.refused('refused', self.publish('--first'))
+            self.assertEqual([], self.world.log)
+
     def test_the_first_publication_and_the_next(self):
         self.pack('de'), self.pack('es')
         self.refused('--first', self.publish())

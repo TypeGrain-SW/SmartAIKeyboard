@@ -52,33 +52,52 @@ data class OwnModel(
 
     companion object {
         /** GigaAM v4 for Russian and English, with the files of its package and the detector in [dir]. */
-        fun gigaAm(dir: File, detector: File = File(dir, "silero_vad.int8.onnx")) = OwnModel(
-            name = ModelFiles.GIGAAM, kind = Kind.AFTER_PAUSE,
+        fun gigaAm(
+            dir: File,
+            detector: File = File(dir, "silero_vad.int8.onnx"),
+            name: String = ModelFiles.GIGAAM,
+            memoryMb: Int = GIGAAM_MEMORY_MB,
+            phoneMb: Int = GIGAAM_PHONE_MB,
+        ) = OwnModel(
+            name = name, kind = Kind.AFTER_PAUSE,
             parts = Parts.Sherpa(
                 encoder = File(dir, "encoder.int8.onnx"), decoder = File(dir, "decoder.onnx"),
                 joiner = File(dir, "joiner.onnx"), tokens = File(dir, "tokens.txt"), detector = detector,
             ),
-            memoryMb = 460, phoneMb = 3_000,
+            memoryMb = memoryMb, phoneMb = phoneMb,
         )
 
         /** TinyASR's model for English, Russian and Ukrainian (#1198), in [dir]. */
-        fun tiny(dir: File) = tiny(ModelFiles.TINY, dir, "en-ru-uk.tzf", memoryMb = 90)
+        fun tiny(dir: File) = tiny(ModelFiles.TINY, dir, "en-ru-uk.tzf", memoryMb = TINY_MEMORY_MB)
 
         /**
          * TinyASR's model for Hebrew (#1198), in [dir]. It is twice as large as the other: on a fast phone live text took
          * 0.60 to 0.76 s of work per second of speech, and 0.44 to 0.57 s in the sparing way.
          */
-        fun tinyHebrew(dir: File) = tiny(ModelFiles.TINY_HEBREW, dir, "he.tzf", memoryMb = 125, isSparing = true)
+        fun tinyHebrew(dir: File) =
+            tiny(ModelFiles.TINY_HEBREW, dir, "he.tzf", memoryMb = TINY_HEBREW_MEMORY_MB, isSparing = true)
 
-        private fun tiny(name: String, dir: File, recognizer: String, memoryMb: Int, isSparing: Boolean = false) = OwnModel(
+        /** A TinyASR model in [dir] with its file [recognizer]. */
+        fun tiny(
+            name: String,
+            dir: File,
+            recognizer: String,
+            memoryMb: Int,
+            isSparing: Boolean = false,
+            phoneMb: Int = TINY_PHONE_MB,
+        ) = OwnModel(
             name = name, kind = Kind.LIVE,
             parts = Parts.Tiny(File(dir, recognizer), File(dir, "silero_vad.onnx"), isSparing),
             memoryMb = memoryMb,
             // A phone sold with 2 GB reports about 1,800 MB. On a phone the whole process took 80 to 110 MB with one
             // of these models, a fifth of GigaAM, so such a phone can hold it beside the app the user writes in.
-            phoneMb = TINY_PHONE_MB, isLight = true,
+            phoneMb = phoneMb, isLight = true,
         )
 
-        private const val TINY_PHONE_MB = 1_500
+        const val GIGAAM_MEMORY_MB = 460
+        const val GIGAAM_PHONE_MB = 3_000
+        const val TINY_MEMORY_MB = 90
+        const val TINY_HEBREW_MEMORY_MB = 125
+        const val TINY_PHONE_MB = 1_500
     }
 }

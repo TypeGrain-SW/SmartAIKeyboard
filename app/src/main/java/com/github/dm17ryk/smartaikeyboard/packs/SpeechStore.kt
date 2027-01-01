@@ -1,0 +1,92 @@
+package com.github.dm17ryk.smartaikeyboard.packs
+
+import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
+import com.github.dm17ryk.smartaikeyboard.engine.pack.SpeechEntry
+import com.github.dm17ryk.smartaikeyboard.engine.pack.StrictFields
+import com.github.dm17ryk.smartaikeyboard.engine.pack.StrictJson
+import java.io.File
+import java.io.IOException
+import org.json.JSONObject
+
+/**
+ * The speech models of the signed catalogue on this phone (#997), with the packs' downloader. In [root]:
+ * - `<id>/` is an installed model with its [DEFINITION], given this name in one rename once all of it is written
+ *   and checked;
+ * - `.download/` holds a zip that is not whole yet, for the next try to go on from;
+ * - `.tmp/` is work in progress.
+ *
+ * Every method but [partial] waits for the network or the disk. One [install] at a time.
+ */
+class SpeechStore(private val root: File, private val packs: PackStore) {
+    private val tmp = File(root, ".tmp")
+    private val downloads = File(root, ".download")
+
+    fun fetchCatalog(): CatalogAnswer = packs.fetchCatalog()
+
+    /** The models of the last catalogue read; none before the user asked for the list. */
+    fun offers(): List<SpeechEntry> = packs.keptCatalog()?.speech.orEmpty()
+
+    /** The catalogue entry a model in [root] was installed from; null without one. */
+    fun definition(id: String): SpeechEntry? = try {
+        val file = File(File(root, id), DEFINITION)
+        val map = if (file.isFile && file.length() <= PackCatalog.MAX_BYTES) StrictJson.parse(file.readText()) as? Map<*, *> else null
+        map?.let {
+            @Suppress("UNCHECKED_CAST")
+            val raw = it as Map<String, Any?>
+            val fields = StrictFields("model", raw)
+            fields.string("kind", 32)
+            SpeechEntry.read(fields, raw) { true }?.takeIf { entry -> entry.id == id }
+        }
+    } catch (e: Exception) { // a damaged file: as if there were none
+        null
+    }
+
+    /** The folders of the models installed from a catalogue. */
+    fun installedIds(): List<String> =
+        root.list().orEmpty().filter { SpeechEntry.isId(it) && File(File(root, it), DEFINITION).isFile }
+
+    /** Whether a part of [id]'s zip is here. */
+    fun partial(id: String): Boolean = parts(id).isNotEmpty()
+
+    fun deletePartial(id: String): Boolean = parts(id).map { it.delete() }.all { it }
+
+    private fun parts(id: String): List<File> =
+        downloads.listFiles().orEmpty().filter { it.name.endsWith(PART) && it.name.removeSuffix(PART).substringBeforeLast('_') == id }
+
+    /**
+     * Downloads [entry]'s zip, going on where a broken download stopped, checks it and installs it. [progress] gets
+     * the bytes done of [SpeechEntry.size].
+     */
+    fun install(entry: SpeechEntry, progress: (Long) -> Unit, cancelled: () -> Boolean): FileAnswer {
+        tmp.deleteRecursively()
+        val part = File(downloads, "${entry.id}_${entry.sha256.take(16)}$PART")
+        parts(entry.id).filter { it != part }.forEach { it.delete() } // of another version
+        // The zip stays until it is unpacked, so both need room.
+        val got = packs.fetchFile(entry.id, entry.urls, entry.size, entry.sha256, part, entry.unpacked, progress, cancelled)
+        if (got != FileAnswer.Done) return got
+        return try {
+            val folder = File(tmp, entry.id)
+            val unpacked = packs.unpackListed(entry.id, part, entry.files, folder, cancelled)
+            if (unpacked != FileAnswer.Done) {
+                // The right zip with other contents never becomes right.
+                if (unpacked == FileAnswer.Failed(PackFailure.BROKEN)) part.delete()
+                return unpacked
+            }
+            File(folder, DEFINITION).writeText(JSONObject(entry.raw).toString())
+            val place = File(root, entry.id)
+            if (place.exists() && !place.deleteRecursively()) throw IOException("the old folder stays")
+            if (!folder.renameTo(place)) throw IOException("not renamed")
+            part.delete()
+            FileAnswer.Done
+        } catch (e: IOException) {
+            FileAnswer.Failed(PackFailure.STORAGE)
+        } finally {
+            tmp.deleteRecursively()
+        }
+    }
+
+    private companion object {
+        const val DEFINITION = "model.json"
+        const val PART = ".part"
+    }
+}

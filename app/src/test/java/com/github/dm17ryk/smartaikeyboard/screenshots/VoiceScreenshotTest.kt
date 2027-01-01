@@ -141,6 +141,18 @@ class VoiceScreenshotTest {
     @Test fun unfitRussian() = ownPage("ru", Look.LIGHT, "own_unfit") { unfits[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.Unfit.MEMORY }
     @Test fun unfitHebrew() = ownPage("he", Look.RTL, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.MEMORY } }
     @Test fun ownLightRussian() = ownPage("ru", Look.LIGHT, "own_light") { states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = SpeechModels.State.Installed() }
+    // The download itself (#997): the list not asked for yet, what it offers, and a download that broke.
+    @Test fun ownListRussian() = ownPage("ru", Look.LIGHT, "own_list") {
+        offers.clear()
+        canCheck = true
+    }
+    @Test fun ownDownloadRussian() = ownPage("ru", Look.LIGHT, "own_download") { canCheck = true }
+    @Test fun ownRetryRussian() = ownPage("ru", Look.LIGHT, "own_retry") {
+        canCheck = true
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Absent(SpeechModels.Problem.NETWORK, partial = true)
+        states[SpeechModel.HEBREW] = SpeechModels.State.Absent(SpeechModels.Problem.WIFI)
+    }
+    @Test fun ownDownloadHebrew() = ownPage("he", Look.RTL, "own_download") { canCheck = true }
     @Test fun ownOffer() = panel("own_offer", "en", Look.LIGHT, State.Off, offer = SpeechModel.RUSSIAN_ENGLISH)
     @Test fun ownOfferHebrew() = panel("own_offer", "he", Look.RTL, State.Unavailable(VoiceRoute.NoLanguage), offer = SpeechModel.HEBREW)
     @Test fun ownOfferLargest() = panel("own_offer_largest", "ru", Look.LARGEST_FONT, State.Failed(SpeechError.NOTHING_HEARD), offer = SpeechModel.RUSSIAN_ENGLISH)

@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The files each model must have (#998), by size and SHA-256: the library ends the whole process on some broken
@@ -25,17 +26,27 @@ internal class ModelFiles(private val lists: Map<String, List<Expected>> = KNOWN
     /** Files read before and found right, with their size and time then: 240 MB are not read again for each use. */
     private val right = HashMap<File, Pair<Long, Long>>()
 
+    /** The lists of the models a catalogue described (#997), in place of those the app came with. */
+    private val described = ConcurrentHashMap<String, List<Expected>>()
+
+    /** [list] is what the files of the model [name] must be from now on; null: what the app came with. */
+    fun use(name: String, list: List<Expected>?) {
+        if (list == null) described.remove(name) else described[name] = list
+    }
+
+    private fun listOf(model: OwnModel): List<Expected> = described[model.name] ?: lists[model.name].orEmpty()
+
     /** Looks at the files of [model]; reads those that are new or changed, so off the main thread. */
     @Synchronized
     fun look(model: OwnModel): Found {
-        val list = lists[model.name].orEmpty().associateBy { it.name }
+        val list = listOf(model).associateBy { it.name }
         val (there, missing) = model.files.partition { it.isFile }
         return Found(missing.map { it.name }, there.filterNot { isRight(it, list[it.name]) }.map { it.name })
     }
 
     /** Whether all files of [model] are there in the right size: quick, reads none of them. */
     fun isThere(model: OwnModel): Boolean {
-        val sizes = lists[model.name].orEmpty().associate { it.name to it.size }
+        val sizes = listOf(model).associate { it.name to it.size }
         return model.files.all { it.isFile && it.length() == sizes[it.name] }
     }
 
