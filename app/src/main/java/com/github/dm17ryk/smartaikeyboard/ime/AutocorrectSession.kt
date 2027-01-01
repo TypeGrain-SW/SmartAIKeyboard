@@ -1729,8 +1729,8 @@ class AutocorrectSession(
         // A word begun while they were ([begunUnread]) did not read what stands before it either.
         val cut = readsCut() || unread
         val emoticon = correctionEnabled && typingEmoticon(next)
-        // A gershayim typed for the final kaf beside it is checked (#1187), unless it closes a quote or was picked with the lens.
-        val slippedMark = correctionEnabled && touches.lastOrNull()?.picked != true && corrector()?.slippedMark(asTyped) != null && !closesQuote(asTyped)
+        // A gershayim typed for the final kaf beside it is checked (#1187, [mendsMark]).
+        val slippedMark = mendsMark(asTyped)
         val checkable = correctionEnabled && !cut && (!attached || behind != null) && (slippedMark || !hasUncheckedMark(asTyped)) && emojiCodeAt() == null && !emoticon
         // A hyphen at the start or end ("пред- и пост-", "-то") is the user's: never corrected away (#796).
         // The word may still be a part of a hyphenated word typed with a space beside its hyphen ("кто -то",
@@ -2047,7 +2047,9 @@ class AutocorrectSession(
      * at its start or end ("привет-", [hyphenAtEnd], #796) or one of another language typed on this page ([meantIn], #978).
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
-        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null) null
+        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null ||
+            // A word with this mark at its end is checked by Space only where it is mended (#1187).
+            result.typed.lastOrNull() == Corrector.GERSHAYIM && !mendsMark(currentWord)) null
         else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
@@ -2410,12 +2412,35 @@ class AutocorrectSession(
     private fun hasUncheckedMark(word: String): Boolean =
         word.any(::isMark) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
 
-    /** Whether the mark at the end of [word], still before the cursor, may close a quote opened before it. */
+    /**
+     * Whether the gershayim at the end of [word], the word being typed, is mended into the final kaf beside it (#1187): the
+     * one place that decides it, for Space, punctuation and the strip. Not a mark picked with the lens, nor one that closes
+     * a quote. A correction the user undid is dropped later, with every other one ([autoCorrection]).
+     */
+    private fun mendsMark(word: String): Boolean = correctionEnabled && !attached && touches.lastOrNull()?.picked != true &&
+        corrector()?.slippedMark(word) != null && !closesQuote(word)
+
+    /**
+     * Whether the mark at the end of [word], still before the cursor, may close a quote opened before it: the last quote
+     * mark before the word opens one ([opensQuote]). A mark between two letters is part of its word ("צה״ל"). Also where
+     * that cannot be told, the text before being cut off: a lost closing mark is worse than a missed mend.
+     */
     private fun closesQuote(word: String): Boolean {
-        val before = target.textBefore(QUOTE_SCAN)?.toString() ?: return true
-        return !before.endsWith(word) || before.dropLast(word.length).count { it in QUOTES } % 2 == 1
+        val read = target.textBefore(QUOTE_SCAN)?.toString() ?: return true
+        if (!read.endsWith(word)) return true
+        val cut = read.length >= QUOTE_SCAN
+        val before = read.dropLast(word.length)
+        for (i in before.indices.reversed()) {
+            if (before[i] !in QUOTES || before.getOrNull(i - 1)?.isLetter() == true && before.getOrNull(i + 1)?.isLetter() == true) continue
+            return cut && i == 0 || opensQuote(before, i)
+        }
+        return cut
     }
 
+    /** A quote mark that opens: nothing, a space or a bracket before it, and a letter or a digit after it. */
+    private fun opensQuote(text: String, at: Int): Boolean =
+        text.getOrNull(at - 1).let { it == null || it.isWhitespace() || it in OPENING_BRACKETS } &&
+            text.getOrNull(at + 1)?.isLetterOrDigit() != false
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
         !correctionEnabled -> "off"
@@ -2651,8 +2676,9 @@ class AutocorrectSession(
 
     companion object {
         private const val CONTEXT_CHARS = 48
-        /** How far back a quote left open is looked for ([closesQuote], #1187), and the marks that open one. */
+        /** How far back a quote left open is looked for ([closesQuote], #1187), and the marks of one. */
         private const val QUOTE_SCAN = 200
+        private const val OPENING_BRACKETS = "([{<"
         private const val QUOTES = "\"״“”„"
         /** The longest word a letter or Backspace picks up again; a longer run may be cut off. */
         private const val MAX_PICKED_UP = 48

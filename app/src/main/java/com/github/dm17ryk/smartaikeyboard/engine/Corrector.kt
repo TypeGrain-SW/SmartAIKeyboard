@@ -1251,7 +1251,8 @@ class Corrector(
     /**
      * The word meant by [typed], Hebrew letters and a gershayim at the end, where the final kaf's key is beside the mark's:
      * the listed word with that letter ("של״" is "שלך", #1187), which the mark alone had kept from being checked. Null for a
-     * word the user added, kept or has written, or one they fix by hand to something else. The caller keeps a mark that closes a quote. In simulated typing (tuning half, about
+     * word the user added, kept or has written, or one they fix by hand to something else, and where the meant word is
+     * [withheld]. The session keeps a mark that closes a quote. In simulated typing (tuning half, about
      * 30,000 Hebrew words) it mends 71 words, puts in 2 other wrong ones and changes no right word.
      */
     fun slippedMark(typed: String): String? {
@@ -1261,7 +1262,7 @@ class Corrector(
         val stem = lower.dropLast(1)
         if (!stem.all { it in 'א'..'ת' } || userWords.holds(lower) || keptWords.holds(lower) || (habits?.wordCount(lower) ?: 0.0) > 0.0) return null
         val fix = stem + FINAL_KAF
-        return fix.takeIf { lexicon.contains(fix) && habits?.fixesOf(lower).orEmpty().all { it == fix } }
+        return fix.takeIf { lexicon.contains(fix) && !withheld(fix, typed) && habits?.fixesOf(lower).orEmpty().all { it == fix } }
     }
 
     /**
@@ -1489,7 +1490,9 @@ class Corrector(
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         slippedMark(typed)?.let { fix ->
             val meant = Suggestion(fix, lexicon.logProb(fix) ?: 0.0, 0.0, Kind.CORRECTION)
-            return Result(typed, listOf(meant), fix, false, 0.0, casing = casing)
+            // With the gentle setting it is only offered: the user asks for fewer corrections.
+            val gentle = strength < 0
+            return Result(typed, listOf(meant), fix.takeUnless { gentle }, false, 0.0, Kept.OFFERED.takeIf { gentle }, casing = casing)
         }
         val known = isKnown(lower)
         val context = (said ?: previous)?.let { bigrams?.contextId(it) }
@@ -5061,7 +5064,7 @@ class Corrector(
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
 
         /** The mark beside the final kaf's key, and that letter ([slippedMark], #1187). */
-        private const val GERSHAYIM = '״'
+        internal const val GERSHAYIM = '״'
         private const val FINAL_KAF = 'ך'
 
         /** Beyond this a key is far from another, in key sizes ([isOneFarKey], #1062). */
