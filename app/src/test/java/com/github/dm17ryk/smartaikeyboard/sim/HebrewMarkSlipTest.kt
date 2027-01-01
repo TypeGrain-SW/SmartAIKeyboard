@@ -177,6 +177,79 @@ class HebrewMarkSlipTest {
     }
 
     @Test
+    fun `a quote opened after a prefix, a colon, a hyphen or a bracket keeps its closing mark`() {
+        for (before in listOf("ב״ספר", "ה״חברים", "אמר:״אני", "ב-״ספר", "(״אני", "מנכ״לית", "״כן״ וגם ״אני", "״ -אני")) {
+            for (end in listOf(Stroke.Space, Stroke.Mark("."))) {
+                editor.text.setLength(0)
+                editor.text.append("$before ")
+                type(strokes("אל״").dropLast(1) + end)
+                assertEquals(before, "אל״", editor.text.toString().removePrefix("$before ").dropLast(1))
+            }
+        }
+    }
+
+    @Test
+    fun `a quote that was closed does not keep the next word from its mend`() {
+        for (before in listOf("ב״ספר״", "אמר:״אני״,", "״כן״-", "ד״ר", "(״כן״)")) {
+            editor.text.setLength(0)
+            editor.text.append("$before ")
+            type(strokes("של״"))
+            assertEquals("$before שלך ", editor.text.toString())
+        }
+    }
+
+    /** The learner, set up as the service sets it up, and the words the session told it of. */
+    private fun withLearner(): Pair<FinalEditLearner, MutableList<String>> {
+        corrector.personal = PersonalModel("he")
+        val learner = FinalEditLearner { corrector }
+        val told = ArrayList<String>()
+        session.learningEnabled = true
+        session.onCommitted = { told += it.typed; learner.onCommitted(it) }
+        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
+        session.rejectedHere = learner::rejectedHere
+        session.onTakenBack = learner::takenBack
+        return learner to told
+    }
+
+    /** [count] messages of the word with its mark, each sent: the editor is then empty, and it is another field. */
+    private fun sendThree(learner: FinalEditLearner) = repeat(3) {
+        type(strokes("של״"))
+        assertEquals("של״ ", editor.text.toString())
+        learner.finish(editor.text.toString())
+        editor.text.setLength(0)
+        session.reset()
+        learner.newField()
+    }
+
+    private fun leftAloneThenMended(leave: () -> Unit, mend: () -> Unit) {
+        val (learner, told) = withLearner()
+        leave()
+        sendThree(learner)
+        assertEquals("not journaled", emptyList<String>(), told)
+        assertEquals(0.0, corrector.personal!!.wordCount("של״"), 0.0)
+        assertTrue(corrector.personal!!.entries().none { "של״" in it.toString() })
+        mend()
+        type(strokes("של״"))
+        assertEquals("שלך ", editor.text.toString())
+    }
+
+    @Test
+    fun `left alone with the gentle setting, it is not learned`() = leftAloneThenMended({ corrector.strength = -1.5 }) { corrector.strength = 0.0 }
+
+    @Test
+    fun `left alone with automatic correction off, it is not learned`() = leftAloneThenMended({ session.autoCorrectEnabled = false }) { session.autoCorrectEnabled = true }
+
+    @Test
+    fun `left alone for any other reason, it is not learned`() {
+        var rejected = false
+        leftAloneThenMended({
+            val learner = session.rejectedHere
+            session.rejectedHere = { typed, fix -> rejected && typed == "של״" || learner(typed, fix) }
+            rejected = true
+        }) { rejected = false }
+    }
+
+    @Test
     fun `a gershayim picked with the lens stays`() {
         val picked = listOf(Stroke.Letter("ש", Touch(0f, 0f)), Stroke.Letter("ל", Touch(0f, 0f)), Stroke.Letter("״", Touch(0f, 0f, picked = true)), Stroke.Space)
         assertEquals("של״", text(picked))
