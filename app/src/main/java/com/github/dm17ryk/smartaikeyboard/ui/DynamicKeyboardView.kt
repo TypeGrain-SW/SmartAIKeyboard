@@ -561,6 +561,7 @@ class DynamicKeyboardView(
         tick = { if (vibrates()) haptics.tick() },
         longPressed = ::doHapticLong,
         voice = { lensVoice },
+        unseen = { letterViews.map { it.mainLabel }.filter { it.alpha == 0f } },
     )
 
     private val scaledDensity: Float get() = density * context.resources.configuration.fontScale

@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -10,10 +12,12 @@ import com.github.dm17ryk.smartaikeyboard.backup.AppBackupStore
 import com.github.dm17ryk.smartaikeyboard.backup.BackupContents
 import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.ui.lens.LensDrawable
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
 
 /** Blank keys (#50): no legend on the letters page, in every shape and skin; the function keys and the names stay. */
 @RunWith(RobolectricTestRunner::class)
@@ -100,6 +105,41 @@ class BlankKeysTest {
         val after = names(k)
         assertEquals(before.size, after.size)
         assertTrue("$before then $after", ("q" in before) != ("q" in after) && ("Q" in before) != ("Q" in after))
+    }
+
+    /** The lens's part of the keys as drawn with the finger on [label], and the lettering left on the keys meanwhile. */
+    private fun lens(style: KeyboardStyle, label: String, device: Device = Device.PHONE): Pair<IntArray, List<String>> {
+        var seen: Pair<IntArray, List<String>>? = null
+        on(style, device) { k ->
+            assertTrue(k.keyboardView.showLensOver(label))
+            val frame = checkNotNull(k.keyboardView.lensForTests.frame)
+            val keys = k.keysContainer
+            val picture = Bitmap.createBitmap(keys.width, keys.height, Bitmap.Config.ARGB_8888)
+            keys.draw(Canvas(picture))
+            // Inside the rim and the round corners: around them the keys themselves show.
+            val radius = minOf(frame.width, frame.height) * LensDrawable.CORNER_SHARE
+            val inset = (0.3f * radius + LensDrawable.RIM_OUTER_DP * keys.resources.displayMetrics.density).toInt() + 1
+            val w = frame.width.toInt() - 2 * inset
+            val h = frame.height.toInt() - 2 * inset
+            val pixels = IntArray(w * h).also { picture.getPixels(it, 0, w, frame.left.toInt() + inset, frame.top.toInt() + inset, w, h) }
+            seen = pixels to legends(k)
+        }
+        return checkNotNull(seen)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // the keys' pixels
+    fun `the lens shows the letter of a blank key, and the keys stay blank`() {
+        // Without the corner hints, which blank keys do not have either: the lens then looks the same with and without.
+        val lettered = plain.copy(showHints = false)
+        for ((device, style) in listOf(Device.PHONE to lettered, Device.TABLET8 to lettered, Device.PHONE to lettered.withLargeKeys())) {
+            for (label in listOf("q", "g")) {
+                val (with, _) = lens(style, label, device)
+                val (blank, left) = lens(style.copy(blankKeys = true), label, device)
+                assertArrayEquals("$device large=${style.largeKeysLayout} $label", with, blank)
+                assertEquals(emptyList<String>(), left)
+            }
+        }
     }
 
     @Test
