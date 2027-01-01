@@ -76,7 +76,7 @@
     <!-- Typegrain's own speech recognition and its models (#999). -->
     <string name="voice_own_note">Typegrain\'s recognition works only on this phone: no audio leaves it. For languages without a model, this phone\'s speech recognition is used.</string>
     <string name="voice_own_not_yet">Typegrain\'s models cannot be downloaded yet. This phone\'s speech recognition is used.</string>
-    <string name="voice_own_unfit">Typegrain\'s models do not run on this phone. This phone\'s speech recognition is used.</string>
+    <string name="voice_own_unfit">Typegrain\'s models are not available on this phone. This phone\'s speech recognition is used.</string>
     <string name="voice_models_section">Typegrain\'s models</string>
     <string name="voice_model_ru_en">Russian and English, more accurate</string>
     <string name="voice_model_ru_en_light">Russian and English, smaller and faster</string>
@@ -88,6 +88,7 @@
     <string name="voice_model_size">Size: %1$s</string>
     <string name="voice_model_here">Ready, on this phone</string>
     <string name="voice_model_not_yet">Cannot be downloaded yet</string>
+    <string name="voice_model_version">Not available in this version of Typegrain</string>
     <string name="voice_model_removing">Removing…</string>
     <string name="voice_model_processor">Not available: this phone\'s processor is of a type the model does not run on. It needs a 64-bit ARM processor.</string>
     <!-- %1$s: "4 GB". -->

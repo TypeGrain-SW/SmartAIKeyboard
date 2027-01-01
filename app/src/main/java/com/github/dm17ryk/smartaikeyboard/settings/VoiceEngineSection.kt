@@ -104,6 +104,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
 
     private fun unfitText(model: SpeechModel): String? = when (models.unfit(model)) {
         Unfit.PROCESSOR -> ctx.getString(R.string.voice_model_processor)
+        Unfit.VERSION -> ctx.getString(R.string.voice_model_version)
         Unfit.MEMORY -> ctx.getString(R.string.voice_model_memory, ctx.voiceUnits(ctx.getString(R.string.voice_model_gb, model.phoneGb)))
         null -> null
     }

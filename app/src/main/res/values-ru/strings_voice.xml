@@ -71,7 +71,7 @@
 
     <string name="voice_own_note">Распознавание Typegrain работает только на этом телефоне: звук его не покидает. Для языков без модели используется распознавание речи телефона.</string>
     <string name="voice_own_not_yet">Модели Typegrain пока нельзя скачать. Используется распознавание речи телефона.</string>
-    <string name="voice_own_unfit">Модели Typegrain не работают на этом телефоне. Используется распознавание речи телефона.</string>
+    <string name="voice_own_unfit">Модели Typegrain недоступны на этом телефоне. Используется распознавание речи телефона.</string>
     <string name="voice_models_section">Модели Typegrain</string>
     <string name="voice_model_ru_en">Русский и английский, точнее</string>
     <string name="voice_model_ru_en_light">Русский и английский, меньше и быстрее</string>
@@ -82,6 +82,7 @@
     <string name="voice_model_size">Размер: %1$s</string>
     <string name="voice_model_here">Готова, на этом телефоне</string>
     <string name="voice_model_not_yet">Пока нельзя скачать</string>
+    <string name="voice_model_version">Недоступно в этой версии Typegrain</string>
     <string name="voice_model_removing">Удаляется…</string>
     <string name="voice_model_processor">Недоступно: модель не работает на процессоре этого телефона. Нужен 64-битный процессор ARM.</string>
     <string name="voice_model_memory">Недоступно: на этом телефоне мало оперативной памяти. Нужно около %1$s.</string>

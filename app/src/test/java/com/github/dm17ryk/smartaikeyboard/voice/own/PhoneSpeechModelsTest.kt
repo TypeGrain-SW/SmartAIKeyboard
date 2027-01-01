@@ -78,7 +78,9 @@ class PhoneSpeechModelsTest {
         memory = OwnSpeech.Memory(total = 7_400, free = 3_000)
         tinyLibrary = SpeechLibrary.Outcome.MISSING
         assertNull("each library for itself", models.unfit(SpeechModel.RUSSIAN_ENGLISH))
-        for (model in light) assertEquals(Unfit.PROCESSOR, models.unfit(model))
+        for (model in light) assertEquals("not the phone's fault", Unfit.VERSION, models.unfit(model))
+        tinyLibrary = SpeechLibrary.Outcome.FAILED
+        for (model in light) assertEquals(Unfit.VERSION, models.unfit(model))
         processor = SpeechLibrary.Outcome.WRONG_PROCESSOR
         for (model in SpeechModel.entries) assertEquals(Unfit.PROCESSOR, models.unfit(model))
     }

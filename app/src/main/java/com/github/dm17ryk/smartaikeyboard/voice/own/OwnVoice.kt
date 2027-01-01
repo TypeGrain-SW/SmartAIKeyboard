@@ -31,7 +31,7 @@ object OwnVoice {
     fun models(context: Context): SpeechModels = models ?: PhoneSpeechModels(
         root = folder(context),
         files = files,
-        processor = { (if (it.parts is OwnModel.Parts.Tiny) SpeechLibrary.light else SpeechLibrary.shared).unfit() },
+        library = { (if (it.parts is OwnModel.Parts.Tiny) SpeechLibrary.light else SpeechLibrary.shared).unfit() },
         memory = phoneMemory(context),
         whenFree = { task -> engine?.free(task) ?: background.execute(task) },
     ).also { models = it }
@@ -95,7 +95,7 @@ internal class PhoneSpeechModels(
     private val root: File,
     private val files: ModelFiles,
     /** Why the library of a model cannot be had here; null when it can. */
-    private val processor: (OwnModel) -> SpeechLibrary.Outcome?,
+    private val library: (OwnModel) -> SpeechLibrary.Outcome?,
     private val memory: () -> OwnSpeech.Memory,
     /** Runs a task off the main thread, once the engine has let go of its model and while it can load none. */
     private val whenFree: (() -> Unit) -> Unit,
@@ -106,10 +106,15 @@ internal class PhoneSpeechModels(
 
     override var listener: (() -> Unit)? = null
 
-    override fun unfit(model: SpeechModel): SpeechModels.Unfit? = when {
-        processor(model.files(root)) != null -> SpeechModels.Unfit.PROCESSOR
-        OwnSpeech.isTooSmall(memory(), model.files(root)) -> SpeechModels.Unfit.MEMORY
-        else -> null
+    override fun unfit(model: SpeechModel): SpeechModels.Unfit? {
+        val files = model.files(root)
+        val without = library(files)
+        return when {
+            without == SpeechLibrary.Outcome.WRONG_PROCESSOR -> SpeechModels.Unfit.PROCESSOR
+            without != null -> SpeechModels.Unfit.VERSION
+            OwnSpeech.isTooSmall(memory(), files) -> SpeechModels.Unfit.MEMORY
+            else -> null
+        }
     }
 
     override fun state(model: SpeechModel): SpeechModels.State = when {

@@ -71,6 +71,9 @@ interface SpeechModels {
     enum class Unfit {
         /** The libraries are for 64-bit ARM processors only. */
         PROCESSOR,
+
+        /** This build has no library for it, or one that does not load: nothing the phone is to blame for. */
+        VERSION,
         MEMORY,
     }
 

@@ -219,6 +219,10 @@ class VoicePageTest {
         assertTrue(text(R.string.voice_own_unfit) in processor.shown())
         assertEquals(3, processor.shown().count { it == text(R.string.voice_model_processor) })
         assertFalse(text(R.string.packs_download) in processor.shown())
+        SpeechModel.entries.forEach { models.unfits[it] = Unfit.VERSION }
+        val version = open(SettingsPage.VOICE)
+        assertEquals(3, version.shown().count { it == text(R.string.voice_model_version) })
+        assertFalse(text(R.string.voice_model_processor) in version.shown())
         models.unfits.clear()
         models.unfits[SpeechModel.RUSSIAN_ENGLISH] = Unfit.MEMORY
         val memory = open(SettingsPage.VOICE)

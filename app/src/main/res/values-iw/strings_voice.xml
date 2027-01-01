@@ -71,7 +71,7 @@
 
     <string name="voice_own_note">הזיהוי של Typegrain פועל רק בטלפון הזה: השמע לא יוצא ממנו. בשפות שאין להן מודל פועל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_own_not_yet">עדיין אי אפשר להוריד את המודלים של Typegrain. בינתיים פועל זיהוי הדיבור של הטלפון.</string>
-    <string name="voice_own_unfit">המודלים של Typegrain לא פועלים בטלפון הזה. פועל זיהוי הדיבור של הטלפון.</string>
+    <string name="voice_own_unfit">המודלים של Typegrain לא זמינים בטלפון הזה. פועל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_models_section">המודלים של Typegrain</string>
     <string name="voice_model_ru_en">רוסית ואנגלית, מדויק יותר</string>
     <string name="voice_model_ru_en_light">רוסית ואנגלית, קטן ומהיר יותר</string>
@@ -82,6 +82,7 @@
     <string name="voice_model_size">גודל: %1$s</string>
     <string name="voice_model_here">מוכן, בטלפון הזה</string>
     <string name="voice_model_not_yet">עדיין אי אפשר להוריד</string>
+    <string name="voice_model_version">לא זמין בגרסה הזאת של Typegrain</string>
     <string name="voice_model_removing">בהסרה…</string>
     <string name="voice_model_processor">לא זמין: המודל לא פועל על סוג המעבד של הטלפון הזה. נדרש מעבד ARM של 64 סיביות.</string>
     <string name="voice_model_memory">לא זמין: אין בטלפון הזה מספיק זיכרון. נדרשים בערך %1$s.</string>
