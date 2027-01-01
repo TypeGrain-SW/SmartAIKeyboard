@@ -112,12 +112,15 @@ class TouchShapeTest {
             return typed.map { key("$it") } + List(deletes) { key("DELETE") } + rest.map { key("$it") } + key("SPACE") +
                 mapOf("e" to "word", "typed" to word, "committed" to word, "corrected" to false, "t" to (++t * 200).toDouble())
         }
-        // The word goes on after the repair, it ends with it, and another word was begun.
-        val r = SlipFit(layouts).fit(listOf(mended("tonp", 2, "morrow") + mended("wprfs", 3, "rds") + mended("wprfs", 3, "rds") + mended("cat", 3, "home")))
-        assertEquals(listOf("mn", "op"), r.wrongKeys.several.map { "${it.meant}${it.hit}" }.sorted().take(2))
-        assertEquals(1, r.wrongKeys.severalNotRead)
+        fun read(typed: String, deletes: Int, rest: String) = SlipFit(layouts).fit(listOf(mended(typed, deletes, rest))).wrongKeys
+        fun pairs(w: WrongKeys) = (w.single + w.several).map { "${it.meant}${it.hit}" }.sorted()
+        // The word goes on after the repair: "tonp", two back, "morrow".
+        read("tonp", 2, "morrow").let { assertEquals(listOf("mn", "op"), pairs(it)); assertEquals(1, it.severalRead) }
+        // It ends with the repair, both wrong keys among the letters taken back: "hrkp", three back, "elp".
+        read("hrkp", 3, "elp").let { assertEquals(listOf("er", "lk"), pairs(it)); assertEquals(1, it.severalRead) }
+        // Another word begun in its place.
+        read("cat", 3, "home").let { assertEquals(emptyList<String>(), pairs(it)); assertEquals(1, it.severalNotRead) }
     }
-
     @Test
     fun `wrong keys are counted with their touch, also in words with two slips`() {
         var t = 0L
