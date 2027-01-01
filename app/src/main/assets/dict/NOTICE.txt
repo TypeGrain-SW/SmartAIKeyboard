@@ -127,10 +127,13 @@ count in the FrequencyWords list, a search of Hebrew Wikipedia or Wiktionary, or
 They are added to the "#added" block (see above) at count 20. No list or text was copied.
 
 Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
-names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata
+names of places and people the list lacked ("חולון", "ערד"), with count 1, from the same Wikidata
 snapshot and the tool's own hand lists, written by tools/make_proper_nouns.py. he.bigrams.txt ends,
 after a "#generated pairs" line, with the word pairs of the names of Israel's towns ("ראש העין"),
 each with count 1, from the same snapshot; they are not Tatoeba counts.
+23 of Israel's towns in the block have a count above 1 (#764, tools/make_he_towns.py): the higher of their count in
+the OpenSubtitles 2018 Hebrew text (OPUS, mono/he.txt.gz), brought to the scale of the list, and one use for 1,400
+people of the town (Wikidata, CC0). "חולון" keeps count 1: with more it took a fix of an ordinary word.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)
 
