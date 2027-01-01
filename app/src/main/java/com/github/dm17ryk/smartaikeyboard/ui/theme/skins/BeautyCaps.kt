@@ -157,12 +157,17 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
         }
         if (shimmer != null) canvas.drawPath(specks, speckPaint)
         canvas.restore()
-        val p = press.coerceIn(0f, 1f)
-        if (covers && p > 0f) {
-            pressPaint.color = ColorUtils.setAlphaComponent(side, (OPAQUE * KeyLights.PRESS_DARKEN * p).toInt())
+        if (covers && press > 0f) {
+            pressPaint.color = ColorUtils.setAlphaComponent(side, pressAlpha(press))
             canvas.drawPath(face, pressPaint)
         }
     }
+
+    /** Whether a key pressed [a] and [b] of the way looks the same. */
+    fun pressedAlike(a: Float, b: Float): Boolean = !covers || pressAlpha(a) == pressAlpha(b)
+
+    /** How strong the dark over a key pressed [press] of the way is, 0..255. */
+    private fun pressAlpha(press: Float): Int = (OPAQUE * KeyLights.PRESS_DARKEN * press.coerceIn(0f, 1f)).toInt()
 
     /** Over everything on [face] (in [box]): the drops, inside its outline, so none spills past a rounded corner. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {

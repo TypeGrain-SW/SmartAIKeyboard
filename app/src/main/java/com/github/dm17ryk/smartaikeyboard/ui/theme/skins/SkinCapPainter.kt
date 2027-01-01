@@ -392,6 +392,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
         }
     }
 
+    /** Whether everything [drawFace] draws looks the same on a key pressed [a] and [b] of the way; the rest does not follow the press. */
+    fun pressedAlike(a: Float, b: Float): Boolean = material?.pressedAlike(a, b) != false &&
+        beauty?.pressedAlike(a, b) != false && extras?.pressedAlike(a, b) != false
+
     /** Over the face, after its shading: the gloss, the bevel, the inner line, the clear cap's light, the glowing line, the rim, the glints. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {
         build(face, box)

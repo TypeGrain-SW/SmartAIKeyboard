@@ -559,7 +559,7 @@ class KeycapDrawable(
         val r = radius(face)
         val skin = skinCap
         skin?.drawUnder(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio))
-        fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * p))
+        fill.color = faceColor(p)
         part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
         skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, p, palette.side)
@@ -579,6 +579,20 @@ class KeycapDrawable(
             val legends = if (legendsOn == null) legendSpace else onFace(legendSpace, legendsOn)
             ny.draw(canvas, face, cornerRatio, legends, newYearSeed?.invoke() ?: 0, showsPicture)
         }
+    }
+
+    /** The cap's own color, pressed [p] of the way. */
+    private fun faceColor(p: Float): Int = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * p))
+
+    /**
+     * Whether the key pressed [a] and [b] of the way is the same picture, to the pixel (#1143). A keycap without a side
+     * ([KeyShape.FLAT], most skins) does not move, it only gets a little darker, in a few steps: between them every
+     * frame of the press would draw all of a skin's effects again for nothing.
+     */
+    private fun pressedAlike(a: Float, b: Float): Boolean {
+        if (a == b) return true
+        if (morph || shape.rimmed || mechanical || depth > 0f) return false
+        return faceColor(a) == faceColor(b) && skinCap?.pressedAlike(a, b) != false
     }
 
     /** [on]'s legends, on the top [top], moved to where they are on the [face] laid out for it ([drawScaledSkinFace]). */
@@ -1365,9 +1379,10 @@ class KeycapDrawable(
                 else -> DecelerateInterpolator(1.6f)
             }
             addUpdateListener {
+                val last = press
                 press = it.animatedValue as Float
                 reportFace()
-                invalidateSelf()
+                if (!pressedAlike(last, press)) invalidateSelf()
             }
             start()
         }

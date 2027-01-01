@@ -74,8 +74,11 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
      */
     val followsLegend: Boolean get() = gem != null && legendInk != null
 
-    /** The label the table was last built round; empty for none. */
-    private val builtInk = RectF()
+    /**
+     * The stones built last, the newest first. Shift (a letter and its capital) and the lens over blank keys (a letter and
+     * none) go to and fro between two labels: each keeps its stone (#1203).
+     */
+    private val stones = arrayOfNulls<Stone>(KEPT)
 
     /** How many times it built its paths and shaders (a test counts them: once per size and label, never per frame). */
     var builds = 0
@@ -83,29 +86,33 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
-    private val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tablePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private val setting = Path()
-    private val table = Path()
-    private val stone = Path()
-    private val edges = Path()
-    private val innerLine = Path()
-    private val claws = Array(CORNERS.size) { Path() }
-    private val clawPaints = Array(CORNERS.size) { Paint(Paint.ANTI_ALIAS_FLAG) }
-    private val star = Path()
-    private val facets = Array(FACETS) { Path() }
-    private val facetPaints = Array(FACETS) { Paint(Paint.ANTI_ALIAS_FLAG) }
-    private val glints = Array(FACETS) { Path() }
-    private val glintAlpha = IntArray(FACETS)
-    private var sparkles = false
-    private var builtW = -1f
-    private var builtH = -1f
+    /** One stone, built for a face [w] x [h] and the label at [ink] (empty for none). */
+    private class Stone(val w: Float, val h: Float, val ink: RectF) {
+        val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val tablePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val setting = Path()
+        val table = Path()
+        val stone = Path()
+        val edges = Path()
+        val innerLine = Path()
+        val claws = Array(CORNERS.size) { Path() }
+        val clawPaints = Array(CORNERS.size) { Paint(Paint.ANTI_ALIAS_FLAG) }
+        val star = Path()
+        val facets = Array(FACETS) { Path() }
+        val facetPaints = Array(FACETS) { Paint(Paint.ANTI_ALIAS_FLAG) }
+        val glints = Array(FACETS) { Path() }
+        val glintAlpha = IntArray(FACETS)
+        var sparkles = false
+        val plate = Path()
+
+        fun fits(box: RectF, label: RectF) = abs(box.width() - w) < 0.5f && abs(box.height() - h) < 0.5f && label == ink
+    }
+
     /** Where the key's corner hint lies, from the face's top left; empty when the key has none (yet). */
     private val hint = RectF()
-    private val plate = Path()
 
     /**
      * How far the plate reaches past the hint's line on every side, px; 0 with no plate. A large key's letter keeps
@@ -117,75 +124,88 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
     fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean {
         if (gem == null || (hint.left == left && hint.top == top && hint.right == right && hint.bottom == bottom)) return false
         hint.set(left, top, right, bottom)
-        builtW = -1f // the plate and the sparkle move with it
+        stones.fill(null) // the plate and the sparkle move with it
         return true
     }
 
     /** On the face (clipped to it): the setting, the stone's facets and table, darkened as the key is pressed. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
         val g = gem ?: return
-        build(g, box)
-        canvas.save()
-        canvas.clipPath(face)
-        canvas.translate(box.left, box.top)
-        canvas.drawPath(setting, metalPaint)
-        line.strokeWidth = SETTING_LINE * density
-        line.color = SETTING_SHADOW
-        canvas.drawPath(setting, line)
-        for (i in 0 until FACETS) canvas.drawPath(facets[i], facetPaints[i])
-        canvas.drawPath(table, tablePaint)
-        if (g.gloss > 0) canvas.drawPath(table, glossPaint)
-        line.strokeWidth = EDGE_DP * density
-        if (g.inner ushr 24 != 0) { line.color = g.inner; canvas.drawPath(innerLine, line) }
-        line.color = g.edge
-        canvas.drawPath(edges, line)
-        line.strokeWidth = GLINT_DP * density
-        for (i in 0 until FACETS) {
-            if (glintAlpha[i] == 0) continue
-            line.color = ColorUtils.setAlphaComponent(g.glint, glintAlpha[i])
-            canvas.drawPath(glints[i], line)
-        }
-        line.strokeWidth = OUTLINE_DP * density
-        line.color = g.outline
-        canvas.drawPath(stone, line)
-        if (!plate.isEmpty) {
-            fill.color = g.plate
-            canvas.drawPath(plate, fill)
+        with(stoneFor(g, box)) {
+            canvas.save()
+            canvas.clipPath(face)
+            canvas.translate(box.left, box.top)
+            canvas.drawPath(setting, metalPaint)
+            line.strokeWidth = SETTING_LINE * density
+            line.color = SETTING_SHADOW
+            canvas.drawPath(setting, line)
+            for (i in 0 until FACETS) canvas.drawPath(facets[i], facetPaints[i])
+            canvas.drawPath(table, tablePaint)
+            if (g.gloss > 0) canvas.drawPath(table, glossPaint)
             line.strokeWidth = EDGE_DP * density
-            canvas.drawPath(plate, line)
+            if (g.inner ushr 24 != 0) { line.color = g.inner; canvas.drawPath(innerLine, line) }
+            line.color = g.edge
+            canvas.drawPath(edges, line)
+            line.strokeWidth = GLINT_DP * density
+            for (i in 0 until FACETS) {
+                if (glintAlpha[i] == 0) continue
+                line.color = ColorUtils.setAlphaComponent(g.glint, glintAlpha[i])
+                canvas.drawPath(glints[i], line)
+            }
+            line.strokeWidth = OUTLINE_DP * density
+            line.color = g.outline
+            canvas.drawPath(stone, line)
+            if (!plate.isEmpty) {
+                fill.color = g.plate
+                canvas.drawPath(plate, fill)
+                line.strokeWidth = EDGE_DP * density
+                canvas.drawPath(plate, line)
+            }
+            if (press > 0f) {
+                fill.color = ColorUtils.setAlphaComponent(BLACK, pressAlpha(press))
+                canvas.drawPath(setting, fill)
+            }
+            canvas.restore()
         }
-        val p = press.coerceIn(0f, 1f)
-        if (p > 0f) {
-            fill.color = ColorUtils.setAlphaComponent(BLACK, (OPAQUE * KeyLights.PRESS_DARKEN * p).toInt())
-            canvas.drawPath(setting, fill)
-        }
-        canvas.restore()
     }
+
+    /** Whether a key pressed [a] and [b] of the way looks the same. */
+    fun pressedAlike(a: Float, b: Float): Boolean = gem == null || pressAlpha(a) == pressAlpha(b)
+
+    /** How strong the dark over a key pressed [press] of the way is, 0..255. */
+    private fun pressAlpha(press: Float): Int = (OPAQUE * KeyLights.PRESS_DARKEN * press.coerceIn(0f, 1f)).toInt()
 
     /** Over the face: the claws at the stone's cut corners and, on some keys, a sparkle. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {
         val g = gem ?: return
-        build(g, box)
-        canvas.save()
-        canvas.translate(box.left, box.top)
-        for (i in claws.indices) canvas.drawPath(claws[i], clawPaints[i])
-        if (sparkles) {
-            canvas.drawPath(star, glowPaint)
-            fill.color = g.sparkle
-            canvas.drawPath(star, fill)
+        with(stoneFor(g, box)) {
+            canvas.save()
+            canvas.translate(box.left, box.top)
+            for (i in claws.indices) canvas.drawPath(claws[i], clawPaints[i])
+            if (sparkles) {
+                canvas.drawPath(star, glowPaint)
+                fill.color = g.sparkle
+                canvas.drawPath(star, fill)
+            }
+            canvas.restore()
         }
-        canvas.restore()
     }
 
-    /** The paths and shaders for a face of [box]'s size and the label on it; nothing when both are the same. */
-    private fun build(g: GemCut, box: RectF) {
-        val w = box.width()
-        val h = box.height()
-        val ink = legendInk?.takeUnless { it.isEmpty }
-        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f && (ink ?: EMPTY) == builtInk) return
-        builtW = w
-        builtH = h
-        builtInk.set(ink ?: EMPTY)
+    /** The stone for a face of [box]'s size and the label on it: a kept one, or else built in place of the oldest. */
+    private fun stoneFor(g: GemCut, box: RectF): Stone {
+        val label = legendInk?.takeUnless { it.isEmpty } ?: EMPTY
+        var at = stones.indexOfFirst { it?.fits(box, label) == true }
+        val stone = if (at >= 0) checkNotNull(stones[at]) else {
+            at = stones.lastIndex
+            Stone(box.width(), box.height(), RectF(label)).also { it.build(g, label.takeUnless { l -> l.isEmpty }) }
+        }
+        for (i in at downTo 1) stones[i] = stones[i - 1]
+        stones[0] = stone
+        return stone
+    }
+
+    /** Makes the paths and shaders of this stone. */
+    private fun Stone.build(g: GemCut, ink: RectF?) {
         builds++
         val c0 = settingCut(w, h)
         poly(setting, octagon(0f, 0f, w, h, c0))
@@ -384,6 +404,8 @@ internal class GemCaps(look: CapLook, private val density: Float, private val le
         octagon(l + d, t + d, r - d, b - d, max(MIN_CUT * density, c - d * PARALLEL))
 
     private companion object {
+        /** How many stones a key keeps: a letter's and its capital's, or a letter's and a blank key's (#1203). */
+        const val KEPT = 2
         const val SIDES = 8
         const val FACETS = 16
         /** How deep the corners are cut when the outline is not an octagon, as the notched outline does. */
