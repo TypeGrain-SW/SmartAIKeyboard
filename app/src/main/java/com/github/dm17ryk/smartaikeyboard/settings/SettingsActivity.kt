@@ -115,7 +115,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             show(null)
             return
         }
-        // Through the wizard's pages (#1180) as they came; from its first one, out of it.
+        // Through the wizard's pages (#1180) as they came; from the one this visit began on, out of it.
         if (page == SettingsPage.WIZARD) {
             val previous = WizardUi.previous ?: return closeWizard()
             WizardUi.go(previous)

@@ -483,7 +483,7 @@ class WizardTest {
     }
 
     /** The help page seen on two visits and left by [leave] each time: it counts as Not now, and nothing is on. */
-    private fun seenTwice(leave: (SettingsActivity) -> Unit) {
+    private fun seenTwice(leaveAgain: (SettingsActivity) -> Unit = {}, leave: (SettingsActivity) -> Unit) {
         FirstRunHelp.keyboardReadyForTests = true
         val first = toHelp()
         first.recreate() // turned: the same visit
@@ -492,7 +492,7 @@ class WizardTest {
         leave(first.get())
         val second = reopen(first)
         assertOn(WizardPage.HELP, second.get())
-        leave(second.get())
+        leaveAgain(second.get())
         val third = reopen(second)
         assertHome(third.get())
         assertNothingOn()
@@ -503,7 +503,73 @@ class WizardTest {
     fun `the help page closed on two visits is not asked again`() = seenTwice { }
 
     @Test
-    fun `the help page left with Back on two visits is not asked again`() = seenTwice { activity -> repeat(4) { back(activity) } }
+    fun `the help page left with Back on two visits is not asked again`() = seenTwice(
+        // The second visit begins on the help page: one Back leaves it.
+        leaveAgain = { activity ->
+            back(activity)
+            assertHome(activity)
+        },
+        // The first walked in from page 1: Back goes through its four pages.
+        leave = { activity -> repeat(4) { back(activity) } },
+    )
+
+    /** A first visit left with Back on page 1: at the next start only the help page is asked. */
+    private fun laterStart(): ActivityController<SettingsActivity> {
+        FirstRunHelp.keyboardReadyForTests = true
+        val first = launch()
+        back(first.get())
+        val next = reopen(first)
+        assertOn(WizardPage.HELP, next.get())
+        return next
+    }
+
+    /** One Back leaves, with the meaning it has on any page: nothing on, and the help page waits for a later start. */
+    private fun oneBackLeaves(controller: ActivityController<SettingsActivity>) {
+        back(controller.get())
+        assertHome(controller.get())
+        assertNothingOn()
+        assertOn(WizardPage.HELP, reopen(controller).get())
+    }
+
+    @Test
+    fun `at a later start one Back leaves the help page`() = oneBackLeaves(laterStart())
+
+    @Test
+    fun `at a later start one Back leaves, after a rotation too`() {
+        val controller = laterStart()
+        controller.recreate()
+        idle()
+        oneBackLeaves(controller)
+    }
+
+    @Test
+    fun `at a later start one Back leaves, after a stopped process too`() = oneBackLeaves(processDeath(laterStart()))
+
+    @Test
+    fun `at a later start Back goes to the pages of this visit, and no further`() {
+        var controller = laterStart()
+        tap(controller.get(), R.string.wizard_help_not_now)
+        assertOn(WizardPage.READY, controller.get())
+        controller = processDeath(controller)
+        back(controller.get())
+        assertOn(WizardPage.HELP, controller.get())
+        back(controller.get())
+        assertHome(controller.get())
+    }
+
+    @Test
+    fun `a visit that goes on in the middle starts its Back there`() {
+        val first = launch()
+        tap(first.get(), R.string.wizard_next)
+        tap(first.get(), R.string.wizard_next)
+        val next = reopen(first)
+        assertOn(WizardPage.FEEL, next.get())
+        tap(next.get(), R.string.wizard_next)
+        back(next.get())
+        assertOn(WizardPage.FEEL, next.get())
+        back(next.get())
+        assertHome(next.get())
+    }
 
     @Test
     fun `leaving the pages before the help page does not count`() {

@@ -206,6 +206,9 @@ object WizardUi {
     var page = WizardPage.KEYBOARD
         private set
 
+    /** The page this visit began on: Back goes no further back, to pages dismissed on an earlier visit. */
+    private var first = WizardPage.KEYBOARD
+
     /** Choose was tapped on [WizardPage.HELP], and what is ticked there. */
     internal var choosing = false
     internal val ticked = mutableSetOf<HelpKind>()
@@ -231,6 +234,7 @@ object WizardUi {
 
     fun open(at: WizardPage) {
         go(at)
+        first = page
         volumeBefore = 0
         hapticBefore = 0
     }
@@ -238,16 +242,19 @@ object WizardUi {
     /** To [to]; nothing stays ticked from an earlier visit of a page. A page this build does not have gives way to the last. */
     internal fun go(to: WizardPage) {
         page = to.takeIf { it in pages } ?: WizardPage.READY
+        // A page before the first, reached from the last page's button, is part of the visit from now on.
+        if (page < first) first = page
         choosing = false
         pickerDue = false
         ticked.clear()
     }
 
     internal val next: WizardPage? get() = pages.getOrNull(pages.indexOf(page) + 1)
-    internal val previous: WizardPage? get() = pages.getOrNull(pages.indexOf(page) - 1)
+    internal val previous: WizardPage? get() = pages.getOrNull(pages.indexOf(page) - 1)?.takeIf { it >= first }
 
     fun save(out: Bundle) {
         out.putString(KEY_PAGE, page.name)
+        out.putString(KEY_FIRST, first.name)
         out.putBoolean(KEY_CHOOSING, choosing)
         out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
         out.putBoolean(KEY_PICKER_DUE, pickerDue)
@@ -258,6 +265,7 @@ object WizardUi {
     fun restore(saved: Bundle?) {
         val at = saved?.getString(KEY_PAGE)?.let { name -> WizardPage.entries.firstOrNull { it.name == name } } ?: return
         open(at)
+        first = WizardPage.entries.firstOrNull { it.name == saved.getString(KEY_FIRST) } ?: at
         choosing = saved.getBoolean(KEY_CHOOSING)
         pickerDue = saved.getBoolean(KEY_PICKER_DUE)
         volumeBefore = saved.getInt(KEY_VOLUME_BEFORE)
@@ -267,6 +275,7 @@ object WizardUi {
     }
 
     private const val KEY_PAGE = "wizard_page"
+    private const val KEY_FIRST = "wizard_first"
     private const val KEY_CHOOSING = "wizard_choosing"
     private const val KEY_TICKED = "wizard_ticked"
     private const val KEY_PICKER_DUE = "wizard_picker_due"
