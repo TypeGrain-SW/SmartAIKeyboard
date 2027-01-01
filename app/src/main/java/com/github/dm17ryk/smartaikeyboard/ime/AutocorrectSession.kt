@@ -268,6 +268,8 @@ class AutocorrectSession(
         val committed: String,
         val original: String,
         val learnWord: String?,
+        /** The word a split by the next word took apart (#414): once taken back it is not split again in this field. */
+        val unsplit: String? = null,
         val swap: List<Pair<String, Any?>>? = null,
         val whole: Undo? = null,
         val byBackspace: Boolean = true,
@@ -330,6 +332,8 @@ class AutocorrectSession(
         val touches: List<Touch?>? = null,
         val id: Int = 0,
         val locked: Boolean = false,
+        /** Its capital, if any, is not one the user's Shift typed (#414). */
+        val keyboardCapital: Boolean = false,
         val said: String? = null,
         /** Of several languages with the same letters, the one that answered for the word (#980). */
         val lang: String? = null,
@@ -370,6 +374,9 @@ class AutocorrectSession(
     private var prefixSlip: PrefixSlip? = null
     /** The prefixes the user took back in this field, each with its word as typed and as put in, in lower case ("נ-update"): put in no more. */
     private val prefixesKept = HashSet<String>()
+
+    /** The words, in lower case, whose split by the next word was taken back in this field (#414). */
+    private val unsplitHere = HashSet<String>()
     /** The prefixes put right in this field, as [prefixesKept] has them, to the text before each: deleted and typed again there, it was meant (#918). */
     private val prefixesMade = HashMap<String, String>()
 
@@ -547,6 +554,7 @@ class AutocorrectSession(
         leftWord = null
         wordStart = null
         undoneBehind.clear()
+        unsplitHere.clear()
         forgetPrefixes()
         fixedHere.clear()
     }
@@ -1490,6 +1498,7 @@ class AutocorrectSession(
                 "len" to u.original.length,
             ))
             prefixesKept += u.prefix
+            u.unsplit?.let { unsplitHere += it.lowercase() }
             (u.own ?: u).takeIf { it.behind }?.let { undoneBehind += it.original.lowercase() to it.committed.trimEnd().lowercase() }
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
@@ -1926,7 +1935,7 @@ class AutocorrectSession(
         // After a split, the word before as typed, and this word as it is (#190); with the rest of the
         // entry before them as it is, so what is put back is what the journal then holds.
         undo = when {
-            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
+            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = split.word, unsplit = split.word)
             recheck != null -> recheckUndo(recheck, out, trailing, if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null)
             auto != null && behind != null -> Undo(out + trailing, asTyped, learnWord = null, journaled = "", lastJournaled = false, behind = true)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
@@ -1950,7 +1959,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open,
+            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, keyboardCapital = !own,
             said = if (answer != null) reading?.saidIn(answer.part) else around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
@@ -2609,8 +2618,7 @@ class AutocorrectSession(
     }
 
     /**
-     * The word before the one just finished, a dictionary word put in as typed with one space after
-     * it, split in two now that the word after it ([out], typed as [typed], followed by [trailing])
+     * The word before the one just finished, put in as typed with one space after it (a dictionary word, or one no list has, #414), split in two now that the word after it ([out], typed as [typed], followed by [trailing])
      * shows it was two words (#190): "атак" + "вообще" is "а так вообще" ([Corrector.splitBack]). The
      * word before is read in the context of the word before it, as the corrector reads every word.
      * Logged as `split_back` with the split's lead over the word, when it is made and when it leads
@@ -2630,7 +2638,10 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
+        // A word no list has is weighed by what the corrector gave for it, unless the user typed it back or the word before it changed (#414).
+        val after = p.readAfter(context)
+        val kept = p.result?.takeIf { !p.locked && after == (p.said ?: p.scoredAfter) }
+        val s = c.splitBack(p.typed, after, out, kept, p.keyboardCapital)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(
@@ -2638,7 +2649,8 @@ class AutocorrectSession(
             startOfSentence = earlier?.startOfSentence ?: (context == BigramModel.START),
         )
         // The user undid this very split in this field (#410), the entry as the journal had it: the word stays.
-        val rejected = s.made && rejectedHere(entry.typed + " " + typed, entry.committed + " " + out)
+        val rejected = s.made && (p.typed.lowercase() in unsplitHere || rejectedHere(p.typed, s.split) ||
+            rejectedHere(entry.typed + " " + typed, entry.committed + " " + out))
         fun log(made: Boolean, why: String?, id: Int?) = trace("split_back", listOf(
             "typed" to p.typed, "split" to s.split, "next" to out, "context" to context, "lead" to s.lead,
             "made" to made, "why" to why, "n" to id,
@@ -2651,7 +2663,7 @@ class AutocorrectSession(
         log(made = true, why = null, id = id)
         target.deleteBefore(expected.length)
         target.commit(s.split + " " + out + trailing)
-        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id)
+        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id, p.typed)
     }
 
     /**
@@ -2659,7 +2671,7 @@ class AutocorrectSession(
      * became); [restored], what an undo puts in that entry's place (the word as typed after the rest of
      * the entry as it is); and the split's number.
      */
-    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int)
+    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int, val word: String)
 
     /**
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word
