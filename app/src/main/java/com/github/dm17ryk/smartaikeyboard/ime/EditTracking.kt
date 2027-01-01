@@ -61,7 +61,7 @@ class EditTrackingConnection(
     override fun sendKeyEvent(event: KeyEvent?): Boolean = edit({ keyEventSent(event); cursorText.unknownEdit() }) { super.sendKeyEvent(event) }
     override fun setSelection(start: Int, end: Int): Boolean = edit({ expected.selectionSet(start, end); cursorText.unknownEdit() }) { super.setSelection(start, end) }
     // The app may change the text on its action (a chat app sends and clears it).
-    override fun performEditorAction(editorAction: Int): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.performEditorAction(editorAction) }
+    override fun performEditorAction(editorAction: Int): Boolean = edit({ expected.handedOver(); cursorText.unknownEdit() }) { super.performEditorAction(editorAction) }
     override fun performContextMenuAction(id: Int): Boolean =
         edit({ expected.contextMenuAction(id, if (isPaste(id)) pasteText() else null); cursorText.unknownEdit() }) { super.performContextMenuAction(id) }
     override fun commitCompletion(text: CompletionInfo?): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCompletion(text) }
@@ -195,7 +195,8 @@ internal fun pastedText(clip: ClipData?): String? {
 internal fun keyEventSent(expected: ExpectedField, keyCode: Int, metaState: Int = 0) {
     when {
         keyCode == KeyEvent.KEYCODE_DEL && metaState == 0 -> expected.deleteKey()
-        keyCode in MOVE_OR_DELETE_KEYS -> expected.moveOrDeleteKey()
+        keyCode in MOVE_OR_DELETE_KEYS -> expected.moveOrDeleteKey(deletes = keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_FORWARD_DEL)
+        keyCode == KeyEvent.KEYCODE_ENTER && metaState == 0 -> expected.handedOver()
         else -> expected.unknown()
     }
 }

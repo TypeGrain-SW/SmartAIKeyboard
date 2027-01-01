@@ -55,6 +55,12 @@ fun dictionaryPage(host: SettingsHost): PageContent {
         addView(ctx.switch(R.string.dict_learn_switch, prefs.learnFromTyping) { prefs.learnFromTyping = it })
         addView(ctx.note(R.string.dict_learn_note))
 
+        // The person's own numbers (#1179): counted only while the switch above is on.
+        addView(
+            ctx.navRow(SettingsPage.MY_TYPING.glyph, ctx.getString(R.string.my_typing_title), ctx.getString(R.string.my_typing_desc)) { host.open(SettingsPage.MY_TYPING) },
+            navRowParams(ctx),
+        )
+
         addView(ctx.section(R.string.dict_saved_section))
         addView(ctx.note(R.string.dict_saved_note))
         addView(words, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))

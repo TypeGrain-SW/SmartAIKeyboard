@@ -74,7 +74,7 @@ class PersonalData @VisibleForTesting internal constructor(
      */
     private val textDirs: List<File> = emptyList(),
     /** What Forget all also clears outside the store (the long-press picks, #120). */
-    private val alsoForget: () -> Unit = {},
+    private val alsoForget: () -> Boolean = { true },
     /**
      * Tells the keyboard to read its languages anew at its next input start (the dictionary stamp): a
      * language it holds was let go ([retakeLeft], #751).
@@ -402,7 +402,8 @@ class PersonalData @VisibleForTesting internal constructor(
      * 2. every language loaded is let go (the keyboard asks again after the stamp);
      * 3. the text files are deleted, with every other file of their folders ([textDirs]: temporary ones);
      * 4. the store: the database, the copy set aside, the copy of the text files, the other pending lines;
-     * 5. what lies outside the store ([alsoForget]: the long-press picks);
+     * 5. what lies outside the store ([alsoForget]: the long-press picks, the counts of My typing, whose file left is never read
+     *    again either and does not keep the line, #751); false when not all of it could be deleted;
      * 6. last, once everything is gone, the forget-all line ([PersonalStore.forgetAllDone]).
      * A text file that cannot be deleted does not keep the line (#751): made again at each start, the
      * forget all would delete what was learned since. Once the store is deleted, its hash goes into the
@@ -438,7 +439,7 @@ class PersonalData @VisibleForTesting internal constructor(
         step(ForgetStep.STORE)
         val storeGone = store.deleteAll()
         step(ForgetStep.OUTSIDE)
-        alsoForget()
+        val outside = alsoForget()
         step(ForgetStep.LINE)
         val stuck = textFilesThere()
         if (!storeGone || !store.knowFiles(stuck)) {
@@ -446,7 +447,7 @@ class PersonalData @VisibleForTesting internal constructor(
             return false
         }
         if (!texts) Log.w(TAG, "forget all left ${stuck.size} text files it could not delete: never taken in, deleted later")
-        return store.forgetAllDone() && texts
+        return store.forgetAllDone() && texts && outside
     }
 
     /** Tells the keyboard ([letGoOf]). Its error never changes what the owner's work came to, nor hides another (#750). */
@@ -726,7 +727,10 @@ class PersonalData @VisibleForTesting internal constructor(
                     executor = executor,
                     unlocked = { UserManagerCompat.isUserUnlocked(app) },
                     textDirs = textDirsIn(app.filesDir),
-                    alsoForget = { LongPressPicks.of(app).clear() },
+                    alsoForget = {
+                        LongPressPicks.of(app).clear()
+                        TypingCounts.of(app).forget() // the counts of My typing (#1179)
+                    },
                     letGoOf = { TypingPrefs(app).markDictionaryChanged() },
                 )
                 if (!UserManagerCompat.isUserUnlocked(app)) {
