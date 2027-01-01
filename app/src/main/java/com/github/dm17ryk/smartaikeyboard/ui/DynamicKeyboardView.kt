@@ -561,7 +561,7 @@ class DynamicKeyboardView(
         tick = { if (vibrates()) haptics.tick() },
         longPressed = ::doHapticLong,
         voice = { lensVoice },
-        unseen = { letterViews.map { it.mainLabel }.filter { it.alpha == 0f } },
+        unseen = { blankLabels.filter { it.isAttachedToWindow } },
     )
 
     private val scaledDensity: Float get() = density * context.resources.configuration.fontScale
@@ -571,6 +571,9 @@ class DynamicKeyboardView(
 
     /** The lens's controller, for the tests (#401): where it is drawn, what is in focus. */
     internal val lensForTests: LensController get() = lens
+
+    /** Every key the lens can pick on the page shown, for the tests. */
+    internal val lensTargetsForTests: List<LensTarget> get() = lensTargets
 
     /**
      * Shows the lens with the finger on the key named [label] (a letter as it types, or Shift, Delete,
@@ -672,6 +675,9 @@ class DynamicKeyboardView(
         val spec: KeySpec
     )
     private val letterViews = mutableListOf<LetterViews>()
+
+    /** The labels blank keys lay out but do not draw (#50), the comma's and the full stop's too: the lens draws them. */
+    private val blankLabels = mutableListOf<TextView>()
     /** Every key label of the page, fitted to one size clear of the corner hints (#266). */
     private val legends = mutableListOf<KeyLegend>()
     /** The labels of the large keys layout (#387) and how far down each capital is moved now, in px ([dropCapital]). */
@@ -977,6 +983,7 @@ class DynamicKeyboardView(
         // its pages, and on a right-to-left phone that would mirror the "[ ]" and "( )" hints.
         container.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         letterViews.clear()
+        blankLabels.clear()
         legends.clear()
         capitalShift.clear()
         largeCaps.clear()
@@ -1288,6 +1295,7 @@ class DynamicKeyboardView(
             // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes. A screen
             // reader leaves out what is not drawn: the key itself has the name.
             tvMain.alpha = 0f
+            blankLabels += tvMain
             cell.contentDescription = displayMain(k.label)
         } else if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         cap.onFaceMoved = { dy ->

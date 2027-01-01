@@ -17,7 +17,6 @@ import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -107,38 +106,50 @@ class BlankKeysTest {
         assertTrue("$before then $after", ("q" in before) != ("q" in after) && ("Q" in before) != ("Q" in after))
     }
 
-    /** The lens's part of the keys as drawn with the finger on [label], and the lettering left on the keys meanwhile. */
-    private fun lens(style: KeyboardStyle, label: String, device: Device = Device.PHONE): Pair<IntArray, List<String>> {
-        var seen: Pair<IntArray, List<String>>? = null
-        on(style, device) { k ->
-            assertTrue(k.keyboardView.showLensOver(label))
-            val frame = checkNotNull(k.keyboardView.lensForTests.frame)
+    /** What the lens shows with the finger on each key it can pick, and the lettering left on the keys meanwhile. */
+    private fun lenses(style: KeyboardStyle, device: Device, language: String): Pair<List<Pair<String, IntArray>>, List<String>> {
+        var seen: Pair<List<Pair<String, IntArray>>, List<String>>? = null
+        on(style, device, language) { k ->
             val keys = k.keysContainer
-            val picture = Bitmap.createBitmap(keys.width, keys.height, Bitmap.Config.ARGB_8888)
-            keys.draw(Canvas(picture))
-            // Inside the rim and the round corners: around them the keys themselves show.
-            val radius = minOf(frame.width, frame.height) * LensDrawable.CORNER_SHARE
-            val inset = (0.3f * radius + LensDrawable.RIM_OUTER_DP * keys.resources.displayMetrics.density).toInt() + 1
-            val w = frame.width.toInt() - 2 * inset
-            val h = frame.height.toInt() - 2 * inset
-            val pixels = IntArray(w * h).also { picture.getPixels(it, 0, w, frame.left.toInt() + inset, frame.top.toInt() + inset, w, h) }
-            seen = pixels to legends(k)
+            val shown = k.keyboardView.lensTargetsForTests.toList().map { target ->
+                assertTrue(k.keyboardView.lensForTests.showAt({ it === target }))
+                val frame = checkNotNull(k.keyboardView.lensForTests.frame)
+                val picture = Bitmap.createBitmap(keys.width, keys.height, Bitmap.Config.ARGB_8888)
+                keys.draw(Canvas(picture))
+                // Inside the rim and the round corners: around them the keys themselves show.
+                val radius = minOf(frame.width, frame.height) * LensDrawable.CORNER_SHARE
+                val inset = (0.3f * radius + LensDrawable.RIM_OUTER_DP * keys.resources.displayMetrics.density).toInt() + 1
+                val w = frame.width.toInt() - 2 * inset
+                val h = frame.height.toInt() - 2 * inset
+                val pixels = IntArray(w * h).also { picture.getPixels(it, 0, w, frame.left.toInt() + inset, frame.top.toInt() + inset, w, h) }
+                target.label() to pixels
+            }
+            k.keyboardView.closeLens()
+            seen = shown to legends(k, language)
         }
         return checkNotNull(seen)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE) // the keys' pixels
-    fun `the lens shows the letter of a blank key, and the keys stay blank`() {
+    fun `the lens shows the letter of every blank key, and the keys stay blank`() {
         // Without the corner hints, which blank keys do not have either: the lens then looks the same with and without.
         val lettered = plain.copy(showHints = false)
-        for ((device, style) in listOf(Device.PHONE to lettered, Device.TABLET8 to lettered, Device.PHONE to lettered.withLargeKeys())) {
-            for (label in listOf("q", "g")) {
-                val (with, _) = lens(style, label, device)
-                val (blank, left) = lens(style.copy(blankKeys = true), label, device)
-                assertArrayEquals("$device large=${style.largeKeysLayout} $label", with, blank)
-                assertEquals(emptyList<String>(), left)
-            }
+        val shapes = listOf(
+            Triple(Device.PHONE, "en", lettered),
+            Triple(Device.PHONE, "ru", lettered),
+            Triple(Device.PHONE, "he", lettered),
+            Triple(Device.TABLET8, "en", lettered),
+            Triple(Device.PHONE, "en", lettered.withLargeKeys().withNumberRow(true)),
+        )
+        for ((device, language, style) in shapes) {
+            val what = "$device $language large=${style.largeKeysLayout}"
+            val (with, _) = lenses(style, device, language)
+            val (blank, left) = lenses(style.copy(blankKeys = true), device, language)
+            assertTrue("$what: the comma and the full stop are picked too", with.map { it.first }.containsAll(listOf(",", ".")))
+            assertEquals(what, with.map { it.first }, blank.map { it.first })
+            assertEquals("$what: keys the lens shows otherwise", emptyList<String>(), with.indices.filterNot { with[it].second.contentEquals(blank[it].second) }.map { with[it].first })
+            assertEquals(what, emptyList<String>(), left)
         }
     }
 
