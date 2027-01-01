@@ -40,16 +40,51 @@ class TouchedSlipTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
-    /** Right words the dictionary lacks, one key from a listed word that barely leads them: kept, however the key was hit. */
+    /** The rule only fills a gap: where another reading puts a word in, that word goes in (review of 222fc626). */
+    @Test
+    fun `a word that goes in without the rule still does`() {
+        val wrong = ArrayList<String>()
+        for ((typed, beside, meant) in listOf(listOf("хачет", "зачет", "хочет"), listOf("менеи", "менни", "менее"))) {
+            val got = correct("ru", Corrector.Config(), "", typed, beside, 0.4).autoCorrection
+            if (got != meant) wrong += "$typed: $got, not $meant"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * The press itself decides: one in the middle of the key, or none, never counts, though the user's usual slips make the
+     * letter cheap enough by cost.
+     */
+    @Test
+    fun `a key not hit towards the right one decides nothing`() {
+        val wrong = ArrayList<String>()
+        for ((lang, before, typed, meant, fixes) in listOf(
+            listOf("en", "he", "bkotted", "blotted", "akk all,akso also"), listOf("ru", "и", "выезал", "выехал", "сзема схема,зорошо хорошо"),
+            listOf("ru", "и", "измеги", "измени", "гебо небо,огно окно"), listOf("he", "של", "סכן", "סגן", "כם גם,כדול גדול"),
+        )) {
+            val me = PersonalModel(lang)
+            for (fix in fixes.split(",")) {
+                val (a, b) = fix.split(" ")
+                repeat(if (lang == "en") 1 else 2) { me.learnFix(a, b) }
+            }
+            val on = TestData.corrector(lang, Corrector.Config(), withNames = true, withAbbreviations = true).also { it.personal = me }
+            for ((name, t) in listOf("middle" to touches(lang, typed, meant, 0.0), "no touch" to null)) {
+                val got = on.correct(typed, before, t).autoCorrection
+                if (got != null) wrong += "$typed, $name: $got"
+            }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** Right words the dictionary lacks, one key from a listed word that barely leads them: nothing goes in, however the key was hit. */
     @Test
     fun `a word the dictionary lacks stays where the listed word barely leads it`() {
         val wrong = ArrayList<String>()
-        for ((lang, before, typed, near) in listOf(
-            listOf("en", "the", "ubnie", "unnie"), listOf("en", "the", "nobiru", "noboru"), listOf("ru", "это", "эриес", "эрикс"), listOf("he", "של", "ריסין", "ריסים"),
-        )) for (lean in listOf(0.0, 0.3, 0.4)) {
-            val before0 = correct(lang, Corrector.Config(touchedSlipCost = 0.0), before, typed, near, lean).autoCorrection
-            val got = correct(lang, Corrector.Config(), before, typed, near, lean).autoCorrection
-            if (got != before0) wrong += "$typed at $lean: $got, was $before0"
+        for ((lang, before, typed, near) in listOf(listOf("ru", "это", "соаве", "славе"), listOf("he", "של", "הנאסד", "הנאבד"))) {
+            for (lean in listOf(0.0, 0.3, 0.4)) {
+                val got = correct(lang, Corrector.Config(), before, typed, near, lean).autoCorrection
+                if (got != null) wrong += "$typed at $lean: $got"
+            }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }

@@ -116,7 +116,8 @@ class Corrector(
         val nearExactCost: Double = 0.5,
         /**
          * Below this cost the one wrong key of a word was hit towards the right one: in a close call ([autoMargin]) the word goes
-         * before a reading of two slips or more that costs [touchedSlipLead] more ([touchedSlip], #849).
+         * before a reading of two slips or more that costs [touchedSlipLead] more ([touchedSlip], #849). Only where nothing else
+         * goes in, and only by the press itself ([hitTowards]).
          * With the fitted typist on the tuning sentences (new seeds; en 9, ru 2, he 6 half sets) the rule put 40 more slips right and 2 wrong,
          * and changed none of 12,121 right words the dictionary lacks. At a higher cost the right ones are as many as the wrong ones.
          */
@@ -1774,11 +1775,9 @@ class Corrector(
                 val offeredOnly = farMisspellings.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
                 // A word that is only the start of a likelier word still being typed gets no wider margin for fewer slips (#472).
                 val prefixes = completionPrefixes(ranked)
-                // What a word one key away that was hit towards the right one must lead ([touchedSlip], #849): a bold setting never lowers it.
-                val ownScore = typedScore + maxOf(0.0, -boldness)
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord, ownScore = ownScore)
+                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                     .let { if (it.text != null && it.text in offeredOnly) Pick(null, Kept.OFFERED) else it }
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
@@ -1822,11 +1821,19 @@ class Corrector(
                     else -> (bySpelling ?: lastLost ?: oneSlip)?.let { Pick(it.text) } ?: byKeys
                 }
                 // A verb's forms are one reading, and the word before picks the form (#805).
-                val verdict = verbForm(lower, usualVerdict, pickable, previous?.lower(), nameLike) { asOne ->
+                val read = verbForm(lower, usualVerdict, pickable, previous?.lower(), nameLike) { asOne ->
                     pickAutoCorrection(lower, asOne, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord, ownScore = ownScore)
+                        noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord)
                 } ?: usualVerdict
+                // Only where nothing goes in by any other reading, a word one key away that was hit towards the right one may
+                // (#849): it fills a gap and never takes another correction's place. A bold setting never lowers its lead.
+                val filled = if (read.text != null || usual.text != null) null else pickAutoCorrection(lower, pickable, search.maxCost,
+                    typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
+                    noRival = slipSplitTexts, completionPrefixes = prefixes, touched = touched, plainWord = plainWord,
+                    ownScore = typedScore + maxOf(0.0, -boldness))
+                    .takeIf { p -> p.text != null && p.text !in offeredOnly && hitTowards(lower, p.text, touches) }
+                val verdict = filled ?: read
                 // Not before a word far likelier than it ("текут слёлы": "слёзы", not "следы").
                 if (verdict.text == null) nearOffer = verdict.offer?.let { o -> ranked.firstOrNull { it.text == o } }
                     ?.takeIf { ranked.first().score - it.score < config.nearOfferMaxLead }
@@ -1842,8 +1849,8 @@ class Corrector(
                 val misspeltFix = verdict.text?.takeIf { it !in trusted }?.let(misspeltForms::get)
                 val glued = ranked.firstOrNull { it.text == verdict.text && it.text !in learned }
                     ?.let { gluedParticle(lower, it, touches?.takeIf { t -> t.size == lower.length }?.last(), context) }
-                hyphenWord = if (glued != null || nameLike || afterOtherScript || learned.isNotEmpty()) null
-                else particleWord(typed, verdict.text, ranked) { w ->
+                hyphenWord = if (glued != null && filled == null || nameLike || afterOtherScript || learned.isNotEmpty()) null
+                else particleWord(typed, read.text, ranked) { w ->
                     val cost = weightedCost(w, typing)
                     val base = lexicon.rank(w)?.let(::lp) ?: UNKNOWN_WORD_SCORE
                     Suggestion(w, base - config.alpha * cost + personalBonus(w), cost, Kind.CORRECTION)
@@ -3467,6 +3474,21 @@ class Corrector(
         near.score - ownScore >= config.touchedSlipTypedLead && far.kind != Kind.SPLIT &&
             slipsOf(far) - slipsOf(near) >= config.touchedSlipLead && isNearExact(typed, near, config.touchedSlipCost) &&
             isOneEdit(typed, near.text) && !isOneEdit(typed, far.text)
+
+    /**
+     * Whether the press of the one letter where [typed] differs from [word] leaned so far towards [word]'s key that it costs under
+     * [Config.touchedSlipCost] by the press alone: no learned habit and no usual aim of the user makes it so.
+     */
+    private fun hitTowards(typed: String, word: String, touches: List<Touch?>?): Boolean {
+        if (touches?.size != typed.length || word.length != typed.length) return false
+        val i = typed.indices.singleOrNull { typed[it] != word[it].lower() } ?: return false
+        val touch = touches[i] ?: return false
+        val (ix, iy) = geometry.center(word[i].lower()) ?: return false
+        val (tx, ty) = geometry.center(typed[i]) ?: return false
+        val px = tx + touch.dx * geometry.keyWidth
+        val py = ty + touch.dy * geometry.keyWidth
+        return 0.5 + 0.5 * ((px - ix) * (px - ix) + (py - iy) * (py - iy) - (px - tx) * (px - tx) - (py - ty) * (py - ty)) < config.touchedSlipCost
+    }
 
     /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
     private fun fewerSlipsAmong(
