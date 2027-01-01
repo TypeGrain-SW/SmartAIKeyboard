@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -216,7 +215,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     @Suppress("DEPRECATION")
     override fun turnKeyboardOn() {
         WizardUi.pickerDue = true
-        startActivityForResult(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), REQUEST_KEYBOARD_LIST)
+        openKeyboardList { startActivityForResult(it, REQUEST_KEYBOARD_LIST) }
         keyboardWatch.start()
     }
 

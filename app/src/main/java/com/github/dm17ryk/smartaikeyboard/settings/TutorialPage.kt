@@ -1,7 +1,5 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
-import android.content.Intent
-import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -35,7 +33,7 @@ fun tutorialPage(host: SettingsHost): PageContent {
         addView(ctx.section(R.string.tutorial_on_section))
         addView(ctx.bodyText(ctx.getString(R.string.tutorial_on_text)))
         addView(ctx.row(
-            ctx.button(R.string.home_enable_keyboard) { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            ctx.button(R.string.home_enable_keyboard) { ctx.openKeyboardList() },
             ctx.button(R.string.home_switch_keyboard) { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
         ))
         addView(ctx.section(R.string.tutorial_tricks_section))

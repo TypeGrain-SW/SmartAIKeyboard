@@ -124,6 +124,10 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     val choose = ctx.wideButton(ctx.getString(R.string.wizard_keyboard_choose)) {
         FirstRunHelp.showPicker(ctx)
     }
+    // For those who came back from Android's list without turning it on (#1243): a tap on the name there leads here.
+    val hint = ctx.bodyText("${ctx.getString(R.string.keyboard_list_switch)} ${ctx.getString(R.string.wizard_keyboard_name_note)}").apply {
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
     val enabled = ctx.doneLine(R.string.wizard_keyboard_turned_on)
     val chosen = ctx.doneLine(R.string.wizard_keyboard_chosen)
     // Until the keyboard is on, turning it on is the main thing here; Next is as easy to tap all the same.
@@ -133,7 +137,9 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     fun render() {
         val on = FirstRunHelp.keyboardEnabled(ctx)
         val ready = FirstRunHelp.keyboardReady(ctx)
+        if (on) WizardUi.listOpened = false
         enable.visibility = if (on) View.GONE else View.VISIBLE
+        hint.visibility = if (WizardUi.listOpened) View.VISIBLE else View.GONE
         enabled.visibility = if (on) View.VISIBLE else View.GONE
         choose.visibility = if (ready) View.GONE else View.VISIBLE
         choose.isEnabled = on
@@ -143,7 +149,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     render()
     val view = ctx.column {
         addTop("⌨️", R.string.wizard_keyboard_title, R.string.wizard_keyboard_text)
-        listOf(enable, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
+        listOf(enable, hint, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
         addView(ctx.note(R.string.wizard_keyboard_note), gapAbove(16))
     }
     return WizardPart(view, listOf(next), onStart = ::render)
