@@ -394,9 +394,15 @@ class AutocorrectSession(
         val end = trailing + mark
         val before = target.textBefore(CONTEXT_CHARS)?.toString()?.takeIf { it.endsWith(end) } ?: return false
         // The whole word, also one with an apostrophe, which was finished in two parts.
-        val token = before.dropLast(end.length).takeLastWhile { !it.isWhitespace() }
+        val body = before.dropLast(end.length)
+        val last = body.takeLastWhile { !it.isWhitespace() }
+        // Corrected into two words ("alot" to "a lot"), it starts where its correction does (#1191).
+        val fixedAt = undo?.takeIf { it.byBackspace && it.swap == null && it.committed.length > end.length && before.endsWith(it.committed) }
+            ?.let { before.length - it.committed.length }
+        val token = if (last.startsWith(slip.typed) || fixedAt == null) last
+        else body.take(fixedAt).takeLastWhile { !it.isWhitespace() } + body.drop(fixedAt)
         val out = token.removePrefix(slip.typed)
-        if (out == token || out.length < 2 || !out.all { isLatin(it) || it == '-' || it in APOSTROPHES } || target.hasSelection()) return false
+        if (out == token || out.length < 2 || !out.all { isLatin(it) || it == '-' || it == ' ' || it in APOSTROPHES } || target.hasSelection()) return false
         // The correction of the word, or of its part before or behind an apostrophe.
         val own = undo?.takeIf { it.byBackspace && it.swap == null && it.committed.length > end.length && (out + end).endsWith(it.committed) }
         val back = if (own != null) (out + end).dropLast(own.committed.length) + own.original else out + mark
@@ -511,13 +517,21 @@ class AutocorrectSession(
     /** A word left or finished may still get its touches back ([forgetLeftWord]). */
     val hasLeftWord: Boolean get() = leftWord != null
 
+    /** What was done to a prefix in this field is still known ([forgetPrefixes]). */
+    val remembersPrefixes: Boolean get() = prefixesKept.isNotEmpty() || prefixesMade.isNotEmpty()
+
+    /** The app emptied the field (its Send): a prefix in the next message is not one the user typed again (#1191). */
+    fun forgetPrefixes() {
+        prefixesKept.clear()
+        prefixesMade.clear()
+    }
+
     /** Another field: a word at the same place there is another word. */
     fun fieldStarted() {
         leftWord = null
         wordStart = null
         undoneBehind.clear()
-        prefixesKept.clear()
-        prefixesMade.clear()
+        forgetPrefixes()
         fixedHere.clear()
     }
 
@@ -763,7 +777,7 @@ class AutocorrectSession(
      */
     val hasPendingEdit: Boolean get() =
         undo != null || previousWords.isNotEmpty() || waiting.isNotEmpty() || spaceDue || head != null || restored != null || colonTook > 0 ||
-            recheckOffer != null
+            recheckOffer != null || prefixSlip != null
 
     /**
      * The fix offered for the word before the last one (#495): that word as the text has it, and the
@@ -873,6 +887,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         wordBeforeDash = null
         recheckOffer = null
+        prefixSlip = null // a word typed elsewhere is not the one behind that prefix (#1191)
         // A word picked up after the move may be another one written the same way (#743 review).
         ownCapitalWord = null
         // Backspace no longer brings the ended word back: a word picked at the cursor is in the keys' language (#964).

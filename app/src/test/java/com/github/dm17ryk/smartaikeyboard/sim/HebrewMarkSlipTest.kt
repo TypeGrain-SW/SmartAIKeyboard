@@ -52,7 +52,7 @@ class HebrewMarkSlipTest {
                 assertTrue("${result.suggestions}", result.suggestions.any { it.text == meant })
                 assertNull(typed, session.correctionOnSpace(result))
                 if (end == " ") session.onSpace() else session.onSeparator(end)
-                assertEquals(typed + end, editor.text.toString().trimEnd(' ') + if (end == " ") " " else "")
+                assertEquals("no space lost or doubled", typed + end, editor.text.toString())
             }
         }
     }
