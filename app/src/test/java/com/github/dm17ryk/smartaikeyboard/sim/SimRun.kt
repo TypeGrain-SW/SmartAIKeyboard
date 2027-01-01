@@ -143,6 +143,7 @@ internal object SimTypists {
     /**
      * The fit of 2026-12-31, as it was before all its counts were written in fives (#1193): for the gates whose
      * numbers were made with it. The committed fit has the same statistics, a little differently rounded.
+     * Its counts are in fives, but for the places of [SpacePlaces.letterForSpace], which the typist draws from.
      */
     val modelOf20261231: TypistModel by lazy { TypistModel.read(File(TestData.resourceDir, "sim/typist_fitted_2026-12-31.json")) }
 

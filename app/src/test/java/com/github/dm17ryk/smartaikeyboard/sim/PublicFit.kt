@@ -85,8 +85,14 @@ internal object PublicFit {
         val level = count.values.sum() / maxOf(1, of.values.sum())
         return rows.mapValues { (k, r) ->
             val n = of.getValue(k)
-            val few = missed.few || r.few || thin(r.count) || n == 0
-            val rate = if (missed.few || n == 0 || level == 0.0) missed.rate else minOf(1.0, missed.rate * (count.getValue(k) / n) / level)
+            val few = r.few || thin(r.count) || n == 0 || (missed.few && count.getValue(k) > 0)
+            val rate = when {
+                n == 0 -> missed.rate
+                // Seen not once: not never, but no more than one in so many, as in [total].
+                count.getValue(k) == 0.0 -> minOf(missed.rate, 1.0 / n)
+                missed.few -> missed.rate
+                else -> minOf(1.0, missed.rate * (count.getValue(k) / n) / level)
+            }
             if (few) few(n, rate) else Rate(count.getValue(k).toInt(), n, rate, r.fromData)
         }
     }

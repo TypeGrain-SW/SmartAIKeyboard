@@ -224,6 +224,24 @@ class PublicFitTest {
     }
 
     @Test
+    fun `a row with no missed space keeps its cap, it is not never`() {
+        val missed = rate(20, 2300)
+        val rows = mapOf("top" to rate(10), "middle" to rate(10), "bottom" to Rate.of(0, 300, missed.rate))
+        val c = clean(base.copy(missedSpace = missed, spacePlaces = places(missed = rows))).spacePlaces!!.missedAfter
+        assertEquals(1.0 / 300, c.getValue("bottom").rate, 1e-5)
+        assertEquals(0.01, c.getValue("top").rate, 1e-4)
+        // No row with one: the rate of all, and still no more than one in so many.
+        val none = clean(base.copy(missedSpace = missed, spacePlaces = places(missed = mapOf("bottom" to Rate.of(0, 300, missed.rate))))).spacePlaces!!
+        assertEquals(1.0 / 300, none.missedAfter.getValue("bottom").rate, 1e-5)
+    }
+
+    @Test
+    fun `the kept fit of 2026-12-31 has its counts in fives too, but for the places the typist draws from`() {
+        val json = Json.parse(File(TestData.resourceDir, "sim/typist_fitted_2026-12-31.json").readText(Charsets.UTF_8))
+        // The letters typed in place of a space are drawn by these counts: in fives, the gates would type other letters.
+        assertEquals(emptyList<String>(), PublicFit.problems(json).filterNot { it.startsWith("/space/places/letterForSpace/") })
+    }
+    @Test
     fun `a fit with anonymous presses and a few known letters in a row is written (#1193)`() {
         val lines = ArrayList<String>()
         var t = 1_796_000_000_000L
