@@ -44,14 +44,14 @@ class DialogWords(
         private const val CANCEL = android.R.string.cancel
 
         val ALL = listOf(
-            DialogWords("debug", R.string.debug_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.debug_consent_text)),
-            DialogWords("debug_relay", R.string.debug_relay_consent_title, R.string.debug_relay_consent_yes, R.string.debug_relay_consent_no, message = listOf(R.string.debug_relay_consent_intro, R.string.debug_consent_text)),
+            DialogWords("debug", R.string.debug_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.debug_consent_text, R.string.logs_model, R.string.logs_access)),
+            DialogWords("debug_relay", R.string.debug_relay_consent_title, R.string.debug_relay_consent_yes, R.string.debug_relay_consent_no, message = listOf(R.string.debug_relay_consent_intro, R.string.debug_consent_text, R.string.logs_model, R.string.logs_access)),
             DialogWords("debug_off", R.string.debug_off_title, R.string.debug_off_yes, R.string.common_cancel),
             DialogWords("help_details", R.string.wizard_help_details, R.string.common_done, neutral = R.string.help_us_privacy),
-            DialogWords("stats", R.string.logs_stats_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.logs_stats_consent_text)),
-            DialogWords("words", R.string.logs_words_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.logs_words_consent_text)),
-            DialogWords("stats_again", R.string.logs_stats_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_stats_reask_intro, R.string.logs_stats_consent_text)),
-            DialogWords("words_again", R.string.logs_words_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_words_reask_intro, R.string.logs_words_consent_text)),
+            DialogWords("stats", R.string.logs_stats_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.logs_stats_consent_text, R.string.logs_model, R.string.logs_access)),
+            DialogWords("words", R.string.logs_words_consent_title, R.string.logs_turn_on, R.string.common_cancel, message = listOf(R.string.logs_words_consent_text, R.string.logs_model, R.string.logs_access)),
+            DialogWords("stats_again", R.string.logs_stats_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_stats_reask_intro, R.string.logs_stats_consent_text, R.string.logs_model, R.string.logs_access)),
+            DialogWords("words_again", R.string.logs_words_reask_title, R.string.logs_words_keep, R.string.logs_words_turn_off, message = listOf(R.string.logs_words_reask_intro, R.string.logs_words_consent_text, R.string.logs_model, R.string.logs_access)),
             DialogWords("attach", R.string.help_attach_title, R.string.help_attach_logs, R.string.common_cancel, R.string.help_open_form, message = listOf(R.string.help_attach_text)),
             DialogWords("not_fit", R.string.catalog_not_fit, OK),
             DialogWords("age", R.string.age_title, R.string.age_old_enough, R.string.age_younger, positiveArg = 18, message = listOf(R.string.age_question)),
