@@ -29,7 +29,7 @@ class HebrewPlacesTest {
         }
     }
 
-    /** A town is the rarest word (count 1): a slip in it is put right when nothing likelier is near, else offered. */
+    /** A slip in a town is put right when nothing likelier is near, else offered. */
     @Test
     fun `a slip in a town is fixed to the town or offered`() {
         for ((typed, want) in listOf("כרמיאך" to "כרמיאל", "בכרמיאך" to "בכרמיאל", "גבעתייפ" to "גבעתיים", "בגבעתייפ" to "בגבעתיים")) {
@@ -37,6 +37,35 @@ class HebrewPlacesTest {
         }
         for ((typed, want) in listOf("בחולוו" to "בחולון", "הרצליע" to "הרצליה", "בהרצליע" to "בהרצליה", "דימונע" to "דימונה")) {
             assertTrue(typed, want in he.correct(typed, "גר").suggestions.take(3).map { it.text })
+        }
+    }
+
+    /** The towns have counts by the corpus or by their people (#764, tools/make_he_towns.py): at count 1 these were left. */
+    @Test
+    fun `a slip in a town with a count is put right`() {
+        for ((typed, want) in listOf("נתניב" to "נתניה", "בנתהיה" to "בנתניה", "הרלציה" to "הרצליה", "בהאצליה" to "בהרצליה",
+                "גבעתיין" to "גבעתיים", "מומקין" to "מוצקין", "אלעדד" to "אלעד", "ציומה" to "ציונה")) {
+            assertEquals(typed, want, he.correct(typed, "גר").autoCorrection)
+        }
+    }
+
+    /** The fixes of ordinary words near a town that the counts must not take (#764); "חולון" keeps count 1 for the last. */
+    @Test
+    fun `a slip of an ordinary word near a town is put right as before`() {
+        for ((typed, want) in listOf("עפולת" to "פעולת", "נערד" to "נעדר", "ערכור" to "ערעור", "סונוסון" to "סוונסון",
+                "מגייבה" to "מגיבה", "ערמלה" to "כרמלה", "חולו" to "חוליו")) {
+            assertEquals(typed, want, he.correct(typed, "גר").autoCorrection)
+        }
+        // The letter model is not made from the towns, or this borderline one is left.
+        assertEquals("עתידה", he.correct("עתיידה", "את").autoCorrection)
+    }
+
+    /** Places the snapshot has only as a part of a longer label, or one letter more than a frequent word (#764). */
+    @Test
+    fun `the places checked by hand are known and take no slip of their neighbour`() {
+        for (word in listOf("אבחזיה", "זגרוס", "טנגניקה", "טסמן", "יקוטיה", "קנריה", "קרבאך", "אסמרה", "תמזה")) {
+            assertTrue(word, lexicon.contains(word))
+            for (previous in listOf("גר", BigramModel.START)) assertNull(word, he.correct(word, previous).autoCorrection)
         }
     }
 

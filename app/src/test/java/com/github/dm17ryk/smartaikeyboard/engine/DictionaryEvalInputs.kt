@@ -31,13 +31,14 @@ internal object DictionaryEvalInputs {
 
     /**
      * The words of [lexicon] in rank order without the Hebrew words with a geresh (#761) and without the words
-     * of he.txt's "#added" block (#761, #868): the evals draw from the list as it was before they were added, so
+     * of he.txt's "#added" block (#761, #868) and the names of its "#generated" block, of which the towns have counts that
+     * rank them among the corpus words (#764): the evals draw from the list as it was before they were added, so
      * the frozen split keeps its guarantee and every draw stays the same. The words with an apostrophe of another
      * language ("don't") stay in it.
      */
     fun rankedWords(lexicon: Lexicon, lang: String): List<String> {
         if (lang != "he") return lexicon.words()
-        val added = addedWords(lang)
+        val added = addedWords(lang) + generatedWords(lang)
         return lexicon.words().filter { '\'' !in it && it !in added }
     }
 

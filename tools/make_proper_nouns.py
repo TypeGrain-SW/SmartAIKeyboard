@@ -2695,7 +2695,7 @@ def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
 
 # Hebrew (#748): see the docstring.
 HE_MARKER = ('#generated places and names (Wikidata, CC0; the hand lists), added by tools/make_proper_nouns.py (#748), '
-             'not counted in the corpus')
+             'not counted in the corpus; the counts above 1: tools/make_he_towns.py (#764), run after it')
 HE_MARKER_START = '#generated places and names'
 HE_PAIRS_MARKER = ('#generated pairs of the words of the names of Israel\'s towns (Wikidata, CC0), added by '
                    'tools/make_proper_nouns.py (#748), not counted in the corpus')
@@ -2714,6 +2714,10 @@ HE_MIN_LENGTH = 3
 HE_MIN_STEM = 3
 # Towns checked by hand, from the issue: sure, whatever the slip rule says.
 HE_HAND_PLACES = ['לוד', 'ערד', 'צפת', 'עכו', 'רהט']
+# Places outside Israel checked by hand against their frequent neighbours (#764): sure. The snapshot has the first
+# seven only as a part of a longer label ("ים טסמן", "הרי זגרוס"); the letter that "אסמרה" and "תמזה" have more than
+# "אמרה" and "מזה" is on no key beside the letters around it, so they are no likely slip of them.
+HE_HAND_WORLD = ['אבחזיה', 'זגרוס', 'טנגניקה', 'טסמן', 'יקוטיה', 'קנריה', 'קרבאך', 'אסמרה', 'תמזה']
 # Names checked by hand, from the issue: sure.
 HE_HAND_NAMES = ['אורית', 'רונית', 'אפרת', 'דהן', 'אגבריה', 'סעדה']
 # Common names of the issue's check list the dictionary lacks: taken unless one slip from a frequent word.
@@ -2840,7 +2844,9 @@ def hebrew(dictionary, folder):
         consider(name, 'name', 0, 0, name, True, 'the hand list of names')
     for town in HE_HAND_PLACES:
         consider(town, 'israel', 0, 0, town, True, 'the hand list of towns')
-    pair_labels = []
+    for place in HE_HAND_WORLD:
+        consider(place, 'world', 0, 0, place, True, 'the hand list of places')
+    pair_labels, parts = [], []
     places = read_tsv(folder, 'places.tsv')
     for row in sorted(places, key=lambda r: (-int(r[3]), r[0])):
         label = row[6].strip() if len(row) > 6 else ''
@@ -2855,6 +2861,7 @@ def hebrew(dictionary, folder):
         # by "ו"). A part of a foreign name of several words ("סיודאד", "סנקט") is written by nobody alone
         # (#748 review).
         if group == 'world' and len(words) > 1 + len(glued):
+            parts += [(word, group, pop, links, label) for word in words]
             continue
         for g, w in glued:
             print('note: he: "%s" taken as "%s" (%s)' % (g, w, label), file=sys.stderr)
@@ -2865,6 +2872,10 @@ def hebrew(dictionary, folder):
                      'a town of Israel of %d people or more' % ISRAEL_SURE_POP if group == 'israel' else 'a country')
     for name in HE_NAMES + hebrew_given_names(folder):
         consider(name, 'name', 0, 0, name, False, '')
+    for word, group, pop, links, label in parts:  # a row for each part that is no name of its own (#764)
+        if word not in seen:
+            seen.add(word)
+            table.append((word, group, pop, links, label, 'not taken: a part of a name of several words'))
 
     pairs_path = dictionary[:-len('.txt')] + '.bigrams.txt'
     had = {line.split('\t', 1)[0] for line in read_block_free(pairs_path, HE_PAIRS_MARKER_START)}
