@@ -3,7 +3,7 @@
     <!-- My typing (#1179). -->
     <string name="my_typing_title">My typing</string>
     <string name="my_typing_desc">How often your presses hit, and which keys you miss</string>
-    <string name="my_typing_intro">Counted on this phone from your own typing. These numbers stay on this phone. Nothing is counted in password, e-mail, web address and private fields, or in incognito.</string>
+    <string name="my_typing_intro">Counted on this device from your own typing. These numbers stay on this device. Nothing is counted in password, e-mail, web address and private fields, or in incognito.</string>
     <string name="my_typing_learning_off">Learn from my typing is off in Dictionary &amp; learning, so nothing new is counted.</string>
     <string name="my_typing_empty">Too few presses so far. The numbers show after about 200 presses, and a key after about 40.</string>
     <string name="my_typing_failed">The numbers could not be read.</string>
@@ -29,7 +29,7 @@
     <string name="my_typing_delete">Delete these numbers</string>
     <string name="my_typing_delete_note">Your learned words stay. Forget everything learned deletes these numbers too.</string>
     <string name="my_typing_delete_title">Delete these numbers?</string>
-    <string name="my_typing_delete_message">The counts of every language will be deleted from this phone. This cannot be undone.</string>
+    <string name="my_typing_delete_message">The counts of every language will be deleted from this device. This cannot be undone.</string>
     <string name="my_typing_delete_yes">Delete</string>
     <string name="my_typing_delete_failed">Not everything could be deleted. Try again.</string>
     <string name="search_words_my_typing">statistics, stats, speed, accuracy, misses, typos, numbers</string>
