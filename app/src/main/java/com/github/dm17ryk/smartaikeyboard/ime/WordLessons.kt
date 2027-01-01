@@ -28,7 +28,8 @@ class WordLessons {
 
     /** The word of [length] characters ending [before], with [after] following it as far as known. */
     fun word(before: String, length: Int, after: String = ""): Word {
-        val word = Word(before, length.coerceAtMost(before.length))
+        // Kept short: after a key it is looked for in a window of the text before the cursor.
+        val word = Word(before.takeLast(length + MAX_ANCHOR), length.coerceAtMost(before.length))
         decide(word, before + after, before.length, ended = false)
         if (word.alone == null) {
             open += word
@@ -83,6 +84,10 @@ class WordLessons {
 
     /** Another field, or learning went off: what was not told is never learned. */
     fun clear() {
+        for (word in open) {
+            word.alone = false
+            word.held.clear()
+        }
         open.clear()
     }
 
@@ -105,5 +110,7 @@ class WordLessons {
 
     private companion object {
         const val MAX_OPEN = 20
+        /** How much of the text before a word is kept to find it again. */
+        const val MAX_ANCHOR = 64
     }
 }

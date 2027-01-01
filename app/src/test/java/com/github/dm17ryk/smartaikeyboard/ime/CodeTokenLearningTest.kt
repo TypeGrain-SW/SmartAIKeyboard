@@ -356,6 +356,58 @@ class CodeTokenLearningTest {
             assertEquals(rest, learned, l.corrector.isKnown("zorbex"))
         }
     }
+    /** Nothing typed or picked in incognito is ever learned, also when what follows the word is typed after it. */
+    @Test
+    fun `a pick made in incognito teaches nothing once incognito is off`() {
+        val l = Lang("en", "zorbex", "hello")
+        val asked = ArrayList<String>()
+        assertTrue(l.corrector.addUserWord("zorbex"))
+        l.corrector.onWordAsked = { asked += it }
+        val k = Keys(l)
+        k.session.autoSpace = AutoSpace(afterPick = false)
+        for (private in listOf(true, false)) {
+            // As the keyboard switches: the word is ended first, then learning goes on or off.
+            k.session.learningEnabled = !private
+            l.learner.enabled = !private
+            k.type("zorbez")
+            k.session.pick("zorbex")
+            if (private) {
+                k.session.reset()
+                k.session.learningEnabled = true
+                l.learner.enabled = true
+            }
+            k.type(" ")
+            k.send(readable = true)
+            assertEquals("private: $private", if (private) emptyList() else listOf("zorbex"), asked)
+        }
+    }
+
+    /** A pick made before incognito is not decided by what is typed in it. */
+    @Test
+    fun `a pick that waits when incognito goes on is forgotten`() {
+        val l = Lang("en", "zorbex", "hello")
+        val k = Keys(l)
+        k.session.autoSpace = AutoSpace(afterPick = false)
+        k.type("zorbez")
+        k.session.pick("zorbex")
+        k.session.reset()
+        k.session.learningEnabled = false
+        k.session.learningEnabled = true
+        k.type(" ")
+        assertTrue(l.model.fixesOf("zorbez").isEmpty())
+    }
+
+    @Test
+    fun `a pick far into a long text is told by the next key`() {
+        val l = Lang("en", "zorbex", "hello")
+        val k = Keys(l)
+        k.session.autoSpace = AutoSpace(afterPick = false)
+        k.editor.text.append("hello ".repeat(60))
+        k.type("zorbez")
+        k.session.pick("zorbex")
+        k.type(" ")
+        assertEquals(setOf("zorbex"), l.model.fixesOf("zorbez"))
+    }
     @Test
     fun `a word picked right before the rest of a name teaches nothing, unless a space parts them`() {
         for (rest in listOf("-7", "7", "@qrnt", "_qrnt", ".qrnt")) for (space in listOf(false, true)) {

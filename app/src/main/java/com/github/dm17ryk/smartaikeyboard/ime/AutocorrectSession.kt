@@ -142,6 +142,7 @@ class AutocorrectSession(
     var learningEnabled: Boolean = true
         set(value) {
             field = value
+            if (!value) lessons.clear() // what waits is not decided by what is typed privately (#1229)
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
             if (!value) typedAt = null
@@ -1593,7 +1594,7 @@ class AutocorrectSession(
         val touched = touches.toList()
         val follow = if (correctionEnabled && typed.isNotEmpty()) pickedWord(suggestion) else null
         // One of the user's own words picked: they asked for it once more (#750).
-        if (typed.isNotEmpty() && !madeFromDictated) lessons.teach(follow) { askedAgain(suggestion) }
+        if (typed.isNotEmpty() && !madeFromDictated && learningEnabled) lessons.teach(follow) { askedAgain(suggestion) }
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         if (typedIn == null) pageChosen = false
