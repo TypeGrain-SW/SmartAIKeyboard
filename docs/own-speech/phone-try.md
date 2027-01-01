@@ -24,9 +24,12 @@ For #998. Only a debug build has it, and it is off until you choose it. How the 
    then make the library and the app yourself:
 
    ```
-   python native\tinyasr\build.py --out D:\Temp\tinyasr
-   .\gradlew.bat :app:assembleDebug -PtinyAsrNativeZip=D:\Temp\tinyasr\typegrain-tinyasr-1.zip -PtinyAsrNativeSha256=<the SHA-256 it printed>
+   python native\tinyasr\build.py
+   .\gradlew.bat :app:assembleDebug
    ```
+
+   Gradle takes the library from `native/tinyasr/out`; only `build.py` needs Rust and the NDK. To build the app on
+   another PC, take the two files in that folder along.
 
 3. Copy the models (317 MB; `-Model tiny` 39 MB, `-Model tinyhebrew` 42 MB) from the PC. First only a check on the PC, then the copy:
 

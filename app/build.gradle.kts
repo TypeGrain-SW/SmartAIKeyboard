@@ -256,13 +256,15 @@ tasks.named("preBuild") { dependsOn(fetchLlmNative) }
 
 // The speech library for light models (native/tinyasr, #1198), built by native/tinyasr/build.py and published as a
 // release asset in the same way. -PtinyAsrNativeZip=<path> with -PtinyAsrNativeSha256=<its hash> uses a local build.
-// Until native/tinyasr/release.sha256 is there, nothing is published: a build without a local one has no such library,
-// and the app then says that these models do not run.
+// Until native/tinyasr/release.sha256 is there, nothing is published: then what build.py left in native/tinyasr/out is
+// used, and without that the app has no such library and says that these models do not run. Gradle needs no Rust.
 val tinyAsrVersion = rootProject.file("native/tinyasr/VERSION").readText().trim()
 val tinyAsrZipName = "typegrain-tinyasr-$tinyAsrVersion.zip"
-val tinyAsrLocalZip = findProperty("tinyAsrNativeZip") as String?
+val tinyAsrRelease = rootProject.file("native/tinyasr/release.sha256")
+val tinyAsrBuilt = rootProject.file("native/tinyasr/out/$tinyAsrZipName").takeIf { it.isFile && !tinyAsrRelease.isFile }
+val tinyAsrLocalZip = findProperty("tinyAsrNativeZip") as String? ?: tinyAsrBuilt?.path
 val tinyAsrSha256 = (findProperty("tinyAsrNativeSha256") as String?)
-    ?: rootProject.file("native/tinyasr/release.sha256").takeIf { it.isFile }?.readText()?.trim()?.substringBefore(' ')
+    ?: (tinyAsrBuilt?.let { File("${it.path}.sha256") } ?: tinyAsrRelease).takeIf { it.isFile }?.readText()?.trim()?.substringBefore(' ')
 
 val fetchTinyAsrNative by tasks.registering {
     description = "Downloads and unpacks the speech library for light models."
