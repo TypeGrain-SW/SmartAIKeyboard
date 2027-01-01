@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Material library's own m3_alert_dialog (material 1.14.0), with one view added at the end:
+     LargeFontDialog, which lets titles and buttons wrap at a large font (#1226). It is GONE, so
+     AlertDialogLayout measures and places the panels exactly as before. Compare with the library's
+     layout when the library is updated. -->
+<androidx.appcompat.widget.AlertDialogLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="PrivateResource"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/parentPanel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="start|left|top"
+    android:orientation="vertical"
+    android:clipChildren="true">
+
+  <include layout="@layout/m3_alert_dialog_title"/>
+
+  <FrameLayout
+      android:id="@+id/contentPanel"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp">
+
+    <ImageView android:id="@+id/scrollIndicatorUp"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="top"
+        android:background="#1f000000"
+        android:visibility="gone"
+        android:contentDescription="@null"
+        app:backgroundTint="?android:attr/colorForeground"/>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical">
+
+        <android.widget.Space
+            android:id="@+id/textSpacerNoTitle"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/abc_dialog_padding_top_material"
+            android:visibility="gone"/>
+
+        <TextView
+            android:id="@android:id/message"
+            style="?attr/materialAlertDialogBodyTextStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="?attr/dialogPreferredPadding"
+            android:paddingRight="?attr/dialogPreferredPadding"/>
+
+        <android.widget.Space
+            android:id="@+id/textSpacerNoButtons"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/abc_dialog_padding_top_material"
+            android:visibility="gone"/>
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <ImageView android:id="@+id/scrollIndicatorDown"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="bottom"
+        android:background="#1f000000"
+        android:visibility="gone"
+        android:contentDescription="@null"
+        app:backgroundTint="?android:attr/colorForeground"/>
+
+  </FrameLayout>
+
+  <FrameLayout
+      android:id="@+id/customPanel"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp">
+
+    <FrameLayout
+        android:id="@+id/custom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+  </FrameLayout>
+
+  <include layout="@layout/m3_alert_dialog_actions"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"/>
+
+
+  <com.github.dm17ryk.smartaikeyboard.settings.LargeFontDialog
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:visibility="gone"/>
+
+</androidx.appcompat.widget.AlertDialogLayout>

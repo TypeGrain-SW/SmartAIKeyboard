@@ -4,6 +4,17 @@
          StatusBarIcons chooses the icons. -->
     <style name="Theme.Typegrain.Pages" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Typegrain.Dialog</item>
+    </style>
+
+    <!-- Every dialog of the app's pages (#1226): Material's own, with a layout of ours, so that titles and
+         buttons wrap at a large font. See layout/dialog_typegrain. -->
+    <style name="ThemeOverlay.Typegrain.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.Typegrain</item>
+    </style>
+
+    <style name="MaterialAlertDialog.Typegrain" parent="MaterialAlertDialog.Material3">
+        <item name="android:layout">@layout/dialog_typegrain</item>
     </style>
 
     <!-- Base application theme. -->
