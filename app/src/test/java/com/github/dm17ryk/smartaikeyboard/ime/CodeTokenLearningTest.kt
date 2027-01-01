@@ -263,6 +263,7 @@ class CodeTokenLearningTest {
         k.send(readable = true)
         k.type("zorbez")
         k.session.pick("zorbex")
+        k.type("h") // the space the pick added stays
         assertEquals("alone it does", setOf("zorbex"), l.model.fixesOf("zorbez"))
     }
 
@@ -408,6 +409,75 @@ class CodeTokenLearningTest {
         k.type(" ")
         assertEquals(setOf("zorbex"), l.model.fixesOf("zorbez"))
     }
+    // ------------------------------------------------------------------ nothing is decided at the undo or the pick
+
+    /** "teh" typed after "hello ", corrected, and the correction undone. */
+    private fun undone(k: Keys) {
+        k.type("hello teh ")
+        assertEquals("hello the ", k.editor.text.toString())
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        assertEquals("hello teh", k.editor.text.toString())
+    }
+
+    /** The cursor is tapped into the text, [at] characters from its start. */
+    private fun tap(k: Keys, at: Int) {
+        val all = k.editor.text.toString() + k.editor.after
+        k.editor.text.setLength(0)
+        k.editor.text.append(all.substring(0, at))
+        k.editor.after = all.substring(at)
+        k.session.onCursorMoved()
+    }
+
+    @Test
+    fun `a cursor move after an undo decides by the text around the word, not around the cursor`() {
+        for ((at, readable) in listOf(2 to false, 2 to true, 0 to false, 6 to true)) {
+            val k = Keys(Lang("en", "zorbex", "hello"))
+            undone(k)
+            tap(k, at)
+            k.l.learner.finish("hello teh".takeIf { readable })
+            assertEquals("$at, read: $readable", 1.0, k.l.model.keptOverCorrectionCount("teh"), 0.0)
+        }
+    }
+
+    @Test
+    fun `in the middle of a text the next key still counts`() {
+        for ((rest, taught) in listOf("7 " to false, "@qrnt " to false, " now " to true)) {
+            val k = Keys(Lang("en", "zorbex", "hello"))
+            k.editor.after = " world"
+            k.type("teh ")
+            k.session.onBackspace { k.editor.deleteBefore(1) }
+            k.type(rest)
+            assertEquals(rest, if (taught) 1.0 else 0.0, k.l.model.keptOverCorrectionCount("teh"), 0.0)
+
+            val p = Keys(Lang("en", "zorbex", "hello"))
+            p.session.autoSpace = AutoSpace(afterPick = false)
+            p.editor.after = " world"
+            p.type("zorbez")
+            p.session.pick("zorbex")
+            p.type(rest)
+            assertEquals(rest, if (taught) setOf("zorbex") else emptySet<String>(), p.l.model.fixesOf("zorbez"))
+        }
+    }
+
+    @Test
+    fun `a picked word that becomes a site name is not learned, with the space after a pick on`() {
+        for ((rest, taught) in listOf(".com " to false, "com " to true)) {
+            val k = Keys(Lang("en", "zorbex", "hello"))
+            k.type("zorbez")
+            k.session.pick("zorbex")
+            k.type(rest)
+            assertEquals(k.editor.text.toString(), if (taught) setOf("zorbex") else emptySet<String>(), k.l.model.fixesOf("zorbez"))
+        }
+    }
+
+    @Test
+    fun `a pick of a word already the user's is not told as newly learned`() {
+        val k = Keys(Lang("en", "zorbex", "hello"))
+        assertTrue(k.l.corrector.addUserWord("zorbex"))
+        k.session.autoSpace = AutoSpace(afterPick = false)
+        k.type("zorbex")
+        assertFalse(k.session.learnTypedPick())
+    }
     @Test
     fun `a word picked right before the rest of a name teaches nothing, unless a space parts them`() {
         for (rest in listOf("-7", "7", "@qrnt", "_qrnt", ".qrnt")) for (space in listOf(false, true)) {
@@ -417,6 +487,7 @@ class CodeTokenLearningTest {
             k.editor.after = rest
             k.type("zorbez")
             k.session.pick("zorbex")
+            if (space) k.type("h") // the space the pick added stays
             assertEquals("$rest, space $space", if (space) setOf("zorbex") else emptySet<String>(), l.model.fixesOf("zorbez"))
             k.send(readable = false)
             l.model.learnWord(null, "zorbex")
@@ -430,7 +501,7 @@ class CodeTokenLearningTest {
         // As the keyboard does it: the word is followed as it stands in the field once picked.
         fun pick(after: String) {
             val found = CursorWord.find("zorbez", true, after, true, Character.UnicodeScript.LATIN)!!
-            val follow = l.learner.lessons.word(found.textBefore + "zorbex", "zorbex".length, after)
+            val follow = l.learner.lessons.word(found.textBefore + "zorbex", "zorbex".length)
             l.learner.onReplaced(
                 CommittedWord(found.word, "zorbex", corrected = false, touches = null, picked = true, follow = follow),
                 found.textBefore, found.fieldStart, fix = found.learnedPick("zorbex"), head = found.headPick("zorbex", 0)?.copy(follow = follow),
@@ -439,6 +510,7 @@ class CodeTokenLearningTest {
         pick("-7")
         assertTrue(l.model.fixesOf("zorbez").isEmpty())
         pick(" 7")
+        l.learner.finish("zorbex 7") // sent
         assertEquals(setOf("zorbex"), l.model.fixesOf("zorbez"))
     }
 
@@ -448,7 +520,7 @@ class CodeTokenLearningTest {
             val l = Lang("en", "zorbex", "hello")
             val k = Keys(l)
             k.editor.text.append("zorbex")
-            val follow = l.learner.lessons.word("zorbex", "zorbex".length, "")
+            val follow = l.learner.lessons.word("zorbex", "zorbex".length)
             l.learner.onReplaced(
                 CommittedWord("zorbez", "zorbex", corrected = false, touches = null, picked = true, follow = follow),
                 "", fieldStart = true, fix = "zorbez" to "zorbex",

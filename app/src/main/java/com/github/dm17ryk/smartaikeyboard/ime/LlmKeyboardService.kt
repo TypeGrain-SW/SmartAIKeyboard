@@ -4351,7 +4351,7 @@ class LlmKeyboardService : InputMethodService() {
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
         // What the pick teaches waits for what follows the word in the field (#1229).
-        val follow = learner.lessons.word(now.textBefore + written, written.length, ic.getTextAfterCursor(CursorWord.READ_AFTER, 0)?.toString().orEmpty())
+        val follow = learner.lessons.word(now.textBefore + written, written.length)
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
                 autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, follow = follow),

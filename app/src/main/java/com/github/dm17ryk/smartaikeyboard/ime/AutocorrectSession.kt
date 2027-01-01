@@ -902,6 +902,7 @@ class AutocorrectSession(
     fun onCursorMoved() {
         cursorMoves++
         keepRestored()
+        leaveLessons()
         leaveWaiting()
         // "I." elsewhere in the text is not the word just corrected: a letter there must not restore it.
         correctedAtMark = null
@@ -983,6 +984,12 @@ class AutocorrectSession(
 
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
     fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
+        onLetterKey(text, touch, autoCapital)
+        // The first letter after a word's space or mark: that stays, and what stands after the word is known.
+        settleLessons()
+    }
+
+    private fun onLetterKey(text: String, touch: Touch?, autoCapital: Boolean) {
         // Typed on after a language switch: what was typed before it stays as it is (#964, #245).
         if (typedIn != null && word.isNotEmpty()) {
             val slip = prefixSlipBefore(text)
@@ -1202,7 +1209,7 @@ class AutocorrectSession(
         val entered = r.journaled.isNotEmpty()
         val teaches = learningEnabled && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         // What outlasts the field waits for what follows the word ([WordLessons]).
-        val follow = lessons.word(r.upTo, r.text.length, textAfterForLessons())
+        val follow = lessons.word(r.upTo, r.text.length)
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO, follow) }
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
         if (!teaches) r.learnWord?.let { word -> lessons.teach(follow) { corrector()?.keepWhileHere(word) } }
@@ -1210,13 +1217,18 @@ class AutocorrectSession(
         if (entered) lessons.about(follow) { onUndone(r.journaled, learned, r.entriesAfter ?: 0) }
     }
 
-    /** What follows the cursor, as [WordLessons] looks at it. */
-    private fun textAfterForLessons(): String = target.textAfter(ADDRESS_LOOKBACK)?.toString().orEmpty()
-
     /** After a key that may end a word: the words that wait are told what follows them. */
     private fun settleLessons() {
         if (!lessons.waits) return
-        lessons.settle(target.textBefore(LESSON_LOOKBACK)?.toString() ?: return, textAfterForLessons())
+        lessons.settle(target.textBefore(LESSON_LOOKBACK)?.toString() ?: return)
+    }
+
+    /** The cursor moved away: the words that wait are told by the text around their own places. */
+    private fun leaveLessons() {
+        if (!lessons.waits) return
+        val before = target.textBefore(LESSON_LOOKBACK)?.toString() ?: return
+        val after = target.textAfter(ADDRESS_LOOKBACK)?.toString() ?: return
+        lessons.left(before + after, ended = after.length < ADDRESS_LOOKBACK)
     }
 
     /** The corrector of the language of [word], the keys' own while that one is not at hand. */
@@ -1242,23 +1254,18 @@ class AutocorrectSession(
         if (follow?.isPiece == true) return false
         val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
         if (!c.isKnown(word) && !LearnRule.confirmed(word, usesBefore)) return false
-        // Added now, or once it is known that the word stands alone: either way the answer is that it will be.
-        var added = true
+        // Added now, or once the word is known to stand alone: the answer is then that it will be, unless it is there already.
+        val had = c.casing.lower(word) in c.learnedWords()
+        var added: Boolean? = null
         lessons.teach(follow) { added = c.addUserWord(word, source, inUse = true) }
-        return added
+        return added ?: !had
     }
 
-    /**
-     * [picked], about to take the place of the word being typed, for what the pick teaches ([WordLessons]). With no space
-     * after a pick, what follows it is not typed yet.
-     */
-    private fun pickedWord(picked: String): WordLessons.Word? {
-        val space = autoSpace.pickTrailing
-        if (space.isNotEmpty()) return lessons.word(tokenHead + picked, picked.length, space)
-        val before = target.textBefore(LESSON_LOOKBACK)?.toString()?.removeSuffix(currentWord) ?: tokenHead
-        return lessons.word(before + picked, picked.length, textAfterForLessons())
+    /** [picked], about to take the place of the word being typed, for what the pick teaches ([WordLessons]). */
+    private fun pickedWord(picked: String): WordLessons.Word {
+        val before = target.textBefore(LESSON_LOOKBACK)?.toString()?.takeIf { it.endsWith(currentWord) }?.dropLast(currentWord.length) ?: tokenHead
+        return lessons.word(before + picked, picked.length)
     }
-
     /**
      * The user is picking exactly the word being typed from the suggestions ("this is a real word"):
      * adds it to their words when that confirms it ([learnConfirmed]). Never a fragment of a word
@@ -1268,7 +1275,11 @@ class AutocorrectSession(
         if (!correctionEnabled || word.isEmpty() || attached) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
         if (!learningEnabled || madeFromDictated) return false.also { corrector()?.keepWhileHere(currentWord) }
-        return learnConfirmed(currentWord, WordSource.PICKED, pickedWord(currentWord))
+        val added = learnConfirmed(currentWord, WordSource.PICKED, pickedWord(currentWord))
+        // With no space after the pick, a word standing right before the rest of a name is not reported as added.
+        val glued = autoSpace.pickTrailing.isEmpty() &&
+            CodeToken.holds(currentWord + target.textAfter(ADDRESS_LOOKBACK)?.toString().orEmpty(), currentWord.indices)
+        return added && !glued
     }
 
     /**
@@ -1620,6 +1631,8 @@ class AutocorrectSession(
         pickedUp = null
         // The word picked stays as it is, only the prefix before it changes (#1168).
         if (prefix != null && !inAddress) settlePrefix(prefix, autoSpace.pickTrailing, mark = "", id)
+        if (autoSpace.pickTrailing.isNotEmpty()) follow?.spaceMayGo = true
+        settleLessons()
     }
 
     /**
