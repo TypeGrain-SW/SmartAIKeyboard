@@ -904,7 +904,6 @@ class DynamicKeyboardView(
             PAD_SPACE -> {
                 val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
                     setKeyIcon(R.drawable.ic_key_space)
-                    contentDescription = context.getString(R.string.key_name_space)
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                     tellsWordEnd()
                 }
@@ -1724,7 +1723,6 @@ class DynamicKeyboardView(
         val name = if (left) R.string.key_name_cursor_left else R.string.key_name_cursor_right
         val b = iconButton(which).apply {
             setKeyIcon(if (left) R.drawable.ic_key_arrow_left else R.drawable.ic_key_arrow_right)
-            contentDescription = context.getString(name)
             // TalkBack and Switch Access click; a finger's touches all go to the touch listener below.
             setOnClickListener { onKey(KeyEvent(special = which)) }
         }
@@ -3068,13 +3066,33 @@ class DynamicKeyboardView(
 
     /**
      * Puts icon [res] on this key, as large as the keys' height makes the legends ([legendScale], #386);
-     * the key's CENTER_INSIDE shrinks it into a key too small for it.
+     * the key's CENTER_INSIDE shrinks it into a key too small for it. A screen reader says what the icon shows.
      */
     private fun ImageView.setKeyIcon(res: Int) {
         val scale = legendScale
         if (scale == 1f) setImageResource(res) else setImageDrawable(ScaledIcon.of(context, res, scale))
+        contentDescription = iconName(res)?.let(context::getString)
         // A New Year skin shows the icon as a badge over the keys (#535): it is drawn again with the new icon.
         if (style.effects.newYear != null) root?.invalidate()
+    }
+
+    /** What a screen reader says of the key that shows [icon] (#1211): what it does, and Shift's state. */
+    private fun iconName(icon: Int): Int? = when (icon) {
+        R.drawable.ic_key_shift -> R.string.key_name_shift_off
+        R.drawable.ic_key_shift_on -> R.string.key_name_shift_on
+        R.drawable.ic_key_capslock -> R.string.key_name_caps_lock
+        R.drawable.ic_key_backspace -> R.string.key_name_delete
+        R.drawable.ic_key_search -> R.string.key_name_search
+        R.drawable.ic_key_send -> R.string.key_name_send
+        R.drawable.ic_key_go -> R.string.key_name_go
+        R.drawable.ic_key_next -> R.string.key_name_next
+        R.drawable.ic_key_done -> R.string.key_name_done
+        R.drawable.ic_key_enter -> R.string.key_name_enter
+        R.drawable.ic_key_space -> R.string.key_name_space
+        R.drawable.ic_key_arrow_left -> R.string.key_name_cursor_left
+        R.drawable.ic_key_arrow_right -> R.string.key_name_cursor_right
+        R.drawable.ic_tb_emoji -> R.string.key_name_emoji
+        else -> null
     }
 
     /** The Enter key's icon for the editor's action: search, send, go, next, done or a plain return. */
@@ -3095,6 +3113,14 @@ class DynamicKeyboardView(
         val role = roleOf(which)
         val palette = style.theme.paletteFor(role, style.theme.function)
         text = label
+        // A screen reader says where the key leads, not "123" or "{&=" (#1211).
+        contentDescription = context.getString(
+            when (which) {
+                SpecialKey.MODE_ALPHA -> R.string.abc_desc
+                SpecialKey.MODE_SYM -> R.string.key_name_more_symbols
+                else -> R.string.key_name_numbers
+            },
+        )
         setTextColor(style.functionLegend(palette))
         fullPx = legendPx(14f)
         typeface = legendFont()

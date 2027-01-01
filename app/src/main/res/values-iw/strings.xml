@@ -291,6 +291,17 @@
     <string name="key_name_space">רווח</string>
     <string name="key_name_enter">Enter</string>
     <string name="key_name_emoji">אימוג׳י</string>
+    <string name="key_name_shift_off">Shift כבוי</string>
+    <string name="key_name_shift_on">Shift פועל</string>
+    <string name="key_name_caps_lock">Caps Lock פועל</string>
+    <string name="key_name_search">חיפוש</string>
+    <string name="key_name_send">שליחה</string>
+    <string name="key_name_go">מעבר</string>
+    <string name="key_name_next">הבא</string>
+    <string name="key_name_done">סיום</string>
+    <string name="key_name_numbers">מספרים</string>
+    <string name="key_name_more_symbols">עוד סימנים</string>
+    <string name="key_name_space_language">רווח, %1$s</string>
     <string name="tool_lens">זכוכית מגדלת</string>
     <string name="tool_lens_desc">מצב זכוכית מגדלת</string>
     <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>

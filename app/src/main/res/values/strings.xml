@@ -388,6 +388,17 @@
     <string name="key_name_space">Space</string>
     <string name="key_name_enter">Enter</string>
     <string name="key_name_emoji">Emoji</string>
+    <string name="key_name_shift_off">Shift off</string>
+    <string name="key_name_shift_on">Shift on</string>
+    <string name="key_name_caps_lock">Caps Lock on</string>
+    <string name="key_name_search">Search</string>
+    <string name="key_name_send">Send</string>
+    <string name="key_name_go">Go</string>
+    <string name="key_name_next">Next</string>
+    <string name="key_name_done">Done</string>
+    <string name="key_name_numbers">Numbers</string>
+    <string name="key_name_more_symbols">More symbols</string>
+    <string name="key_name_space_language">Space, %1$s</string>
     <!-- The Lens tool in the tools panel (#401): a switch for lens mode, and what it says when switched -->
     <string name="tool_lens">Lens</string>
     <string name="tool_lens_desc">Lens mode</string>
