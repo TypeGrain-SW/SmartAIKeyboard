@@ -95,7 +95,8 @@ class WizardScreenshotTest(private val case: WizardCase) {
                 val pinned = descendants(scroll).none { it === footer }
                 assertEquals("the answers stand before the whole text", fits || !pinned, true)
                 if (case.shot == WizardShot.HELP && case.device != Device.PHONE_LAND && case.look.fontScale == 1f) {
-                    assertTrue("the consent does not fit the screen", fits && pinned)
+                    // What is built from the logs is long (#1179): the page may scroll, the answers then end it.
+                    assertEquals("the answers stand under a whole page, or after the text", fits, pinned)
                 }
             } else {
                 assertTrue("the last button is off the screen", at[1] + footer.height <= root.height)

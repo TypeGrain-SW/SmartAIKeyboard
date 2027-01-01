@@ -954,4 +954,12 @@ class TypistFitterTest {
         assertEquals(true, back["b"])
         assertEquals(emptyMap<String, Any>(), back["m"])
     }
+
+    @Test
+    fun `only the logs begun under a consent that names the model are used`() {
+        fun log(mark: Any?) = listOf(listOfNotNull("e" to "log_start", mark?.let { "forModel" to it }).toMap(), mapOf("e" to "key"))
+        val used = log(true)
+        // No mark: an app before it (#1179). False: recorded while the consent was still to be asked.
+        assertEquals(listOf(used), TypistFitter.agreed(listOf(log(null), used, log(false), emptyList())))
+    }
 }

@@ -32,7 +32,11 @@ class SimTools {
         val out = System.getProperty("simFitOut")?.takeIf { it.isNotBlank() }?.let(::File)
             ?: File(TestData.resourceDir, TypistModel.RESOURCE)
         val previous = out.takeIf { it.isFile }?.let { runCatching { TypistModel.read(it) }.getOrNull() }
-        val model = TypistFitter(phoneLayouts()).fit(TypistFitter.readLogs(File(logs!!)))
+        // -PsimOlderLogs=true: also the logs without the consent's mark, only for the developer's own (#1179).
+        val all = TypistFitter.readLogs(File(logs!!))
+        val used = if (System.getProperty("simOlderLogs") == "true") all else TypistFitter.agreed(all)
+        println("${used.size} of ${all.size} logs used")
+        val model = TypistFitter(phoneLayouts()).fit(used)
         val (report, json) = writeFit(model, previous, out, prop("simFitReport")?.let(::File))
         println("Fit written to $out")
         SimReport.write("fit", "```\n$report```\n", json)

@@ -167,7 +167,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | 7" and 10" tablet screenshots | Decided (2026-12-22): none in the closed test | Optional for Play. The plan stays in [screenshots.md](screenshots.md) for later. |
 | App category | Decided (2026-12-22): **Tools** | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
 | Tags | Pick in Console | Up to 5, from Play's list. Choose by what the app does (keyboard, typing, translation), not by other apps. |
-| Contact email | Decided (2026-12-22): typegrainsw@gmail.com | Required and shown publicly on the listing. It is also the developer e-mail and the privacy policy's contact. |
+| Contact email | Decided (2026-12-22): typegrainsw@gmail.com | Required and shown publicly on the listing. It is also the developer e-mail. The privacy policy and the terms name privacy@ and support@typegrain-sw.com instead (policy 1.1). |
 | Website | Optional | The repository's README or a Pages site. |
 | Contact phone | Optional | Leave empty. |
 | Developer name | Decided (2026-12-22): **TypeGrain** | Shown on the listing; the privacy policy and the terms name the same. The app itself is written **Typegrain**. |
