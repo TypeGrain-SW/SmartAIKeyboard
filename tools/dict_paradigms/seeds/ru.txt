@@ -5750,7 +5750,8 @@
 ёжиться	1
 # Verbs and adjectives the list had no form of, chosen by a rule (#788): in both dictionaries, their forms seen 20 times
 # or more together in the full FrequencyWords 2018 list; the number is those uses. Out of the rule: what the morphology
-# marks archaic or colloquial, rude words, seven words read out by hand, and "бретонский" (LongWordSpellingSlipTest). The forms that cost more than they give are
+# marks archaic or colloquial, rude words, seven words read out by hand, and "бретонский" (LongWordSpellingSlipTest)
+# and "ёмкий", whose "емкими" takes the slip "кмкими" of "какими" (RussianAdjectivesTest). The forms that cost more than they give are
 # in exclude/ru.txt.
 # Verbs ("затупил", a log of 2027-01-01, became "заступил"):
 абсорбировать	24
@@ -7827,4 +7828,3 @@
 этажный	27
 язвенный	28
 ястребиный	24
-ёмкий	25

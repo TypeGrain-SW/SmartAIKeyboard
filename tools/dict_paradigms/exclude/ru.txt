@@ -1647,8 +1647,6 @@
 шинкуете
 шинкуйте
 шинкуют
-# Found by the tests: "ёмкими" takes the slip "кмкими" of "какими" (RussianAdjectivesTest).
-емкими
 # Real words one slip from a word that writers mean as that word, as those of #848 ("пижонский"):
 пижанская
 пижанские

@@ -92,8 +92,9 @@ class RussianRuleWordsTest {
         assertEquals("the seed's own form is missing", emptyList<String>(), ruleSeeds.filter { it !in listed && it.fold() !in excluded })
         // Another form of the same stem; only a few words have none ("контральто") or change their stem ("клубень", "клубня").
         val sorted = generated.map { it.fold() }.distinct().sorted()
+        val verbs = verbSeeds.map { it.fold() }.toSet()  // "сгрести", "сгреб"
         val alone = ruleSeeds.map { it.fold() }.filter { seed ->
-            val stem = seed.dropLast(if (seed.endsWith("ся") || seed.endsWith("сь")) 5 else 2).ifEmpty { seed }.let { if (it.length < 3) seed.take(3) else it }
+            val stem = seed.dropLast(if (seed.endsWith("ся") || seed.endsWith("сь")) 5 else if (seed in verbs) 3 else 2).ifEmpty { seed }.let { if (it.length < 3) seed.take(3) else it }
             val from = sorted.binarySearch(stem).let { if (it < 0) -it - 1 else it }
             sorted.subList(from, sorted.size).asSequence().takeWhile { it.startsWith(stem) }.none { it != seed }
         }
