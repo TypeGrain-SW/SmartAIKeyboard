@@ -57,7 +57,8 @@ internal object PublicFit {
         if (thin(r.of)) return few(0, TypistFitter.PRIOR_SPACE)
         val of = fives(r.of)
         if (r.few || thin(r.count)) return few(of, if (of == 0) r.rate else minOf(1.0, FEW / of))
-        val count = minOf(of, fives(r.count))
+        // It can be above its base: more spaces are mended than space presses were logged.
+        val count = fives(r.count)
         return when {
             // No base to work a rate out of: the guess stays.
             of == 0 -> r.copy(count = fives(r.count))
@@ -176,7 +177,8 @@ internal object PublicFit {
     }
 
     private fun shares(shape: TouchShape): TouchShape {
-        fun share(c: TouchCells) = c.n.let { n -> if (n == 0.0) c else c.copy(counts = c.counts.map { it * SHAPE / n }) }
+        // A sum off by no more than the four decimals written is left, so cleaning again changes nothing.
+        fun share(c: TouchCells) = c.n.let { n -> if (n == 0.0 || abs(n - SHAPE) <= c.counts.size * 5e-5 + 1e-6) c else c.copy(counts = c.counts.map { it * SHAPE / n }) }
         fun axis(a: TouchAxis) = TouchAxis(share(a.drawn), share(a.cells))
         return shape.copy(rows = shape.rows.mapValues { RowTouch(axis(it.value.across), axis(it.value.along)) })
     }

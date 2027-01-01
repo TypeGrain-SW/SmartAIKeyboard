@@ -254,6 +254,20 @@ class PublicFitTest {
     }
 
     @Test
+    fun `more missed spaces than space presses keep their count and rate`() {
+        val r = clean(base.copy(letterForSpace = Rate.of(10, 5, TypistFitter.PRIOR_SPACE))).letterForSpace
+        assertEquals(10, r.count)
+        assertEquals(5, r.of)
+        assertEquals(2.0, r.rate, 1e-9)
+    }
+
+    @Test
+    fun `a touch shape cleaned again stays as written`() {
+        val axis = TouchAxis(cells(5.0, 5.0, 5.0, 14_990.0), cells(5.0, 5.0, 5.0, 14_990.0))
+        clean(base.copy(touchShape = TouchShape(mapOf("top" to RowTouch(axis, axis)), 0.7, 0.0002)))
+    }
+
+    @Test
     fun `the kept fit of 2026-12-31 has its counts in fives too, but for the places the typist draws from`() {
         val json = Json.parse(File(TestData.resourceDir, "sim/typist_fitted_2026-12-31.json").readText(Charsets.UTF_8))
         // The letters typed in place of a space are drawn by these counts: in fives, the gates would type other letters.
