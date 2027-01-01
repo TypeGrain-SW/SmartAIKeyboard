@@ -951,3 +951,7 @@
 щелочке
 щелочки
 эпосу
+# Found by the tests (#788): "платёжкой" holds back the slip "платёжеой" of "платёжной" (FormNearWordTest); "тыне" is put
+# in as "ты не" whether the list has it or not (MissedSpaceTest).
+платежкой
+тыне
