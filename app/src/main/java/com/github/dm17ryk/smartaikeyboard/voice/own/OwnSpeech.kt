@@ -317,6 +317,9 @@ class OwnSpeech internal constructor(
         /** So long without speech is [SpeechEvent.Silence]. */
         const val SILENCE_MS = 5_000L
 
+        /** So long speech is heard and no new text comes of it (a TV): [SpeechEvent.Silence] too (#1222). */
+        const val NO_TEXT_MS = 20_000L
+
         /** So much sound may wait, while the model loads or the phone is slow. */
         const val BEHIND_MS = 60_000L
         private const val BEHIND = BEHIND_MS * SAMPLE_RATE / 1000

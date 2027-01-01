@@ -201,22 +201,6 @@ class VoicePanelServiceTest {
     }
 
     @Test
-    fun `a new input view, as when the phone is turned, turns the microphone off`() {
-        allow()
-        keyboard.useTool(Tool.VOICE)
-        answer(SpeechLanguages(installed = listOf("en-US")))
-        speech.recognition.listener.onReady()
-        keyboard.service.onCreateInputView()
-        idle()
-        assertEquals("close", speech.recognition.calls.last())
-        assertEquals(com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State.Off, keyboard.service.voice.state)
-        // What the recognizer still says goes nowhere.
-        speech.recognition.listener.onFinal("too late")
-        idle()
-        assertEquals(1, speech.opened.size)
-    }
-
-    @Test
     fun `the button stops, and starts again`() {
         allow()
         keyboard.useTool(Tool.VOICE)

@@ -56,6 +56,9 @@ internal class FakeLoader : ModelLoader {
     /** So many blocks of speech the live model hears before it has a text for them. */
     var textAfter = 0
 
+    /** The live model has no new word after this many: as with a TV that it makes nothing more of. */
+    var lastWord = Int.MAX_VALUE
+
     /** Blocks the live model has recognized. */
     var blocks = 0
     val names = mutableListOf<String>()
@@ -96,7 +99,7 @@ internal class FakeLoader : ModelLoader {
             blocks++
             whileRecognizing()
             if (Level.peak(samples) > 0.1f) {
-                words++
+                words = minOf(words + 1, lastWord)
                 silence = 0
             } else {
                 silence++

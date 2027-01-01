@@ -7,27 +7,33 @@ import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.VoicePanelView
 import com.github.dm17ryk.smartaikeyboard.voice.FakeRecognition
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.SpeechErrors
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
 import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
@@ -368,6 +374,157 @@ class DictationServiceTest {
         idle()
         val items = SuggestionStripView::class.java.getDeclaredField("lastItems").apply { isAccessible = true }.get(keyboard.strip) as List<*>
         return items.map { it as SuggestionStripView.Item }.firstOrNull { it.letters != null }?.text
+    }
+
+    // ------------------------------------------------------------------ the panel and the keyboard around a dictation (the third review of #1222)
+
+    /** The panel in place of the keys, listening. */
+    private fun dictate() {
+        keyboard.useTool(Tool.VOICE)
+        if (speech.opened.isEmpty()) speech.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        phone.listener.onReady()
+        idle()
+    }
+
+    private fun views(root: View?): List<View> = root?.let { descendants(it).toList() }.orEmpty()
+
+    private fun panel(): VoicePanelView? = views(field("inputRoot") as View?).filterIsInstance<VoicePanelView>().firstOrNull()
+
+    private fun closePanel() {
+        views(panel()).first { it.id == R.id.abc }.performClick()
+        idle()
+    }
+
+    private fun stopAndClose() {
+        dictate()
+        voice().stop()
+        closePanel()
+    }
+
+    private fun words(text: String) {
+        phone.listener.onFinal(text)
+        pause(1000)
+    }
+
+    private fun saysMissing() = views(keyboard.toolbar).filterIsInstance<TextView>()
+        .any { it.text.toString() == app.getString(R.string.voice_cut_short) }
+
+    private fun assertGoesOn() {
+        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Listening)
+        assertTrue("the panel", panel() != null)
+        assertFalse(phone.calls.toString(), "cancel" in phone.calls || "close" in phone.calls)
+    }
+
+    @Test
+    fun `the same field restarted with another action does not end the dictation, and the keys show it afterwards`() {
+        dictate()
+        words("One.")
+        phone.listener.onReady()
+        phone.listener.onPartial("two")
+        open(TEXT, restarting = true, imeOptions = EditorInfo.IME_ACTION_SEND)
+        assertGoesOn()
+        words("two.")
+        assertEquals("One. Two.", text())
+        closePanel()
+        assertEquals(EditorInfo.IME_ACTION_SEND, keyboard.keyboardView.enterAction)
+    }
+
+    @Test
+    fun `the same field restarted with another action while the last words are written drops nothing`() {
+        dictate()
+        voice().stop()
+        open(TEXT, restarting = true, imeOptions = EditorInfo.IME_ACTION_SEND)
+        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Finishing)
+        assertTrue("the panel", panel() != null)
+        words("Last words.")
+        assertEquals("Last words.", text())
+    }
+
+    @Test
+    fun `a new input view, as when the phone is turned, shows the panel again and listens on`() {
+        dictate()
+        val info = service.currentInputEditorInfo
+        service.onStartInput(info, true)
+        service.setInputView(service.onCreateInputView())
+        service.onStartInputView(info, false)
+        idle()
+        assertGoesOn()
+    }
+
+    @Test
+    fun `another field ends the dictation`() {
+        dictate()
+        open(TEXT, id = 2)
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        assertTrue("no panel", panel() == null)
+    }
+
+    @Test
+    fun `closing the panel after Stop still writes the last words`() {
+        stopAndClose()
+        assertTrue("no panel", panel() == null)
+        words("Last words.")
+        assertEquals("Last words.", text())
+        assertFalse(saysMissing())
+    }
+
+    @Test
+    fun `hiding the keyboard after Stop still writes the last words into the field`() {
+        dictate()
+        voice().stop()
+        service.onWindowHidden()
+        service.onFinishInputView(false)
+        words("Last words.")
+        assertEquals("Last words.", text())
+    }
+
+    @Test
+    fun `a key typed before the last words are ready keeps them out, and says so`() {
+        stopAndClose()
+        type("x")
+        words("Last words.")
+        assertEquals("x", text())
+        assertTrue(saysMissing())
+        assertEquals(VoiceTyping.State.Off, voice().state)
+    }
+
+    @Test
+    fun `a cursor moved before the last words are ready keeps them out, and says so`() {
+        prefill("Hello there", 11)
+        stopAndClose()
+        select(0, 0)
+        words("Last words.")
+        assertEquals("Hello there", text())
+        assertTrue(saysMissing())
+    }
+
+    @Test
+    fun `another field before the last words are ready gets none of them, and it is said`() {
+        stopAndClose()
+        open(TEXT, id = 2)
+        words("Last words.")
+        assertEquals("", text())
+        assertTrue(saysMissing())
+    }
+
+    @Test
+    fun `the microphone tool opened again shows the words still being written`() {
+        stopAndClose()
+        val opened = speech.opened.size
+        keyboard.useTool(Tool.VOICE)
+        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Finishing)
+        assertTrue("the panel", panel() != null)
+        assertEquals(opened, speech.opened.size)
+        words("Last words.")
+        assertEquals("Last words.", text())
+    }
+
+    @Test
+    fun `words that fail after the panel closed are said to be missing`() {
+        stopAndClose()
+        phone.listener.onError(SpeechErrors.NETWORK)
+        pause(100)
+        assertTrue(saysMissing())
     }
 
     private fun voice() = service.voice

@@ -10,25 +10,42 @@ internal interface Hearing {
     fun close()
 }
 
-/** Counts the sound without speech and tells [SpeechEvent.Silence] once; not while more sound [isWaiting], which may be speech. */
+/**
+ * Counts the sound without speech, and the sound without a new text, and tells [SpeechEvent.Silence] once when
+ * either is too long; not while more sound [isWaiting], which may be speech.
+ */
 private class Quiet(private val isWaiting: () -> Boolean, private val tell: (SpeechEvent) -> Unit) {
-    private var samples = 0L
+    private var silent = 0L
+    private var textless = 0L
     private var isTold = false
 
-    fun speech() {
-        samples = 0
-        isTold = false
+    /** [count] more samples are heard. */
+    fun add(count: Int, isSpeech: Boolean) {
+        silent = if (isSpeech) 0 else silent + count
+        textless += count
     }
 
-    fun add(count: Int) {
-        samples += count
-        if (isTold || samples < LIMIT || isWaiting()) return
+    /** There is a new text. */
+    fun text() {
+        textless = 0
+    }
+
+    /** [canEnd]: no piece is being collected whose text may still come. [last] is told before. */
+    fun check(canEnd: Boolean, last: () -> Unit = {}) {
+        val isDue = silent >= SILENCE || canEnd && textless >= NO_TEXT
+        if (!isDue) {
+            if (silent < SILENCE && textless < NO_TEXT) isTold = false
+            return
+        }
+        if (isTold || isWaiting()) return
         isTold = true
+        last()
         tell(SpeechEvent.Silence)
     }
 
     private companion object {
-        const val LIMIT = OwnSpeech.SILENCE_MS * SAMPLE_RATE / 1000
+        const val SILENCE = OwnSpeech.SILENCE_MS * SAMPLE_RATE / 1000
+        const val NO_TEXT = OwnSpeech.NO_TEXT_MS * SAMPLE_RATE / 1000
     }
 }
 
@@ -127,7 +144,14 @@ internal class LiveHearing(
         // Silence is little work, and would hide how much speech takes.
         show(if (text.isEmpty()) stream.accept(sound) else pace.measure(block.size) { stream.accept(sound) })
         // Only while there is no text: the detector is a little more work.
-        if (text.isNotEmpty() || ear.hears(sound)) quiet.speech() else quiet.add(block.size)
+        quiet.add(block.size, text.isNotEmpty() || ear.hears(sound))
+        // The words shown so far are a text before the listening ends.
+        quiet.check(canEnd = true) {
+            if (text.isNotEmpty()) {
+                show(stream.finish())
+                end()
+            }
+        }
         if (stream.isPause()) {
             end()
             if (pace.isTooSlow) goOnSlowly()
@@ -149,6 +173,7 @@ internal class LiveHearing(
         if (now.isBlank() || now == text) return
         if (text.isEmpty()) tell(SpeechEvent.Began)
         text = now
+        quiet.text()
         tell(SpeechEvent.Live(now))
     }
 
@@ -188,6 +213,8 @@ internal class PauseHearing(
     private val blocks = Blocks(SpeechDetector.WINDOW)
     private val own = SoundAlikes(hints)
     private val quiet = Quiet(isWaiting, tell)
+    /** The piece just recognized gave no text. */
+    private var isBlank = false
     private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
 
     init {
@@ -198,13 +225,18 @@ internal class PauseHearing(
 
     private fun hear(window: FloatArray) {
         if (isOver()) return
+        isBlank = false
         pieces.add(window)
-        if (pieces.speaking) quiet.speech() else quiet.add(window.size)
+        quiet.add(window.size, pieces.speaking)
+        // A piece being collected may be long speech whose text comes at its end.
+        quiet.check(canEnd = !pieces.speaking || isBlank)
     }
 
     private fun recognize(piece: FloatArray) {
         if (isOver()) return
-        tell(SpeechEvent.Final(own.fix(model.recognize(Level.whole(piece), language, hints).trim())))
+        val text = own.fix(model.recognize(Level.whole(piece), language, hints).trim())
+        if (text.isEmpty()) isBlank = true else quiet.text()
+        tell(SpeechEvent.Final(text))
     }
 
     override fun finish() {

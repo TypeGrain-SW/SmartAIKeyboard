@@ -821,6 +821,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipPanelExpiry)
             mainHandler.removeCallbacks(clipStoreExpiry)
             mainHandler.removeCallbacks(keysCheck)
+            mainHandler.removeCallbacks(hideVoiceNotice)
             // The field's last learning is in (super.onDestroy): saved now, on the personal data's thread.
             if (::correctors.isInitialized) correctors.saveNow()
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
@@ -970,7 +971,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
-        voiceIfUsed?.fieldGone()
+        voiceOutOfSight()
         strip?.dismissList()
         toolbar?.dismissMenu()
         clipViewActive = false
@@ -1018,7 +1019,9 @@ class LlmKeyboardService : InputMethodService() {
         // tools (#303): they run on the phone, and nothing is learned or kept there.
         val noAi = info == null || !FieldPrivacy.of(info).aiTools
         aiAllowed = !noAi
-        if (!restarting) { closeEmoji(); closeTools(); closeClipboard(); closeEdit(); closeArt(); closeVoice(); toolbar?.collapse(); deviceStateDue = true }
+        if (!restarting) { closeEmoji(); closeTools(); closeClipboard(); closeEdit(); closeArt(); toolbar?.collapse(); deviceStateDue = true }
+        // Also after the view was built anew in the same field: a real change of field has ended the voice typing by now.
+        if (!restarting && !voiceGoesOn) closeVoice()
         if (noAi) closeVoice()
         if (!restarting || noAi) { closeStyle(); closeTranslate(); quickFix?.fieldChanged() }
         // What the text check found was found in the field as it was (#126).
@@ -1744,7 +1747,7 @@ class LlmKeyboardService : InputMethodService() {
         cancelLens()
         // Another field: the microphone goes off (#947). The same one restarted (some apps do that after every text) goes on.
         val sameField = restarting && FieldKey.of(attribute).let { it != null && it == fieldKey }
-        if (!sameField) voiceIfUsed?.fieldGone()
+        if (!sameField) voiceFieldGone()
         cursorText.fieldStarted()
         // Another field: a pause after a slow editor (#782) does not carry over; the same field restarted keeps it.
         if (!restarting) readLimit.fieldStarted()
@@ -1911,7 +1914,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        voiceIfUsed?.fieldGone() // out of sight, the keyboard never listens
+        if (finishingInput) voiceFieldGone() else voiceOutOfSight()
         clipViewActive = false
         mainHandler.removeCallbacks(clipExpiry)
         pictureOfferAt = null
@@ -1986,7 +1989,7 @@ class LlmKeyboardService : InputMethodService() {
     override fun onFinishInput() {
         forgetPaste()
         cancelLens()
-        voiceIfUsed?.fieldGone()
+        voiceFieldGone()
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
@@ -2839,9 +2842,11 @@ class LlmKeyboardService : InputMethodService() {
         clipOpen = false
         editPanel = null
         editOpen = false
+        val keepVoice = voiceOpen && voiceGoesOn
         voicePanel = null
         voiceOpen = false
-        voiceIfUsed?.cancel() // the phone turned, or its theme changed: nothing listens without its panel
+        // The phone turned, or its theme changed: a dictation that goes on gets its panel in the new view.
+        if (!keepVoice) voiceIfUsed?.cancel()
         // Dropped with the old view: its model client is released too, so no binding is left behind.
         artPanel?.let { it.close(); it.destroy() }
         artPanel = null
@@ -2860,6 +2865,7 @@ class LlmKeyboardService : InputMethodService() {
         layoutModes.attach(view as LinearLayout, view.findViewById(R.id.keyboard_body), dyn.style.theme)
         renderCurrentLayout(container)
         showSuggestions(session.currentWord)
+        if (keepVoice) showVoicePanelAgain(container)
 
         // ВАЖНО: отступ по нижним inset’ам даём ИМЕННО контейнеру клавиш,
         // и не «съедаем» inset’ы (возвращаем их), чтобы система не рисовала поверх «полосу».
@@ -3496,9 +3502,13 @@ class LlmKeyboardService : InputMethodService() {
     private fun rerender() {
         keyTiming.measure(KeyTiming.Phase.DRAW) {
             // Building the keys replaces the emoji or the Translate & style panel; typing for Translate goes on.
-            leavePanels(keepTyping = true)
+            // Keys are also built for reasons nobody asked for (the app gave the field another action, the size,
+            // the look): that ends no dictation (#1222). What the user asks for leaves its panel first.
+            val keepVoice = voiceOpen && voiceGoesOn
+            leavePanels(keepTyping = true, keepVoice = keepVoice)
             val container = inputRoot?.findViewById<LinearLayout>(R.id.keyboard_container) ?: return
             renderCurrentLayout(container)
+            if (keepVoice) voicePanel?.let { showInPlaceOfKeys(it) }
         }
     }
 
@@ -3540,6 +3550,7 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun switchLang(step: Int) {
         if (languages.isEmpty()) return
+        leaveVoicePanel()
         val before = currentLangCode()
         val next = wrapIndex(currentLangIndex + step)
         // The word being typed stays open and is checked in its own language when it ends (#964).
@@ -4451,10 +4462,10 @@ class LlmKeyboardService : InputMethodService() {
      * Puts [panel] where the keys are, at their height. While the area is (or is about to be) taller for
      * the art panel (#236), its height is not the keys' height: the keys' height measured before is used.
      */
-    private fun showInPlaceOfKeys(panel: View) {
+    private fun showInPlaceOfKeys(panel: View, keysPx: Int = 0) {
         val container = inputRoot?.findViewById<LinearLayout>(R.id.keyboard_container) ?: return
         val measured = container.height - container.paddingTop - container.paddingBottom
-        val height = if (areaTaller && keysAreaPx > 0) keysAreaPx else measured
+        val height = if (areaTaller && keysAreaPx > 0) keysAreaPx else measured.takeIf { it > 0 } ?: keysPx
         (panel.parent as? android.view.ViewGroup)?.removeView(panel)
         dyn.finishEntrance() // the keys leave now: no snaps or switch plate left behind the panel
         container.removeAllViews()
@@ -4522,7 +4533,7 @@ class LlmKeyboardService : InputMethodService() {
      * Marks the open panel as gone (the caller puts the keys or the other panel in its place). Typing for
      * Translate ends too, unless [keepTyping] (the keys are only being rebuilt: Shift, 123, a language).
      */
-    private fun leavePanels(keepTyping: Boolean = false) {
+    private fun leavePanels(keepTyping: Boolean = false, keepVoice: Boolean = false) {
         if (emojiOpen) {
             emojiOpen = false
             emojiPanel?.dismiss()
@@ -4551,10 +4562,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(clipPanelExpiry)
         }
         editOpen = false
-        if (voiceOpen) {
-            voiceOpen = false
-            voice.cancel() // the panel is what shows that the microphone is on: never one without the other
-        }
+        if (!keepVoice) leaveVoicePanel()
         if (artOpen) {
             artOpen = false
             artPanel?.close()
@@ -4698,6 +4706,7 @@ class LlmKeyboardService : InputMethodService() {
             }
             Tool.ONE_HANDED -> {
                 // Back to the keys, at the new width.
+                leaveVoicePanel()
                 layoutModes.toggleOneHanded()
                 rerender()
                 showSuggestions(session.currentWord)
@@ -4724,6 +4733,7 @@ class LlmKeyboardService : InputMethodService() {
         val fix = quickFixController()
         if (fix.running != tool && (openPanelView() != null || styleSearching || translateTyping)) {
             if (styleSearching || translateTyping) leavePanels()
+            leaveVoicePanel()
             rerender()
             showSuggestions(session.currentWord)
         }
@@ -5408,27 +5418,92 @@ class LlmKeyboardService : InputMethodService() {
     private fun openVoice() {
         if (inputRoot == null || !voiceOffered) return
         leavePanels()
-        val panel = voicePanel ?: VoicePanelView(this).also { p ->
-            p.onMic = { if (voice.state is VoiceTyping.State.Listening || voice.state == VoiceTyping.State.Starting) voice.stop() else voice.start() }
-            p.onHelp = ::helpVoice
-            p.onAbc = { closeVoice() }
-            p.feedback = { v -> tapFeedback(v) }
-            p.applyTheme(dyn.style.theme, dyn.style)
-            voicePanel = p
-        }
-        showInPlaceOfKeys(panel)
+        showInPlaceOfKeys(voicePanelView())
         voiceOpen = true
         markActive()
         showSuggestions(session.currentWord)
-        voice.start()
+        // The words of the last listening are still being written: the panel shows them, and no new one begins.
+        if (writesOn != null) writesOn = null else voice.start()
         showVoice(voice.state)
     }
 
-    /** Back to the keys; the microphone goes off with the panel ([leavePanels]). */
+    private fun voicePanelView(): VoicePanelView = voicePanel ?: VoicePanelView(this).also { p ->
+        p.onMic = { if (voice.state is VoiceTyping.State.Listening || voice.state == VoiceTyping.State.Starting) voice.stop() else voice.start() }
+        p.onHelp = ::helpVoice
+        p.onAbc = { closeVoice() }
+        p.feedback = { v -> tapFeedback(v) }
+        p.applyTheme(dyn.style.theme, dyn.style)
+        voicePanel = p
+    }
+
+    /** The panel of a dictation that goes on, in an input view that was built anew and is not laid out yet. */
+    private fun showVoicePanelAgain(container: LinearLayout) {
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        showInPlaceOfKeys(voicePanelView(), keysPx = container.measuredHeight)
+        voiceOpen = true
+        markActive()
+        showVoice(voice.state)
+    }
+
+    /** Back to the keys, as the user asked ([leaveVoicePanel]). */
     private fun closeVoice() {
         if (!voiceOpen) return
+        leaveVoicePanel()
         rerender()
         showSuggestions(session.currentWord)
+    }
+
+    /**
+     * The panel is what shows that the microphone is on: never one without the other. After Stop it is off,
+     * and what is still being written goes into the field when it is ready (#1222).
+     */
+    private fun leaveVoicePanel() {
+        if (!voiceOpen) return
+        voiceOpen = false
+        if (voice.state is VoiceTyping.State.Finishing) writesOn = WritesOn(voiceSpot()) else voice.cancel()
+    }
+
+    private val voiceGoesOn: Boolean get() = voiceIfUsed.let { it != null && it.state != VoiceTyping.State.Off }
+
+    /** What the field holds around the cursor. */
+    private data class VoiceSpot(val before: String, val selected: String, val after: String)
+
+    /** The panel is closed and words are still on their way to [spot]: they go nowhere else. */
+    private class WritesOn(val spot: VoiceSpot?)
+
+    private var writesOn: WritesOn? = null
+
+    private fun voiceSpot(): VoiceSpot? {
+        val ic = connection ?: return null
+        return VoiceSpot(
+            ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0)?.toString() ?: return null,
+            ic.getSelectedText(0)?.toString().orEmpty(),
+            ic.getTextAfterCursor(CursorText.AFTER_WINDOW, 0)?.toString().orEmpty(),
+        )
+    }
+
+    /** The keyboard goes out of sight, the field stays: no microphone is on then, but what was said is still written. */
+    private fun voiceOutOfSight() {
+        if (voiceIfUsed?.state !is VoiceTyping.State.Finishing) voiceIfUsed?.fieldGone() else closeVoice()
+    }
+
+    private fun voiceFieldGone() {
+        val isWriting = writesOn != null
+        voiceIfUsed?.fieldGone()
+        if (isWriting) sayWordsMissing()
+    }
+
+    private val hideVoiceNotice = Runnable { if (quickFix?.running == null) toolbar?.showNotice(null, null) }
+
+    /** With the panel closed, on the bar: what was said is not all in the text. */
+    private fun sayWordsMissing() {
+        val text = getString(R.string.voice_cut_short)
+        toolbar?.showNotice(text, text)
+        mainHandler.removeCallbacks(hideVoiceNotice)
+        mainHandler.postDelayed(hideVoiceNotice, VOICE_NOTICE_MS)
     }
 
     private fun showVoice(state: VoiceTyping.State) {
@@ -5488,7 +5563,13 @@ class LlmKeyboardService : InputMethodService() {
         override val microphoneAllowed get() = voicePrefs.disclosureAccepted &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         override fun insert(segment: String) = insertDictated(segment)
-        override fun changed(state: VoiceTyping.State) = showVoice(state)
+        override fun changed(state: VoiceTyping.State) {
+            if (writesOn != null && state !is VoiceTyping.State.Finishing) {
+                writesOn = null
+                if (state is VoiceTyping.State.Failed) sayWordsMissing()
+            }
+            showVoice(state)
+        }
     }
 
     /**
@@ -5501,6 +5582,12 @@ class LlmKeyboardService : InputMethodService() {
         val info = currentInputEditorInfo
         val ic = connection
         if (info == null || ic == null || !FieldPrivacy.of(info).voice) return@duringTap false
+        // With the panel closed the user may have typed or moved on: never into the middle of that.
+        if (writesOn?.let { it.spot == null || it.spot != voiceSpot() } == true) {
+            writesOn = null
+            sayWordsMissing()
+            return@duringTap false
+        }
         // Before the text is in: what an edit of it logs reads the words around the cursor.
         fieldDictated = true
         DebugLog.paused = true
@@ -5520,6 +5607,7 @@ class LlmKeyboardService : InputMethodService() {
         noteAddressText(text)
         learner.onDictated(text)
         ic.commitText(text, 1)
+        if (writesOn != null) writesOn = WritesOn(voiceSpot())
         updateAutoCaps()
         showSuggestions("")
         true
@@ -5728,6 +5816,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val EMOJI_KIND = "emoji"
         /** A dictated segment put in (#947). */
         private const val VOICE_KIND = "voice"
+        /** So long the bar says that words are missing. */
+        private const val VOICE_NOTICE_MS = 4_000L
         /** The languages that write every noun with a capital. */
         private val NOUN_CAPITALS = setOf("de", "lb")
         private const val SETTLE_KIND = "settle"

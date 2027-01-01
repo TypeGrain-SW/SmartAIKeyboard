@@ -489,4 +489,64 @@ class OwnRecognitionTest {
         settle()
         assertEquals(listOf("text piece 1", "end null"), written())
     }
+
+    // ------------------------------------------------------------------ a TV does not keep it open (the third review of #1222)
+
+    /** [seconds] of speech, one second at a time, as long as it listens. */
+    private fun talk(seconds: Int) {
+        repeat(seconds) { if (microphone.isOpen) say(Sound.speech(1000)) }
+    }
+
+    @Test
+    fun `speech that brings no text ends the listening after about 20 s, as silence does`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            loader.textAfter = Int.MAX_VALUE
+            loader.answers.clear()
+            repeat(10) { loader.answers += "" }
+            told.clear()
+            session()
+            talk(19)
+            assertEquals("$kind", emptyList<String>(), written())
+            talk(26)
+            assertEquals("$kind", listOf("end NOTHING_HEARD"), written())
+            assertFalse("$kind", microphone.isOpen)
+        }
+    }
+
+    @Test
+    fun `a live text that stops changing while the sound goes on does not keep it open`() {
+        kind = OwnModel.Kind.LIVE
+        loader.lastWord = 3
+        session()
+        talk(60)
+        assertFalse(told.toString(), microphone.isOpen)
+        assertEquals("text w1 w2 w3", written().first())
+        assertTrue(written().toString(), written().last().startsWith("end"))
+    }
+
+    @Test
+    fun `long dictation is never cut, also when it begins late in a quiet stretch`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            told.clear()
+            val session = session()
+            say(Sound.silence(4500))
+            talk(90)
+            assertTrue("$kind $told", microphone.isOpen)
+            assertFalse("$kind $told", told.any { it.startsWith("end") })
+            session.cancel()
+        }
+    }
+
+    @Test
+    fun `speech without text does not end it while more sound waits to be recognized`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 230
+        session()
+        repeat(250) { microphone.say(Sound.speech(100)) }
+        settle()
+        assertTrue(told.toString(), microphone.isOpen)
+        assertFalse(told.toString(), told.any { it.startsWith("end") })
+    }
 }
