@@ -3694,20 +3694,22 @@ class Corrector(
      * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
      * A word typed with a capital inside a sentence may be a name, listed or not (#1081, #414): the Czech "Toma" is no "Tom a",
-     * "Сильверадо" no "Сильвера до". Never [SplitBack.made] then.
+     * "Сильверадо" no "Сильвера до". Never [SplitBack.made] then. A listed word in all capitals, or with a capital the keyboard
+     * put in ([keyboardCapital]), is a name only where the list of names has it.
      *
      * A word the dictionary lacks (#414) is weighed by [result], what [correct] gave for it after [context]: see [keptUnknown].
      * Its two words need no pair evidence, but a higher lead ([Config.unknownSplitBackMargin]), and must also lead every
      * reading of it as one word by [Config.autoMargin]: a slip ("книгас") is no missed space. A split Space refuses whatever its
-     * lead ([refusedAtAnyLead]) stays refused. Null without [result].
+     * lead ([refusedAtAnyLead]) stays refused. A word counted as right ([isKnown]: a Hebrew prefix and a listed word, "לישנים")
+     * is never split, listed or not. Null without [result].
      */
-    fun splitBack(word: String, context: String?, next: String, result: Result? = null): SplitBack? {
+    fun splitBack(word: String, context: String?, next: String, result: Result? = null, keyboardCapital: Boolean = false): SplitBack? {
         val model = bigrams ?: return null
         val w = word.lower()
         val n = next.lower()
         if (keptWords.holds(w) || userWords.holds(w) || logProbOf(n) == null) return null
         val listed = lexicon.contains(w)
-        if (!listed && (result == null || !keptUnknown(w, result))) return null
+        if (!listed && (result == null || isKnown(w) || !keptUnknown(w, result))) return null
         val start = context?.let { model.contextId(it) }
         val whole = if (listed) logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!! else result!!.typedScore + logProbOf(n)!!
         var best: String? = null
@@ -3724,7 +3726,7 @@ class Corrector(
         }
         val split = best?.let { matchCase(word, it) }?.takeUnless { withheld(it) } ?: return null
         val lead = bestScore - whole
-        val asName = word[0].isUpperCase() && context != BigramModel.START
+        val capitalInside = word[0].isUpperCase() && context != BigramModel.START
         if (!listed) {
             val space = split.indexOf(' ')
             val a = split.substring(0, space).lower()
@@ -3735,8 +3737,10 @@ class Corrector(
             val oneWord = result!!.suggestions.filter { it.kind != Kind.SPLIT && ' ' !in it.text }
                 .maxOfOrNull { it.score + logProbInContext(model.contextId(it.text.lower()), n)!! }
             val clear = oneWord == null || bestScore - oneWord > config.autoMargin
-            return SplitBack(split, lead, made = clear && lead > config.unknownSplitBackMargin && !asName)
+            return SplitBack(split, lead, made = clear && lead > config.unknownSplitBackMargin && !capitalInside)
         }
+        val allCapitals = word.length > 1 && word.none(Char::isLowerCase)
+        val asName = capitalInside && (!allCapitals && !keyboardCapital || properNouns.lookup(w) != null)
         return SplitBack(split, lead, made = lead > config.splitBackMargin && !asName)
     }
 

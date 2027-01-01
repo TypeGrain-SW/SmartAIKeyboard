@@ -251,6 +251,31 @@ class SplitByNextWordSessionTest {
     }
 
     @Test
+    fun `a Hebrew word typed right behind a prefix is never split by the next word (#414)`() {
+        for (text in listOf("יש לישנים מאוחר ", "יש לישנים בבית ", "גם לישנים רבות ", "אני מאשראי מייל ")) assertEquals(text, typed("he", text))
+    }
+
+    @Test
+    fun `a listed word typed in capitals is still split (#414)`() {
+        type("НУ, ТАКТЫ ДУМАЕШЬ ")
+        assertEquals("НУ, ТАК ТЫ ДУМАЕШЬ ", editor.toString())
+    }
+
+    @Test
+    fun `a capital the keyboard put in is no name, one the user typed is (#414)`() {
+        fun inside(auto: Boolean): String {
+            val editor = Editor()
+            val s = AutocorrectSession(editor) { ru }
+            for (word in listOf("ну", "Такты", "думаешь")) {
+                word.forEachIndexed { i, ch -> s.onLetter(ch.toString(), autoCapital = auto && i == 0 && ch.isUpperCase()) }
+                s.onSpace()
+            }
+            return editor.toString()
+        }
+        assertEquals("ну Так ты думаешь ", inside(auto = true))
+        assertEquals("ну Такты думаешь ", inside(auto = false))
+    }
+    @Test
     fun `a split taken back is not made again, in this field or the next (#414)`() {
         val c = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
         val learner = FinalEditLearner { c }

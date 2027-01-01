@@ -328,6 +328,8 @@ class AutocorrectSession(
         val touches: List<Touch?>? = null,
         val id: Int = 0,
         val locked: Boolean = false,
+        /** Its capital, if any, is not one the user's Shift typed (#414). */
+        val keyboardCapital: Boolean = false,
         val said: String? = null,
         /** Of several languages with the same letters, the one that answered for the word (#980). */
         val lang: String? = null,
@@ -1938,7 +1940,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open,
+            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, keyboardCapital = !own,
             said = if (answer != null) reading?.saidIn(answer.part) else around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
@@ -2620,7 +2622,7 @@ class AutocorrectSession(
         // A word no list has is weighed by what the corrector gave for it, unless the user typed it back or the word before it changed (#414).
         val after = p.readAfter(context)
         val kept = p.result?.takeIf { !p.locked && after == (p.said ?: p.scoredAfter) }
-        val s = c.splitBack(p.typed, after, out, kept)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
+        val s = c.splitBack(p.typed, after, out, kept, p.keyboardCapital)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(

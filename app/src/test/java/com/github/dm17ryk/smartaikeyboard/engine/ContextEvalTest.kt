@@ -225,7 +225,7 @@ class ContextEvalTest {
      */
     @Test
     fun splitUnknownByNextWord() {
-        for ((lang, least) in listOf("en" to 25, "ru" to 55, "he" to 110)) {
+        for ((lang, least) in listOf("en" to 25, "ru" to 55, "he" to 60)) {
             val c = TestData.corrector(lang)
             val lexicon = TestData.lexicon(lang)
             val slots = ArrayList<Triple<String, String, String>>()
@@ -262,6 +262,31 @@ class ContextEvalTest {
             assertTrue("$lang: right words split $harmed", harmed.size <= MAX_SPLIT_BY_NEXT_WORD)
             assertTrue("$lang: glued pairs split right $fixed of $kept", fixed >= least)
         }
+    }
+
+    /**
+     * Every Hebrew word of the eval sentences and the held-out words that no list has and that counts as right (a prefix and a
+     * listed word), typed right, before the most frequent next words: never split, as before the words no list has were (#414).
+     */
+    @Test
+    fun rightPrefixedWordsAreNotSplit() {
+        val c = TestData.corrector("he")
+        val lexicon = TestData.lexicon("he")
+        val sentences = File(TestData.resourceDir, "eval/sentences_he.txt").readLines(Charsets.UTF_8).map(::tokens)
+        val held = File(TestData.resourceDir, "eval/heldout_he.txt").readLines(Charsets.UTF_8).map { it.trim() }
+        val follows = HashMap<String, LinkedHashSet<String>>()
+        for (w in sentences) for (i in 0 until w.size - 1) follows.getOrPut(w[i]) { LinkedHashSet() }.add(w[i + 1])
+        val common = sentences.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(COMMON_NEXT_WORDS).map { it.key }
+        val right = (sentences.flatten() + held).toSet().filter { !lexicon.contains(it) && c.isKnown(it) }
+        val harmed = ArrayList<String>()
+        for (word in right) {
+            val r = c.correct(word, BigramModel.START)
+            if (r.autoCorrection != null) continue
+            (common + follows[word].orEmpty()).firstOrNull { c.splitBack(word, BigramModel.START, it, r) != null }?.let { harmed += "$word $it" }
+        }
+        println("SPLIT PREFIXED BY NEXT WORD he: right words split ${harmed.size} of ${right.size}")
+        assertTrue("right prefixed words checked ${right.size}", right.size > 100)
+        assertTrue("right words split ${harmed.take(20)}", harmed.isEmpty())
     }
 
     private fun tally(t: IntArray, c: Corrector, left: String, right: String, previous: String, expected: String) {
