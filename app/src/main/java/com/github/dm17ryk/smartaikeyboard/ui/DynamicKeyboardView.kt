@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -20,7 +21,9 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.View
 import android.view.ViewGroup
@@ -939,7 +942,67 @@ class DynamicKeyboardView(
         return rowTop to halfGap
     }
 
+    /**
+     * Makes every key answer a screen reader or a switch device (#1214): most keys act on touches only, which
+     * such a click is not. A finger's touches do not come this way, so no key acts twice.
+     */
+    private fun offerClicks() = lensTargets.forEach { target ->
+        // A character's keycap takes the touches; the screen reader's key is the whole cell, with its name.
+        val key = if (target.character) target.view.parent as View else target.view
+        key.accessibilityDelegate = KeyClicks(target)
+    }
+
+    /**
+     * A key's click is its tap, as the lens types it (#401). Its long press's characters are offered as actions
+     * by name, since the popup is picked from by sliding; on Shift a long click is Caps Lock, as a hold is.
+     */
+    private inner class KeyClicks(private val target: LensTarget) : View.AccessibilityDelegate() {
+        private val isShift get() = target.view === specialIconButtons[SpecialKey.SHIFT]
+
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.isClickable = true
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+            if (isShift) {
+                info.isLongClickable = true
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+            }
+            OPTION_ACTIONS.zip(target.extras()).forEach { (id, option) ->
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, option))
+            }
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            val option = OPTION_ACTIONS.indexOf(action)
+            when {
+                action == AccessibilityNodeInfo.ACTION_CLICK -> {
+                    // The key's own press and release: its sound and vibration, as a tap.
+                    target.view.isPressed = true
+                    target.view.isPressed = false
+                    tellWordEnd()
+                    target.type()
+                }
+                action == AccessibilityNodeInfo.ACTION_LONG_CLICK && isShift ->
+                    setShiftMode(if (shiftMode == ShiftMode.LOCKED) ShiftMode.OFF else ShiftMode.LOCKED)
+                option >= 0 && option < target.extras().size -> {
+                    tellWordEnd()
+                    target.typeExtra(option)
+                }
+                else -> return super.performAccessibilityAction(host, action, args)
+            }
+            host.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
+            return true
+        }
+
+        /** [onKeyDown] for the keys whose touch calls it: the characters, Space and Enter. */
+        private fun tellWordEnd() {
+            if (target.character) onKeyDown?.invoke(target.label())
+            else if (target.nameRes == R.string.key_name_space || target.nameRes == R.string.key_name_enter) onKeyDown?.invoke(null)
+        }
+    }
+
     private fun finishBuild(container: LinearLayout) {
+        offerClicks()
         buildRow = -1
         buildRows = 0
         fillGaps(container)
@@ -1279,6 +1342,7 @@ class DynamicKeyboardView(
                 imageTintList = ColorStateList.valueOf(hint)
             }
         } ?: tvAlt
+        corner?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         // The theme's own legend: the animator lights it and applies the backlight last (#161). The corner
         // symbol follows the reflections as much of them as reaches where it sits, so it stays readable too.
         val onHint: ((Int) -> Unit)? = when (corner) {
@@ -1302,12 +1366,13 @@ class DynamicKeyboardView(
         // A blank label too: it is placed as a drawn one is, which the lens shows (#1178).
         if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         if (blankPage()) {
-            // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes. A screen
-            // reader leaves out what is not drawn: the key itself has the name.
+            // Blank keys (#50): the label is laid out as ever and only not drawn, so the page keeps its sizes.
             tvMain.alpha = 0f
             blankLabels += tvMain
-            cell.contentDescription = displayMain(k.label)
         }
+        // A screen reader takes the key as one thing, named by what it types: the click is on it (#1214).
+        cell.contentDescription = displayMain(k.label)
+        tvMain.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         cap.onFaceMoved = { dy ->
             tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0) + (rimShift[tvMain] ?: 0f)
             corner?.translationY = dy - cap.restingFaceOffset() - (hintRaise[corner] ?: 0f)
@@ -3223,6 +3288,34 @@ class DynamicKeyboardView(
          * key must not promise what the app cannot do. #53 turns it on again; the icon and its layout stay.
          */
         const val SHOW_VOICE_MARK = false
+
+        /** One action id for each long-press character a screen reader can pick (#1214). */
+        private val OPTION_ACTIONS = intArrayOf(
+            R.id.key_option_0,
+            R.id.key_option_1,
+            R.id.key_option_2,
+            R.id.key_option_3,
+            R.id.key_option_4,
+            R.id.key_option_5,
+            R.id.key_option_6,
+            R.id.key_option_7,
+            R.id.key_option_8,
+            R.id.key_option_9,
+            R.id.key_option_10,
+            R.id.key_option_11,
+            R.id.key_option_12,
+            R.id.key_option_13,
+            R.id.key_option_14,
+            R.id.key_option_15,
+            R.id.key_option_16,
+            R.id.key_option_17,
+            R.id.key_option_18,
+            R.id.key_option_19,
+            R.id.key_option_20,
+            R.id.key_option_21,
+            R.id.key_option_22,
+            R.id.key_option_23,
+        ).toList()
         const val CORNER_GAP_DP = 2
         /** Where the colour of a theme's letters falls: Shift and Delete count as about 1.5 keys each. */
         const val EDGE_KEY_WIDTHS = 1.5f
@@ -3365,7 +3458,7 @@ class DynamicKeyboardView(
         val dropsWithFit = fits && largeCaps.isEmpty()
         letterViews.forEach { v ->
             v.mainLabel.showText(displayMain(v.base))
-            if (v.root.contentDescription != null) v.root.contentDescription = v.mainLabel.text
+            v.root.contentDescription = v.mainLabel.text
             if (!dropsWithFit) dropCapital(v.mainLabel)
             v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(displayAlt(it)) } }
         }
