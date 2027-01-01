@@ -3,11 +3,13 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme
 import android.R
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
 import android.os.Looper
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,8 +34,12 @@ class KeyPressRedrawTest {
     /** A key on a screen that draws it again only when it asks. */
     private class Screen(val what: String, val cap: KeycapDrawable) : Drawable.Callback {
         private var asked = true
+        private val chip = RenderNode("key").apply { setPosition(0, 0, W, H) }
         private var shown = picture()
         var draws = 0
+            private set
+        /** Whether the key is drawn from pictures of its parts while it moves. */
+        var inParts = false
             private set
 
         init { cap.callback = this; cap.setBounds(0, 0, W, H); frame(); draws = 0 }
@@ -46,7 +52,16 @@ class KeyPressRedrawTest {
 
         fun frame() {
             val now = picture()
-            if (asked) { asked = false; shown = now; draws++ } else assertTrue("$what: the screen shows an old picture", shown.sameAs(now))
+            val parts = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+            if (cap.drawInParts(Canvas(parts))) { inParts = true; assertTrue("$what: another key in its parts", parts.sameAs(now)) }
+            if (asked) {
+                asked = false
+                shown = now
+                draws++
+                // As the view does it, on the graphics chip's canvas.
+                cap.draw(chip.beginRecording())
+                chip.endRecording()
+            } else assertTrue("$what: the screen shows an old picture", shown.sameAs(now))
         }
 
         fun run(ms: Long) {
@@ -78,6 +93,24 @@ class KeyPressRedrawTest {
             tap("${skin.id} mechanical", style.copy(mechanical = true), role)
         }
         for (shape in KeyShape.entries) tap(shape.name, KeyboardStyle().withShape(shape), KeyRole.LETTER)
+    }
+
+    @Test
+    fun `heavy skins are drawn from pictures while a key moves, never while it stands still`() {
+        for (id in listOf("bubble_soap", "diamond_platinum")) {
+            val style = KeyboardStyle().withSkin(checkNotNull(Skins.byId(id)) { id })
+            val screen = Screen(id, style.keycap(style.theme.letter, DENSITY, KeyRole.LETTER, 7))
+            assertTrue("$id: in parts", screen.inParts)
+            assertFalse("$id at rest", screen.cap.picturesShown)
+            screen.press(true); screen.run(16)
+            assertTrue("$id on the way down", screen.cap.picturesShown)
+            screen.run(80)
+            assertFalse("$id held", screen.cap.picturesShown)
+            screen.press(false); screen.run(32)
+            assertTrue("$id on the way up", screen.cap.picturesShown)
+            screen.run(480)
+            assertFalse("$id at rest again", screen.cap.picturesShown)
+        }
     }
 
     @Test

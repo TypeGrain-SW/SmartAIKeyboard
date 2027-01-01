@@ -605,7 +605,7 @@ class KeycapDrawable(
      * itself, so what stands on the screen does not go through a picture.
      */
     private fun drawFromPictures(canvas: Canvas, b: android.graphics.Rect): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || canvas !is RecordingCanvas || !hasPictures || depth > 0f || shadow > 0f) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || canvas !is RecordingCanvas || !takesPictures()) return false
         val skin = skinCap ?: return false
         val moving = animator?.isRunning == true
         if (!moving) {
@@ -614,9 +614,18 @@ class KeycapDrawable(
             return false
         }
         val p = pictures ?: KeyPictures(picturesReach(skin)).also { pictures = it }
+        drawInParts(canvas, skin, b) { part, draw -> p.lay(canvas, part, b, draw) }
+        picturesShown = true
+        return true
+    }
+
+    private fun takesPictures() = hasPictures && depth <= 0f && shadow <= 0f
+
+    /** The cap in [b] as it is now: [lay] draws each part that stays as it is, between them goes what the press changes. */
+    private inline fun drawInParts(canvas: Canvas, skin: SkinCapPainter, b: android.graphics.Rect, lay: (Int, (Canvas) -> Unit) -> Unit) {
         rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
         face.set(b.left + inset, b.top + topInset, b.right - inset, b.bottom.toFloat())
-        if (skin.drawsUnder) p.lay(canvas, KeyPictures.UNDER, b) { c ->
+        if (skin.drawsUnder) lay(KeyPictures.UNDER) { c ->
             skin.drawBehind(c, skin.outline.at(CapOutline.SIDE, rect, cornerRatio))
             skin.drawUnder(c, skin.outline.at(CapOutline.FACE, face, cornerRatio))
         }
@@ -624,13 +633,21 @@ class KeycapDrawable(
         fill.color = faceColor(press)
         part(canvas, CapOutline.FACE, face, radius(face), fill)
         val dark = skin.followsPress == SkinCapPainter.Press.DARK
-        p.lay(canvas, KeyPictures.OVER, b) { c -> drawFaceBelow(c, 0f); if (!dark) drawFaceAbove(c, plainLip) }
+        lay(KeyPictures.OVER) { c -> drawFaceBelow(c, 0f); if (!dark) drawFaceAbove(c, plainLip) }
         if (dark) {
             skin.drawPressed(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
-            p.lay(canvas, KeyPictures.TOP, b) { c -> drawFaceAbove(c, plainLip) }
+            lay(KeyPictures.TOP) { c -> drawFaceAbove(c, plainLip) }
         }
         drawCapLights(canvas)
-        picturesShown = true
+    }
+
+    /** Draws the cap in its parts straight on [canvas], for a test: the same as [draw]. False when it has no pictures. */
+    @VisibleForTesting
+    internal fun drawInParts(canvas: Canvas): Boolean {
+        val skin = skinCap ?: return false
+        if (!takesPictures()) return false
+        keyWide()
+        drawInParts(canvas, skin, capBox()) { _, draw -> draw(canvas) }
         return true
     }
 
